@@ -2,6 +2,8 @@
 
 Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testlar → CI yashil → hisobot. Bosqich tugasa — `develop → main` PR.
 
+> **QOIDA (30.11.2026):** V1 dagi yangi ishlar V2 (B2B/SaaS) ni hisobga olib qilinadi — mijozga xos narsa qattiq yozilmaydi, **kompaniya sozlamasi / shablon / modul** sifatida quriladi (masalan, terish fakturasi — shablon). Bitta kod, farq — tarif va sozlamada.
+
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
 ## 🔴 BG1 — EGASI JISMONIY SINOVI XATOLARI (26.11.2026 23:30) — EGASI TASDIQLADI, NAVBATDAGI OYNADA BIRINCHI
