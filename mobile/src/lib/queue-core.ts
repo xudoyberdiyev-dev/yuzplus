@@ -48,6 +48,15 @@ export function applyQueue(trip: TripDetail, queue: Queued[]): TripDetail {
   return { ...trip, stops };
 }
 
+/**
+ * EQ3: shu bekat uchun hali yuborilmagan amal bormi (masalan, navbatdagi rasm)?
+ * Bor boʻlsa «Yetkazildi»/«Qisman»/«Yetkazilmadi» toʻgʻridan-toʻgʻri yuborilmaydi — navbatga, rasmdan KEYIN
+ * (aks holda server rasmni hali olmagan boʻladi va «Kamida bitta rasm yuklang» deb rad etadi).
+ */
+export function hasPendingFor(queue: Queued[], tripId: number, stopId: number): boolean {
+  return queue.some((q) => q.tripId === tripId && q.stopId === stopId && q.kind !== "point");
+}
+
 /** Bajarilgan amallarni navbatdan olib tashlash (birinchi kelgan — birinchi ketadi). */
 export function dropFirst(queue: Queued[], id: string): Queued[] {
   return queue.filter((q) => q.id !== id);

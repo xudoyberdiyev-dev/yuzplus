@@ -1,6 +1,6 @@
 import { File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
-import { dropFirst, type Queued, type QueuedAction } from "./queue-core";
+import { dropFirst, hasPendingFor, type Queued, type QueuedAction } from "./queue-core";
 import { addExpense, deliver, partial, postPoint, undeliver, uploadPhoto, uploadReceipt } from "./trips";
 
 // Oflayn navbat (M5): internet yoʻqda amallar telefonda saqlanadi va tartib bilan yuboriladi.
@@ -129,5 +129,26 @@ export async function flush(): Promise<void> {
     }
   } finally {
     flushing = false;
+  }
+}
+
+/**
+ * EQ3: bekat natijasi («Yetkazildi», «Qisman», «Yetkazilmadi»). Avval navbat yuboriladi; shu bekatning
+ * rasmi hali navbatda qolgan boʻlsa — natija ham navbatga (tartib saqlanadi, server rasmni oldin oladi).
+ * Internet yoʻq boʻlsa ham navbatga. Qaytaradi: true — serverga yetdi, false — navbatda.
+ */
+export async function sendOutcome(action: QueuedAction, direct: () => Promise<unknown>): Promise<boolean> {
+  await flush();
+  if (action.stopId !== null && hasPendingFor(await load(), action.tripId, action.stopId)) {
+    await enqueue(action);
+    return false;
+  }
+  try {
+    await direct();
+    return true;
+  } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    await enqueue(action);
+    return false;
   }
 }

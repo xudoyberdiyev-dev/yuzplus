@@ -8,7 +8,7 @@ import { useT, type MessageKey } from "../../i18n";
 import { ApiError } from "../../lib/api";
 import { formatTiyin } from "../../lib/format";
 import { cashDigits, checkCash, digitsToTiyin, groupDigits, tiyinToApi, tiyinToDigits } from "../../lib/stop-view";
-import { enqueue, isNetworkError } from "../../lib/queue";
+import { enqueue, isNetworkError, sendOutcome } from "../../lib/queue";
 import { recordPoint } from "../../lib/location";
 import { loadTrip } from "../../lib/trip-source";
 import { deliver, uploadPhoto } from "../../lib/trips";
@@ -86,14 +86,12 @@ export default function Stop() {
     setBusy("deliver");
     setError(null);
     void recordPoint(tripId, stop!.id, "DELIVERED");
+    const amount = isCash ? tiyinToApi(collected) : null;
     try {
-      await deliver(tripId, stop!.id, isCash ? tiyinToApi(collected) : null);
+      // EQ3: rasm hali navbatda boʻlsa — natija ham navbatga, rasmdan keyin yuboriladi
+      await sendOutcome({ kind: "deliver", tripId, stopId: stop!.id, cash: amount }, () => deliver(tripId, stop!.id, amount));
       router.replace("/home");
     } catch (e) {
-      if (isNetworkError(e)) {
-        await enqueue({ kind: "deliver", tripId, stopId: stop!.id, cash: isCash ? tiyinToApi(collected) : null });
-        return router.replace("/home");
-      }
       failure(e);
       setBusy(null);
     }

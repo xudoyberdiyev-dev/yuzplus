@@ -5,7 +5,7 @@ import { useT, type MessageKey } from "../i18n";
 import { ApiError } from "../lib/api";
 import { formatMoney, formatTiyin, toTiyin } from "../lib/format";
 import { returnedAmount, tiyinToApi } from "../lib/stop-view";
-import { enqueue, isNetworkError } from "../lib/queue";
+import { sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
 import { partial, stopLines, undeliver } from "../lib/trips";
 import type { TripStop } from "../lib/trip-view";
@@ -54,15 +54,12 @@ export function OutcomeSheet({
       // Naqd toʻlovda mijoz qolgan summani toʻlaydi (taxminiy; server oshib ketsa rad etadi)
       const cash = stop.paymentType === "CASH" ? tiyinToApi(pays) : null;
       void recordPoint(tripId, stop.id, tab === "partial" ? "PARTIAL" : "UNDELIVERED");
-      try {
-        if (tab === "partial") await partial(tripId, stop.id, t("sheet.partialReason"), body, cash);
-        else await undeliver(tripId, stop.id, reasonText);
-      } catch (e) {
-        if (!isNetworkError(e)) throw e;
-        // Internet yoʻq — amal navbatga (qisman uchun qatorlar oldindan yuklangan boʻlishi kerak)
-        if (tab === "partial") await enqueue({ kind: "partial", tripId, stopId: stop.id, reason: t("sheet.partialReason"), lines: body, cash });
-        else await enqueue({ kind: "undeliver", tripId, stopId: stop.id, reason: reasonText });
-      }
+      // EQ3: shu bekat rasmi navbatda boʻlsa — natija ham navbatga (rasmdan keyin); internet yoʻq — navbatga
+      if (tab === "partial")
+        await sendOutcome({ kind: "partial", tripId, stopId: stop.id, reason: t("sheet.partialReason"), lines: body, cash }, () =>
+          partial(tripId, stop.id, t("sheet.partialReason"), body, cash),
+        );
+      else await sendOutcome({ kind: "undeliver", tripId, stopId: stop.id, reason: reasonText }, () => undeliver(tripId, stop.id, reasonText));
       onDone();
     } catch (e) {
       setError(e instanceof ApiError && e.problem.status > 0 && e.problem.detail ? e.problem.detail : t("common.saveError"));
