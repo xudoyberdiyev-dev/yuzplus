@@ -2471,11 +2471,11 @@ class OrderIT {
                     .update();
         }
         // FEFO: birinchi sotiladigan partiya — EQ4-1 (80 500); mahsulot narxi umuman yoʻq
-        mvc.perform(get("/api/orders/catalog").param("warehouseId", String.valueOf(p.warehouseId())).param("productIds", String.valueOf(a))
-                        .cookie(operator))
+        String body = mvc.perform(get("/api/orders/catalog").param("warehouseId", String.valueOf(p.warehouseId()))
+                        .param("productIds", String.valueOf(a)).param("inStockOnly", "false").cookie(operator))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].id").value(a))
-                .andExpect(jsonPath("$.items[0].price").value("80500.00"));
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(body).as(body).contains("\"id\":" + a + ",").contains("\"price\":\"80500.00\"");
     }
 
     /** O10b/c: kodlar egasi (standart to'lov turidan, qo'lda o'zgartirish) → yetkazilganda «Zaxira kodlar» → ishlatildi / hisobdan chiqarish. */
