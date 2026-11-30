@@ -25,6 +25,7 @@ type OperatorNote = components["schemas"]["OperatorNote"];
 type CustomerStatus = components["schemas"]["CustomerStatus"];
 
 export const REPORTS_OWN = "reports.own";
+export const ORDERS_CREATE = "orders.create";
 
 /** Operatorning «Diqqat talab qiladi» qatorlari: faqat oʻz buyurtmalari; nol boʻlganlari yashiriladi. */
 export function operatorAttentionRows(a: OperatorHomeView["attention"]): AttentionRow[] {
@@ -73,7 +74,8 @@ export function OperatorHome() {
   const t = useTranslations("home");
   const me = useMe();
   const branches = useBranches();
-  const allowed = can(me.data, REPORTS_OWN);
+  // EQ2: operatorda «Hisobotlar» yoʻq — bosh sahifa buyurtma kiritish ruxsati bilan ham ochiladi
+  const allowed = can(me.data, REPORTS_OWN) || can(me.data, ORDERS_CREATE);
   const period = usePeriodState("month");
   const { from, to } = period.range;
   const home = useQuery({

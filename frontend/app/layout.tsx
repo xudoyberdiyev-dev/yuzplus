@@ -13,6 +13,8 @@ import { Providers } from "./providers";
 export const metadata: Metadata = {
   title: "100+",
   description: "Farmatsevtika ulgurji distribyutsiyasi uchun ERP",
+  // EQ6: dastur qidiruvda koʻrinmasin (robots.ts va X-Robots-Tag bilan birga)
+  robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

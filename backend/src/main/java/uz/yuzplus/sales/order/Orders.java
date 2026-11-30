@@ -908,7 +908,11 @@ class Orders {
                 .param("o", (long) page * size)
                 .query(Row.class)
                 .list();
-        Map<Long, Quote> quotes = prices.quotes(place.branchId(), t.priceTypeId(), rows.stream().map(Row::id).toList(), today());
+        // EQ4: narx buyurtmadagidek — 1 dona uchun FEFO partiyasi narxi («Kirim boʻyicha» narx), boʻlmasa mahsulot narxi.
+        // Avval faqat mahsulot narxi olinardi: narxlar «Kirim boʻyicha» qoʻyilganda katalogda «narx yoʻq» chiqardi.
+        Map<Long, Integer> one = new HashMap<>();
+        rows.forEach(r -> one.put(r.id(), 1));
+        Map<Long, Quote> quotes = prices.quotes(place.branchId(), t.priceTypeId(), batchShares(warehouseId, minExpiry, one), today());
         List<OrderModels.CatalogRow> items = rows.stream().map(r -> new OrderModels.CatalogRow(r.id(), r.code(), r.name(), r.manufacturer(),
                 r.qty() == null ? 0 : r.qty(), Optional.ofNullable(quotes.get(r.id())).map(x -> x.price().toString()).orElse(null),
                 localDate(r.nearest()), r.minQty(), r.maxQty(), r.controlled(), r.marked())).toList();
@@ -1317,6 +1321,10 @@ class Orders {
         for (OrderLineRequest l : lines) {
             qty.merge(l.productId(), Math.max(0, l.qty()), Integer::sum);
         }
+        return batchShares(warehouseId, minExpiry, qty);
+    }
+
+    private Map<Long, List<PriceBook.BatchShare>> batchShares(long warehouseId, LocalDate minExpiry, Map<Long, Integer> qty) {
         Map<Long, List<StockReservations.Planned>> plan = reservations.plan(warehouseId, minExpiry, qty);
         Map<Long, List<PriceBook.BatchShare>> out = new HashMap<>();
         qty.forEach((productId, need) -> {

@@ -1360,7 +1360,27 @@ class OrderIT {
             }
             assertThat(sh.getRow(r).getCell(9).getStringCellValue()).isEqualTo("12%");
         }
-        assertThat(sh.getRow(18).getCell(12).getStringCellValue()).isEqualTo("02132011110000002");
+        // EQ1: «Soʻmma QQS b-n» dan keyin (M ustuni) jadval tashqarisida hech narsa yoʻq — IKPU olib tashlandi
+        for (int r = 0; r <= sh.getLastRowNum(); r++) {
+            var row = sh.getRow(r);
+            var m = row == null ? null : row.getCell(12);
+            assertThat(m == null || m.getCellType() == org.apache.poi.ss.usermodel.CellType.BLANK
+                    || (m.getCellType() == org.apache.poi.ss.usermodel.CellType.STRING && m.getStringCellValue().isEmpty())).as("M%d", r + 1).isTrue();
+        }
+        assertThat(sh.isColumnHidden(12)).isTrue();
+        // EQ1: har tomonning hamma rekvizitlari bir xil shrift va oʻlchamda (sotib oluvchi telefoni ham), bir xil kenglikda
+        var wbk = sh.getWorkbook();
+        for (int[] side : new int[][] {{2, 4, 8}, {8, 11, 9}}) {
+            var nameFont = wbk.getFontAt(sh.getRow(6).getCell(side[0]).getCellStyle().getFontIndex());
+            for (int i = 0; i < side[2]; i++) {
+                int r = 6 + i;
+                var f = wbk.getFontAt(sh.getRow(r).getCell(side[0]).getCellStyle().getFontIndex());
+                assertThat(f.getFontName()).as("shrift %d:%d", r, side[0]).isEqualTo(nameFont.getFontName());
+                assertThat(f.getFontHeightInPoints()).as("oʻlcham %d:%d", r, side[0]).isEqualTo(nameFont.getFontHeightInPoints());
+                assertThat(sh.getMergedRegions()).as("birlashgan %d:%d", r, side[0])
+                        .anyMatch(m -> m.getFirstRow() == r && m.getLastRow() == r && m.getFirstColumn() == side[0] && m.getLastColumn() == side[1]);
+            }
+        }
         assertThat(sh.getRow(44).getCell(7).getStringCellValue()).isEqualTo("ИТОГО");
         assertThat(cellNumber(sh, 44, 8)).isEqualByComparingTo("67171400.00");
         assertThat(cellNumber(sh, 44, 10)).isEqualByComparingTo("8060568.00");
@@ -1418,7 +1438,8 @@ class OrderIT {
                 "1478-hisob-varaq-faktura.pdf", "1478-tijorat-taklifi.pdf", "1478-spetsifikatsiya.pdf");
         // PDF — Excel bilan bir xil raqamlar (namunadagidek yozuv)
         assertThat(pdfText("/api/orders/" + o + "/client-docs/INVOICE/pdf", director))
-                .contains("HISOB VARAQ FAKTURA № 1478", "67 171 400,00", "8 060 568,00", "75 231 968,00", "MUSURMONOVA M.A.", "46180");
+                .contains("HISOB VARAQ FAKTURA № 1478", "67 171 400,00", "8 060 568,00", "75 231 968,00", "MUSURMONOVA M.A.", "46180")
+                .doesNotContain("IKPU", "02132011110000002"); // EQ1: IKPU ustuni yoʻq
         assertThat(pdfText("/api/orders/" + o + "/client-docs/OFFER/pdf", director)).contains("3 040,80", "9 420,32");
         assertThat(pdfText("/api/orders/" + o + "/client-docs/SPECIFICATION/pdf", director)).contains("1478 sonli shartnomaga", "75 231 968,00");
         // Buyurtma o'zgarmadi
@@ -2408,6 +2429,54 @@ class OrderIT {
         // 1 dona — faqat PN-1 qolmadi (zahirada) → PN-2, mahsulot narxi
         long second = draft(operator, order(p, c, new long[][] {{a, 1}}));
         mvc.perform(get("/api/orders/" + second).cookie(operator)).andExpect(jsonPath("$.total").value("2000.00"));
+    }
+
+    /** EQ4: narx faqat «Kirim boʻyicha» (partiya narxi) qoʻyilgan mahsulot katalogda «narx yoʻq» chiqmasin — FEFO partiyasi narxi. */
+    @Test
+    void catalogShowsBatchPriceWhenProductHasOnlyReceiptPrice() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        String name = "EQ4 kirim narxi " + UUID.randomUUID().toString().substring(0, 6);
+        long a = jdbc.sql("""
+                INSERT INTO product (code, name, unit_id, search_text)
+                SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", name)
+                .query(Long.class)
+                .single();
+        long[] b = new long[2];
+        tx.executeWithoutResult(s -> {
+            b[0] = ledger.createBatch(a, "EQ4-1", null, LocalDate.now().plusYears(1), Money.of("1000"), false, "BQ", null);
+            b[1] = ledger.createBatch(a, "EQ4-2", null, LocalDate.now().plusYears(2), Money.of("1000"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", a, "BQ-TST-" + a), List.of(Move.in(p.main(), b[0], 3), Move.in(p.main(), b[1], 5)));
+        });
+        long doc = jdbc.sql("""
+                INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
+                VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
+                .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("b", p.branchId())
+                .param("d", java.sql.Date.valueOf(today()))
+                .param("e", employee())
+                .query(Long.class)
+                .single();
+        for (int i = 0; i < 2; i++) {
+            jdbc.sql("""
+                    INSERT INTO batch_price (batch_id, price_type_id, branch_id, effective_from, amount, price_change_id)
+                    SELECT :bt, id, :b, :d, :amt, :doc FROM price_type WHERE base""")
+                    .param("bt", b[i])
+                    .param("b", p.branchId())
+                    .param("d", java.sql.Date.valueOf(today()))
+                    .param("amt", i == 0 ? 80500 : 90000)
+                    .param("doc", doc)
+                    .update();
+        }
+        // FEFO: birinchi sotiladigan partiya — EQ4-1 (80 500); mahsulot narxi umuman yoʻq
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", String.valueOf(p.warehouseId())).param("productIds", String.valueOf(a))
+                        .cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].productId").value(a))
+                .andExpect(jsonPath("$.items[0].available").value(8))
+                .andExpect(jsonPath("$.items[0].price").value("80500.00"));
     }
 
     /** O10b/c: kodlar egasi (standart to'lov turidan, qo'lda o'zgartirish) → yetkazilganda «Zaxira kodlar» → ishlatildi / hisobdan chiqarish. */

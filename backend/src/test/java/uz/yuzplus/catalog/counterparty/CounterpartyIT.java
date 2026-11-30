@@ -135,7 +135,8 @@ class CounterpartyIT {
                 .andExpect(jsonPath("$.items[0].match.field").value("CONTACT_PERSON"))
                 .andExpect(jsonPath("$.items[0].match.value").value("Gʻaybullayev " + tag));
         mvc.perform(get("/api/counterparties").param("q", "901112233").cookie(operator)).andExpect(jsonPath("$.items[?(@.id == " + id + ")]", hasSize(1)));
-        mvc.perform(get("/api/counterparties").param("q", tin).param("role", "SUPPLIER").cookie(operator)).andExpect(jsonPath("$.total").value(0));
+        // EQ2: operatorda «Yetkazib beruvchilar» yoʻq (suppliers.view olib tashlandi)
+        mvc.perform(get("/api/counterparties").param("q", tin).param("role", "SUPPLIER").cookie(operator)).andExpect(status().isForbidden());
         mvc.perform(json(post("/api/counterparties/" + id + "/block"), operator, "{\"reason\":\"X\"}")).andExpect(status().isForbidden());
         // Xarid mijoz kartasini yarata olmaydi (clients.create yo'q), YB kartasini — oladi
         Cookie purchaser = loginAs("PURCHASER", null);

@@ -14,7 +14,7 @@
         .b { font-weight: 700; }
         .sub { text-align: center; margin-bottom: 1px; }
         table.req { width: 100%; border-collapse: collapse; margin: 6px 0; }
-        table.req td { border: none; padding: 1px 2px; vertical-align: top; }
+        table.req td { border: none; padding: 1px 2px; vertical-align: top; font-size: 8pt; }
         table.req td.k { font-weight: 700; width: 11%; }
         table.req td.v { width: 39%; }
         table.items { width: 100%; border-collapse: collapse; margin-top: 6px; }
@@ -64,18 +64,17 @@
     <div th:if="${kind == 'SPECIFICATION'}">1. Sotuvchi quyidagi mahsulotlarni mijozga yetkazadi, mijoz o'z o'rnida mahsulotlar qabul qilib olib to'lovni  amalga oshiradi.</div>
     <table class="items">
         <thead><tr><th>№</th><th>Mahsulot nomi</th><th>O'lch. bir</th><th>Soni</th><th>Baza narxi</th><th>Ust.%</th><th>Sotish narxi</th>
-            <th>Jami so'mma</th><th>QQS</th><th>QQS so'mma</th><th>So'mma QQS b-n</th><th th:if="${kind == 'INVOICE'}">IKPU</th></tr></thead>
+            <th>Jami so'mma</th><th>QQS</th><th>QQS so'mma</th><th>So'mma QQS b-n</th></tr></thead>
         <tbody>
         <tr th:each="l : ${lines}">
             <td class="c" th:text="${l.no}">1</td><td th:text="${l.name}">Nomi</td><td class="c" th:text="${l.unit}">dona</td>
             <td class="r" th:text="${l.qty}">600,00</td><td class="r" th:text="${l.base}">2 361,00</td><td class="r" th:text="${l.markup}">15,00</td>
             <td class="r" th:text="${l.sell}">2 715,00</td><td class="r" th:text="${l.net}">1 629 000,00</td><td class="c" th:text="${l.vatRate}">12%</td>
             <td class="r" th:text="${l.vat}">195 480,00</td><td class="r" th:text="${l.gross}">1 824 480,00</td>
-            <td th:if="${kind == 'INVOICE'}" th:text="${l.ikpu}">IKPU</td>
         </tr>
         <tr class="tot">
             <td colspan="7" class="r">ИТОГО</td><td class="r" th:text="${net}">67 171 400,00</td><td></td><td class="r" th:text="${vat}">8 060 568,00</td>
-            <td class="r" th:text="${gross}">75 231 968,00</td><td th:if="${kind == 'INVOICE'}"></td>
+            <td class="r" th:text="${gross}">75 231 968,00</td>
         </tr>
         </tbody>
     </table>

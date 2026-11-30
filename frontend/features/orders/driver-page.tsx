@@ -37,6 +37,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { shrinkPhoto } from "@/lib/photo-shrink";
 import { partialTotals } from "./partial";
 import { arrivedPoint, nextStopId, roadUrl, tripHandover } from "./driver-model";
 import { SignatureModal } from "./signature-modal";
@@ -244,13 +245,15 @@ function TripView(props: {
 
   const photo = (stopId: number, file: Blob, signature = false) =>
     run(signature ? `sign-${stopId}` : `photo-${stopId}`, async () => {
+      // EQ3: kamera rasmi 5 MB dan katta bo'lsa server/proksi rad etardi — avval kichraytiramiz
+      const body = signature ? file : await shrinkPhoto(file);
       await unwrap(
         api.POST("/api/trips/{id}/stops/{stopId}/photos", {
           params: { path: { id: t.id, stopId }, query: { signature } },
-          body: { file: file as unknown as string },
+          body: { file: body as unknown as string },
           bodySerializer: () => {
             const fd = new FormData();
-            fd.append("file", file, signature ? "imzo.png" : file instanceof File ? file.name : "rasm");
+            fd.append("file", body, signature ? "imzo.png" : body === file && file instanceof File ? file.name : "rasm.jpg");
             return fd;
           },
         }),

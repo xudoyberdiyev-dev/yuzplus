@@ -1,9 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { isNavActive, navigation, navigationFor } from "./nav";
+import { hubTabsFor, isNavActive, navigation, navigationFor } from "./nav";
 
 const keys = (perms: string[], home?: string) => navigationFor(perms, home).flatMap((g) => g.items.map((i) => i.key));
 
 describe("ruxsatga qarab menyu", () => {
+  it("EQ2: Operator (V124 dan keyingi ruxsatlar) — referent narx, HC/QY, yetkazib beruvchilar, hisobotlar yoʻq; mijoz qaytarishi bor", () => {
+    const operator = [
+      "clients.contact",
+      "clients.create",
+      "clients.lic",
+      "clients.view",
+      "invoices.edit",
+      "kk.view",
+      "lookups.view",
+      "messages.use",
+      "orders.cancel",
+      "orders.create",
+      "orders.discount",
+      "orders.view",
+      "payments.noncash",
+      "prices.view",
+      "products.view",
+      "qm.create",
+      "qm.view",
+      "salesZones.view",
+      "shipments.view",
+      "stock.view",
+    ];
+    const k = keys(operator, "operator");
+    expect(k).toEqual(expect.arrayContaining(["orders", "customers", "products", "prices"]));
+    for (const gone of ["referencePrices", "suppliers", "reports"]) expect(k).not.toContain(gone);
+    expect(hubTabsFor("returns", operator).map((t) => t.href)).toEqual(["/customer-returns"]);
+  });
+
   it("panel rollari (masalan, haydovchi) faqat bosh sahifa va oʻz panelini koʻradi", () => {
     expect(keys(["trip.driver"], "driver")).toEqual(["home", "driver"]);
     expect(keys(["orders.view", "picking.do"], "picker")).toEqual(["home", "picking"]);
