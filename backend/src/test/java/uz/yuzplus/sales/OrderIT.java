@@ -2410,6 +2410,52 @@ class OrderIT {
         mvc.perform(get("/api/orders/" + second).cookie(operator)).andExpect(jsonPath("$.total").value("2000.00"));
     }
 
+    /** EQ4: narx faqat «Kirim boʻyicha» (partiya narxi) qoʻyilgan mahsulot katalogda «narx yoʻq» chiqmasin — FEFO partiyasi narxi. */
+    @Test
+    void catalogShowsBatchPriceWhenProductHasOnlyReceiptPrice() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        String name = "EQ4 kirim narxi " + UUID.randomUUID().toString().substring(0, 6);
+        long a = jdbc.sql("""
+                INSERT INTO product (code, name, unit_id, search_text)
+                SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", name)
+                .query(Long.class)
+                .single();
+        long[] b = new long[2];
+        tx.executeWithoutResult(s -> {
+            b[0] = ledger.createBatch(a, "EQ4-1", null, LocalDate.now().plusYears(1), Money.of("1000"), false, "BQ", null);
+            b[1] = ledger.createBatch(a, "EQ4-2", null, LocalDate.now().plusYears(2), Money.of("1000"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", a, "BQ-TST-" + a), List.of(Move.in(p.main(), b[0], 3), Move.in(p.main(), b[1], 5)));
+        });
+        long doc = jdbc.sql("""
+                INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
+                VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
+                .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("b", p.branchId())
+                .param("d", java.sql.Date.valueOf(today()))
+                .param("e", employee())
+                .query(Long.class)
+                .single();
+        for (int i = 0; i < 2; i++) {
+            jdbc.sql("""
+                    INSERT INTO batch_price (batch_id, price_type_id, branch_id, effective_from, amount, price_change_id)
+                    SELECT :bt, id, :b, :d, :amt, :doc FROM price_type WHERE base""")
+                    .param("bt", b[i])
+                    .param("b", p.branchId())
+                    .param("d", java.sql.Date.valueOf(today()))
+                    .param("amt", i == 0 ? 80500 : 90000)
+                    .param("doc", doc)
+                    .update();
+        }
+        // FEFO: birinchi sotiladigan partiya — EQ4-1 (80 500); mahsulot narxi umuman yoʻq
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", String.valueOf(p.warehouseId())).param("q", name).cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(a))
+                .andExpect(jsonPath("$.items[0].price").value("80500.00"));
+    }
+
     /** O10b/c: kodlar egasi (standart to'lov turidan, qo'lda o'zgartirish) → yetkazilganda «Zaxira kodlar» → ishlatildi / hisobdan chiqarish. */
     @Test
     void codesOwnerAndReserveCodesOnDelivery() throws Exception {
