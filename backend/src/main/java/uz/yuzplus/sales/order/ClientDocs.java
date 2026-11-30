@@ -19,6 +19,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellCopyPolicy;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -567,7 +568,9 @@ class ClientDocs {
         text(sh, 1, 0, invoiceDate(d));
         text(sh, 2, 0, invoiceBasis(d));
         parties(sh, d);
-        int shift = items(wb, sh, INVOICE_ITEM_ROW, d, true);
+        // EQ1: «Soʻmma QQS b-n» dan keyin jadval tashqarisida hech narsa yoʻq (IKPU ustuni olib tashlandi)
+        int shift = items(wb, sh, INVOICE_ITEM_ROW, d);
+        sh.setColumnHidden(12, true);
         int total = INVOICE_ITEM_ROW + 1 + shift;
         totals(wb, sh, total, d);
         text(sh, total + 1, 0, "JAMI: " + d.words());
@@ -579,7 +582,7 @@ class ClientDocs {
         text(sh, 1, 0, specDate(d));
         text(sh, 2, 8, nz(d.contractNumber()) + " sonli shartnomaga");
         parties(sh, d);
-        int shift = items(wb, sh, SPEC_ITEM_ROW, d, false);
+        int shift = items(wb, sh, SPEC_ITEM_ROW, d);
         int total = SPEC_ITEM_ROW + 1 + shift;
         totals(wb, sh, total, d);
         text(sh, total + 1, 0, "JAMI: " + d.words());
@@ -613,18 +616,52 @@ class ClientDocs {
     private static void parties(XSSFSheet sh, Doc d) {
         Party s = d.seller();
         String[] seller = {s.name(), s.address(), s.phone(), s.account(), s.mfo(), s.ifut(), s.bank(), s.tin()};
-        for (int i = 0; i < seller.length; i++) {
-            text(sh, 6 + i, 2, nz(seller[i]));
-        }
         Party b = d.buyer();
         String[] buyer = {b.name(), b.address(), b.phone(), b.account(), b.mfo(), b.tin(), b.treasuryAccount(), b.bank(), b.treasuryTin()};
-        for (int i = 0; i < buyer.length; i++) {
-            text(sh, 6 + i, 8, nz(buyer[i]));
+        requisites(sh, PARTY_ROW, PARTY_SELLER_COL, PARTY_SELLER_LAST_COL, seller);
+        requisites(sh, PARTY_ROW, PARTY_BUYER_COL, PARTY_BUYER_LAST_COL, buyer);
+    }
+
+    /** Rekvizitlar boshlanadigan qator va ustunlar (0 dan; C–E — yetkazib beruvchi, I–L — sotib oluvchi). */
+    static final int PARTY_ROW = 6;
+    static final int PARTY_SELLER_COL = 2;
+    static final int PARTY_SELLER_LAST_COL = 4;
+    static final int PARTY_BUYER_COL = 8;
+    static final int PARTY_BUYER_LAST_COL = 11;
+
+    /**
+     * EQ1: bir tomonning HAMMA rekvizitlari bir xil shrift va oʻlchamda — «Nomi» katagining uslubida va bir xil kenglikda
+     * (birlashtirilgan). Shablonda sotib oluvchi telefoni (I9) Arial 8 va birlashtirilmagan edi — kichik chiqardi.
+     */
+    private static void requisites(XSSFSheet sh, int first, int col, int lastCol, String[] values) {
+        CellStyle style = cell(sh, first, col).getCellStyle();
+        for (int i = 0; i < values.length; i++) {
+            int r = first + i;
+            Cell c = cell(sh, r, col);
+            c.setCellValue(nz(values[i]));
+            c.setCellStyle(style);
+            boolean merged = false;
+            for (int m = sh.getNumMergedRegions() - 1; m >= 0; m--) {
+                CellRangeAddress a = sh.getMergedRegion(m);
+                if (a.getFirstRow() <= r && a.getLastRow() >= r && a.getFirstColumn() <= lastCol && a.getLastColumn() >= col) {
+                    if (a.getFirstRow() == r && a.getLastRow() == r && a.getFirstColumn() == col && a.getLastColumn() == lastCol) {
+                        merged = true;
+                    } else {
+                        sh.removeMergedRegion(m);
+                    }
+                }
+            }
+            for (int k = col + 1; k <= lastCol; k++) {
+                cell(sh, r, k).setCellStyle(style);
+            }
+            if (!merged) {
+                sh.addMergedRegion(new CellRangeAddress(r, r, col, lastCol));
+            }
         }
     }
 
     /** Faktura/spetsifikatsiya tovar qatorlari; qaytaradi — keyingi qatorlar qanchaga surilgani. */
-    private static int items(XSSFWorkbook wb, XSSFSheet sh, int first, Doc d, boolean ikpu) {
+    private static int items(XSSFWorkbook wb, XSSFSheet sh, int first, Doc d) {
         int n = d.lines().size();
         int shift = expand(sh, first, n);
         CellStyle qtyStyle = format(wb, sh, first, 4);
@@ -647,9 +684,6 @@ class ClientDocs {
             text(sh, r, 9, vatText(c));
             money(sh, r, 10, c.vat(), money.get(10));
             money(sh, r, 11, c.gross(), money.get(11));
-            if (ikpu) {
-                text(sh, r, 12, nz(l.ikpu()));
-            }
             height(sh, r, l.name(), 40, 27f, 26f);
         }
         return shift;
