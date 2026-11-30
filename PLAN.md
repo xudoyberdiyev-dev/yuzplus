@@ -80,6 +80,14 @@ Qoʻshimcha pullik modul sifatida (super admin «qoʻshimcha modullar»). AI faq
 - [ ] **(V3)** AI7 Haydovchi marshruti optimallashtirish.
 - [ ] **(V3)** AI8 Buyurtma navbati: aqlli ustuvorlik, ertangi tiqilish prognozi, kechikish ildiz sababi, mijozga avtomatik ETA xabari (NQ ustiga).
 
+## ⏸ INT — TASHQI INTEGRATSIYALAR (egasi 30.11.2026: «asta-asta integratsiya qilamiz») — V2, TASDIQ KUTMOQDA, QILMANG
+Har biri uchun egasidan: shartnoma / API kaliti (sir — faqat env). Tartib taklifi:
+- [ ] INT1 «Asl belgisi» (markirovka) — kodlarni API orqali tekshirish/topshirish.
+- [ ] INT2 E-faktura: Didox (+ boshqa operator) — hisob-faktura avtomatik yuborish, holatini olish.
+- [ ] INT3 Bank koʻchirmasi — import/API, avtomatik moslash (B3 bilan).
+- [ ] INT4 1C — katalog/qoldiq/hujjat almashinuvi (qoʻshimcha modul).
+- [ ] INT5 Click / Payme / Uzum — mijoz toʻlovlari.
+
 ## ⏸ V2 — MIJOZ TALABLARI (25.11.2026, egasi orqali) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 Manba: `docs/notes/v2/mijoz-talablari-25-11.docx`. Egasi qarorlari: 25.11 23:50 soʻrovnoma. Egasi 25.11 23:56: M1–M6 tasdiq kutayotgan rejalarga qoʻshildi; **qaysi versiyada va qachon qilinishi keyin egasi bilan aniqlanadi**. M7 va M5 dagi «5 ta izoh» — mijozdan soʻraladi (javob kelguncha rejaga kiritilmaydi).
 - [ ] **V2-M1 Inventar (korxona mol-mulki)** — oddiy roʻyxat (egasi qarori): nomi, inventar raqami, toifa, qiymati, sotib olingan sana, joyi (filial/xona), mas'ul xodim, holati (ishlayapti/taʼmirda/hisobdan chiqarilgan); xodimga topshirish/qaytarish tarixi (jurnal), xodim ishdan ketsa — undagi buyumlar roʻyxati. Amortizatsiya yoʻq.
