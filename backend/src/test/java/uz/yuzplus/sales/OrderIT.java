@@ -2471,7 +2471,8 @@ class OrderIT {
                     .update();
         }
         // FEFO: birinchi sotiladigan partiya — EQ4-1 (80 500); mahsulot narxi umuman yoʻq
-        mvc.perform(get("/api/orders/catalog").param("warehouseId", String.valueOf(p.warehouseId())).param("q", name).cookie(operator))
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", String.valueOf(p.warehouseId())).param("productIds", String.valueOf(a))
+                        .cookie(operator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(a))
                 .andExpect(jsonPath("$.items[0].price").value("80500.00"));
