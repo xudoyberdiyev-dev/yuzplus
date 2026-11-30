@@ -2,6 +2,8 @@
 
 Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testlar → CI yashil → hisobot. Bosqich tugasa — `develop → main` PR.
 
+> **DOMEN (30.11.2026):** `100plus.uz` aHOST’da sotib olindi (shartnoma ДХ-8592-11/26, 24.11.2027 gacha), DNS xosting aHOST (rdns1–3.ahost.uz). Vercel `medix` loyihasiga `app.100plus.uz` qoʻshildi; aHOST DNS: CNAME `app` → `dac9b7f405d2f1d5.vercel-dns-017.com.` (TTL 3600). cctld.uz faollashtirishini kutmoqda (1–2 ish kuni). Keyin: tekshiruv, mobil `EXPO_PUBLIC_API_URL` → app.100plus.uz + yangi APK (egasi bilan), landing → `100plus.uz`.
+
 > **QOIDA (30.11.2026):** V1 dagi yangi ishlar V2 (B2B/SaaS) ni hisobga olib qilinadi — mijozga xos narsa qattiq yozilmaydi, **kompaniya sozlamasi / shablon / modul** sifatida quriladi (masalan, terish fakturasi — shablon). Bitta kod, farq — tarif va sozlamada.
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
