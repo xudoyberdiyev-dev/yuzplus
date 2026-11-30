@@ -198,8 +198,8 @@ class ReturnsReportIT {
         long pb = product("Vitamin C", null, null);
         long ba = batch(pa, "8000.00");
         long bb = batch(pb, "5000.00");
-        Session op1 = loginAs("OPERATOR", b);
-        Session op2 = loginAs("OPERATOR", b);
+        Session op1 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Session op2 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
         Cookie director = loginAs("DIRECTOR", b).cookie();
         Cookie manager = loginAs("BRANCH_MANAGER", b).cookie();
         Cookie cashier = loginAs("CASHIER", b).cookie();

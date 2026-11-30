@@ -121,8 +121,8 @@ class SalesReportIT {
         long b = branch();
         long other = branch();
         long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b).query(Long.class).single();
-        Session op1 = loginAs("OPERATOR", b);
-        Session op2 = loginAs("OPERATOR", b);
+        Session op1 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
+        Session op2 = loginAs(uz.yuzplus.TestRoles.operatorWithOwnReports(jdbc), b);
         Cookie director = loginAs("DIRECTOR", b).cookie();
         Cookie manager = loginAs("BRANCH_MANAGER", b).cookie();
         Cookie cashier = loginAs("CASHIER", b).cookie();

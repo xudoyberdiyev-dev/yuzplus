@@ -26,7 +26,8 @@ class OperatorHomeController {
     }
 
     @GetMapping("/api/home/operator")
-    @PreAuthorize("hasAuthority('reports.own')")
+    // EQ2: operatorda «Hisobotlar» (reports.*) yoʻq — oʻz bosh sahifasi buyurtma kiritish ruxsati bilan ochiladi
+    @PreAuthorize("hasAnyAuthority('reports.own', 'orders.create')")
     @Operation(summary = "Operator bosh sahifasi: o'z sof savdosi, buyurtma holatlari, «Diqqat talab qiladi», eng katta mijozlar")
     OperatorHome.OperatorHomeView operatorHome(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {

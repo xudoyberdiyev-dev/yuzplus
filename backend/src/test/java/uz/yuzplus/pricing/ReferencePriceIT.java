@@ -240,7 +240,9 @@ class ReferencePriceIT {
     @Test
     void readsCsvAndHidesPurchaseFromUsersWithoutCost() throws Exception {
         long branch = branch();
-        Cookie operator = loginAs("OPERATOR", branch);
+        // EQ2: OPERATOR da referent narx yoʻq — tannarxsiz foydalanuvchi sinov roli bilan
+        mvc.perform(get("/api/reference-prices/profile").cookie(loginAs("OPERATOR", branch))).andExpect(status().isForbidden());
+        Cookie operator = loginAs(uz.yuzplus.TestRoles.operatorWithReferencePrices(jdbc), branch);
         MockMultipartFile csv = new MockMultipartFile("file", "ref.csv", "text/csv",
                 "Nomi;Shtrix-kod;Narx\nAnalgin;478000;1 250,50\n".getBytes(StandardCharsets.UTF_8));
         mvc.perform(multipart("/api/reference-prices/read").file(csv).with(csrf()).cookie(operator))
