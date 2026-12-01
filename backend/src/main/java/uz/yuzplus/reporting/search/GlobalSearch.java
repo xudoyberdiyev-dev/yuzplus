@@ -115,7 +115,7 @@ public class GlobalSearch {
         boolean customers = permissions.contains("clients.view");
         boolean suppliers = permissions.contains("suppliers.view");
         if (customers || suppliers) {
-            hits.addAll(counterparties(q, words, customers, suppliers));
+            hits.addAll(counterparties(q, words, customers, suppliers, permissions, actor.employeeId()));
         }
         if (permissions.contains("staff.view")) {
             hits.addAll(employees(actor, q.toLowerCase(java.util.Locale.ROOT).split("\\s+")));
@@ -175,10 +175,16 @@ public class GlobalSearch {
     }
 
     /** Ruxsat: mijozlar — clients.view, yetkazib beruvchilar — suppliers.view (P1). */
-    private List<Hit> counterparties(String q, String[] words, boolean customers, boolean suppliers) {
+    private List<Hit> counterparties(String q, String[] words, boolean customers, boolean suppliers, Set<String> permissions,
+            long zoneOperatorId) {
         Map<String, Object> params = new HashMap<>();
         params.put("exact", q);
         String scope = customers && suppliers ? "(c.is_customer OR c.is_supplier)" : customers ? "c.is_customer" : "c.is_supplier";
+        // OK2: operator (clients.zoneOnly) — mijozlardan faqat oʻz zonalaridagilari
+        if (customers && permissions.contains(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
+            scope = "(" + scope + ") AND (NOT c.is_customer OR " + uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id") + ")";
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOperatorId);
+        }
         String sql = "SELECT c.id, c.name, c.tin, c.is_customer FROM counterparty c WHERE " + scope + " AND ("
                 + wordsClause("c.search_text", words, params) + " OR c.tin = :exact) ORDER BY (c.tin = :exact) DESC, c.name LIMIT " + PER_GROUP;
         return jdbc.sql(sql)
