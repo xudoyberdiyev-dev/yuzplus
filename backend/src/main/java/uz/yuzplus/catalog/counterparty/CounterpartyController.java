@@ -67,7 +67,9 @@ class CounterpartyController {
     private final ProductImport files;
 
     CounterpartyController(Counterparties counterparties, CurrentActor currentActor, CounterpartyExcel excel, CounterpartyOverview overview,
-            CounterpartyDocuments documents, CounterpartyImport importer, ProductImport files) {
+            CounterpartyDocuments documents, CounterpartyImport importer, ProductImport files,
+            uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.counterparties = counterparties;
         this.currentActor = currentActor;
         this.excel = excel;
@@ -76,6 +78,8 @@ class CounterpartyController {
         this.importer = importer;
         this.files = files;
     }
+
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
     private Actor actor() {
         return currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
@@ -110,6 +114,7 @@ class CounterpartyController {
     }
 
     private CounterpartyDetail detail(long id) {
+        zoneScope.requireVisible(id); // OK2: operator — faqat oʻz zonalari mijozlari
         return counterparties.find(id, actor()).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -128,7 +133,7 @@ class CounterpartyController {
             @RequestParam(defaultValue = "50") int size,
             Authentication auth) {
         return counterparties.search(q, scope(auth, role), status, regionId, sort(sort, sortByTin), desc, Math.max(page, 0),
-                Math.clamp(size, 1, 200));
+                Math.clamp(size, 1, 200), zoneScope.restrictedOperator().orElse(null));
     }
 
     /** P1: mijozlar — clients.view, YB — suppliers.view; ALL faqat ruxsat etilgan tomonga toraytiriladi. */
@@ -281,7 +286,8 @@ class CounterpartyController {
         };
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"" + file + "\"");
-        CounterpartyPage rows = counterparties.search(q, scope, status, regionId, sort(sort, false), desc, 0, CounterpartyExcel.MAX_EXPORT_ROWS);
+        CounterpartyPage rows = counterparties.search(q, scope, status, regionId, sort(sort, false), desc, 0, CounterpartyExcel.MAX_EXPORT_ROWS,
+                zoneScope.restrictedOperator().orElse(null));
         if (ids != null && !ids.isEmpty()) {
             Set<Long> only = Set.copyOf(ids);
             List<CounterpartyRow> picked = rows.items().stream().filter(r -> only.contains(r.id())).toList();
@@ -361,7 +367,9 @@ class CounterpartyController {
     @Operation(summary = "Kontragent qo'shish")
     CounterpartyDetail create(@Valid @RequestBody CounterpartyRequest r, Authentication auth) {
         requireEdit(auth, r.customer(), r.supplier());
-        return detail(counterparties.create(r));
+        long created = counterparties.create(r);
+        // Yangi mijoz — yaratganga javob qaytadi (zonasi boʻlmasa operator roʻyxatida keyin koʻrinmaydi — OK2)
+        return counterparties.find(created, actor()).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
     @PutMapping("/{id}")

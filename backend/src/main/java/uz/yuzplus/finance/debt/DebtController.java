@@ -28,7 +28,11 @@ class DebtController {
     private final DebtActPdf actPdf;
     private final ReconActDoc actDocs;
 
-    DebtController(Debts debts, DebtActPdf actPdf, ReconActDoc actDocs, CurrentActor currentActor) {
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+
+    DebtController(Debts debts, DebtActPdf actPdf, ReconActDoc actDocs, CurrentActor currentActor,
+            uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.actDocs = actDocs;
         this.actPdf = actPdf;
         this.debts = debts;
@@ -50,6 +54,7 @@ class DebtController {
     @PreAuthorize("hasAuthority('cdebt.view')")
     @Operation(summary = "Mijozning ochiq hujjatlari (eng eskisi birinchi)")
     List<Debts.DebtDoc> customerDocs(@PathVariable long id, @RequestParam(required = false) Long branchId) {
+        zoneScope.requireVisible(id); // OK2
         return debts.docs(actor(), Side.CUSTOMER, branchId, id);
     }
 

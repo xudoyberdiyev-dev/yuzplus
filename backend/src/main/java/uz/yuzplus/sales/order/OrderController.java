@@ -58,9 +58,12 @@ class OrderController {
     record ReturnAcceptRequest(@jakarta.validation.constraints.NotNull(message = "{validation.required}") @jakarta.validation.constraints.Min(0)
             Integer receivedQty) {}
 
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+
     OrderController(Orders orders, OrderPicking picking, OrderMonitor monitor, OrderIssues issues, OrderSales sales, OrderWaybillPdf waybill,
             OrderPickSheetPdf pickSheet, OrderInvoices invoices, OrderInvoicePdf invoicePdf, OrderInvoiceExcel invoiceExcel, CurrentActor currentActor,
-            CodesOwners codesOwners) {
+            CodesOwners codesOwners, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.codesOwners = codesOwners;
         this.pickSheet = pickSheet;
         this.invoices = invoices;
@@ -271,6 +274,7 @@ class OrderController {
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Buyurtma qoralamasi", description = "Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.")
     OrderDetail create(@Valid @RequestBody OrderRequest r, Authentication auth) {
+        zoneScope.requireVisible(r.customerId()); // OK2: operator — faqat oʻz zonalari mijozlaridan
         return detail(orders.create(actor(), r, has(auth, "orders.discount")));
     }
 
@@ -278,6 +282,7 @@ class OrderController {
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Qoralamani tahrirlash")
     OrderDetail update(@PathVariable long id, @Valid @RequestBody OrderRequest r, Authentication auth) {
+        zoneScope.requireVisible(r.customerId());
         orders.update(actor(), id, r, has(auth, "orders.discount"));
         return detail(id);
     }
