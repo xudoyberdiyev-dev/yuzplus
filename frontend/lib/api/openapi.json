@@ -25127,6 +25127,30 @@
           "receipts"
         ]
       }
+    },
+    "/api/products/possible-duplicates": {
+      "get": {
+        "operationId": "possibleDuplicates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PossibleDuplicate"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "x",
+        "tags": [
+          "products"
+        ]
+      }
     }
   },
   "components": {
@@ -31700,10 +31724,18 @@
           },
           "sameName": {
             "$ref": "#/components/schemas/Ref"
+          },
+          "similar": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            },
+            "description": "x"
           }
         },
         "required": [
-          "barcodes"
+          "barcodes",
+          "similar"
         ]
       },
       "EditRequest": {
@@ -42881,6 +42913,12 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+          },
+          "noBarcodeReason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0,
+            "description": "x"
           }
         },
         "required": [
@@ -52852,6 +52890,65 @@
           "invoice",
           "receipts",
           "supplier"
+        ]
+      },
+      "DupSide": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastMove": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "manufacturer": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "active",
+          "code",
+          "id",
+          "name",
+          "stock"
+        ]
+      },
+      "PossibleDuplicate": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/DupSide"
+          },
+          "b": {
+            "$ref": "#/components/schemas/DupSide"
+          },
+          "exact": {
+            "type": "boolean"
+          },
+          "similarity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "exact",
+          "similarity"
         ]
       }
     }

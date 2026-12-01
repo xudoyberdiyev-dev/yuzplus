@@ -255,6 +255,11 @@ test("CEO: mahsulot qoʻshish va narx oʻrnatish (NO)", async ({ page }) => {
   await field(page, "Shtrix-kodlar").press("Enter");
   await expect(page.getByText(/Shtrix-kod 8 \(EAN-8\) yoki 13/)).toBeVisible();
   await field(page, "Shtrix-kodlar").fill("");
+  // DP1.2: yangi mahsulotda shtrix-kod majburiy
+  await page.getByRole("button", { name: "Saqlash", exact: true }).click();
+  await expect(page.getByText("Shtrix-kod majburiy — kamida bittasini kiriting")).toBeVisible();
+  await field(page, "Shtrix-kodlar").fill("4780000000007");
+  await field(page, "Shtrix-kodlar").press("Enter");
   await page.getByRole("button", { name: "Saqlash", exact: true }).click();
   await expect(page.getByText("Mahsulot saqlandi")).toBeVisible();
   await expect(page).toHaveURL(/\/products\/\d+$/);

@@ -129,11 +129,12 @@ class ProductImportIT {
         int check = (10 - sum % 10) % 10;
         String bc = base + check;
         String badBc = base + (check + 1) % 10;
+        String bc2 = "IT-" + tag; // DP1.2: shtrix-kod majburiy (ichki kod — EAN tekshiruvisiz)
         String body = "{\"rows\":[" + String.join(",",
                 row(1, "name", "Wiz A " + tag, "classifier", "Paracetamol", "maker", "Wiz Zavod " + tag, "cat", "Wiz Kat " + tag,
                         "ikpu", ikpu, "farmId", "F1", "barcode", bc, "form", "Tabletka", "pack", "10"),
                 row(2, "code", "123", "name", "Wiz B " + tag, "classifier", "X", "maker", "Wiz Zavod " + tag, "cat", "Wiz Kat " + tag,
-                        "ikpu", ikpu, "farmId", "F2", "form", "Nomaʼlum"),
+                        "ikpu", ikpu, "farmId", "F2", "form", "Nomaʼlum", "barcode", bc2),
                 row(3, "name", "Wiz C " + tag, "classifier", "X", "maker", "Wiz Zavod " + tag, "cat", "K", "ikpu", ikpu, "farmId", "F3",
                         "barcode", badBc),
                 row(4, "name", "Wiz A " + tag, "classifier", "X", "maker", "wiz zavod " + tag, "cat", "K", "ikpu", ikpu, "farmId", "F4"),
@@ -151,8 +152,9 @@ class ProductImportIT {
                 .andExpect(jsonPath("$.rows[1].messages[0].key").value("pCodeAuto"))
                 .andExpect(jsonPath("$.rows[1].messages[1].key").value("pFormUnknown"))
                 .andExpect(jsonPath("$.rows[2].messages[0].key").value("pBcBad"))
-                .andExpect(jsonPath("$.rows[3].messages[0].key").value("pNameDupFile"))
-                .andExpect(jsonPath("$.rows[3].messages[0].params.r").value("1"))
+                .andExpect(jsonPath("$.rows[3].messages[0].key").value("pBcRequired"))
+                .andExpect(jsonPath("$.rows[3].messages[1].key").value("pNameDupFile"))
+                .andExpect(jsonPath("$.rows[3].messages[1].params.r").value("1"))
                 .andExpect(jsonPath("$.rows[4].messages[0].key").value("pIkpuBad"))
                 .andExpect(jsonPath("$.rows[4].messages[1].key").value("pBcDupFile"))
                 .andExpect(jsonPath("$.rows[5].messages[0].key").value("pReq"))

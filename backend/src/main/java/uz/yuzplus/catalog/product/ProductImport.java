@@ -302,6 +302,11 @@ public class ProductImport {
                     barcodes.add(b);
                 }
             }
+            // DP1.2: yangi mahsulotda shtrix-kod majburiy (istisno — products.noBarcode ruxsati, sabab «Excel import»)
+            boolean noBarcodeAllowed = Products.currentHasAuthority("products.noBarcode");
+            if (barcodes.isEmpty() && !msgs.stream().anyMatch(m -> m.key().startsWith("pBc"))) {
+                msgs.add(noBarcodeAllowed ? warn("pBcNone") : err("pBcRequired"));
+            }
             String vat = v.get("vat").replace(",", ".").replace("%", "").strip();
             if (vat.isEmpty()) {
                 vat = defaultVat;
@@ -330,6 +335,11 @@ public class ProductImport {
                     if (same != null) {
                         msgs.add(err("pNameDup", "n", same.name()));
                     }
+                }
+                // DP1.3: oʻxshash nom (pg_trgm ≥ 0,6) — ogohlantirish ustuni
+                List<ProductModels.Ref> like = products.similar(v.get("name"), null);
+                if (!like.isEmpty() && msgs.stream().noneMatch(m -> "pNameDup".equals(m.key()))) {
+                    msgs.add(warn("pNameSimilar", "n", like.getFirst().name()));
                 }
                 String nk = ProductExcel.key(v.get("name")) + "|" + makerKey;
                 Integer prev = seenNames.get(nk);
@@ -363,7 +373,7 @@ public class ProductImport {
                             ProductExcel.blank(v.get("farmId")), barcodes, ProductExcel.yes(v.get("controlled")),
                             ProductExcel.yes(v.get("marked")), ProductExcel.yes(v.get("prescription")), vat, min, max, form,
                             ProductExcel.blank(v.get("dose")), pack, pack, ProductExcel.blank(v.get("note")), null, false,
-                            products.defaultLocation(ProductExcel.blank(v.get("location"))));
+                            products.defaultLocation(ProductExcel.blank(v.get("location"))), barcodes.isEmpty() ? "Excel import" : null);
                     createdCode = products.create(pr, code.isEmpty() ? null : code).code();
                     created++;
                 }

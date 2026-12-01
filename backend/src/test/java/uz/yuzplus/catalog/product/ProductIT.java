@@ -88,7 +88,8 @@ class ProductIT {
 
     private String body(String name, Long manufacturerId, String barcode) {
         return "{\"name\":\"" + name + "\",\"unitId\":" + unitId() + (manufacturerId == null ? "" : ",\"manufacturerId\":" + manufacturerId)
-                + (barcode == null ? "" : ",\"barcodes\":[\"" + barcode + "\"]")
+                // DP1.2: yangi mahsulotda shtrix-kod majburiy — berilmasa tasodifiy (noyob) kod
+                + ",\"barcodes\":[\"" + (barcode == null ? "IT-" + UUID.randomUUID().toString().substring(0, 12) : barcode) + "\"]"
                 + ",\"controlled\":false,\"marked\":true,\"prescription\":false,\"vatRate\":\"12\",\"minQty\":2,\"maxQty\":100}";
     }
 
@@ -210,7 +211,8 @@ class ProductIT {
                 .andExpect(jsonPath("$.code").value("product.minMax"));
 
         // Tahrirlash: nom o'zgaradi, shtrix-kod olib tashlanadi
-        mvc.perform(json(put("/api/products/" + id), purchaser, body("Paracetamol " + tag + " 200 mg", m, null)))
+        mvc.perform(json(put("/api/products/" + id), purchaser,
+                        body("Paracetamol " + tag + " 200 mg", m, null).replaceFirst(",\"barcodes\":\\[\"[^\"]*\"\\]", "")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Paracetamol " + tag + " 200 mg"))
                 .andExpect(jsonPath("$.barcodes", hasSize(0)));
@@ -374,5 +376,75 @@ class ProductIT {
                 .andExpect(jsonPath("$.barcodes", hasSize(0)));
         // Operator — shakl tekshiruviga ruxsat yo'q
         mvc.perform(get("/api/products/new-code").cookie(loginAs("OPERATOR"))).andExpect(status().isForbidden());
+    }
+
+    /** DP1 (egasi 01.12): normallashtirilgan nom + ishlab chiqaruvchi — qattiq taqiq (parallel ham); shtrix-kod majburiy; oʻxshashlar. */
+    @Test
+    void duplicateProductsAreRejectedAndBarcodeRequired() throws Exception {
+        Cookie purchaser = loginAs("PURCHASER");
+        Cookie admin = loginAs("ADMIN");
+        String tag = uniq();
+        long m = manufacturer("DP1 Zavod " + tag);
+        long first = id(mvc.perform(json(post("/api/products"), purchaser, body("Paracetamol " + tag + " 500 mg №10", m, null)))
+                .andExpect(status().isCreated()).andReturn());
+
+        // Normallashtirish: registr, boʻsh joy/tinish, №/N, мг/mg, kirill-lotin oʻxshash harflar
+        for (String twin : new String[] {"PARACETAMOL " + tag + " 500MG N10", "Pаracetamol  " + tag + " 500-мг No.10"}) {
+            mvc.perform(json(post("/api/products"), purchaser, body(twin, m, null)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("product.duplicateName"))
+                    .andExpect(jsonPath("$.ref.type").value("product"))
+                    .andExpect(jsonPath("$.ref.id").value(first));
+        }
+        // Boshqa ishlab chiqaruvchi — mumkin
+        mvc.perform(json(post("/api/products"), purchaser, body("Paracetamol " + tag + " 500 mg №10", manufacturer("DP1 Boshqa " + tag), null)))
+                .andExpect(status().isCreated());
+        // Tahrirda ham: boshqa mahsulot nomini shu nomga oʻzgartirib boʻlmaydi
+        long second = id(mvc.perform(json(post("/api/products"), purchaser, body("Ibuprofen " + tag, m, null)))
+                .andExpect(status().isCreated()).andReturn());
+        mvc.perform(json(put("/api/products/" + second), purchaser, body("paracetamol " + tag + " 500mg №10", m, null)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("product.duplicateName"));
+
+        // Oʻxshash nom — «Shu mahsulotmi?» (rad etilmaydi)
+        mvc.perform(get("/api/products/duplicates").cookie(purchaser).param("name", "Paracetamol " + tag + " 500 mg №20")
+                        .param("manufacturerId", String.valueOf(m)))
+                .andExpect(jsonPath("$.sameName").doesNotExist())
+                .andExpect(jsonPath("$.similar[0].id").value(first));
+
+        // Shtrix-kod majburiy: Xarid — rad; Admin (products.noBarcode) — sabab bilan, audit
+        String noBc = body("Shtrixsiz " + tag, m, null).replaceFirst(",\"barcodes\":\\[\"[^\"]*\"\\]", "");
+        mvc.perform(json(post("/api/products"), purchaser, noBc))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("product.barcodeRequired"));
+        mvc.perform(json(post("/api/products"), admin, noBc))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("product.noBarcodeReasonRequired"));
+        long nb = id(mvc.perform(json(post("/api/products"), admin, noBc.replace("}", ",\"noBarcodeReason\":\"Import qilinadigan eski mahsulot\"}")))
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'product.noBarcode' AND entity_id = :id")
+                .param("id", String.valueOf(nb)).query(Long.class).single()).isEqualTo(1);
+
+        // Parallel: bir xil yangi nom bilan 4 ta soʻrov — faqat bittasi yaratiladi
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            java.util.List<java.util.concurrent.Future<Integer>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                String b = body("Sitramon " + tag, m, null);
+                fs.add(pool.submit(() -> mvc.perform(json(post("/api/products"), purchaser, b)).andReturn().getResponse().getStatus()));
+            }
+            java.util.List<Integer> codes = new java.util.ArrayList<>();
+            for (var f : fs) {
+                codes.add(f.get());
+            }
+            assertThat(codes).containsOnly(201, 409);
+            assertThat(codes.stream().filter(c -> c == 201).count()).isEqualTo(1);
+        } finally {
+            pool.shutdown();
+        }
+
+        // Ehtimoliy dublikatlar — Admin koʻradi (faqat oʻqish), Xarid — yoʻq
+        mvc.perform(get("/api/products/possible-duplicates").cookie(admin)).andExpect(status().isOk());
+        mvc.perform(get("/api/products/possible-duplicates").cookie(purchaser)).andExpect(status().isForbidden());
     }
 }

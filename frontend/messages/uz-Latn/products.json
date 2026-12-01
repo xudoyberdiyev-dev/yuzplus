@@ -306,7 +306,12 @@
       "check": "Nazorat raqami notoʻgʻri — shtrix-kodni tekshiring",
       "have": "Bu shtrix-kod allaqachon qoʻshilgan",
       "dup": "{code} shtrix-kodi boshqa mahsulotda:",
-      "remove": "{code} shtrix-kodini olib tashlash"
+      "remove": "{code} shtrix-kodini olib tashlash",
+      "required": "Shtrix-kod majburiy — kamida bittasini kiriting",
+      "none": "Shtrix-kodi yoʻq",
+      "noneHelp": "Istisno: sababi audit jurnaliga yoziladi",
+      "noneReason": "Sabab",
+      "noneReasonReq": "Sababini yozing — kamida 3 belgi"
     },
     "lockedTip": "Bu mahsulot boʻyicha harakat (kirim, sotuv, qoldiq) bor — oʻzgartirib boʻlmaydi",
     "ctrlHelp": "Seyf zonasi va mijoz litsenziyasi talab qilinadi",
@@ -348,7 +353,8 @@
     "locationHint": "{warehouse} ombori",
     "locationNone": "Sizning filialingizda faol ombor yoʻq.",
     "secNav": "Boʻlimlar",
-    "secErr": "Xato bor"
+    "secErr": "Xato bor",
+    "similar": "Oʻxshash nomli mahsulotlar bor — shu mahsulotmi?"
   },
   "wizard": {
     "title": "Excelʼdan yuklash",
@@ -477,8 +483,28 @@
       "pVatBad": "QQS stavkasi notoʻgʻri: «{t}»",
       "pIntBad": "{f} — butun musbat son boʻlishi kerak: «{t}»",
       "pMaxMin": "Min Max dan katta",
-      "pTooLong": "{f} juda uzun"
+      "pTooLong": "{f} juda uzun",
+      "pBcRequired": "Shtrix-kod yoʻq — yangi mahsulotga majburiy",
+      "pBcNone": "Shtrix-kodsiz qoʻshiladi (sabab: «Excel import»)",
+      "pNameSimilar": "Oʻxshash nom katalogda bor: {n} — shu mahsulotmi?"
     }
   },
-  "unlimited": "Cheksiz"
+  "unlimited": "Cheksiz",
+  "duplicates": {
+    "title": "Ehtimoliy dublikatlar",
+    "sub": "Bir xil ishlab chiqaruvchi, nomi bir xil yoki oʻxshash mahsulotlar. Faqat koʻrish — birlashtirish keyingi bosqichda (egasi tasdigʻi bilan).",
+    "forbidden": "Bu roʻyxatni faqat Direktor va Bosh administrator koʻradi.",
+    "a": "Mahsulot",
+    "b": "Ehtimoliy dublikati",
+    "maker": "Ishlab chiqaruvchi",
+    "kind": "Moslik",
+    "exact": "Nomi bir xil",
+    "similar": "Oʻxshash {p}%",
+    "stock": "qoldiq {n}",
+    "lastMove": "oxirgi harakat {d}",
+    "noMove": "harakat yoʻq",
+    "inactive": "faol emas",
+    "emptyT": "Dublikat topilmadi",
+    "emptyD": "Bir xil yoki oʻxshash nomli mahsulotlar yoʻq."
+  }
 }
