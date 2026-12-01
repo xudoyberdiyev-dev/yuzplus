@@ -2,6 +2,8 @@
 
 Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testlar → CI yashil → hisobot. Bosqich tugasa — `develop → main` PR.
 
+> **🚆 FRONTEND → RAILWAY (01.12.2026, egasi):** Railway `upbeat-hope` loyihasida `frontend` xizmati (EU West, `main`, Root `/frontend`, Dockerfile, healthcheck `/login`, watch `/frontend/**`, `BACKEND_URL=http://${{medix-backend.RAILWAY_PRIVATE_DOMAIN}}:8080`, `PORT=3000`). Railway domeni `frontend-production-09457a94.up.railway.app`; `app.100plus.uz` Railway’ga qoʻshildi, aHOST DNS: CNAME `app` → `82guclgc.up.railway.app`, TXT `_railway-verify.app`. Oʻlchov: `/api/auth/me` Railway ~180–220 ms vs Vercel ~430–2000 ms. Vercel hozircha zaxira sifatida qoladi (DNS tarqalib, barqarorlik tasdiqlangach oʻchiriladi). Mobil APK hali `medix-sage-delta.vercel.app` da.
+
 > **🗓 YOʻL XARITASI (egasi 30.11.2026 23:46):** **V1 — 2026-yil 31-dekabrgacha TOʻLIQ tugaydi.** Keyin 3–4 ta kompaniyaga pilot: 1–2 oy (yanvar–fevral) ishlatib koʻrish, ishonch hosil qilish. **V2 — taxminan 2027-fevraldan.** Dekabr ustuvorligi: egasi topshiriqlari (EQ va keyingilar) → hisob-kitob toʻgʻriligi (HQ) → xavfsizlik (XV-1/2/4) → zaxira + monitoring → buyurtma navbati (NQ). Pilot uchun: har kompaniya alohida nusxa (V2 gacha koʻp kompaniyali poydevor yoʻq) yoki SA0 ni oldinroq — egasi qarori.
 
 > **DOMEN (30.11.2026):** `100plus.uz` aHOST’da sotib olindi (shartnoma ДХ-8592-11/26, 24.11.2027 gacha), DNS xosting aHOST (rdns1–3.ahost.uz). Vercel `medix` loyihasiga `app.100plus.uz` qoʻshildi; aHOST DNS: CNAME `app` → `dac9b7f405d2f1d5.vercel-dns-017.com.` (TTL 3600). cctld.uz faollashtirishini kutmoqda (1–2 ish kuni). Keyin: tekshiruv, mobil `EXPO_PUBLIC_API_URL` → app.100plus.uz + yangi APK (egasi bilan), landing → `100plus.uz`.
