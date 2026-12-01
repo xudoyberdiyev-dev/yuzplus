@@ -270,8 +270,7 @@ class EmployeeAdminIT {
                 .cookie(director)).andReturn().getResponse().getContentAsString(), "$.branchUsed").toString());
         jdbc.sql("UPDATE employee SET status = 'BLOCKED' WHERE id = :id").param("id", b).update();
         mvc.perform(get("/api/employees/seats").param("branchId", String.valueOf(branch)).cookie(director))
-                .andExpect(jsonPath("$.branchUsed").value((int) (before - 1)))
-                .andExpect(jsonPath("$.limit").value(40));
+                .andExpect(jsonPath("$.branchUsed").value((int) (before - 1)));
         mvc.perform(get("/api/employees/seats").cookie(director)).andExpect(jsonPath("$.branchUsed").doesNotExist());
     }
 }

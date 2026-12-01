@@ -182,6 +182,12 @@ class ReceiptIT {
                 + ",\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",\"lines\":[" + String.join(",", lines) + "]}";
     }
 
+    /** KR1: hujjat nusxasi — yangi yuk xati / hisob-faktura raqamlari bilan (takror faktura taqiqlangan). */
+    private static String fresh(String body) {
+        String u = UUID.randomUUID().toString().substring(0, 6);
+        return body.replaceAll("F-77-[0-9a-f]{6}", "F-77-" + u).replaceAll("HF-501-[0-9a-f]{6}", "HF-501-" + u);
+    }
+
     private long stock(long zone, long product) {
         return jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE zone_id = :z AND product_id = :p")
                 .param("z", zone).param("p", product).query(Long.class).single();
@@ -601,7 +607,7 @@ class ReceiptIT {
                 .andExpect(jsonPath(row + ".idleDays").value(org.hamcrest.Matchers.contains(0)));
 
         // 3) Balans yetmaydi — o'tkazilmaydi
-        String kr3 = postedReceipt(admin, bonusDoc.replace("\"B2\"", "\"B3\"").replace("\"250\"", "\"100\""));
+        String kr3 = postedReceipt(admin, fresh(bonusDoc.replace("\"B2\"", "\"B3\"").replace("\"250\"", "\"100\"")));
         send(post("/api/receipts/" + kr3 + "/post"), admin, "{}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("receipt.bonusInsufficient"));
@@ -742,14 +748,14 @@ class ReceiptIT {
                 .andExpect(jsonPath("$.dueDate").value(today().plusDays(30).toString()));
 
         // Qo'lda: kirim sanasidan oldin, lekin hisob-faktura sanasidan keyin — mumkin
-        String manual = withInv.replace("\"paymentType\"", "\"dueDate\":\"" + inv.plusDays(2) + "\",\"paymentType\"");
+        String manual = fresh(withInv).replace("\"paymentType\"", "\"dueDate\":\"" + inv.plusDays(2) + "\",\"paymentType\"");
         send(post("/api/receipts"), purchaser, manual)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.dueDate").value(inv.plusDays(2).toString()))
                 .andExpect(jsonPath("$.dueManual").value(true));
 
         // Hisob-faktura sanasidan oldin — xato
-        String early = withInv.replace("\"paymentType\"", "\"dueDate\":\"" + inv.minusDays(1) + "\",\"paymentType\"");
+        String early = fresh(withInv).replace("\"paymentType\"", "\"dueDate\":\"" + inv.minusDays(1) + "\",\"paymentType\"");
         send(post("/api/receipts"), purchaser, early)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("receipt.dueBeforeDate"));
@@ -790,11 +796,11 @@ class ReceiptIT {
 
         // Ogohlantirish: faktura boshqa, lekin shu mahsulot+partiya yaqinda — izohsiz 409, izoh bilan — saqlanadi + audit
         String inv2 = inv + "B";
-        send(post("/api/receipts"), purchaser, base.formatted(sup, inv2, "", line(a, "t 1", p.main(), 1, 0, "100")))
+        send(post("/api/receipts"), purchaser, base.formatted(sup, inv2, "", line(a, " t-1 ", p.main(), 1, 0, "100")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("receipt.possibleDuplicate"));
         long second = id(send(post("/api/receipts"), purchaser,
-                        base.formatted(sup, inv2, ",\"duplicateReason\":\"Qoʻshimcha yetkazildi\"", line(a, "t 1", p.main(), 1, 0, "100")))
+                        base.formatted(sup, inv2, ",\"duplicateReason\":\"Qoʻshimcha yetkazildi\"", line(a, " t-1 ", p.main(), 1, 0, "100")))
                 .andExpect(status().isCreated()).andReturn());
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'receipt.duplicateAck' AND entity_id = :id")
                 .param("id", String.valueOf(second)).query(Long.class).single()).isEqualTo(1);
