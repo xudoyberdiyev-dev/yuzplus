@@ -39,8 +39,8 @@ Egasi: «kodni umuman koʻrmagan agent» loyihani xolis tekshirsin (arxitektura 
 
 ## 🟠 ET — QUTI ETIKETKALARI (egasi 01.12.2026 11:45, V1) — dizayn: https://claude.ai/artifact/A2E3V27ggkMYn4p19jX72q — egasi dizaynni tasdiqlagach boshlanadi
 Ombor mudiri uchun yangi sahifa «Quti etiketkalari»: tekshiruvdan oʻtgan buyurtmalar, qutilar soni (tekshiruvdagi `places`), har qutiga bitta termoetiketka 57,5 × 60 mm.
-- [ ] ET1 Etiketka maydonlari: sotuvchi, sana, shartnoma №, faktura №, mijoz nomi, manzil, quti raqami «JAMI/N» (10/1 … 10/10), buyurtma №, QR (ixtiyoriy — buyurtma kartasi havolasi).
-- [ ] ET2 Sahifa: roʻyxat (holat: chop etilmagan / chop etildi N/N / qutilar soni yoʻq), tanlash, «hammasi» yoki «faqat tanlangan qutilar» (qayta chop etish), qutilar sonini tuzatish → yetkazishga ham.
+- [ ] ET1 Etiketka maydonlari: sotuvchi, chop etilgan SANA VA VAQT, shartnoma №, faktura №, mijoz nomi TOʻLIQ, manzil TOʻLIQ (qisqartirmasdan; uzun boʻlsa shrift kichrayadi), joylar tarkibi «Original N · Sbor N · Xalta N» + shu joyning turi (ORIGINAL/SBOR/XALTA), quti raqami «JAMI/N» (10/1 … 10/10), buyurtma №, QR (ixtiyoriy — buyurtma kartasi havolasi).
+- [ ] ET2 Joylar tarkibi: jami joylar soni original + sbor + xalta ga boʻlinadi (yigʻindi jami bilan mos boʻlishi shart); raqamlash: avval original, keyin sbor, oxirida xalta. Sahifa: roʻyxat (holat: chop etilmagan / chop etildi N/N / qutilar soni yoʻq), tanlash, «hammasi» yoki «faqat tanlangan qutilar» (qayta chop etish), qutilar sonini tuzatish → yetkazishga ham.
 - [ ] ET3 Chop etish: PDF/HTML sahifa oʻlchami 57,5 × 60 mm (@page), har etiketka alohida sahifa; termoprinterga brauzer orqali. Jurnal (kim, qachon, qaysi qutilar).
 - [ ] ET4 Ruxsat: ombor mudiri (+ omborchi?) — yangi ruxsat kaliti; i18n uch tilda; testlar.
 
