@@ -40,7 +40,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(YuzplusException.class)
     ProblemDetail yuzplus(YuzplusException e) {
-        return problem(e.status(), e.code(), e.args());
+        ProblemDetail pd = problem(e.status(), e.code(), e.args());
+        if (e.refType() != null) {
+            pd.setProperty("ref", Map.of("type", e.refType(), "id", e.refId()));
+        }
+        return pd;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

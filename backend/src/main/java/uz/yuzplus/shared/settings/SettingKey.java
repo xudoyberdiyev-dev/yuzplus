@@ -11,6 +11,8 @@ public enum SettingKey {
     invRemindDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     /** Kirimda yaroqlilik muddati shuncha kundan kam qolsa — ogohlantirish (HQ3, egasi 01.12.2026; standart 90). */
     receiptMinShelfDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
+    /** KR1.2 (egasi 01.12.2026): shu taʼminotchidan shu mahsulot+partiya shuncha kun ichida kiritilgan boʻlsa — ogohlantirish (standart 30). */
+    receiptDupDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     orderLateDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),
     limitBranchPct(Section.SALES, Kind.PCT, Scope.DIRECTOR),
     overdueDirDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),

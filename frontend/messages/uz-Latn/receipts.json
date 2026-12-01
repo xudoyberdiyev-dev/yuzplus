@@ -79,7 +79,8 @@
     "selected": "{count} ta tanlandi",
     "clearSelection": "Tanlovni bekor qilish",
     "excel": "Excel",
-    "totalRow": "{count} ta hujjat"
+    "totalRow": "{count} ta hujjat",
+    "dupTitle": "Takror faktura raqamli kirimlar: {n} ta guruh — tekshiring (bittasini bekor qiling)"
   },
   "drawer": {
     "kind": "Kirim",
@@ -166,7 +167,8 @@
       "bonusOn": "Chegirma (bonus) bormi?",
       "dueFromInvoice": "Hisob-faktura sanasi + {n} kun",
       "dueFromReceipt": "Kirim sanasi + {n} kun",
-      "invoiceDateMissing": "Hisob-faktura sanasi kiritilmagan — toʻlov kuni kirim sanasidan hisoblandi"
+      "invoiceDateMissing": "Hisob-faktura sanasi kiritilmagan — toʻlov kuni kirim sanasidan hisoblandi",
+      "facturaEmpty": "Hisob-faktura raqami boʻsh — takror kirimni aniqlash uchun kiriting."
     },
     "addLine": "Qator qoʻshish",
     "lines": "Qatorlar · {count}",
@@ -208,7 +210,14 @@
     "copied": "{no} hujjatidan nusxa olindi — yuk xati raqami va sanasini kiriting",
     "kkLinked": "{n} kutilayotgan kirimidan tuzilgan — qatorlar oʻzgartirilmaydi. Tovarni sanab, «Qabul qilish» bosing.",
     "kkOpen": "Kutilayotgan kirimni ochish",
-    "shortShelf": "{n} ta qatorda yaroqlilik muddati {days} kundan kam qolgan. Yetkazib beruvchi bilan kelishilganini tekshiring."
+    "shortShelf": "{n} ta qatorda yaroqlilik muddati {days} kundan kam qolgan. Yetkazib beruvchi bilan kelishilganini tekshiring.",
+    "dup": {
+      "title": "Rostdan yana kiritasizmi?",
+      "confirm": "Yana kiritish",
+      "reason": "Izoh (nega yana kiritilmoqda)",
+      "reasonReq": "Izoh majburiy — kamida 3 belgi yozing.",
+      "open": "Mavjud kirimni ochish"
+    }
   },
   "notes": {
     "cancelled": "Bekor qilindi: {reason}",

@@ -133,6 +133,14 @@ class ReceiptController {
         return catalog.find(actor(), warehouseId, supplierId, q, supplierOnly, Math.max(page, 0), Math.clamp(size, 1, 200), pricesVisible(auth));
     }
 
+    @GetMapping("/duplicate-invoices")
+    @PreAuthorize("hasAnyAuthority('receipt.post', 'approvals.director')")
+    @Operation(summary = "KR1: mavjud takror hisob-faktura / yuk xati raqamli kirimlar (bekor qilinmaganlar)",
+            description = "Faqat koʻrish — hech narsa oʻzgarmaydi. Filial doirasida.")
+    List<Receipts.DuplicateInvoiceGroup> duplicateInvoices() {
+        return receipts.duplicateInvoices(actor());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('receipt.view')")
     @Operation(summary = "Kirim hujjati")

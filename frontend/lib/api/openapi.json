@@ -25103,6 +25103,30 @@
           "roles"
         ]
       }
+    },
+    "/api/receipts/duplicate-invoices": {
+      "get": {
+        "operationId": "duplicateInvoices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateInvoiceGroup"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "x",
+        "tags": [
+          "receipts"
+        ]
+      }
     }
   },
   "components": {
@@ -44454,6 +44478,12 @@
           "warehouseId": {
             "type": "integer",
             "format": "int64"
+          },
+          "duplicateReason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 0,
+            "description": "x"
           }
         },
         "required": [
@@ -52796,6 +52826,32 @@
           "permissionCount",
           "scope",
           "staffFlags"
+        ]
+      },
+      "DuplicateInvoiceGroup": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "invoice": {
+            "type": "string"
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "supplier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch",
+          "invoice",
+          "receipts",
+          "supplier"
         ]
       }
     }

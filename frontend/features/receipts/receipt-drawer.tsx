@@ -49,6 +49,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { searchProducts } from "@/features/prices/api";
 import { useEmployeeOptions } from "@/features/products/api";
 import { describeError } from "@/features/setup/form-error";
+import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import {
@@ -334,6 +335,13 @@ function Editor({
   const [catalogOpen, setCatalogOpen] = useState(false);
   const seen = useRef(new Map<string, { code: string; name: string }>());
   const err = describeError(save.error ?? post.error ?? confirmBonus.error);
+  // KR1: takror faktura (mavjud kirimga havola) va «Rostdan yana kiritasizmi?» (izoh majburiy)
+  const saveApiErr = save.error instanceof ApiError ? save.error : post.error instanceof ApiError ? post.error : null;
+  const dupRef = saveApiErr?.code === "receipt.duplicateInvoice" ? saveApiErr.ref : undefined;
+  const [dupReason, setDupReason] = useState("");
+  const [dupTried, setDupTried] = useState(false);
+  const [dupOpen, setDupOpen] = useState(false);
+  const possibleDup = save.error instanceof ApiError && save.error.code === "receipt.possibleDuplicate" ? save.error : null;
   const copyToast = useRef(false);
   useEffect(() => {
     if (source && !copyToast.current) {
@@ -418,6 +426,7 @@ function Editor({
       discountDate: discIso,
       note: note.trim() || undefined,
       lines: out,
+      duplicateReason: dupReason.trim() || undefined,
     };
   }
 
@@ -427,9 +436,16 @@ function Editor({
     save.mutate(
       { id: doc?.id, body: b },
       {
+        onError: (e) => {
+          if (e instanceof ApiError && e.code === "receipt.possibleDuplicate") {
+            setDupTried(false);
+            setDupOpen(true);
+          }
+        },
         onSuccess: (d) => {
           // Serverda saqlandi — yangi kirim zaxirasi endi kerak emas
           if (!doc && userId !== null) writeReceiptBackup(userId, null);
+          setDupOpen(false);
           if (then) return then(d);
           toast({ tone: "success", title: t("draftSaved"), description: d.number });
           if (!doc) onCreated(d.id);
@@ -610,7 +626,13 @@ function Editor({
           hint={editable && !prepaid && !fromBonus && !invoiceIsoLive ? t("field.invoiceDateMissing") : undefined}
           disabled={!editable}
         />
-        <TextField label={t("field.factura")} value={factura} onChange={setFactura} disabled={!editable} />
+        <TextField
+          label={t("field.factura")}
+          value={factura}
+          onChange={setFactura}
+          disabled={!editable}
+          hint={editable && !factura.trim() ? t("field.facturaEmpty") : undefined}
+        />
         <Select
           label={t("field.paymentType")}
           value={paymentType}
@@ -784,7 +806,40 @@ function Editor({
       ) : null}
       {shortShelf > 0 ? <Alert tone="warning" title={t("shortShelf", { n: shortShelf, days: receiptMinShelfDays })} /> : null}
       {local ? <Alert tone="danger" title={local} /> : null}
-      {err.message ? <Alert tone="danger" title={err.message} /> : null}
+      {err.message && !(possibleDup && dupOpen) ? (
+        <Alert tone="danger" title={err.message}>
+          {dupRef?.type === "receipt" ? (
+            <Link href={`/receipts?open=${dupRef.id}`} className="font-medium text-primary hover:underline">
+              {t("dup.open")}
+            </Link>
+          ) : null}
+        </Alert>
+      ) : null}
+      <Modal
+        open={dupOpen && !!possibleDup}
+        onClose={() => setDupOpen(false)}
+        title={t("dup.title")}
+        primaryAction={{
+          label: t("dup.confirm"),
+          loading: save.isPending,
+          onClick: () => {
+            setDupTried(true);
+            if (dupReason.trim().length < 3) return;
+            saveDraft();
+          },
+        }}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-body">{possibleDup?.message}</p>
+          <TextField
+            label={t("dup.reason")}
+            required
+            value={dupReason}
+            onChange={setDupReason}
+            error={dupTried && dupReason.trim().length < 3 ? t("dup.reasonReq") : undefined}
+          />
+        </div>
+      </Modal>
 
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-subtitle">

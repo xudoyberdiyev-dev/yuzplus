@@ -90,6 +90,10 @@
     "receiptMinShelfDays": {
       "name": "Kirimda qisqa muddat chegarasi",
       "desc": "Kirimda partiyaning yaroqlilik muddati shuncha kundan kam qolgan boʻlsa — ogohlantirish (bloklamaydi)."
+    },
+    "receiptDupDays": {
+      "name": "Takror kirim ogohlantirishi",
+      "desc": "Shu taʼminotchidan shu mahsulot va partiya shuncha kun ichida kiritilgan boʻlsa — «Rostdan yana kiritasizmi?» va izoh majburiy."
     }
   },
   "unit": {
