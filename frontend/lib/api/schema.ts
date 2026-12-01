@@ -18057,6 +18057,7 @@ export interface components {
             receiptMinShelfDays: number;
             /** @description Amaldagi QQS stavkasi (%) — yangi mahsulot standarti */
             vatRate: string;
+            kpiDefaultPct: string;
         };
         UnmarkedLine: {
             confirmed: boolean;

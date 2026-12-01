@@ -49,6 +49,15 @@ CREATE TRIGGER sale_operator_attr_append_only
     BEFORE UPDATE OR DELETE ON sale_operator_attr
     FOR EACH ROW EXECUTE FUNCTION yuzplus_forbid_modification();
 
+-- Sotuv → operator: qotirilgani boʻlsa — u; eski sotuvlar (OK dan oldingi) — mijozning shu filialdagi zonasi egasi sotuv sanasida.
+CREATE VIEW sale_operator_v AS
+SELECT sa.id AS sale_id, sa.number, sa.branch_id, sa.customer_id, sa.sale_date, sa.total, sa.due_date, sa.status,
+       CASE WHEN a.sale_id IS NOT NULL THEN a.operator_id
+            WHEN t.sales_zone_id IS NOT NULL THEN sales_zone_operator_on(t.sales_zone_id, sa.sale_date) END AS operator_id
+FROM sale sa
+LEFT JOIN sale_operator_attr a ON a.sale_id = sa.id
+LEFT JOIN counterparty_branch_terms t ON t.counterparty_id = sa.customer_id AND t.branch_id = sa.branch_id;
+
 -- ===== OK3: savdo rejasi =====
 CREATE TABLE sales_plan (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -14,6 +14,8 @@ public enum SettingKey {
     /** KR1.2 (egasi 01.12.2026): shu taʼminotchidan shu mahsulot+partiya shuncha kun ichida kiritilgan boʻlsa — ogohlantirish (standart 30). */
     receiptDupDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     orderLateDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),
+    /** OK3 (egasi 01.12.2026): savdo rejasida KPI foizining standarti, % (7,5) — Direktor har reja uchun oʻzgartiradi. */
+    kpiDefaultPct(Section.SALES, Kind.DPCT, Scope.DIRECTOR),
     limitBranchPct(Section.SALES, Kind.PCT, Scope.DIRECTOR),
     overdueDirDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),
     priceWarnPct(Section.SALES, Kind.PCT, Scope.DIRECTOR),
@@ -41,7 +43,9 @@ public enum SettingKey {
         /** Kun, 0 — cheksiz (qaytarish muddati). */
         RDAY(0, 365),
         /** So'm, 0 — o'chiq (limit). */
-        RSUM(0, 0);
+        RSUM(0, 0),
+        /** Foiz, ikki xonagacha kasr (masalan 7,5). */
+        DPCT(0, 100);
 
         private final long min;
         private final long max;
@@ -67,6 +71,9 @@ public enum SettingKey {
             if (this == SUM || this == RSUM) {
                 return (this == RSUM ? v.signum() >= 0 : v.signum() > 0) && v.stripTrailingZeros().scale() <= 2
                         && v.compareTo(new BigDecimal("1000000000000")) <= 0;
+            }
+            if (this == DPCT) {
+                return v.stripTrailingZeros().scale() <= 2 && v.compareTo(BigDecimal.ZERO) >= 0 && v.compareTo(BigDecimal.valueOf(max)) <= 0;
             }
             return v.stripTrailingZeros().scale() <= 0 && v.compareTo(BigDecimal.valueOf(min)) >= 0 && v.compareTo(BigDecimal.valueOf(max)) <= 0;
         }

@@ -50646,6 +50646,9 @@
           "vatRate": {
             "type": "string",
             "description": "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti"
+          },
+          "kpiDefaultPct": {
+            "type": "string"
           }
         },
         "required": [
@@ -50654,7 +50657,8 @@
           "overdueDirDays",
           "priceWarnPct",
           "receiptMinShelfDays",
-          "vatRate"
+          "vatRate",
+          "kpiDefaultPct"
         ]
       },
       "UnmarkedLine": {

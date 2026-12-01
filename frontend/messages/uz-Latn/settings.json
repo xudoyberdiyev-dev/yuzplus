@@ -94,6 +94,10 @@
     "receiptDupDays": {
       "name": "Takror kirim ogohlantirishi",
       "desc": "Shu taʼminotchidan shu mahsulot va partiya shuncha kun ichida kiritilgan boʻlsa — «Rostdan yana kiritasizmi?» va izoh majburiy."
+    },
+    "kpiDefaultPct": {
+      "name": "KPI foizi (standart)",
+      "desc": "Savdo rejasida KPI foizi shu qiymat bilan oldindan toʻldiriladi; Direktor har reja uchun oʻzgartiradi. Masalan 7,5."
     }
   },
   "unit": {
@@ -106,7 +110,8 @@
     "LOCK": "daqiqa",
     "DATE": "sana",
     "RDAY": "kun",
-    "RSUM": "soʻm"
+    "RSUM": "soʻm",
+    "DPCT": "%"
   },
   "lastChange": "Oxirgi oʻzgarish: {t}, {n}",
   "defaultVal": "Standart qiymat",

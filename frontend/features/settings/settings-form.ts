@@ -1,6 +1,6 @@
 import { formatMoney } from "@/lib/format";
 
-export type SettingKind = "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM";
+export type SettingKind = "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM" | "DPCT";
 
 /**
  * Kiritilgan qiymatni serverga yuboriladigan koʻrinishga keltirish (prototip `num`): SUM — «2.000.000,00» yoki «2000000» →
@@ -13,6 +13,12 @@ export function canonicalSetting(kind: SettingKind, raw: string): string | null 
     if (!/^\d+(\.\d{1,2})?$/.test(c)) return null;
     const [int, frac = ""] = c.split(".");
     return `${BigInt(int ?? "0").toString()}.${frac.padEnd(2, "0")}`;
+  }
+  if (kind === "DPCT") {
+    // OK3: kasrli foiz — «7,5» yoki «7.5» → «7.5»
+    const c = t.replace(",", ".");
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(c)) return null;
+    return String(Number(c));
   }
   if (!/^\d+$/.test(t)) return null;
   return BigInt(t).toString();
@@ -32,6 +38,7 @@ export function settingError(kind: SettingKind, min: number, max: number, raw: s
 
 /** Koʻrsatish: SUM — «2.000.000,00», qolganlari — oʻzi. */
 export function displaySetting(kind: SettingKind, value: string): string {
+  if (kind === "DPCT") return String(Number(value)).replace(".", ",");
   return kind === "SUM" || kind === "RSUM" ? formatMoney(value) : value;
 }
 
