@@ -202,5 +202,11 @@
   "fEmail": "Elektron pochta",
   "fBirth": "Tugʻilgan sana",
   "eEmail": "Elektron pochta notoʻgʻri. Masalan: ism@kompaniya.uz.",
-  "eBirth": "Sana notoʻgʻri. KK.OO.YYYY koʻrinishida kiriting."
+  "eBirth": "Sana notoʻgʻri. KK.OO.YYYY koʻrinishida kiriting.",
+  "eLoginBusyAt": "Bu login band — {b} filialidagi xodimda",
+  "eLoginBusyAll": "Bu login band — «Barcha filiallar» xodimida",
+  "loginAlt": "Boʻsh variantlar:",
+  "cntTip": "Kompaniya boʻyicha jami (barcha filiallar), tarif: {m}",
+  "cntTipFree": "Kompaniya boʻyicha jami (barcha filiallar), tarif cheklanmagan",
+  "cntBranch": "Shu filialda: {n}"
 }

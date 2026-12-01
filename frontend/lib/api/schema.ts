@@ -9648,6 +9648,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/roles/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** x */
+        get: operations["roleSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13233,6 +13250,12 @@ export interface components {
             available?: boolean;
             /** @description Ism va familiyadan taklif (boʻsh joyi bilan raqam qoʻshiladi) */
             suggested: string;
+            /** @description x */
+            takenBranch?: string;
+            /** @description x */
+            takenBy?: string;
+            /** @description x */
+            alternatives: string[];
         };
         LoginEvent: {
             /** Format: date-time */
@@ -16677,6 +16700,11 @@ export interface components {
              * @description Bloklanmagan xodimlar
              */
             used: number;
+            /**
+             * Format: int64
+             * @description x
+             */
+            branchUsed?: number;
         };
         SendRequest: {
             body?: string;
@@ -18694,6 +18722,16 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        RoleSummary: {
+            active: boolean;
+            code: string;
+            home: string;
+            name: string;
+            /** Format: int64 */
+            permissionCount: number;
+            scope: string;
+            staffFlags: string[];
         };
     };
     responses: never;
@@ -21716,6 +21754,7 @@ export interface operations {
                 lastName?: string;
                 login?: string;
                 exceptId?: number;
+                branchId?: number;
             };
             header?: never;
             path?: never;
@@ -21736,7 +21775,9 @@ export interface operations {
     };
     seats: {
         parameters: {
-            query?: never;
+            query?: {
+                branchId?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -32395,6 +32436,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
+                };
+            };
+        };
+    };
+    roleSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSummary"][];
                 };
             };
         };

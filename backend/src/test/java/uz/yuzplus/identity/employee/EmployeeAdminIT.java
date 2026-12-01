@@ -223,4 +223,55 @@ class EmployeeAdminIT {
                 .query(Boolean.class).single()).isTrue();
         jdbc.sql("UPDATE employee SET all_branches = false WHERE id = :id").param("id", opId).update();
     }
+
+    /** XB2–XB5 (egasi 01.12): qoʻshilish tartibi, rol qisqa maʼlumoti filial rahbariga, login band xabari, filial oʻrinlari. */
+    @Test
+    void staffPageOrderRoleSummaryLoginBusyAndBranchSeats() throws Exception {
+        long branch = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
+        String code = jdbc.sql("SELECT lower(code) FROM branch WHERE id = :b").param("b", branch).query(String.class).single();
+        String bmLogin = uniq("bm");
+        long bm = employee(bmLogin, "BRANCH_MANAGER");
+        String first = uniq("xbfirst");
+        long a = employee(first, "WAREHOUSE_MANAGER");
+        String second = uniq("xbsecond");
+        long b = employee(second, "OPERATOR");
+        jdbc.sql("UPDATE employee SET branch_id = :b WHERE id IN (:ids)").param("b", branch).param("ids", java.util.List.of(bm, a, b)).update();
+        Cookie manager = login(bmLogin);
+
+        // XB2: roʻyxat — qoʻshilish tartibida (id ASC)
+        String body = mvc.perform(get("/api/employees").cookie(manager)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(body.indexOf("\"login\":\"" + first + "\"")).isLessThan(body.indexOf("\"login\":\"" + second + "\""));
+
+        // XB3: filial rahbari (roles.view yoʻq) — matritsa 403, qisqa maʼlumot bor (qamrov bayroqlari bilan)
+        mvc.perform(get("/api/roles/matrix").cookie(manager)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/roles/summary").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.code == 'WAREHOUSE_MANAGER')].staffFlags[*]").value(org.hamcrest.Matchers.hasItem("special.whs")))
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].staffFlags[*]").value(org.hamcrest.Matchers.hasItem("approvals.branch")))
+                .andExpect(jsonPath("$[?(@.code == 'CASHIER')].staffFlags[*]").value(org.hamcrest.Matchers.hasItem("special.till")))
+                .andExpect(jsonPath("$[?(@.code == 'OPERATOR')].home").value(org.hamcrest.Matchers.hasItem("operator")));
+
+        // XB4: band login — filial nomi, ism (shu filial doirasida) va boʻsh variantlar (raqam, filial kodi)
+        String dirLogin = uniq("dir");
+        employee(dirLogin, "DIRECTOR");
+        Cookie director = login(dirLogin);
+        mvc.perform(get("/api/employees/login-check").param("login", first).param("branchId", String.valueOf(branch)).cookie(director))
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.takenBranch").isNotEmpty())
+                .andExpect(jsonPath("$.takenBy").value("Sinov " + first))
+                .andExpect(jsonPath("$.alternatives[0]").value(first + "2"))
+                .andExpect(jsonPath("$.alternatives[1]").value(first + "." + code));
+        mvc.perform(get("/api/employees/login-check").param("login", uniq("free")).cookie(director))
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.alternatives").isEmpty());
+
+        // XB5: filial oʻrinlari; bloklangan xodim oʻrin egallamaydi
+        long before = Long.parseLong(com.jayway.jsonpath.JsonPath.read(mvc.perform(get("/api/employees/seats").param("branchId", String.valueOf(branch))
+                .cookie(director)).andReturn().getResponse().getContentAsString(), "$.branchUsed").toString());
+        jdbc.sql("UPDATE employee SET status = 'BLOCKED' WHERE id = :id").param("id", b).update();
+        mvc.perform(get("/api/employees/seats").param("branchId", String.valueOf(branch)).cookie(director))
+                .andExpect(jsonPath("$.branchUsed").value((int) (before - 1)))
+                .andExpect(jsonPath("$.limit").value(40));
+        mvc.perform(get("/api/employees/seats").cookie(director)).andExpect(jsonPath("$.branchUsed").doesNotExist());
+    }
 }

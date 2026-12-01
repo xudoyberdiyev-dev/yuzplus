@@ -48,3 +48,41 @@ test("XB6: Direktor «Filiallar» da «Yangi filial» tugmasini koʻradi", async
   await expect(page.getByRole("heading", { level: 1, name: /Filiallar/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Yangi filial" })).toBeVisible();
 });
+
+test("XB3: Filial rahbari — «Filiallar boʻyicha qamrov» xodimlar bilan toʻgʻri", async ({ page }) => {
+  await login(page, { login: "manager.1", password: PASSWORD });
+  await page.goto("/settings/employees");
+  const cov = page.getByRole("region", { name: "Filiallar boʻyicha qamrov" });
+  await expect(cov).toBeVisible();
+  await expect(cov.getByText("Toshkent", { exact: false }).first()).toBeVisible();
+  for (const missing of ["Filial rahbari yoʻq", "Operator yoʻq", "Ombor mudiri yoʻq"]) {
+    await expect(cov.getByText(missing, { exact: true })).toHaveCount(0);
+  }
+  // Rol filtri ham toʻla (roles.view siz)
+  await page.getByRole("button", { name: /^Rol/ }).first().click();
+  await expect(page.getByRole("dialog", { name: "Rol" }).getByRole("checkbox", { name: /Ombor mudiri/ })).toBeVisible();
+});
+
+test("XB1: Direktor bitta filialni tanlasa — faqat shu filial xodimlari va qamrov kartasi", async ({ page }) => {
+  await login(page, CEO);
+  const branches = (await (await page.request.get("/api/branches")).json()) as { id: number; name: string }[];
+  const samarkand = branches.find((b) => b.name === "E2E Samarqand");
+  expect(samarkand, "first-run «E2E Samarqand» filialini yaratadi").toBeTruthy();
+  await page.evaluate(
+    (id) => localStorage.setItem("yuzplus-branch", JSON.stringify({ state: { branchId: id }, version: 0 })),
+    samarkand!.id,
+  );
+  await page.goto("/settings/employees");
+  await expect(page.getByRole("heading", { level: 1, name: /Xodimlar/ })).toBeVisible();
+  await expect(page.getByText("Olim Omborov")).toHaveCount(0);
+  const cov = page.getByRole("region", { name: "Filiallar boʻyicha qamrov" });
+  await expect(cov.getByText("E2E Samarqand", { exact: true })).toBeVisible();
+  await expect(cov.getByText("Toshkent", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Shu filialda: \d+/)).toBeVisible();
+
+  // «Barcha filiallar» — hammasi, Filial ustuni bilan
+  await page.evaluate(() => localStorage.setItem("yuzplus-branch", JSON.stringify({ state: { branchId: null }, version: 0 })));
+  await page.goto("/settings/employees");
+  await expect(page.getByText("Olim Omborov").first()).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Filial" })).toBeVisible();
+});

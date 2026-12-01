@@ -12,8 +12,8 @@ import { StaffManager } from "./staff-manager";
 export function StaffPage() {
   const t = useTranslations("employees");
   const router = useRouter();
-  // BG1 X1: tepadagi filialdan qatʼi nazar barcha xodimlar; filial — sahifadagi filtr (standart «Hammasi»)
-  const list = useEmployees("all");
+  // XB1 (egasi 01.12): tepadagi filial tanlagichi boʻyicha («Barcha filiallar» — hammasi)
+  const list = useEmployees("selected");
   const branches = useBranches();
   const warehouses = useWarehouses();
   if (list.error instanceof ApiError && list.error.isForbidden) return <ForbiddenState description={t("forbidden")} />;

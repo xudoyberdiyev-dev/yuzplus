@@ -31,6 +31,16 @@ public class Roles {
                     "accountant", "picker", "marker", "driver"}) String home,
             boolean active) {}
 
+    /**
+     * XB3 (egasi 01.12): Xodimlar sahifasi uchun yengil rol maʼlumoti (staff.view bilan) — matritsasiz (roles.view shart emas).
+     * {@code staffFlags} — xodim qamrovi va joylari uchun kerakli ruxsatlar: approvals.branch, special.whs, special.till.
+     */
+    public record RoleSummary(String code, String name, String scope, String home, boolean active,
+            @Schema(description = "Roldagi ruxsatlar soni (Direktor — hammasi)") long permissionCount,
+            @Schema(description = "approvals.branch / special.whs / special.till — rolda borlari") List<String> staffFlags) {}
+
+    public static final List<String> STAFF_FLAGS = List.of("approvals.branch", "special.whs", "special.till");
+
     public record Permission(
             String key,
             String module,
@@ -342,6 +352,27 @@ public class Roles {
                 FROM role r LEFT JOIN employee e ON e.role_id = r.id AND e.status <> 'BLOCKED'
                 GROUP BY r.id ORDER BY r.id""")
                 .query(Role.class)
+                .list();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoleSummary> summary() {
+        long total = jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single();
+        return jdbc.sql("""
+                SELECT r.code, r.name, r.scope, r.home_kind, r.active,
+                       (SELECT count(*) FROM role_permission rp WHERE rp.role_id = r.id) AS cnt,
+                       ARRAY(SELECT rp.permission_key FROM role_permission rp
+                             WHERE rp.role_id = r.id AND rp.permission_key IN (:flags) ORDER BY rp.permission_key) AS flags
+                FROM role r ORDER BY r.id""")
+                .param("flags", STAFF_FLAGS)
+                .query((rs, n) -> {
+                    String code = rs.getString(1);
+                    boolean director = "DIRECTOR".equals(code);
+                    java.sql.Array a = rs.getArray(7);
+                    List<String> flags = director ? STAFF_FLAGS : List.of((String[]) a.getArray());
+                    return new RoleSummary(code, rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5),
+                            director ? total : rs.getLong(6), flags);
+                })
                 .list();
     }
 }

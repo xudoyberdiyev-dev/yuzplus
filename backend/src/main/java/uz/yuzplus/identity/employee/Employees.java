@@ -57,10 +57,19 @@ public class Employees {
             String position, LocalDate birthDate) {}
 
     public record LoginCheck(@Schema(description = "Ism va familiyadan taklif (boʻsh joyi bilan raqam qoʻshiladi)") String suggested,
-            @Schema(nullable = true, description = "Berilgan login boʻshmi; login berilmasa — null") Boolean available) {}
+            @Schema(nullable = true, description = "Berilgan login boʻshmi; login berilmasa — null") Boolean available,
+            @Schema(nullable = true, description = "XB4: login band boʻlsa — egasining filiali (null — «Barcha filiallar» yoki boʻsh)")
+            String takenBranch,
+            @Schema(nullable = true, description = "XB4: band login egasining ismi — faqat soʻrovchining filial doirasida") String takenBy,
+            @Schema(description = "XB4: band boʻlsa — boʻsh variantlar (raqam bilan, filial kodi bilan)") List<String> alternatives) {}
 
-    public record Seats(@Schema(description = "Bloklanmagan xodimlar") long used,
-            @Schema(nullable = true, description = "Litsenziya chegarasi; null — cheklanmagan") Integer limit) {}
+    /** XB4: band login egasi (filial nomi, ismi, filial id). */
+    private record LoginHolder(Long branchId, String branchName, String fullName, boolean allBranches) {}
+
+    public record Seats(@Schema(description = "Bloklanmagan xodimlar (kompaniya boʻyicha, barcha filiallar)") long used,
+            @Schema(nullable = true, description = "Litsenziya (tarif) chegarasi; null — cheklanmagan") Integer limit,
+            @Schema(nullable = true, description = "XB5: branchId berilsa — shu filialdagi bloklanmagan xodimlar («Barcha filiallar» xodimlari bilan)")
+            Long branchUsed) {}
 
     private static final String SELECT = """
             SELECT e.id, e.login, e.full_name, e.last_name, e.first_name, e.middle_name, e.phone, e.position,
@@ -109,7 +118,8 @@ public class Employees {
 
     @Transactional(readOnly = true)
     public List<Employee> list() {
-        return jdbc.sql(SELECT + " ORDER BY e.full_name").query(Employees::map).list();
+        // XB2 (egasi 01.12): qoʻshilish tartibida — birinchi qoʻshilgan eng tepada
+        return jdbc.sql(SELECT + " ORDER BY e.id").query(Employees::map).list();
     }
 
     /** Filial doirasi bilan (SPEC 13): barcha filiallar huquqi bo'lmasa — faqat o'z filiali xodimlari. */
@@ -128,7 +138,7 @@ public class Employees {
         }
         long b = branchId != null ? branchId : actor.branchId() == null ? -1L : actor.branchId();
         // BG1 X1: «Barcha filiallar» xodimlari har filial roʻyxatida ham
-        return jdbc.sql(SELECT + " WHERE (e.branch_id = :b OR e.all_branches) ORDER BY e.full_name")
+        return jdbc.sql(SELECT + " WHERE (e.branch_id = :b OR e.all_branches) ORDER BY e.id")
                 .param("b", b)
                 .query(Employees::map)
                 .list();
@@ -477,23 +487,69 @@ public class Employees {
     /** Login taklifi (ism bosh harfi + «.» + familiya, lotinda) va berilgan login boʻshligi. */
     @Transactional(readOnly = true)
     public LoginCheck checkLogin(String firstName, String lastName, String login, Long exceptId) {
+        return checkLogin(null, firstName, lastName, login, exceptId, null);
+    }
+
+    /**
+     * XB4 (egasi 01.12): login kompaniya boʻyicha yagona. Band boʻlsa — egasining filiali, (ruxsat doirasida) ismi va boʻsh
+     * variantlar: raqam bilan ({@code m.sharipova2}) va xodim filiali kodi bilan ({@code m.sharipova.shf}).
+     */
+    @Transactional(readOnly = true)
+    public LoginCheck checkLogin(Actor actor, String firstName, String lastName, String login, Long exceptId, Long branchId) {
         String base = latin(firstName).isEmpty() && latin(lastName).isEmpty() ? ""
                 : (latin(firstName).isEmpty() ? "" : latin(firstName).substring(0, 1)) + "." + latin(lastName);
         String suggested = "";
         if (base.length() >= 3) {
-            suggested = base;
-            for (int i = 2; loginTaken(suggested, exceptId); i++) {
-                suggested = base + i;
-            }
+            suggested = freeWithNumber(base, exceptId);
         }
-        Boolean available = login == null || login.isBlank() ? null : !loginTaken(login.strip().toLowerCase(Locale.ROOT), exceptId);
-        return new LoginCheck(suggested, available);
+        if (login == null || login.isBlank()) {
+            return new LoginCheck(suggested, null, null, null, List.of());
+        }
+        String l = login.strip().toLowerCase(Locale.ROOT);
+        Optional<LoginHolder> holder = jdbc.sql("""
+                SELECT e.branch_id, b.name, e.full_name, e.all_branches FROM employee e LEFT JOIN branch b ON b.id = e.branch_id
+                WHERE e.login = :l AND e.id <> :x""")
+                .param("l", l)
+                .param("x", exceptId == null ? -1L : exceptId)
+                .query((rs, n) -> new LoginHolder(rs.getObject(1, Long.class), rs.getString(2), rs.getString(3), rs.getBoolean(4)))
+                .optional();
+        if (holder.isEmpty()) {
+            return new LoginCheck(suggested, true, null, null, List.of());
+        }
+        LoginHolder h = holder.get();
+        boolean visible = actor != null && (actor.allBranches() || (h.branchId() != null && actor.canAccessBranch(h.branchId())));
+        java.util.LinkedHashSet<String> alts = new java.util.LinkedHashSet<>();
+        alts.add(freeWithNumber(l, exceptId));
+        if (branchId != null) {
+            jdbc.sql("SELECT lower(code) FROM branch WHERE id = :b").param("b", branchId).query(String.class).optional()
+                    .map(c -> l + "." + latin(c))
+                    .filter(c -> c.length() <= 64 && !loginTaken(c, exceptId))
+                    .ifPresent(alts::add);
+        }
+        return new LoginCheck(suggested, false, h.allBranches() ? null : h.branchName(), visible ? h.fullName() : null, List.copyOf(alts));
+    }
+
+    private String freeWithNumber(String base, Long exceptId) {
+        String candidate = base;
+        for (int i = 2; loginTaken(candidate, exceptId); i++) {
+            candidate = base + i;
+        }
+        return candidate;
     }
 
     @Transactional(readOnly = true)
     public Seats seats() {
+        return seats(null);
+    }
+
+    /** XB5: kompaniya boʻyicha jami (tarif chegarasi) va {@code branchId} berilsa — shu filialdagisi. Bloklangan oʻrin egallamaydi. */
+    @Transactional(readOnly = true)
+    public Seats seats(Long branchId) {
         long used = jdbc.sql("SELECT count(*) FROM employee WHERE status <> 'BLOCKED'").query(Long.class).single();
-        return new Seats(used, limit > 0 ? limit : null);
+        Long branchUsed = branchId == null ? null
+                : jdbc.sql("SELECT count(*) FROM employee WHERE status <> 'BLOCKED' AND (branch_id = :b OR all_branches)")
+                        .param("b", branchId).query(Long.class).single();
+        return new Seats(used, limit > 0 ? limit : null, branchUsed);
     }
 
     private void assignPlaces(long id, String roleCode, Long branchId, List<Long> warehouseIds, List<Long> cashIds) {
