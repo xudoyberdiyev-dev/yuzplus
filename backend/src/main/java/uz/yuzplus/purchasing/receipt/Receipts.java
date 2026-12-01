@@ -279,6 +279,7 @@ class Receipts {
         long bonus = 0;
         boolean diff = false;
         List<ReceiptLine> out = new ArrayList<>();
+        Money damaged = Money.ZERO;
         for (LineRow l : rows) {
             qty += l.qty();
             bonus += l.bonusQty();
@@ -290,6 +291,7 @@ class Receipts {
                 amount = amount.plus(p.times(l.qty()));
                 if (l.receivedQty() != null) {
                     actual = actual.plus(p.times(l.receivedQty() + l.damagedQty()));
+                    damaged = damaged.plus(p.times(l.damagedQty()));
                 }
             }
             diff |= l.hasDiff();
@@ -323,7 +325,7 @@ class Receipts {
                 qty, bonus, diff, h.createdBy(),
                 h.createdAt().toInstant(), h.acceptedBy(), instant(h.acceptedAt()), h.postedBy(), instant(h.postedAt()), h.cancelledBy(),
                 instant(h.cancelledAt()), h.cancelReason(), out, h.facturaNumber(), kk.map(KkRef::id).orElse(null),
-                kk.map(KkRef::number).orElse(null)));
+                kk.map(KkRef::number).orElse(null), prices && damaged.isPositive() ? damaged.toString() : null));
     }
 
     private record KkRef(long id, String number) {}

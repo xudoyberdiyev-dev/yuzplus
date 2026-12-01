@@ -71,6 +71,7 @@ class ReconActDoc {
         t("point2", "2. Shunday qilib, {0} holatiga:", "2. Таким образом, на {0}:");
         t("debt", "{0}ning {1} oldidagi qarzi UZS valyutasida {2} ({3})", "долг {0} перед {1} в валюте UZS {2} ({3})");
         t("noDebt", "oʻzaro qarzdorlik yoʻq", "взаимная задолженность отсутствует");
+        t("damaged", "Shu jumladan shikastlangan tovar uchun: {0}.", "В том числе за повреждённый товар: {0}.");
         t("point3", "3. Solishtirish natijasida farqlar aniqlanmadi.", "3. По результатам сверки расхождений не выявлено.");
         t("point3Diff", "3. Solishtirish natijasida farqlar aniqlandi: {0}", "3. По результатам сверки выявлены расхождения: {0}");
         t("tin", "STIR", "ИНН");
@@ -201,6 +202,10 @@ class ReconActDoc {
             debtLine = tr(lang, "noDebt");
         } else {
             debtLine = tr(lang, "debt", themOwe ? them.name() : us.name(), themOwe ? us.name() : them.name(), money(lang, closing), words);
+        }
+        // HQ2 (egasi 01.12.2026): qarzdagi shikastlangan tovar — alohida (qarzda qoladi)
+        if (a.damaged() != null && !closing.isZero()) {
+            debtLine = debtLine + " " + tr(lang, "damaged", money(lang, new Money(new java.math.BigDecimal(a.damaged()))));
         }
         String point3 = diffNote == null || diffNote.isBlank() ? tr(lang, "point3") : tr(lang, "point3Diff", diffNote.strip());
         PrintSettings.Signers signers = print.signers(a.branchId());

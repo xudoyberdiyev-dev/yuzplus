@@ -56,14 +56,17 @@ class Debts {
             @Schema(description = "Qaytarishlar") String returned, @Schema(description = "To'langan (avans hisobga olinishi bilan)") String paid) {}
 
     record ActLine(java.time.Instant occurredAt, LocalDate date, String docType, long docId, String docNumber, @Schema(nullable = true) String note,
-            @Schema(description = "Qarz oshdi") String debit, @Schema(description = "Qarz kamaydi") String credit, String balance) {}
+            @Schema(description = "Qarz oshdi") String debit, @Schema(description = "Qarz kamaydi") String credit, String balance,
+            @Schema(nullable = true, description = "HQ2: shu kirimdagi shikastlangan tovar summasi (qarz ichida)") String damaged) {}
 
     record Act(long counterpartyId, String name, String tin, long branchId, String branch, LocalDate from, LocalDate to, String opening,
-            String debitTotal, String creditTotal, String closing, List<ActLine> lines) {}
+            String debitTotal, String creditTotal, String closing, List<ActLine> lines,
+            @Schema(nullable = true, description = "HQ2: davrdagi kirimlarda shikastlangan tovar summasi (qarz ichida); yoʻq — null") String damaged) {}
 
     record SupplierInvoice(long receiptId, String number, long branchId, String branch, long supplierId, String supplier, LocalDate date,
             String paymentType, @Schema(nullable = true) String owner, @Schema(nullable = true) LocalDate dueDate, boolean prepaid,
-            String sum, String paid, String left, @Schema(nullable = true, description = "Toʻlov kunigacha qolgan kun (manfiy — kechikkan)") Integer days) {}
+            String sum, String paid, String left, @Schema(nullable = true, description = "Toʻlov kunigacha qolgan kun (manfiy — kechikkan)") Integer days,
+            @Schema(nullable = true, description = "HQ2: qarzdagi shikastlangan tovar summasi (kirim narxida); yoʻq — null") String damaged) {}
 
     record SupplierInvoices(LocalDate today, List<SupplierInvoice> rows) {}
 
@@ -231,7 +234,8 @@ class Debts {
                            GROUP BY doc_id)
                 SELECT r.id, r.number, r.branch_id, b.name AS bname, c.id AS cid, c.name AS cname,
                        coalesce(r.invoice_date, r.receipt_date) AS doc_date, r.payment_type, e.full_name,
-                       r.due_date, r.prepaid, d.own_amt AS total, -d.app_amt AS paid, d.own_amt + d.app_amt AS left_amt
+                       r.due_date, r.prepaid, d.own_amt AS total, -d.app_amt AS paid, d.own_amt + d.app_amt AS left_amt,
+                       (SELECT coalesce(sum(dl.damaged_qty * dl.price), 0) FROM receipt_line dl WHERE dl.receipt_id = r.id AND dl.damaged_qty > 0 AND dl.price IS NOT NULL) AS damaged
                 FROM d JOIN receipt r ON r.id = d.doc_id JOIN branch b ON b.id = r.branch_id JOIN counterparty c ON c.id = r.supplier_id
                      LEFT JOIN employee e ON e.id = r.owner_id
                 WHERE d.own_amt + d.app_amt > 0 OR (r.prepaid AND r.receipt_date >= :since)
@@ -246,7 +250,8 @@ class Debts {
                     return new SupplierInvoice(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getString("bname"),
                             rs.getLong("cid"), rs.getString("cname"), rs.getDate("doc_date").toLocalDate(), rs.getString("payment_type"),
                             rs.getString("full_name"), due, rs.getBoolean("prepaid"), new Money(rs.getBigDecimal("total")).toString(),
-                            new Money(rs.getBigDecimal("paid")).toString(), left.isPositive() ? left.toString() : "0.00", days);
+                            new Money(rs.getBigDecimal("paid")).toString(), left.isPositive() ? left.toString() : "0.00", days,
+                            rs.getBigDecimal("damaged").signum() > 0 ? new Money(rs.getBigDecimal("damaged")).toString() : null);
                 })
                 .list();
         return new SupplierInvoices(today, rows);
@@ -304,10 +309,12 @@ class Debts {
                 .param("f", java.sql.Date.valueOf(f))
                 .query(BigDecimal.class)
                 .single());
-        record Raw(java.time.Instant at, LocalDate date, String type, long id, String number, String note, Money amount) {}
+        record Raw(java.time.Instant at, LocalDate date, String type, long id, String number, String note, Money amount, BigDecimal damaged) {}
         List<Raw> raw = jdbc.sql("""
                 SELECT pl.occurred_at, coalesce(rc.invoice_date, ek.waybill_date, (pl.occurred_at AT TIME ZONE 'Asia/Tashkent')::date) AS d,
-                       pl.doc_type, pl.doc_id, pl.doc_number, pl.note, pl.amount
+                       pl.doc_type, pl.doc_id, pl.doc_number, pl.note, pl.amount,
+                       CASE WHEN rc.id IS NOT NULL AND pl.amount > 0 THEN (SELECT coalesce(sum(dl.damaged_qty * dl.price), 0) FROM receipt_line dl
+                            WHERE dl.receipt_id = rc.id AND dl.damaged_qty > 0 AND dl.price IS NOT NULL) ELSE 0 END AS damaged
                 FROM party_ledger pl
                      LEFT JOIN receipt rc ON pl.side = 'SUPPLIER' AND pl.doc_type = 'KR' AND rc.id = pl.doc_id
                      -- O15: KK qarzi hujjat sanasi — yuk xati sanasi (tuzatish/bekor qilish yozuvlari — o'z sanasida)
@@ -321,11 +328,13 @@ class Debts {
                 .param("f", java.sql.Date.valueOf(f))
                 .param("t", java.sql.Date.valueOf(t))
                 .query((rs, n) -> new Raw(rs.getTimestamp("occurred_at").toInstant(), rs.getDate("d").toLocalDate(), rs.getString("doc_type"),
-                        rs.getLong("doc_id"), rs.getString("doc_number"), rs.getString("note"), new Money(rs.getBigDecimal("amount"))))
+                        rs.getLong("doc_id"), rs.getString("doc_number"), rs.getString("note"), new Money(rs.getBigDecimal("amount")),
+                        rs.getBigDecimal("damaged")))
                 .list();
         Money balance = opening;
         Money debit = Money.ZERO;
         Money credit = Money.ZERO;
+        Money damaged = Money.ZERO;
         List<ActLine> lines = new ArrayList<>();
         for (Raw r : raw) {
             balance = balance.plus(r.amount());
@@ -335,10 +344,14 @@ class Debts {
             } else {
                 debit = debit.plus(abs);
             }
+            boolean dmg = r.damaged() != null && r.damaged().signum() > 0;
+            if (dmg) {
+                damaged = damaged.plus(new Money(r.damaged()));
+            }
             lines.add(new ActLine(r.at(), r.date(), r.type(), r.id(), r.number(), r.note(), r.amount().isNegative() ? "0.00" : abs.toString(),
-                    r.amount().isNegative() ? abs.toString() : "0.00", balance.toString()));
+                    r.amount().isNegative() ? abs.toString() : "0.00", balance.toString(), dmg ? new Money(r.damaged()).toString() : null));
         }
         return new Act(counterpartyId, p.name(), p.tin(), branchId, branch, f, t, opening.toString(), debit.toString(), credit.toString(),
-                balance.toString(), lines);
+                balance.toString(), lines, damaged.isPositive() ? damaged.toString() : null);
     }
 }
