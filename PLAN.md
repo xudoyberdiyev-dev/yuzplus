@@ -37,6 +37,13 @@ Egasi: «kodni umuman koʻrmagan agent» loyihani xolis tekshirsin (arxitektura 
 - [x] TZ4 Har tugmada darhol javob: yuklanish holati, ikki marta bosishdan himoya (barcha mutatsiya tugmalari). — **27.11 02:10:** `Button loading` (aria-busy + bosish bloklanadi) va Modal `primaryAction.loading` deyarli hamma joyda bor edi (skript bilan tekshirildi: mutatsiya chaqiradigan `Button`/modal tugmalari); yagona teshik — parol sahifasidagi «Chiqish» — tuzatildi.
 - [ ] TZ5 Ogʻir sahifalarda soʻrovlar sonini kamaytirish (birlashtirilgan endpoint/kesh). — **27.11:** koʻr-koʻrona emas, TZ1 oʻlchovlari boʻyicha: production’da 1–2 kun `slow-client`/`slow-request`/`SQL_SLOW` loglari yigʻilgach eng sekin 5 ta sahifa/endpoint tanlanadi (QueryClient: staleTime 30 s — joyida).
 
+## 🟠 ET — QUTI ETIKETKALARI (egasi 01.12.2026 11:45, V1) — dizayn: https://claude.ai/artifact/A2E3V27ggkMYn4p19jX72q — egasi dizaynni tasdiqlagach boshlanadi
+Ombor mudiri uchun yangi sahifa «Quti etiketkalari»: tekshiruvdan oʻtgan buyurtmalar, qutilar soni (tekshiruvdagi `places`), har qutiga bitta termoetiketka 57,5 × 60 mm.
+- [ ] ET1 Etiketka maydonlari: sotuvchi, sana, shartnoma №, faktura №, mijoz nomi, manzil, quti raqami «JAMI/N» (10/1 … 10/10), buyurtma №, QR (ixtiyoriy — buyurtma kartasi havolasi).
+- [ ] ET2 Sahifa: roʻyxat (holat: chop etilmagan / chop etildi N/N / qutilar soni yoʻq), tanlash, «hammasi» yoki «faqat tanlangan qutilar» (qayta chop etish), qutilar sonini tuzatish → yetkazishga ham.
+- [ ] ET3 Chop etish: PDF/HTML sahifa oʻlchami 57,5 × 60 mm (@page), har etiketka alohida sahifa; termoprinterga brauzer orqali. Jurnal (kim, qachon, qaysi qutilar).
+- [ ] ET4 Ruxsat: ombor mudiri (+ omborchi?) — yangi ruxsat kaliti; i18n uch tilda; testlar.
+
 ## 🟠 HD — HAYDOVCHI ILOVASI YAKUNI (egasi 01.12.2026 11:14, dizayn qarorlari tasdiqlangan) — boshlash: egasi oynani aytganda
 Mobil (`mobile/`) + veb haydovchi paneli + backend. Pul kodi — testlar bilan (birlik + Testcontainers).
 - [ ] HD1 **Yuklash = belgi (✓):** har buyurtmada hujjatdagi joylar soni koʻrinadi, haydovchi ✓ bosadi; «Hammasi toʻgʻri» tugmasi hammasini belgilaydi; son faqat farq boʻlsa yoziladi («Farq bor» → son, sabab). Hammasi ✓ boʻlgach «Reysni boshlash». Backend `acceptLoad` — joylar soni berilmasa hujjatdagi son.
