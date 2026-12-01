@@ -207,7 +207,8 @@
     "copy": "Nusxa olish",
     "copied": "{no} hujjatidan nusxa olindi — yuk xati raqami va sanasini kiriting",
     "kkLinked": "{n} kutilayotgan kirimidan tuzilgan — qatorlar oʻzgartirilmaydi. Tovarni sanab, «Qabul qilish» bosing.",
-    "kkOpen": "Kutilayotgan kirimni ochish"
+    "kkOpen": "Kutilayotgan kirimni ochish",
+    "shortShelf": "{n} ta qatorda yaroqlilik muddati {days} kundan kam qolgan. Yetkazib beruvchi bilan kelishilganini tekshiring."
   },
   "notes": {
     "cancelled": "Bekor qilindi: {reason}",
@@ -223,7 +224,8 @@
     "bonusAmount": ", {amount} soʻm",
     "bonusBalance": " Bonus balansi: {amount} soʻm.",
     "prepaidShortTitle": "Avans yetmaydi — {amount} soʻm qarz boʻlib qoladi",
-    "prepaidShortBody": "Avans: {advance} soʻm, kirim summasi: {total} soʻm. Farqni toʻlov bilan yoping yoki «100% oldindan toʻlangan» belgisini olib tashlang."
+    "prepaidShortBody": "Avans: {advance} soʻm, kirim summasi: {total} soʻm. Farqni toʻlov bilan yoping yoki «100% oldindan toʻlangan» belgisini olib tashlang.",
+    "damagedDebt": "Qarzning {amount} soʻmi — shikastlangan tovar uchun. Taʼminotchi bilan alohida hal qiling."
   },
   "accept": {
     "lineQty": "{n}-qator: soni — butun son.",

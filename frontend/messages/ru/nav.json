@@ -38,5 +38,6 @@
   "settings": "Настройки",
   "reserveCodes": "Резервные коды",
   "invoices": "Фактуры",
-  "messages": "Сообщения"
+  "messages": "Сообщения",
+  "boxLabels": "Этикетки коробок"
 }

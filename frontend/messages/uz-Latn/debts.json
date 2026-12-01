@@ -83,7 +83,8 @@
       "ru": "Rus tili",
       "uz-Latn": "Oʻzbek (lotin)",
       "uz-Cyrl": "Oʻzbek (kirill)"
-    }
+    },
+    "damaged": "Qarzning {amount} soʻmi — shikastlangan tovar uchun (qarzda qoladi)."
   },
   "offset": {
     "done": "Avans hisobga olindi",
@@ -206,7 +207,8 @@
     "totalN": "Jami: {n}",
     "emptyTitle": "Ochiq kirim yoʻq",
     "emptyDescription": "Yetkazib beruvchilar oldida toʻlanmagan kirim yoʻq.",
-    "forbidden": "YB qarzini koʻrish uchun ruxsat yoʻq. Administratorga murojaat qiling."
+    "forbidden": "YB qarzini koʻrish uchun ruxsat yoʻq. Administratorga murojaat qiling.",
+    "damaged": "shikastlangan: {amount}"
   },
   "card": {
     "tabs": "Qarz kartochkasi boʻlimlari",
