@@ -37,14 +37,14 @@ Egasi: «kodni umuman koʻrmagan agent» loyihani xolis tekshirsin (arxitektura 
 - [x] TZ4 Har tugmada darhol javob: yuklanish holati, ikki marta bosishdan himoya (barcha mutatsiya tugmalari). — **27.11 02:10:** `Button loading` (aria-busy + bosish bloklanadi) va Modal `primaryAction.loading` deyarli hamma joyda bor edi (skript bilan tekshirildi: mutatsiya chaqiradigan `Button`/modal tugmalari); yagona teshik — parol sahifasidagi «Chiqish» — tuzatildi.
 - [ ] TZ5 Ogʻir sahifalarda soʻrovlar sonini kamaytirish (birlashtirilgan endpoint/kesh). — **27.11:** koʻr-koʻrona emas, TZ1 oʻlchovlari boʻyicha: production’da 1–2 kun `slow-client`/`slow-request`/`SQL_SLOW` loglari yigʻilgach eng sekin 5 ta sahifa/endpoint tanlanadi (QueryClient: staleTime 30 s — joyida).
 
-## 🟠 ET — QUTI ETIKETKALARI (egasi 01.12.2026 11:45, V1) — dizayn: https://claude.ai/artifact/A2E3V27ggkMYn4p19jX72q — egasi dizaynni tasdiqlagach boshlanadi
+## 🟠 ET — QUTI ETIKETKALARI (egasi 01.12.2026 11:45, V1) — dizayn TASDIQLANDI (egasi 11:55; egasi oʻzi shrift oʻlchamlarini tuzatgan): `design/etiketka/` (Claude Design: https://claude.ai/artifact/A2E3V27ggkMYn4p19jX72q) — 01.12 14:00 OYNASIDA 2-NAVBAT. Oʻlcham: eni 57,5 × boʻyi 60 mm (tik), raqam «JAMI/N» (10/1)
 Ombor mudiri uchun yangi sahifa «Quti etiketkalari»: tekshiruvdan oʻtgan buyurtmalar, qutilar soni (tekshiruvdagi `places`), har qutiga bitta termoetiketka 57,5 × 60 mm.
 - [ ] ET1 Etiketka maydonlari: sotuvchi, chop etilgan SANA VA VAQT, shartnoma №, faktura №, mijoz nomi TOʻLIQ, manzil TOʻLIQ (qisqartirmasdan; uzun boʻlsa shrift kichrayadi), joylar tarkibi «Original N · Sbor N · Xalta N» + shu joyning turi (ORIGINAL/SBOR/XALTA), quti raqami «JAMI/N» (10/1 … 10/10), buyurtma №, QR (ixtiyoriy — buyurtma kartasi havolasi).
 - [ ] ET2 Joylar tarkibi: jami joylar soni original + sbor + xalta ga boʻlinadi (yigʻindi jami bilan mos boʻlishi shart); raqamlash: avval original, keyin sbor, oxirida xalta. Sahifa: roʻyxat (holat: chop etilmagan / chop etildi N/N / qutilar soni yoʻq), tanlash, «hammasi» yoki «faqat tanlangan qutilar» (qayta chop etish), qutilar sonini tuzatish → yetkazishga ham.
 - [ ] ET3 Chop etish: PDF/HTML sahifa oʻlchami 57,5 × 60 mm (@page), har etiketka alohida sahifa; termoprinterga brauzer orqali. Jurnal (kim, qachon, qaysi qutilar).
 - [ ] ET4 Ruxsat: ombor mudiri (+ omborchi?) — yangi ruxsat kaliti; i18n uch tilda; testlar.
 
-## 🟠 HD — HAYDOVCHI ILOVASI YAKUNI (egasi 01.12.2026 11:14, dizayn qarorlari tasdiqlangan) — boshlash: egasi oynani aytganda
+## 🔴 HD — HAYDOVCHI ILOVASI YAKUNI (egasi 01.12.2026 11:14) — TASDIQLANDI, 01.12 14:00 OYNASIDA 1-NAVBAT
 Mobil (`mobile/`) + veb haydovchi paneli + backend. Pul kodi — testlar bilan (birlik + Testcontainers).
 - [ ] HD1 **Yuklash = belgi (✓):** har buyurtmada hujjatdagi joylar soni koʻrinadi, haydovchi ✓ bosadi; «Hammasi toʻgʻri» tugmasi hammasini belgilaydi; son faqat farq boʻlsa yoziladi («Farq bor» → son, sabab). Hammasi ✓ boʻlgach «Reysni boshlash». Backend `acceptLoad` — joylar soni berilmasa hujjatdagi son.
 - [ ] HD2 **Toʻlov kiritish (bekat):** «Toʻliq toʻlov» / «Qisman toʻlov» / «Toʻliq qarzga»; usul — «Naqd» / «Online» (karta, Click, Payme, bank) / aralash (naqd + online). Ortiqcha summa taqiqlanadi.
@@ -74,10 +74,10 @@ Mobil (`mobile/`) + veb haydovchi paneli + backend. Pul kodi — testlar bilan (
 - [ ] ⏸ XV-6 🟠 Ommaviy repo: zaxira ishlamaydi, workflow’larda `permissions:` yoʻq, action’lar SHA’siz, Dependabot/CVE tekshiruvi yoʻq — egasi «tuzat» demaguncha QILMANG
 - [ ] ⏸ XV-7…XV-21 🟢 (15 ta): «koʻrish» kaliti bilan yozish (ombor/filial), imzochilar filial tekshiruvi, kontragent tarixi filiallararo, push token oʻtkazish, SSE ulanish chegarasi, xom xato matni, LIKE ekranlash (4 joy), fayl yuklash mayda boʻshliqlar, `statement_timeout`/chastota cheklovi, CSP `unsafe-inline`, `next` teskari slesh, mobil token mutlaq muddati, dev compose portlari, pgBackRest lokal shifrsiz, bogʻliqliklar (prod 0 zaiflik) — batafsil auditda — egasi «tuzat» demaguncha QILMANG
 
-## ⏸ HQ — HISOB-KITOB AUDITI VA MUDDAT TAKLIFLARI (27.11.2026) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
+## ⏸ HQ — HISOB-KITOB AUDITI VA MUDDAT TAKLIFLARI (27.11.2026) — **HQ1, HQ2(koʻrsatish), HQ3 TASDIQLANDI 01.12 11:55 → 14:00 oynasida 3-navbat**; HQ4–HQ5 tasdiq kutmoqda
 - [ ] HQ1 🔴 Yalpi foyda kam koʻrsatilmoqda: `SalesReport`/`ProductSalesReport` da tushum QQSsiz, tannarx esa QQS bilan ayriladi (noyabr: 5.703,57 koʻrsatilyapti, toʻgʻrisi ≈ 13.375). Taklif: QQS toʻlovchi filialda tannarx ham QQSsiz.
-- [ ] HQ2 🟠 Shikastlangan tovar ta’minotchi qarziga kiryapti (KR-TSH-000005, 1.150.000). Savol: qarzdan ayirilsinmi (yoki da’vo/qaytarish hujjati)?
-- [ ] HQ3 🟠 Yaroqlilik muddati: kirimda muddat N kundan kam boʻlsa ogohlantirish (taklif 90 kun) + «Muddat nazorati» dan tez tuzatish tugmasi (partiya tahririga).
+- [ ] HQ2 🟠 Shikastlangan tovar ta’minotchi qarziga kiryapti (KR-TSH-000005, 1.150.000). **Egasi (01.12): hozircha QARZDA QOLADI** (biznes qoidasi oʻzgarmaydi), lekin kirimda, taʼminotchi qarzi/kartasida va akt-sverkada shikastlangan tovar summasi ALOHIDA koʻrsatilsin + ogohlantirish: «Qarzning X soʻmi — shikastlangan tovar uchun». Yakuniy yechim — V2 yoki egasi keyin aytadi.
+- [ ] HQ3 🟠 Yaroqlilik muddati: kirimda muddat **90 kundan** kam boʻlsa ogohlantirish (egasi 01.12 tasdiqladi; sozlamada oʻzgartiriladigan) + «Muddat nazorati» dan tez tuzatish tugmasi (partiya tahririga).
 - [ ] HQ4 (jarayon) Haydovchi Bekzod Nodirov 14.11 dan BY-TSH-000007 boʻyicha 47.580 naqdni topshirmagan — V2-M4 bilan bogʻliq; dasturiy xato emas.
 - [ ] HQ5 Railway: `YUZPLUS_API_DOCS=false`; zaxira (repo private / Railway PITR) qarori.
 - ⚠️ 27.11 13:40: Railway hisobi (25.11, 30,93 $) toʻlanmagan — kartada mablagʻ yetmagan; egasi toʻlaydi. TZ2 (frontend → Railway) toʻlovdan keyin.

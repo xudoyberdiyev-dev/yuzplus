@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Bitta buyurtma uchun etiketkalar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:760px;height:310px;box-sizing:border-box;padding:24px;background:#f5f7f8;font-family:Inter,Arial,sans-serif;color:#172b2a;display:flex;flex-direction:column;gap:12px">
+  <div style="font-size:13px;color:#5b6b6a">BY-TSH-001282 · 10 ta joy: 4 original (1–4), 5 sbor (5–9), 1 xalta (10) → 10 ta etiketka</div>
+  <div style="display:flex;gap:16px;align-items:center">
+    <div style="border:1px solid #94a3a1"><dc-import name="Etiketka" total="{{ ten }}" box="{{ one }}" kind="ORIGINAL" hint-size="217px,227px"></dc-import></div>
+    <div style="border:1px solid #94a3a1"><dc-import name="Etiketka" total="{{ ten }}" box="{{ five }}" kind="SBOR" hint-size="217px,227px"></dc-import></div>
+    <div style="font-size:22px;color:#5b6b6a" aria-hidden="true">…</div>
+    <div style="border:1px solid #94a3a1"><dc-import name="Etiketka" total="{{ ten }}" box="{{ ten }}" kind="XALTA" hint-size="217px,227px"></dc-import></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":310}}'>
+class Component extends DCLogic {
+  renderVals() { return { one: 1, five: 5, ten: 10 }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Quti etiketkasi 57,5 × 60 mm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:217px;height:227px;box-sizing:border-box;padding:6px 7px;background:#fff;color:#000;font-family:Inter,Arial,sans-serif;display:flex;flex-direction:column;gap:3px">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:8px;font-weight:600;border-bottom:1px solid #000;padding-bottom:2px">
+    <span>{{seller}}</span><span style="font-family:'JetBrains Mono',monospace;font-weight:500">{{printed}}</span>
+  </div>
+  <div style="font-size:9px;line-height:11px"><b>Shartnoma:</b> № {{contract}} <b style="margin-left:3px">Faktura:</b> № {{invoice}}</div>
+  <div style="font-size: 12px; line-height: 13px; font-weight: 700">{{customer}}</div>
+  <div style="font-size: 9px; line-height: 10px">{{address}}</div>
+  <div style="font-size:8px;line-height:10px;border-top:1px solid #000;padding-top:2px">Original: <b>{{orig}}</b> · Sbor: <b>{{sbor}}</b> · Xalta: <b>{{bag}}</b></div>
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; margin-top: auto; gap: 4px; width: 203px; height: 66px">
+    <div style="min-width:0">
+      <div style="display:inline-block;font-size:9px;font-weight:700;border:1px solid #000;padding:0 4px;line-height:13px">{{kind}}</div>
+      <div style="font-size:36px;line-height:38px;font-weight:700;letter-spacing:-1px">{{total}}/{{box}}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px">{{order}}</div>
+    </div>
+    <sc-if value="{{qr}}" hint-placeholder-val="{{ true }}">
+      <svg width="60" height="60" viewBox="0 0 21 21" role="img" aria-label="QR kod: buyurtma kartasi" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"></rect><path fill="#000" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0z"></path><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"></path><path fill="#000" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2zM8 0h1v2H8zM10 1h2v1h-2zM9 3h2v2H9zM12 4h1v3h-1zM8 6h2v1H8zM0 8h2v1H0zM3 8h2v2H3zM6 8h3v1H6zM10 8h1v3h-1zM13 8h3v1h-3zM17 8h2v2h-2zM1 10h1v2H1zM5 10h2v1H5zM12 10h2v2h-2zM15 10h1v3h-1zM18 11h3v1h-3zM8 12h2v2H8zM3 12h2v1H3zM11 13h3v1h-3zM17 13h1v2h-1zM8 15h1v3H8zM10 15h2v2h-2zM13 15h3v1h-3zM19 15h2v2h-2zM14 17h1v4h-1zM9 19h3v2H9zM16 18h2v1h-2zM17 20h4v1h-4z"></path></svg>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"seller":{"editor":null,"default":"Namuna Farm MChJ"},"printed":{"editor":null,"default":"01.12.2026 15:48"},"contract":{"editor":null,"default":"1478"},"invoice":{"editor":null,"default":"1478"},"customer":{"editor":null,"default":"«Dori-Darmon» MChJ, 12-son dorixona"},"address":{"editor":null,"default":"Toshkent shahri, Mirzo Ulugʻbek tumani, Buyuk Ipak Yoʻli koʻchasi, 18-uy, 1-qavat (Ipak Yoʻli metro yonida)"},"order":{"editor":null,"default":"BY-TSH-001282"},"total":{"editor":"int","default":10,"min":1,"max":999},"box":{"editor":"int","default":1,"min":1,"max":999},"kind":{"editor":"enum","options":["ORIGINAL","SBOR","XALTA"],"default":"ORIGINAL"},"orig":{"editor":null,"default":4},"sbor":{"editor":null,"default":5},"bag":{"editor":null,"default":1},"qr":{"editor":"boolean","default":true},"$preview":{"width":217,"height":227}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    return {
+      seller: p.seller ?? 'Namuna Farm MChJ', printed: p.printed ?? '01.12.2026 15:48', contract: p.contract ?? '1478',
+      invoice: p.invoice ?? '1478', customer: p.customer ?? '«Dori-Darmon» MChJ, 12-son dorixona',
+      address: p.address ?? 'Toshkent shahri, Mirzo Ulugʻbek tumani, Buyuk Ipak Yoʻli koʻchasi, 18-uy, 1-qavat (Ipak Yoʻli metro yonida)',
+      order: p.order ?? 'BY-TSH-001282', total: p.total ?? 10, box: p.box ?? 1, kind: p.kind ?? 'ORIGINAL',
+      orig: p.orig ?? 4, sbor: p.sbor ?? 5, bag: p.bag ?? 1, qr: p.qr ?? true
+    };
+  }
+}
+</script>
+</body>
+</html>
