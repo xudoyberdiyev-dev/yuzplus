@@ -217,7 +217,8 @@ class SettingsController {
 
     @Schema(description = "Interfeys uchun chegaralar (barcha kirgan xodimlarga)")
     record UiThresholds(int expiryWarnDays, String priceWarnPct, String limitBranchPct, int overdueDirDays,
-            @Schema(description = "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti") String vatRate) {}
+            @Schema(description = "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti") String vatRate,
+            @Schema(description = "HQ3: kirimda yaroqlilik muddati shuncha kundan kam — ogohlantirish") int receiptMinShelfDays) {}
 
     @GetMapping("/thresholds")
     @PreAuthorize("isAuthenticated()")
@@ -227,7 +228,7 @@ class SettingsController {
         return new UiThresholds(settings.intValue(SettingKey.expiryWarnDays),
                 settings.value(SettingKey.priceWarnPct).stripTrailingZeros().toPlainString(),
                 settings.value(SettingKey.limitBranchPct).stripTrailingZeros().toPlainString(), settings.intValue(SettingKey.overdueDirDays),
-                settings.vatRate(today()).stripTrailingZeros().toPlainString());
+                settings.vatRate(today()).stripTrailingZeros().toPlainString(), settings.intValue(SettingKey.receiptMinShelfDays));
     }
 
     @PutMapping
