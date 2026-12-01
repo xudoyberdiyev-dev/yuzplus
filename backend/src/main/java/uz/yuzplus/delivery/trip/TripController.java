@@ -44,14 +44,28 @@ class TripController {
 
     record PickupResult(String waybillNumber) {}
 
-    record LoadRequest(@jakarta.validation.constraints.NotNull(message = "{validation.required}") @jakarta.validation.constraints.Min(1) Integer places) {}
+    record LoadRequest(@Schema(nullable = true, description = "Berilmasa — hujjatdagi son; farq bo'lsa sabab majburiy")
+            @jakarta.validation.constraints.Min(0) Integer places,
+            @Schema(nullable = true, description = "HD1: «Farq bor» sababi") @Size(max = 300) String reason) {}
+
+    record LoadAllResult(int loaded) {}
+
+    record DebtRequestBody(@Schema(nullable = true) @Size(max = 300) String note) {}
+
+    record DebtRequestResult(long id) {}
+
+    record DecisionRequest(@Schema(nullable = true, description = "Rad etishda majburiy") @Size(max = 300) String reason) {}
+
+    record OnlineConfirmRequest(@jakarta.validation.constraints.NotNull(message = "{validation.required}") Long accountId) {}
 
     record StartResult(List<String> sales) {}
 
     record HandoverResult(String sale) {}
 
     record DeliverRequest(@io.swagger.v3.oas.annotations.media.Schema(nullable = true, description = "Naqd olingan summa, masalan «25000.00»")
-            @Size(max = 24) String cash) {}
+            @Size(max = 24) String cash,
+            @Schema(nullable = true, description = "HD2: online summa (karta, Click, Payme, bank) — Kassir tasdig'ini kutadi") @Size(max = 24) String online,
+            @Schema(nullable = true, description = "Online usuli (online > 0 bo'lsa majburiy)") TripPayments.OnlineMethod onlineMethod) {}
 
     record PhotoResult(long id) {}
 
@@ -85,13 +99,18 @@ class TripController {
     record PartialRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason,
             @jakarta.validation.constraints.NotNull(message = "{validation.required}") @Size(min = 1, max = 200) List<@Valid ReturnedLine> lines,
             @io.swagger.v3.oas.annotations.media.Schema(nullable = true, description = "Naqd olingan summa (qolgan summagacha)") @Size(max = 24)
-            String cash) {}
+            String cash,
+            @Schema(nullable = true, description = "HD2: online summa") @Size(max = 24) String online,
+            @Schema(nullable = true) TripPayments.OnlineMethod onlineMethod) {}
 
     private final Trips trips;
     private final CurrentActor currentActor;
     private final TripSheetPdf sheet;
 
-    TripController(Trips trips, TripSheetPdf sheet, CurrentActor currentActor) {
+    private final TripPayments stopPayments;
+
+    TripController(Trips trips, TripSheetPdf sheet, CurrentActor currentActor, TripPayments stopPayments) {
+        this.stopPayments = stopPayments;
         this.trips = trips;
         this.sheet = sheet;
         this.currentActor = currentActor;
@@ -220,8 +239,15 @@ class TripController {
     @PreAuthorize("hasAuthority('trip.driver')")
     @Operation(summary = "«Qabul qildim»", description = "Haydovchi buyurtmani joylar soni bo'yicha qabul qiladi.")
     TripDetail load(@PathVariable long id, @PathVariable long stopId, @Valid @RequestBody LoadRequest r) {
-        trips.load(actor(), id, stopId, r.places());
+        trips.load(actor(), id, stopId, r.places(), r.reason());
         return trips.find(actor(), id);
+    }
+
+    @PostMapping("/{id}/load-all")
+    @PreAuthorize("hasAuthority('trip.driver')")
+    @Operation(summary = "«Hammasi toʻgʻri» (HD1)", description = "Belgilanmagan barcha buyurtmalar hujjatdagi joylar soni bilan qabul qilinadi.")
+    LoadAllResult loadAll(@PathVariable long id) {
+        return new LoadAllResult(trips.loadAll(actor(), id));
     }
 
     @PostMapping("/{id}/start")
@@ -241,17 +267,17 @@ class TripController {
     @PostMapping(value = "/{id}/stops/{stopId}/photos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('trip.driver')")
-    @Operation(summary = "Yetkazish rasmi", description = "JPEG/PNG/WEBP, ≤ 5 MB. signature=true — mijoz imzosi (ixtiyoriy).")
+    @Operation(summary = "Yetkazish rasmi", description = "JPEG/PNG/WEBP, ≤ 5 MB. signature=true — mijoz imzosi (ixtiyoriy); receipt=true — online to'lov cheki (HD5).")
     PhotoResult photo(@PathVariable long id, @PathVariable long stopId, @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
-            @RequestParam(defaultValue = "false") boolean signature) throws java.io.IOException {
-        return new PhotoResult(trips.addPhoto(actor(), id, stopId, file.getContentType(), file.getBytes(), signature));
+            @RequestParam(defaultValue = "false") boolean signature, @RequestParam(defaultValue = "false") boolean receipt) throws java.io.IOException {
+        return new PhotoResult(trips.addPhoto(actor(), id, stopId, file.getContentType(), file.getBytes(), receipt ? "RECEIPT" : signature ? "SIGNATURE" : "PHOTO"));
     }
 
     @PostMapping("/{id}/stops/{stopId}/deliver")
     @PreAuthorize("hasAuthority('trip.driver')")
     @Operation(summary = "«Yetkazildi»", description = "Kamida 1 rasm majburiy; naqd to'lovda olingan summa.")
     TripDetail deliver(@PathVariable long id, @PathVariable long stopId, @Valid @RequestBody DeliverRequest r) {
-        trips.deliver(actor(), id, stopId, r.cash());
+        trips.deliver(actor(), id, stopId, r.cash(), r.online(), r.onlineMethod());
         return trips.find(actor(), id);
     }
 
@@ -301,8 +327,73 @@ class TripController {
         for (ReturnedLine l : r.lines()) {
             returned.merge(l.saleLineId(), l.qty(), Integer::sum);
         }
-        trips.partial(actor(), id, stopId, r.reason(), returned, r.cash());
+        trips.partial(actor(), id, stopId, r.reason(), returned, r.cash(), r.online(), r.onlineMethod());
         return trips.find(actor(), id);
+    }
+
+    // ===== HD4: «Toʻliq qarzga» ruxsati =====
+
+    @PostMapping("/{id}/stops/{stopId}/debt-request")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('trip.driver')")
+    @Operation(summary = "«Toʻliq qarzga» ruxsat soʻrovi (HD4)", description = "Naqd buyurtma: menejer (Filial rahbari) yoki Direktor tasdiqlaydi.")
+    DebtRequestResult requestDebt(@PathVariable long id, @PathVariable long stopId, @Valid @RequestBody DebtRequestBody r) {
+        return new DebtRequestResult(stopPayments.requestDebt(actor(), id, stopId, r.note()));
+    }
+
+    @GetMapping("/debt-requests")
+    @PreAuthorize("hasAuthority('approvals.branch') or hasAuthority('approvals.director')")
+    @Operation(summary = "Qarzga ruxsat soʻrovlari (kutilayotgan)")
+    List<TripPayments.DebtRequest> debtRequests(@RequestParam(required = false) Long branchId) {
+        return stopPayments.debtRequests(actor(), branchId);
+    }
+
+    @PostMapping("/debt-requests/{requestId}/approve")
+    @PreAuthorize("hasAuthority('approvals.branch') or hasAuthority('approvals.director')")
+    @Operation(summary = "Qarzga ruxsat berish")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void approveDebt(@PathVariable long requestId) {
+        stopPayments.decideDebt(actor(), requestId, true, null);
+    }
+
+    @PostMapping("/debt-requests/{requestId}/reject")
+    @PreAuthorize("hasAuthority('approvals.branch') or hasAuthority('approvals.director')")
+    @Operation(summary = "Qarzga ruxsatni rad etish", description = "Sabab majburiy.")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void rejectDebt(@PathVariable long requestId, @Valid @RequestBody DecisionRequest r) {
+        stopPayments.decideDebt(actor(), requestId, false, r.reason());
+    }
+
+    // ===== HD5: online to'lov nazorati =====
+
+    @GetMapping("/online")
+    @PreAuthorize("hasAuthority('payments.mt')")
+    @Operation(summary = "Tasdiqlanmagan online toʻlovlar (HD5)")
+    List<TripPayments.OnlinePayment> pendingOnline(@RequestParam(required = false) Long branchId) {
+        return stopPayments.pendingOnline(actor(), branchId);
+    }
+
+    @PostMapping("/online/{onlineId}/confirm")
+    @PreAuthorize("hasAuthority('payments.mt')")
+    @Operation(summary = "Online toʻlov tushdi", description = "MT (terminal/bank hisobi) o'tkaziladi — mijoz qarzi kamayadi.")
+    CashAcceptResult confirmOnline(@PathVariable long onlineId, @Valid @RequestBody OnlineConfirmRequest r) {
+        return new CashAcceptResult(stopPayments.confirmOnline(actor(), onlineId, r.accountId()));
+    }
+
+    @PostMapping("/online/{onlineId}/reject")
+    @PreAuthorize("hasAuthority('payments.mt')")
+    @Operation(summary = "Online toʻlov tushmadi", description = "Sabab majburiy; summa mijoz qarzida qoladi.")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void rejectOnline(@PathVariable long onlineId, @Valid @RequestBody DecisionRequest r) {
+        stopPayments.rejectOnline(actor(), onlineId, r.reason());
+    }
+
+    @GetMapping("/online/{onlineId}/receipt")
+    @PreAuthorize("hasAuthority('payments.mt')")
+    @Operation(summary = "Online toʻlov cheki (rasm)")
+    ResponseEntity<byte[]> onlineReceipt(@PathVariable long onlineId) {
+        TripPayments.Receipt r = stopPayments.receipt(actor(), onlineId);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(r.contentType())).body(r.data());
     }
 
     @GetMapping("/cash")

@@ -2039,7 +2039,7 @@ class OrderIT {
         mvc.perform(get("/api/trips/mine").cookie(keeper)).andExpect(status().isForbidden());
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(jsonPath("$.code").value("trip.notLoaded"));
         send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":3}")
-                .andExpect(jsonPath("$.code").value("trip.placesMismatch"));
+                .andExpect(jsonPath("$.code").value("trip.loadReasonRequired"));
         send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":2}")
                 .andExpect(jsonPath("$.stops[0].loadedAt").isNotEmpty());
         assertThat(qtyIn(shipping, prod)).isEqualTo(2);
@@ -2083,7 +2083,7 @@ class OrderIT {
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{\"cash\":\"5000\"}")
-                .andExpect(jsonPath("$.code").value("trip.cashInvalid"));
+                .andExpect(jsonPath("$.code").value("trip.payOver"));
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.code").value("trip.stopsOpen"));
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{\"cash\":\"2000\"}")
                 .andExpect(jsonPath("$.stops[0].outcome").value("DELIVERED"))
@@ -2244,7 +2244,7 @@ class OrderIT {
         send(post(path), driverSession, two.replace("" + saleLine, "" + (saleLine + 100_000)) + "}")
                 .andExpect(jsonPath("$.code").value("partial.qtyInvalid"));
         // Naqd qolgan summadan (3000) ko'p — butun amal qaytadi (QM yozilmaydi)
-        send(post(path), driverSession, two + ",\"cash\":\"3500\"}").andExpect(jsonPath("$.code").value("trip.cashInvalid"));
+        send(post(path), driverSession, two + ",\"cash\":\"3500\"}").andExpect(jsonPath("$.code").value("trip.payOver"));
         assertThat(jdbc.sql("SELECT count(*) FROM sales_return WHERE order_id = :o").param("o", o).query(Long.class).single()).isZero();
         assertThat(statusOf(o)).isEqualTo("IN_TRANSIT");
 
@@ -3462,5 +3462,170 @@ class OrderIT {
                 .andExpect(jsonPath("$.diff").value("-300.00"));
         assertThat(debt(ct.customers()[0])).isEqualTo("300.00");
         assertThat(balanceOf(k)).isEqualTo("800.00");
+    }
+
+    // ===== HD (01.12.2026): yuklash ✓, bekatda to'lov, qarzga ruxsat, online nazorat =====
+
+    private void photo(long trip, long stop, Cookie driverSession) throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isCreated());
+    }
+
+    private long notificationsOf(long employee, String kind) {
+        return jdbc.sql("SELECT count(*) FROM notification WHERE employee_id = :e AND kind = :k").param("e", employee).param("k", kind)
+                .query(Long.class).single();
+    }
+
+    @Test
+    void driverLoadCheckMixedPaymentsDebtApprovalOnlineConfirmRejectAndLimit() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie driverSession = loginAs("DRIVER", p.branchId());
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        Cookie cashier2 = loginAs("CASHIER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long managerId = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov BRANCH_MANAGER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long prod = product(p, "BY HD " + UUID.randomUUID().toString().substring(0, 4), "1000", 10, null, null);
+        long c1 = customer(p.branchId(), null);
+        long c2 = customer(p.branchId(), null);
+        long c3 = customer(p.branchId(), null);
+        long o1 = documenting(p, c1, prod, 1, 1, "DELIVERY", operator, keeper, picker);
+        long o2 = documenting(p, c2, prod, 2, 1, "DELIVERY", operator, keeper, picker);
+        long o3 = documenting(p, c3, prod, 1, 1, "DELIVERY", operator, keeper, picker);
+        // 2-mijoz limiti 500 (buyurtma tasdiqlangandan keyin), 3-buyurtma — naqd
+        jdbc.sql("UPDATE counterparty_branch_terms SET credit_limit = 500 WHERE counterparty_id = :c").param("c", c2).update();
+        jdbc.sql("UPDATE sales_order SET payment_type = 'CASH' WHERE id = :o").param("o", o3).update();
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+        long trip = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                + "\",\"orderIds\":[" + o1 + "," + o2 + "," + o3 + "]}").andExpect(status().isCreated()).andReturn());
+        long[] stops = new long[3];
+        long[] orders = {o1, o2, o3};
+        for (int i = 0; i < 3; i++) {
+            stops[i] = jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t AND order_id = :o").param("t", trip).param("o", orders[i])
+                    .query(Long.class).single();
+        }
+        String base = "/api/trips/" + trip;
+
+        // HD1: farq — sabab majburiy; sabab bilan qabul qilinadi; «Hammasi toʻgʻri» qolganlarini belgilaydi
+        send(post(base + "/stops/" + stops[0] + "/load"), driverSession, "{\"places\":2}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("trip.loadReasonRequired"));
+        send(post(base + "/stops/" + stops[0] + "/load"), driverSession, "{\"places\":2,\"reason\":\"Bitta quti ortiqcha\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops[0].loadedPlaces").value(2))
+                .andExpect(jsonPath("$.stops[0].loadNote").value("Bitta quti ortiqcha"));
+        assertThat(notificationsOf(jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov WAREHOUSE_MANAGER' AND branch_id = :b")
+                .param("b", p.branchId()).query(Long.class).single(), "trip.loadMismatch")).isEqualTo(1);
+        send(post(base + "/load-all"), driverSession, "").andExpect(status().isOk()).andExpect(jsonPath("$.loaded").value(2));
+        send(post(base + "/load-all"), driverSession, "").andExpect(jsonPath("$.loaded").value(0));
+        mvc.perform(get(base).cookie(keeper)).andExpect(jsonPath("$.stops[1].loadedAt").isNotEmpty())
+                .andExpect(jsonPath("$.stops[1].loadedPlaces").doesNotExist());
+        send(post(base + "/start"), driverSession, "").andExpect(status().isOk());
+        for (long s : stops) {
+            photo(trip, s, driverSession);
+        }
+
+        // HD2: aralash (naqd 600 + online 400 Click) — to'liq; usulsiz online / ortiqcha summa taqiqlanadi
+        String d1 = base + "/stops/" + stops[0] + "/deliver";
+        send(post(d1), driverSession, "{\"cash\":\"600\",\"online\":\"400\"}").andExpect(jsonPath("$.code").value("trip.onlineMethodRequired"));
+        send(post(d1), driverSession, "{\"cash\":\"700\",\"online\":\"400\",\"onlineMethod\":\"CLICK\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("trip.payOver"));
+        send(post(d1), driverSession, "{\"cash\":\"600\",\"online\":\"400\",\"onlineMethod\":\"CLICK\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops[0].cashCollected").value("600.00"))
+                .andExpect(jsonPath("$.stops[0].online.amount").value("400.00"))
+                .andExpect(jsonPath("$.stops[0].online.status").value("PENDING"));
+        // Online tasdiqlanmaguncha qarz yopilmaydi (naqd ham Kassir qabul qilguncha)
+        assertThat(debt(c1)).isEqualTo("1000.00");
+
+        // HD2/HD3: faqat online 300 (bank) — qolgan 1 700 qarzga; limit 500 oshdi → menejerga bildirishnoma
+        send(post(base + "/stops/" + stops[1] + "/deliver"), driverSession, "{\"online\":\"300\",\"onlineMethod\":\"BANK\"}")
+                .andExpect(status().isOk());
+        assertThat(notificationsOf(managerId, "trip.debtOverLimit")).isEqualTo(1);
+
+        // HD4: naqd buyurtma to'liq qarzga — ruxsatsiz emas; so'rov → rad (sabab) / tasdiq
+        String d3 = base + "/stops/" + stops[2] + "/deliver";
+        send(post(d3), driverSession, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.debtApprovalRequired"));
+        long req = id(send(post(base + "/stops/" + stops[2] + "/debt-request"), driverSession, "{\"note\":\"Ertaga toʻlaydi\"}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post(base + "/stops/" + stops[2] + "/debt-request"), driverSession, "{}").andExpect(jsonPath("$.code").value("trip.debtRequestExists"));
+        assertThat(notificationsOf(managerId, "trip.debtRequest")).isEqualTo(1);
+        mvc.perform(get("/api/trips/debt-requests").param("branchId", String.valueOf(p.branchId())).cookie(driverSession))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/trips/debt-requests").param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + req + ")].orderId").value(hasItem((int) o3)));
+        send(post("/api/trips/debt-requests/" + req + "/reject"), manager, "{\"reason\":\" \"}")
+                .andExpect(jsonPath("$.code").value("trip.rejectReasonRequired"));
+        send(post("/api/trips/debt-requests/" + req + "/approve"), driverSession, "").andExpect(status().isForbidden());
+        send(post("/api/trips/debt-requests/" + req + "/approve"), manager, "").andExpect(status().isNoContent());
+        send(post("/api/trips/debt-requests/" + req + "/approve"), manager, "").andExpect(jsonPath("$.code").value("trip.debtRequestDecided"));
+        assertThat(notificationsOf(driver, "trip.debtApproved")).isEqualTo(1);
+        send(post(d3), driverSession, "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops[2].outcome").value("DELIVERED"))
+                .andExpect(jsonPath("$.stops[2].debtRequest").value("APPROVED"))
+                .andExpect(jsonPath("$.stops[2].cashCollected").doesNotExist());
+        assertThat(debt(c3)).isEqualTo("1000.00");
+        // Naqd bor — kassir qabul qilguncha «Qaytish kutilmoqda»
+        send(post(base + "/finish"), driverSession, "").andExpect(jsonPath("$.status").value("RETURN_WAIT"));
+
+        // HD5: tasdiqlanmagan online ro'yxati — Kassir ko'radi, haydovchi yo'q
+        mvc.perform(get("/api/trips/online").cookie(driverSession)).andExpect(status().isForbidden());
+        long on1 = jdbc.sql("SELECT id FROM trip_online_payment WHERE stop_id = :s").param("s", stops[0]).query(Long.class).single();
+        long on2 = jdbc.sql("SELECT id FROM trip_online_payment WHERE stop_id = :s").param("s", stops[1]).query(Long.class).single();
+        mvc.perform(get("/api/trips/online").param("branchId", String.valueOf(p.branchId())).cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.id == " + on1 + ")].method").value(hasItem("CLICK")));
+        // Kassaga emas — terminal/bank hisobiga
+        send(post("/api/trips/online/" + on1 + "/confirm"), cashier, "{\"accountId\":" + kassa(p.branchId()) + "}")
+                .andExpect(jsonPath("$.code").value("payment.onlineAccountRequired"));
+        long terminal = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'TERMINAL', :c, 'Terminal') RETURNING id")
+                .param("b", p.branchId()).param("c", "T-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
+        // Parallel: ikki kassir bir vaqtda tasdiqlaydi — faqat bitta MT
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        var ok = new java.util.concurrent.atomic.AtomicInteger();
+        List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+        for (Cookie who : List.of(cashier, cashier2)) {
+            futures.add(pool.submit(() -> {
+                go.await();
+                int st = send(post("/api/trips/online/" + on1 + "/confirm"), who, "{\"accountId\":" + terminal + "}").andReturn().getResponse().getStatus();
+                if (st == 200) {
+                    ok.incrementAndGet();
+                }
+                return null;
+            }));
+        }
+        go.countDown();
+        for (var f : futures) {
+            f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+        assertThat(ok.get()).isEqualTo(1);
+        assertThat(balanceOf(terminal)).isEqualTo("400.00");
+        assertThat(debt(c1)).isEqualTo("600.00");
+        assertThat(jdbc.sql("SELECT status FROM trip_online_payment WHERE id = :i").param("i", on1).query(String.class).single()).isEqualTo("CONFIRMED");
+
+        // Rad: sabab majburiy, summa qarzda qoladi, haydovchiga bildirishnoma; qaror o'zgarmaydi
+        send(post("/api/trips/online/" + on2 + "/reject"), cashier, "{}").andExpect(jsonPath("$.code").value("trip.rejectReasonRequired"));
+        send(post("/api/trips/online/" + on2 + "/reject"), cashier, "{\"reason\":\"Pul tushmadi\"}").andExpect(status().isNoContent());
+        send(post("/api/trips/online/" + on2 + "/confirm"), cashier, "{\"accountId\":" + terminal + "}")
+                .andExpect(jsonPath("$.code").value("trip.onlineDecided"));
+        assertThat(debt(c2)).isEqualTo("2000.00");
+        assertThat(notificationsOf(driver, "trip.onlineRejected")).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE trip_online_payment SET status = 'PENDING', decided_at = NULL, reason = NULL WHERE id = :i")
+                .param("i", on2).update()).hasMessageContaining("oʻzgartirilmaydi");
+
+        // Naqd 600 — reys bo'yicha qabul; 1-mijoz yopildi, reys yakunlandi
+        send(post(base + "/cash/accept"), cashier, "{\"accountId\":" + kassa(p.branchId()) + ",\"received\":\"600\"}").andExpect(status().isOk());
+        assertThat(debt(c1)).isEqualTo("0.00");
+        assertThat(jdbc.sql("SELECT status FROM trip WHERE id = :t").param("t", trip).query(String.class).single()).isEqualTo("DONE");
     }
 }

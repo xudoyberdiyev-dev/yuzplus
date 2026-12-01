@@ -396,6 +396,19 @@ class Payments implements CustomerPayments {
         return new Posted(id, h.number());
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Posted acceptOnline(Actor actor, long branchId, long customerId, long accountId, Money amount, String sourceRef, String note) {
+        Accounts.Account acc = accounts.find(accountId)
+                .filter(a -> a.branchId() == branchId && a.active() && a.kind() != Accounts.Kind.CASH)
+                .orElseThrow(() -> YuzplusException.badRequest("payment.onlineAccountRequired"));
+        Checked c = new Checked(branchId, customerId, acc.id(), today(), amount, note, BankRefs.NONE);
+        long id = insert(actor, c, PaymentSource.DRIVER, sourceRef);
+        Head h = lock(actor, id);
+        doPost(actor, h, null);
+        return new Posted(id, h.number());
+    }
+
     // ===== O'qish =====
 
     private static final String SUMMARY = """

@@ -51,10 +51,12 @@ class Trips {
     private final uz.yuzplus.finance.DriverShortages shortages;
     private final uz.yuzplus.notification.Notifications notifications;
     private final TripExpenses expenses;
+    private final TripPayments stopPayments;
 
     Trips(JdbcClient jdbc, OrderDispatch dispatch, DocumentSequenceService numbers, AuditLog audit, uz.yuzplus.finance.CustomerPayments payments,
             TripOrderListener settle, uz.yuzplus.finance.DriverShortages shortages, uz.yuzplus.notification.Notifications notifications,
-            TripExpenses expenses) {
+            TripExpenses expenses, TripPayments stopPayments) {
+        this.stopPayments = stopPayments;
         this.expenses = expenses;
         this.notifications = notifications;
         this.shortages = shortages;
@@ -467,24 +469,63 @@ class Trips {
         return t;
     }
 
-    /** «Qabul qildim»: haydovchi buyurtmani joylar soni bo'yicha oladi (son hujjatdagiga teng bo'lishi shart). */
+    /**
+     * «Qabul qildim» (HD1 — ✓ belgi): joylar soni berilmasa — hujjatdagi son. Farq bo'lsa («Farq bor») — haqiqiy son va sabab
+     * majburiy; yoziladi va reys tuzuvchilarga (shipments.trip) bildirishnoma ketadi.
+     */
     @Transactional
-    void load(Actor actor, long tripId, long stopId, int places) {
+    void load(Actor actor, long tripId, long stopId, Integer places, String reason) {
         lockOwn(actor, tripId);
-        Integer expected = jdbc.sql("SELECT places FROM trip_stop WHERE id = :s AND trip_id = :t AND active")
+        loadStop(actor, tripId, stopId, places, reason);
+    }
+
+    private void loadStop(Actor actor, long tripId, long stopId, Integer places, String reason) {
+        record P(int places, String order, long branchId) {}
+        P p = jdbc.sql("""
+                SELECT s.places, o.number, t.branch_id FROM trip_stop s JOIN sales_order o ON o.id = s.order_id JOIN trip t ON t.id = s.trip_id
+                WHERE s.id = :s AND s.trip_id = :t AND s.active AND s.loaded_at IS NULL""")
                 .param("s", stopId)
                 .param("t", tripId)
-                .query(Integer.class)
+                .query((rs, n) -> new P(rs.getInt("places"), rs.getString("number"), rs.getLong("branch_id")))
                 .optional()
-                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        if (expected != places) {
-            throw YuzplusException.conflict("trip.placesMismatch", expected);
+                .orElse(null);
+        if (p == null) {
+            // Allaqachon belgilangan (takroriy bosish / oflayn navbat) — o'zgarishsiz
+            jdbc.sql("SELECT id FROM trip_stop WHERE id = :s AND trip_id = :t AND active").param("s", stopId).param("t", tripId)
+                    .query(Long.class).optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+            return;
         }
-        jdbc.sql("UPDATE trip_stop SET loaded_by = :by, loaded_at = now() WHERE id = :s AND loaded_at IS NULL")
+        int actual = places == null ? p.places() : places;
+        String why = reason == null || reason.isBlank() ? null : reason.strip();
+        boolean diff = actual != p.places();
+        if (diff && why == null) {
+            throw YuzplusException.badRequest("trip.loadReasonRequired", p.places());
+        }
+        jdbc.sql("UPDATE trip_stop SET loaded_by = :by, loaded_at = now(), loaded_places = :lp, load_note = :ln WHERE id = :s")
                 .param("by", actor.employeeId())
+                .param("lp", diff ? actual : null)
+                .param("ln", diff ? why : null)
                 .param("s", stopId)
                 .update();
-        audit.record(AuditEntry.of("trip.load", "trip", tripId).change(null, Map.of("stop", stopId, "places", places)));
+        audit.record(AuditEntry.of("trip.load", "trip", tripId).change(null, Map.of("stop", stopId, "places", actual, "expected", p.places()))
+                .withReason(diff ? why : null));
+        if (diff) {
+            String number = jdbc.sql("SELECT number FROM trip WHERE id = :t").param("t", tripId).query(String.class).single();
+            notifications.notify("shipments.trip", p.branchId(), List.of(), notifications.message("trip.loadMismatch", "trip.loadMismatch",
+                    "/shipments/trips/" + tripId, "trip.loadMismatch:" + stopId, number, p.order(), p.places(), actual, why));
+        }
+    }
+
+    /** «Hammasi toʻgʻri» (HD1): belgilanmagan barcha buyurtmalar hujjatdagi joylar soni bilan qabul qilinadi. Qaytaradi: belgilanganlar soni. */
+    @Transactional
+    int loadAll(Actor actor, long tripId) {
+        lockOwn(actor, tripId);
+        List<Long> open = jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t AND active AND loaded_at IS NULL ORDER BY seq")
+                .param("t", tripId).query(Long.class).list();
+        for (long s : open) {
+            loadStop(actor, tripId, s, null, null);
+        }
+        return open.size();
     }
 
     /** «Yuklab bo'lindi — reysni boshlash»: barcha buyurtmalar qabul qilingan; har biriga sotuv va HF, «Yo'lda». */
@@ -531,7 +572,7 @@ class Trips {
 
     /** Yetkazish rasmi (yoki imzo) — manzil natijasi belgilanmaguncha. */
     @Transactional
-    long addPhoto(Actor actor, long tripId, long stopId, String contentType, byte[] data, boolean signature) {
+    long addPhoto(Actor actor, long tripId, long stopId, String contentType, byte[] data, String kind) {
         lockOwn(actor, tripId, TripStatus.IN_TRANSIT);
         openStop(tripId, stopId);
         if (contentType == null || !IMAGE_TYPES.contains(contentType) || data.length == 0 || data.length > 5 * 1024 * 1024) {
@@ -543,19 +584,22 @@ class Trips {
                 .param("ct", contentType)
                 .param("sz", data.length)
                 .param("d", data)
-                .param("k", signature ? "SIGNATURE" : "PHOTO")
+                .param("k", kind)
                 .param("by", actor.employeeId())
                 .query(Long.class)
                 .single();
     }
 
-    /** «Yetkazildi»: kamida 1 rasm; naqd to'lovda olingan summa (0 … buyurtma summasi). */
+    /**
+     * «Yetkazildi»: kamida 1 rasm; to'lov (HD2): naqd + online ≤ buyurtma summasi, qolgani mijoz qarzida (HD3); naqd buyurtma to'liq
+     * qarzga — menejer ruxsati bilan (HD4); online — Kassir/Hisobchi tasdig'ini kutadi (HD5).
+     */
     @Transactional
-    void deliver(Actor actor, long tripId, long stopId, String cash) {
+    void deliver(Actor actor, long tripId, long stopId, String cash, String online, TripPayments.OnlineMethod method) {
         lockOwn(actor, tripId, TripStatus.IN_TRANSIT);
         OpenStop s = openStop(tripId, stopId);
         requirePhoto(stopId);
-        Money collected = cash(cash, Money.of(dispatch.total(s.orderId())));
+        Money collected = positive(stopPayments.record(actor, tripId, stopId, Money.of(dispatch.total(s.orderId())), cash, online, method).cash());
         dispatch.delivered(actor, s.orderId());
         jdbc.sql("""
                 UPDATE trip_stop SET outcome = 'DELIVERED', outcome_by = :by, outcome_at = now(), cash_collected = :c WHERE id = :s""")
@@ -574,21 +618,9 @@ class Trips {
         }
     }
 
-    /** Naqd olingan summa: bo'sh — null; 0 … limit oralig'ida bo'lishi shart. */
-    private static Money cash(String cash, Money limit) {
-        if (cash == null || cash.isBlank()) {
-            return null;
-        }
-        Money collected;
-        try {
-            collected = Money.of(cash.strip());
-        } catch (RuntimeException e) {
-            throw YuzplusException.badRequest("trip.cashInvalid", limit.format());
-        }
-        if (collected.isNegative() || collected.compareTo(limit) > 0) {
-            throw YuzplusException.badRequest("trip.cashInvalid", limit.format());
-        }
-        return collected;
+    /** Haydovchidagi naqd: 0 — yo'q (null). */
+    private static Money positive(Money cash) {
+        return cash.isPositive() ? cash : null;
     }
 
     /** Manzildagi sotuv qatorlari (qisman yetkazish uchun). */
@@ -611,12 +643,13 @@ class Trips {
      * qolgan summagacha.
      */
     @Transactional
-    String partial(Actor actor, long tripId, long stopId, String reason, Map<Long, Integer> returned, String cash) {
+    String partial(Actor actor, long tripId, long stopId, String reason, Map<Long, Integer> returned, String cash, String online,
+            TripPayments.OnlineMethod method) {
         lockOwn(actor, tripId, TripStatus.IN_TRANSIT);
         OpenStop s = openStop(tripId, stopId);
         requirePhoto(stopId);
         OrderDispatch.PartialResult r = dispatch.partiallyDelivered(actor, s.orderId(), tripId, reason, returned);
-        Money collected = cash(cash, Money.of(r.netTotal()));
+        Money collected = positive(stopPayments.record(actor, tripId, stopId, Money.of(r.netTotal()), cash, online, method).cash());
         jdbc.sql("""
                 UPDATE trip_stop SET outcome = 'PARTIAL', outcome_by = :by, outcome_at = now(), outcome_reason = :r, cash_collected = :c WHERE id = :s""")
                 .param("by", actor.employeeId())
@@ -929,9 +962,11 @@ class Trips {
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        Map<Long, TripPayments.StopOnline> online = stopPayments.onlineByStop(id);
+        Map<Long, String> debtRequests = stopPayments.debtStatuses(id);
         List<TripStop> stops = new ArrayList<>(jdbc.sql("""
                 SELECT s.id, s.seq, s.order_id, o.number, o.waybill_number, c.name AS customer, o.address, c.phone, o.payment_type, s.places, o.total,
-                       s.loaded_at, s.outcome, s.outcome_reason, s.cash_collected,
+                       s.loaded_at, s.outcome, s.outcome_reason, s.cash_collected, s.loaded_places, s.load_note,
                        (SELECT count(*) FROM delivery_photo ph WHERE ph.stop_id = s.id AND ph.kind = 'PHOTO')::int AS photos,
                        EXISTS (SELECT 1 FROM delivery_photo ph WHERE ph.stop_id = s.id AND ph.kind = 'SIGNATURE') AS signed,
                        q.number AS return_number, q.total AS return_total, rg.name AS region,
@@ -949,7 +984,8 @@ class Trips {
                         rs.getString("outcome_reason"), rs.getBigDecimal("cash_collected") == null ? null : money(rs.getBigDecimal("cash_collected")),
                         rs.getInt("photos"), rs.getString("return_number"),
                         rs.getBigDecimal("return_total") == null ? null : money(rs.getBigDecimal("return_total")), rs.getBoolean("signed"),
-                        rs.getInt("lines"), rs.getInt("qty"), rs.getString("region")))
+                        rs.getInt("lines"), rs.getInt("qty"), rs.getString("region"), rs.getObject("loaded_places", Integer.class),
+                        rs.getString("load_note"), online.get(rs.getLong("id")), debtRequests.get(rs.getLong("id"))))
                 .list());
         return new TripDetail(head.id(), head.number(), head.branchId(), head.tripDate(), head.status(), head.vehicleId(), head.vehicle(),
                 head.driverId(), head.driver(), head.note(), head.places(), head.total(), head.createdBy(), head.createdAt(),
