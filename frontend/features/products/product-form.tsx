@@ -17,6 +17,7 @@ import { useMe } from "@/features/auth/session";
 import { useThresholds, useThresholdsState } from "@/features/settings/thresholds";
 import { useDictionary, useSaveEntry, type Entry } from "@/features/dictionaries/api";
 import { describeError } from "@/features/setup/form-error";
+import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import {
   DOSAGE_FORMS,
@@ -106,7 +107,10 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
   const [base, setBase] = useState<PageForm>(initial);
   const [tried, setTried] = useState(false);
   const [bcInput, setBcInput] = useState("");
-  const [bcErr, setBcErr] = useState<EanError | "have" | null>(null);
+  const [bcErr, setBcErr] = useState<EanError | "have" | "required" | null>(null);
+  // DP1.2: yangi mahsulotda shtrix-kod majburiy; «Shtrix-kodi yoʻq» — products.noBarcode ruxsati + sabab
+  const [noBc, setNoBc] = useState(false);
+  const [noBcReason, setNoBcReason] = useState("");
   const [leave, setLeave] = useState<(() => void) | null>(null);
   const [mk, setMk] = useState<{ name: string; error?: string } | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -155,6 +159,11 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
   const sameName = dups?.sameName ?? null;
   const codeOwner = dups?.codeOwner ?? null;
   const bcOwner = dups?.barcodes[0] ?? null;
+  // DP1.3: oʻxshash nomlar — «Shu mahsulotmi?»
+  const similar = (dups?.similar ?? []).filter((x) => x.id !== sameName?.id);
+  const isNew = !editId;
+  const canNoBc = can(me.data, "products.noBarcode");
+  const dupRef = save.error instanceof ApiError && save.error.code === "product.duplicateName" ? save.error.ref : undefined;
 
   const guard = (fn: () => void) => (dirty ? setLeave(() => fn) : fn());
   const back = () => guard(() => router.push(product ? `/products/${product.id}` : "/products"));
@@ -189,11 +198,17 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
     const form = { ...f, unitId, barcodes: pending ? [...f.barcodes, pending] : f.barcodes };
     const e = Object.keys(validatePageForm(form));
     if (e.length) return setTimeout(() => focusField(e[0]), 0);
+    if (isNew && form.barcodes.length === 0 && !(noBc && canNoBc))
+      return (setBcErr("required"), setTimeout(() => focusField("barcodes"), 0));
+    if (isNew && form.barcodes.length === 0 && noBcReason.trim().length < 3) return setTimeout(() => focusField("noBcReason"), 0);
     if (sameName) return top.current?.scrollIntoView({ behavior: "smooth" });
     if (codeOwner) return setTimeout(() => focusField("code"), 0);
     if (bcOwner) return setTimeout(() => focusField("barcodes"), 0);
     save.mutate(
-      { id: editId ?? undefined, body: toPageRequest(form) },
+      {
+        id: editId ?? undefined,
+        body: { ...toPageRequest(form), noBarcodeReason: isNew && form.barcodes.length === 0 ? noBcReason.trim() : undefined },
+      },
       {
         onSuccess: (p) => {
           setBase(form);
@@ -262,9 +277,26 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
               </button>
             </Banner>
           ) : null}
+          {similar.length && !sameName ? (
+            <Banner tone="warning" icon={TriangleAlert}>
+              <span>{t("similar")}</span>
+              <span className="flex flex-wrap gap-x-3">
+                {similar.map((x) => (
+                  <button key={x.id} type="button" onClick={() => openOther(x.id)} className="font-medium underline underline-offset-2">
+                    {x.name}
+                  </button>
+                ))}
+              </span>
+            </Banner>
+          ) : null}
           {serverErr.message ? (
             <Banner tone="danger" icon={CircleAlert}>
               <span>{serverErr.message}</span>
+              {dupRef?.type === "product" ? (
+                <button type="button" onClick={() => openOther(dupRef.id)} className="self-start font-medium underline underline-offset-2">
+                  {t("dupOpen")}
+                </button>
+              ) : null}
             </Banner>
           ) : null}
 
@@ -478,6 +510,27 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
                   />
                 </div>
                 {bcErrText ? <FieldError>{bcErrText}</FieldError> : null}
+                {isNew && canNoBc && f.barcodes.length === 0 ? (
+                  <div className="mt-2 flex flex-col gap-2">
+                    <Checkbox
+                      label={t("bc.none")}
+                      description={t("bc.noneHelp")}
+                      checked={noBc}
+                      onChange={(v) => (setNoBc(v), setBcErr(null))}
+                    />
+                    {noBc ? (
+                      <div data-f="noBcReason" className="max-w-[420px]">
+                        <TextField
+                          label={t("bc.noneReason")}
+                          required
+                          value={noBcReason}
+                          onChange={setNoBcReason}
+                          error={tried && noBcReason.trim().length < 3 ? t("bc.noneReasonReq") : undefined}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 {bcOwner ? (
                   <FieldError>
                     {t("bc.dup", { code: bcOwner.barcode })}

@@ -308,6 +308,29 @@ Eslatma: oldingi «Omborchi» va «Ombor nazoratchisi» («Ombor menejeri») rol
 
 **Ta'minotchi hisobi:** Olib keldi = Sotildi + Qoldi + boshqa harakat (QY, hisobdan chiqarish). Hisob tannarxda, bonus tovar ham kiradi; ko'rsatkichlar xodim («Kim nomiga») va korxona bo'yicha alohida.
 
+**Takror kirimning oldini olish (egasi 01.12.2026, KR1):**
+- *Qattiq taqiq:* bir filialda bir xil taʼminotchidan bir xil **hisob-faktura** (yoki yuk xati) raqami bilan bekor qilinmagan boshqa kirim boʻlsa — saqlash, qabul va oʻtkazish rad etiladi. Raqam normallashtiriladi: boʻsh joylarsiz, katta-kichik harf farqsiz. Xato: «Bu faktura allaqachon kiritilgan: {raqam}, {sana}, {kim}» + mavjud kirimga havola. Bazada qisman UNIQUE indeks (hisob-faktura raqami); mavjud takrorlar boʻlsa indeks yaratilmaydi, roʻyxat Kirimlar sahifasida (receipt.post / Direktor) koʻrinadi. Kutilgan kirimdan (KK) yaratilgan kirimlarga ham; bir KK ning qisman qabullari bir-biriga takror hisoblanmaydi.
+- *Ogohlantirish:* faktura raqami boʻsh yoki boshqacha, lekin shu taʼminotchidan shu mahsulot + partiya oxirgi N kunda (sozlama «Takror kirim ogohlantirishi», standart 30) kirim qilingan — «Rostdan yana kiritasizmi?», izoh majburiy, audit (`receipt.duplicateAck`).
+- Hisob-faktura raqami boʻsh boʻlsa — formada eslatma.
+
+**Dublikat mahsulot (egasi 01.12.2026, DP1):**
+- *Serverda qattiq taqiq* (yaratish, tahrir, Excel import): ishlab chiqaruvchi + normallashtirilgan nom bir xil boʻlsa rad, mavjud kartaga havola. Normallashtirish (`product_norm_name`): kichik harf; «№ / No / N» + raqam → «n»+raqam; мг→mg, мл→ml, таб→tab; kirill-lotin oʻxshash harflar lotinga; boʻsh joy va tinish belgilari olib tashlanadi («500 mg» = «500mg» = «500-МГ»). Bazada UNIQUE (ishlab chiqaruvchi, normallashtirilgan nom) — mavjud dublikat boʻlsa yaratilmaydi.
+- *Shtrix-kod majburiy:* yangi mahsulotda kamida bitta. Istisno «Shtrix-kodi yoʻq» + sabab — `products.noBarcode` ruxsati (standart Direktor, Admin), audit. Mavjud mahsulotlarga tegilmaydi.
+- *Oʻxshash nom* (pg_trgm ≥ 0,6, 5 tagacha) — «Shu mahsulotmi?» ogohlantirishi (shaklda va importda).
+- «Ehtimoliy dublikatlar» (Direktor/Admin, faqat koʻrish): qoldiq va oxirgi harakat bilan. Birlashtirish — DP2 (egasi tasdigʻi bilan).
+
+**Operator savdo zonalari, reja va KPI (egasi 01.12.2026, OK):**
+- *Zona → operator:* 1 zona = 1 operator (bir operatorda bir nechta zona mumkin). Faqat Direktor biriktiradi (`salesZones.assign`). Direktor zonani muddatli vaqtincha boshqa operatorga oʻtkaza oladi (dan–gacha, masalan taʼtil) — oʻsha davr savdosi vaqtincha egaga yoziladi. Tarix faqat qoʻshiladi (`sales_zone_operator`), audit.
+- *Operator cheklovi (serverda):* `clients.zoneOnly` ruxsati bor xodim (standart — Operator) faqat oʻziga shu sanada biriktirilgan zonalardagi mijozlarni koʻradi va faqat ulardan buyurtma oladi (barcha mijoz turlari). Mijozlar roʻyxati, mijoz tanlagich, mijoz kartasi, buyurtma yaratish/tahrir, qarz hujjatlari. Zonasiz mijoz operatorga koʻrinmaydi; Direktorga «Zonasiz mijozlar» ogohlantirishi.
+- *Sotuv atributi:* sotuv (SV) qaysi zona/operatorga yozilgani sotuv paytida qotiriladi (mijoz keyin boshqa zonaga oʻtsa ham oʻzgarmaydi); OK dan oldingi sotuvlar — mijoz zonasining sotuv sanasidagi egasi.
+- *Savdo rejasi:* Direktor operator uchun davr (oy / hafta / ixtiyoriy dan–gacha) va reja summasi (QQS bilan) kiritadi; KPI foizi (standart 7,5% — sozlama «KPI foizi») va rejadan **oshgan** qism foizi (standart yoʻq, majburiy) — har reja uchun. Bir operatorda kesishgan rejalar boʻlmaydi. Davr boshlangach — faqat Direktor oʻzgartiradi (audit).
+- *Hisob qoidalari:* savdo = operator zonalari mijozlariga oʻtkazilgan sotuvlar (QQS bilan) − shu davrdagi qaytarishlar (QM). Tushgan pul = shu sotuvlarga taqsimlangan mijoz toʻlovlari (mavjud taqsimot: MT/YT/AH → SV). **KPI faqat puli tushgan summadan**; pul qaysi davrda tushsa, KPI oʻsha davrga yoziladi (oʻtgan oy savdosi uchun ham). Tushum sotuv davri rejasining rejagacha / rejadan oshgan qismlari nisbatida boʻlinadi:
+  `rejagacha = tushum × min(reja, savdo) / savdo`, `oshgan = tushum − rejagacha`, `KPI = rejagacha × KPI% + oshgan × oshgan%`.
+  **Misol:** reja 100 mln, savdo 120 mln, tushum 90 mln, oshgan foiz 10% → 75 mln × 7,5% + 15 mln × 10% = **7 125 000**.
+  Sotuv sanasini qoplaydigan reja boʻlmasa — u sotuv tushumidan KPI hisoblanmaydi. Qaytarish KPI berilgandan keyin boʻlsa (oldingi davrlarda puli tushgan sotuv) — keyingi davr KPI sidan ayiriladi: `−min(qaytarish, oldin tushgan) × shu sotuv rejasining stavkasi` (manfiy tuzatish qatori). Hammasi jurnaldan, BigDecimal HALF_UP, 2 xona.
+- *Operator bosh sahifasi:* joriy davr — reja, savdo, rejagacha qolgan (yoki «Reja bajarildi 112%»), progress, qolgan kun va kunlik kerakli temp; shu davr savdosidan puli tushgan / qarzda (muddati oʻtmagan) / muddati oʻtgan; «Puli tushmagan mijozlar» (mijoz, hujjat, summa, muddat, necha kun); hisoblangan KPI va «pul tushsa yana qoʻshiladigan KPI». Rang: reja ≥ 100% — yashil, yaqin (≥ 80% yoki kutilgan tempdan ortda emas) — sariq, ortda — qizil (ikonka + soʻz + rang).
+- *Direktor — «Operatorlar KPI»:* har operator: zonalar, reja, savdo, %, tushum, qarz, KPI; davr filtri; Excel. KPI — faqat hisoblash/koʻrsatish, kassadan avtomatik toʻlov yoʻq.
+
 ---
 
 ## 7. Hujjatlar, raqamlash va holatlar

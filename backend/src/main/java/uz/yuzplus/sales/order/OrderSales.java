@@ -143,6 +143,16 @@ class OrderSales {
                 .param("by", actor.employeeId())
                 .query(Long.class)
                 .single();
+        // OK4: sotuv qaysi zona/operatorga yozilgani — sotuv paytida qotiriladi (mijozning shu filialdagi zonasi, shu sanadagi egasi)
+        jdbc.sql("""
+                INSERT INTO sale_operator_attr (sale_id, zone_id, operator_id)
+                SELECT :s, t.sales_zone_id, CASE WHEN t.sales_zone_id IS NULL THEN NULL ELSE sales_zone_operator_on(t.sales_zone_id, :d) END
+                FROM (SELECT (SELECT sales_zone_id FROM counterparty_branch_terms WHERE counterparty_id = :c AND branch_id = :b) AS sales_zone_id) t""")
+                .param("s", saleId)
+                .param("c", h.customerId())
+                .param("b", h.branchId())
+                .param("d", Date.valueOf(today))
+                .update();
         List<StockLedger.Move> moves = new ArrayList<>();
         for (Calc c : calcs) {
             Piece p = c.p();

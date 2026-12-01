@@ -220,7 +220,7 @@ class ProductExcel {
                         manufacturer, category, country, unit, null, blank(r.get("IKPU")), blank(r.get("Farm ID")), barcodes,
                         yes(r.get("Nazoratdagi")), yes(r.get("Markirovkali")), yes(r.get("Retsept")), vat.isEmpty() ? "12" : vat,
                         intOrNull(r.get("Min"), "Min"), intOrNull(r.get("Max"), "Max"), null, null, null, null, null, null, false,
-                        products.defaultLocation(blank(r.get("Hudud"))));
+                        products.defaultLocation(blank(r.get("Hudud"))), barcodes.isEmpty() ? "Excel import" : null);
                 checkFormats(req);
                 products.create(req, code.isEmpty() ? null : code);
                 created++;

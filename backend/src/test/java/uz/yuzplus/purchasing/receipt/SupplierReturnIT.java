@@ -177,7 +177,7 @@ class SupplierReturnIT {
                 + "\",\"expiryDate\":\"2028-06-30\",\"zoneId\":" + p.main() + ",\"qty\":" + qty + ",\"bonusQty\":" + bonus + ",\"price\":\""
                 + price + "\"}";
         String doc = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + sup + ",\"receiptDate\":\"" + today()
-                + "\",\"invoiceNumber\":\"F-QY\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[" + line + "]}";
+                + "\",\"invoiceNumber\":\"F-QY-" + UUID.randomUUID().toString().substring(0, 6) + "\",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[" + line + "]}";
         long r = id(send(post("/api/receipts"), purchaser, doc).andExpect(status().isCreated()).andReturn());
         long lineId = jdbc.sql("SELECT id FROM receipt_line WHERE receipt_id = :r").param("r", r).query(Long.class).single();
         send(post("/api/receipts/" + r + "/accept"), keeper,

@@ -44,12 +44,21 @@ export const useUpdateEmployee = () =>
     unwrap(api.PUT("/api/employees/{id}", { params: { path: { id } }, body })),
   );
 
-export function useSeats() {
-  return useQuery({ queryKey: [...KEY, "seats"], queryFn: () => unwrap(api.GET("/api/employees/seats")) });
+/** XB5: kompaniya boʻyicha jami oʻrinlar; {@code branchId} berilsa — shu filialdagisi ham. */
+export function useSeats(branchId: number | null = null) {
+  return useQuery({
+    queryKey: [...KEY, "seats", branchId ?? "all"],
+    queryFn: () => unwrap(api.GET("/api/employees/seats", { params: { query: branchId === null ? {} : { branchId } } })),
+  });
+}
+
+/** XB3: rollar boʻyicha qisqa maʼlumot (staff.view bilan) — qamrov va rol filtri uchun, matritsasiz. */
+export function useRoleSummary() {
+  return useQuery({ queryKey: ["roles", "summary"], queryFn: () => unwrap(api.GET("/api/roles/summary")) });
 }
 
 /** Login taklifi (ism + familiya) va kiritilgan login boʻshligi — serverda tekshiriladi. */
-export function useLoginCheck(q: { firstName: string; lastName: string; login: string; exceptId?: number } | null) {
+export function useLoginCheck(q: { firstName: string; lastName: string; login: string; exceptId?: number; branchId?: number } | null) {
   return useQuery({
     queryKey: [...KEY, "login-check", q],
     enabled: q !== null,
@@ -64,6 +73,7 @@ export function useLoginCheck(q: { firstName: string; lastName: string; login: s
               lastName: q?.lastName || undefined,
               login: q?.login || undefined,
               exceptId: q?.exceptId,
+              branchId: q?.branchId,
             },
           },
         }),

@@ -565,8 +565,9 @@ class ExpectedReceipts {
                 .toList();
         ReceiptModels.ReceiptRequest rr = new ReceiptModels.ReceiptRequest(kh.warehouseId(), kh.supplierId(), today, kh.invoiceNumber(),
                 localDate(kh.invoiceDate()), type, due, null, h.paymentKind() == PaymentKind.PREPAID, null, null, null, null,
-                h.number(), lines, null);
-        long receiptId = receipts.create(actor, rr, true);
+                h.number(), lines, null, null);
+        // KR1.4: kutilgan kirimdan yaratilganda ham takror faktura taqiqi (ogohlantirishsiz — KK oʻzi rejalashtirilgan kirim)
+        long receiptId = receipts.create(actor, rr, true, false, id);
         jdbc.sql("UPDATE receipt SET expected_receipt_id = :k WHERE id = :r").param("k", id).param("r", receiptId).update();
         int no = 0;
         for (KkReceiveLineRequest l : req.lines()) {

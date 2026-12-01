@@ -12,6 +12,8 @@ export interface Thresholds {
   vatRate: string;
   /** HQ3: kirimda yaroqlilik muddati shuncha kundan kam — ogohlantirish. */
   receiptMinShelfDays: number;
+  /** OK3: savdo rejasida KPI foizining standarti, masalan «7.5». */
+  kpiDefaultPct: string;
 }
 
 /** Standart qiymatlar (V72) — server javobi kelguncha. */
@@ -22,6 +24,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   overdueDirDays: 30,
   vatRate: "12",
   receiptMinShelfDays: 90,
+  kpiDefaultPct: "7.5",
 };
 
 /** Sozlamalardagi interfeys chegaralari (Muddat ogohlantirishi, Narx oʻzgarishi ogohlantirishi, tasdiq chegaralari). */
@@ -44,6 +47,7 @@ export function useThresholdsState(): { value: Thresholds; ready: boolean } {
     overdueDirDays: q.data.overdueDirDays,
     vatRate: q.data.vatRate,
     receiptMinShelfDays: q.data.receiptMinShelfDays,
+    kpiDefaultPct: q.data.kpiDefaultPct,
   };
   return { value, ready: true };
 }

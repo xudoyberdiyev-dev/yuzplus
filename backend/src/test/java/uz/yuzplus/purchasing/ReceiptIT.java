@@ -173,10 +173,19 @@ class ReceiptIT {
                 + ",\"qty\":" + qty + ",\"bonusQty\":" + bonus + ",\"price\":" + (price == null ? "null" : "\"" + price + "\"") + "}";
     }
 
+    /** KR1: har kirim — oʻz yuk xati / hisob-faktura raqami (takror faktura taqiqlangan); izoh — yaqindagi oʻxshash partiya uchun. */
     private static String doc(Place p, long supplier, boolean prepaid, String... lines) {
+        String u = UUID.randomUUID().toString().substring(0, 6);
         return "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + supplier + ",\"receiptDate\":\"" + today()
-                + "\",\"invoiceNumber\":\"F-77\",\"facturaNumber\":\"HF-501\",\"paymentType\":\"TRANSFER\",\"prepaid\":" + prepaid
+                + "\",\"invoiceNumber\":\"F-77-" + u + "\",\"facturaNumber\":\"HF-501-" + u + "\",\"duplicateReason\":\"IT sinov\""
+                + ",\"paymentType\":\"TRANSFER\",\"prepaid\":" + prepaid
                 + ",\"discountKind\":\"PERCENT\",\"discountValue\":\"3\",\"lines\":[" + String.join(",", lines) + "]}";
+    }
+
+    /** KR1: hujjat nusxasi — yangi yuk xati / hisob-faktura raqamlari bilan (takror faktura taqiqlangan). */
+    private static String fresh(String body) {
+        String u = UUID.randomUUID().toString().substring(0, 6);
+        return body.replaceAll("F-77-[0-9a-f]{6}", "F-77-" + u).replaceAll("HF-501-[0-9a-f]{6}", "HF-501-" + u);
     }
 
     private long stock(long zone, long product) {
@@ -209,7 +218,7 @@ class ReceiptIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.number").value(matchesPattern("^KR-[A-Z]{3}-\\d{6}$")))
                 .andExpect(jsonPath("$.status").value("DRAFT"))
-                .andExpect(jsonPath("$.facturaNumber").value("HF-501"))
+                .andExpect(jsonPath("$.facturaNumber").value(matchesPattern("^HF-501-.+$")))
                 .andExpect(jsonPath("$.dueDate").value(today().plusDays(30).toString()))
                 .andExpect(jsonPath("$.dueManual").value(false))
                 .andExpect(jsonPath("$.amount").value("950005.00"))
@@ -598,7 +607,7 @@ class ReceiptIT {
                 .andExpect(jsonPath(row + ".idleDays").value(org.hamcrest.Matchers.contains(0)));
 
         // 3) Balans yetmaydi — o'tkazilmaydi
-        String kr3 = postedReceipt(admin, bonusDoc.replace("\"B2\"", "\"B3\"").replace("\"250\"", "\"100\""));
+        String kr3 = postedReceipt(admin, fresh(bonusDoc.replace("\"B2\"", "\"B3\"").replace("\"250\"", "\"100\"")));
         send(post("/api/receipts/" + kr3 + "/post"), admin, "{}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("receipt.bonusInsufficient"));
@@ -739,14 +748,14 @@ class ReceiptIT {
                 .andExpect(jsonPath("$.dueDate").value(today().plusDays(30).toString()));
 
         // Qo'lda: kirim sanasidan oldin, lekin hisob-faktura sanasidan keyin — mumkin
-        String manual = withInv.replace("\"paymentType\"", "\"dueDate\":\"" + inv.plusDays(2) + "\",\"paymentType\"");
+        String manual = fresh(withInv).replace("\"paymentType\"", "\"dueDate\":\"" + inv.plusDays(2) + "\",\"paymentType\"");
         send(post("/api/receipts"), purchaser, manual)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.dueDate").value(inv.plusDays(2).toString()))
                 .andExpect(jsonPath("$.dueManual").value(true));
 
         // Hisob-faktura sanasidan oldin — xato
-        String early = withInv.replace("\"paymentType\"", "\"dueDate\":\"" + inv.minusDays(1) + "\",\"paymentType\"");
+        String early = fresh(withInv).replace("\"paymentType\"", "\"dueDate\":\"" + inv.minusDays(1) + "\",\"paymentType\"");
         send(post("/api/receipts"), purchaser, early)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("receipt.dueBeforeDate"));
@@ -757,5 +766,71 @@ class ReceiptIT {
         send(post("/api/receipts"), purchaser, later)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("receipt.invoiceAfterReceipt"));
+    }
+
+    /** KR1 (egasi 01.12): takror faktura — qattiq taqiq (harf/boʻsh joy farqsiz, bekor qilingani hisobga olinmaydi, parallel ham); oʻxshash partiya — izoh majburiy. */
+    @Test
+    void duplicateInvoiceIsRejectedAndSimilarBatchNeedsReason() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), 30);
+        long other = supplier(p.branchId(), 30);
+        long a = product("KR1 Takror", false);
+        Cookie purchaser = loginAs("PURCHASER", p.branchId());
+        String inv = "KR1-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String base = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":%d,\"receiptDate\":\"" + today()
+                + "\",\"facturaNumber\":\"%s\",\"paymentType\":\"TRANSFER\",\"prepaid\":false%s,\"lines\":[%s]}";
+        long first = id(send(post("/api/receipts"), purchaser, base.formatted(sup, inv, "", line(a, "T-1", p.main(), 2, 0, "100")))
+                .andExpect(status().isCreated()).andReturn());
+
+        // Qattiq taqiq: kichik harf va boʻsh joy bilan ham; havola — mavjud kirim
+        String spaced = " " + inv.toLowerCase().replace("-", " - ") + " ";
+        send(post("/api/receipts"), purchaser, base.formatted(sup, spaced, "", line(a, "T-9", p.main(), 1, 0, "100")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("receipt.duplicateInvoice"))
+                .andExpect(jsonPath("$.ref.type").value("receipt"))
+                .andExpect(jsonPath("$.ref.id").value(first))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(inv)));
+        // Boshqa taʼminotchi — mumkin
+        send(post("/api/receipts"), purchaser, base.formatted(other, inv, "", line(a, "T-1", p.main(), 1, 0, "100")))
+                .andExpect(status().isCreated());
+
+        // Ogohlantirish: faktura boshqa, lekin shu mahsulot+partiya yaqinda — izohsiz 409, izoh bilan — saqlanadi + audit
+        String inv2 = inv + "B";
+        send(post("/api/receipts"), purchaser, base.formatted(sup, inv2, "", line(a, " t-1 ", p.main(), 1, 0, "100")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("receipt.possibleDuplicate"));
+        long second = id(send(post("/api/receipts"), purchaser,
+                        base.formatted(sup, inv2, ",\"duplicateReason\":\"Qoʻshimcha yetkazildi\"", line(a, " t-1 ", p.main(), 1, 0, "100")))
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'receipt.duplicateAck' AND entity_id = :id")
+                .param("id", String.valueOf(second)).query(Long.class).single()).isEqualTo(1);
+
+        // Bekor qilingan kirim raqami qayta ishlatilishi mumkin
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        send(post("/api/receipts/" + first + "/cancel"), manager, "{\"reason\":\"Xato kiritilgan\"}").andExpect(status().isOk());
+        send(post("/api/receipts"), purchaser, base.formatted(sup, inv, ",\"duplicateReason\":\"Qayta\"", line(a, "T-5", p.main(), 1, 0, "100")))
+                .andExpect(status().isCreated());
+
+        // Parallel: bir xil yangi faktura bilan 4 ta soʻrov — faqat bittasi oʻtadi
+        String inv3 = inv + "P";
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            List<java.util.concurrent.Future<Integer>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                String body = base.formatted(sup, inv3, "", line(a, "PAR-" + i, p.main(), 1, 0, "100"));
+                fs.add(pool.submit(() -> send(post("/api/receipts"), purchaser, body).andReturn().getResponse().getStatus()));
+            }
+            List<Integer> codes = new java.util.ArrayList<>();
+            for (var f : fs) {
+                codes.add(f.get());
+            }
+            assertThat(codes).containsOnly(201, 409);
+            assertThat(codes.stream().filter(c -> c == 201).count()).isEqualTo(1);
+        } finally {
+            pool.shutdown();
+        }
+        // Mavjud takrorlar roʻyxati (faqat koʻrish) — hozir takror yoʻq (biri bekor qilingan)
+        mvc.perform(get("/api/receipts/duplicate-invoices").cookie(manager)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.invoice == '" + inv + "')]").isEmpty());
     }
 }

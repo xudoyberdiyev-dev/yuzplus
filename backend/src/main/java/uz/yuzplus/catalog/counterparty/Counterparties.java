@@ -65,8 +65,19 @@ class Counterparties {
 
     @Transactional(readOnly = true)
     CounterpartyPage search(String q, Role role, Status status, Long regionId, SortField sort, boolean desc, int page, int size) {
+        return search(q, role, status, regionId, sort, desc, page, size, null);
+    }
+
+    /** {@code zoneOperator} — OK2: berilsa faqat shu operatorga (bugun) biriktirilgan zonalardagi mijozlar. */
+    @Transactional(readOnly = true)
+    CounterpartyPage search(String q, Role role, Status status, Long regionId, SortField sort, boolean desc, int page, int size,
+            Long zoneOperator) {
         StringBuilder where = new StringBuilder(" WHERE true");
         Map<String, Object> params = new HashMap<>();
+        if (zoneOperator != null) {
+            where.append(" AND c.is_customer AND ").append(uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id"));
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOperator);
+        }
         switch (role) {
             case CUSTOMER -> where.append(" AND c.is_customer");
             case SUPPLIER -> where.append(" AND c.is_supplier");

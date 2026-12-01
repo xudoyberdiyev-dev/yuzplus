@@ -91,7 +91,7 @@ class ProductExcelIT {
         String[] header = {"Kod", "Nomi", "Ishlab chiqaruvchi", "Kategoriya", "Birlik", "Shtrix-kod", "QQS", "Markirovkali", "Min"};
         MockMultipartFile bad = xlsx(new String[][] {
             header,
-            {code, "Import A " + tag, "Import Zavod " + tag, "Import Kat " + tag, "dona", "", "12", "ha", ""},
+            {code, "Import A " + tag, "Import Zavod " + tag, "Import Kat " + tag, "dona", "478" + code, "12", "ha", ""},
             {"", "", "", "", "dona", "", "", "", ""},
             {"", "Import C " + tag, "", "", "kilogramm", "", "", "", ""},
             {"", "Import D " + tag, "", "", "dona", "", "", "", "-3"},
@@ -107,7 +107,7 @@ class ProductExcelIT {
         MockMultipartFile good = xlsx(new String[][] {
             header,
             {code, "Import A " + tag, "Import Zavod " + tag, "Import Kat " + tag, "dona", "478" + code, "12", "ha", "2"},
-            {"", "Import B " + tag, "import zavod " + tag, "", "Dona", "", "0", "yoʻq", ""},
+            {"", "Import B " + tag, "import zavod " + tag, "", "Dona", "IT-" + tag, "0", "yoʻq", ""},
         });
         mvc.perform(multipart("/api/products/import").file(good).with(csrf()).cookie(purchaser))
                 .andExpect(jsonPath("$.applied").value(false))

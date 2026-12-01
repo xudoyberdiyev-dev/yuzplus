@@ -158,6 +158,12 @@ class OperatorHome {
             params.put("w" + i, "%" + SearchText.likeEscape(parts[i]) + "%");
         }
         where.append("))");
+        // OK2: operator — faqat oʻz zonalari mijozlari
+        Long zoneOp = uz.yuzplus.shared.security.Authorities.has(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY) ? actor.employeeId() : null;
+        if (zoneOp != null) {
+            where.append(" AND ").append(uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id"));
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOp);
+        }
         params.put("exact", q.strip());
         params.put("b", b);
         params.put("d", Date.valueOf(director.today()));

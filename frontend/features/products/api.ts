@@ -156,3 +156,12 @@ export function useDuplicates(
     staleTime: 10_000,
   });
 }
+
+/** DP1.4: ehtimoliy dublikat mahsulotlar (Direktor/Admin, faqat koʻrish). */
+export function usePossibleDuplicates(enabled: boolean) {
+  return useQuery({
+    queryKey: ["products", "possible-duplicates"],
+    enabled,
+    queryFn: () => unwrap(api.GET("/api/products/possible-duplicates")),
+  });
+}

@@ -44,7 +44,10 @@ class SalesZoneController {
     private static final String EDIT = "hasAuthority('salesZones.edit')";
 
     record SalesZone(long id, long branchId, String branch, String name, @Schema(nullable = true) String note, boolean active,
-            @Schema(description = "Shu zonadagi mijozlar soni (filial shartlari bo'yicha)") long customers) {}
+            @Schema(description = "Shu zonadagi mijozlar soni (filial shartlari bo'yicha)") long customers,
+            @Schema(nullable = true, description = "OK1: bugungi masʼul operator (vaqtincha biriktirilgan boʻlsa — u)") Long operatorId,
+            @Schema(nullable = true) String operator,
+            @Schema(nullable = true, description = "OK1: doimiy egasi (vaqtincha oʻtkazilganda farq qiladi)") String owner) {}
 
     record SalesZoneRequest(
             @NotNull(message = "{validation.required}") Long branchId,
@@ -56,8 +59,13 @@ class SalesZoneController {
     private static final String SELECT = """
             SELECT z.id, z.branch_id, b.name AS branch, z.name, z.note, z.active,
                    (SELECT count(*) FROM counterparty_branch_terms t JOIN counterparty c ON c.id = t.counterparty_id
-                    WHERE t.sales_zone_id = z.id AND c.is_customer) AS customers
-            FROM sales_zone z JOIN branch b ON b.id = z.branch_id""";
+                    WHERE t.sales_zone_id = z.id AND c.is_customer) AS customers,
+                   op.id AS operator_id, op.full_name AS operator, ow.full_name AS owner
+            FROM sales_zone z JOIN branch b ON b.id = z.branch_id
+            LEFT JOIN employee op ON op.id = sales_zone_operator_on(z.id, (now() AT TIME ZONE 'Asia/Tashkent')::date)
+            LEFT JOIN employee ow ON ow.id = (SELECT o.employee_id FROM sales_zone_operator o
+                                              WHERE o.zone_id = z.id AND o.kind = 'OWNER' AND o.valid_from <= (now() AT TIME ZONE 'Asia/Tashkent')::date
+                                              ORDER BY o.valid_from DESC, o.id DESC LIMIT 1)""";
 
     private final JdbcClient jdbc;
     private final AuditLog audit;

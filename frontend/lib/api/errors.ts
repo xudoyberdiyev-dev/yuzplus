@@ -9,6 +9,8 @@ export interface ProblemDetail {
   detail?: string;
   code?: string;
   errors?: Record<string, string>;
+  /** Xato bilan bogʻliq hujjat (masalan, takror kirim — mavjud kirim). */
+  ref?: { type: string; id: number };
 }
 
 export const FALLBACK_ERROR = "Soʻrov bajarilmadi. Sahifani yangilab, qayta urinib koʻring.";
@@ -40,6 +42,7 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
   readonly fieldErrors: Record<string, string>;
+  readonly ref: { type: string; id: number } | undefined;
 
   constructor(status: number, problem: ProblemDetail | undefined) {
     super(problem?.detail || problem?.title || fallbackErrorText());
@@ -47,6 +50,7 @@ export class ApiError extends Error {
     this.status = status;
     this.code = problem?.code;
     this.fieldErrors = problem?.errors ?? {};
+    this.ref = problem?.ref;
   }
 
   get isUnauthorized() {

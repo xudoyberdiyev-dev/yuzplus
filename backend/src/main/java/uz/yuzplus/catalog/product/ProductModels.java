@@ -125,12 +125,14 @@ final class ProductModels {
             @Schema(nullable = true, description = "Yangi mahsulot: berilsa shu kod (band bo'lsa 409), aks holda avtomatik; tahrirda — farq qilsa kod o'zgartiriladi (tarixga)")
             @Pattern(regexp = "^[1-9][0-9]{7}$", message = "{validation.productCode}") String code,
             @Schema(nullable = true, description = "QQSdan ozod — vatRate 0 bo'lishi shart (berilmasa — yo'q)") Boolean vatExempt,
-            @Schema(nullable = true, description = "Ombordagi joylar; null — o'zgartirilmaydi") @Size(max = 50) List<@Valid LocationInput> locations) {
+            @Schema(nullable = true, description = "Ombordagi joylar; null — o'zgartirilmaydi") @Size(max = 50) List<@Valid LocationInput> locations,
+            @Schema(nullable = true, description = "DP1.2: shtrix-kodsiz yangi mahsulot — sabab (products.noBarcode ruxsati bilan)")
+                    @Size(max = 300) String noBarcodeReason) {
 
         ProductRequest withLocations(List<LocationInput> l) {
             return new ProductRequest(name, contractName, classifierName, manufacturerId, categoryId, countryId, unitId, supplyEmployeeId, ikpu,
                     farmId, barcodes, controlled, marked, prescription, vatRate, minQty, maxQty, dosageForm, dose, packQty, perPack, note, code,
-                    vatExempt, l);
+                    vatExempt, l, noBarcodeReason);
         }
     }
 
@@ -138,7 +140,14 @@ final class ProductModels {
     record NewCode(String code) {}
 
     /** Shakl tekshiruvi: dublikatlar (nom + ishlab chiqaruvchi, kod, shtrix-kodlar). */
-    record DuplicateCheck(@Schema(nullable = true) Ref sameName, @Schema(nullable = true) Ref codeOwner, List<BarcodeOwner> barcodes) {}
+    record DuplicateCheck(@Schema(nullable = true) Ref sameName, @Schema(nullable = true) Ref codeOwner, List<BarcodeOwner> barcodes,
+            @Schema(description = "DP1.3: oʻxshash nomli mahsulotlar (5 tagacha) — «Shu mahsulotmi?»") List<Ref> similar) {}
+
+    /** DP1.4: ehtimoliy dublikat jufti (faqat koʻrish) — qoldiq va oxirgi harakat bilan. */
+    record PossibleDuplicate(DupSide a, DupSide b, @Schema(description = "Oʻxshashlik 0–1") String similarity, boolean exact) {}
+
+    record DupSide(long id, String code, String name, @Schema(nullable = true) String manufacturer, long stock,
+            @Schema(nullable = true) java.time.Instant lastMove, boolean active) {}
 
     record BarcodeOwner(String barcode, Ref product) {}
 

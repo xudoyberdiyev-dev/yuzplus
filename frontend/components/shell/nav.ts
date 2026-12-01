@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   Stamp,
   Tags,
+  Target,
   Tag,
   Truck,
   Users,
@@ -264,6 +265,7 @@ export const navigation: NavGroup[] = [
         icon: ChartColumn,
         anyOf: ["reports.view", "reports.own", "reports.pickers", "reports.markers"],
       },
+      { key: "kpi", label: "Operatorlar KPI", href: "/kpi", icon: Target, anyOf: ["kpi.view", "kpi.plan"] },
     ],
   },
   {

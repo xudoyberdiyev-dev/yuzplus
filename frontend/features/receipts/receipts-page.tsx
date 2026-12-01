@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Alert } from "@/components/ui/alert";
 import { ArrowUpRight, Ban, CircleCheck, Download, FilePen, PackageCheck, PackagePlus, Plus, Printer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +19,7 @@ import { useMe } from "@/features/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { RECEIPT_CREATE, useReceiptList, type ReceiptFacet, type ReceiptStatus, type ReceiptSummary } from "./api";
+import { RECEIPT_CREATE, useDuplicateInvoices, useReceiptList, type ReceiptFacet, type ReceiptStatus, type ReceiptSummary } from "./api";
 import {
   RECEIPT_PAGE_SIZES,
   RECEIPT_STATUSES,
@@ -116,6 +117,7 @@ export function ReceiptsPage() {
   }, [openParam, router]);
   const allowed = can(me.data, "receipt.view");
   const canCreate = can(me.data, RECEIPT_CREATE);
+  const dupGroups = useDuplicateInvoices(can(me.data, "receipt.post") || can(me.data, "approvals.director"));
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : null;
   const docs = useReceiptList(filters, branchId, allowed);
   const [today] = useState(() => tashkentDay(Date.now()));
@@ -241,6 +243,17 @@ export function ReceiptsPage() {
   const rows = data?.items ?? [];
   return (
     <>
+      {dupGroups.data?.length ? (
+        <Alert tone="warning" title={t("list.dupTitle", { n: dupGroups.data.length })} className="mb-3">
+          <ul className="list-disc pl-5">
+            {dupGroups.data.slice(0, 5).map((g) => (
+              <li key={`${g.branch}|${g.supplier}|${g.invoice}`}>
+                {g.supplier} · {g.invoice} — {g.receipts.join(", ")}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
       <div className="mb-3 flex items-center justify-between gap-4">
         <h1 className="flex items-baseline gap-2 text-page-title">
           {t("list.title")}

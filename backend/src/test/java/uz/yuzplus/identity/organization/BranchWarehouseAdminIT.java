@@ -233,6 +233,37 @@ class BranchWarehouseAdminIT {
                 .andExpect(jsonPath("$[0].id").value(id));
     }
 
+    /** XB6 (egasi 01.12): filial yaratish/tahrirlash — faqat branches.edit; «koʻrish» kaliti bilan yozib boʻlmaydi. */
+    @Test
+    void branchWritesNeedBranchesEditNotView() throws Exception {
+        Cookie director = loginAs("DIRECTOR", null);
+        long id = branch(director);
+        // Production holati: Ombor mudiriga Rollar UI orqali branches.view berilgan boʻlsa ham — yozish 403
+        jdbc.sql("""
+                INSERT INTO role_permission (role_id, permission_key)
+                SELECT id, 'branches.view' FROM role WHERE code = 'WAREHOUSE_MANAGER' ON CONFLICT DO NOTHING""").update();
+        try {
+            Cookie whs = loginAs("WAREHOUSE_MANAGER", id);
+            mvc.perform(json(post("/api/branches"), whs,
+                            "{\"code\":\"" + code() + "\",\"name\":\"X\",\"legalName\":\"X\",\"tin\":\"" + tin() + "\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(json(put("/api/branches/" + id), whs, "{\"name\":\"Y\",\"legalName\":\"Y\",\"tin\":\"" + tin() + "\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(json(post("/api/branches/" + id + "/deactivate"), whs, "{\"reason\":\"Sinov\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/branches/" + id + "/activate").with(csrf()).cookie(whs))
+                    .andExpect(status().isForbidden());
+        } finally {
+            jdbc.sql("""
+                    DELETE FROM role_permission WHERE permission_key = 'branches.view'
+                      AND role_id = (SELECT id FROM role WHERE code = 'WAREHOUSE_MANAGER')""").update();
+        }
+        assertThat(jdbc.sql("""
+                SELECT r.code FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'branches.edit' ORDER BY r.code""").query(String.class).list())
+                .containsExactly("ADMIN", "DIRECTOR");
+    }
+
     @Test
     void warehouseLifecycleAndPermissions() throws Exception {
         Cookie admin = loginAs("ADMIN", null);

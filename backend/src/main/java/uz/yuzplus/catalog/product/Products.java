@@ -316,6 +316,18 @@ public class Products {
     @Transactional
     ProductDetail create(ProductRequest r, String presetCode) {
         Normalized n = validate(r, null);
+        checkDuplicateName(r.name(), r.manufacturerId(), null);
+        // DP1.2: yangi mahsulotda kamida bitta shtrix-kod; istisno — products.noBarcode + sabab (audit)
+        String noBarcodeReason = null;
+        if (n.barcodes().isEmpty()) {
+            if (!currentHas("products.noBarcode")) {
+                throw YuzplusException.badRequest("product.barcodeRequired");
+            }
+            if (r.noBarcodeReason() == null || r.noBarcodeReason().isBlank()) {
+                throw YuzplusException.badRequest("product.noBarcodeReasonRequired");
+            }
+            noBarcodeReason = r.noBarcodeReason().strip();
+        }
         if (presetCode == null && r.code() != null && !r.code().isBlank()) {
             presetCode = r.code().strip();
         }
@@ -339,6 +351,9 @@ public class Products {
         refreshSearchText(id);
         ProductDetail created = find(id).orElseThrow();
         audit.record(AuditEntry.of("product.create", "product", id).change(null, snapshot(created)));
+        if (noBarcodeReason != null) {
+            audit.record(AuditEntry.of("product.noBarcode", "product", id).change(null, Map.of("reason", noBarcodeReason)));
+        }
         return created;
     }
 
@@ -346,6 +361,7 @@ public class Products {
     ProductDetail update(long id, ProductRequest r) {
         ProductDetail before = lock(id);
         Normalized n = validate(r, before);
+        checkDuplicateName(r.name(), r.manufacturerId(), id);
         if (before.hasMovements()
                 && (before.unit().id() != r.unitId()
                         || !Objects.equals(before.perPack(), r.perPack())
@@ -677,6 +693,91 @@ public class Products {
         return newCode();
     }
 
+    static boolean currentHasAuthority(String authority) {
+        return currentHas(authority);
+    }
+
+    private static boolean currentHas(String authority) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
+    }
+
+    /**
+     * DP1.1 QATTIQ TAQIQ: ishlab chiqaruvchi + normallashtirilgan nom ({@code product_norm_name}) bir xil boʻlsa — rad
+     * (mavjud kartaga havola bilan). Parallel yaratishda — tranzaksiya qulfi (+ bazada UNIQUE indeks).
+     */
+    void checkDuplicateName(String name, Long manufacturerId, Long selfId) {
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        String norm = jdbc.sql("SELECT product_norm_name(:n)").param("n", name.strip()).query(String.class).single();
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n))")
+                .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
+        jdbc.sql("""
+                SELECT id, code, name FROM product
+                WHERE coalesce(manufacturer_id, 0) = :m AND norm_name = :n AND id <> :self
+                ORDER BY active DESC, id LIMIT 1""")
+                .param("m", manufacturerId == null ? 0L : manufacturerId)
+                .param("n", norm)
+                .param("self", selfId == null ? -1L : selfId)
+                .query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)})
+                .optional()
+                .ifPresent(x -> {
+                    throw YuzplusException.conflict("product.duplicateName", x[1], x[2]).withRef("product", (Long) x[0]);
+                });
+    }
+
+    /**
+     * DP1.4: ehtimoliy dublikatlar (faqat koʻrish): bir xil ishlab chiqaruvchi va normallashtirilgan nomi bir xil yoki
+     * oʻxshash (≥ 0,6). Har tomonda — jami qoldiq va oxirgi harakat. Birlashtirish — DP2 (egasi tasdigʻi).
+     */
+    @Transactional(readOnly = true)
+    List<ProductModels.PossibleDuplicate> possibleDuplicates() {
+        jdbc.sql("SELECT set_config('pg_trgm.similarity_threshold', '0.6', true)").query(String.class).single();
+        return jdbc.sql("""
+                WITH pairs AS (
+                    SELECT a.id AS a_id, b.id AS b_id, similarity(a.norm_name, b.norm_name) AS sim, a.norm_name = b.norm_name AS exact
+                    FROM product a JOIN product b ON b.id > a.id AND coalesce(b.manufacturer_id, 0) = coalesce(a.manufacturer_id, 0)
+                         AND b.norm_name % a.norm_name
+                    ORDER BY exact DESC, sim DESC LIMIT 300)
+                SELECT pr.sim, pr.exact,
+                       a.id, a.code, a.name, ma.name AS a_maker, a.active,
+                       (SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = a.id) AS a_stock,
+                       (SELECT max(occurred_at) FROM stock_move WHERE product_id = a.id) AS a_last,
+                       b.id, b.code, b.name, b.active,
+                       (SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = b.id) AS b_stock,
+                       (SELECT max(occurred_at) FROM stock_move WHERE product_id = b.id) AS b_last
+                FROM pairs pr JOIN product a ON a.id = pr.a_id JOIN product b ON b.id = pr.b_id
+                LEFT JOIN manufacturer ma ON ma.id = a.manufacturer_id
+                ORDER BY pr.exact DESC, pr.sim DESC, a.name""")
+                .query((rs, i) -> {
+                    var aLast = rs.getTimestamp(9);
+                    var bLast = rs.getTimestamp(15);
+                    return new ProductModels.PossibleDuplicate(
+                            new ProductModels.DupSide(rs.getLong(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(8),
+                                    aLast == null ? null : aLast.toInstant(), rs.getBoolean(7)),
+                            new ProductModels.DupSide(rs.getLong(10), rs.getString(11), rs.getString(12), rs.getString(6), rs.getLong(14),
+                                    bLast == null ? null : bLast.toInstant(), rs.getBoolean(13)),
+                            new BigDecimal(rs.getString(1)).setScale(2, RoundingMode.HALF_UP).toPlainString(), rs.getBoolean(2));
+                })
+                .list();
+    }
+
+    /** DP1.3: oʻxshash nomlar (pg_trgm ≥ 0,6, 5 tagacha) — «Shu mahsulotmi?». */
+    List<Ref> similar(String name, Long excludeId) {
+        if (name == null || name.strip().length() < 3) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT id, name FROM product
+                WHERE id <> :ex AND similarity(norm_name, product_norm_name(:n)) >= 0.6
+                ORDER BY similarity(norm_name, product_norm_name(:n)) DESC, active DESC, id LIMIT 5""")
+                .param("n", name.strip())
+                .param("ex", excludeId == null ? 0L : excludeId)
+                .query((rs, i) -> new Ref(rs.getLong("id"), rs.getString("name")))
+                .list();
+    }
+
     /** Dublikatlar: shu nom + ishlab chiqaruvchi, kod egasi (yoki eski kod), shtrix-kod egalari. {@code excludeId} — tahrirdagi mahsulot. */
     @Transactional(readOnly = true)
     ProductModels.DuplicateCheck duplicates(String name, Long manufacturerId, String code, List<String> barcodes, Long excludeId) {
@@ -685,7 +786,7 @@ public class Products {
         if (name != null && !name.isBlank() && manufacturerId != null) {
             sameName = jdbc.sql("""
                     SELECT id, name FROM product
-                    WHERE lower(name) = lower(:n) AND manufacturer_id = :m AND id <> :ex
+                    WHERE norm_name = product_norm_name(:n) AND manufacturer_id = :m AND id <> :ex
                     ORDER BY active DESC, id LIMIT 1""")
                     .param("n", name.strip())
                     .param("m", manufacturerId)
@@ -721,7 +822,7 @@ public class Products {
                     .optional()
                     .ifPresent(owners::add);
         }
-        return new ProductModels.DuplicateCheck(sameName, codeOwner, owners);
+        return new ProductModels.DuplicateCheck(sameName, codeOwner, owners, similar(name, excludeId));
     }
 
     private String newCode() {

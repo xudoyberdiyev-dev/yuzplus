@@ -83,7 +83,7 @@ class ProductMovementLockIT {
 
     private String body(String name, Long manufacturerId, String barcode) {
         return "{\"name\":\"" + name + "\",\"unitId\":" + unitId() + (manufacturerId == null ? "" : ",\"manufacturerId\":" + manufacturerId)
-                + (barcode == null ? "" : ",\"barcodes\":[\"" + barcode + "\"]")
+                + ",\"barcodes\":[\"" + (barcode == null ? "IT-" + java.util.UUID.randomUUID().toString().substring(0, 12) : barcode) + "\"]"
                 + ",\"controlled\":false,\"marked\":true,\"prescription\":false,\"vatRate\":\"12\",\"minQty\":2,\"maxQty\":100}";
     }
 

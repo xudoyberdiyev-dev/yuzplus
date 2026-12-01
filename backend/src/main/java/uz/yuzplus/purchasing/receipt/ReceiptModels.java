@@ -63,7 +63,9 @@ final class ReceiptModels {
             @Schema(nullable = true) LocalDate discountDate,
             @Schema(nullable = true) @Size(max = 500) String note,
             @NotNull(message = "{validation.required}") @Size(max = MAX_LINES) List<@Valid ReceiptLineRequest> lines,
-            @Schema(nullable = true, description = "Hisob-faktura raqami (yuk xatidan alohida)") @Size(max = 64) String facturaNumber) {}
+            @Schema(nullable = true, description = "Hisob-faktura raqami (yuk xatidan alohida)") @Size(max = 64) String facturaNumber,
+            @Schema(nullable = true, description = "KR1.2: shu taʼminotchidan shu mahsulot+partiya yaqinda kiritilgan boʻlsa — izoh (majburiy)")
+                    @Size(max = 300) String duplicateReason) {}
 
     record AcceptLine(
             @NotNull(message = "{validation.required}") Long lineId,

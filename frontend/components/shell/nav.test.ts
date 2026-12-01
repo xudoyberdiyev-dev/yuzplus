@@ -4,7 +4,7 @@ import { hubTabsFor, isNavActive, navigation, navigationFor } from "./nav";
 const keys = (perms: string[], home?: string) => navigationFor(perms, home).flatMap((g) => g.items.map((i) => i.key));
 
 describe("ruxsatga qarab menyu", () => {
-  it("EQ2: Operator (V124 dan keyingi ruxsatlar) — referent narx, HC/QY, yetkazib beruvchilar, hisobotlar yoʻq; mijoz qaytarishi bor", () => {
+  it("EQ2/OP1: Operator (V124, V129 dan keyingi ruxsatlar) — referent narx, HC/QY, yetkazib beruvchilar, hisobotlar, maʼlumotnomalar yoʻq; mijoz qaytarishi bor", () => {
     const operator = [
       "clients.contact",
       "clients.create",
@@ -12,7 +12,6 @@ describe("ruxsatga qarab menyu", () => {
       "clients.view",
       "invoices.edit",
       "kk.view",
-      "lookups.view",
       "messages.use",
       "orders.cancel",
       "orders.create",
@@ -29,7 +28,8 @@ describe("ruxsatga qarab menyu", () => {
     ];
     const k = keys(operator, "operator");
     expect(k).toEqual(expect.arrayContaining(["orders", "customers", "products", "prices"]));
-    for (const gone of ["referencePrices", "suppliers", "reports"]) expect(k).not.toContain(gone);
+    // OP1 (V129): «Boshqa maʼlumotnomalar» ham yoʻq
+    for (const gone of ["referencePrices", "suppliers", "reports", "dictionaries"]) expect(k).not.toContain(gone);
     expect(hubTabsFor("returns", operator).map((t) => t.href)).toEqual(["/customer-returns"]);
   });
 

@@ -42,7 +42,8 @@
     "zcodes": "Zaxira kodlar",
     "invoices": "Fakturalar",
     "messages": "Xabarlar",
-    "kk": "Kutilayotgan kirim"
+    "kk": "Kutilayotgan kirim",
+    "kpi": "Operatorlar KPI"
   },
   "forbidden": "Rollar va ruxsatlarni Direktor va Bosh administrator boshqaradi.",
   "title": "Rollar va ruxsatlar",
@@ -325,6 +326,12 @@
     "tripExpenses_view": "Yoʻl xarajatlari: koʻrish va hisobot",
     "invoices_costPrint": "Mijoz hujjatlari (hisob varaq-faktura, tijorat taklifi, spetsifikatsiya) — kirim narxi bilan",
     "stock_batchEdit": "Qoldiq: partiya raqami va yaroqlilik muddatini tahrirlash (sabab bilan)",
-    "labels_print": "Quti etiketkalari: chop etish va joylar tarkibi"
+    "labels_print": "Quti etiketkalari: chop etish va joylar tarkibi",
+    "branches_edit": "Filiallar: qoʻshish va tahrirlash",
+    "products_noBarcode": "Mahsulotlar: shtrix-kodsiz qoʻshish (sabab bilan)",
+    "salesZones_assign": "Savdo zonalari: operatorga biriktirish (vaqtincha ham)",
+    "clients_zoneOnly": "Mijozlar: faqat oʻziga biriktirilgan savdo zonalari (operator cheklovi)",
+    "kpi_view": "Operatorlar KPI: koʻrish va eksport",
+    "kpi_plan": "Savdo rejalari: yaratish va tahrirlash"
   }
 }

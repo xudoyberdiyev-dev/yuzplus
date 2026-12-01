@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { DUP_ROLES } from "./duplicates-page";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -363,6 +364,16 @@ export function ProductsPage() {
                 icon: <Download size={16} strokeWidth={1.5} aria-hidden />,
                 onSelect: () => window.location.assign(exportHref()),
               },
+              ...(me.data && DUP_ROLES.includes(me.data.role.code)
+                ? [
+                    {
+                      key: "duplicates",
+                      label: tp("duplicates.title"),
+                      icon: <Copy size={16} strokeWidth={1.5} aria-hidden />,
+                      onSelect: () => router.push("/products/duplicates"),
+                    },
+                  ]
+                : []),
             ]}
           />
           {canEdit ? (

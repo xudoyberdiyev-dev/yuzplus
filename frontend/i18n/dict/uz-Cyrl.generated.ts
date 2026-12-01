@@ -18,6 +18,7 @@ import m_expectedReceipts from "@/messages/uz-Cyrl/expectedReceipts.json";
 import m_home from "@/messages/uz-Cyrl/home.json";
 import m_inventoryCounts from "@/messages/uz-Cyrl/inventoryCounts.json";
 import m_invoices from "@/messages/uz-Cyrl/invoices.json";
+import m_kpi from "@/messages/uz-Cyrl/kpi.json";
 import m_language from "@/messages/uz-Cyrl/language.json";
 import m_login from "@/messages/uz-Cyrl/login.json";
 import m_mobileApp from "@/messages/uz-Cyrl/mobileApp.json";
@@ -74,6 +75,7 @@ export const uzCyrl = {
   home: m_home,
   inventoryCounts: m_inventoryCounts,
   invoices: m_invoices,
+  kpi: m_kpi,
   language: m_language,
   login: m_login,
   mobileApp: m_mobileApp,

@@ -60,3 +60,47 @@ export function zoneOptions(zones: SalesZone[] | undefined, current: { id: numbe
   if (current && !out.some((o) => o.value === String(current.id))) out.push({ value: String(current.id), label: current.name });
   return out;
 }
+
+// ===== OK1: zona → operator (Direktor) =====
+
+export const SALES_ZONES_ASSIGN = "salesZones.assign";
+
+export function useZoneOperators(id: number | null) {
+  return useQuery({
+    queryKey: [...KEY, "operators", id],
+    queryFn: () => unwrap(api.GET("/api/sales-zones/{id}/operators", { params: { path: { id: id ?? 0 } } })),
+    enabled: id !== null,
+  });
+}
+
+export function useZoneOperatorOptions(enabled: boolean) {
+  return useQuery({
+    queryKey: [...KEY, "operator-options"],
+    queryFn: () => unwrap(api.GET("/api/sales-zones/operator-options")),
+    enabled,
+  });
+}
+
+export function useUnassignedCustomers(enabled: boolean) {
+  return useQuery({ queryKey: [...KEY, "unassigned"], queryFn: () => unwrap(api.GET("/api/sales-zones/unassigned")), enabled });
+}
+
+export const useAssignZoneOwner = () =>
+  useInvalidating(({ id, employeeId, validFrom }: { id: number; employeeId: number | null; validFrom?: string }) =>
+    unwrap(
+      api.POST("/api/sales-zones/{id}/owner", {
+        params: { path: { id } },
+        body: { employeeId: employeeId ?? undefined, validFrom: validFrom || undefined },
+      }),
+    ),
+  );
+
+export const useTempZone = () =>
+  useInvalidating(({ id, ...body }: { id: number; employeeId: number; validFrom: string; validTo: string; note?: string }) =>
+    unwrap(api.POST("/api/sales-zones/{id}/temp", { params: { path: { id } }, body })),
+  );
+
+export const useCancelTempZone = () =>
+  useInvalidating(({ id, rowId }: { id: number; rowId: number }) =>
+    unwrap(api.POST("/api/sales-zones/{id}/operators/{rowId}/cancel", { params: { path: { id, rowId } } })),
+  );

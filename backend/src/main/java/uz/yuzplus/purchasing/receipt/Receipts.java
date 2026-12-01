@@ -48,6 +48,8 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.settings.SettingKey;
+import uz.yuzplus.shared.settings.SystemSettings;
 import uz.yuzplus.shared.text.SearchText;
 
 /**
@@ -63,6 +65,7 @@ class Receipts {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
+    private final SystemSettings settings;
     private final StockLedger stock;
     private final PartyLedger parties;
     private final AuditLog audit;
@@ -73,7 +76,8 @@ class Receipts {
     private final Notifications notifications;
 
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
-            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks) {
+            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings) {
+        this.settings = settings;
         this.kkLinks = kkLinks;
         this.bonuses = bonuses;
         this.notifications = notifications;
@@ -358,9 +362,17 @@ class Receipts {
 
     @Transactional
     long create(Actor actor, ReceiptRequest r, boolean pricesVisible) {
+        return create(actor, r, pricesVisible, true, null);
+    }
+
+    /** {@code softCheck=false} — kutilgan kirimdan (KK): faqat qattiq taqiq (KR1.1), ogohlantirishsiz. */
+    @Transactional
+    long create(Actor actor, ReceiptRequest r, boolean pricesVisible, boolean softCheck, Long expectedReceiptId) {
         Place place = place(actor, r.warehouseId());
         checkSupplier(r.supplierId(), place.branchId());
         checkHeader(r);
+        checkDuplicateInvoice(null, place.branchId(), r.supplierId(), r.facturaNumber(), r.invoiceNumber(), expectedReceiptId);
+        List<String> similar = softCheck ? similarReceipts(null, place.branchId(), r.supplierId(), r.lines()) : List.of();
         String number = numbers.next(DocumentPrefix.KR, place.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, prepaid, from_bonus, due_date,
@@ -381,6 +393,7 @@ class Receipts {
         writeHeader(id, place.branchId(), r);
         insertLines(id, r.warehouseId(), r.lines(), pricesVisible);
         audit.record(AuditEntry.of("receipt.create", "receipt", id).change(null, Map.of("number", number, "lines", r.lines().size())));
+        ackSimilar(id, similar, r.duplicateReason());
         return id;
     }
 
@@ -402,6 +415,9 @@ class Receipts {
         Place place = place(actor, r.warehouseId());
         checkSupplier(r.supplierId(), place.branchId());
         checkHeader(r);
+        checkDuplicateInvoice(id, place.branchId(), r.supplierId(), r.facturaNumber(), r.invoiceNumber(), null);
+        List<String> similar = similarReceipts(id, place.branchId(), r.supplierId(), r.lines());
+        ackSimilar(id, similar, r.duplicateReason());
         jdbc.sql("""
                 UPDATE receipt SET branch_id = :b, warehouse_id = :w, supplier_id = :s, receipt_date = :d, payment_type = :pt, prepaid = :pp,
                        from_bonus = :fb, due_date = coalesce(due_date, :d), updated_at = now(), version = version + 1 WHERE id = :id""")
@@ -563,6 +579,7 @@ class Receipts {
     @Transactional
     void accept(Actor actor, long id, List<AcceptLine> request) {
         Head h = lock(id, actor);
+        checkStoredDuplicate(h);
         requireStatus(h, ReceiptStatus.DRAFT);
         List<LineRow> rows = lines(id);
         if (rows.isEmpty()) {
@@ -646,6 +663,7 @@ class Receipts {
     @Transactional
     void post(Actor actor, long id, Resolution resolution) {
         Head h = lock(id, actor);
+        checkStoredDuplicate(h);
         requireStatus(h, ReceiptStatus.ACCEPTED);
         List<LineRow> rows = lines(id);
         boolean diff = rows.stream().anyMatch(LineRow::hasDiff);
@@ -942,5 +960,122 @@ class Receipts {
 
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    // ===== KR1: takror kirimning oldini olish (egasi 01.12.2026) =====
+
+    /** Faktura/yuk xati raqami normallashtiriladi: boʻsh joylarsiz, katta harf (bazadagi indeks bilan bir xil). */
+    static String normInvoice(String s) {
+        if (s == null) {
+            return null;
+        }
+        String x = s.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        return x.isEmpty() ? null : x;
+    }
+
+    private record DupHit(long id, String number, String invoice, LocalDate date, String by) {}
+
+    /**
+     * KR1.1 QATTIQ TAQIQ: shu filialda shu taʼminotchidan shu hisob-faktura (yoki yuk xati) raqami bilan bekor qilinmagan
+     * boshqa kirim boʻlsa — rad. Parallel saqlashda ham: filial+taʼminotchi boʻyicha tranzaksiya qulfi (+ bazada qisman UNIQUE indeks).
+     */
+    void checkDuplicateInvoice(Long selfId, long branchId, long supplierId, String factura, String invoice, Long expectedReceiptId) {
+        String fn = normInvoice(factura);
+        String inv = normInvoice(invoice);
+        if (fn == null && inv == null) {
+            return;
+        }
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('receipt-invoice:' || :b || ':' || :s))")
+                .param("b", branchId).param("s", supplierId).query((rs, n) -> 1).list();
+        jdbc.sql("""
+                SELECT r.id, r.number, coalesce(r.factura_number, r.invoice_number) AS invoice, r.receipt_date, e.full_name
+                FROM receipt r JOIN employee e ON e.id = r.created_by
+                WHERE r.branch_id = :b AND r.supplier_id = :s AND r.status <> 'CANCELLED' AND r.id <> :self
+                  AND (r.expected_receipt_id IS NULL OR r.expected_receipt_id <> :kk)
+                  AND ((CAST(:fn AS text) IS NOT NULL AND upper(regexp_replace(r.factura_number, '\\s', '', 'g')) = :fn)
+                    OR (CAST(:inv AS text) IS NOT NULL AND upper(regexp_replace(r.invoice_number, '\\s', '', 'g')) = :inv))
+                ORDER BY r.id LIMIT 1""")
+                .param("b", branchId)
+                .param("s", supplierId)
+                .param("self", selfId == null ? -1L : selfId)
+                .param("kk", expectedReceiptId == null ? -1L : expectedReceiptId)
+                .param("fn", fn)
+                .param("inv", inv)
+                .query((rs, n) -> new DupHit(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getDate(4).toLocalDate(), rs.getString(5)))
+                .optional()
+                .ifPresent(d -> {
+                    throw YuzplusException.conflict("receipt.duplicateInvoice", d.invoice(),
+                            d.date().format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")), d.by(), d.number())
+                            .withRef("receipt", d.id());
+                });
+    }
+
+    private void checkStoredDuplicate(Head h) {
+        record Nums(String factura, String invoice, Long kk) {}
+        Nums n = jdbc.sql("SELECT factura_number, invoice_number, expected_receipt_id FROM receipt WHERE id = :id").param("id", h.id())
+                .query((rs, i) -> new Nums(rs.getString(1), rs.getString(2), rs.getObject(3, Long.class))).single();
+        checkDuplicateInvoice(h.id(), h.branchId(), h.supplierId(), n.factura(), n.invoice(), n.kk());
+    }
+
+    /**
+     * KR1.2 OGOHLANTIRISH: shu taʼminotchidan shu mahsulot + partiya oxirgi N kunda (sozlama {@code receiptDupDays}, standart 30)
+     * kirim qilingan boʻlsa — oʻsha kirimlar raqamlari (faktura raqami boshqacha yoki boʻsh boʻlsa ham).
+     */
+    List<String> similarReceipts(Long selfId, long branchId, long supplierId, List<ReceiptLineRequest> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return List.of();
+        }
+        List<Long> products = lines.stream().map(ReceiptLineRequest::productId).toList();
+        List<String> keys = lines.stream().map(l -> l.productId() + "|" + normInvoice(l.batchNumber())).distinct().toList();
+        int days = settings.intValue(SettingKey.receiptDupDays);
+        return jdbc.sql("""
+                SELECT DISTINCT r.number FROM receipt r JOIN receipt_line l ON l.receipt_id = r.id
+                WHERE r.branch_id = :b AND r.supplier_id = :s AND r.status <> 'CANCELLED' AND r.id <> :self
+                  AND r.receipt_date >= :from AND l.product_id IN (:p)
+                  AND (l.product_id || '|' || upper(regexp_replace(l.batch_number, '\\s', '', 'g'))) IN (:k)
+                ORDER BY r.number""")
+                .param("b", branchId)
+                .param("s", supplierId)
+                .param("self", selfId == null ? -1L : selfId)
+                .param("from", Date.valueOf(today().minusDays(days)))
+                .param("p", products)
+                .param("k", keys)
+                .query(String.class)
+                .list();
+    }
+
+    /** O'xshash kirim bor — izoh MAJBURIY («Rostdan yana kiritasizmi?»); izoh bilan — audit. */
+    private void ackSimilar(long id, List<String> similar, String reason) {
+        if (similar.isEmpty()) {
+            return;
+        }
+        if (reason == null || reason.isBlank()) {
+            throw YuzplusException.conflict("receipt.possibleDuplicate", String.join(", ", similar), settings.intValue(SettingKey.receiptDupDays));
+        }
+        audit.record(AuditEntry.of("receipt.duplicateAck", "receipt", id)
+                .change(null, Map.of("similar", String.join(", ", similar), "reason", reason.strip())));
+    }
+
+    public record DuplicateInvoiceGroup(String branch, String supplier, String invoice, List<String> receipts) {}
+
+    /** KR1: mavjud takrorlar roʻyxati (indeks yaratilmagan boʻlsa — shu sabab). Faqat oʻqish. */
+    @Transactional(readOnly = true)
+    List<DuplicateInvoiceGroup> duplicateInvoices(Actor actor) {
+        return jdbc.sql("""
+                SELECT x.branch_id, b.name AS branch, c.name AS supplier, x.inv, x.numbers
+                FROM (SELECT r.branch_id, r.supplier_id, upper(regexp_replace(n.v, '\\s', '', 'g')) AS inv,
+                             array_agg(DISTINCT r.number ORDER BY r.number) AS numbers
+                      FROM receipt r CROSS JOIN LATERAL (VALUES (r.factura_number), (r.invoice_number)) n(v)
+                      WHERE r.status <> 'CANCELLED' AND n.v IS NOT NULL AND btrim(n.v) <> ''
+                      GROUP BY 1, 2, 3 HAVING count(DISTINCT r.id) > 1) x
+                JOIN branch b ON b.id = x.branch_id JOIN counterparty c ON c.id = x.supplier_id
+                ORDER BY b.name, c.name, x.inv""")
+                .query((rs, n) -> actor.canAccessBranch(rs.getLong(1))
+                        ? new DuplicateInvoiceGroup(rs.getString(2), rs.getString(3), rs.getString(4), List.of((String[]) rs.getArray(5).getArray()))
+                        : null)
+                .list()
+                .stream()
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 }

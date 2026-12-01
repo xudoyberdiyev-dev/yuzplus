@@ -69,6 +69,13 @@ class RoleController {
         return roles.copy(code, r.name());
     }
 
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyAuthority('roles.view', 'staff.view')")
+    @Operation(summary = "Rollar: Xodimlar sahifasi uchun qisqa maʼlumot", description = "XB3: qamrov va rol filtri — roles.view siz.")
+    List<Roles.RoleSummary> roleSummary() {
+        return roles.summary();
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyAuthority('roles.view', 'staff.view')")
     @Operation(summary = "Rollar ro'yxati")

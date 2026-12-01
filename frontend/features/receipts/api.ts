@@ -180,3 +180,12 @@ export async function searchSuppliers(q: string) {
   const page = await unwrap(api.GET("/api/counterparties", { params: { query: { q, role: "SUPPLIER", size: 20 } } }));
   return page.items.map((c) => ({ value: String(c.id), label: c.name, sub: c.tin }));
 }
+
+/** KR1: mavjud takror hisob-faktura / yuk xati raqamli kirimlar (faqat koʻrish; receipt.post yoki Direktor). */
+export function useDuplicateInvoices(enabled: boolean) {
+  return useQuery({
+    queryKey: ["receipts", "duplicate-invoices"],
+    enabled,
+    queryFn: () => unwrap(api.GET("/api/receipts/duplicate-invoices")),
+  });
+}

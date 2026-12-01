@@ -83,7 +83,7 @@ class BranchSignersController {
     }
 
     @PutMapping
-    @PreAuthorize("hasAuthority('branches.view')")
+    @PreAuthorize("hasAuthority('branches.edit')")
     @Transactional
     @Operation(summary = "Filial direktori va bosh hisobchisini tanlash",
             description = "Rolidan qatʼi nazar: shu filial yoki barcha filiallar faol xodimi. null — tanlanmagan.")

@@ -116,14 +116,16 @@ class EmployeeController {
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Login taklifi va boʻshligi")
     Employees.LoginCheck loginCheck(@RequestParam(required = false) String firstName, @RequestParam(required = false) String lastName,
-            @RequestParam(required = false) String login, @RequestParam(required = false) Long exceptId) {
-        return employees.checkLogin(firstName, lastName, login, exceptId);
+            @RequestParam(required = false) String login, @RequestParam(required = false) Long exceptId,
+            @RequestParam(required = false) Long branchId) {
+        return employees.checkLogin(actor(), firstName, lastName, login, exceptId, branchId);
     }
 
     @GetMapping("/seats")
     @Operation(summary = "Xodim oʻrinlari (bloklanmaganlar / litsenziya chegarasi)")
-    Employees.Seats seats() {
-        return employees.seats();
+    Employees.Seats seats(@RequestParam(required = false) Long branchId) {
+        Long b = branchId != null && actor().canAccessBranch(branchId) ? branchId : null;
+        return employees.seats(b);
     }
 
     @PostMapping("/{id}/block")

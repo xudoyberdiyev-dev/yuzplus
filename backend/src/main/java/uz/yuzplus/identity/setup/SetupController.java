@@ -60,6 +60,7 @@ class SetupController {
     }
 
     @PostMapping("/branches")
+    @PreAuthorize("hasRole('DIRECTOR') and hasAuthority('branches.edit')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Filial qo'shish")
     Organization.Branch createBranch(@Valid @RequestBody SetupRequests.BranchRequest body) {
@@ -67,6 +68,7 @@ class SetupController {
     }
 
     @PutMapping("/branches/{id}")
+    @PreAuthorize("hasRole('DIRECTOR') and hasAuthority('branches.edit')")
     @Operation(summary = "Filialni tahrirlash")
     Organization.Branch updateBranch(@PathVariable long id, @Valid @RequestBody SetupRequests.BranchRequest body) {
         return setup.updateBranch(id, body);

@@ -35,9 +35,8 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/tabs";
 import { can as canMe } from "@/features/auth/can";
-import { useMe } from "@/features/auth/session";
+import { useMe, useScopeBranchId } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
-import { useRoleMatrix } from "@/features/roles/roles-matrix";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
@@ -48,6 +47,7 @@ import {
   useEmployees,
   useLoginCheck,
   useResetPassword,
+  useRoleSummary,
   useSeats,
   useUnblockEmployee,
   useUpdateEmployee,
@@ -134,9 +134,13 @@ export function StaffManager({
   const t = useTranslations("staff");
   const tc = useTranslations("staff.card");
   const me = useMe();
-  const list = useEmployees("all");
-  const seatsQ = useSeats();
-  const matrix = useRoleMatrix();
+  // XB1 (egasi 01.12): «Xodimlar» sahifasi tepadagi filial tanlagichiga bogʻlanadi; sozlash ustasi — barcha filiallar
+  const scopeBranch = useScopeBranchId();
+  const sid = page ? scopeBranch : null;
+  const list = useEmployees(page ? "selected" : "all");
+  const seatsQ = useSeats(sid);
+  // XB3: qamrov va rol filtri — /api/roles/summary (staff.view), roles.view shart emas
+  const roleSummary = useRoleSummary();
   const create = useCreateEmployee();
   const update = useUpdateEmployee();
   const block = useBlockEmployee();
@@ -166,27 +170,35 @@ export function StaffManager({
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const emps = useMemo(() => list.data ?? [], [list.data]);
-  const roles = (matrix.data?.roles ?? []).filter((r) => r.active);
-  const grants = matrix.data?.grants ?? {};
-  const totalPerms = matrix.data?.permissions.length ?? 0;
-  const roleOf = (code: string) => matrix.data?.roles.find((r) => r.code === code);
+  const roles = (roleSummary.data ?? []).filter((r) => r.active);
+  const roleOf = (code: string) => roleSummary.data?.find((r) => r.code === code);
   const scope = (code: string): "all" | "own" => (roleOf(code)?.scope === "all" ? "all" : "own");
-  const can = (code: string, key: string) => code === "DIRECTOR" || (grants[code] ?? []).includes(key);
+  const can = (code: string, key: string) => code === "DIRECTOR" || (roleOf(code)?.staffFlags ?? []).includes(key);
   const branchName = (id?: number | null) => (id ? (branches.find((b) => b.id === id)?.name ?? "—") : t("scAll"));
-  const seats = seatsQ.data ?? { used: emps.filter((e) => e.status !== "BLOCKED").length, limit: null };
+  const seats = seatsQ.data ?? { used: emps.filter((e) => e.status !== "BLOCKED").length, limit: null, branchUsed: null };
   const limit = seats.limit ?? null;
 
   const pf = panel?.form ?? EMPTY;
   // Login taklifi: foydalanuvchi oʻzi yozmaguncha ism/familiyadan (serverda band loginlarga raqam qoʻshiladi)
   const suggestQ = useLoginCheck(panel && !pf.loginTouched ? { firstName: pf.first.trim(), lastName: pf.last.trim(), login: "" } : null);
   const f: StaffForm = pf.loginTouched ? pf : { ...pf, login: suggestQ.data?.suggested ?? "" };
-  const loginQ = useLoginCheck(panel && f.login ? { firstName: "", lastName: "", login: f.login, exceptId: panel.id ?? undefined } : null);
+  const loginQ = useLoginCheck(
+    panel && f.login
+      ? {
+          firstName: "",
+          lastName: "",
+          login: f.login,
+          exceptId: panel.id ?? undefined,
+          branchId: f.branch ? Number(f.branch) : (sid ?? undefined),
+        }
+      : null,
+  );
   const loginBusy = loginQ.data?.available === false && !!f.login;
 
   const check = (p: Panel) => checkStaff({ form: f, id: p.id, scope, loginBusy, seats, employees: emps });
   const errs = panel?.tried ? check(panel).errors : [];
   const errText = (k: StaffErrorKey): string => {
-    if (k === "login") return f.login ? t("eLoginBusy", { l: f.login }) : t("eLoginReq");
+    if (k === "login") return f.login ? busyText() : t("eLoginReq");
     if (k === "limit") return t("eLimit", { m: limit ?? 0 });
     const m = {
       last: "eLast",
@@ -199,6 +211,13 @@ export function StaffManager({
     } as const;
     return t(m[k]);
   };
+  // XB4: «Bu login band — {filial} filialidagi xodimda» (+ ismi, faqat ruxsat doirasida)
+  function busyText(): string {
+    const d = loginQ.data;
+    const who = d?.takenBy ? ` (${d.takenBy})` : "";
+    if (!d || d.available !== false) return t("eLoginBusy", { l: f.login });
+    return (d.takenBranch ? t("eLoginBusyAt", { b: d.takenBranch }) : t("eLoginBusyAll")) + who;
+  }
   const err = (k: StaffErrorKey) => (errs.includes(k) ? errText(k) : undefined);
 
   const setF = (patch: Partial<StaffForm>) =>
@@ -307,8 +326,11 @@ export function StaffManager({
 
   // Filiallar boʻyicha qamrov
   const live = emps.filter((e) => e.status !== "BLOCKED");
-  const cov = branches.map((b) => {
-    const has = (pred: (e: Employee) => boolean) => live.filter((e) => e.branchId === b.id && pred(e));
+  // XB1: filial tanlangan boʻlsa — faqat shu filial kartasi; «Barcha filiallar» xodimlari har filialda hisoblanadi
+  const covBranches = sid !== null ? branches.filter((b) => b.id === sid) : branches;
+  const inBranch = (e: Employee, id: number) => e.branchId === id || e.allBranches || (!e.branchId && scope(e.roleCode) === "all");
+  const cov = covBranches.map((b) => {
+    const has = (pred: (e: Employee) => boolean) => live.filter((e) => inBranch(e, b.id) && pred(e));
     const row = (label: string, pred: (e: Employee) => boolean) => {
       const x = has(pred);
       return { label, value: x.length ? x.map(displayName).join(", ") : t("covNo", { r: label }), missing: !x.length };
@@ -367,7 +389,16 @@ export function StaffManager({
       ),
     },
     { key: "role", title: t("cRole"), render: (e) => roleOf(e.roleCode)?.name ?? e.roleName },
-    { key: "branch", title: t("cBranch"), width: 130, render: (e) => (e.allBranches ? t("scAll") : branchName(e.branchId)) },
+    ...(sid === null
+      ? [
+          {
+            key: "branch",
+            title: t("cBranch"),
+            width: 130,
+            render: (e: Employee) => (e.allBranches ? t("scAll") : branchName(e.branchId)),
+          },
+        ]
+      : []),
     { key: "login", title: t("cLogin"), width: 150, mono: true },
     { key: "phone", title: t("cPhone"), width: 160, render: (e) => e.phone ?? "—" },
     ...(page
@@ -461,6 +492,7 @@ export function StaffManager({
 
         <div className="flex flex-wrap items-center gap-2">
           <span
+            title={limit !== null ? t("cntTip", { m: limit }) : t("cntTipFree")}
             className={cn(
               "inline-flex h-[26px] items-center gap-1.5 rounded-control px-2.5 text-table font-medium",
               warn ? "bg-warning-bg text-warning" : "bg-background text-text-secondary",
@@ -469,6 +501,10 @@ export function StaffManager({
             <Icon icon={warn ? TriangleAlert : UsersRound} className="size-3.5" />
             {limit !== null ? t("cnt", { n: seats.used, m: limit }) : t("cntFree", { n: seats.used })}
           </span>
+          <span className="text-caption text-text-secondary">{limit !== null ? t("cntTip", { m: limit }) : t("cntTipFree")}</span>
+          {sid !== null && seatsQ.data?.branchUsed != null ? (
+            <span className="text-table text-text-secondary">{t("cntBranch", { n: seatsQ.data.branchUsed })}</span>
+          ) : null}
           {atLimit ? <span className="text-table text-warning">{t("limitT", { m: limit ?? 0 })}</span> : null}
         </div>
 
@@ -532,19 +568,21 @@ export function StaffManager({
                 selected={fRole}
                 onChange={setFRole}
               />
-              <MultiFilter
-                label={t("cBranch")}
-                options={[
-                  { value: "ALL", label: t("scAll"), count: cntBy((e) => !e.branchId || e.allBranches) },
-                  ...branches.map((b) => ({
-                    value: String(b.id),
-                    label: b.name,
-                    count: cntBy((e) => e.branchId === b.id || e.allBranches),
-                  })),
-                ]}
-                selected={fBranch}
-                onChange={setFBranch}
-              />
+              {sid === null ? (
+                <MultiFilter
+                  label={t("cBranch")}
+                  options={[
+                    { value: "ALL", label: t("scAll"), count: cntBy((e) => !e.branchId || e.allBranches) },
+                    ...branches.map((b) => ({
+                      value: String(b.id),
+                      label: b.name,
+                      count: cntBy((e) => e.branchId === b.id || e.allBranches),
+                    })),
+                  ]}
+                  selected={fBranch}
+                  onChange={setFBranch}
+                />
+              ) : null}
               <MultiFilter
                 label={t("cStatus")}
                 options={(["new", "active", "blocked"] as const).map((k) => ({
@@ -694,7 +732,7 @@ export function StaffManager({
                 {rr ? (
                   <span className="text-caption text-text-secondary">
                     {t("roleHint", {
-                      n: rr.code === "DIRECTOR" ? totalPerms : (grants[rr.code] ?? []).length,
+                      n: rr.permissionCount,
                       s: rr.scope === "all" ? t("scAll") : t("scOwn"),
                     })}
                   </span>
@@ -775,9 +813,25 @@ export function StaffManager({
                     className="font-mono"
                     value={f.login}
                     onChange={(v) => setF({ login: cleanLogin(v), loginTouched: true })}
-                    error={loginBusy ? t("eLoginBusy", { l: f.login }) : err("login")}
+                    error={loginBusy ? busyText() : err("login")}
                   />
                 </div>
+                {loginBusy && (loginQ.data?.alternatives ?? []).length ? (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-caption text-text-secondary">{t("loginAlt")}</span>
+                    {(loginQ.data?.alternatives ?? []).map((a) => (
+                      <Button
+                        key={a}
+                        variant="secondary"
+                        size="sm"
+                        className="font-mono"
+                        onClick={() => setF({ login: a, loginTouched: true })}
+                      >
+                        {a}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
                 {f.login && !loginBusy && !err("login") && loginQ.data?.available ? (
                   <span className="mt-1.5 flex items-center gap-1.5 text-caption text-success">
                     <Icon icon={CircleCheck} className="size-3.5" />

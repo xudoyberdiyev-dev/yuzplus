@@ -202,6 +202,14 @@ class ProductController {
         return products.duplicates(name, manufacturerId, code, barcodes, excludeId);
     }
 
+    @GetMapping("/possible-duplicates")
+    @PreAuthorize("hasAnyRole('DIRECTOR', 'ADMIN')")
+    @Operation(summary = "DP1.4: ehtimoliy dublikat mahsulotlar (faqat koʻrish)",
+            description = "Bir xil ishlab chiqaruvchi, nomi bir xil yoki oʻxshash (≥ 0,6); qoldiq va oxirgi harakat bilan. 300 tagacha juft.")
+    List<ProductModels.PossibleDuplicate> possibleDuplicates() {
+        return products.possibleDuplicates();
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('products.view', 'prices.view', 'stock.view')")
     @Operation(summary = "Mahsulot kartasi")

@@ -18,6 +18,7 @@ import m_expectedReceipts from "@/messages/uz-Latn/expectedReceipts.json";
 import m_home from "@/messages/uz-Latn/home.json";
 import m_inventoryCounts from "@/messages/uz-Latn/inventoryCounts.json";
 import m_invoices from "@/messages/uz-Latn/invoices.json";
+import m_kpi from "@/messages/uz-Latn/kpi.json";
 import m_language from "@/messages/uz-Latn/language.json";
 import m_login from "@/messages/uz-Latn/login.json";
 import m_mobileApp from "@/messages/uz-Latn/mobileApp.json";
@@ -74,6 +75,7 @@ export const uzLatn = {
   home: m_home,
   inventoryCounts: m_inventoryCounts,
   invoices: m_invoices,
+  kpi: m_kpi,
   language: m_language,
   login: m_login,
   mobileApp: m_mobileApp,

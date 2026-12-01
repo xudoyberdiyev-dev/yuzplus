@@ -6,7 +6,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { toast } from "@/components/ui/toast";
+import { can } from "@/features/auth/can";
+import { useMe } from "@/features/auth/session";
 import { BranchPanel } from "@/features/organization/branch-panel";
+import { BRANCHES_EDIT } from "@/features/organization/branches-page";
 import { cn } from "@/lib/cn";
 import { useCreateBranch, useUpdateBranch, type Branch, type SetupStatus } from "./api";
 import { WizardFrame, type WizardFrameProps } from "./wizard-frame";
@@ -23,6 +26,12 @@ export function BranchesStep({ status, nav, onBack, onDone }: { status: SetupSta
   const [panel, setPanel] = useState<{ branch: Branch | null } | null>(null);
   const [tried, setTried] = useState(false);
   const branches = status.branches;
+  // XB6: filial qoʻshish/tahrirlash — branches.edit (Direktor standartida bor)
+  const me = useMe();
+  const canEdit = !me.data || can(me.data, BRANCHES_EDIT);
+  const open = (branch: Branch | null) => {
+    if (canEdit) setPanel({ branch });
+  };
   const whCount = (id: number) => status.warehouses.filter((w) => w.branchId === id).length;
 
   const next = () => {
@@ -81,7 +90,7 @@ export function BranchesStep({ status, nav, onBack, onDone }: { status: SetupSta
         >
           <Icon icon={CircleAlert} />
           <span className="flex-1">{t("err")}</span>
-          <button type="button" onClick={() => setPanel({ branch: null })} className="font-medium hover:underline">
+          <button type="button" onClick={() => open(null)} className="font-medium hover:underline">
             {t("add")}
           </button>
         </div>
@@ -94,7 +103,7 @@ export function BranchesStep({ status, nav, onBack, onDone }: { status: SetupSta
           </span>
           <p className="mt-[16px] text-subtitle">{t("emptyTitle")}</p>
           <p className="mt-[4px] max-w-[300px] text-body text-text-secondary">{t("emptyText")}</p>
-          <Button className="mt-[20px]" icon={Plus} onClick={() => setPanel({ branch: null })}>
+          <Button className="mt-[20px]" icon={Plus} onClick={() => open(null)}>
             {t("first")}
           </Button>
         </div>
@@ -102,7 +111,7 @@ export function BranchesStep({ status, nav, onBack, onDone }: { status: SetupSta
         <div className="flex flex-col gap-[12px]">
           <div className="flex items-center justify-between">
             <span className="text-body font-semibold">{t("count", { n: branches.length })}</span>
-            <Button variant="secondary" icon={Plus} onClick={() => setPanel({ branch: null })}>
+            <Button variant="secondary" icon={Plus} onClick={() => open(null)}>
               {t("add")}
             </Button>
           </div>
@@ -146,7 +155,7 @@ export function BranchesStep({ status, nav, onBack, onDone }: { status: SetupSta
                   </p>
                   <div className="mt-[6px] flex items-center gap-[8px] border-t border-border pt-[10px]">
                     <span className="flex-1 text-caption text-text-secondary">{wh ? t("wh", { n: wh }) : t("noWh")}</span>
-                    <Button variant="tertiary" size="sm" onClick={() => setPanel({ branch: b })}>
+                    <Button variant="tertiary" size="sm" onClick={() => open(b)}>
                       {t("edit")}
                     </Button>
                   </div>
@@ -156,7 +165,7 @@ export function BranchesStep({ status, nav, onBack, onDone }: { status: SetupSta
             <li>
               <button
                 type="button"
-                onClick={() => setPanel({ branch: null })}
+                onClick={() => open(null)}
                 className="flex h-full min-h-[132px] w-full items-center justify-center gap-[8px] rounded-modal border border-dashed border-border text-table text-text-secondary transition-colors hover:border-primary-button hover:bg-primary-soft hover:text-link"
               >
                 <Plus size={20} strokeWidth={1.5} aria-hidden />

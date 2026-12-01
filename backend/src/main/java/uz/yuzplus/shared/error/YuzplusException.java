@@ -12,6 +12,8 @@ public class YuzplusException extends RuntimeException {
     private final HttpStatus status;
     private final String code;
     private final transient Object[] args;
+    private String refType;
+    private Long refId;
 
     public YuzplusException(HttpStatus status, String code, Object... args) {
         super(code);
@@ -26,6 +28,21 @@ public class YuzplusException extends RuntimeException {
 
     public String code() {
         return code;
+    }
+
+    /** Xato bilan bogʻliq hujjat (frontend havola qoʻyadi): masalan {@code receipt}, id. */
+    public YuzplusException withRef(String type, long id) {
+        this.refType = type;
+        this.refId = id;
+        return this;
+    }
+
+    public String refType() {
+        return refType;
+    }
+
+    public Long refId() {
+        return refId;
     }
 
     public Object[] args() {
