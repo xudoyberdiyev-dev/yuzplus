@@ -108,7 +108,7 @@ class OperatorKpiIT {
     }
 
     private long customer(String tag, long branch, Long zone) {
-        long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
+        long id = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, search_text) VALUES (:t, :n, true, lower(:n)) RETURNING id")
                 .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
                 .param("n", "Dorixona " + tag + " " + UUID.randomUUID().toString().substring(0, 4))
                 .query(Long.class)
