@@ -44,6 +44,8 @@ class PermissionMatrixIT {
         assertThat(of("ADMIN")).contains("branches.view", "branches.edit");
         assertThat(of("WAREHOUSE_MANAGER")).doesNotContain("branches.view", "branches.edit");
         assertThat(of("BRANCH_MANAGER")).doesNotContain("branches.edit");
+        // OP1 (egasi 01.12): Operatorda «Boshqa maʼlumotnomalar» yoʻq
+        assertThat(of("OPERATOR")).doesNotContain("lookups.view").contains("clients.view");
         assertThat(of("CASHIER")).contains("cash.create", "special.till").doesNotContain("cash.closeDiff");
         assertThat(of("ACCOUNTANT")).contains("receipt.post", "lookups.items", "invoices.view", "invoices.send").doesNotContain("stock.view");
         assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "orders.view", "messages.use");
