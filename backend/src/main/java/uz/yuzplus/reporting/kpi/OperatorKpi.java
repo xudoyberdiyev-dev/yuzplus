@@ -32,8 +32,10 @@ class OperatorKpi {
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
+    @Schema(name = "SalesPlanPeriod")
     enum PeriodKind { MONTH, WEEK, CUSTOM }
 
+    @Schema(name = "SalesPlan")
     record Plan(long id, long operatorId, String operator, PeriodKind periodKind, LocalDate dateFrom, LocalDate dateTo, String planAmount,
             String kpiPct, String overPct, @Schema(nullable = true) String note, boolean active, boolean started) {}
 
@@ -41,11 +43,14 @@ class OperatorKpi {
             String overPct, String note) {}
 
     /** Puli tushmagan sotuv: mijoz, hujjat, summa (ochiq qoldiq), muddat, necha kun oʻtgan (manfiy — hali muddati bor). */
+    @Schema(name = "KpiOpenSale")
     record OpenSale(long saleId, String number, long customerId, String customer, LocalDate saleDate, String open,
             @Schema(nullable = true) LocalDate dueDate, int overdueDays) {}
 
+    @Schema(name = "KpiTone")
     enum Tone { DONE, NEAR, BEHIND, NO_PLAN }
 
+    @Schema(name = "OperatorKpiView")
     record Kpi(
             @Schema(description = "Davr (reja boʻlsa — reja davri)") LocalDate from, LocalDate to,
             @Schema(nullable = true) Plan plan,
@@ -65,9 +70,11 @@ class OperatorKpi {
             @Schema(description = "Pul tushsa yana qoʻshiladigan KPI (ochiq sotuvlar)") String kpiPotential,
             List<OpenSale> unpaid) {}
 
+    @Schema(name = "KpiOperatorRow")
     record OperatorRow(long operatorId, String operator, List<String> zones, @Schema(nullable = true) String plan, String sales, int percent,
             Tone tone, String cash, @Schema(description = "Operator sotuvlari boʻyicha jami ochiq qarz") String debt, String kpi) {}
 
+    @Schema(name = "KpiOperatorsView")
     record OperatorsView(LocalDate from, LocalDate to, List<OperatorRow> rows, String totalSales, String totalCash, String totalKpi) {}
 
     private final JdbcClient jdbc;

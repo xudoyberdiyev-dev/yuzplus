@@ -15,6 +15,7 @@ const OPERATOR_PASSWORD = "Operator-parol-2026";
 const TEMP: Record<string, string> = {};
 const PASSWORD = "Rol-parol-2026";
 const CUSTOMER = "Baraka Dorixona E2E";
+const OP_ZONE = "Markaz E2E";
 const PLATE = "01 E 777 EE";
 
 const STAFF = [
@@ -162,6 +163,28 @@ test("CEO: ombor, yigʻuvchi, haydovchi va kassir xodimlari, mashina, mijoz", as
   await expect(page.getByRole("row").filter({ hasText: "Damas" }).first()).toContainText("Bor");
   await page.keyboard.press("Escape");
 
+  // OK1/OK2 (egasi 01.12.2026): operator faqat oʻziga biriktirilgan savdo zonasi mijozlarini koʻradi —
+  // Toshkent filialida zona yaratiladi va operator.1 ga biriktiriladi (Direktor), mijoz shu zonaga.
+  await page.request.get("/api/auth/csrf");
+  const xsrf = decodeURIComponent((await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "");
+  const branchList = (await (await page.request.get("/api/branches")).json()) as { id: number; name: string }[];
+  const tsh = branchList.find((b) => /Toshkent/.test(b.name));
+  expect(tsh, "first-run «Toshkent» filialini yaratadi").toBeTruthy();
+  const zoneRes = await page.request.post("/api/sales-zones", {
+    headers: { "X-XSRF-TOKEN": xsrf },
+    data: { branchId: tsh!.id, name: OP_ZONE },
+  });
+  expect(zoneRes.status()).toBe(201);
+  const zoneId = ((await zoneRes.json()) as { id: number }).id;
+  const emps = (await (await page.request.get("/api/employees")).json()) as { id: number; login: string }[];
+  const op1 = emps.find((e) => e.login === "operator.1");
+  expect(op1, "first-run operator.1 ni yaratadi").toBeTruthy();
+  const own = await page.request.post(`/api/sales-zones/${zoneId}/owner`, {
+    headers: { "X-XSRF-TOKEN": xsrf },
+    data: { employeeId: op1!.id },
+  });
+  expect(own.status()).toBe(200);
+
   // Mijoz
   await page.goto("/customers");
   await page.getByRole("button", { name: "Mijoz qoʻshish" }).first().click();
@@ -170,6 +193,13 @@ test("CEO: ombor, yigʻuvchi, haydovchi va kassir xodimlari, mashina, mijoz", as
   await choose(page, "Turi", /Dorixona/);
   await field(page, "Litsenziya raqami").fill("FA-E2E-1");
   await field(page, "Amal qilish muddati").fill("31.12.2030");
+  const fil = page.getByRole("combobox", { name: "Filial", exact: true });
+  if ((await fil.count()) && (await fil.isEnabled())) {
+    await fil.click();
+    await page.getByRole("option", { name: /Toshkent/ }).click();
+  }
+  await page.getByRole("combobox", { name: "Savdo zonasi", exact: true }).click();
+  await page.getByRole("option", { name: new RegExp(OP_ZONE) }).click();
   await page.getByRole("button", { name: "Kartani saqlash" }).click();
   await expect(page.getByText("Kontragent qoʻshildi")).toBeVisible();
   await page.keyboard.press("Escape");

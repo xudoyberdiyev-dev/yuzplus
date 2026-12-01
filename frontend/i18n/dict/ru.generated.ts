@@ -18,6 +18,7 @@ import m_expectedReceipts from "@/messages/ru/expectedReceipts.json";
 import m_home from "@/messages/ru/home.json";
 import m_inventoryCounts from "@/messages/ru/inventoryCounts.json";
 import m_invoices from "@/messages/ru/invoices.json";
+import m_kpi from "@/messages/ru/kpi.json";
 import m_language from "@/messages/ru/language.json";
 import m_login from "@/messages/ru/login.json";
 import m_mobileApp from "@/messages/ru/mobileApp.json";
@@ -74,6 +75,7 @@ export const ru = {
   home: m_home,
   inventoryCounts: m_inventoryCounts,
   invoices: m_invoices,
+  kpi: m_kpi,
   language: m_language,
   login: m_login,
   mobileApp: m_mobileApp,

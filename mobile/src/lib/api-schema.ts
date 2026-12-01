@@ -101,7 +101,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** AH ni bekor qilish (teskari yozuvlar) */
-        post: operations["cancel_14"];
+        post: operations["cancel_15"];
         delete?: never;
         options?: never;
         head?: never;
@@ -170,7 +170,7 @@ export interface paths {
             cookie?: never;
         };
         /** Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta) */
-        get: operations["export_7"];
+        get: operations["export_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -278,7 +278,7 @@ export interface paths {
             cookie?: never;
         };
         /** Joriy foydalanuvchi */
-        get: operations["me"];
+        get: operations["me_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -318,7 +318,7 @@ export interface paths {
         get: operations["list_28"];
         put?: never;
         /** Solishtirishni yozish (farq boʻlsa — izoh majburiy) */
-        post: operations["create_28"];
+        post: operations["create_29"];
         delete?: never;
         options?: never;
         head?: never;
@@ -459,7 +459,7 @@ export interface paths {
          * Filialga to'lov
          * @description Darhol o'tkaziladi: to'lovchi hisobidan chiqim, oluvchi hisobiga kirim, filiallararo qarz kamayadi. Qarzdan oshmaydi.
          */
-        post: operations["create_27"];
+        post: operations["create_28"];
         delete?: never;
         options?: never;
         head?: never;
@@ -499,7 +499,7 @@ export interface paths {
          * Filiallararo to'lovni bekor qilish
          * @description Teskari: pul qaytadi, qarz tiklanadi.
          */
-        post: operations["cancel_13"];
+        post: operations["cancel_14"];
         delete?: never;
         options?: never;
         head?: never;
@@ -523,7 +523,7 @@ export interface paths {
          * Filiallararo savdo (qoralama)
          * @description Tovar joʻnatilguncha joyida qoladi.
          */
-        post: operations["create_26"];
+        post: operations["create_27"];
         delete?: never;
         options?: never;
         head?: never;
@@ -603,7 +603,7 @@ export interface paths {
          * Qoralamani tahrirlash
          * @description Sotuvchi zona, xaridor ombori, izoh va qatorlar almashtiriladi. Faqat qoralama.
          */
-        put: operations["update_22"];
+        put: operations["update_23"];
         post?: never;
         delete?: never;
         options?: never;
@@ -624,7 +624,7 @@ export interface paths {
          * Bekor qilish
          * @description Faqat qoralama.
          */
-        post: operations["cancel_12"];
+        post: operations["cancel_13"];
         delete?: never;
         options?: never;
         head?: never;
@@ -742,7 +742,7 @@ export interface paths {
         get: operations["list_25"];
         put?: never;
         /** Filial qo'shish */
-        post: operations["create_25"];
+        post: operations["create_26"];
         delete?: never;
         options?: never;
         head?: never;
@@ -778,7 +778,7 @@ export interface paths {
          * Filialni tahrirlash
          * @description Kod o'zgarmaydi.
          */
-        put: operations["update_21"];
+        put: operations["update_22"];
         post?: never;
         delete?: never;
         options?: never;
@@ -816,7 +816,7 @@ export interface paths {
          * Filialni nofaol qilish
          * @description Oxirgi faol filial nofaol qilinmaydi.
          */
-        post: operations["deactivate_7"];
+        post: operations["deactivate_8"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1140,7 +1140,7 @@ export interface paths {
         get: operations["list_24"];
         put?: never;
         /** Kontragent qo'shish */
-        post: operations["create_24"];
+        post: operations["create_25"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1158,7 +1158,7 @@ export interface paths {
          * Excel'ga eksport (.xlsx)
          * @description Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.
          */
-        get: operations["export_6"];
+        get: operations["export_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1285,7 +1285,7 @@ export interface paths {
         /** Kontragent kartasi */
         get: operations["get_15"];
         /** Kartani tahrirlash */
-        put: operations["update_20"];
+        put: operations["update_21"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1374,7 +1374,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Nofaol qilish */
-        post: operations["deactivate_6"];
+        post: operations["deactivate_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1409,7 +1409,7 @@ export interface paths {
             cookie?: never;
         };
         /** Kartochka «Tarix»: yaratish, tahrir, shartlar, holat, litsenziya va shartnoma o'zgarishlari (yangisi birinchi) */
-        get: operations["history_7"];
+        get: operations["history_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1543,7 +1543,7 @@ export interface paths {
          * Mijozdan qaytarish
          * @description «Qabul kutilmoqda» holatida yaratiladi; yaratuvchida qm.approve bo'lsa darhol qabul qilinadi.
          */
-        post: operations["create_23"];
+        post: operations["create_24"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1640,7 +1640,7 @@ export interface paths {
          * O'tkazilganini bekor qilish
          * @description Karantindan tovar chiqadi, mijoz qarzi qaytadi, hisobotlardan chiqadi. Partiya keyingi hujjat bilan chiqarilgan bo'lsa — 409 qm.cancelBlocked.
          */
-        post: operations["cancel_11"];
+        post: operations["cancel_12"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1951,7 +1951,7 @@ export interface paths {
         get: operations["list_22"];
         put?: never;
         /** Yozuv qo'shish */
-        post: operations["create_22"];
+        post: operations["create_23"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1967,7 +1967,7 @@ export interface paths {
         };
         get?: never;
         /** Yozuvni tahrirlash */
-        put: operations["update_19"];
+        put: operations["update_20"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2005,7 +2005,7 @@ export interface paths {
          * Nofaol qilish
          * @description Yozuv o'chirilmaydi; yangi hujjatlarda tanlanmaydi.
          */
-        post: operations["deactivate_5"];
+        post: operations["deactivate_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2043,7 +2043,7 @@ export interface paths {
         get: operations["list_21"];
         put?: never;
         /** Xodim qo'shish */
-        post: operations["create_21"];
+        post: operations["create_22"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2096,7 +2096,7 @@ export interface paths {
          * Xodimni tahrirlash
          * @description Login, rol yoki filial oʻzgarsa ochiq sessiyalari tugatiladi.
          */
-        put: operations["update_18"];
+        put: operations["update_19"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2246,7 +2246,7 @@ export interface paths {
          * KK yaratish (qoralama)
          * @description Qarz hali yozilmaydi — «Tasdiqlash» da.
          */
-        post: operations["create_20"];
+        post: operations["create_21"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2343,7 +2343,7 @@ export interface paths {
          */
         get: operations["get_14"];
         /** KK qoralamasini tahrirlash */
-        put: operations["update_17"];
+        put: operations["update_18"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2404,7 +2404,7 @@ export interface paths {
          * KK bekor qilish
          * @description Qoralama — kk.create; «Yo'lda» — kk.approve, hech narsa qabul qilinmagan bo'lsa (qarz teskari yoziladi).
          */
-        post: operations["cancel_10"];
+        post: operations["cancel_11"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2482,7 +2482,7 @@ export interface paths {
         get: operations["list_19"];
         put?: never;
         /** Modda qo'shish */
-        post: operations["create_19"];
+        post: operations["create_20"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2533,7 +2533,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Nofaol qilish */
-        post: operations["deactivate_4"];
+        post: operations["deactivate_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2659,7 +2659,7 @@ export interface paths {
          * Inventarizatsiya yaratish
          * @description Qoralama. Bitta omborda bitta faol inventarizatsiya.
          */
-        post: operations["create_18"];
+        post: operations["create_19"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2719,7 +2719,7 @@ export interface paths {
          * Qoralamani saqlash
          * @description Ombor (shu filialda), sana, qamrov, komissiya, ko'r sanoq — faqat qoralamada.
          */
-        put: operations["update_16"];
+        put: operations["update_17"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2780,7 +2780,7 @@ export interface paths {
          * Bekor qilish
          * @description Qoldiq o'zgarmaydi, qulf yechiladi.
          */
-        post: operations["cancel_9"];
+        post: operations["cancel_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3087,6 +3087,80 @@ export interface paths {
         };
         /** TTN — PDF (faktura vazifasi) */
         get: operations["task"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kpi/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OK5: operator bosh sahifasi — joriy reja, savdo, qarz, KPI
+         * @description Reja boʻlmasa — joriy oy.
+         */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kpi/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OK6: Operatorlar KPI (Direktor)
+         * @description Davr — standart joriy oy.
+         */
+        get: operations["operators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kpi/operators/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operatorlar KPI .xlsx */
+        get: operations["export_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/kpi/operators/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bitta operator KPI kartasi (Direktor) */
+        get: operations["operator"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3661,7 +3735,7 @@ export interface paths {
         get: operations["list_17"];
         put?: never;
         /** Yangi hisob (kassa, Terminal yoki bank) */
-        post: operations["create_17"];
+        post: operations["create_18"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3882,7 +3956,7 @@ export interface paths {
          * BQ qoralamasi
          * @description Raqam darhol beriladi (BQ-TSH-000001). Qoralama qoldiqqa ta'sir qilmaydi.
          */
-        post: operations["create_16"];
+        post: operations["create_17"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3919,7 +3993,7 @@ export interface paths {
          * Qoralamani tahrirlash
          * @description Qatorlar to'liq almashtiriladi.
          */
-        put: operations["update_15"];
+        put: operations["update_16"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3940,7 +4014,7 @@ export interface paths {
          * Bekor qilish
          * @description Qoralama — yaratish ruxsati bilan. O'tkazilgan — faqat opening.cancel, partiyalar ishlatilmagan bo'lsa.
          */
-        post: operations["cancel_8"];
+        post: operations["cancel_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3958,7 +4032,7 @@ export interface paths {
          * BQ tarixi
          * @description Audit jurnalidan: yaratildi, tahrirlandi, import, tasdiqlandi, bekor qilindi.
          */
-        get: operations["history_6"];
+        get: operations["history_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4021,7 +4095,7 @@ export interface paths {
         get: operations["list_15"];
         put?: never;
         /** Qoralama */
-        post: operations["create_15"];
+        post: operations["create_16"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4038,7 +4112,7 @@ export interface paths {
         /** BQ (pul turlari) hujjati */
         get: operations["get_11"];
         /** Qoralamani saqlash */
-        put: operations["update_14"];
+        put: operations["update_15"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4056,7 +4130,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Qoralamani bekor qilish */
-        post: operations["cancel_7"];
+        post: operations["cancel_8"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4157,7 +4231,7 @@ export interface paths {
          * Buyurtma qoralamasi
          * @description Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.
          */
-        post: operations["create_14"];
+        post: operations["create_15"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4511,7 +4585,7 @@ export interface paths {
          */
         get: operations["get_9"];
         /** Qoralamani tahrirlash */
-        put: operations["update_13"];
+        put: operations["update_14"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4549,7 +4623,7 @@ export interface paths {
          * Bekor qilish
          * @description Sabab majburiy. «Yo'lda» va undan keyin bekor qilinmaydi.
          */
-        post: operations["cancel_6"];
+        post: operations["cancel_7"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4701,7 +4775,7 @@ export interface paths {
          * Buyurtma tarixi
          * @description Audit jurnalidan: yaratildi, yuborildi, tasdiqlandi, yig'ildi, markirovka, jo'natildi, yetkazildi va h.k.
          */
-        get: operations["history_5"];
+        get: operations["history_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5104,7 +5178,7 @@ export interface paths {
         get: operations["list_13"];
         put?: never;
         /** MT qoralamasi */
-        post: operations["create_13"];
+        post: operations["create_14"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5158,7 +5232,7 @@ export interface paths {
         /** MT kartochkasi (taqsimot bilan) */
         get: operations["get_8"];
         /** Qoralamani o'zgartirish */
-        put: operations["update_12"];
+        put: operations["update_13"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5179,7 +5253,7 @@ export interface paths {
          * Bekor qilish
          * @description O'tkazilgan bo'lsa: qarz va hisob qoldig'i teskari yoziladi.
          */
-        post: operations["cancel_5"];
+        post: operations["cancel_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5421,7 +5495,7 @@ export interface paths {
          * NO qoralamasi
          * @description Raqam darhol beriladi (NO-TSH-000001).
          */
-        post: operations["create_12"];
+        post: operations["create_13"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5478,7 +5552,7 @@ export interface paths {
         /** NO hujjati */
         get: operations["get_7"];
         /** Qoralamani tahrirlash */
-        put: operations["update_11"];
+        put: operations["update_12"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5516,7 +5590,7 @@ export interface paths {
          * Bekor qilish
          * @description Qoralama, tasdiq kutayotgan yoki tasdiqlangan, lekin hali kuchga kirmagan hujjat.
          */
-        post: operations["cancel_4"];
+        post: operations["cancel_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5591,7 +5665,7 @@ export interface paths {
          * Yangi narx turi (egasi E10)
          * @description Bazaviy tur bitta: yangisi bazaviy boʻlsa oldingisi oddiy turga oʻtadi. Bazaviy tur partiyaga bogʻliq boʻlmaydi.
          */
-        post: operations["create_11"];
+        post: operations["create_12"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5627,7 +5701,7 @@ export interface paths {
          * Narx turini tahrirlash (nom, muqobil nom, faollik)
          * @description Bazaviy turni yoki mijozlarga biriktirilgan turni nofaol qilib bo'lmaydi. Ro'yxat tarkibi (SPEC 6) o'zgarmaydi.
          */
-        put: operations["update_10"];
+        put: operations["update_11"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5643,7 +5717,7 @@ export interface paths {
             cookie?: never;
         };
         /** Narx turi o'zgarishlari tarixi */
-        get: operations["history_4"];
+        get: operations["history_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5763,7 +5837,7 @@ export interface paths {
          * Mahsulot narxi tarixi
          * @description branchId berilmasa — o'z filiali (yoki birinchi filial); priceTypeId — bazaviy.
          */
-        get: operations["history_3"];
+        get: operations["history_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5789,7 +5863,7 @@ export interface paths {
          * Mahsulot qo'shish
          * @description 8 raqamli kod: berilsa — shu (band bo'lsa 409), aks holda avtomatik.
          */
-        post: operations["create_10"];
+        post: operations["create_11"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5971,6 +6045,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/possible-duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DP1.4: ehtimoliy dublikat mahsulotlar (faqat koʻrish)
+         * @description Bir xil ishlab chiqaruvchi, nomi bir xil yoki oʻxshash (≥ 0,6); qoldiq va oxirgi harakat bilan. 300 tagacha juft.
+         */
+        get: operations["possibleDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/products/vat-bulk": {
         parameters: {
             query?: never;
@@ -6018,7 +6112,7 @@ export interface paths {
         /** Mahsulot kartasi */
         get: operations["get_6"];
         /** Mahsulotni tahrirlash */
-        put: operations["update_9"];
+        put: operations["update_10"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6073,7 +6167,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Nofaol qilish */
-        post: operations["deactivate_3"];
+        post: operations["deactivate_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6091,7 +6185,7 @@ export interface paths {
          * Mahsulot tarixi (kartochka «Tarix»)
          * @description Yaratish, tahrir, kod va holat o'zgarishlari — yangilari birinchi.
          */
-        get: operations["history_2"];
+        get: operations["history_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6113,7 +6207,7 @@ export interface paths {
          * O'z ma'lumotlarimni yangilash
          * @description F.I.Sh., login (unikal), telefon, email, lavozim, tug'ilgan sana. Rol va filial o'zgarmaydi. Joriy sessiya yangi login va ism bilan darhol yangilanadi.
          */
-        put: operations["update_8"];
+        put: operations["update_9"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6232,7 +6326,7 @@ export interface paths {
          * Kirim qoralamasi
          * @description Raqam darhol beriladi (KR-TSH-000001). Qoralama qoldiq va qarzga ta'sir qilmaydi.
          */
-        post: operations["create_9"];
+        post: operations["create_10"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6251,6 +6345,26 @@ export interface paths {
          * @description Ombordagi qoldiq va shu YB dan oxirgi kirim (narx — faqat narx ko'rinadiganlarga). supplierOnly — oldin shu YB dan kelganlar.
          */
         get: operations["catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/receipts/duplicate-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KR1: mavjud takror hisob-faktura / yuk xati raqamli kirimlar (bekor qilinmaganlar)
+         * @description Faqat koʻrish — hech narsa oʻzgarmaydi. Filial doirasida.
+         */
+        get: operations["duplicateInvoices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6292,7 +6406,7 @@ export interface paths {
          * Qoralamani tahrirlash
          * @description Qatorlar to'liq almashtiriladi.
          */
-        put: operations["update_7"];
+        put: operations["update_8"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6373,7 +6487,7 @@ export interface paths {
          * Bekor qilish
          * @description O'tkazilgan kirim — faqat receipt.cancelPosted va tovar ishlatilmagan bo'lsa.
          */
-        post: operations["cancel_3"];
+        post: operations["cancel_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6391,7 +6505,7 @@ export interface paths {
          * Kirim hujjati tarixi
          * @description Audit jurnalidan: yaratildi, tahrirlandi, qabul qilindi, o'tkazildi, bonus, bekor qilindi.
          */
-        get: operations["history_1"];
+        get: operations["history_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6434,7 +6548,7 @@ export interface paths {
         get: operations["list_8"];
         put?: never;
         /** Akt sverka tuzish (AS-…) */
-        post: operations["create_8"];
+        post: operations["create_9"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6523,7 +6637,7 @@ export interface paths {
          * Solishtirishlar tarixi
          * @description Oxirgi 200 ta; tannarx ruxsatisiz — faqat sotuv narxi bilan solishtirishlar.
          */
-        get: operations["history"];
+        get: operations["history_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7131,6 +7245,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/roles/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rollar: Xodimlar sahifasi uchun qisqa maʼlumot
+         * @description XB3: qamrov va rol filtri — roles.view siz.
+         */
+        get: operations["roleSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/roles/{code}/copy": {
         parameters: {
             query?: never;
@@ -7168,6 +7302,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Savdo rejalari
+         * @description Faollari; operator va davr boʻyicha filtr.
+         */
+        get: operations["plans"];
+        put?: never;
+        /**
+         * Savdo rejasi qoʻshish
+         * @description Bir operatorda kesishgan faol rejalar boʻlmaydi.
+         */
+        post: operations["create_8"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Savdo rejasini tahrirlash
+         * @description Davr boshlangach — faqat Direktor (audit).
+         */
+        put: operations["update_7"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-plans/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Savdo rejasini oʻchirish (faolsizlantirish) */
+        post: operations["deactivate_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-zones": {
         parameters: {
             query?: never;
@@ -7183,6 +7378,46 @@ export interface paths {
         put?: never;
         /** Savdo zonasi qo'shish */
         post: operations["create_7"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-zones/operator-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Biriktirish uchun operatorlar
+         * @description Faol, rolida orders.create bor xodimlar (Direktor doirasida).
+         */
+        get: operations["options_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-zones/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zonasiz mijozlar (Direktor ogohlantirishi)
+         * @description Faol mijozlar: hech bir filialda zona yoʻq / zonasi bor, lekin bugun operatori yoʻq.
+         */
+        get: operations["unassigned"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7257,6 +7492,80 @@ export interface paths {
          * @description Mijozlari zonada qoladi; yangi biriktirishda tanlanmaydi.
          */
         post: operations["deactivate_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-zones/{id}/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zona operatorlari tarixi (yangilari birinchi) */
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-zones/{id}/operators/{rowId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vaqtincha oʻtkazishni bekor qilish */
+        post: operations["cancel_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-zones/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zonaga doimiy operator biriktirish
+         * @description Tarixga yoziladi; employeeId null — olib tashlash.
+         */
+        post: operations["owner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-zones/{id}/temp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zonani muddatli vaqtincha boshqa operatorga oʻtkazish
+         * @description Masalan taʼtil: dan–gacha savdo shu operatorga yoziladi.
+         */
+        post: operations["temp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11745,10 +12054,30 @@ export interface components {
             id: number;
             phone?: string;
         };
+        DupSide: {
+            active: boolean;
+            code: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastMove?: string;
+            manufacturer?: string;
+            name: string;
+            /** Format: int64 */
+            stock: number;
+        };
         DuplicateCheck: {
             barcodes: components["schemas"]["BarcodeOwner"][];
             codeOwner?: components["schemas"]["Ref"];
             sameName?: components["schemas"]["Ref"];
+            /** @description DP1.3: oʻxshash nomli mahsulotlar (5 tagacha) — «Shu mahsulotmi?» */
+            similar: components["schemas"]["Ref"][];
+        };
+        DuplicateInvoiceGroup: {
+            branch: string;
+            invoice: string;
+            receipts: string[];
+            supplier: string;
         };
         EditRequest: {
             body: string;
@@ -13229,10 +13558,16 @@ export interface components {
             warehouseId: number;
         };
         LoginCheck: {
+            /** @description XB4: band boʻlsa — boʻsh variantlar (raqam bilan, filial kodi bilan) */
+            alternatives: string[];
             /** @description Berilgan login boʻshmi; login berilmasa — null */
             available?: boolean;
             /** @description Ism va familiyadan taklif (boʻsh joyi bilan raqam qoʻshiladi) */
             suggested: string;
+            /** @description XB4: login band boʻlsa — egasining filiali (null — «Barcha filiallar» yoki boʻsh) */
+            takenBranch?: string;
+            /** @description XB4: band login egasining ismi — faqat soʻrovchining filial doirasida */
+            takenBy?: string;
         };
         LoginEvent: {
             /** Format: date-time */
@@ -14633,6 +14968,19 @@ export interface components {
             /** Format: int64 */
             soldQty: number;
         };
+        OwnerRequest: {
+            /**
+             * Format: int64
+             * @description null — operator olib tashlanadi
+             */
+            employeeId?: number;
+            note?: string;
+            /**
+             * Format: date
+             * @description Bo'sh — bugundan
+             */
+            validFrom?: string;
+        };
         Panel: {
             accounts: components["schemas"]["AccountTurnover"][];
             balances: components["schemas"]["KindTotals"];
@@ -15038,6 +15386,13 @@ export interface components {
             /** Format: int64 */
             stopId?: number;
         };
+        PossibleDuplicate: {
+            a: components["schemas"]["DupSide"];
+            b: components["schemas"]["DupSide"];
+            exact: boolean;
+            /** @description Oʻxshashlik 0–1 */
+            similarity: string;
+        };
         PostRequest: {
             /**
              * @description Farq bo'lsa majburiy
@@ -15415,6 +15770,8 @@ export interface components {
             /** Format: int32 */
             minQty?: number;
             name: string;
+            /** @description DP1.2: shtrix-kodsiz yangi mahsulot — sabab (products.noBarcode ruxsati bilan) */
+            noBarcodeReason?: string;
             note?: string;
             /** Format: int32 */
             packQty?: number;
@@ -15978,6 +16335,8 @@ export interface components {
              * @description Bo'sh — hisob-faktura sanasi (yo'q bo'lsa kirim sanasi) + YB sharti (filial)
              */
             dueDate?: string;
+            /** @description KR1.2: shu taʼminotchidan shu mahsulot+partiya yaqinda kiritilgan boʻlsa — izoh (majburiy) */
+            duplicateReason?: string;
             /** @description Hisob-faktura raqami (yuk xatidan alohida) */
             facturaNumber?: string;
             /** @description YB bonus balansi hisobidan: qarz yo'q, tannarx 0 */
@@ -16536,6 +16895,20 @@ export interface components {
             home: "director" | "branch" | "operator" | "purchase" | "keeper" | "cashier" | "accountant" | "picker" | "marker" | "driver";
             name: string;
         };
+        RoleSummary: {
+            active: boolean;
+            code: string;
+            home: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Roldagi ruxsatlar soni (Direktor — hammasi)
+             */
+            permissionCount: number;
+            scope: string;
+            /** @description approvals.branch / special.whs / special.till — rolda borlari */
+            staffFlags: string[];
+        };
         SaleLine: {
             amount: string;
             batch: string;
@@ -16613,6 +16986,14 @@ export interface components {
             id: number;
             name: string;
             note?: string;
+            operator?: string;
+            /**
+             * Format: int64
+             * @description OK1: bugungi masʼul operator (vaqtincha biriktirilgan boʻlsa — u)
+             */
+            operatorId?: number;
+            /** @description OK1: doimiy egasi (vaqtincha oʻtkazilganda farq qiladi) */
+            owner?: string;
         };
         SalesZoneRequest: {
             /** Format: int64 */
@@ -16668,13 +17049,18 @@ export interface components {
         };
         Seats: {
             /**
+             * Format: int64
+             * @description XB5: branchId berilsa — shu filialdagi bloklanmagan xodimlar («Barcha filiallar» xodimlari bilan)
+             */
+            branchUsed?: number;
+            /**
              * Format: int32
-             * @description Litsenziya chegarasi; null — cheklanmagan
+             * @description Litsenziya (tarif) chegarasi; null — cheklanmagan
              */
             limit?: number;
             /**
              * Format: int64
-             * @description Bloklanmagan xodimlar
+             * @description Bloklanmagan xodimlar (kompaniya boʻyicha, barcha filiallar)
              */
             used: number;
         };
@@ -16732,9 +17118,9 @@ export interface components {
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "orderLateDays" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "pinTries" | "pinLockMin";
             /** @enum {string} */
-            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM";
+            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM" | "DPCT";
             /** Format: int64 */
             max: number;
             /** Format: int64 */
@@ -17466,6 +17852,15 @@ export interface components {
             threadId: number;
             title: string;
         };
+        TempRequest: {
+            /** Format: int64 */
+            employeeId: number;
+            note?: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+        };
         Terms: {
             /** Format: int64 */
             branchId: number;
@@ -17978,6 +18373,8 @@ export interface components {
         UiThresholds: {
             /** Format: int32 */
             expiryWarnDays: number;
+            /** @description OK3: savdo rejasida KPI foizining standarti (%) */
+            kpiDefaultPct: string;
             limitBranchPct: string;
             /** Format: int32 */
             overdueDirDays: number;
@@ -17989,6 +18386,13 @@ export interface components {
             receiptMinShelfDays: number;
             /** @description Amaldagi QQS stavkasi (%) — yangi mahsulot standarti */
             vatRate: string;
+        };
+        /** @description Zonasiz yoki operatorsiz mijozlar soni (Direktor ogohlantirishi) */
+        UnassignedInfo: {
+            /** Format: int64 */
+            withoutZone: number;
+            /** Format: int64 */
+            zoneWithoutOperator: number;
         };
         UnmarkedLine: {
             confirmed: boolean;
@@ -18569,6 +18973,29 @@ export interface components {
             region?: string;
             tin?: string;
         };
+        ZoneOperatorOption: {
+            branch?: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        ZoneOperatorRow: {
+            cancelled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            employee?: string;
+            /** Format: int64 */
+            employeeId?: number;
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            note?: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo?: string;
+        };
         ZoneRef: {
             /** Format: int64 */
             id: number;
@@ -18694,6 +19121,127 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        KpiOperatorRow: {
+            cash: string;
+            /** @description Operator sotuvlari boʻyicha jami ochiq qarz */
+            debt: string;
+            kpi: string;
+            operator: string;
+            /** Format: int64 */
+            operatorId: number;
+            /** Format: int32 */
+            percent: number;
+            plan?: string;
+            sales: string;
+            /** @enum {string} */
+            tone: "DONE" | "NEAR" | "BEHIND" | "NO_PLAN";
+            zones: string[];
+        };
+        SalesPlan: {
+            active: boolean;
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** Format: int64 */
+            id: number;
+            kpiPct: string;
+            note?: string;
+            operator: string;
+            /** Format: int64 */
+            operatorId: number;
+            overPct: string;
+            /** @enum {string} */
+            periodKind: "MONTH" | "WEEK" | "CUSTOM";
+            planAmount: string;
+            started: boolean;
+        };
+        KpiOpenSale: {
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date */
+            dueDate?: string;
+            number: string;
+            open: string;
+            /** Format: int32 */
+            overdueDays: number;
+            /** Format: date */
+            saleDate: string;
+            /** Format: int64 */
+            saleId: number;
+        };
+        OperatorKpiView: {
+            /** @description Davrda tushgan pul (sotuvlarga taqsimlangan) */
+            cash: string;
+            /** @description Kunlik kerakli temp */
+            dailyNeed: string;
+            /**
+             * Format: int64
+             * @description Davr oxirigacha qolgan kun (bugun bilan)
+             */
+            daysLeft: number;
+            /** @description Shu davr savdosidan: qarzda, muddati oʻtmagan */
+            debtCurrent: string;
+            /** @description Shu davr savdosidan: muddati oʻtgan qarz */
+            debtOverdue: string;
+            /**
+             * Format: date
+             * @description Davr (reja boʻlsa — reja davri)
+             */
+            from: string;
+            /** @description Hisoblangan KPI (shu davrda tushgan puldan, qaytarish tuzatishi bilan) */
+            kpi: string;
+            /** @description Qaytarish tuzatishi (manfiy) */
+            kpiCorrection: string;
+            /** @description Pul tushsa yana qoʻshiladigan KPI (ochiq sotuvlar) */
+            kpiPotential: string;
+            /** @description Shu davr savdosidan: puli tushgan */
+            paid: string;
+            /** Format: int32 */
+            percent: number;
+            plan?: components["schemas"]["SalesPlan"];
+            /** @description Rejagacha qolgan (0 — bajarildi) */
+            remaining: string;
+            returns: string;
+            /** @description Savdo (QQS bilan) − qaytarishlar */
+            sales: string;
+            /** Format: date */
+            to: string;
+            /** @enum {string} */
+            tone: "DONE" | "NEAR" | "BEHIND" | "NO_PLAN";
+            unpaid: components["schemas"]["KpiOpenSale"][];
+        };
+        KpiOperatorsView: {
+            /** Format: date */
+            from: string;
+            rows: components["schemas"]["KpiOperatorRow"][];
+            /** Format: date */
+            to: string;
+            totalCash: string;
+            totalKpi: string;
+            totalSales: string;
+        };
+        SalesPlanRequest: {
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** @description KPI foizi (standart sozlamadan, 7,5) */
+            kpiPct: string;
+            note?: string;
+            /** Format: int64 */
+            operatorId: number;
+            /** @description Rejadan oshgan qism foizi — majburiy, standarti yoʻq */
+            overPct: string;
+            /** @enum {string} */
+            periodKind: "MONTH" | "WEEK" | "CUSTOM";
+            /** @description Reja summasi, QQS bilan */
+            planAmount: string;
+        };
+        SalesPlanRemoveRequest: {
+            reason: string;
         };
     };
     responses: never;
@@ -18864,7 +19412,7 @@ export interface operations {
             };
         };
     };
-    cancel_14: {
+    cancel_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -18965,7 +19513,7 @@ export interface operations {
             };
         };
     };
-    export_7: {
+    export_8: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -19098,7 +19646,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    me_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -19162,7 +19710,7 @@ export interface operations {
             };
         };
     };
-    create_28: {
+    create_29: {
         parameters: {
             query?: never;
             header?: never;
@@ -19354,7 +19902,7 @@ export interface operations {
             };
         };
     };
-    create_27: {
+    create_28: {
         parameters: {
             query?: never;
             header?: never;
@@ -19401,7 +19949,7 @@ export interface operations {
             };
         };
     };
-    cancel_13: {
+    cancel_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -19452,7 +20000,7 @@ export interface operations {
             };
         };
     };
-    create_26: {
+    create_27: {
         parameters: {
             query?: never;
             header?: never;
@@ -19562,7 +20110,7 @@ export interface operations {
             };
         };
     };
-    update_22: {
+    update_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -19588,7 +20136,7 @@ export interface operations {
             };
         };
     };
-    cancel_12: {
+    cancel_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -19748,7 +20296,7 @@ export interface operations {
             };
         };
     };
-    create_25: {
+    create_26: {
         parameters: {
             query?: never;
             header?: never;
@@ -19792,7 +20340,7 @@ export interface operations {
             };
         };
     };
-    update_21: {
+    update_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -19840,7 +20388,7 @@ export interface operations {
             };
         };
     };
-    deactivate_7: {
+    deactivate_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -20365,7 +20913,7 @@ export interface operations {
             };
         };
     };
-    create_24: {
+    create_25: {
         parameters: {
             query?: never;
             header?: never;
@@ -20389,7 +20937,7 @@ export interface operations {
             };
         };
     };
-    export_6: {
+    export_7: {
         parameters: {
             query?: {
                 q?: string;
@@ -20611,7 +21159,7 @@ export interface operations {
             };
         };
     };
-    update_20: {
+    update_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -20738,7 +21286,7 @@ export interface operations {
             };
         };
     };
-    deactivate_6: {
+    deactivate_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -20789,7 +21337,7 @@ export interface operations {
             };
         };
     };
-    history_7: {
+    history_8: {
         parameters: {
             query?: {
                 role?: "CUSTOMER" | "SUPPLIER" | "ALL";
@@ -20991,7 +21539,7 @@ export interface operations {
             };
         };
     };
-    create_23: {
+    create_24: {
         parameters: {
             query?: never;
             header?: never;
@@ -21104,7 +21652,7 @@ export interface operations {
             };
         };
     };
-    cancel_11: {
+    cancel_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -21544,7 +22092,7 @@ export interface operations {
             };
         };
     };
-    create_22: {
+    create_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -21570,7 +22118,7 @@ export interface operations {
             };
         };
     };
-    update_19: {
+    update_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -21620,7 +22168,7 @@ export interface operations {
             };
         };
     };
-    deactivate_5: {
+    deactivate_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -21685,7 +22233,7 @@ export interface operations {
             };
         };
     };
-    create_21: {
+    create_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -21716,6 +22264,7 @@ export interface operations {
                 lastName?: string;
                 login?: string;
                 exceptId?: number;
+                branchId?: number;
             };
             header?: never;
             path?: never;
@@ -21736,7 +22285,9 @@ export interface operations {
     };
     seats: {
         parameters: {
-            query?: never;
+            query?: {
+                branchId?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21754,7 +22305,7 @@ export interface operations {
             };
         };
     };
-    update_18: {
+    update_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -21976,7 +22527,7 @@ export interface operations {
             };
         };
     };
-    create_20: {
+    create_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -22119,7 +22670,7 @@ export interface operations {
             };
         };
     };
-    update_17: {
+    update_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -22189,7 +22740,7 @@ export interface operations {
             };
         };
     };
-    cancel_10: {
+    cancel_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -22316,7 +22867,7 @@ export interface operations {
             };
         };
     };
-    create_19: {
+    create_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -22388,7 +22939,7 @@ export interface operations {
             };
         };
     };
-    deactivate_4: {
+    deactivate_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -22573,7 +23124,7 @@ export interface operations {
             };
         };
     };
-    create_18: {
+    create_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -22663,7 +23214,7 @@ export interface operations {
             };
         };
     };
-    update_16: {
+    update_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -22735,7 +23286,7 @@ export interface operations {
             };
         };
     };
-    cancel_9: {
+    cancel_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -23137,6 +23688,95 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorKpiView"];
+                };
+            };
+        };
+    };
+    operators: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpiOperatorsView"];
+                };
+            };
+        };
+    };
+    export_6: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    operator: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorKpiView"];
                 };
             };
         };
@@ -23887,7 +24527,7 @@ export interface operations {
             };
         };
     };
-    create_17: {
+    create_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -24201,7 +24841,7 @@ export interface operations {
             };
         };
     };
-    create_16: {
+    create_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -24265,7 +24905,7 @@ export interface operations {
             };
         };
     };
-    update_15: {
+    update_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -24291,7 +24931,7 @@ export interface operations {
             };
         };
     };
-    cancel_8: {
+    cancel_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -24317,7 +24957,7 @@ export interface operations {
             };
         };
     };
-    history_6: {
+    history_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -24414,7 +25054,7 @@ export interface operations {
             };
         };
     };
-    create_15: {
+    create_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -24460,7 +25100,7 @@ export interface operations {
             };
         };
     };
-    update_14: {
+    update_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -24486,7 +25126,7 @@ export interface operations {
             };
         };
     };
-    cancel_7: {
+    cancel_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -24652,7 +25292,7 @@ export interface operations {
             };
         };
     };
-    create_14: {
+    create_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -25110,7 +25750,7 @@ export interface operations {
             };
         };
     };
-    update_13: {
+    update_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -25158,7 +25798,7 @@ export interface operations {
             };
         };
     };
-    cancel_6: {
+    cancel_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -25352,7 +25992,7 @@ export interface operations {
             };
         };
     };
-    history_5: {
+    history_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -25921,7 +26561,7 @@ export interface operations {
             };
         };
     };
-    create_13: {
+    create_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -26013,7 +26653,7 @@ export interface operations {
             };
         };
     };
-    update_12: {
+    update_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -26039,7 +26679,7 @@ export interface operations {
             };
         };
     };
-    cancel_5: {
+    cancel_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -26434,7 +27074,7 @@ export interface operations {
             };
         };
     };
-    create_12: {
+    create_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -26526,7 +27166,7 @@ export interface operations {
             };
         };
     };
-    update_11: {
+    update_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -26578,7 +27218,7 @@ export interface operations {
             };
         };
     };
-    cancel_4: {
+    cancel_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -26694,7 +27334,7 @@ export interface operations {
             };
         };
     };
-    create_11: {
+    create_12: {
         parameters: {
             query: {
                 branchId: number;
@@ -26742,7 +27382,7 @@ export interface operations {
             };
         };
     };
-    update_10: {
+    update_11: {
         parameters: {
             query: {
                 branchId: number;
@@ -26770,7 +27410,7 @@ export interface operations {
             };
         };
     };
-    history_4: {
+    history_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -26918,7 +27558,7 @@ export interface operations {
             };
         };
     };
-    history_3: {
+    history_4: {
         parameters: {
             query: {
                 productId: number;
@@ -26984,7 +27624,7 @@ export interface operations {
             };
         };
     };
-    create_10: {
+    create_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -27253,6 +27893,26 @@ export interface operations {
             };
         };
     };
+    possibleDuplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PossibleDuplicate"][];
+                };
+            };
+        };
+    };
     vatBulkApply: {
         parameters: {
             query?: never;
@@ -27319,7 +27979,7 @@ export interface operations {
             };
         };
     };
-    update_9: {
+    update_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -27393,7 +28053,7 @@ export interface operations {
             };
         };
     };
-    deactivate_3: {
+    deactivate_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -27419,7 +28079,7 @@ export interface operations {
             };
         };
     };
-    history_2: {
+    history_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -27461,7 +28121,7 @@ export interface operations {
             };
         };
     };
-    update_8: {
+    update_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -27623,7 +28283,7 @@ export interface operations {
             };
         };
     };
-    create_9: {
+    create_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -27670,6 +28330,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptCatalogPage"];
+                };
+            };
+        };
+    };
+    duplicateInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateInvoiceGroup"][];
                 };
             };
         };
@@ -27725,7 +28405,7 @@ export interface operations {
             };
         };
     };
-    update_7: {
+    update_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -27825,7 +28505,7 @@ export interface operations {
             };
         };
     };
-    cancel_3: {
+    cancel_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -27851,7 +28531,7 @@ export interface operations {
             };
         };
     };
-    history_1: {
+    history_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -27921,7 +28601,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    create_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -28043,7 +28723,7 @@ export interface operations {
             };
         };
     };
-    history: {
+    history_1: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -28913,6 +29593,26 @@ export interface operations {
             };
         };
     };
+    roleSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSummary"][];
+                };
+            };
+        };
+    };
     copy: {
         parameters: {
             query?: never;
@@ -28965,6 +29665,106 @@ export interface operations {
             };
         };
     };
+    plans: {
+        parameters: {
+            query?: {
+                operatorId?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPlan"][];
+                };
+            };
+        };
+    };
+    create_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPlan"];
+                };
+            };
+        };
+    };
+    update_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPlan"];
+                };
+            };
+        };
+    };
+    deactivate_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesPlanRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesPlan"];
+                };
+            };
+        };
+    };
     list_7: {
         parameters: {
             query?: {
@@ -29009,6 +29809,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesZone"];
+                };
+            };
+        };
+    };
+    options_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOperatorOption"][];
+                };
+            };
+        };
+    };
+    unassigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnassignedInfo"];
                 };
             };
         };
@@ -29101,6 +29941,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesZone"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOperatorRow"][];
+                };
+            };
+        };
+    };
+    cancel_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                rowId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOperatorRow"][];
+                };
+            };
+        };
+    };
+    owner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOperatorRow"][];
+                };
+            };
+        };
+    };
+    temp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneOperatorRow"][];
                 };
             };
         };

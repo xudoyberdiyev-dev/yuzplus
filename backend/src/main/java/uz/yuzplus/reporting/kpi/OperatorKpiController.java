@@ -43,6 +43,7 @@ class OperatorKpiController {
     private static final String MONEY = "^\\d{1,16}([.,]\\d{1,2})?$";
     private static final String PCT = "^\\d{1,3}([.,]\\d{1,2})?$";
 
+    @Schema(name = "SalesPlanRequest")
     record PlanBody(
             @NotNull(message = "{validation.required}") Long operatorId,
             @NotNull(message = "{validation.required}") OperatorKpi.PeriodKind periodKind,
@@ -58,6 +59,7 @@ class OperatorKpiController {
         }
     }
 
+    @Schema(name = "SalesPlanRemoveRequest")
     record ReasonBody(@NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 
     private final OperatorKpi kpi;

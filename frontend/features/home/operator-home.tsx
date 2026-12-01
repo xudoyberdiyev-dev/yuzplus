@@ -18,6 +18,7 @@ import { Flow } from "./branch-home";
 import { type AttentionRow, type MiniCol, MiniTable, Panel } from "./director-home";
 import { firstName, greetKey, share, tashkentHour, toCents, waitParts } from "./director-view";
 import { PeriodPicker, usePeriodState } from "./period-picker";
+import { OperatorKpiCard } from "@/features/kpi/operator-kpi-card";
 
 type OperatorHomeView = components["schemas"]["OperatorHomeView"];
 type RecentOrder = components["schemas"]["RecentOrder"];
@@ -119,6 +120,8 @@ export function OperatorHome() {
         <Skeleton className="h-40 w-full" />
       ) : (
         <div className="flex flex-col gap-4">
+          {/* OK5: reja, savdo, qarz va KPI */}
+          {can(me.data, ORDERS_CREATE) ? <OperatorKpiCard /> : null}
           <Flow cells={h.orderStatuses} title={t("op.myOrdersT")} hrefSuffix="&mine=1" />
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="flex min-w-0 flex-col gap-4 xl:col-span-7">
