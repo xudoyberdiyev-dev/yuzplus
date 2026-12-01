@@ -13387,6 +13387,47 @@ export interface components {
             receiptId: number;
             receiptNumber: string;
         };
+        KpiOpenSale: {
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date */
+            dueDate?: string;
+            number: string;
+            open: string;
+            /** Format: int32 */
+            overdueDays: number;
+            /** Format: date */
+            saleDate: string;
+            /** Format: int64 */
+            saleId: number;
+        };
+        KpiOperatorRow: {
+            cash: string;
+            /** @description Operator sotuvlari boʻyicha jami ochiq qarz */
+            debt: string;
+            kpi: string;
+            operator: string;
+            /** Format: int64 */
+            operatorId: number;
+            /** Format: int32 */
+            percent: number;
+            plan?: string;
+            sales: string;
+            /** @enum {string} */
+            tone: "DONE" | "NEAR" | "BEHIND" | "NO_PLAN";
+            zones: string[];
+        };
+        KpiOperatorsView: {
+            /** Format: date */
+            from: string;
+            rows: components["schemas"]["KpiOperatorRow"][];
+            /** Format: date */
+            to: string;
+            totalCash: string;
+            totalKpi: string;
+            totalSales: string;
+        };
         LabelBox: {
             /** Format: int32 */
             box: number;
@@ -14509,6 +14550,47 @@ export interface components {
             /** Format: date */
             today: string;
             topCustomers: components["schemas"]["CustomerRow"][];
+        };
+        OperatorKpiView: {
+            /** @description Davrda tushgan pul (sotuvlarga taqsimlangan) */
+            cash: string;
+            /** @description Kunlik kerakli temp */
+            dailyNeed: string;
+            /**
+             * Format: int64
+             * @description Davr oxirigacha qolgan kun (bugun bilan)
+             */
+            daysLeft: number;
+            /** @description Shu davr savdosidan: qarzda, muddati oʻtmagan */
+            debtCurrent: string;
+            /** @description Shu davr savdosidan: muddati oʻtgan qarz */
+            debtOverdue: string;
+            /**
+             * Format: date
+             * @description Davr (reja boʻlsa — reja davri)
+             */
+            from: string;
+            /** @description Hisoblangan KPI (shu davrda tushgan puldan, qaytarish tuzatishi bilan) */
+            kpi: string;
+            /** @description Qaytarish tuzatishi (manfiy) */
+            kpiCorrection: string;
+            /** @description Pul tushsa yana qoʻshiladigan KPI (ochiq sotuvlar) */
+            kpiPotential: string;
+            /** @description Shu davr savdosidan: puli tushgan */
+            paid: string;
+            /** Format: int32 */
+            percent: number;
+            plan?: components["schemas"]["SalesPlan"];
+            /** @description Rejagacha qolgan (0 — bajarildi) */
+            remaining: string;
+            returns: string;
+            /** @description Savdo (QQS bilan) − qaytarishlar */
+            sales: string;
+            /** Format: date */
+            to: string;
+            /** @enum {string} */
+            tone: "DONE" | "NEAR" | "BEHIND" | "NO_PLAN";
+            unpaid: components["schemas"]["KpiOpenSale"][];
         };
         OperatorNote: {
             amount?: string;
@@ -16927,6 +17009,45 @@ export interface components {
             /** Format: int32 */
             docs: number;
         };
+        SalesPlan: {
+            active: boolean;
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** Format: int64 */
+            id: number;
+            kpiPct: string;
+            note?: string;
+            operator: string;
+            /** Format: int64 */
+            operatorId: number;
+            overPct: string;
+            /** @enum {string} */
+            periodKind: "MONTH" | "WEEK" | "CUSTOM";
+            planAmount: string;
+            started: boolean;
+        };
+        SalesPlanRemoveRequest: {
+            reason: string;
+        };
+        SalesPlanRequest: {
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            /** @description KPI foizi (standart sozlamadan, 7,5) */
+            kpiPct: string;
+            note?: string;
+            /** Format: int64 */
+            operatorId: number;
+            /** @description Rejadan oshgan qism foizi — majburiy, standarti yoʻq */
+            overPct: string;
+            /** @enum {string} */
+            periodKind: "MONTH" | "WEEK" | "CUSTOM";
+            /** @description Reja summasi, QQS bilan */
+            planAmount: string;
+        };
         SalesReportView: {
             /** Format: int64 */
             branchId?: number;
@@ -19121,127 +19242,6 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
-        };
-        KpiOperatorRow: {
-            cash: string;
-            /** @description Operator sotuvlari boʻyicha jami ochiq qarz */
-            debt: string;
-            kpi: string;
-            operator: string;
-            /** Format: int64 */
-            operatorId: number;
-            /** Format: int32 */
-            percent: number;
-            plan?: string;
-            sales: string;
-            /** @enum {string} */
-            tone: "DONE" | "NEAR" | "BEHIND" | "NO_PLAN";
-            zones: string[];
-        };
-        SalesPlan: {
-            active: boolean;
-            /** Format: date */
-            dateFrom: string;
-            /** Format: date */
-            dateTo: string;
-            /** Format: int64 */
-            id: number;
-            kpiPct: string;
-            note?: string;
-            operator: string;
-            /** Format: int64 */
-            operatorId: number;
-            overPct: string;
-            /** @enum {string} */
-            periodKind: "MONTH" | "WEEK" | "CUSTOM";
-            planAmount: string;
-            started: boolean;
-        };
-        KpiOpenSale: {
-            customer: string;
-            /** Format: int64 */
-            customerId: number;
-            /** Format: date */
-            dueDate?: string;
-            number: string;
-            open: string;
-            /** Format: int32 */
-            overdueDays: number;
-            /** Format: date */
-            saleDate: string;
-            /** Format: int64 */
-            saleId: number;
-        };
-        OperatorKpiView: {
-            /** @description Davrda tushgan pul (sotuvlarga taqsimlangan) */
-            cash: string;
-            /** @description Kunlik kerakli temp */
-            dailyNeed: string;
-            /**
-             * Format: int64
-             * @description Davr oxirigacha qolgan kun (bugun bilan)
-             */
-            daysLeft: number;
-            /** @description Shu davr savdosidan: qarzda, muddati oʻtmagan */
-            debtCurrent: string;
-            /** @description Shu davr savdosidan: muddati oʻtgan qarz */
-            debtOverdue: string;
-            /**
-             * Format: date
-             * @description Davr (reja boʻlsa — reja davri)
-             */
-            from: string;
-            /** @description Hisoblangan KPI (shu davrda tushgan puldan, qaytarish tuzatishi bilan) */
-            kpi: string;
-            /** @description Qaytarish tuzatishi (manfiy) */
-            kpiCorrection: string;
-            /** @description Pul tushsa yana qoʻshiladigan KPI (ochiq sotuvlar) */
-            kpiPotential: string;
-            /** @description Shu davr savdosidan: puli tushgan */
-            paid: string;
-            /** Format: int32 */
-            percent: number;
-            plan?: components["schemas"]["SalesPlan"];
-            /** @description Rejagacha qolgan (0 — bajarildi) */
-            remaining: string;
-            returns: string;
-            /** @description Savdo (QQS bilan) − qaytarishlar */
-            sales: string;
-            /** Format: date */
-            to: string;
-            /** @enum {string} */
-            tone: "DONE" | "NEAR" | "BEHIND" | "NO_PLAN";
-            unpaid: components["schemas"]["KpiOpenSale"][];
-        };
-        KpiOperatorsView: {
-            /** Format: date */
-            from: string;
-            rows: components["schemas"]["KpiOperatorRow"][];
-            /** Format: date */
-            to: string;
-            totalCash: string;
-            totalKpi: string;
-            totalSales: string;
-        };
-        SalesPlanRequest: {
-            /** Format: date */
-            dateFrom: string;
-            /** Format: date */
-            dateTo: string;
-            /** @description KPI foizi (standart sozlamadan, 7,5) */
-            kpiPct: string;
-            note?: string;
-            /** Format: int64 */
-            operatorId: number;
-            /** @description Rejadan oshgan qism foizi — majburiy, standarti yoʻq */
-            overPct: string;
-            /** @enum {string} */
-            periodKind: "MONTH" | "WEEK" | "CUSTOM";
-            /** @description Reja summasi, QQS bilan */
-            planAmount: string;
-        };
-        SalesPlanRemoveRequest: {
-            reason: string;
         };
     };
     responses: never;
