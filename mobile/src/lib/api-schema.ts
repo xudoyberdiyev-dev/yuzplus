@@ -153,7 +153,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_38"];
+        get: operations["list_39"];
         put?: never;
         post?: never;
         delete?: never;
@@ -355,6 +355,86 @@ export interface paths {
          */
         get: operations["bank"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/box-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etiketka uchun buyurtmalar
+         * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
+         */
+        get: operations["list_38"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/box-labels/{orderId}/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Qutilar sonini tuzatish
+         * @description Haydovchi yuklamaguncha; reys bekatiga ham yoziladi.
+         */
+        put: operations["places"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/box-labels/{orderId}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Etiketkalarni chop etish
+         * @description Jurnalga yoziladi; etiketkalar ma'lumotini qaytaradi (57,5 × 60 mm).
+         */
+        post: operations["print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/box-labels/{orderId}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Joylar tarkibi
+         * @description Original + sbor + xalta = jami joylar.
+         */
+        put: operations["split"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9711,6 +9791,8 @@ export interface components {
             /** Format: int64 */
             counterpartyId: number;
             creditTotal: string;
+            /** @description HQ2: davrdagi kirimlarda shikastlangan tovar summasi (qarz ichida); yoʻq — null */
+            damaged?: string;
             debitTotal: string;
             /** Format: date */
             from: string;
@@ -9725,6 +9807,8 @@ export interface components {
             balance: string;
             /** @description Qarz kamaydi */
             credit: string;
+            /** @description HQ2: shu kirimdagi shikastlangan tovar summasi (qarz ichida) */
+            damaged?: string;
             /** Format: date */
             date: string;
             /** @description Qarz oshdi */
@@ -10204,6 +10288,14 @@ export interface components {
             rows: components["schemas"]["BonusRow"][];
             /** Format: int32 */
             suppliers: number;
+        };
+        BoxSplit: {
+            /** Format: int32 */
+            bag: number;
+            /** Format: int32 */
+            original: number;
+            /** Format: int32 */
+            sbor: number;
         };
         Branch: {
             accountantName?: string;
@@ -12966,6 +13058,72 @@ export interface components {
             receiptId: number;
             receiptNumber: string;
         };
+        LabelBox: {
+            /** Format: int32 */
+            box: number;
+            /** @enum {string} */
+            kind: "ORIGINAL" | "SBOR" | "XALTA";
+        };
+        LabelList: {
+            orders: components["schemas"]["LabelOrder"][];
+            /**
+             * Format: int32
+             * @description Bugun chop etilgan etiketkalar
+             */
+            printedToday: number;
+            /**
+             * Format: int32
+             * @description Bugun qayta chop etishlar
+             */
+            reprintsToday: number;
+        };
+        LabelOrder: {
+            address?: string;
+            /** Format: int64 */
+            branchId: number;
+            /** Format: date-time */
+            checkedAt?: string;
+            contract?: string;
+            customer: string;
+            invoice?: string;
+            /** Format: date-time */
+            lastPrintedAt?: string;
+            lastPrintedBy?: string;
+            number: string;
+            /** Format: int64 */
+            orderId: number;
+            /**
+             * Format: int32
+             * @description Joylar soni (tekshiruvdan); yo'q bo'lsa — kiritish kerak
+             */
+            places?: number;
+            /** @description Joylar sonini o'zgartirish mumkin (haydovchi hali yuklamagan) */
+            placesEditable: boolean;
+            /**
+             * Format: int32
+             * @description Chop etilgan turli qutilar soni
+             */
+            printed: number;
+            /** @description Saqlangan tarkib; yo'q — hammasi original */
+            split?: components["schemas"]["BoxSplit"];
+            status: string;
+        };
+        LabelSheet: {
+            address?: string;
+            boxes: components["schemas"]["LabelBox"][];
+            contract?: string;
+            customer: string;
+            invoice?: string;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** Format: date-time */
+            printedAt: string;
+            seller: string;
+            split: components["schemas"]["BoxSplit"];
+            /** Format: int32 */
+            total: number;
+        };
         LastChange: {
             /** Format: date-time */
             at: string;
@@ -14861,6 +15019,10 @@ export interface components {
             warehouse: string;
             zone?: string;
         };
+        PlacesRequest: {
+            /** Format: int32 */
+            places: number;
+        };
         PointRequest: {
             /** Format: int32 */
             accuracy?: number;
@@ -15154,6 +15316,10 @@ export interface components {
             /** @description Partiyaga bogʻliq; null — oʻzgarmaydi. Narxi bor turda almashtirib boʻlmaydi */
             batch?: boolean;
             name: string;
+        };
+        PrintRequest: {
+            /** @description Qutilar raqamlari; bo'sh — hammasi */
+            boxes?: number[];
         };
         PrintSettings: {
             /** @enum {string} */
@@ -15630,6 +15796,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             createdBy: string;
+            /** @description HQ2: shikastlangan tovar summasi (kirim narxida) — qarzda qoladi, alohida koʻrsatiladi */
+            damagedAmount?: string;
             /** @description Yozilgan qarz (o'tkazilgandan keyin) */
             debtAmount?: string;
             /** Format: date */
@@ -16564,7 +16732,7 @@ export interface components {
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "orderLateDays" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "orderLateDays" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "pinTries" | "pinLockMin";
             /** @enum {string} */
             kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM";
             /** Format: int64 */
@@ -16743,6 +16911,14 @@ export interface components {
              * @description null — avtomatik
              */
             headId?: number;
+        };
+        SplitRequest: {
+            /** Format: int32 */
+            bag: number;
+            /** Format: int32 */
+            original: number;
+            /** Format: int32 */
+            sbor: number;
         };
         SseEmitter: {
             /** Format: int64 */
@@ -16961,6 +17137,8 @@ export interface components {
             branch: string;
             /** Format: int64 */
             branchId: number;
+            /** @description HQ2: qarzdagi shikastlangan tovar summasi (kirim narxida); yoʻq — null */
+            damaged?: string;
             /** Format: date */
             date: string;
             /**
@@ -17804,6 +17982,11 @@ export interface components {
             /** Format: int32 */
             overdueDirDays: number;
             priceWarnPct: string;
+            /**
+             * Format: int32
+             * @description HQ3: kirimda yaroqlilik muddati shuncha kundan kam — ogohlantirish
+             */
+            receiptMinShelfDays: number;
             /** @description Amaldagi QQS stavkasi (%) — yangi mahsulot standarti */
             vatRate: string;
         };
@@ -18751,7 +18934,7 @@ export interface operations {
             };
         };
     };
-    list_38: {
+    list_39: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -19044,6 +19227,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankOverview"];
+                };
+            };
+        };
+    };
+    list_38: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelList"];
+                };
+            };
+        };
+    };
+    places: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOrder"];
+                };
+            };
+        };
+    };
+    print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelSheet"];
+                };
+            };
+        };
+    };
+    split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOrder"];
                 };
             };
         };

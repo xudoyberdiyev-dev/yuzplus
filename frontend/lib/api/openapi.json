@@ -117,6 +117,9 @@
     "description" : "Boshlang'ich qoldiq — bitta fayl bilan ko'chirish",
     "name" : "opening-import"
   }, {
+    "description" : "Quti etiketkalari",
+    "name" : "box-labels"
+  }, {
     "description" : "Xarajat va kirim moddalari",
     "name" : "expense-items"
   }, {
@@ -512,7 +515,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -992,6 +995,160 @@
         },
         "summary" : "Bank hisoblari va terminallar (kartalar)",
         "tags" : [ "cash" ]
+      }
+    },
+    "/api/box-labels" : {
+      "get" : {
+        "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
+        "operationId" : "list_38",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabelList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Etiketka uchun buyurtmalar",
+        "tags" : [ "box-labels" ]
+      }
+    },
+    "/api/box-labels/{orderId}/places" : {
+      "put" : {
+        "description" : "Haydovchi yuklamaguncha; reys bekatiga ham yoziladi.",
+        "operationId" : "places",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlacesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabelOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qutilar sonini tuzatish",
+        "tags" : [ "box-labels" ]
+      }
+    },
+    "/api/box-labels/{orderId}/print" : {
+      "post" : {
+        "description" : "Jurnalga yoziladi; etiketkalar ma'lumotini qaytaradi (57,5 × 60 mm).",
+        "operationId" : "print",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PrintRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabelSheet"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Etiketkalarni chop etish",
+        "tags" : [ "box-labels" ]
+      }
+    },
+    "/api/box-labels/{orderId}/split" : {
+      "put" : {
+        "description" : "Original + sbor + xalta = jami joylar.",
+        "operationId" : "split",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SplitRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LabelOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Joylar tarkibi",
+        "tags" : [ "box-labels" ]
       }
     },
     "/api/branch-payments" : {
@@ -21933,6 +22090,10 @@
           "creditTotal" : {
             "type" : "string"
           },
+          "damaged" : {
+            "type" : "string",
+            "description" : "HQ2: davrdagi kirimlarda shikastlangan tovar summasi (qarz ichida); yoʻq — null"
+          },
           "debitTotal" : {
             "type" : "string"
           },
@@ -21971,6 +22132,10 @@
           "credit" : {
             "type" : "string",
             "description" : "Qarz kamaydi"
+          },
+          "damaged" : {
+            "type" : "string",
+            "description" : "HQ2: shu kirimdagi shikastlangan tovar summasi (qarz ichida)"
           },
           "date" : {
             "type" : "string",
@@ -23162,6 +23327,24 @@
           }
         },
         "required" : [ "balance", "idle", "pending", "rows", "suppliers" ]
+      },
+      "BoxSplit" : {
+        "type" : "object",
+        "properties" : {
+          "bag" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "original" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sbor" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bag", "original", "sbor" ]
       },
       "Branch" : {
         "type" : "object",
@@ -30358,6 +30541,148 @@
         },
         "required" : [ "receiptId", "receiptNumber" ]
       },
+      "LabelBox" : {
+        "type" : "object",
+        "properties" : {
+          "box" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "ORIGINAL", "SBOR", "XALTA" ]
+          }
+        },
+        "required" : [ "box", "kind" ]
+      },
+      "LabelList" : {
+        "type" : "object",
+        "properties" : {
+          "orders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LabelOrder"
+            }
+          },
+          "printedToday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bugun chop etilgan etiketkalar"
+          },
+          "reprintsToday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bugun qayta chop etishlar"
+          }
+        },
+        "required" : [ "orders", "printedToday", "reprintsToday" ]
+      },
+      "LabelOrder" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "contract" : {
+            "type" : "string"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "invoice" : {
+            "type" : "string"
+          },
+          "lastPrintedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastPrintedBy" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "places" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Joylar soni (tekshiruvdan); yo'q bo'lsa — kiritish kerak"
+          },
+          "placesEditable" : {
+            "type" : "boolean",
+            "description" : "Joylar sonini o'zgartirish mumkin (haydovchi hali yuklamagan)"
+          },
+          "printed" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Chop etilgan turli qutilar soni"
+          },
+          "split" : {
+            "$ref" : "#/components/schemas/BoxSplit",
+            "description" : "Saqlangan tarkib; yo'q — hammasi original"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "customer", "number", "orderId", "placesEditable", "printed", "status" ]
+      },
+      "LabelSheet" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "boxes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LabelBox"
+            }
+          },
+          "contract" : {
+            "type" : "string"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "invoice" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "printedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seller" : {
+            "type" : "string"
+          },
+          "split" : {
+            "$ref" : "#/components/schemas/BoxSplit"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "boxes", "customer", "orderId", "orderNumber", "printedAt", "seller", "split", "total" ]
+      },
       "LastChange" : {
         "type" : "object",
         "properties" : {
@@ -34833,6 +35158,18 @@
         },
         "required" : [ "warehouse" ]
       },
+      "PlacesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "places" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 999,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "places" ]
+      },
       "PointRequest" : {
         "type" : "object",
         "properties" : {
@@ -35567,6 +35904,21 @@
           }
         },
         "required" : [ "active", "name" ]
+      },
+      "PrintRequest" : {
+        "type" : "object",
+        "properties" : {
+          "boxes" : {
+            "type" : "array",
+            "description" : "Qutilar raqamlari; bo'sh — hammasi",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "maxItems" : 999,
+            "minItems" : 0
+          }
+        }
       },
       "PrintSettings" : {
         "type" : "object",
@@ -36721,6 +37073,10 @@
           },
           "createdBy" : {
             "type" : "string"
+          },
+          "damagedAmount" : {
+            "type" : "string",
+            "description" : "HQ2: shikastlangan tovar summasi (kirim narxida) — qarzda qoladi, alohida koʻrsatiladi"
           },
           "debtAmount" : {
             "type" : "string",
@@ -39034,7 +39390,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "orderLateDays", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "orderLateDays", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
@@ -39517,6 +39873,30 @@
             "description" : "null — avtomatik"
           }
         }
+      },
+      "SplitRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bag" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 999,
+            "minimum" : 0
+          },
+          "original" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 999,
+            "minimum" : 0
+          },
+          "sbor" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 999,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "bag", "original", "sbor" ]
       },
       "SseEmitter" : {
         "type" : "object",
@@ -40032,6 +40412,10 @@
           "branchId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "damaged" : {
+            "type" : "string",
+            "description" : "HQ2: qarzdagi shikastlangan tovar summasi (kirim narxida); yoʻq — null"
           },
           "date" : {
             "type" : "string",
@@ -42023,12 +42407,17 @@
           "priceWarnPct" : {
             "type" : "string"
           },
+          "receiptMinShelfDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "HQ3: kirimda yaroqlilik muddati shuncha kundan kam — ogohlantirish"
+          },
           "vatRate" : {
             "type" : "string",
             "description" : "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti"
           }
         },
-        "required" : [ "expiryWarnDays", "limitBranchPct", "overdueDirDays", "priceWarnPct", "vatRate" ]
+        "required" : [ "expiryWarnDays", "limitBranchPct", "overdueDirDays", "priceWarnPct", "receiptMinShelfDays", "vatRate" ]
       },
       "UnmarkedLine" : {
         "type" : "object",

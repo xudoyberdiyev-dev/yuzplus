@@ -57,7 +57,7 @@ describe("ruxsatga qarab menyu", () => {
   it("prototip tuzilmasi: guruhlar va bandlar tartibi", () => {
     const groups = navigation.filter((g) => g.key).map((g) => [g.key, g.items.map((i) => i.key)]);
     expect(groups).toEqual([
-      ["sales", ["orders", "approvals", "shipments"]],
+      ["sales", ["orders", "approvals", "shipments", "boxLabels"]],
       [
         "warehouse",
         ["receipts", "expectedReceipts", "stock", "expiry", "transfers", "inventory-counts", "returns", "reserveCodes", "opening"],
