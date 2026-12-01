@@ -133,6 +133,9 @@ class BoxLabels {
     private LabelOrder one(Actor actor, long orderId, boolean lock) {
         if (lock) {
             jdbc.sql("SELECT id FROM sales_order WHERE id = :id FOR UPDATE").param("id", orderId).query(Long.class).optional();
+            // Haydovchi ✓ bilan parallel: reys va bekat ham qulflanadi (yuklangan-yuklanmaganligi aniq boʻlsin)
+            jdbc.sql("SELECT t.id FROM trip t JOIN trip_stop s ON s.trip_id = t.id WHERE s.order_id = :id AND s.active FOR UPDATE OF t, s")
+                    .param("id", orderId).query(Long.class).list();
         }
         return jdbc.sql(LIST + " WHERE o.id = :id AND o.checked_at IS NOT NULL")
                 .param("id", orderId)

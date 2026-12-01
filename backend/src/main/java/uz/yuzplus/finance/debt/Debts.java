@@ -251,7 +251,9 @@ class Debts {
                             rs.getLong("cid"), rs.getString("cname"), rs.getDate("doc_date").toLocalDate(), rs.getString("payment_type"),
                             rs.getString("full_name"), due, rs.getBoolean("prepaid"), new Money(rs.getBigDecimal("total")).toString(),
                             new Money(rs.getBigDecimal("paid")).toString(), left.isPositive() ? left.toString() : "0.00", days,
-                            rs.getBigDecimal("damaged").signum() > 0 ? new Money(rs.getBigDecimal("damaged")).toString() : null);
+                            rs.getBigDecimal("damaged").signum() > 0 && left.isPositive()
+                                    ? (new Money(rs.getBigDecimal("damaged")).compareTo(left) > 0 ? left : new Money(rs.getBigDecimal("damaged"))).toString()
+                                    : null);
                 })
                 .list();
         return new SupplierInvoices(today, rows);
@@ -352,6 +354,8 @@ class Debts {
                     r.amount().isNegative() ? abs.toString() : "0.00", balance.toString(), dmg ? new Money(r.damaged()).toString() : null));
         }
         return new Act(counterpartyId, p.name(), p.tin(), branchId, branch, f, t, opening.toString(), debit.toString(), credit.toString(),
-                balance.toString(), lines, damaged.isPositive() ? damaged.toString() : null);
+                balance.toString(), lines,
+                // Qarzdagi qismi: yakuniy qarzdan oshmaydi; qarz yoʻq (yoki avans) — koʻrsatilmaydi
+                damaged.isPositive() && balance.isPositive() ? (damaged.compareTo(balance) > 0 ? balance : damaged).toString() : null);
     }
 }

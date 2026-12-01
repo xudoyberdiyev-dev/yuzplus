@@ -128,8 +128,9 @@ class TripPayments {
             notifications.notify("payments.mt", s.branchId(), List.of(), notifications.message("trip.onlinePending", "trip.onlinePending",
                     "/cash/online", "trip.onlinePending:" + id, s.customer(), o.format(), method.name(), s.tripNumber()));
         }
-        if (debt.isPositive()) {
-            checkLimit(s, paid);
+        if (debt.isPositive() || o.isPositive()) {
+            // Online summa tasdiqlanmaguncha qarzni kamaytirmaydi — limit faqat naqd bilan tekshiriladi
+            checkLimit(s, c);
         }
         audit.record(AuditEntry.of("trip.payment", "trip", tripId).change(null, Map.of("stop", stopId, "cash", c.toString(), "online", o.toString(),
                 "method", method == null ? "-" : method.name(), "debt", debt.toString())));
@@ -365,8 +366,11 @@ class TripPayments {
         jdbc.sql("UPDATE trip_online_payment SET status = 'REJECTED', reason = :r, decided_by = :by, decided_at = now() WHERE id = :id")
                 .param("r", reason.strip()).param("by", actor.employeeId()).param("id", id).update();
         StopInfo s = info(l.stopId());
-        notifications.notifyEmployees(List.of(s.driverId(), s.orderCreatedBy()), notifications.message("trip.onlineRejected", "trip.onlineRejected",
-                "/debts", "trip.onlineRejected:" + id, s.customer(), new Money(l.amount()).format(), reason.strip()));
+        Notifications.Message m = notifications.message("trip.onlineRejected", "trip.onlineRejected",
+                "/debts", "trip.onlineRejected:" + id, s.customer(), new Money(l.amount()).format(), reason.strip());
+        // Haydovchi, buyurtma muallifi va menejer/Direktor: summa qarzga qaytdi (naqd buyurtmada ruxsatsiz qarz boʻlib qolishi mumkin)
+        notifications.notify("approvals.branch", l.branchId(), List.of(s.driverId(), s.orderCreatedBy()), m);
+        notifications.notify("approvals.director", l.branchId(), List.of(), m);
         audit.record(AuditEntry.of("trip.onlineRejected", "trip", l.tripId())
                 .change(Map.of("online", id, "status", "PENDING"), Map.of("online", id, "status", "REJECTED")).withReason(reason.strip()));
     }
