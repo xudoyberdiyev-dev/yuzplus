@@ -11,6 +11,7 @@ import {
   History,
   MapPin,
   Navigation,
+  CheckCheck,
   PackageCheck,
   PackageMinus,
   Phone,
@@ -39,6 +40,8 @@ import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { shrinkPhoto } from "@/lib/photo-shrink";
 import { partialTotals } from "./partial";
+import { debtApproval, defaultPay, paymentTotals, planPayment, toTiyin, type PayInput } from "./driver-pay";
+import { DriverPayFields } from "./driver-pay-fields";
 import { arrivedPoint, nextStopId, roadUrl, tripHandover } from "./driver-model";
 import { SignatureModal } from "./signature-modal";
 import { TRIP_STATUS } from "./shipments-model";
@@ -67,7 +70,7 @@ export function DriverPage() {
 
   if (me.data && !allowed) return <ForbiddenState description={tr("driver.forbidden")} />;
 
-  async function load(t: TripDetail, stopId: number, places: number) {
+  async function load(t: TripDetail, stopId: number, places: number | null, reason: string | null) {
     setPending(`load-${stopId}`);
     setError(null);
     try {
@@ -75,7 +78,7 @@ export function DriverPage() {
       const d = await unwrap(
         api.POST("/api/trips/{id}/stops/{stopId}/load", {
           params: { path: { id: t.id, stopId } },
-          body: { places },
+          body: { places: places ?? undefined, reason: reason ?? undefined },
         }),
       );
       qc.setQueryData(["trips", "mine"], d);
@@ -83,6 +86,21 @@ export function DriverPage() {
     } catch (e) {
       setError(e);
       return false;
+    } finally {
+      setPending(null);
+    }
+  }
+
+  /** HD1: «Hammasi toʻgʻri» — belgilanmaganlarning hammasi hujjatdagi joylar soni bilan. */
+  async function loadAll(t: TripDetail) {
+    setPending("load-all");
+    setError(null);
+    try {
+      await ensureCsrf();
+      await unwrap(api.POST("/api/trips/{id}/load-all", { params: { path: { id: t.id } } }));
+      await qc.invalidateQueries({ queryKey: ["trips", "mine"] });
+    } catch (e) {
+      setError(e);
     } finally {
       setPending(null);
     }
@@ -147,7 +165,8 @@ export function DriverPage() {
         <TripView
           t={trip.data}
           pending={pending}
-          onLoad={(stopId, places) => load(trip.data as TripDetail, stopId, places)}
+          onLoad={(stopId, places, reason) => load(trip.data as TripDetail, stopId, places, reason)}
+          onLoadAll={() => void loadAll(trip.data as TripDetail)}
           onStart={() => void start(trip.data as TripDetail)}
         />
       )}
@@ -202,7 +221,8 @@ function TripHistory() {
 function TripView(props: {
   t: TripDetail;
   pending: string | null;
-  onLoad: (stopId: number, places: number) => Promise<boolean>;
+  onLoad: (stopId: number, places: number | null, reason: string | null) => Promise<boolean>;
+  onLoadAll: () => void;
   onStart: () => void;
 }) {
   const tr = useTranslations("orders");
@@ -216,15 +236,17 @@ function TripView(props: {
   const cashHeld = sumMoney(t.stops.map((s) => s.cashCollected));
   const nextId = transit ? nextStopId(t.stops) : null;
   const [arrived, setArrived] = useState<Record<number, string>>({});
-  const [loadForm, setLoadForm] = useState<{ stopId: number; cnt: string } | null>(null);
+  const [loadForm, setLoadForm] = useState<{ stopId: number; cnt: string; reason: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [undeliver, setUndeliver] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [partial, setPartial] = useState<TripStop | null>(null);
   const [deliverStop, setDeliverStop] = useState<TripStop | null>(null);
-  const [cash, setCash] = useState("");
+  const [pay, setPay] = useState<PayInput | null>(null);
+  const [receipts, setReceipts] = useState<Record<number, boolean>>({});
   const [signing, setSigning] = useState<TripStop | null>(null);
+  const totals = paymentTotals(t.stops);
 
   async function run(key: string, fn: () => Promise<TripDetail | void>) {
     setPending(key);
@@ -243,13 +265,13 @@ function TripView(props: {
     }
   }
 
-  const photo = (stopId: number, file: Blob, signature = false) =>
+  const photo = (stopId: number, file: Blob, signature = false, receipt = false) =>
     run(signature ? `sign-${stopId}` : `photo-${stopId}`, async () => {
       // EQ3: kamera rasmi 5 MB dan katta bo'lsa server/proksi rad etardi — avval kichraytiramiz
       const body = signature ? file : await shrinkPhoto(file);
       await unwrap(
         api.POST("/api/trips/{id}/stops/{stopId}/photos", {
-          params: { path: { id: t.id, stopId }, query: { signature } },
+          params: { path: { id: t.id, stopId }, query: { signature, receipt } },
           body: { file: body as unknown as string },
           bodySerializer: () => {
             const fd = new FormData();
@@ -260,20 +282,29 @@ function TripView(props: {
       );
     });
 
-  const deliver = async (stopId: number, amount?: string) => {
+  const deliver = async (stopId: number, body: { cash: string | null; online: string | null; onlineMethod: PayInput["onlineMethod"] }) => {
     const ok = await run(`deliver-${stopId}`, () =>
       unwrap(
         api.POST("/api/trips/{id}/stops/{stopId}/deliver", {
           params: { path: { id: t.id, stopId } },
-          body: { cash: amount?.trim() || undefined },
+          body: apiPay(body),
         }),
       ),
     );
     if (ok) {
       setDeliverStop(null);
-      setCash("");
+      setPay(null);
     }
   };
+  const deliverPay = deliverStop ? (pay ?? defaultPay(deliverStop.paymentType)) : null;
+  const deliverPlan = deliverStop && deliverPay ? planPayment(toTiyin(deliverStop.total), deliverPay) : null;
+  const deliverDebtReq = deliverStop ? t.stops.find((x) => x.id === deliverStop.id)?.debtRequest : null;
+  const deliverBlocked =
+    !deliverStop ||
+    !deliverPay ||
+    !deliverPlan ||
+    deliverPlan.error !== null ||
+    !["none", "approved"].includes(debtApproval(deliverStop.paymentType, deliverPay.mode, deliverDebtReq));
 
   async function confirmUndeliver() {
     if (undeliver === null) return;
@@ -308,10 +339,10 @@ function TripView(props: {
     }
     if (kind === "fail") setUndeliver(s.id);
     else if (kind === "part") setPartial(s);
-    else if (s.paymentType === "CASH") {
-      setCash("");
+    else {
+      setPay(null);
       setDeliverStop(s);
-    } else void deliver(s.id);
+    }
   }
 
   const err = describeError(error);
@@ -339,6 +370,16 @@ function TripView(props: {
           <span className="flex items-center gap-1.5 font-semibold text-warning">
             <Banknote size={16} strokeWidth={1.5} aria-hidden />
             {tr("driver.cashHeld", { amount: formatMoney(fromTiyin(cashHeld)) })}
+          </span>
+        ) : null}
+        {totals.onlinePending > 0n || totals.debt > 0n ? (
+          <span className="text-caption text-text-secondary">
+            {[
+              totals.onlinePending > 0n ? tr("driverPay.totalOnline", { amount: formatMoney(fromTiyin(totals.onlinePending)) }) : null,
+              totals.debt > 0n ? tr("driverPay.totalDebt", { amount: formatMoney(fromTiyin(totals.debt)) }) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         ) : null}
       </section>
@@ -447,6 +488,12 @@ function TripView(props: {
                     ? tr("driver.retInfo", { amount: formatMoney(s.returnTotal), number: s.returnNumber ?? "" })
                     : null,
                   s.cashCollected ? tr("driver.cashGot", { amount: formatMoney(s.cashCollected) }) : null,
+                  s.online
+                    ? tr(`driverPay.onlineStatus.${s.online.status}`, {
+                        amount: formatMoney(s.online.amount),
+                        method: tr(`driverPay.online.${s.online.method}`),
+                      })
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -454,29 +501,47 @@ function TripView(props: {
             ) : null}
 
             {planned && !s.loadedAt && !lf ? (
-              <Button size="lg" icon={PackageCheck} onClick={() => setLoadForm({ stopId: s.id, cnt: "" })}>
-                {tr("driver.accept")}
-              </Button>
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  icon={CircleCheck}
+                  loading={props.pending === `load-${s.id}`}
+                  aria-label={tr("driverPay.loadOkAria", { customer: s.customer, n: formatQuantity(s.places) })}
+                  onClick={() => void props.onLoad(s.id, null, null)}
+                >
+                  {tr("driverPay.loadOk", { n: formatQuantity(s.places) })}
+                </Button>
+                <Button size="lg" variant="tertiary" onClick={() => setLoadForm({ stopId: s.id, cnt: "", reason: "" })}>
+                  {tr("driverPay.loadDiff")}
+                </Button>
+              </div>
             ) : null}
             {lf ? (
               <div className="flex flex-col gap-2 rounded-card bg-background p-3">
                 <TextField
                   label={tr("driver.countPlaces")}
                   value={lf.cnt}
-                  onChange={(v) => setLoadForm({ stopId: s.id, cnt: v.replace(/\D/g, "").slice(0, 4) })}
+                  onChange={(v) => setLoadForm({ ...lf, cnt: v.replace(/\D/g, "").slice(0, 4) })}
                   inputMode="numeric"
                   autoFocus
                   error={diff ? tr("driver.loadDiff", { c: cnt ?? 0, e: s.places }) : undefined}
                 />
-                {diff ? <span className="text-caption text-text-secondary">{tr("driver.loadDiffHint")}</span> : null}
+                <TextField
+                  label={tr("driverPay.loadReason")}
+                  value={lf.reason}
+                  onChange={(v) => setLoadForm({ ...lf, reason: v })}
+                  maxLength={300}
+                />
                 <div className="grid grid-cols-[1fr_auto] gap-2">
                   <Button
                     size="lg"
+                    variant="secondary"
                     icon={PackageCheck}
-                    disabled={cnt === null || diff}
+                    disabled={cnt === null || !diff || !lf.reason.trim()}
                     loading={props.pending === `load-${s.id}`}
                     onClick={() =>
-                      void props.onLoad(s.id, cnt ?? 0).then((ok) => {
+                      void props.onLoad(s.id, cnt ?? 0, lf.reason.trim()).then((ok) => {
                         if (ok) setLoadForm(null);
                       })
                     }
@@ -490,10 +555,17 @@ function TripView(props: {
               </div>
             ) : null}
             {planned && s.loadedAt ? (
-              <span className="flex items-center gap-1.5 font-semibold text-success">
-                <CircleCheck size={16} strokeWidth={1.5} aria-hidden />
-                {tr("driver.loadedOk", { c: formatQuantity(s.places) })}
-              </span>
+              s.loadedPlaces != null ? (
+                <span className="flex items-center gap-1.5 font-semibold text-warning">
+                  <PackageMinus size={16} strokeWidth={1.5} aria-hidden />
+                  {tr("driverPay.loadedDiff", { c: formatQuantity(s.loadedPlaces), e: formatQuantity(s.places), reason: s.loadNote ?? "" })}
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 font-semibold text-success">
+                  <CircleCheck size={16} strokeWidth={1.5} aria-hidden />
+                  {tr("driver.loadedOk", { c: formatQuantity(s.places) })}
+                </span>
+              )
             ) : null}
 
             {transit && !s.outcome ? (
@@ -554,8 +626,12 @@ function TripView(props: {
           <span className="text-center text-caption text-text-secondary">
             {planned ? tr("driver.loadedN", { a: loadedN, b: t.stops.length }) : tr("driver.resN", { a: resN, b: t.stops.length })}
           </span>
-          {planned ? (
-            <Button size="lg" icon={Truck} disabled={!allLoaded} loading={props.pending === "start"} onClick={props.onStart}>
+          {planned && !allLoaded ? (
+            <Button size="lg" icon={CheckCheck} loading={props.pending === "load-all"} onClick={props.onLoadAll}>
+              {tr("driverPay.loadAll")}
+            </Button>
+          ) : planned ? (
+            <Button size="lg" icon={Truck} loading={props.pending === "start"} onClick={props.onStart}>
               {tr("driver.startTrip")}
             </Button>
           ) : (
@@ -589,14 +665,27 @@ function TripView(props: {
         title={tr("driver.deliverTitle", { customer: deliverStop?.customer ?? "" })}
         primaryAction={{
           label: tr("driver.markDelivered"),
-          onClick: () => deliverStop && void deliver(deliverStop.id, cash),
+          onClick: () => deliverStop && deliverPlan && void deliver(deliverStop.id, deliverPlan.body),
           loading: pending?.startsWith("deliver") ?? false,
+          disabled: deliverBlocked,
         }}
       >
-        <div className="flex flex-col gap-3 rounded-card bg-warning-bg p-3">
-          <span className="text-warning">{tr("driver.cashExp", { amount: formatMoney(deliverStop?.total ?? "0") })}</span>
-          <TextField label={tr("driver.cashReceived")} variant="amount" value={cash} onChange={setCash} autoFocus />
-        </div>
+        {deliverStop && deliverPay && deliverPlan ? (
+          <DriverPayFields
+            tripId={t.id}
+            stopId={deliverStop.id}
+            paymentType={deliverStop.paymentType}
+            debtRequest={deliverDebtReq}
+            due={toTiyin(deliverStop.total)}
+            value={deliverPay}
+            plan={deliverPlan}
+            onChange={setPay}
+            receipt={receipts[deliverStop.id] ?? false}
+            onReceipt={(f) =>
+              void photo(deliverStop.id, f, false, true).then((ok) => ok && setReceipts((m) => ({ ...m, [deliverStop.id]: true })))
+            }
+          />
+        ) : null}
       </Modal>
       <Modal
         open={undeliver !== null}
@@ -616,7 +705,9 @@ function TripView(props: {
       {partial ? (
         <PartialDialog
           tripId={t.id}
-          stop={partial}
+          stop={t.stops.find((x) => x.id === partial.id) ?? partial}
+          receipt={receipts[partial.id] ?? false}
+          onReceipt={(f) => void photo(partial.id, f, false, true).then((ok) => ok && setReceipts((m) => ({ ...m, [partial.id]: true })))}
           onClose={() => setPartial(null)}
           onDone={(d) => {
             qc.setQueryData(["trips", "mine"], d);
@@ -723,7 +814,19 @@ function fromTiyin(t: bigint): string {
 
 type TripStop = TripDetail["stops"][number];
 
-function PartialDialog(props: { tripId: number; stop: TripStop; onClose: () => void; onDone: (d: TripDetail) => void }) {
+/** API: boʻsh maydon — yuborilmaydi (null emas). */
+function apiPay(b: { cash: string | null; online: string | null; onlineMethod: PayInput["onlineMethod"] }) {
+  return { cash: b.cash ?? undefined, online: b.online ?? undefined, onlineMethod: b.onlineMethod ?? undefined };
+}
+
+function PartialDialog(props: {
+  tripId: number;
+  stop: TripStop;
+  receipt: boolean;
+  onReceipt: (f: File) => void;
+  onClose: () => void;
+  onDone: (d: TripDetail) => void;
+}) {
   const tr = useTranslations("orders");
   const { stop } = props;
   const lines = useQuery({
@@ -732,10 +835,14 @@ function PartialDialog(props: { tripId: number; stop: TripStop; onClose: () => v
   });
   const [back, setBack] = useState<Record<number, string>>({});
   const [reason, setReason] = useState("");
-  const [cash, setCash] = useState("");
+  const [pay, setPay] = useState<PayInput | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const sum = partialTotals(lines.data ?? [], back, stop.total);
+  const netDue = toTiyin(sum.net) > 0n ? toTiyin(sum.net) : 0n;
+  const payValue = pay ?? defaultPay(stop.paymentType);
+  const plan = planPayment(netDue, payValue);
+  const needsApproval = payValue.mode === "debt" && stop.paymentType === "CASH" && stop.debtRequest !== "APPROVED";
   const err = describeError(error);
 
   async function submit() {
@@ -749,7 +856,7 @@ function PartialDialog(props: { tripId: number; stop: TripStop; onClose: () => v
           body: {
             reason: reason.trim(),
             lines: (lines.data ?? []).map((l) => ({ saleLineId: l.id, qty: Number(back[l.id] || "0") })),
-            cash: cash.trim() || undefined,
+            ...apiPay(plan.body),
           },
         }),
       );
@@ -766,7 +873,7 @@ function PartialDialog(props: { tripId: number; stop: TripStop; onClose: () => v
     }
   }
 
-  const blocked = sum.invalid || sum.units === 0 || sum.all || !reason.trim();
+  const blocked = sum.invalid || sum.units === 0 || sum.all || !reason.trim() || plan.error !== null || needsApproval;
   return (
     <Modal
       open
@@ -817,8 +924,19 @@ function PartialDialog(props: { tripId: number; stop: TripStop; onClose: () => v
       ) : null}
       <div className="flex flex-col gap-3">
         <TextField label={tr("driver.reason")} value={reason} onChange={setReason} maxLength={300} />
-        {stop.paymentType === "CASH" ? (
-          <TextField label={tr("driver.cashReceived")} variant="amount" value={cash} onChange={setCash} />
+        {sum.units > 0 && !sum.all ? (
+          <DriverPayFields
+            tripId={props.tripId}
+            stopId={stop.id}
+            paymentType={stop.paymentType}
+            debtRequest={stop.debtRequest}
+            due={netDue}
+            value={payValue}
+            plan={plan}
+            onChange={setPay}
+            receipt={props.receipt}
+            onReceipt={props.onReceipt}
+          />
         ) : null}
       </div>
     </Modal>

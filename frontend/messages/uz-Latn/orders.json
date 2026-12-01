@@ -1184,5 +1184,61 @@
       "buyerBank": "Mijoz banki",
       "noCost": "Baʼzi qatorlarda kirim narxi aniqlanmadi (zahira yoki partiya yoʻq) — «Baza narxi» va «Ust.%» boʻsh qoladi"
     }
+  },
+  "driverPay": {
+    "title": "Toʻlov",
+    "due": "Buyurtma: {amount} soʻm",
+    "methodLabel": "Toʻlov usuli",
+    "onlineLabel": "Online turi",
+    "mode": {
+      "full": "Toʻliq toʻlov",
+      "partial": "Qisman toʻlov",
+      "debt": "Toʻliq qarzga"
+    },
+    "method": {
+      "cash": "Naqd",
+      "online": "Online",
+      "mixed": "Aralash"
+    },
+    "online": {
+      "CARD": "Karta",
+      "CLICK": "Click",
+      "PAYME": "Payme",
+      "BANK": "Bank"
+    },
+    "cashAmount": "Naqd summa",
+    "onlineAmount": "Online summa",
+    "cash": "Naqd (Kassirga)",
+    "onlineWait": "Online (tasdiq kutadi)",
+    "debt": "Mijoz qarziga",
+    "receipt": "Chek rasmi (tavsiya)",
+    "receiptDone": "Chek rasmi yuklandi",
+    "onlineHint": "Online summa Kassir yoki Hisobchi pul tushganini tasdiqlagach qarzdan yopiladi.",
+    "debtNeedsApproval": "Buyurtma naqd — toʻliq qarzga berish uchun menejer ruxsati kerak.",
+    "askDebt": "Ruxsat soʻrash",
+    "debtPending": "Ruxsat kutilmoqda",
+    "debtApproved": "Qarzga ruxsat berildi",
+    "debtRejected": "Ruxsat berilmadi — boshqa toʻlov turini tanlang yoki qayta soʻrang",
+    "refresh": "Yangilash",
+    "error": {
+      "over": "Toʻlov buyurtma summasidan koʻp boʻlishi mumkin emas.",
+      "zero": "Qisman toʻlov summasini kiriting.",
+      "notPartial": "Summa toʻliq — «Toʻliq toʻlov»ni tanlang.",
+      "needMethod": "Online turini tanlang: karta, Click, Payme yoki bank.",
+      "mixedBoth": "Aralashda naqd va online — ikkalasi ham boʻlsin."
+    },
+    "totalOnline": "Online (tasdiq kutmoqda): {amount} soʻm",
+    "totalDebt": "Qarzga: {amount} soʻm",
+    "onlineStatus": {
+      "PENDING": "Online {amount} ({method}) — tasdiq kutmoqda",
+      "CONFIRMED": "Online {amount} ({method}) — tasdiqlandi",
+      "REJECTED": "Online {amount} ({method}) — tushmadi, qarzda"
+    },
+    "loadOk": "Toʻgʻri · {n} joy",
+    "loadOkAria": "{customer}: {n} joy — toʻgʻri",
+    "loadDiff": "Farq bor",
+    "loadReason": "Farq sababi",
+    "loadedDiff": "Farq bilan olindi: {c} joy (hujjatda {e}) · {reason}",
+    "loadAll": "Hammasi toʻgʻri"
   }
 }

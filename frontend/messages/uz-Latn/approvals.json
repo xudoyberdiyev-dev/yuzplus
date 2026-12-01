@@ -67,5 +67,17 @@
   "decAPPROVED": "Tasdiqlandi",
   "decREJECTED": "Rad etildi",
   "decidedBy": "{at} · {who}",
-  "monthsShort": "Yan,Fev,Mar,Apr,May,Iyn,Iyl,Avg,Sen,Okt,Noy,Dek"
+  "monthsShort": "Yan,Fev,Mar,Apr,May,Iyn,Iyl,Avg,Sen,Okt,Noy,Dek",
+  "debt": {
+    "title": "Toʻliq qarzga ruxsat soʻrovlari",
+    "sub": "Haydovchi naqd buyurtmani toʻliq qarzga bermoqchi. Mijoz qarzi va limitini tekshirib qaror qiling.",
+    "meta": "{order} · reys {trip} · {driver} · {at}",
+    "amounts": "Buyurtma {total} soʻm · hozirgi qarz {debt} soʻm",
+    "limit": "limit {limit} soʻm",
+    "approve": "Ruxsat berish",
+    "reject": "Rad etish",
+    "approved": "Ruxsat berildi: {customer}",
+    "rejectTitle": "Qarzga ruxsat berilmaydi: {customer}",
+    "reason": "Sabab (haydovchiga boradi)"
+  }
 }
