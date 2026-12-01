@@ -101,14 +101,14 @@ class BranchController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('branches.view')")
+    @PreAuthorize("hasAuthority('branches.edit')")
     @Operation(summary = "Filial qo'shish")
     Organization.Branch create(@Valid @RequestBody CreateBranchRequest r) {
         return organization.createBranch(new Organization.BranchData(r.code(), r.name(), r.legalName(), r.tin(), r.address(), r.phone(), r.extra()));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('branches.view')")
+    @PreAuthorize("hasAuthority('branches.edit')")
     @Operation(summary = "Filialni tahrirlash", description = "Kod o'zgarmaydi.")
     Organization.Branch update(@PathVariable long id, @Valid @RequestBody UpdateBranchRequest r) {
         Organization.Branch current = scoped(id);
@@ -117,7 +117,7 @@ class BranchController {
     }
 
     @PostMapping("/{id}/deactivate")
-    @PreAuthorize("hasAuthority('branches.view')")
+    @PreAuthorize("hasAuthority('branches.edit')")
     @Operation(summary = "Filialni nofaol qilish", description = "Oxirgi faol filial nofaol qilinmaydi.")
     Organization.Branch deactivate(@PathVariable long id, @Valid @RequestBody DeactivateRequest r) {
         scoped(id);
@@ -125,7 +125,7 @@ class BranchController {
     }
 
     @PostMapping("/{id}/activate")
-    @PreAuthorize("hasAuthority('branches.view')")
+    @PreAuthorize("hasAuthority('branches.edit')")
     @Operation(summary = "Filialni faollashtirish")
     Organization.Branch activate(@PathVariable long id) {
         scoped(id);

@@ -325,6 +325,7 @@
     "tripExpenses_view": "Yoʻl xarajatlari: koʻrish va hisobot",
     "invoices_costPrint": "Mijoz hujjatlari (hisob varaq-faktura, tijorat taklifi, spetsifikatsiya) — kirim narxi bilan",
     "stock_batchEdit": "Qoldiq: partiya raqami va yaroqlilik muddatini tahrirlash (sabab bilan)",
-    "labels_print": "Quti etiketkalari: chop etish va joylar tarkibi"
+    "labels_print": "Quti etiketkalari: chop etish va joylar tarkibi",
+    "branches_edit": "Filiallar: qoʻshish va tahrirlash"
   }
 }

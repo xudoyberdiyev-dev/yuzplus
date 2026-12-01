@@ -29,6 +29,9 @@ import {
 } from "./api";
 import { DeactivateDialog } from "./deactivate-dialog";
 
+/** XB6: filial yozish ruxsati (nav «Filiallar» — branches.view). */
+export const BRANCHES_EDIT = "branches.edit";
+
 export function BranchStatus({ active }: { active: boolean }) {
   const t = useTranslations("organization");
   return active ? (
@@ -54,6 +57,8 @@ export function BranchesPage() {
   const [deactivating, setDeactivating] = useState<Branch | null>(null);
 
   if (me.data && !can(me.data, "branches.view")) return <ForbiddenState description={t("branches.forbidden")} />;
+  // XB6 (egasi 01.12): qoʻshish/tahrirlash/faolsizlantirish — faqat branches.edit (Direktor, Admin)
+  const canEdit = !!me.data && can(me.data, BRANCHES_EDIT);
 
   const rows = filterBranches(branches.data ?? [], query);
   const statOf = (id: number) => stats.data?.find((x) => x.branchId === id);
@@ -119,9 +124,11 @@ export function BranchesPage() {
           </h1>
           <p className="mt-1 text-body text-text-secondary">{t("branches.codeNote")}</p>
         </div>
-        <Button icon={Plus} onClick={() => setEditing("new")}>
-          {t("branches.add")}
-        </Button>
+        {canEdit ? (
+          <Button icon={Plus} onClick={() => setEditing("new")}>
+            {t("branches.add")}
+          </Button>
+        ) : null}
       </div>
       {branches.error ? (
         <ErrorState onRetry={() => branches.refetch()} />
@@ -132,7 +139,7 @@ export function BranchesPage() {
           rows={rows}
           rowKey={(b) => String(b.id)}
           loading={branches.isPending}
-          onRowClick={(b) => setEditing(b)}
+          onRowClick={canEdit ? (b) => setEditing(b) : undefined}
           toolbar={
             <div className="w-80">
               <TextField
@@ -146,36 +153,44 @@ export function BranchesPage() {
               />
             </div>
           }
-          rowActions={(b) => (
-            <RowMenu
-              items={[
-                {
-                  key: "edit",
-                  label: t("edit"),
-                  icon: <Pencil size={16} strokeWidth={1.5} aria-hidden />,
-                  onSelect: () => setEditing(b),
-                },
-                b.active
-                  ? {
-                      key: "deactivate",
-                      label: t("deactivate"),
-                      icon: <PowerOff size={16} strokeWidth={1.5} aria-hidden />,
-                      onSelect: () => (deactivate.reset(), setDeactivating(b)),
-                    }
-                  : {
-                      key: "activate",
-                      label: t("activate"),
-                      icon: <Power size={16} strokeWidth={1.5} aria-hidden />,
-                      onSelect: () =>
-                        activate.mutate(b.id, {
-                          onSuccess: () => toast({ tone: "success", title: t("branches.activated"), description: b.name }),
-                          onError: (e) =>
-                            toast({ tone: "danger", title: t("branches.activateFailed"), description: describeError(e).message ?? "" }),
-                        }),
-                    },
-              ]}
-            />
-          )}
+          rowActions={
+            canEdit
+              ? (b) => (
+                  <RowMenu
+                    items={[
+                      {
+                        key: "edit",
+                        label: t("edit"),
+                        icon: <Pencil size={16} strokeWidth={1.5} aria-hidden />,
+                        onSelect: () => setEditing(b),
+                      },
+                      b.active
+                        ? {
+                            key: "deactivate",
+                            label: t("deactivate"),
+                            icon: <PowerOff size={16} strokeWidth={1.5} aria-hidden />,
+                            onSelect: () => (deactivate.reset(), setDeactivating(b)),
+                          }
+                        : {
+                            key: "activate",
+                            label: t("activate"),
+                            icon: <Power size={16} strokeWidth={1.5} aria-hidden />,
+                            onSelect: () =>
+                              activate.mutate(b.id, {
+                                onSuccess: () => toast({ tone: "success", title: t("branches.activated"), description: b.name }),
+                                onError: (e) =>
+                                  toast({
+                                    tone: "danger",
+                                    title: t("branches.activateFailed"),
+                                    description: describeError(e).message ?? "",
+                                  }),
+                              }),
+                          },
+                    ]}
+                  />
+                )
+              : undefined
+          }
           emptyState={
             query ? (
               <NoResultsState onClearFilters={() => setQuery("")} />
