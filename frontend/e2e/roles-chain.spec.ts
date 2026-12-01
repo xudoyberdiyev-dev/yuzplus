@@ -184,6 +184,45 @@ test("CEO: ombor, yigʻuvchi, haydovchi va kassir xodimlari, mashina, mijoz", as
     data: { employeeId: op1!.id },
   });
   expect(own.status()).toBe(200);
+  // first-run dagi «Shifo Dorixona E2E» ham shu zonaga (boshqa filial shartlari saqlanadi)
+  const found = (await (await page.request.get("/api/counterparties?role=CUSTOMER&q=Shifo")).json()) as {
+    items: { id: number; name: string }[];
+  };
+  const shifo = found.items.find((c) => c.name === "Shifo Dorixona E2E");
+  expect(shifo, "first-run «Shifo Dorixona E2E» mijozini yaratadi").toBeTruthy();
+  type Ref = { id: number } | undefined;
+  type Terms = {
+    branchId: number;
+    creditLimit?: string;
+    paymentDays?: number;
+    priceType?: Ref;
+    minShelfLifeDays?: number;
+    operator?: Ref;
+    supplierPaymentDays?: number;
+    defaultPaymentType?: string;
+    supplyEmployee?: Ref;
+    discountPct?: string;
+    supplierDeliveryDays?: number;
+  };
+  const det = (await (await page.request.get(`/api/counterparties/${shifo!.id}`)).json()) as { terms: Terms[] };
+  const cur = det.terms.find((x) => x.branchId === tsh!.id);
+  const terms = await page.request.put(`/api/counterparties/${shifo!.id}/terms/${tsh!.id}`, {
+    headers: { "X-XSRF-TOKEN": xsrf },
+    data: {
+      creditLimit: cur?.creditLimit,
+      paymentDays: cur?.paymentDays,
+      priceTypeId: cur?.priceType?.id,
+      minShelfLifeDays: cur?.minShelfLifeDays,
+      operatorId: cur?.operator?.id,
+      supplierPaymentDays: cur?.supplierPaymentDays,
+      defaultPaymentType: cur?.defaultPaymentType,
+      supplyEmployeeId: cur?.supplyEmployee?.id,
+      discountPct: cur?.discountPct,
+      supplierDeliveryDays: cur?.supplierDeliveryDays,
+      salesZoneId: zoneId,
+    },
+  });
+  expect(terms.status()).toBe(200);
 
   // Mijoz
   await page.goto("/customers");
