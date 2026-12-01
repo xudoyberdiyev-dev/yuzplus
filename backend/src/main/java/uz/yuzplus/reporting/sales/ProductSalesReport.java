@@ -87,14 +87,18 @@ class ProductSalesReport {
 
         List<Raw> raw = jdbc.sql("""
                 WITH x AS (
-                    SELECT l.product_id, l.qty AS qs, 0 AS qr, l.amount AS sales, 0 AS returns, l.vat_amount AS vat, l.cost * l.qty AS cost
-                    FROM sale_line l JOIN sale s ON s.id = l.sale_id JOIN sales_order o ON o.id = s.order_id
+                    -- HQ1: QQS to'lovchi filialda tannarx ham QQSsiz
+                    SELECT l.product_id, l.qty AS qs, 0 AS qr, l.amount AS sales, 0 AS returns, l.vat_amount AS vat,
+                           CASE WHEN br.vat_payer THEN round(l.cost * l.qty * 100 / (100 + l.vat_rate), 2) ELSE l.cost * l.qty END AS cost
+                    FROM sale_line l JOIN sale s ON s.id = l.sale_id JOIN sales_order o ON o.id = s.order_id JOIN branch br ON br.id = s.branch_id
                     WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t
                       AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                       AND (CAST(:c AS BIGINT) IS NULL OR s.customer_id = :c)
                     UNION ALL
-                    SELECT l.product_id, 0, l.qty, 0, l.amount, -l.vat_amount, -(l.cost * l.qty)
+                    SELECT l.product_id, 0, l.qty, 0, l.amount, -l.vat_amount,
+                           -(CASE WHEN br.vat_payer THEN round(l.cost * l.qty * 100 / (100 + l.vat_rate), 2) ELSE l.cost * l.qty END)
                     FROM sales_return_line l JOIN sales_return r ON r.id = l.return_id JOIN sales_order o ON o.id = r.order_id
+                         JOIN branch br ON br.id = r.branch_id
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t
                       AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                       AND (CAST(:c AS BIGINT) IS NULL OR r.customer_id = :c)

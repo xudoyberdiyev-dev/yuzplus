@@ -214,7 +214,8 @@ class ProductSalesReportIT {
         String t = today().toString();
 
         mvc.perform(get("/api/reports/product-sales").cookie(cashier)).andExpect(status().isForbidden());
-        // Mahsulot bo'yicha: A — 15 sotildi, 2 qaytdi; sof 195 000; QQSsiz 174 107,15; tannarx 104 000; foyda 70 107,15 (40,3%)
+        // Mahsulot bo'yicha: A — 15 sotildi, 2 qaytdi; sof 195 000; QQSsiz 174 107,15; tannarx QQSsiz (HQ1, QQS to'lovchi filial):
+        // 71 428,57 + 35 714,29 − 14 285,71 = 92 857,15; foyda 81 250,00 (46,7%)
         mvc.perform(get("/api/reports/product-sales").param("branchId", "" + b).param("from", t).param("to", t).cookie(director))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groupBy").value("PRODUCT"))
@@ -226,14 +227,20 @@ class ProductSalesReportIT {
                 .andExpect(jsonPath("$.rows[0].qtyReturned").value(2))
                 .andExpect(jsonPath("$.rows[0].qtyNet").value(13))
                 .andExpect(jsonPath("$.rows[0].net").value("195000.00"))
-                .andExpect(jsonPath("$.rows[0].cost").value("104000.00"))
-                .andExpect(jsonPath("$.rows[0].profit").value("70107.15"))
-                .andExpect(jsonPath("$.rows[0].margin").value("40.3"))
-                .andExpect(jsonPath("$.rows[1].profit").value("8571.43"))
-                .andExpect(jsonPath("$.rows[1].margin").value("30.0"))
+                .andExpect(jsonPath("$.rows[0].cost").value("92857.15"))
+                .andExpect(jsonPath("$.rows[0].profit").value("81250.00"))
+                .andExpect(jsonPath("$.rows[0].margin").value("46.7"))
+                .andExpect(jsonPath("$.rows[1].profit").value("10714.29"))
+                .andExpect(jsonPath("$.rows[1].margin").value("37.5"))
                 .andExpect(jsonPath("$.total.qtyNet").value(17))
                 .andExpect(jsonPath("$.total.net").value("227000.00"))
+                .andExpect(jsonPath("$.total.profit").value("91964.29"));
+        // HQ1: QQS to'lovchi bo'lmagan filialda tannarx — kirim narxida (QQS ajratilmaydi)
+        jdbc.sql("UPDATE branch SET vat_payer = false WHERE id = :b").param("b", b).update();
+        mvc.perform(get("/api/reports/product-sales").param("branchId", "" + b).param("from", t).param("to", t).cookie(director))
+                .andExpect(jsonPath("$.rows[0].cost").value("104000.00"))
                 .andExpect(jsonPath("$.total.profit").value("78678.58"));
+        jdbc.sql("UPDATE branch SET vat_payer = true WHERE id = :b").param("b", b).update();
         // Kategoriya va ishlab chiqaruvchi: ko'rsatilmagani — bo'sh kalit
         mvc.perform(get("/api/reports/product-sales").param("branchId", "" + b).param("from", t).param("groupBy", "CATEGORY").cookie(director))
                 .andExpect(jsonPath("$.rows[0].key").value(String.valueOf(cat)))
