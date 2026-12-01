@@ -31,7 +31,6 @@ import uz.yuzplus.shared.security.Authorities;
 class OperatorKpi {
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
-    private static final String PAY_TYPES = "('MT', 'YT', 'AH')";
 
     enum PeriodKind { MONTH, WEEK, CUSTOM }
 
@@ -300,8 +299,8 @@ class OperatorKpi {
         Map<String, Optional<PlanRates>> planCache = new HashMap<>();
         List<CashRow> cash = jdbc.sql("""
                 SELECT v.sale_id, v.sale_date, -sum(pl.amount) AS amt FROM party_ledger pl JOIN sale_operator_v v ON v.sale_id = pl.applies_doc_id
-                WHERE pl.side = 'CUSTOMER' AND pl.doc_type IN """ + PAY_TYPES + """
-                   AND pl.applies_doc_type = 'SV' AND v.operator_id = :op
+                WHERE pl.side = 'CUSTOMER' AND pl.doc_type IN ('MT', 'YT', 'AH')
+                  AND pl.applies_doc_type = 'SV' AND v.operator_id = :op
                   AND (pl.occurred_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN :f AND :t
                 GROUP BY v.sale_id, v.sale_date""")
                 .param("op", operatorId).param("f", Date.valueOf(from)).param("t", Date.valueOf(to))
@@ -320,8 +319,8 @@ class OperatorKpi {
                 SELECT v.sale_id, v.sale_date,
                        least(-sum(pl.amount),
                              coalesce((SELECT -sum(p2.amount) FROM party_ledger p2 WHERE p2.applies_doc_type = 'SV' AND p2.applies_doc_id = v.sale_id
-                                         AND p2.doc_type IN """ + PAY_TYPES + """
-                                          AND (p2.occurred_at AT TIME ZONE 'Asia/Tashkent')::date < :f), 0)) AS base
+                                         AND p2.doc_type IN ('MT', 'YT', 'AH')
+                  AND (p2.occurred_at AT TIME ZONE 'Asia/Tashkent')::date < :f), 0)) AS base
                 FROM party_ledger pl JOIN sale_operator_v v ON v.sale_id = pl.applies_doc_id
                 WHERE pl.doc_type = 'QM' AND pl.applies_doc_type = 'SV' AND pl.side = 'CUSTOMER' AND v.operator_id = :op
                   AND v.sale_date < :f AND (pl.occurred_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN :f AND :t
@@ -349,8 +348,8 @@ class OperatorKpi {
                     WHERE (pl.doc_type = 'SV' AND pl.doc_id = v.sale_id AND pl.applies_doc_type IS NULL)
                        OR (pl.applies_doc_type = 'SV' AND pl.applies_doc_id = v.sale_id)) AS open,
                    (SELECT coalesce(-sum(pl.amount), 0) FROM party_ledger pl
-                    WHERE pl.applies_doc_type = 'SV' AND pl.applies_doc_id = v.sale_id AND pl.doc_type IN """ + PAY_TYPES + """
-                    ) AS paid
+                    WHERE pl.applies_doc_type = 'SV' AND pl.applies_doc_id = v.sale_id AND pl.doc_type IN ('MT', 'YT', 'AH')
+                  ) AS paid
             FROM sale_operator_v v JOIN counterparty c ON c.id = v.customer_id
             WHERE v.operator_id = :op AND v.status = 'POSTED'""";
 
