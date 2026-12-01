@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
 
-/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156) va 11 rolning standart matritsasi (T12-topshirish §7). */
+/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157) va 11 rolning standart matritsasi (T12-topshirish §7). */
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 class PermissionMatrixIT {
