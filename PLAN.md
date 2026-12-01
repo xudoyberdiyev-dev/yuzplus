@@ -12,7 +12,7 @@ Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testl
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
-## 🔴 A — KECHKI OYNA TOPSHIRIQLARI (egasi tasdiqlagan, 01.12.2026) — A0 → A1 → A2 → A3 → A4 tartibida
+## ✅ A — KECHKI OYNA TOPSHIRIQLARI (egasi tasdiqlagan, 01.12.2026) — BAJARILDI 01.12 18:00 OYNASIDA (A0–A4 hammasi; 02.12 01:00 oynasiga ochiq vazifa qolmadi)
 > «Parol saqlandi» osilib qolish tuzatishi (password-form.tsx — window.location.replace) 01.12 17:25 da PR #57 bilan main'ga oʻtgan.
 > Egasi qarori (01.12 16:00): ishlar tugaganda oyna yopilsin; ish qolsa 02.12 01:00 oynasida davom etsin.
 > **YANGI QOIDA (egasi 01.12 17:22 dan keyin):** har yangi/oʻzgargan sahifani kamida 2 ta rol nomidan tekshiring (Direktor + sahifaning asosiy roli, masalan filial rahbari / ombor mudiri / operator) — e2e yoki IT bilan.
