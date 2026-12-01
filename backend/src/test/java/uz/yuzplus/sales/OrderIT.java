@@ -3628,4 +3628,60 @@ class OrderIT {
         assertThat(debt(c1)).isEqualTo("0.00");
         assertThat(jdbc.sql("SELECT status FROM trip WHERE id = :t").param("t", trip).query(String.class).single()).isEqualTo("DONE");
     }
+
+    // ===== ET (01.12.2026): quti etiketkalari =====
+
+    @Test
+    void boxLabelsSplitPrintReprintAndPlacesFix() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY ET " + UUID.randomUUID().toString().substring(0, 4), "1000", 20, null, null);
+        long c = customer(p.branchId(), null);
+        long o = documenting(p, c, prod, 2, 10, "DELIVERY", operator, keeper, picker);
+        String base = "/api/box-labels/" + o;
+
+        // Ruxsat: faqat labels.print (Ombor mudiri); operator — yo'q
+        mvc.perform(get("/api/box-labels").cookie(operator)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/box-labels").param("branchId", String.valueOf(p.branchId())).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orders[?(@.orderId == " + o + ")].places").value(hasItem(10)))
+                .andExpect(jsonPath("$.orders[?(@.orderId == " + o + ")].printed").value(hasItem(0)))
+                .andExpect(jsonPath("$.orders[?(@.orderId == " + o + ")].address").value(hasItem("Chilonzor 5")));
+
+        // Tarkib: yig'indi jami bilan mos bo'lishi shart
+        send(put(base + "/split"), keeper, "{\"original\":4,\"sbor\":5,\"bag\":2}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("labels.splitMismatch"));
+        send(put(base + "/split"), keeper, "{\"original\":4,\"sbor\":5,\"bag\":1}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.split.sbor").value(5));
+
+        // Hammasi: 10 ta, raqamlash original → sbor → xalta
+        send(post(base + "/print"), keeper, "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(10))
+                .andExpect(jsonPath("$.boxes.length()").value(10))
+                .andExpect(jsonPath("$.boxes[3].kind").value("ORIGINAL"))
+                .andExpect(jsonPath("$.boxes[4].kind").value("SBOR"))
+                .andExpect(jsonPath("$.boxes[8].kind").value("SBOR"))
+                .andExpect(jsonPath("$.boxes[9].kind").value("XALTA"))
+                .andExpect(jsonPath("$.printedAt").isNotEmpty());
+        // Qayta: faqat tanlanganlar; noto'g'ri raqam — rad
+        send(post(base + "/print"), keeper, "{\"boxes\":[11]}").andExpect(jsonPath("$.code").value("labels.boxInvalid"));
+        send(post(base + "/print"), keeper, "{\"boxes\":[7,3,7]}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.boxes.length()").value(2))
+                .andExpect(jsonPath("$.boxes[0].box").value(3));
+        assertThat(jdbc.sql("SELECT string_agg(reprint::text || ':' || cardinality(boxes), ',' ORDER BY id) FROM box_label_print WHERE order_id = :o")
+                .param("o", o).query(String.class).single()).isEqualTo("false:10,true:2");
+        mvc.perform(get("/api/box-labels").param("branchId", String.valueOf(p.branchId())).cookie(keeper))
+                .andExpect(jsonPath("$.orders[?(@.orderId == " + o + ")].printed").value(hasItem(10)))
+                .andExpect(jsonPath("$.printedToday").value(12))
+                .andExpect(jsonPath("$.reprintsToday").value(1));
+
+        // Qutilar sonini tuzatish: tarkib mos kelmasa — o'chiriladi; jurnal o'zgarmaydi
+        send(put(base + "/places"), keeper, "{\"places\":12}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.places").value(12))
+                .andExpect(jsonPath("$.split").doesNotExist());
+        assertThat(jdbc.sql("SELECT places FROM sales_order WHERE id = :o").param("o", o).query(Integer.class).single()).isEqualTo(12);
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM box_label_print WHERE order_id = :o").param("o", o).update()).isNotNull();
+    }
 }
