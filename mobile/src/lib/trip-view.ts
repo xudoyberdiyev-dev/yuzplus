@@ -88,3 +88,20 @@ export function outcomeCounts(trip: TripDetail): { delivered: number; partial: n
   }
   return c;
 }
+
+/** HD6: reys yakuni — naqd (Kassirga), online (tasdiq kutmoqda / tasdiqlangan), mijozlar qarziga (tiyinda). Rad etilgan online — qarzga. */
+export function paymentTotals(trip: TripDetail): { cash: bigint; onlinePending: bigint; onlineConfirmed: bigint; debt: bigint } {
+  const r = { cash: 0n, onlinePending: 0n, onlineConfirmed: 0n, debt: 0n };
+  for (const s of trip.stops) {
+    if (s.outcome !== "DELIVERED" && s.outcome !== "PARTIAL") continue;
+    const payable = toTiyin(s.total) - (s.outcome === "PARTIAL" ? toTiyin(s.returnTotal) : 0n);
+    const cash = toTiyin(s.cashCollected);
+    const online = s.online && s.online.status !== "REJECTED" ? toTiyin(s.online.amount) : 0n;
+    r.cash += cash;
+    if (s.online?.status === "PENDING") r.onlinePending += online;
+    if (s.online?.status === "CONFIRMED") r.onlineConfirmed += online;
+    const left = payable - cash - online;
+    if (left > 0n) r.debt += left;
+  }
+  return r;
+}

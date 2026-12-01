@@ -18721,6 +18721,90 @@
         "tags" : [ "trips" ]
       }
     },
+    "/api/trips/debt-requests" : {
+      "get" : {
+        "operationId" : "debtRequests",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DebtRequest"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qarzga ruxsat soʻrovlari (kutilayotgan)",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/debt-requests/{requestId}/approve" : {
+      "post" : {
+        "operationId" : "approveDebt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Qarzga ruxsat berish",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/debt-requests/{requestId}/reject" : {
+      "post" : {
+        "description" : "Sabab majburiy.",
+        "operationId" : "rejectDebt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "requestId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Qarzga ruxsatni rad etish",
+        "tags" : [ "trips" ]
+      }
+    },
     "/api/trips/handed" : {
       "get" : {
         "description" : "So'nggi 30 kun: o'zi olib ketdi yoki reys bilan (prototip «Topshirilgan»).",
@@ -18793,6 +18877,137 @@
           }
         },
         "summary" : "Yakunlangan reyslarim (haydovchi)",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/online" : {
+      "get" : {
+        "operationId" : "pendingOnline",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OnlinePayment"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Tasdiqlanmagan online toʻlovlar (HD5)",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/online/{onlineId}/confirm" : {
+      "post" : {
+        "description" : "MT (terminal/bank hisobi) o'tkaziladi — mijoz qarzi kamayadi.",
+        "operationId" : "confirmOnline",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "onlineId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OnlineConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashAcceptResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Online toʻlov tushdi",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/online/{onlineId}/receipt" : {
+      "get" : {
+        "operationId" : "onlineReceipt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "onlineId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Online toʻlov cheki (rasm)",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/online/{onlineId}/reject" : {
+      "post" : {
+        "description" : "Sabab majburiy; summa mijoz qarzida qoladi.",
+        "operationId" : "rejectOnline",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "onlineId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Online toʻlov tushmadi",
         "tags" : [ "trips" ]
       }
     },
@@ -19219,6 +19434,35 @@
         "tags" : [ "trips" ]
       }
     },
+    "/api/trips/{id}/load-all" : {
+      "post" : {
+        "description" : "Belgilanmagan barcha buyurtmalar hujjatdagi joylar soni bilan qabul qilinadi.",
+        "operationId" : "loadAll",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoadAllResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "«Hammasi toʻgʻri» (HD1)",
+        "tags" : [ "trips" ]
+      }
+    },
     "/api/trips/{id}/money" : {
       "get" : {
         "operationId" : "money",
@@ -19462,6 +19706,53 @@
         "tags" : [ "trips" ]
       }
     },
+    "/api/trips/{id}/stops/{stopId}/debt-request" : {
+      "post" : {
+        "description" : "Naqd buyurtma: menejer (Filial rahbari) yoki Direktor tasdiqlaydi.",
+        "operationId" : "requestDebt",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "stopId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DebtRequestBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DebtRequestResult"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "«Toʻliq qarzga» ruxsat soʻrovi (HD4)",
+        "tags" : [ "trips" ]
+      }
+    },
     "/api/trips/{id}/stops/{stopId}/deliver" : {
       "post" : {
         "description" : "Kamida 1 rasm majburiy; naqd to'lovda olingan summa.",
@@ -19643,7 +19934,7 @@
     },
     "/api/trips/{id}/stops/{stopId}/photos" : {
       "post" : {
-        "description" : "JPEG/PNG/WEBP, ≤ 5 MB. signature=true — mijoz imzosi (ixtiyoriy).",
+        "description" : "JPEG/PNG/WEBP, ≤ 5 MB. signature=true — mijoz imzosi (ixtiyoriy); receipt=true — online to'lov cheki (HD5).",
         "operationId" : "photo",
         "parameters" : [ {
           "in" : "path",
@@ -19664,6 +19955,14 @@
         }, {
           "in" : "query",
           "name" : "signature",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "receipt",
           "required" : false,
           "schema" : {
             "type" : "boolean",
@@ -26245,6 +26544,82 @@
         },
         "required" : [ "groupDebt", "groupRows", "rows", "today", "totals" ]
       },
+      "DebtRequest" : {
+        "type" : "object",
+        "properties" : {
+          "customer" : {
+            "type" : "string"
+          },
+          "debt" : {
+            "type" : "string",
+            "description" : "Mijozning hozirgi qarzi"
+          },
+          "driver" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "limit" : {
+            "type" : "string",
+            "description" : "Kredit limiti"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "APPROVED", "REJECTED" ]
+          },
+          "stopId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "total" : {
+            "type" : "string"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "customer", "driver", "id", "orderId", "orderNumber", "requestedAt", "status", "stopId", "total", "tripId", "tripNumber" ]
+      },
+      "DebtRequestBody" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
+      },
+      "DebtRequestResult" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id" ]
+      },
       "DebtRow" : {
         "type" : "object",
         "properties" : {
@@ -26322,6 +26697,17 @@
         },
         "required" : [ "branches", "debt", "id", "maxOverdueDays", "name", "overdue" ]
       },
+      "DecisionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "Rad etishda majburiy",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
+      },
       "DeliverRequest" : {
         "type" : "object",
         "properties" : {
@@ -26330,6 +26716,17 @@
             "description" : "Naqd olingan summa, masalan «25000.00»",
             "maxLength" : 24,
             "minLength" : 0
+          },
+          "online" : {
+            "type" : "string",
+            "description" : "HD2: online summa (karta, Click, Payme, bank) — Kassir tasdig'ini kutadi",
+            "maxLength" : 24,
+            "minLength" : 0
+          },
+          "onlineMethod" : {
+            "type" : "string",
+            "description" : "Online usuli (online > 0 bo'lsa majburiy)",
+            "enum" : [ "CARD", "CLICK", "PAYME", "BANK" ]
           }
         }
       },
@@ -30151,16 +30548,32 @@
         },
         "required" : [ "newPrice", "priceTypeId", "productId" ]
       },
+      "LoadAllResult" : {
+        "type" : "object",
+        "properties" : {
+          "loaded" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "loaded" ]
+      },
       "LoadRequest" : {
         "type" : "object",
         "properties" : {
           "places" : {
             "type" : "integer",
             "format" : "int32",
-            "minimum" : 1
+            "description" : "Berilmasa — hujjatdagi son; farq bo'lsa sabab majburiy",
+            "minimum" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "HD1: «Farq bor» sababi",
+            "maxLength" : 300,
+            "minLength" : 0
           }
-        },
-        "required" : [ "places" ]
+        }
       },
       "Location" : {
         "type" : "object",
@@ -31415,6 +31828,73 @@
           }
         },
         "required" : [ "branchId", "counterpartyId" ]
+      },
+      "OnlineConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "accountId" ]
+      },
+      "OnlinePayment" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "driver" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "CARD", "CLICK", "PAYME", "BANK" ]
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "receipt" : {
+            "type" : "boolean",
+            "description" : "Chek rasmi bor"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "CONFIRMED", "REJECTED" ]
+          },
+          "stopId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "createdAt", "customer", "customerId", "driver", "id", "method", "orderId", "orderNumber", "receipt", "status", "stopId", "tripId", "tripNumber" ]
       },
       "OpenDocView" : {
         "type" : "object",
@@ -33499,6 +33979,16 @@
             },
             "maxItems" : 200,
             "minItems" : 1
+          },
+          "online" : {
+            "type" : "string",
+            "description" : "HD2: online summa",
+            "maxLength" : 24,
+            "minLength" : 0
+          },
+          "onlineMethod" : {
+            "type" : "string",
+            "enum" : [ "CARD", "CLICK", "PAYME", "BANK" ]
           },
           "reason" : {
             "type" : "string",
@@ -39419,6 +39909,23 @@
         },
         "required" : [ "categories", "countries", "expired", "expiry", "manufacturers", "near", "products", "quarantine", "suppliers", "supplyBy", "transitDocs", "transitQty", "warehouses", "zoneTypes" ]
       },
+      "StopOnline" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "CARD", "CLICK", "PAYME", "BANK" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "CONFIRMED", "REJECTED" ]
+          }
+        },
+        "required" : [ "amount", "method", "status" ]
+      },
       "StopOrderRequest" : {
         "type" : "object",
         "properties" : {
@@ -41307,6 +41814,10 @@
           "customer" : {
             "type" : "string"
           },
+          "debtRequest" : {
+            "type" : "string",
+            "description" : "HD4: «Toʻliq qarzga» so'rovi holati: PENDING, APPROVED, REJECTED"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int64"
@@ -41316,9 +41827,22 @@
             "format" : "int32",
             "description" : "Buyurtma qatorlari soni"
           },
+          "loadNote" : {
+            "type" : "string",
+            "description" : "HD1: farq sababi"
+          },
           "loadedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "loadedPlaces" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "HD1: yuklashda farq — haqiqiy joylar soni"
+          },
+          "online" : {
+            "$ref" : "#/components/schemas/StopOnline",
+            "description" : "HD5: online to'lov (tasdiq holati bilan)"
           },
           "orderId" : {
             "type" : "integer",

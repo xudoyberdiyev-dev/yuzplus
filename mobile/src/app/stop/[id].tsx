@@ -3,31 +3,33 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Banknote, Camera, Check, CheckCircle2, ChevronLeft, Signature } from "lucide-react-native";
-import { useT, type MessageKey } from "../../i18n";
+import { Camera, Check, CheckCircle2, ChevronLeft, Signature } from "lucide-react-native";
+import { useT } from "../../i18n";
 import { ApiError } from "../../lib/api";
-import { formatTiyin } from "../../lib/format";
-import { cashDigits, checkCash, digitsToTiyin, groupDigits, tiyinToApi, tiyinToDigits } from "../../lib/stop-view";
+import { toTiyin } from "../../lib/format";
 import { enqueue, isNetworkError, sendOutcome } from "../../lib/queue";
 import { recordPoint } from "../../lib/location";
 import { loadTrip } from "../../lib/trip-source";
-import { deliver, uploadPhoto } from "../../lib/trips";
-import { stops, stopToCollect, type TripStop } from "../../lib/trip-view";
+import { deliver, requestDebt, uploadPhoto } from "../../lib/trips";
+import { stops, type TripStop } from "../../lib/trip-view";
+import { debtApproval, defaultPay, planPayment, type PayInput } from "../../lib/pay-view";
 import { useAsync } from "../../lib/use-async";
-import { Card, Chip, ErrorState, Loading, Notice, StatusIcons, mono } from "../../ui/blocks";
+import { Card, ErrorState, Loading, Notice, mono } from "../../ui/blocks";
 import { Button } from "../../ui/parts";
 import { OutcomeSheet } from "../../ui/outcome-sheet";
+import { PaymentCard } from "../../ui/payment-card";
 import { SignatureSheet } from "../../ui/signature-sheet";
 import { color, font, radius, space, text } from "../../ui/theme";
 
-/** Bekatda (dizayn «Bekatda — yetkazish»): rasm (majburiy), naqd summa (kam — mijoz qarzi), Yetkazildi / Qisman / Yetkazilmadi. */
+/** Bekatda (dizayn «Bekatda — yetkazish»): rasm (majburiy), toʻlov (HD2: toʻliq / qisman / qarzga; naqd / online / aralash), Yetkazildi / Qisman / Yetkazilmadi. */
 export default function Stop() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const trip = useAsync(loadTrip);
-  const [digits, setDigits] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"photo" | "deliver" | null>(null);
+  const [pay, setPay] = useState<PayInput | null>(null);
+  const [receipt, setReceipt] = useState(false);
+  const [busy, setBusy] = useState<"photo" | "deliver" | "ask" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"partial" | "undelivered" | null>(null);
   const [signing, setSigning] = useState(false);
@@ -50,17 +52,17 @@ export default function Stop() {
     );
   }
   const tripId = data.id;
-  const due = stopToCollect(stop);
-  const isCash = due > 0n;
-  const value = digits ?? tiyinToDigits(due);
-  const collected = digitsToTiyin(value);
-  const cash = checkCash(due, collected);
+  const due = toTiyin(stop.total);
+  const value = pay ?? defaultPay(stop.paymentType);
+  const plan = planPayment(due, value);
+  const approval = debtApproval(stop.paymentType, value.mode, stop.debtRequest);
+  const blocked = plan.error !== null || approval === "ask" || approval === "pending" || approval === "rejected";
 
   function failure(e: unknown) {
     setError(e instanceof ApiError && e.problem.status > 0 && e.problem.detail ? e.problem.detail : t("common.saveError"));
   }
 
-  async function takePhoto() {
+  async function takePhoto(isReceipt = false) {
     setError(null);
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) return setError(t("stop.cameraDenied"));
@@ -69,14 +71,29 @@ export default function Stop() {
     if (!asset) return;
     setBusy("photo");
     try {
-      await uploadPhoto(tripId, stop!.id, asset.uri);
+      await uploadPhoto(tripId, stop!.id, asset.uri, false, isReceipt);
+      if (isReceipt) setReceipt(true);
       await trip.reload();
     } catch (e) {
       if (isNetworkError(e)) {
         // Internet yoʻq — rasm navbatga, keyin oʻzi yuboriladi
-        await enqueue({ kind: "photo", tripId, stopId: stop!.id, uri: asset.uri, signature: false });
+        await enqueue({ kind: "photo", tripId, stopId: stop!.id, uri: asset.uri, signature: false, receipt: isReceipt });
+        if (isReceipt) setReceipt(true);
         await trip.reload();
       } else failure(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function askDebt() {
+    setBusy("ask");
+    setError(null);
+    try {
+      await requestDebt(tripId, stop!.id, null);
+      await trip.reload();
+    } catch (e) {
+      failure(e);
     } finally {
       setBusy(null);
     }
@@ -86,10 +103,10 @@ export default function Stop() {
     setBusy("deliver");
     setError(null);
     void recordPoint(tripId, stop!.id, "DELIVERED");
-    const amount = isCash ? tiyinToApi(collected) : null;
+    const body = plan.body;
     try {
       // EQ3: rasm hali navbatda boʻlsa — natija ham navbatga, rasmdan keyin yuboriladi
-      await sendOutcome({ kind: "deliver", tripId, stopId: stop!.id, cash: amount }, () => deliver(tripId, stop!.id, amount));
+      await sendOutcome({ kind: "deliver", tripId, stopId: stop!.id, ...body }, () => deliver(tripId, stop!.id, body));
       router.replace("/home");
     } catch (e) {
       failure(e);
@@ -141,42 +158,19 @@ export default function Stop() {
           </Card>
         </Pressable>
 
-        {isCash ? (
-          <Card accent="active">
-            <View style={styles.spread}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Banknote size={20} strokeWidth={1.5} color={color.primaryButton} />
-                <Text style={text.bodyStrong}>{t("stop.cash")}</Text>
-              </View>
-              <Text style={[text.caption, { fontSize: 13 }]}>{t("stop.cashDue", { amount: formatTiyin(due) })}</Text>
-            </View>
-            <Text style={text.label} nativeID="cash">
-              {t("stop.cashTaken")}
-            </Text>
-            <TextInput
-              accessibilityLabelledBy="cash"
-              value={groupDigits(value)}
-              onChangeText={(v) => setDigits(cashDigits(v))}
-              keyboardType="number-pad"
-              style={[styles.amount, cash.kind === "over" && { borderColor: color.danger }]}
-            />
-            <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-              <Pressable accessibilityRole="button" onPress={() => setDigits(tiyinToDigits(due))}>
-                <Chip label={t("stop.cashFull")} tone="info" icon={cash.kind === "full" ? CheckCircle2 : undefined} />
-              </Pressable>
-              {cash.kind === "short" ? <Chip label={t("stop.cashShort", { amount: formatTiyin(cash.short) })} tone="warning" /> : null}
-            </View>
-            {cash.kind === "short" ? (
-              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-                <StatusIcons.warn size={16} strokeWidth={1.5} color={color.warning} />
-                <Text style={[text.caption, { color: color.warning, fontSize: 13 }]}>{t("stop.cashDebt", { amount: formatTiyin(cash.short) })}</Text>
-              </View>
-            ) : null}
-            {cash.kind === "over" ? <Text style={[text.caption, { color: color.danger, fontSize: 13 }]}>{t("stop.cashOver")}</Text> : null}
-          </Card>
-        ) : (
-          <Notice tone="info">{t("stop.noCash", { payment: t(`pay.${stop.paymentType}` as MessageKey) })}</Notice>
-        )}
+        <PaymentCard
+          due={due}
+          paymentType={stop.paymentType}
+          debtRequest={stop.debtRequest}
+          value={value}
+          plan={plan}
+          onChange={setPay}
+          receipt={receipt}
+          onReceipt={() => void takePhoto(true)}
+          onAskDebt={() => void askDebt()}
+          onRefresh={() => void trip.reload()}
+          busy={busy !== null}
+        />
         {error ? <Notice>{error}</Notice> : null}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
@@ -184,7 +178,7 @@ export default function Stop() {
           label={t("stop.delivered")}
           icon={CheckCircle2}
           loading={busy === "deliver"}
-          disabled={!hasPhoto || cash.kind === "over" || busy !== null}
+          disabled={!hasPhoto || blocked || busy !== null}
           onPress={() => void markDelivered()}
         />
         <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -220,6 +214,9 @@ export default function Stop() {
           tripId={tripId}
           stop={stop}
           initialTab={sheet}
+          onReload={() => void trip.reload()}
+          onReceipt={() => void takePhoto(true)}
+          receipt={receipt}
           onClose={() => setSheet(null)}
           onDone={() => {
             setSheet(null);

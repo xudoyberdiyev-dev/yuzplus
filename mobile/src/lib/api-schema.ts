@@ -8137,6 +8137,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/debt-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qarzga ruxsat soʻrovlari (kutilayotgan) */
+        get: operations["debtRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/debt-requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Qarzga ruxsat berish */
+        post: operations["approveDebt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/debt-requests/{requestId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qarzga ruxsatni rad etish
+         * @description Sabab majburiy.
+         */
+        post: operations["rejectDebt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/handed": {
         parameters: {
             query?: never;
@@ -8191,6 +8245,80 @@ export interface paths {
         get: operations["mineHistory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tasdiqlanmagan online toʻlovlar (HD5) */
+        get: operations["pendingOnline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/online/{onlineId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Online toʻlov tushdi
+         * @description MT (terminal/bank hisobi) o'tkaziladi — mijoz qarzi kamayadi.
+         */
+        post: operations["confirmOnline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/online/{onlineId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Online toʻlov cheki (rasm) */
+        get: operations["onlineReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/online/{onlineId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Online toʻlov tushmadi
+         * @description Sabab majburiy; summa mijoz qarzida qoladi.
+         */
+        post: operations["rejectOnline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8418,6 +8546,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{id}/load-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Hammasi toʻgʻri» (HD1)
+         * @description Belgilanmagan barcha buyurtmalar hujjatdagi joylar soni bilan qabul qilinadi.
+         */
+        post: operations["loadAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{id}/money": {
         parameters: {
             query?: never;
@@ -8552,6 +8700,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{id}/stops/{stopId}/debt-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Toʻliq qarzga» ruxsat soʻrovi (HD4)
+         * @description Naqd buyurtma: menejer (Filial rahbari) yoki Direktor tasdiqlaydi.
+         */
+        post: operations["requestDebt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{id}/stops/{stopId}/deliver": {
         parameters: {
             query?: never;
@@ -8637,7 +8805,7 @@ export interface paths {
         put?: never;
         /**
          * Yetkazish rasmi
-         * @description JPEG/PNG/WEBP, ≤ 5 MB. signature=true — mijoz imzosi (ixtiyoriy).
+         * @description JPEG/PNG/WEBP, ≤ 5 MB. signature=true — mijoz imzosi (ixtiyoriy); receipt=true — online to'lov cheki (HD5).
          */
         post: operations["photo"];
         delete?: never;
@@ -11311,6 +11479,37 @@ export interface components {
             today: string;
             totals: components["schemas"]["Buckets"];
         };
+        DebtRequest: {
+            customer: string;
+            /** @description Mijozning hozirgi qarzi */
+            debt?: string;
+            driver: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Kredit limiti */
+            limit?: string;
+            note?: string;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            /** Format: int64 */
+            stopId: number;
+            total: string;
+            /** Format: int64 */
+            tripId: number;
+            tripNumber: string;
+        };
+        DebtRequestBody: {
+            note?: string;
+        };
+        DebtRequestResult: {
+            /** Format: int64 */
+            id: number;
+        };
         DebtRow: {
             buckets: components["schemas"]["Buckets"];
             /** Format: int64 */
@@ -11346,9 +11545,20 @@ export interface components {
             name: string;
             overdue: string;
         };
+        DecisionRequest: {
+            /** @description Rad etishda majburiy */
+            reason?: string;
+        };
         DeliverRequest: {
             /** @description Naqd olingan summa, masalan «25000.00» */
             cash?: string;
+            /** @description HD2: online summa (karta, Click, Payme, bank) — Kassir tasdig'ini kutadi */
+            online?: string;
+            /**
+             * @description Online usuli (online > 0 bo'lsa majburiy)
+             * @enum {string}
+             */
+            onlineMethod?: "CARD" | "CLICK" | "PAYME" | "BANK";
         };
         Denomination: {
             /** Format: int32 */
@@ -12834,9 +13044,18 @@ export interface components {
             /** Format: int64 */
             productId: number;
         };
-        LoadRequest: {
+        LoadAllResult: {
             /** Format: int32 */
-            places: number;
+            loaded: number;
+        };
+        LoadRequest: {
+            /**
+             * Format: int32
+             * @description Berilmasa — hujjatdagi son; farq bo'lsa sabab majburiy
+             */
+            places?: number;
+            /** @description HD1: «Farq bor» sababi */
+            reason?: string;
         };
         Location: {
             branch: string;
@@ -13391,6 +13610,35 @@ export interface components {
             /** Format: int64 */
             counterpartyId: number;
             note?: string;
+        };
+        OnlineConfirmRequest: {
+            /** Format: int64 */
+            accountId: number;
+        };
+        OnlinePayment: {
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            driver: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            method: "CARD" | "CLICK" | "PAYME" | "BANK";
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** @description Chek rasmi bor */
+            receipt: boolean;
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "REJECTED";
+            /** Format: int64 */
+            stopId: number;
+            /** Format: int64 */
+            tripId: number;
+            tripNumber: string;
         };
         OpenDocView: {
             /** Format: date */
@@ -14255,6 +14503,10 @@ export interface components {
             /** @description Naqd olingan summa (qolgan summagacha) */
             cash?: string;
             lines: components["schemas"]["ReturnedLine"][];
+            /** @description HD2: online summa */
+            online?: string;
+            /** @enum {string} */
+            onlineMethod?: "CARD" | "CLICK" | "PAYME" | "BANK";
             reason: string;
         };
         PayeeAccount: {
@@ -16666,6 +16918,13 @@ export interface components {
             warehouses: components["schemas"]["Facet"][];
             zoneTypes: components["schemas"]["CodeCount"][];
         };
+        StopOnline: {
+            amount: string;
+            /** @enum {string} */
+            method: "CARD" | "CLICK" | "PAYME" | "BANK";
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "REJECTED";
+        };
         StopOrderRequest: {
             stopIds: number[];
         };
@@ -17440,6 +17699,8 @@ export interface components {
             address?: string;
             cashCollected?: string;
             customer: string;
+            /** @description HD4: «Toʻliq qarzga» so'rovi holati: PENDING, APPROVED, REJECTED */
+            debtRequest?: string;
             /** Format: int64 */
             id: number;
             /**
@@ -17447,8 +17708,17 @@ export interface components {
              * @description Buyurtma qatorlari soni
              */
             lines: number;
+            /** @description HD1: farq sababi */
+            loadNote?: string;
             /** Format: date-time */
             loadedAt?: string;
+            /**
+             * Format: int32
+             * @description HD1: yuklashda farq — haqiqiy joylar soni
+             */
+            loadedPlaces?: number;
+            /** @description HD5: online to'lov (tasdiq holati bilan) */
+            online?: components["schemas"]["StopOnline"];
             /** Format: int64 */
             orderId: number;
             orderNumber: string;
@@ -29874,6 +30144,72 @@ export interface operations {
             };
         };
     };
+    debtRequests: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtRequest"][];
+                };
+            };
+        };
+    };
+    approveDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rejectDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     handed: {
         parameters: {
             query?: {
@@ -29933,6 +30269,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TripSummary"][];
                 };
+            };
+        };
+    };
+    pendingOnline: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"][];
+                };
+            };
+        };
+    };
+    confirmOnline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                onlineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnlineConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashAcceptResult"];
+                };
+            };
+        };
+    };
+    onlineReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                onlineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    rejectOnline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                onlineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -30230,6 +30660,28 @@ export interface operations {
             };
         };
     };
+    loadAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadAllResult"];
+                };
+            };
+        };
+    };
     money: {
         parameters: {
             query?: never;
@@ -30399,6 +30851,33 @@ export interface operations {
             };
         };
     };
+    requestDebt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                stopId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtRequestResult"];
+                };
+            };
+        };
+    };
     deliver: {
         parameters: {
             query?: never;
@@ -30507,6 +30986,7 @@ export interface operations {
         parameters: {
             query?: {
                 signature?: boolean;
+                receipt?: boolean;
             };
             header?: never;
             path: {

@@ -65,3 +65,17 @@ test("reys yakuni: olinishi kerak, natijalar soni", async () => {
   assert.equal(cashDue(t), 63200000n);
   assert.deepEqual(outcomeCounts(t), { delivered: 2, partial: 1, undelivered: 1 });
 });
+
+test("HD6: reys yakuni — naqd / online / qarzga", async () => {
+  const { paymentTotals } = await import("./trip-view.ts");
+  const base = { cashCollected: null, returnTotal: null, online: null, outcome: "DELIVERED" };
+  const t = {
+    stops: [
+      { ...base, total: "1000.00", cashCollected: "600.00", online: { amount: "400.00", method: "CLICK", status: "PENDING" } },
+      { ...base, total: "2000.00", online: { amount: "300.00", method: "BANK", status: "REJECTED" } },
+      { ...base, total: "1000.00", outcome: "PARTIAL", returnTotal: "200.00", cashCollected: "300.00" },
+      { ...base, total: "500.00", outcome: "UNDELIVERED" },
+    ],
+  } as unknown as TripDetail;
+  assert.deepEqual(paymentTotals(t), { cash: 90_000n, onlinePending: 40_000n, onlineConfirmed: 0n, debt: 250_000n });
+});
