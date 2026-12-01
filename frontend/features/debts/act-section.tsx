@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { Alert } from "@/components/ui/alert";
 import { ScrollText } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, ErrorState } from "@/components/ui/system-states";
@@ -90,6 +91,10 @@ export function ActSection(props: { side: "CUSTOMER" | "SUPPLIER"; counterpartyI
           <Sum label={t("credit")} value={act.data.creditTotal} currency={t("currency")} />
           <Sum label={t("closing", { date: formatIsoDate(act.data.to) })} value={act.data.closing} currency={t("currency")} strong />
         </dl>
+      ) : null}
+      {act.data?.damaged ? (
+        // HQ2 (egasi 01.12.2026): shikastlangan tovar qarzda qoladi, lekin alohida koʻrsatiladi
+        <Alert tone="warning" title={t("damaged", { amount: formatMoney(act.data.damaged) })} />
       ) : null}
       {act.error ? (
         <ErrorState onRetry={() => act.refetch()} />

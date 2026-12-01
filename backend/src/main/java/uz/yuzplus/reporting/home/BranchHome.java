@@ -174,10 +174,15 @@ class BranchHome {
     private SalesRaw sales(long branchId, LocalDate f, LocalDate t) {
         return jdbc.sql("""
                 SELECT coalesce(sum(net), 0) AS net, coalesce(sum(cost), 0) AS cost, coalesce(sum(docs), 0) AS docs FROM (
-                    SELECT s.total - s.vat_total AS net, s.cost_total AS cost, 1 AS docs FROM sale s
+                    -- HQ1: QQS to'lovchi filialda tannarx ham QQSsiz
+                    SELECT s.total - s.vat_total AS net, CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(sl.cost * sl.qty * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
+                                                         WHERE sl.sale_id = s.id) ELSE s.cost_total END AS cost, 1 AS docs
+                    FROM sale s JOIN branch br ON br.id = s.branch_id
                     WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND s.branch_id = :b
                     UNION ALL
-                    SELECT -(r.total - r.vat_total), -r.cost_total, 0 FROM sales_return r
+                    SELECT -(r.total - r.vat_total), -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(rl.cost * rl.qty * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
+                                                         WHERE rl.return_id = r.id) ELSE r.cost_total END), 0
+                    FROM sales_return r JOIN branch br ON br.id = r.branch_id
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t AND r.branch_id = :b
                 ) x""")
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId)

@@ -101,7 +101,8 @@ export function ReceiptLinesGrid({
   const editable = mode === "edit";
   const grid = `44px ${keys.map((k) => WIDTH[k]).join(" ")}${editable ? " 40px" : ""}`;
   const today = todayTashkent();
-  const { expiryWarnDays } = useThresholds();
+  // HQ3: kirimda — alohida chegara (sozlama «receiptMinShelfDays», standart 90 kun)
+  const { receiptMinShelfDays: expiryWarnDays } = useThresholds();
   const meta = (productId: number) => server.find((l) => l.productId === productId);
 
   function focus(row: number, key: GridKey) {

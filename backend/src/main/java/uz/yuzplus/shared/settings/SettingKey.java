@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 public enum SettingKey {
     expiryWarnDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     invRemindDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
+    /** Kirimda yaroqlilik muddati shuncha kundan kam qolsa — ogohlantirish (HQ3, egasi 01.12.2026; standart 90). */
+    receiptMinShelfDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     orderLateDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),
     limitBranchPct(Section.SALES, Kind.PCT, Scope.DIRECTOR),
     overdueDirDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),

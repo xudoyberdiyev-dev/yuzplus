@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, PackageOpen, Pencil } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -39,8 +40,10 @@ export function BatchEditPage() {
   const [pick, setPick] = useState<number | null>(null);
   const own = me.data && !me.data.allBranches ? (me.data.branchId ?? null) : null;
   const branchId = own ?? pick ?? scope ?? active[0]?.id ?? null;
-  const [q, setQ] = useState("");
-  const [debounced, setDebounced] = useState("");
+  // HQ3: «Muddat nazorati»dan tez tuzatish — ?q=<partiya raqami>
+  const initial = useSearchParams().get("q") ?? "";
+  const [q, setQ] = useState(initial);
+  const [debounced, setDebounced] = useState(initial);
   useEffect(() => {
     const h = setTimeout(() => setDebounced(q.trim()), 300);
     return () => clearTimeout(h);

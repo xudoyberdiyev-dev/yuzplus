@@ -378,9 +378,8 @@ test("Ombor mudiri: hisobdan oʻtkazadi va reys tuzadi", async ({ page }) => {
 test("Haydovchi: qabul qiladi, yetkazadi (rasm + naqd), reysni yakunlaydi", async ({ page }) => {
   await firstLogin(page, "driver.1");
   await page.goto("/driver");
-  await page.getByRole("button", { name: "Qabul qildim" }).click();
-  await field(page, "Sanagan joylar soni").fill("1");
-  await page.getByRole("button", { name: "Qabul qildim" }).click();
+  // HD1: joylar soni hujjatdagidek — ✓ («Toʻgʻri»)
+  await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
   await expect(page.getByText("Qabul qilindi: 1 / 1")).toBeVisible();
   await page.getByRole("button", { name: "Yuklab boʻlindi — reysni boshlash" }).click();
   await expect(page.getByText("Reys boshlandi").first()).toBeVisible();
@@ -389,7 +388,8 @@ test("Haydovchi: qabul qiladi, yetkazadi (rasm + naqd), reysni yakunlaydi", asyn
   await expect(page.getByText("Rasm: 1")).toBeVisible();
   await page.getByRole("button", { name: "Yetkazildi", exact: true }).click();
   const deliverModal = page.getByRole("dialog", { name: `Yetkazildi · ${CUSTOMER}` });
-  await field(deliverModal, "Naqd olindi").fill("20.000,00");
+  // HD2: naqd buyurtma — standart «Toʻliq toʻlov» · «Naqd» (20 000)
+  await expect(deliverModal.getByRole("radio", { name: "Toʻliq toʻlov" })).toHaveAttribute("aria-checked", "true");
   await deliverModal.getByRole("button", { name: "Yetkazildi deb belgilash" }).click();
   await page.getByRole("button", { name: "Reysni yakunlash" }).click();
   await expect(page.getByText("Reys yakunlandi").first()).toBeVisible();
@@ -690,9 +690,7 @@ test("Haydovchi: qisman yetkazadi (3 ta qaytdi)", async ({ page }) => {
   await login(page, "driver.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/driver");
-  await page.getByRole("button", { name: "Qabul qildim" }).click();
-  await field(page, "Sanagan joylar soni").fill("1");
-  await page.getByRole("button", { name: "Qabul qildim" }).click();
+  await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
   await page.getByRole("button", { name: "Yuklab boʻlindi — reysni boshlash" }).click();
   await expect(page.getByText("Reys boshlandi").first()).toBeVisible();
   await page.getByLabel(`Rasm: ${CUSTOMER}`).setInputFiles({ name: "qisman.png", mimeType: "image/png", buffer: PNG });
@@ -828,9 +826,7 @@ test("Haydovchi: «Yetkazilmadi» (sabab bilan), reysni yakunlaydi", async ({ pa
   await login(page, "driver.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/driver");
-  await page.getByRole("button", { name: "Qabul qildim" }).click();
-  await field(page, "Sanagan joylar soni").fill("1");
-  await page.getByRole("button", { name: "Qabul qildim" }).click();
+  await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
   await page.getByRole("button", { name: "Yuklab boʻlindi — reysni boshlash" }).click();
   await expect(page.getByText("Reys boshlandi").first()).toBeVisible();
   await page.getByRole("button", { name: "Yetkazilmadi", exact: true }).click();

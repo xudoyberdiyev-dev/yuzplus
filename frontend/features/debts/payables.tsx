@@ -149,6 +149,10 @@ export function PayablesPage() {
             )}
           >
             {formatMoney(r.left)}
+            {r.damaged ? (
+              // HQ2: qarzning bir qismi — shikastlangan tovar uchun (qarzda qoladi)
+              <span className="block text-caption font-normal text-warning">{t("damaged", { amount: formatMoney(r.damaged) })}</span>
+            ) : null}
           </span>
         );
       },

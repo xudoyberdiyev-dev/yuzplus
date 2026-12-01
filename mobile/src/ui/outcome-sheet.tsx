@@ -4,10 +4,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useT, type MessageKey } from "../i18n";
 import { ApiError } from "../lib/api";
 import { formatMoney, formatTiyin, toTiyin } from "../lib/format";
-import { returnedAmount, tiyinToApi } from "../lib/stop-view";
+import { returnedAmount } from "../lib/stop-view";
 import { sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
-import { partial, stopLines, undeliver } from "../lib/trips";
+import { partial, requestDebt, stopLines, undeliver } from "../lib/trips";
+import { debtApproval, defaultPay, planPayment, type PayInput } from "../lib/pay-view";
+import { PaymentCard } from "./payment-card";
 import type { TripStop } from "../lib/trip-view";
 import { useAsync } from "../lib/use-async";
 import { Card, ErrorState, Loading, Notice } from "./blocks";
@@ -24,12 +26,18 @@ export function OutcomeSheet({
   initialTab,
   onClose,
   onDone,
+  onReload,
+  onReceipt,
+  receipt,
 }: {
   tripId: number;
   stop: TripStop;
   initialTab: "partial" | "undelivered";
   onClose: () => void;
   onDone: () => void;
+  onReload: () => void;
+  onReceipt: () => void;
+  receipt: boolean;
 }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
@@ -40,10 +48,15 @@ export function OutcomeSheet({
   const [other, setOther] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pay, setPay] = useState<PayInput | null>(null);
 
   const back = returnedAmount(lines.data ?? [], returned);
   const pays = toTiyin(stop.total) - back;
   const anyReturned = Object.values(returned).some((q) => q > 0);
+  const payValue = pay ?? defaultPay(stop.paymentType);
+  const plan = planPayment(pays > 0n ? pays : 0n, payValue);
+  const approval = debtApproval(stop.paymentType, payValue.mode, stop.debtRequest);
+  const payBlocked = plan.error !== null || approval === "ask" || approval === "pending" || approval === "rejected";
   const reasonText = reason === "other" ? other.trim() : reason ? t(`sheet.reasons.${reason}` as MessageKey) : "";
 
   async function submit() {
@@ -51,13 +64,13 @@ export function OutcomeSheet({
     setError(null);
     try {
       const body = (lines.data ?? []).map((l) => ({ saleLineId: l.id, qty: Math.min(returned[l.id] ?? 0, l.qty) })).filter((l) => l.qty > 0);
-      // Naqd toʻlovda mijoz qolgan summani toʻlaydi (taxminiy; server oshib ketsa rad etadi)
-      const cash = stop.paymentType === "CASH" ? tiyinToApi(pays) : null;
+      // HD2: toʻlov (taxminiy qoldiqdan; server oshib ketsa rad etadi)
+      const payBody = plan.body;
       void recordPoint(tripId, stop.id, tab === "partial" ? "PARTIAL" : "UNDELIVERED");
       // EQ3: shu bekat rasmi navbatda boʻlsa — natija ham navbatga (rasmdan keyin); internet yoʻq — navbatga
       if (tab === "partial")
-        await sendOutcome({ kind: "partial", tripId, stopId: stop.id, reason: t("sheet.partialReason"), lines: body, cash }, () =>
-          partial(tripId, stop.id, t("sheet.partialReason"), body, cash),
+        await sendOutcome({ kind: "partial", tripId, stopId: stop.id, reason: t("sheet.partialReason"), lines: body, ...payBody }, () =>
+          partial(tripId, stop.id, t("sheet.partialReason"), body, payBody),
         );
       else await sendOutcome({ kind: "undeliver", tripId, stopId: stop.id, reason: reasonText }, () => undeliver(tripId, stop.id, reasonText));
       onDone();
@@ -85,7 +98,7 @@ export function OutcomeSheet({
             );
           })}
         </View>
-        <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: space.md, paddingVertical: space.md }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: space.md, paddingVertical: space.md }} keyboardShouldPersistTaps="handled">
           {tab === "partial" ? (
             <>
               <Text style={[text.body, { color: color.textSecondary, fontSize: 14 }]}>{t("sheet.partialIntro")}</Text>
@@ -132,6 +145,26 @@ export function OutcomeSheet({
                 </View>
                 <Text style={[text.caption, { fontSize: 11 }]}>{t("sheet.estimate")}</Text>
               </Card>
+              {anyReturned ? (
+                <PaymentCard
+                  due={pays > 0n ? pays : 0n}
+                  paymentType={stop.paymentType}
+                  debtRequest={stop.debtRequest}
+                  value={payValue}
+                  plan={plan}
+                  onChange={setPay}
+                  receipt={receipt}
+                  onReceipt={onReceipt}
+                  onAskDebt={() => {
+                    setError(null);
+                    requestDebt(tripId, stop.id, null).then(onReload, (e: unknown) =>
+                      setError(e instanceof ApiError && e.problem.status > 0 && e.problem.detail ? e.problem.detail : t("common.saveError")),
+                    );
+                  }}
+                  onRefresh={onReload}
+                  busy={busy}
+                />
+              ) : null}
             </>
           ) : (
             <>
@@ -167,7 +200,7 @@ export function OutcomeSheet({
           {error ? <Notice>{error}</Notice> : null}
         </ScrollView>
         {tab === "partial" ? (
-          <Button label={t("sheet.markPartial")} loading={busy} disabled={!anyReturned || busy} onPress={() => void submit()} />
+          <Button label={t("sheet.markPartial")} loading={busy} disabled={!anyReturned || payBlocked || busy} onPress={() => void submit()} />
         ) : (
           <Button label={t("sheet.markUndelivered")} loading={busy} disabled={!reasonText || busy} onPress={() => void submit()} />
         )}

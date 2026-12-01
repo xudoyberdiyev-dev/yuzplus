@@ -366,7 +366,8 @@
       "advanceRow": "Avans"
     },
     "shortages": "Kamomadlar",
-    "tripExpenses": "Yoʻl xarajatlari"
+    "tripExpenses": "Yoʻl xarajatlari",
+    "onlinePayments": "Online toʻlovlar"
   },
   "doc": {
     "title": {
@@ -617,5 +618,39 @@
     "ePhoto": "Yoqilgʻi uchun chek rasmini oling",
     "eNote": "«Boshqa» xarajat uchun izoh yozing",
     "overLimit": "Limitdan oshgan"
+  },
+  "online": {
+    "title": "Tasdiqlanmagan online toʻlovlar",
+    "subtitle": "Haydovchi bekatda olgan karta, Click, Payme yoki bank toʻlovlari. Pul hisobga tushganini tekshiring: «Tushdi» — mijoz qarzi kamayadi; «Tushmadi» — summa qarzda qoladi.",
+    "cDate": "Sana",
+    "cCustomer": "Mijoz",
+    "cOrder": "Buyurtma",
+    "cTrip": "Reys",
+    "cDriver": "Haydovchi",
+    "cMethod": "Usul",
+    "cAmount": "Summa",
+    "cReceipt": "Chek",
+    "receiptOpen": "Koʻrish",
+    "method": {
+      "CARD": "Karta",
+      "CLICK": "Click",
+      "PAYME": "Payme",
+      "BANK": "Bank"
+    },
+    "confirm": "Tushdi",
+    "reject": "Tushmadi",
+    "confirmTitle": "Online toʻlov tushdi: {customer}",
+    "confirmText": "{s} soʻm ({m}) — qaysi hisobga tushdi?",
+    "account": "Hisob (terminal yoki bank)",
+    "noAccount": "Filialda faol terminal yoki bank hisobi yoʻq. Avval hisob qoʻshing.",
+    "confirmed": "Toʻlov tasdiqlandi",
+    "confirmedDesc": "{n} · {s} soʻm — mijoz qarzi kamaydi",
+    "rejectTitle": "Online toʻlov tushmadi: {customer}",
+    "rejectText": "{s} soʻm mijoz qarzida qoladi. Haydovchi va menejerga xabar boradi.",
+    "reason": "Sabab",
+    "rejected": "Toʻlov rad etildi",
+    "rejectedDesc": "{s} soʻm — {c} qarzida qoldi",
+    "emptyTitle": "Tasdiqlanmagan online toʻlov yoʻq",
+    "emptyDescription": "Haydovchi online toʻlov olganda shu yerda paydo boʻladi."
   }
 }

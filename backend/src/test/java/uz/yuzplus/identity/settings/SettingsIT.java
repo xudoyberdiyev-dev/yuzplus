@@ -94,6 +94,8 @@ class SettingsIT {
         mvc.perform(get("/api/settings/thresholds").cookie(picker))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.expiryWarnDays").value(expiry.intValue()))
+                // HQ3: kirimda qisqa muddat ogohlantirishi — standart 90 kun
+                .andExpect(jsonPath("$.receiptMinShelfDays").value(settings.intValue(SettingKey.receiptMinShelfDays)))
                 .andExpect(jsonPath("$.priceWarnPct").value("20"))
                 .andExpect(jsonPath("$.vatRate").value(settings.vatRate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tashkent"))).stripTrailingZeros().toPlainString()));
 

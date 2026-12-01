@@ -33,6 +33,7 @@ import {
   Settings,
   ShieldCheck,
   Stamp,
+  Tags,
   Tag,
   Truck,
   Users,
@@ -172,6 +173,8 @@ export const navigation: NavGroup[] = [
         anyOf: ["approvals.view", "approvals.branch", "approvals.director"],
       },
       { key: "shipments", label: "Joʻnatish", href: "/shipments", icon: PackageCheck, anyOf: ["shipments.view"] },
+      // ET (egasi 01.12.2026): quti etiketkalari — Ombor mudiri
+      { key: "boxLabels", label: "Quti etiketkalari", href: "/box-labels", icon: Tags, anyOf: ["labels.print"] },
     ],
   },
   {

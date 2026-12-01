@@ -102,10 +102,16 @@
     "match": "Mos",
     "diff": "Farq {diff}",
     "accept": "Qabul qildim",
-    "hint": "Son hujjatdagidan farq qilsa — qayta sanang yoki Ombor mudiriga ayting.",
-    "startHint": "Hammasi qabul qilingach reys boshlanadi",
+    "hint": "Joylar soni hujjatdagidek boʻlsa — ✓ bosing. Farq boʻlsa — «Farq bor»: sanagan son va sababni yozing.",
+    "startHint": "Hammasi ✓ boʻlgach reys boshlanadi",
     "start": "Reysni boshlash",
-    "progress": "{done} / {total} qabul qilindi"
+    "progress": "{done} / {total} qabul qilindi",
+    "check": "{customer} — joylar soni toʻgʻri",
+    "diffOpen": "Farq bor",
+    "reason": "Farq sababi",
+    "diffSaved": "Olindi: {count} joy · {reason}",
+    "diffChip": "Farq bilan",
+    "allOk": "Hammasi toʻgʻri"
   },
   "route": {
     "title": "Bugungi reys · {done} / {total}",
@@ -199,7 +205,7 @@
     "undelivered": "{count} yetkazilmadi",
     "cashTitle": "Kassirga topshiring",
     "due": "Olinishi kerak",
-    "taken": "Olindi",
+    "taken": "Naqd olindi",
     "debt": "Mijozlar qarziga",
     "handover": "Topshiriladi",
     "returnTitle": "Omborga qaytadi",
@@ -210,7 +216,9 @@
     "waitingText": "Ombor mudiri tovarni, Kassir naqdni qabul qilishi",
     "accepted": "Qabul qilindi",
     "acceptedText": "Reys topshirildi",
-    "home": "Bosh sahifaga"
+    "home": "Bosh sahifaga",
+    "onlinePending": "Online (tasdiq kutmoqda)",
+    "onlineConfirmed": "Online (tasdiqlandi)"
   },
   "profile2": {
     "pin": "PIN kodni oʻzgartirish",
@@ -264,6 +272,46 @@
       "note": "«Boshqa» xarajat uchun izoh yozing.",
       "liters": "Litr notoʻgʻri — masalan 12,5.",
       "odometer": "Spidometr faqat raqam boʻlsin."
+    }
+  },
+  "pay2": {
+    "title": "Toʻlov",
+    "mode": {
+      "full": "Toʻliq toʻlov",
+      "partial": "Qisman",
+      "debt": "Toʻliq qarzga"
+    },
+    "method": {
+      "cash": "Naqd",
+      "online": "Online",
+      "mixed": "Aralash"
+    },
+    "online": {
+      "CARD": "Karta",
+      "CLICK": "Click",
+      "PAYME": "Payme",
+      "BANK": "Bank"
+    },
+    "cashAmount": "Naqd summa",
+    "onlineAmount": "Online summa",
+    "cash": "Naqd (Kassirga)",
+    "onlineWait": "Online (tasdiq kutadi)",
+    "debt": "Mijoz qarziga",
+    "receipt": "Chek rasmi (tavsiya etiladi)",
+    "receiptDone": "Chek rasmi olindi",
+    "onlineHint": "Online summa Kassir yoki Hisobchi pul tushganini tasdiqlagach qarzdan yopiladi.",
+    "debtNeedsApproval": "Buyurtma naqd — toʻliq qarzga berish uchun menejer ruxsati kerak.",
+    "askDebt": "Ruxsat soʻrash",
+    "debtPending": "Ruxsat kutilmoqda",
+    "debtApproved": "Qarzga ruxsat berildi",
+    "debtRejected": "Ruxsat berilmadi",
+    "refresh": "Yangilash",
+    "error": {
+      "over": "Toʻlov buyurtma summasidan koʻp boʻlishi mumkin emas.",
+      "zero": "Qisman toʻlov summasini kiriting.",
+      "notPartial": "Summa toʻliq — «Toʻliq toʻlov»ni tanlang.",
+      "needMethod": "Online usulini tanlang: karta, Click, Payme yoki bank.",
+      "mixedBoth": "Aralashda naqd va online — ikkalasi ham boʻlsin."
     }
   }
 }

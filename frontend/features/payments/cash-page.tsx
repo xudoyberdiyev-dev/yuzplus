@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { ArrowLeftRight, Banknote, Fuel, Landmark, LockKeyhole, Plus, UserRound, UserRoundX } from "lucide-react";
+import { ArrowLeftRight, Banknote, Fuel, Landmark, LockKeyhole, Plus, Smartphone, UserRound, UserRoundX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -122,6 +122,11 @@ export function CashPage() {
           {can(me.data, TRIP_EXPENSES_VIEW) ? (
             <Button variant="secondary" icon={Fuel} onClick={() => router.push("/cash/trip-expenses")}>
               {t("tripExpenses")}
+            </Button>
+          ) : null}
+          {can(me.data, "payments.mt") ? (
+            <Button variant="secondary" icon={Smartphone} onClick={() => router.push("/cash/online")}>
+              {t("onlinePayments")}
             </Button>
           ) : null}
           {can(me.data, "shortage.view") ? (

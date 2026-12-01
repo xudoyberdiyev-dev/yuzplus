@@ -4,7 +4,7 @@ import { Banknote, Package, Wallet } from "lucide-react-native";
 import { router } from "expo-router";
 import { useT } from "../i18n";
 import { formatMoney, formatTiyin } from "../lib/format";
-import { cashDue, cashInHand, outcomeCounts, stops, type TripDetail } from "../lib/trip-view";
+import { cashInHand, outcomeCounts, paymentTotals, stops, type TripDetail } from "../lib/trip-view";
 import { Card, Chip, StatusIcons, mono } from "./blocks";
 import { Button } from "./parts";
 import { color, space, text } from "./theme";
@@ -14,9 +14,8 @@ export function TripSummary({ trip, onHome }: { trip: TripDetail; onHome: () => 
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const c = outcomeCounts(trip);
-  const due = cashDue(trip);
   const taken = cashInHand(trip);
-  const debt = due > taken ? due - taken : 0n;
+  const pay = paymentTotals(trip);
   const back = stops(trip).filter((s) => s.outcome === "PARTIAL" || s.outcome === "UNDELIVERED");
   const done = trip.status === "DONE";
   return (
@@ -36,9 +35,10 @@ export function TripSummary({ trip, onHome }: { trip: TripDetail; onHome: () => 
             <Banknote size={20} strokeWidth={1.5} color={color.primaryButton} />
             <Text style={text.bodyStrong}>{t("finish.cashTitle")}</Text>
           </View>
-          <Row label={t("finish.due")} value={formatTiyin(due)} />
-          <Row label={t("finish.taken")} value={formatTiyin(taken)} />
-          <Row label={t("finish.debt")} value={formatTiyin(debt)} tone={debt > 0n ? color.warning : undefined} />
+          <Row label={t("finish.taken")} value={formatTiyin(pay.cash)} />
+          {pay.onlinePending > 0n ? <Row label={t("finish.onlinePending")} value={formatTiyin(pay.onlinePending)} tone={color.warning} /> : null}
+          {pay.onlineConfirmed > 0n ? <Row label={t("finish.onlineConfirmed")} value={formatTiyin(pay.onlineConfirmed)} /> : null}
+          <Row label={t("finish.debt")} value={formatTiyin(pay.debt)} tone={pay.debt > 0n ? color.warning : undefined} />
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
             <Text style={text.bodyStrong}>{t("finish.handover")}</Text>
             <Text style={[text.title, { fontSize: 22 }]}>{formatTiyin(taken)}</Text>

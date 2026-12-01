@@ -320,6 +320,20 @@ export function ExpiryControl() {
           rowKey={(r) => `${r.zoneId}:${r.batchId}`}
           loading={list.isPending}
           onRowClick={(r) => setPanel({ batchId: r.batchId, zoneId: r.zoneId })}
+          rowActions={
+            can(me.data, "stock.batchEdit")
+              ? (r) => (
+                  // HQ3: muddat yoki partiya xato kiritilgan boʻlsa — tez tuzatish (partiya tahriri, sabab bilan)
+                  <Link
+                    href={`/stock/batch-edit?q=${encodeURIComponent(r.batchNumber)}`}
+                    className="text-table font-medium text-link hover:underline"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {t("ex.fixBatch")}
+                  </Link>
+                )
+              : undefined
+          }
           sort={{ key: sortKey, dir: f.desc ? "desc" : "asc" }}
           onSortChange={(s) => apply({ sort: SORT_COLUMNS[s.key] ?? null, desc: s.dir === "desc" })}
           toolbar={

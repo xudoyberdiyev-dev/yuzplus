@@ -234,5 +234,6 @@ final class ReceiptModels {
             List<ReceiptLine> lines,
             @Schema(nullable = true, description = "Hisob-faktura raqami") String facturaNumber,
             @Schema(nullable = true, description = "O15: kutilayotgan kirimdan tuzilgan — qatorlar tahrirlanmaydi, faqat qabul qilinadi") Long expectedReceiptId,
-            @Schema(nullable = true) String expectedReceiptNumber) {}
+            @Schema(nullable = true) String expectedReceiptNumber,
+            @Schema(nullable = true, description = "HQ2: shikastlangan tovar summasi (kirim narxida) — qarzda qoladi, alohida koʻrsatiladi") String damagedAmount) {}
 }

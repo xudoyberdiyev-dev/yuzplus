@@ -85,10 +85,10 @@ export async function enqueue(action: QueuedAction): Promise<void> {
 }
 
 async function send(a: Queued): Promise<void> {
-  if (a.kind === "photo") await uploadPhoto(a.tripId, a.stopId, a.uri, a.signature);
-  if (a.kind === "deliver") await deliver(a.tripId, a.stopId, a.cash);
+  if (a.kind === "photo") await uploadPhoto(a.tripId, a.stopId, a.uri, a.signature, a.receipt ?? false);
+  if (a.kind === "deliver") await deliver(a.tripId, a.stopId, { cash: a.cash, online: a.online ?? null, onlineMethod: a.onlineMethod ?? null });
   if (a.kind === "undeliver") await undeliver(a.tripId, a.stopId, a.reason);
-  if (a.kind === "partial") await partial(a.tripId, a.stopId, a.reason, a.lines, a.cash);
+  if (a.kind === "partial") await partial(a.tripId, a.stopId, a.reason, a.lines, { cash: a.cash, online: a.online ?? null, onlineMethod: a.onlineMethod ?? null });
   if (a.kind === "expense") {
     const { id } = await addExpense(a.tripId, a.expense);
     if (a.uri) await uploadReceipt(a.tripId, id, a.uri);

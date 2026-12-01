@@ -271,6 +271,8 @@ class ReceiptIT {
                 .andExpect(jsonPath("$.status").value("POSTED"))
                 .andExpect(jsonPath("$.resolution").value("DOCUMENT"))
                 .andExpect(jsonPath("$.debtAmount").value("950005.00"))
+                // HQ2: shikastlangan tovar qarzda qoladi, lekin alohida ko'rsatiladi (1 × 15 000,50)
+                .andExpect(jsonPath("$.damagedAmount").value("15000.50"))
                 .andExpect(jsonPath("$.supplierBalance").value("950005.00"));
         assertThat(stock(p.receiving(), a)).isZero();
         assertThat(stock(p.main(), a)).isEqualTo(10); // 9 + 1 bonus

@@ -11,9 +11,23 @@ export function myHistory(): Promise<TripSummary[]> {
   return api<TripSummary[]>("/api/trips/mine/history");
 }
 
-export function acceptLoad(tripId: number, stopId: number, places: number): Promise<TripDetail> {
-  return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/load`, { method: "POST", body: { places } });
+/** HD1: ✓ — joylar soni hujjatdagidek (places null); farq boʻlsa — haqiqiy son va sabab. */
+export function acceptLoad(tripId: number, stopId: number, places: number | null = null, reason: string | null = null): Promise<TripDetail> {
+  return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/load`, { method: "POST", body: { places, reason } });
 }
+
+/** HD1: «Hammasi toʻgʻri» — belgilanmaganlarning hammasi hujjatdagi son bilan. */
+export function loadAll(tripId: number): Promise<{ loaded: number }> {
+  return api<{ loaded: number }>(`/api/trips/${tripId}/load-all`, { method: "POST" });
+}
+
+/** HD4: naqd buyurtmani toʻliq qarzga — menejer ruxsatini soʻrash. */
+export function requestDebt(tripId: number, stopId: number, note: string | null): Promise<{ id: number }> {
+  return api<{ id: number }>(`/api/trips/${tripId}/stops/${stopId}/debt-request`, { method: "POST", body: { note } });
+}
+
+/** HD2: bekat toʻlovi (naqd / online / aralash; boʻsh — qarzga). */
+export type PayBody = { cash: string | null; online?: string | null; onlineMethod?: string | null };
 
 export function startTrip(tripId: number): Promise<{ sales: string[] }> {
   return api<{ sales: string[] }>(`/api/trips/${tripId}/start`, { method: "POST" });
@@ -21,16 +35,17 @@ export function startTrip(tripId: number): Promise<{ sales: string[] }> {
 
 export type SaleLine = components["schemas"]["SaleLine"];
 
-/** Yetkazish rasmi (kamida 1 ta majburiy) yoki mijoz imzosi (signature=true). JPEG, ≤ 5 MB. */
-export function uploadPhoto(tripId: number, stopId: number, uri: string, signature = false): Promise<{ id: number }> {
+/** Yetkazish rasmi (kamida 1 ta majburiy), mijoz imzosi (signature) yoki online toʻlov cheki (receipt, HD5). JPEG, ≤ 5 MB. */
+export function uploadPhoto(tripId: number, stopId: number, uri: string, signature = false, receipt = false): Promise<{ id: number }> {
   const form = new FormData();
   // React Native FormData fayl: { uri, name, type }
   form.append("file", { uri, name: signature ? "imzo.png" : "rasm.jpg", type: signature ? "image/png" : "image/jpeg" } as unknown as Blob);
-  return api<{ id: number }>(`/api/trips/${tripId}/stops/${stopId}/photos${signature ? "?signature=true" : ""}`, { method: "POST", body: form });
+  const q = receipt ? "?receipt=true" : signature ? "?signature=true" : "";
+  return api<{ id: number }>(`/api/trips/${tripId}/stops/${stopId}/photos${q}`, { method: "POST", body: form });
 }
 
-export function deliver(tripId: number, stopId: number, cash: string | null): Promise<TripDetail> {
-  return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/deliver`, { method: "POST", body: { cash } });
+export function deliver(tripId: number, stopId: number, pay: PayBody): Promise<TripDetail> {
+  return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/deliver`, { method: "POST", body: pay });
 }
 
 export function undeliver(tripId: number, stopId: number, reason: string): Promise<TripDetail> {
@@ -41,8 +56,8 @@ export function stopLines(tripId: number, stopId: number): Promise<SaleLine[]> {
   return api<SaleLine[]>(`/api/trips/${tripId}/stops/${stopId}/lines`);
 }
 
-export function partial(tripId: number, stopId: number, reason: string, lines: { saleLineId: number; qty: number }[], cash: string | null): Promise<TripDetail> {
-  return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/partial`, { method: "POST", body: { reason, lines, cash } });
+export function partial(tripId: number, stopId: number, reason: string, lines: { saleLineId: number; qty: number }[], pay: PayBody): Promise<TripDetail> {
+  return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/partial`, { method: "POST", body: { reason, lines, ...pay } });
 }
 
 /** «Reysni yakunlash»: qaytgan tovar yoki naqd boʻlsa — RETURN_WAIT, aks holda DONE. */

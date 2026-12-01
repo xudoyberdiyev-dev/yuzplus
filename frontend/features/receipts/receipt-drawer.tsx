@@ -73,6 +73,8 @@ import {
   type Resolution,
 } from "./api";
 import { ReceiptCatalogPage } from "./receipt-catalog-dialog";
+import { expiryFlag } from "./receipt-lines";
+import { useThresholds } from "@/features/settings/thresholds";
 import { ReceiptLinesGrid } from "./receipt-lines-grid";
 import { readReceiptBackup, writeReceiptBackup } from "./receipt-backup";
 import { centsToMoney, dueBase, expectedBonus, receiptSteps, standardDue, toCentsBig } from "./receipt-doc";
@@ -250,6 +252,9 @@ function Editor({
   const [note, setNote] = useState(rb?.note ?? init?.note ?? "");
   const [factura, setFactura] = useState(rb?.factura ?? doc?.facturaNumber ?? "");
   const [lines, setLines] = useState<DraftLine[]>(rb ? rb.lines : init ? toDraft(init) : []);
+  const { receiptMinShelfDays } = useThresholds();
+  // HQ3: yaroqlilik muddati chegaradan kam qolgan qatorlar (bloklamaydi — ogohlantirish)
+  const shortShelf = lines.filter((l) => expiryFlag(l.expiryDate, todayTashkent(), receiptMinShelfDays) !== null).length;
   useEffect(() => {
     if (!backupOn || userId === null) return;
     writeReceiptBackup(userId, {
@@ -777,6 +782,7 @@ function Editor({
           }
         />
       ) : null}
+      {shortShelf > 0 ? <Alert tone="warning" title={t("shortShelf", { n: shortShelf, days: receiptMinShelfDays })} /> : null}
       {local ? <Alert tone="danger" title={local} /> : null}
       {err.message ? <Alert tone="danger" title={err.message} /> : null}
 
@@ -1159,18 +1165,24 @@ function StatusNotes({ doc }: { doc: ReceiptDetail | null }) {
     );
   if (doc.status === "POSTED")
     return (
-      <Alert tone="success" title={doc.debtAmount ? t("postedDebt", { amount: formatMoney(doc.debtAmount) }) : t("posted")}>
-        {doc.prepaid ? t("prepaid") : doc.dueDate ? t("due", { date: day(doc.dueDate) }) : ""}
-        {doc.supplierBalance ? t("supplierBalance", { amount: formatMoney(doc.supplierBalance) }) : ""}
-        {doc.fromBonus ? t("fromBonus") : ""}
-        {doc.bonusNumber
-          ? t("bonus", {
-              number: doc.bonusNumber,
-              amount: doc.bonusAmount ? t("bonusAmount", { amount: formatMoney(doc.bonusAmount) }) : "",
-            })
-          : ""}
-        {doc.bonusBalance ? t("bonusBalance", { amount: formatMoney(doc.bonusBalance) }) : ""}
-      </Alert>
+      <>
+        {doc.damagedAmount ? (
+          // HQ2 (egasi 01.12.2026): shikastlangan tovar qarzda qoladi — alohida ogohlantirish
+          <Alert tone="warning" title={t("damagedDebt", { amount: formatMoney(doc.damagedAmount) })} />
+        ) : null}
+        <Alert tone="success" title={doc.debtAmount ? t("postedDebt", { amount: formatMoney(doc.debtAmount) }) : t("posted")}>
+          {doc.prepaid ? t("prepaid") : doc.dueDate ? t("due", { date: day(doc.dueDate) }) : ""}
+          {doc.supplierBalance ? t("supplierBalance", { amount: formatMoney(doc.supplierBalance) }) : ""}
+          {doc.fromBonus ? t("fromBonus") : ""}
+          {doc.bonusNumber
+            ? t("bonus", {
+                number: doc.bonusNumber,
+                amount: doc.bonusAmount ? t("bonusAmount", { amount: formatMoney(doc.bonusAmount) }) : "",
+              })
+            : ""}
+          {doc.bonusBalance ? t("bonusBalance", { amount: formatMoney(doc.bonusBalance) }) : ""}
+        </Alert>
+      </>
     );
   return null;
 }

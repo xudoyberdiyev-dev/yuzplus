@@ -86,6 +86,10 @@
     "tripExpenseLimit": {
       "name": "Yoʻl xarajati limiti",
       "desc": "Haydovchining bitta xarajati shu summadan oshsa, kassir qabulida «Limitdan oshgan» belgisi chiqadi. 0 — oʻchiq."
+    },
+    "receiptMinShelfDays": {
+      "name": "Kirimda qisqa muddat chegarasi",
+      "desc": "Kirimda partiyaning yaroqlilik muddati shuncha kundan kam qolgan boʻlsa — ogohlantirish (bloklamaydi)."
     }
   },
   "unit": {
