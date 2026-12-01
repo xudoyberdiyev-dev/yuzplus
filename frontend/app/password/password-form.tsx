@@ -52,7 +52,6 @@ export function PasswordExit() {
 export function PasswordForm() {
   const t = useTranslations("password");
   const tc = useTranslations("common");
-  const router = useRouter();
   const me = useMe();
   const change = useChangePassword();
   const caps = useCapsLock();
@@ -74,7 +73,9 @@ export function PasswordForm() {
   const mismatch = (pw2Touched || tried) && pw2 !== "" && pw1 !== pw2;
   const busy = change.isPending;
 
-  const goOn = () => router.replace("/");
+  // Toʻliq yuklash (client router emas): yangi sessiya holati bilan ilova qobigʻi noldan ochiladi —
+  // client navigatsiya ayrim hollarda «Parol saqlandi» ekranida osilib qolardi (egasi 01.12).
+  const goOn = () => window.location.replace("/");
   useEffect(() => {
     if (!done) return;
     const id = window.setTimeout(goOn, CONTINUE_MS);
