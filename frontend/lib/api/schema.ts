@@ -6214,6 +6214,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/{id}/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Markirovka/nazorat belgisini oʻzgartirish
+         * @description V1T-3: harakatdan keyin ham; faqat shu ikki belgi; markirovka…hujjatlashtirishdagi buyurtma boʻlsa — rad; sabab majburiy, audit.
+         */
+        put: operations["overrideFlags"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{id}/flags-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Belgilarni oʻzgartirishdan oldin tekshiruv
+         * @description V1T-3: qoldiq va markirovka…hujjatlashtirish bosqichidagi buyurtmalar.
+         */
+        get: operations["flagsCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/products/{id}/history": {
         parameters: {
             query?: never;
@@ -9997,46 +10037,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/products/{id}/flags-check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Belgilarni oʻzgartirishdan oldin tekshiruv
-         * @description V1T-3: qoldiq va markirovka…hujjatlashtirish bosqichidagi buyurtmalar.
-         */
-        get: operations["flagsCheck"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/products/{id}/flags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Markirovka/nazorat belgisini oʻzgartirish
-         * @description V1T-3: harakatdan keyin ham; faqat shu ikki belgi; markirovka…hujjatlashtirishdagi buyurtma boʻlsa — rad; sabab majburiy, audit.
-         */
-        put: operations["overrideFlags"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12636,6 +12636,28 @@ export interface components {
         FinishResult: {
             /** @enum {string} */
             status: "PLANNED" | "IN_TRANSIT" | "RETURN_WAIT" | "DONE" | "CANCELLED";
+        };
+        FlagsCheck: {
+            /** @description Shu buyurtmalar raqamlari (koʻpi bilan 20 ta) */
+            activeOrderNumbers: string[];
+            /**
+             * Format: int64
+             * @description Markirovka…Hujjatlashtirish bosqichidagi shu mahsulotli buyurtmalar soni
+             */
+            activeOrders: number;
+            controlled: boolean;
+            hasMovements: boolean;
+            marked: boolean;
+            /**
+             * Format: int64
+             * @description Barcha omborlardagi qoldiq (dona)
+             */
+            stockQty: number;
+        };
+        FlagsRequest: {
+            controlled: boolean;
+            marked: boolean;
+            reason: string;
         };
         Flows: {
             customerPayments: string;
@@ -19363,28 +19385,6 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
-        };
-        FlagsRequest: {
-            controlled: boolean;
-            marked: boolean;
-            reason: string;
-        };
-        FlagsCheck: {
-            /** @description Shu buyurtmalar raqamlari (koʻpi bilan 20 ta) */
-            activeOrderNumbers: string[];
-            /**
-             * Format: int64
-             * @description Markirovka…Hujjatlashtirish bosqichidagi shu mahsulotli buyurtmalar soni
-             */
-            activeOrders: number;
-            controlled: boolean;
-            hasMovements: boolean;
-            marked: boolean;
-            /**
-             * Format: int64
-             * @description Barcha omborlardagi qoldiq (dona)
-             */
-            stockQty: number;
         };
     };
     responses: never;
@@ -28268,6 +28268,54 @@ export interface operations {
             };
         };
     };
+    overrideFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+        };
+    };
+    flagsCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagsCheck"];
+                };
+            };
+        };
+    };
     history_3: {
         parameters: {
             query?: never;
@@ -33521,54 +33569,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
-                };
-            };
-        };
-    };
-    flagsCheck: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FlagsCheck"];
-                };
-            };
-        };
-    };
-    overrideFlags: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FlagsRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductDetail"];
                 };
             };
         };
