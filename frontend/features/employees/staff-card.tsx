@@ -391,49 +391,44 @@ export function StaffCardPage({ id }: { id: number }) {
 
   return (
     <div className="flex flex-col gap-[20px]">
-      <div className="flex items-start gap-3.5">
-        <span className="mt-[22px] flex-none">
-          <Avatar name={nm} decorative />
-        </span>
-        <DocumentHeader
-          className="min-w-0 flex-1"
-          parent={{ label: t("pageT"), href: "/settings/employees" }}
-          crumb={nm}
-          title={nm}
-          status={
-            <span className="flex flex-wrap items-center gap-1.5">
-              <Badge tone={STATUS[st].tone} icon={STATUS[st].icon}>
-                {ts(`st.${st}`)}
+      <DocumentHeader
+        leading={<Avatar name={nm} decorative />}
+        parent={{ label: t("pageT"), href: "/settings/employees" }}
+        crumb={nm}
+        title={nm}
+        status={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge tone={STATUS[st].tone} icon={STATUS[st].icon}>
+              {ts(`st.${st}`)}
+            </Badge>
+            {e.allBranches ? (
+              <Badge tone="info" icon={Building2}>
+                {te("badge")}
               </Badge>
-              {e.allBranches ? (
-                <Badge tone="info" icon={Building2}>
-                  {te("badge")}
-                </Badge>
-              ) : null}
-            </span>
-          }
-          sub={
-            <span>
-              {`${roleName(e.roleCode)} · ${brName(e.branchId)} · `}
-              <span className="font-mono">{e.login}</span>
-            </span>
-          }
-          actions={
-            ro ? (
-              <Badge tone="neutral" icon={Lock}>
-                {t("readOnly")}
-              </Badge>
-            ) : (
-              <>
-                <RowMenu label={t("more")} items={more} />
-                <Button icon={ShieldCheck} onClick={askRole}>
-                  {t("aRole")}
-                </Button>
-              </>
-            )
-          }
-        />
-      </div>
+            ) : null}
+          </span>
+        }
+        sub={
+          <span>
+            {`${roleName(e.roleCode)} · ${brName(e.branchId)} · `}
+            <span className="font-mono">{e.login}</span>
+          </span>
+        }
+        actions={
+          ro ? (
+            <Badge tone="neutral" icon={Lock}>
+              {t("readOnly")}
+            </Badge>
+          ) : (
+            <>
+              <RowMenu label={t("more")} items={more} />
+              <Button icon={ShieldCheck} onClick={askRole}>
+                {t("aRole")}
+              </Button>
+            </>
+          )
+        }
+      />
 
       <Tabs aria-label={t("tabsLabel")} items={tabs} value={tab} onChange={(k) => setTab(k as Tab)} />
 
