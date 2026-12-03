@@ -892,7 +892,7 @@ class OrderIT {
                 .isEqualTo("Egasi: markirovka majburiy boʻldi");
 
         // o1 markirovkaga yetdi — qator endi markirovkali (tasdiq bilan oʻtkazib boʻlmaydi, kod skanerlanadi)
-        send(post("/api/orders/" + o1 + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o1 + "/time"), keeper, "{\"pickMinutes\":15,\"markMinutes\":5}").andExpect(status().isOk());
         send(post("/api/orders/" + o1 + "/pick/start"), picker, "").andExpect(status().isOk());
         send(post("/api/orders/" + o1 + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
         long line1 = jdbc.sql("SELECT id FROM sales_order_line WHERE order_id = :o").param("o", o1).query(Long.class).single();
