@@ -108,17 +108,17 @@ class CompanyIT {
             mvc.perform(put("/api/company/support").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"supportPhone\":\" +998 71 200-00-00 \",\"supportHours\":\"du–ju 09:00–18:00\"}"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.supportPhone").value("+998 71 200-00-00"))
+                    .andExpect(jsonPath("$.supportPhone").value("+998712000000"))
                     .andExpect(jsonPath("$.supportHours").value("du–ju 09:00–18:00"));
             // kirishsiz (sessiya cookie'siz) ommaviy
             mvc.perform(get("/api/auth/login-info"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.supportPhone").value("+998 71 200-00-00"))
+                    .andExpect(jsonPath("$.supportPhone").value("+998712000000"))
                     .andExpect(jsonPath("$.supportHours").value("du–ju 09:00–18:00"))
                     .andExpect(jsonPath("$.roles").value((int) roles));
             assertThat(jdbc.sql("SELECT new_value->>'supportPhone' FROM audit_log WHERE action = 'company.update' ORDER BY id DESC LIMIT 1")
                             .query(String.class).single())
-                    .isEqualTo("+998 71 200-00-00");
+                    .isEqualTo("+998712000000");
             mvc.perform(put("/api/company/support").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"supportPhone\":\" \",\"supportHours\":null}"))
                     .andExpect(status().isOk());

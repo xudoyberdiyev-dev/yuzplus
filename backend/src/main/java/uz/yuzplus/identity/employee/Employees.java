@@ -19,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.CashierAssignments;
+import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.identity.security.PasswordPolicy;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.shared.audit.AuditEntry;
@@ -365,7 +366,7 @@ public class Employees {
                     .param("last", blankToNull(n.lastName()))
                     .param("first", blankToNull(n.firstName()))
                     .param("mid", blankToNull(n.middleName()))
-                    .param("phone", blankToNull(n.phone()))
+                    .param("phone", Phones.normalize(n.phone()))
                     .param("position", blankToNull(n.position()))
                     .param("role", roleId)
                     .param("branch", n.branchId())
@@ -416,7 +417,7 @@ public class Employees {
                     .param("last", blankToNull(c.lastName()))
                     .param("first", blankToNull(c.firstName()))
                     .param("mid", blankToNull(c.middleName()))
-                    .param("phone", blankToNull(c.phone()))
+                    .param("phone", Phones.normalizeChanged(c.phone(), before.phone()))
                     .param("position", blankToNull(c.position()))
                     .param("email", email(c.email()))
                     .param("birth", c.birthDate())
@@ -463,7 +464,7 @@ public class Employees {
                     .param("last", blankToNull(c.lastName()))
                     .param("first", blankToNull(c.firstName()))
                     .param("mid", blankToNull(c.middleName()))
-                    .param("phone", blankToNull(c.phone()))
+                    .param("phone", Phones.normalizeChanged(c.phone(), before.phone()))
                     .param("email", email(c.email()))
                     .param("position", blankToNull(c.position()))
                     .param("birth", c.birthDate())

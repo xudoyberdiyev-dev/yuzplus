@@ -14,6 +14,7 @@
   "search": "Поиск",
   "removeItem": "{name} — убрать",
   "selectEmpty": "Ничего не найдено. Попробуйте другое слово.",
+  "phoneCode": "Код страны",
   "close": "Закрыть",
   "removeFilter": "Убрать фильтр «{what}»",
   "status": {
