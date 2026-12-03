@@ -4258,6 +4258,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/check-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ommaviy hisobdan o'tkazish
+         * @description V1T-4: ≤ 50 ta «Hisobdan oʻtkazish»dagi buyurtma; har biri alohida tranzaksiyada (barcha qatorlar tekshirildi + joylar soni); biri yiqilsa qolganlari o'tadi; natija har buyurtma bo'yicha.
+         */
+        post: operations["checkBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/customer-credit": {
         parameters: {
             query?: never;
@@ -4586,6 +4606,26 @@ export interface paths {
         get: operations["get_9"];
         /** Qoralamani tahrirlash */
         put: operations["update_14"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qoralama maslahati
+         * @description V1T-2(c): yuborishdan oldin tekshiruv — muammo yoʻq (navbatga), tasdiq kerak (sabablar, kim tasdiqlaydi) yoki xato. Holat oʻzgarmaydi.
+         */
+        get: operations["advice"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -9957,46 +9997,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/orders/check-bulk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ommaviy hisobdan o'tkazish
-         * @description V1T-4
-         */
-        post: operations["checkBulk"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/orders/{id}/advice": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Qoralama maslahati
-         * @description V1T-2(c)
-         */
-        get: operations["advice"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/products/{id}/flags-check": {
         parameters: {
             query?: never;
@@ -10006,7 +10006,7 @@ export interface paths {
         };
         /**
          * Belgilarni oʻzgartirishdan oldin tekshiruv
-         * @description V1T-3
+         * @description V1T-3: qoldiq va markirovka…hujjatlashtirish bosqichidagi buyurtmalar.
          */
         get: operations["flagsCheck"];
         put?: never;
@@ -10027,7 +10027,7 @@ export interface paths {
         get?: never;
         /**
          * Markirovka/nazorat belgisini oʻzgartirish
-         * @description V1T-3
+         * @description V1T-3: harakatdan keyin ham; faqat shu ikki belgi; markirovka…hujjatlashtirishdagi buyurtma boʻlsa — rad; sabab majburiy, audit.
          */
         put: operations["overrideFlags"];
         post?: never;
@@ -11033,6 +11033,25 @@ export interface components {
             debt: string;
             notDue: string;
             overdue: string;
+        };
+        BulkCheckItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            places: number;
+        };
+        BulkCheckRequest: {
+            items: components["schemas"]["BulkCheckItem"][];
+        };
+        BulkCheckResult: {
+            /** @description Oʻtmagan boʻlsa — i18n kalit */
+            code?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Oʻtmagan boʻlsa — sabab (foydalanuvchi tilida) */
+            message?: string;
+            number?: string;
+            ok: boolean;
         };
         ByPayment: {
             cash: string;
@@ -14079,6 +14098,11 @@ export interface components {
             /** @description Hozir kimda: yig'uvchi yoki markirovkachi */
             person?: string;
             /**
+             * Format: int32
+             * @description Joylar soni (quti), kiritilgan boʻlsa
+             */
+            places?: number;
+            /**
              * Format: date-time
              * @description Shu holatga o'tgan payt
              */
@@ -14089,15 +14113,10 @@ export interface components {
             status: "DRAFT" | "PENDING_APPROVAL" | "QUEUED" | "PICKING" | "MARKING" | "CHECKING" | "DOCUMENTING" | "LOADING" | "IN_TRANSIT" | "DELIVERED" | "UNDELIVERED" | "REJECTED" | "CANCELLED";
             /** @description Vaqt berilganmi (Navbatda) */
             timeGiven: boolean;
-            /** Format: int64 */
-            totalQty: number;
             /** @description Buyurtma summasi (QQS bilan) */
             total: string;
-            /**
-             * Format: int32
-             * @description Joylar soni (quti), kiritilgan boʻlsa
-             */
-            places?: number;
+            /** Format: int64 */
+            totalQty: number;
         };
         MonthDelay: {
             /** Format: int32 */
@@ -17700,6 +17719,19 @@ export interface components {
         StopOrderRequest: {
             stopIds: number[];
         };
+        SubmitAdvice: {
+            /** @description Kim tasdiqlaydi: «Filial rahbari» / «Direktor» */
+            approver?: string;
+            /** @description Yuborishni toʻxtatuvchi xatolar */
+            errors: string[];
+            /** @enum {string} */
+            level?: "BRANCH" | "DIRECTOR";
+            /** @enum {string} */
+            outcome: "READY" | "APPROVAL" | "BLOCKED";
+            /** @description Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …) */
+            reasons: string[];
+            total: string;
+        };
         SupplierBlock: {
             active: components["schemas"]["SupplierStat"][];
             passive: components["schemas"]["SupplierStat"][];
@@ -19332,37 +19364,10 @@ export interface components {
             /** Format: int64 */
             warehouseId: number;
         };
-        BulkCheckItem: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int32 */
-            places: number;
-        };
-        BulkCheckRequest: {
-            items: components["schemas"]["BulkCheckItem"][];
-        };
-        BulkCheckResult: {
-            /** @description Oʻtmagan boʻlsa — i18n kalit */
-            code?: string;
-            /** Format: int64 */
-            id: number;
-            /** @description Oʻtmagan boʻlsa — sabab (foydalanuvchi tilida) */
-            message?: string;
-            number?: string;
-            ok: boolean;
-        };
-        SubmitAdvice: {
-            /** @description Kim tasdiqlaydi: «Filial rahbari» / «Direktor» */
-            approver?: string;
-            /** @description Yuborishni toʻxtatuvchi xatolar */
-            errors: string[];
-            /** @enum {string} */
-            level?: "BRANCH" | "DIRECTOR";
-            /** @enum {string} */
-            outcome: "READY" | "APPROVAL" | "BLOCKED";
-            /** @description Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …) */
-            reasons: string[];
-            total: string;
+        FlagsRequest: {
+            controlled: boolean;
+            marked: boolean;
+            reason: string;
         };
         FlagsCheck: {
             /** @description Shu buyurtmalar raqamlari (koʻpi bilan 20 ta) */
@@ -19380,11 +19385,6 @@ export interface components {
              * @description Barcha omborlardagi qoldiq (dona)
              */
             stockQty: number;
-        };
-        FlagsRequest: {
-            controlled: boolean;
-            marked: boolean;
-            reason: string;
         };
     };
     responses: never;
@@ -25491,6 +25491,30 @@ export interface operations {
             };
         };
     };
+    checkBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCheckResult"][];
+                };
+            };
+        };
+    };
     customerCredit: {
         parameters: {
             query: {
@@ -25915,6 +25939,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+        };
+    };
+    advice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmitAdvice"];
                 };
             };
         };
@@ -33475,52 +33521,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
-                };
-            };
-        };
-    };
-    checkBulk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkCheckRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BulkCheckResult"][];
-                };
-            };
-        };
-    };
-    advice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubmitAdvice"];
                 };
             };
         };
