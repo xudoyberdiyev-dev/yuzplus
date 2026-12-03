@@ -42,7 +42,19 @@ interface BaseProps {
  * V1T-1: STIR / JShShIR / MFO / bank hisob raqami maydoni — faqat raqam yoziladi, kiritishda guruhlanadi,
  * `onChange` ga faqat raqamlar keladi. Eski qiymat (masalan, «305-123-456») koʻrsatishda formatlanadi, oʻzgartirilmaguncha qiymat oʻsha qoladi.
  */
-export function IdField({ kind, label, value, onChange, hint, error, required, disabled, size, className, placeholder }: BaseProps & { kind: IdKind }) {
+export function IdField({
+  kind,
+  label,
+  value,
+  onChange,
+  hint,
+  error,
+  required,
+  disabled,
+  size,
+  className,
+  placeholder,
+}: BaseProps & { kind: IdKind }) {
   const id = useId();
   return (
     <Field id={id} label={label} required={required} hint={hint} error={error} className={className}>

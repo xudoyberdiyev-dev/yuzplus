@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/numeric-format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Banknote,
@@ -457,7 +458,7 @@ function TripView(props: {
                 className="inline-flex min-h-12 items-center gap-2 self-start rounded-control border border-border px-3.5 font-semibold text-link"
               >
                 <Phone size={18} strokeWidth={1.5} aria-hidden />
-                {s.phone}
+                {formatPhone(s.phone)}
               </a>
             ) : null}
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-caption">

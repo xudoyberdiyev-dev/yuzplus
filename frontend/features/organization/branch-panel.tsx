@@ -11,6 +11,7 @@ import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Checkbox, Switch } from "@/components/ui/selection-controls";
+import { IdField, PhoneField } from "@/components/ui/numeric-fields";
 import { TextField } from "@/components/ui/text-field";
 import { ensureCsrf } from "@/features/auth/session";
 import { ApiError, api, unwrap } from "@/lib/api/client";
@@ -91,7 +92,7 @@ function BranchPanelInner({
     [sd, t],
   );
 
-  const local = validateBranch(form, isNew);
+  const local = validateBranch(form, isNew, initial.phone);
   const errorFor = (key: string): string | undefined => {
     const k = local[key];
     if (tried && k) return t(k);
@@ -236,16 +237,7 @@ function BranchPanelInner({
               />
             </div>
             <div data-field="tin" className="max-w-[226px]">
-              <TextField
-                label={t("stir")}
-                required
-                inputMode="numeric"
-                maxLength={9}
-                value={form.tin}
-                onChange={(v) => set("tin")(v.replace(/\D/g, ""))}
-                placeholder="_________"
-                error={errorFor("tin")}
-              />
+              <IdField kind="tin" label={t("stir")} required value={form.tin} onChange={set("tin")} error={errorFor("tin")} />
             </div>
             <Switch label={t("vat")} description={t("vatHelp")} checked={form.vatPayer} onChange={set("vatPayer")} />
             {form.vatPayer ? (
@@ -310,8 +302,8 @@ function BranchPanelInner({
                 />
               </div>
             ) : null}
-            <div className="max-w-[266px]">
-              <TextField label={t("phone")} inputMode="tel" value={form.phone} onChange={set("phone")} placeholder="+998 71 200 00 00" />
+            <div data-field="phone" className="max-w-[266px]">
+              <PhoneField label={t("phone")} value={form.phone} onChange={set("phone")} error={errorFor("phone")} />
             </div>
           </Section>
 
@@ -329,16 +321,14 @@ function BranchPanelInner({
                       error={errorFor(`bank.${i}`)}
                     />
                   </div>
-                  <TextField label={t("mfo")} value={b.mfo} onChange={() => undefined} disabled />
+                  <IdField kind="mfo" label={t("mfo")} value={b.mfo} onChange={() => undefined} disabled placeholder="" />
                 </div>
                 <div data-field={`account.${i}`}>
-                  <TextField
+                  <IdField
+                    kind="bankAccount"
                     label={t("acc")}
-                    inputMode="numeric"
-                    maxLength={20}
                     value={b.account}
-                    onChange={(v) => setBank(i, { account: v.replace(/\D/g, "") })}
-                    placeholder="20208000900100001010"
+                    onChange={(v) => setBank(i, { account: v })}
                     error={errorFor(`account.${i}`)}
                   />
                 </div>

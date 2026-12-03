@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/numeric-format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MapPin,
@@ -294,7 +295,10 @@ export function TripPage({ id }: { id: number }) {
     banners.push({ tone: "info", icon: Truck, text: t("transit", { at: formatDateTime(new Date(data.startedAt)), who: data.driver }) });
 
   const driverOpts = editable
-    ? (options.data?.drivers ?? []).map((d) => ({ value: String(d.id), label: d.phone ? `${d.fullName} · ${d.phone}` : d.fullName }))
+    ? (options.data?.drivers ?? []).map((d) => ({
+        value: String(d.id),
+        label: d.phone ? `${d.fullName} · ${formatPhone(d.phone)}` : d.fullName,
+      }))
     : [{ value: String(data.driverId), label: data.driverPhone ? `${data.driver} · ${data.driverPhone}` : data.driver }];
   const carOpts = editable
     ? (options.data?.vehicles ?? []).map((v) => ({
@@ -596,7 +600,7 @@ export function TripPage({ id }: { id: number }) {
                       <span className="flex flex-wrap items-center gap-1.5 text-caption text-text-secondary">
                         {s.phone ? (
                           <>
-                            <span>{s.phone}</span>
+                            <span>{formatPhone(s.phone)}</span>
                             <span aria-hidden>·</span>
                           </>
                         ) : null}

@@ -117,5 +117,12 @@ export function formatPhone(value: string | null | undefined): string {
 export function phoneComplete(value: string): boolean {
   if (!digitsOnly(value)) return true;
   const p = parsePhone(value);
+  if (!p.national) return true; // faqat «+998» — boʻsh
   return p.code === UZ_CODE ? p.national.length === 9 : p.national.length >= 6 && p.national.length <= phoneMaxNational(p.code);
+}
+
+/** Taqqoslash kaliti: eski «+998 90 …» va yangi «+99890…» bir xil. */
+export function phoneKey(value: string | null | undefined): string {
+  const p = parsePhone(value);
+  return p.national ? `${p.code}${p.national}` : "";
 }

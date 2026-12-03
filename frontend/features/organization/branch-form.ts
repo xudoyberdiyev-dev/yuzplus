@@ -1,3 +1,4 @@
+import { phoneComplete } from "@/lib/numeric-format";
 import type { components } from "@/lib/api/schema";
 
 type Branch = components["schemas"]["Branch"];
@@ -133,11 +134,14 @@ export function suggestCode(name: string): string {
 }
 
 export type BranchErrors = Partial<Record<string, string>>;
-export type ErrorKey = "eName" | "eCode" | "eLegal" | "eStir" | "eRegion" | "eAddr" | "eActual" | "eBank" | "eAcc" | "eVatNo" | "eIfut";
+export type ErrorKey =
+  "eName" | "eCode" | "eLegal" | "eStir" | "eRegion" | "eAddr" | "eActual" | "eBank" | "eAcc" | "eVatNo" | "eIfut" | "ePhone";
 
 /** Maydon → xato kaliti (`branchPanel.<kalit>`). Toʻliq boʻsh bank qatori eʼtiborga olinmaydi. */
-export function validateBranch(f: BranchForm, isNew: boolean): Record<string, ErrorKey> {
+export function validateBranch(f: BranchForm, isNew: boolean, initialPhone = ""): Record<string, ErrorKey> {
   const e: Record<string, ErrorKey> = {};
+  // V1T-1: telefon faqat oʻzgartirilgan boʻlsa tekshiriladi
+  if (f.phone !== initialPhone && !phoneComplete(f.phone)) e.phone = "ePhone";
   if (!f.name.trim()) e.name = "eName";
   if (isNew && !/^[A-Za-z]{2,4}$/.test(f.code.trim())) e.code = "eCode";
   if (!f.legalName.trim()) e.legalName = "eLegal";

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/numeric-format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -192,7 +193,7 @@ export function ShipmentsPage() {
       render: (o) => (
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium">{o.customer}</span>
-          {o.phone ? <span className="text-caption text-text-secondary">{o.phone}</span> : null}
+          {o.phone ? <span className="text-caption text-text-secondary">{formatPhone(o.phone)}</span> : null}
         </span>
       ),
     },

@@ -1,3 +1,4 @@
+import { phoneComplete } from "@/lib/numeric-format";
 // Kontragent shakli (prototip CounterpartyForm): holat, tekshiruv va API soʻroviga aylantirish — sof funksiyalar.
 import type { components } from "@/lib/api/schema";
 import { parseMoneyInput, parseUzDate } from "./api";
@@ -52,6 +53,7 @@ export interface CpForm {
 export type FormErr =
   | "required"
   | "tin"
+  | "phone"
   | "email"
   | "mfo"
   | "account"
@@ -136,9 +138,11 @@ const filled = (k: ContactForm) => !!(k.name.trim() || k.position.trim() || k.ph
 /** Mahalliy tekshiruv; `isNew` — litsenziya va shartlar ham, `supplier` — asosiy toʻlov turi. */
 export function validateForm(
   f: CpForm,
-  o: { isNew: boolean; supplier: boolean; terms: boolean; zoneRequired?: boolean },
+  o: { isNew: boolean; supplier: boolean; terms: boolean; zoneRequired?: boolean; initial?: Pick<CpForm, "phone" | "contacts"> },
 ): Partial<Record<ErrKey, FormErr>> {
   const e: Partial<Record<ErrKey, FormErr>> = {};
+  // V1T-1: telefon faqat oʻzgartirilgan boʻlsa tekshiriladi (eski notoʻgʻri qiymat saqlashni bloklamaydi)
+  if (f.phone !== (o.initial?.phone ?? "") && !phoneComplete(f.phone)) e.phone = "phone";
   const tin = f.tin.replace(/\s/g, "");
   if (!tin) e.tin = "required";
   else if (!/^(\d{9}|\d{14})$/.test(tin)) e.tin = "tin";
@@ -153,6 +157,7 @@ export function validateForm(
   if (f.treasuryTin.trim() && !/^\d{9}$/.test(f.treasuryTin.trim())) e.treasuryTin = "tin";
   f.contacts.forEach((k, i) => {
     if (filled(k) && !k.name.trim()) e[`contact${i}`] = "contactName";
+    else if (k.phone && !o.initial?.contacts.some((x) => x.phone === k.phone) && !phoneComplete(k.phone)) e[`contact${i}`] = "phone";
   });
   if (!o.isNew) return e;
   if (o.supplier && !f.mainPay) e.mainPay = "required";

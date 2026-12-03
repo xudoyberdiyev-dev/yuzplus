@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/numeric-format";
 import { useQuery } from "@tanstack/react-query";
 import { Truck } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -102,7 +103,9 @@ export function TripSheetPage() {
               </td>
               <td className="py-1.5 pr-2">
                 <div>{s.customer}</div>
-                <div className="text-caption text-text-secondary">{[s.address, s.phone].filter(Boolean).join(" · ") || "—"}</div>
+                <div className="text-caption text-text-secondary">
+                  {[s.address, s.phone ? formatPhone(s.phone) : null].filter(Boolean).join(" · ") || "—"}
+                </div>
               </td>
               <td className="py-1.5 pr-2 text-right tabular-nums">{formatQuantity(s.places)}</td>
               <td className="py-1.5 pr-2">{payLabel(s.paymentType)}</td>

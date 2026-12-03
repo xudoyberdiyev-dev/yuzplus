@@ -1,4 +1,5 @@
 import { parseUzDate } from "@/features/counterparties/api";
+import { digitsOnly, phoneComplete, phoneKey } from "@/lib/numeric-format";
 import type { Employee } from "./api";
 
 /** Telefon: +998 XX XXX XX XX (prototip WizStaff). */
@@ -80,6 +81,8 @@ export interface CheckInput {
   loginBusy: boolean;
   seats: { used: number; limit?: number | null };
   employees: Employee[];
+  /** V1T-1: tahrirdagi asl telefon — oʻzgartirilmasa (eski koʻrinishda boʻlsa ham) tekshirilmaydi. */
+  initialPhone?: string;
 }
 
 /** Prototip WizStaff `check()`: xatolar (saqlashni toʻxtatadi) va ogohlantirishlar (tasdiq bilan davom etadi). */
@@ -88,15 +91,17 @@ export function checkStaff(i: CheckInput): { errors: StaffErrorKey[]; dupPhone: 
   const errors: StaffErrorKey[] = [];
   if (!f.last.trim()) errors.push("last");
   if (!f.first.trim()) errors.push("first");
-  if (!PHONE_RE.test(f.phone)) errors.push("phone");
+  const phoneOk = digitsOnly(f.phone) !== "" && (f.phone === (i.initialPhone ?? "") || phoneComplete(f.phone));
+  if (!phoneOk) errors.push("phone");
   if (f.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errors.push("email");
   if (f.birth?.trim() && !parseUzDate(f.birth)) errors.push("birth");
   if (!f.role) errors.push("role");
   else if (i.scope(f.role) !== "all" && !f.branch) errors.push("branch");
   if (!f.login || i.loginBusy) errors.push("login");
   if (i.id === null && i.seats.limit && i.seats.used >= i.seats.limit) errors.push("limit");
-  const dupPhone = PHONE_RE.test(f.phone)
-    ? (i.employees.find((e) => e.id !== i.id && e.status !== "BLOCKED" && e.phone === f.phone) ?? null)
+  const key = phoneKey(f.phone);
+  const dupPhone = phoneOk
+    ? (i.employees.find((e) => e.id !== i.id && e.status !== "BLOCKED" && e.phone != null && phoneKey(e.phone) === key) ?? null)
     : null;
   return { errors, dupPhone };
 }
