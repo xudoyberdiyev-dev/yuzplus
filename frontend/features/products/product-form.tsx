@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleAlert, Info, Lock, RefreshCw, ScanBarcode, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, Info, Lock, RefreshCw, ScanBarcode, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -16,6 +16,7 @@ import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useThresholds, useThresholdsState } from "@/features/settings/thresholds";
 import { useDictionary, useSaveEntry, type Entry } from "@/features/dictionaries/api";
+import { FlagsOverrideDialog } from "./flags-override";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -126,6 +127,8 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
   const manyBranches = new Set(warehouses.map((w) => w.branch)).size > 1;
   const editId = product?.id ?? null;
   const locked = !!product?.hasMovements;
+  // V1T-3: Direktor (products.flagsOverride) — markirovka/nazorat belgisini harakatdan keyin ham oʻzgartiradi (alohida oyna, sabab bilan)
+  const [flagsOpen, setFlagsOpen] = useState(false);
   const dirty = !sameForm(f, base);
   const set =
     <K extends keyof PageForm>(k: K) =>
@@ -632,6 +635,13 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
                   ) : null
                 }
               />
+              {locked && editId !== null && can(me.data, "products.flagsOverride") ? (
+                <div className="flex justify-end border-b border-border py-3">
+                  <Button variant="secondary" icon={ShieldAlert} onClick={() => setFlagsOpen(true)}>
+                    {t("flagsOverride")}
+                  </Button>
+                </div>
+              ) : null}
               <Toggle
                 label={t("fields.prescription")}
                 help={t("rxHelp")}
@@ -801,6 +811,17 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
             />
           </div>
         </Modal>
+      ) : null}
+      {flagsOpen && editId !== null ? (
+        <FlagsOverrideDialog
+          productId={editId}
+          onClose={() => setFlagsOpen(false)}
+          onSaved={(d) => {
+            // Forma va asos yangi qiymat bilan — keyingi oddiy saqlash «harakat bor» xatosiga tushmasin
+            setF((s) => ({ ...s, marked: d.marked, controlled: d.controlled }));
+            setBase((s) => ({ ...s, marked: d.marked, controlled: d.controlled }));
+          }}
+        />
       ) : null}
     </div>
   );

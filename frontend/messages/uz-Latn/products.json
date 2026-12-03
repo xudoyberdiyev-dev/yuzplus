@@ -243,7 +243,24 @@
     "sTransit": "Yoʻlda (yetkazib beruvchidan)",
     "sTransitNote": "Kutilmoqda {date}"
   },
+  "flags": {
+    "title": "Markirovka va nazorat belgilarini oʻzgartirish",
+    "action": "Oʻzgartirish",
+    "saved": "Belgilar oʻzgartirildi",
+    "loadError": "Maʼlumotni yuklab boʻlmadi. Qayta urinib koʻring.",
+    "warnTitle": "Diqqat: mahsulot boʻyicha harakat bor",
+    "warnStock": "Hozirgi qoldiq: {qty} dona.",
+    "warnScope": "Yangi qiymat faqat hali markirovkaga yetmagan buyurtmalarga taʼsir qiladi; yakunlangan hujjatlar oʻzgarmaydi.",
+    "warnLocked": "Birlik va qadoqdagi soni oʻzgarmaydi.",
+    "blocked": "Shu mahsulot bilan {n} ta buyurtma markirovka–hujjatlashtirish bosqichida — avval ularni yakunlang",
+    "openOrders": "Buyurtmalarni ochish",
+    "marked": "Markirovka majburiy",
+    "controlled": "Nazoratdagi",
+    "reason": "Sabab",
+    "reasonRequired": "Sababni yozing — u auditga tushadi"
+  },
   "pageForm": {
+    "flagsOverride": "Belgilarni oʻzgartirish",
     "new": "Yangi mahsulot",
     "crumbParent": "Mahsulotlar",
     "crumbEdit": "Tahrirlash",

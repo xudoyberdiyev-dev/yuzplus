@@ -852,6 +852,77 @@ class OrderIT {
                 .andExpect(jsonPath("$.repickLineIds.length()").value(0));
     }
 
+    /**
+     * V1T-3: «Markirovka majburiy» belgisi harakatdan keyin — faqat products.flagsOverride (Direktor), sabab majburiy, audit;
+     * markirovka…hujjatlashtirishdagi buyurtma boʻlsa — rad; yangi qiymat faqat hali markirovkaga yetmagan buyurtmaga taʼsir qiladi.
+     */
+    @Test
+    void markingFlagOverrideAffectsOnlyOrdersBeforeMarking() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", p.branchId());
+        Cookie marker = loginAs("MARKER", p.branchId());
+        long a = product(p, "BY Belgi A", "1000", 20, null, null);
+        long b = product(p, "BY Belgi B", "1000", 20, null, null);
+        jdbc.sql("UPDATE product SET marked = true WHERE id = :id").param("id", b).update();
+
+        long o1 = draft(operator, order(p, c, new long[][] {{a, 2}}));
+        send(post("/api/orders/" + o1 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/products/" + a + "/flags-check").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasMovements").value(true))
+                .andExpect(jsonPath("$.stockQty").value(20))
+                .andExpect(jsonPath("$.activeOrders").value(0));
+        mvc.perform(get("/api/products/" + a + "/flags-check").cookie(keeper)).andExpect(status().isForbidden());
+        send(put("/api/products/" + a + "/flags"), keeper, "{\"marked\":true,\"controlled\":false,\"reason\":\"x\"}")
+                .andExpect(status().isForbidden());
+        send(put("/api/products/" + a + "/flags"), director, "{\"marked\":true,\"controlled\":false,\"reason\":\" \"}")
+                .andExpect(status().isBadRequest());
+        // Navbatdagi (markirovkaga yetmagan) buyurtma bor — ruxsat etiladi
+        send(put("/api/products/" + a + "/flags"), director, "{\"marked\":true,\"controlled\":true,\"reason\":\"Egasi: markirovka majburiy boʻldi\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marked").value(true))
+                .andExpect(jsonPath("$.controlled").value(true));
+        assertThat(jdbc.sql("""
+                        SELECT new_value->>'reason' FROM audit_log WHERE action = 'product.flagsOverride' AND entity_id = :id ORDER BY id DESC LIMIT 1""")
+                        .param("id", String.valueOf(a)).query(String.class).single())
+                .isEqualTo("Egasi: markirovka majburiy boʻldi");
+
+        // o1 markirovkaga yetdi — qator endi markirovkali (tasdiq bilan oʻtkazib boʻlmaydi, kod skanerlanadi)
+        send(post("/api/orders/" + o1 + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o1 + "/pick/start"), picker, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o1 + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+        long line1 = jdbc.sql("SELECT id FROM sales_order_line WHERE order_id = :o").param("o", o1).query(Long.class).single();
+        send(post("/api/marking/orders/" + o1 + "/start"), marker, "").andExpect(status().isOk());
+        send(post("/api/marking/orders/" + o1 + "/confirm"), marker, "{\"lineIds\":[" + line1 + "]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("marking.confirmMarkedLine"));
+        // Markirovka bosqichida shu mahsulotli buyurtma bor — belgini qaytarish rad etiladi
+        String n1 = jdbc.sql("SELECT number FROM sales_order WHERE id = :id").param("id", o1).query(String.class).single();
+        mvc.perform(get("/api/products/" + a + "/flags-check").cookie(director))
+                .andExpect(jsonPath("$.activeOrders").value(1))
+                .andExpect(jsonPath("$.activeOrderNumbers[0]").value(n1));
+        send(put("/api/products/" + a + "/flags"), director, "{\"marked\":false,\"controlled\":true,\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("product.flagsActiveOrders"));
+
+        // B: markirovkali edi → oʻchirildi; keyingi buyurtmada qator tasdiq bilan oʻtadi
+        send(put("/api/products/" + b + "/flags"), director, "{\"marked\":false,\"controlled\":false,\"reason\":\"Markirovkadan chiqarildi\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marked").value(false));
+        long o2 = draft(operator, order(p, c, new long[][] {{b, 3}}));
+        send(post("/api/orders/" + o2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + o2 + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o2 + "/pick/start"), picker, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o2 + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+        passMarking(p.branchId(), o2);
+        // Birlik va qadoq soni qulfda qoladi (oddiy tahrir harakatdan keyin rad etiladi — mavjud qoida)
+        assertThat(jdbc.sql("SELECT marked FROM product WHERE id = :id").param("id", b).query(Boolean.class).single()).isFalse();
+    }
+
     /** V1T-4: ommaviy hisobdan oʻtkazish — har biri alohida, biri yiqilsa qolganlari oʻtadi; ≤ 50; ruxsat orders.check (Ombor mudiri, Direktor). */
     @Test
     void bulkCheckEachSeparately() throws Exception {

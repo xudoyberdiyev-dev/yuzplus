@@ -22406,6 +22406,74 @@
         "summary" : "Qoralama maslahati",
         "tags" : [ "orders" ]
       }
+    },
+    "/api/products/{id}/flags-check" : {
+      "get" : {
+        "description" : "V1T-3",
+        "operationId" : "flagsCheck",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlagsCheck"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Belgilarni oʻzgartirishdan oldin tekshiruv",
+        "tags" : [ "products" ]
+      }
+    },
+    "/api/products/{id}/flags" : {
+      "put" : {
+        "description" : "V1T-3",
+        "operationId" : "overrideFlags",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlagsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Markirovka/nazorat belgisini oʻzgartirish",
+        "tags" : [ "products" ]
+      }
     }
   },
   "components" : {
@@ -45466,6 +45534,55 @@
           }
         },
         "required" : [ "errors", "outcome", "reasons", "total" ]
+      },
+      "FlagsCheck" : {
+        "type" : "object",
+        "properties" : {
+          "activeOrderNumbers" : {
+            "type" : "array",
+            "description" : "Shu buyurtmalar raqamlari (koʻpi bilan 20 ta)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "activeOrders" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Markirovka…Hujjatlashtirish bosqichidagi shu mahsulotli buyurtmalar soni"
+          },
+          "controlled" : {
+            "type" : "boolean"
+          },
+          "hasMovements" : {
+            "type" : "boolean"
+          },
+          "marked" : {
+            "type" : "boolean"
+          },
+          "stockQty" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Barcha omborlardagi qoldiq (dona)"
+          }
+        },
+        "required" : [ "activeOrderNumbers", "activeOrders", "controlled", "hasMovements", "marked", "stockQty" ]
+      },
+      "FlagsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "controlled" : {
+            "type" : "boolean"
+          },
+          "marked" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "controlled", "marked", "reason" ]
       }
     }
   }
