@@ -837,6 +837,63 @@ class OrderIT {
                 .andExpect(jsonPath("$.repickLineIds.length()").value(0));
     }
 
+    /** V1T-4: ommaviy hisobdan oʻtkazish — har biri alohida, biri yiqilsa qolganlari oʻtadi; ≤ 50; ruxsat orders.check (Ombor mudiri, Direktor). */
+    @Test
+    void bulkCheckEachSeparately() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Ommaviy A", "1000", 20, null, null);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long[] os = new long[3];
+        for (int i = 0; i < 3; i++) {
+            os[i] = draft(operator, order(p, c, new long[][] {{a, 1 + i}}));
+            send(post("/api/orders/" + os[i] + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        }
+        for (int i = 0; i < 2; i++) {
+            send(post("/api/orders/" + os[i] + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+            send(post("/api/orders/" + os[i] + "/pick/start"), picker, "").andExpect(status().isOk());
+            send(post("/api/orders/" + os[i] + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+            passMarking(p.branchId(), os[i]);
+        }
+        // Monitor kartasida summa va joylar (tasdiq oynasidagi «jami summa» uchun)
+        mvc.perform(get("/api/orders/monitor").param("branchId", "" + p.branchId()).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[?(@.id == " + os[0] + ")].status").value("CHECKING"))
+                .andExpect(jsonPath("$.cards[?(@.id == " + os[0] + ")].total").exists());
+
+        String body = "{\"items\":[{\"id\":" + os[0] + ",\"places\":2},{\"id\":" + os[2] + ",\"places\":1},{\"id\":" + os[1] + ",\"places\":3}]}";
+        send(post("/api/orders/check-bulk"), picker, body).andExpect(status().isForbidden());
+        send(post("/api/orders/check-bulk"), keeper, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].ok").value(true))
+                .andExpect(jsonPath("$[1].ok").value(false))
+                .andExpect(jsonPath("$[1].code").value("order.badStatus"))
+                .andExpect(jsonPath("$[1].message").isNotEmpty())
+                .andExpect(jsonPath("$[2].ok").value(true));
+        assertThat(jdbc.sql("SELECT status || ':' || coalesce(places, 0) FROM sales_order WHERE id IN (:ids) ORDER BY id")
+                        .param("ids", List.of(os[0], os[1], os[2])).query(String.class).list())
+                .containsExactly("DOCUMENTING:2", "DOCUMENTING:3", "QUEUED:0");
+        // Direktor: takror — hammasi «oʻtmadi» (holat oʻzgargan), hech narsa buzilmaydi
+        send(post("/api/orders/check-bulk"), director, "{\"items\":[{\"id\":" + os[0] + ",\"places\":5}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ok").value(false))
+                .andExpect(jsonPath("$[0].number").isNotEmpty());
+        assertThat(jdbc.sql("SELECT places FROM sales_order WHERE id = :id").param("id", os[0]).query(Integer.class).single()).isEqualTo(2);
+        // Takror id va > 50 — rad
+        send(post("/api/orders/check-bulk"), keeper, "{\"items\":[{\"id\":" + os[2] + ",\"places\":1},{\"id\":" + os[2] + ",\"places\":1}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("order.bulkDuplicate"));
+        StringBuilder many = new StringBuilder("{\"items\":[");
+        for (int i = 0; i < 51; i++) {
+            many.append(i == 0 ? "" : ",").append("{\"id\":").append(1_000_000 + i).append(",\"places\":1}");
+        }
+        send(post("/api/orders/check-bulk"), keeper, many.append("]}").toString()).andExpect(status().isBadRequest());
+    }
+
     /** Tasodifiy EAN-13 (to'g'ri nazorat raqami bilan) → GTIN-14. */
     private static String ean13() {
         StringBuilder b = new StringBuilder("478");

@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.sales.order.OrderModels.OrderStatus;
+import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
@@ -43,7 +44,9 @@ class OrderMonitor {
             @Schema(description = "Shu holatga o'tgan payt") Instant since,
             @Schema(nullable = true, description = "Berilgan vaqt tugash payti (yig'ish, markirovka)") Instant deadline,
             @Schema(description = "Berilgan vaqtdan o'tgan") boolean late,
-            @Schema(description = "Holatda «N kundan oshgan»") boolean stale) {}
+            @Schema(description = "Holatda «N kundan oshgan»") boolean stale,
+            @Schema(description = "Buyurtma summasi (QQS bilan)") String total,
+            @Schema(nullable = true, description = "Joylar soni (quti), kiritilgan boʻlsa") Integer places) {}
 
     record MonitorBoard(
             List<MonitorCard> cards,
@@ -58,7 +61,7 @@ class OrderMonitor {
         Instant now = Instant.now();
         int lateDays = settings.intValue(SettingKey.orderLateDays);
         List<MonitorCard> cards = jdbc.sql("""
-                SELECT o.id, o.number, c.name AS customer, o.status, o.branch_id, o.pick_minutes, o.mark_minutes, o.pick_started_at,
+                SELECT o.id, o.number, c.name AS customer, o.status, o.total, o.places, o.branch_id, o.pick_minutes, o.mark_minutes, o.pick_started_at,
                        o.mark_started_at, o.status_changed_at, pk.full_name AS picker, mk.full_name AS marker,
                        (SELECT count(*) FROM sales_order_line l WHERE l.order_id = o.id) AS lines,
                        (SELECT coalesce(sum(l.qty), 0) FROM sales_order_line l WHERE l.order_id = o.id) AS total_qty,
@@ -89,7 +92,8 @@ class OrderMonitor {
                     boolean late = deadline != null && now.isAfter(deadline);
                     boolean stale = Duration.between(since, now).toDays() >= lateDays;
                     return new MonitorCard(rs.getLong("id"), rs.getString("number"), rs.getString("customer"), st, rs.getInt("lines"),
-                            rs.getLong("total_qty"), rs.getBoolean("marked"), pickMin != null, person, since, deadline, late, stale);
+                            rs.getLong("total_qty"), rs.getBoolean("marked"), pickMin != null, person, since, deadline, late, stale,
+                            new Money(rs.getBigDecimal("total")).toString(), (Integer) rs.getObject("places"));
                 })
                 .list()
                 .stream()
