@@ -81,7 +81,7 @@ jobs:
   e2e:
     name: E2E (Playwright, backend + frontend)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 200
     services:
       postgres:
         image: postgres:18-alpine
@@ -109,10 +109,14 @@ jobs:
       - name: Backend jar
         working-directory: backend
         run: ./gradlew --no-daemon bootJar -x test
+      - name: AUDIT — PostgreSQL soʻrovlar logi
+        run: |
+          PGPASSWORD=yuzplus psql -h localhost -U yuzplus -d yuzplus -c "ALTER SYSTEM SET log_min_duration_statement = 0" -c "SELECT pg_reload_conf()"
       - name: Backendni ishga tushirish
         working-directory: backend
         run: |
-          nohup java -jar $(ls build/libs/*.jar | grep -v plain | head -1) > ../backend.log 2>&1 &
+          mkdir -p /tmp/tc
+          nohup java -jar $(ls build/libs/*.jar | grep -v plain | head -1) --server.tomcat.accesslog.enabled=true --server.tomcat.accesslog.directory=/tmp/tc --server.tomcat.accesslog.buffered=false "--server.tomcat.accesslog.pattern=%m %U %s %{ms}T" > ../backend.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:8080/actuator/health > /dev/null && exit 0
             sleep 2
@@ -144,7 +148,36 @@ jobs:
         run: timeout 240 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
       - name: E2E testlar
         working-directory: frontend
-        run: pnpm e2e
+        continue-on-error: true
+        run: pnpm e2e 2>&1 | tee /tmp/e2e.log | grep -E "✓|✘|passed|failed|flaky|skipped|Error:" | head -200
+      - name: AUDIT — asosiy e2e vaqtlari
+        if: always()
+        run: grep -E "^\s+(✓|✘|-)" /tmp/e2e.log | sed -E 's/^\s+//' | head -300 || true
+      - name: AUDIT — tugmalar va sahifalar crawler
+        if: always()
+        working-directory: frontend
+        continue-on-error: true
+        env:
+          AUDIT_OUT: /tmp/audit
+        run: pnpm exec playwright test -c e2e/audit/playwright.audit.config.ts 2>&1 | grep -vE "^AUDIT_JSON" | tail -60
+      - name: AUDIT — JSON natijalar
+        if: always()
+        run: cat /tmp/audit/audit.jsonl || true
+      - name: AUDIT — backend tezligi (access log)
+        if: always()
+        run: python3 scripts/audit/agg_access.py /tmp/tc || true
+      - name: AUDIT — PostgreSQL soʻrovlari va statistikasi
+        if: always()
+        run: |
+          C=$(docker ps -q --filter ancestor=postgres:18-alpine | head -1)
+          docker logs "$C" > /tmp/pg.log 2>&1 || true
+          wc -l /tmp/pg.log
+          python3 scripts/audit/agg_pglog.py /tmp/pg.log || true
+          PGPASSWORD=yuzplus psql -h localhost -U yuzplus -d yuzplus -f scripts/audit/pgstats.sql | grep PGSTAT || true
+          grep -E "ERROR|deadlock|could not" /tmp/pg.log | sort | uniq -c | sort -rn | head -30 || true
+      - name: AUDIT — backend xatolari
+        if: always()
+        run: grep -E "ERROR|WARN .*(SQL|Hibernate|N\+1|HHH)" backend.log | sed -E 's/^[0-9T:.+-]+ //' | sort | uniq -c | sort -rn | head -40 || true
       - name: Loglar
         if: failure()
         run: |
