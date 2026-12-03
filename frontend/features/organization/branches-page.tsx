@@ -11,6 +11,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { RowMenu } from "@/components/ui/row-menu";
 import { EmptyState, ErrorState, ForbiddenState, NoResultsState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { IdField, PhoneField } from "@/components/ui/numeric-fields";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
@@ -290,15 +291,7 @@ function BranchDrawer({ branch, onClose }: { branch: Branch | null; onClose: () 
           maxLength={4}
           required
         />
-        <TextField
-          label={t("tin")}
-          value={form.tin}
-          onChange={set("tin")}
-          error={err.fields.tin}
-          inputMode="numeric"
-          maxLength={9}
-          required
-        />
+        <IdField kind="tin" label={t("tin")} value={form.tin} onChange={set("tin")} error={err.fields.tin} required />
         <TextField label={t("name")} value={form.name} onChange={set("name")} error={err.fields.name} required className="col-span-2" />
         <TextField
           label={t("legalName")}
@@ -308,7 +301,7 @@ function BranchDrawer({ branch, onClose }: { branch: Branch | null; onClose: () 
           required
           className="col-span-2"
         />
-        <TextField label={t("phone")} value={form.phone} onChange={set("phone")} error={err.fields.phone} />
+        <PhoneField label={t("phone")} value={form.phone} onChange={set("phone")} error={err.fields.phone} />
         <TextField label={t("address")} value={form.address} onChange={set("address")} error={err.fields.address} />
         {err.message ? <Alert tone="danger" title={err.message} className="col-span-2" /> : null}
       </form>

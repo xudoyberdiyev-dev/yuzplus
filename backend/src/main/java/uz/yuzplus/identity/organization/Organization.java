@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.audit.AuditEntry;
+import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 
@@ -104,7 +105,7 @@ public class Organization {
     @Transactional
     public void saveSupportContact(long companyId, String phone, String hours) {
         SupportContact old = supportContact();
-        String p = blankToNull(phone);
+        String p = Phones.normalizeChanged(phone, old.phone());
         String h = blankToNull(hours);
         jdbc.sql("UPDATE company SET support_phone = :p, support_hours = :h, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("p", p)
@@ -281,6 +282,7 @@ public class Organization {
                     VALUES (:c, :code, :name, :legal, :tin, :address, :phone) RETURNING id""")
                     .param("c", companyId)
                     .params(params(d))
+                    .param("phone", Phones.normalize(d.phone()))
                     .query(Long.class)
                     .single();
             saveExtra(id, d.extra());
@@ -301,6 +303,7 @@ public class Organization {
                            phone = :phone, updated_at = now(), version = version + 1
                     WHERE id = :id""")
                     .params(params(d))
+                    .param("phone", Phones.normalizeChanged(d.phone(), before.phone()))
                     .param("id", id)
                     .update();
             saveExtra(id, d.extra());

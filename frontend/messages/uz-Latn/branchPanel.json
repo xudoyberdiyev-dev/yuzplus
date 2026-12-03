@@ -50,6 +50,7 @@
   "eCode": "2–4 ta lotin harfidan iborat belgi kiriting",
   "eCodeBusy": "Bu belgi band: {name}",
   "eLegal": "Yuridik nomini kiriting",
+  "ePhone": "Telefon: +998 va 9 raqam yoki boshqa davlat kodi bilan.",
   "eStir": "STIR 9 ta raqamdan iborat boʻlishi kerak",
   "eStirDup": "Bu STIR boshqa filialda ishlatilgan",
   "eRegion": "Viloyat yoki shaharni tanlang",

@@ -41,6 +41,15 @@ public class GlobalSearch {
         this.jdbc = jdbc;
     }
 
+    /** V1T-2(a): operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari va oʻzi yaratgan buyurtmalar. Id — son, SQL ga xavfsiz qoʻshiladi. */
+    private static String orderZone(Actor actor) {
+        if (!uz.yuzplus.shared.security.Authorities.has(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
+            return "";
+        }
+        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("o.customer_id", "o.created_by")
+                .replace(":" + uz.yuzplus.shared.security.ClientZoneScope.PARAM, Long.toString(actor.employeeId()));
+    }
+
     @Transactional(readOnly = true)
     public Result search(Actor actor, Set<String> permissions, String query) {
         String q = query == null ? "" : query.strip();
@@ -55,7 +64,7 @@ public class GlobalSearch {
                     FROM sales_order o JOIN counterparty c ON c.id = o.customer_id LEFT JOIN sale s ON s.order_id = o.id
                     WHERE o.id = ANY(ARRAY(
                         SELECT id FROM sales_order WHERE lower(number) LIKE :q ESCAPE '\\'
-                        UNION SELECT order_id FROM sale WHERE lower(number) LIKE :q ESCAPE '\\' OR lower(invoice_number) LIKE :q ESCAPE '\\'))""",
+                        UNION SELECT order_id FROM sale WHERE lower(number) LIKE :q ESCAPE '\\' OR lower(invoice_number) LIKE :q ESCAPE '\\'))""" + orderZone(actor),
                     "o", raw, id -> "/orders?open=" + id));
         }
         if (permissions.contains("receipt.view")) {

@@ -482,6 +482,7 @@
     "stay": "Qolish",
     "errors": {
       "required": "Toʻldiring.",
+      "phone": "Telefon: +998 va 9 raqam (masalan, +998 90 123 45 67) yoki boshqa davlat kodi bilan.",
       "tin": "STIR — 9 raqam, JShShIR — 14 raqam.",
       "email": "Elektron pochta notoʻgʻri, masalan info@shifo.uz.",
       "mfo": "MFO — 5 raqam.",

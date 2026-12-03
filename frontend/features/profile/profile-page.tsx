@@ -24,7 +24,9 @@ import { setScanFeedback, useScanFeedbackPref } from "@/lib/scan-feedback";
 import { setFefoPref, useFefoPref } from "@/features/orders/fefo-invoice-pref";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { formatIsoDate, todayTashkent } from "@/features/counterparties/api";
-import { cleanLogin, formatPhone } from "@/features/employees/staff";
+import { cleanLogin } from "@/features/employees/staff";
+import { PhoneField } from "@/components/ui/numeric-fields";
+import { formatPhone } from "@/lib/numeric-format";
 import {
   checkProfile,
   describeDevice,
@@ -111,7 +113,7 @@ function InfoCard({ profile }: { profile: Profile }) {
           <span className="font-mono">{profile.login}</span>
         </Row>
         <Row label={t("phone")}>
-          <span className="font-mono">{profile.phone ?? "—"}</span>
+          <span className="font-mono">{profile.phone ? formatPhone(profile.phone) : "—"}</span>
         </Row>
         <Row label={t("email")}>{profile.email ?? "—"}</Row>
         <Row label={t("position")}>{profile.position ?? "—"}</Row>
@@ -132,7 +134,7 @@ function InfoDrawer({ profile, onClose }: { profile: Profile; onClose: () => voi
   const save = useUpdateProfile();
   const [form, setForm] = useState<ProfileForm>(() => profileForm(profile));
   const [tried, setTried] = useState(false);
-  const errs = tried ? checkProfile(form, todayTashkent()) : [];
+  const errs = tried ? checkProfile(form, todayTashkent(), profile.phone ?? "") : [];
   const server = describeError(save.error);
   const set = (k: keyof ProfileForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const fe = (k: ProfileErrorKey, field: string) => (errs.includes(k) ? t(`errors.${k}`) : server.fields[field]);
@@ -140,7 +142,7 @@ function InfoDrawer({ profile, onClose }: { profile: Profile; onClose: () => voi
   function submit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
-    if (checkProfile(form, todayTashkent()).length) return;
+    if (checkProfile(form, todayTashkent(), profile.phone ?? "").length) return;
     save.mutate(form, { onSuccess: () => (toast({ tone: "success", title: t("saved") }), onClose()) });
   }
 
@@ -160,14 +162,7 @@ function InfoDrawer({ profile, onClose }: { profile: Profile; onClose: () => voi
           autoComplete="username"
           required
         />
-        <TextField
-          label={t("phone")}
-          value={form.phone}
-          onChange={(v) => set("phone")(v.trim() ? formatPhone(v) : "")}
-          error={fe("phone", "phone")}
-          placeholder="+998 90 123 45 67"
-          inputMode="tel"
-        />
+        <PhoneField label={t("phone")} value={form.phone} onChange={set("phone")} error={fe("phone", "phone")} />
         <TextField
           label={t("email")}
           value={form.email}

@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.Contact;
+import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.ContactRequest;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.Contract;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.ContractRequest;
@@ -203,6 +204,7 @@ class Counterparties {
                 VALUES (:tin, :name, :legal, :customer, :supplier, :kind, :region, :address, :phone, :contact, :email, :bank, :account,
                         :mfo, :vat, :note, :ta, :tt) RETURNING id""")
                 .params(cardParams(r))
+                .param("phone", Phones.normalize(r.phone()))
                 .query(Long.class)
                 .single();
         saveContacts(id, r);
@@ -224,6 +226,7 @@ class Counterparties {
                        updated_at = now(), version = version + 1
                 WHERE id = :id""")
                 .params(cardParams(r))
+                .param("phone", Phones.normalizeChanged(r.phone(), (String) before.get("phone")))
                 .param("id", id)
                 .update();
         saveContacts(id, r);
@@ -672,6 +675,9 @@ class Counterparties {
         if (r.contacts() == null) {
             return;
         }
+        // V1T-1: eski (oʻzgartirilmagan) telefon tekshirilmaydi, yangisi — E.164
+        java.util.Set<String> oldPhones = new java.util.HashSet<>(jdbc.sql(
+                "SELECT phone FROM counterparty_contact WHERE counterparty_id = :id AND phone IS NOT NULL").param("id", id).query(String.class).list());
         jdbc.sql("DELETE FROM counterparty_contact WHERE counterparty_id = :id").param("id", id).update();
         int order = 0;
         for (ContactRequest c : r.contacts()) {
@@ -682,7 +688,7 @@ class Counterparties {
                     .param("o", ++order)
                     .param("n", c.name().strip())
                     .param("p", blankToNull(c.position()))
-                    .param("ph", blankToNull(c.phone()))
+                    .param("ph", c.phone() != null && oldPhones.contains(c.phone().strip()) ? c.phone().strip() : Phones.normalize(c.phone()))
                     .update();
         }
         jdbc.sql("UPDATE counterparty SET contact_person = :c WHERE id = :id")

@@ -72,7 +72,7 @@ test("Buyurtma 3 dona → yigʻish", async ({ page }) => {
   const docNumber = page.getByRole("main").getByRole("heading", { level: 1 }).locator("xpath=following-sibling::span[1]");
   await expect(docNumber).toHaveText(/^BY-[A-Z]{3}-\d{6}$/);
   number = (await docNumber.textContent()) ?? "";
-  await page.getByRole("button", { name: "Yuborish" }).click();
+  await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
   await expect(page.getByText("Buyurtma navbatga yuborildi")).toBeVisible();
 
   await login(page, "keeper.1", PASSWORD);

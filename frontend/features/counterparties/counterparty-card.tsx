@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone } from "@/lib/numeric-format";
 import { ArrowUpRight, Ban, Building2, CircleCheck, CirclePause, Lock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -320,7 +321,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
                 <div className="flex items-center gap-3 px-5 py-3">
                   <Avatar name={c.contactPerson} size="sm" />
                   <span className="flex-1 font-medium">{c.contactPerson}</span>
-                  {c.phone ? <span className="font-mono text-[13px]">{c.phone}</span> : null}
+                  {c.phone ? <span className="font-mono text-[13px]">{formatPhone(c.phone)}</span> : null}
                 </div>
               ) : (
                 <p className="px-5 py-4 text-text-secondary">{t("noContacts")}</p>

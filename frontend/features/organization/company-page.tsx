@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { PhoneField } from "@/components/ui/numeric-fields";
+import { formatPhone, phoneComplete } from "@/lib/numeric-format";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
@@ -17,7 +19,6 @@ import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime, formatQuantity } from "@/lib/format";
 
 /** Yordam telefoni: raqam, «+», boʻsh joy, qavs, chiziqcha (backend bilan bir xil). */
-const SUPPORT_PHONE = /^[+0-9 ()-]*$/;
 
 /** Prototip AdminOrg «Kompaniya»: guruh maʼlumotlari va tizim holati; nom — company.edit bilan tahrirlanadi (audit). */
 export function CompanyPage() {
@@ -71,7 +72,8 @@ export function CompanyPage() {
       ]
     : [];
   const empty = editing !== null && editing.trim() === "";
-  const phoneBad = support !== null && !SUPPORT_PHONE.test(support.phone.trim());
+  // V1T-1: oʻzgartirilmagan eski qiymat tekshirilmaydi
+  const phoneBad = support !== null && support.phone !== (d?.supportPhone ?? "") && !phoneComplete(support.phone);
 
   return (
     <>
@@ -125,7 +127,7 @@ export function CompanyPage() {
             <dl className="grid grid-cols-[minmax(160px,220px)_1fr] gap-x-6 gap-y-3 text-body">
               {(
                 [
-                  [t("supportPhone"), d.supportPhone],
+                  [t("supportPhone"), d.supportPhone ? formatPhone(d.supportPhone) : d.supportPhone],
                   [t("supportHours"), d.supportHours],
                 ] as const
               ).map(([k, v]) => (
@@ -154,11 +156,10 @@ export function CompanyPage() {
         secondaryAction={{ label: t("cancel"), onClick: () => setSupport(null) }}
       >
         <div className="flex flex-col gap-4">
-          <TextField
+          <PhoneField
             label={t("supportPhone")}
             value={support?.phone ?? ""}
             onChange={(v) => setSupport((s) => (s ? { ...s, phone: v } : s))}
-            placeholder={t("supportPhonePh")}
             error={phoneBad ? t("phoneInvalid") : undefined}
           />
           <TextField

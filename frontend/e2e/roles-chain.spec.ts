@@ -323,7 +323,9 @@ test("Operator: naqd toʻlovli buyurtma kiritadi va navbatga yuboradi", async ({
   await page.getByRole("button", { name: "Qoralamani saqlash" }).click();
   await expect(page.getByText("Qoralama saqlandi")).toBeVisible();
   await expect(page.locator(`dl[aria-label="Jami"]`).getByText("20.000,00", { exact: true }).last()).toBeVisible();
-  await page.getByRole("button", { name: "Yuborish" }).click();
+  // V1T-2(c): operator — avval qoralama, dastur maslahati
+  await expect(page.getByText("Muammo topilmadi — navbatga oʻtkazishingiz mumkin")).toBeVisible();
+  await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
   await expect(page.getByText("Buyurtma navbatga yuborildi")).toBeVisible();
   // Operatorda vaqt berish yoʻq — bu Ombor mudiri ishi
   await expect(page.getByRole("button", { name: "Vaqt berish" })).toHaveCount(0);
@@ -551,7 +553,10 @@ test("Operator: maksimaldan koʻp — buyurtma Filial rahbari tasdigʻiga ketadi
   await expect(page.getByText("Qoralama saqlandi")).toBeVisible();
   // Saqlangach /orders/<id> ga oʻtadi — oldingi (yashirin) sahifadagi tugmani bosmaslik uchun
   await expect(page).toHaveURL(/\/orders\/\d+/);
-  await page.getByRole("button", { name: "Yuborish" }).click();
+  // V1T-2(c): muammoli — faqat tasdiqqa (navbatga oʻtkazish tugmasi yoʻq)
+  await expect(page.getByText(/Tasdiq kerak — /)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Navbatga oʻtkazish" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tasdiqlashga yuborish" }).click();
   await expect(page.getByText("Buyurtma tasdiqqa yuborildi")).toBeVisible();
 });
 
@@ -829,7 +834,10 @@ test("Operator: limitdan 20% dan koʻp oshgan buyurtma — Direktor tasdigʻiga"
   await expect(page.getByText("Qoralama saqlandi")).toBeVisible();
   // Saqlangach /orders/<id> ga oʻtadi — oldingi (yashirin) sahifadagi tugmani bosmaslik uchun
   await expect(page).toHaveURL(/\/orders\/\d+/);
-  await page.getByRole("button", { name: "Yuborish" }).click();
+  // V1T-2(c): muammoli — faqat tasdiqqa (navbatga oʻtkazish tugmasi yoʻq)
+  await expect(page.getByText(/Tasdiq kerak — /)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Navbatga oʻtkazish" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tasdiqlashga yuborish" }).click();
   await expect(page.getByText("Buyurtma tasdiqqa yuborildi")).toBeVisible();
   await expect(page.getByText("Direktor tasdigʻi kerak").first()).toBeVisible();
 });

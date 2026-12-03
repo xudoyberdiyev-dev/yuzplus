@@ -360,6 +360,14 @@ final class OrderModels {
             @Schema(nullable = true, description = "Oʻlchov birligi kodi") String unitCode,
             @Schema(description = "Shu qator (partiya) markirovka kodlari soni") int markCount) {}
 
+    /** V1T-2(c): qoralama maslahati natijasi. */
+    enum AdviceOutcome { READY, APPROVAL, BLOCKED }
+
+    record SubmitAdvice(AdviceOutcome outcome, @Schema(nullable = true) ApprovalLevel level,
+            @Schema(nullable = true, description = "Kim tasdiqlaydi: «Filial rahbari» / «Direktor»") String approver,
+            @Schema(description = "Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …)") List<String> reasons,
+            @Schema(description = "Yuborishni toʻxtatuvchi xatolar") List<String> errors, String total) {}
+
     record CheckRequest(
             @NotNull(message = "{validation.required}") @Size(min = 1, max = MAX_LINES) List<Long> checkedLines,
             @NotNull(message = "{validation.required}") @Min(1) @Max(10_000) Integer places) {}

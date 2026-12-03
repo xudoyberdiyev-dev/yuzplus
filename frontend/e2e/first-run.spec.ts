@@ -124,7 +124,7 @@ test("CEO: birinchi kirish, sozlash ustasi, xodim qoʻshish", async ({ page }) =
   await field(panel, "Familiya").fill("Aliyev");
   await field(panel, "Ism").fill("Dilshod");
   await field(panel, "Telefon").fill("901234567");
-  await expect(field(panel, "Telefon")).toHaveValue("+998 90 123 45 67");
+  await expect(field(panel, "Telefon")).toHaveValue("90 123 45 67");
   await panel.getByRole("combobox", { name: "Rol", exact: true }).click();
   await page.getByRole("option", { name: /^Operator$/ }).click();
   await panel.getByRole("combobox", { name: "Filial", exact: true }).click();

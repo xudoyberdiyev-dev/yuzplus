@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { IdField } from "@/components/ui/numeric-fields";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
@@ -100,12 +101,12 @@ export function AccountDialog(props: { branchId: number; onClose: () => void }) 
         {kind === "BANK" ? (
           <>
             <TextField label={t("bank")} value={bankName} onChange={setBankName} maxLength={120} error={err.fields.bankName} />
-            <TextField
+            <IdField
+              kind="bankAccount"
               label={t("accountNo")}
               required
               value={accountNo}
-              onChange={(v) => setAccountNo(v.replace(/\D/g, "").slice(0, 20))}
-              inputMode="numeric"
+              onChange={setAccountNo}
               hint={t("accountNoHint")}
               error={local.accountNo ? t(`errors.${local.accountNo}`) : err.fields.accountNo}
             />

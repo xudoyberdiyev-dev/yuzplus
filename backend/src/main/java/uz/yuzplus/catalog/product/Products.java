@@ -393,6 +393,45 @@ public class Products {
         return after;
     }
 
+    /** V1T-3: markirovka bosqichidan hujjatlashtirishgacha boʻlgan (shu mahsulotli) buyurtmalar — belgi oʻzgarsa kodlar aralashadi. */
+    private static final String ACTIVE_MARKING_ORDERS = """
+            FROM sales_order o WHERE o.status IN ('MARKING', 'CHECKING', 'DOCUMENTING')
+              AND EXISTS (SELECT 1 FROM sales_order_line l WHERE l.order_id = o.id AND l.product_id = :id)""";
+
+    @Transactional(readOnly = true)
+    ProductModels.FlagsCheck flagsCheck(long id) {
+        ProductDetail p = find(id).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        long stock = jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = :id")
+                .param("id", id).query(Long.class).single();
+        long active = jdbc.sql("SELECT count(*) " + ACTIVE_MARKING_ORDERS).param("id", id).query(Long.class).single();
+        List<String> numbers = jdbc.sql("SELECT o.number " + ACTIVE_MARKING_ORDERS + " ORDER BY o.id LIMIT 20").param("id", id)
+                .query(String.class).list();
+        return new ProductModels.FlagsCheck(p.marked(), p.controlled(), p.hasMovements(), stock, active, numbers);
+    }
+
+    /**
+     * V1T-3 (egasi 03.12.2026): «Markirovka majburiy» / «Nazoratdagi» belgilarini harakatdan keyin oʻzgartirish ({@code products.flagsOverride},
+     * standart Direktor). Faqat shu ikki belgi; markirovka…hujjatlashtirish bosqichida shu mahsulotli buyurtma boʻlsa — rad etiladi.
+     * Yangi qiymat faqat hali markirovkaga yetmagan buyurtmalarga taʼsir qiladi. Sabab majburiy, audit (eski/yangi qiymat, sabab).
+     */
+    @Transactional
+    ProductDetail overrideFlags(long id, boolean marked, boolean controlled, String reason) {
+        ProductDetail before = lock(id);
+        if (before.marked() == marked && before.controlled() == controlled) {
+            return before;
+        }
+        long active = jdbc.sql("SELECT count(*) " + ACTIVE_MARKING_ORDERS).param("id", id).query(Long.class).single();
+        if (active > 0) {
+            throw YuzplusException.conflict("product.flagsActiveOrders", active);
+        }
+        jdbc.sql("UPDATE product SET marked = :m, controlled = :c, updated_at = now(), version = version + 1 WHERE id = :id")
+                .param("m", marked).param("c", controlled).param("id", id).update();
+        audit.record(AuditEntry.of("product.flagsOverride", "product", id)
+                .change(Map.of("marked", before.marked(), "controlled", before.controlled()),
+                        Map.of("marked", marked, "controlled", controlled, "reason", reason.strip())));
+        return find(id).orElseThrow();
+    }
+
     /** Kodni o'zgartirish (SPEC 6-1): tarixga yoziladi, eski kod qayta ishlatilmaydi. */
     @Transactional
     ProductDetail changeCode(long id, String newCode, String reason) {

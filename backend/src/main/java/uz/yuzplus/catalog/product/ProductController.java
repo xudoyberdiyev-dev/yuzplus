@@ -240,6 +240,21 @@ class ProductController {
         return products.update(id, r);
     }
 
+    @GetMapping("/{id}/flags-check")
+    @PreAuthorize("hasAuthority('products.flagsOverride')")
+    @Operation(summary = "Belgilarni oʻzgartirishdan oldin tekshiruv", description = "V1T-3: qoldiq va markirovka…hujjatlashtirish bosqichidagi buyurtmalar.")
+    ProductModels.FlagsCheck flagsCheck(@PathVariable long id) {
+        return products.flagsCheck(id);
+    }
+
+    @PutMapping("/{id}/flags")
+    @PreAuthorize("hasAuthority('products.flagsOverride')")
+    @Operation(summary = "Markirovka/nazorat belgisini oʻzgartirish", description = "V1T-3: harakatdan keyin ham; faqat shu ikki belgi; "
+            + "markirovka…hujjatlashtirishdagi buyurtma boʻlsa — rad; sabab majburiy, audit.")
+    ProductDetail overrideFlags(@PathVariable long id, @Valid @RequestBody ProductModels.FlagsRequest r) {
+        return products.overrideFlags(id, r.marked(), r.controlled(), r.reason());
+    }
+
     @PutMapping("/{id}/code")
     @PreAuthorize(MANAGE)
     @Operation(summary = "Kodni o'zgartirish", description = "Tarixga yoziladi; eski kod boshqa mahsulotga berilmaydi.")

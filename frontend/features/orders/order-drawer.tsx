@@ -66,8 +66,11 @@ import {
   useReturnOrder,
   useSaveOrder,
   useSubmitOrder,
+  useOrderAdvice,
+  submitsDirectly,
   type OrderDetail,
   type OrderIssue,
+  type SubmitAdvice,
   type OrderRequest,
   codesExportUrl,
 } from "./api";
@@ -183,6 +186,8 @@ function Editor({
   const reject = useRejectOrder();
   const cancel = useCancelOrder();
   const editable = can(me.data, ORDER_CREATE) && (!doc || doc.status === "DRAFT");
+  // V1T-2(c): Direktor/Admin boʻlmaganlar — avval qoralama, keyin maslahat asosida navbat yoki tasdiq
+  const draftFlow = editable && !submitsDirectly(me.data?.role.code);
   // Ochiq hujjat (SPEC 208): boshqa sahifadan qaytganda saqlanmagan forma tiklanadi
   // Qoralama zaxirasi (U11): sessiyada yoʻq boʻlsa — brauzer xotirasidagi (oyna yopilgan/yangilangan) saqlanmagan forma
   const userId = me.data?.id ?? null;
@@ -268,6 +273,12 @@ function Editor({
       ));
   const discountRight = can(me.data, ORDER_DISCOUNT);
   const unsaved = hasUnsavedChanges({ editable, isNew: doc === null, dirty, lineCount: lines.length });
+  const adviceOn = draftFlow && doc !== null && doc.status === "DRAFT" && !dirty;
+  const advice = useOrderAdvice(
+    doc?.id ?? null,
+    adviceOn,
+    doc ? `${doc.total}|${doc.customerId}|${doc.lines.map((l) => `${l.productId}:${l.qty}:${l.discountPct ?? ""}`).join(",")}` : "",
+  );
   // Saqlanmagan qatorlar bilan sahifani yopish / yangilash — brauzer ogohlantiradi (SPEC 6)
   useEffect(() => {
     if (!unsaved) return;
@@ -430,8 +441,19 @@ function Editor({
     setDialog("catalog");
   }
   // «Yuborish»: avval saqlanadi, keyin navbat yoki tasdiqqa yuboriladi
+  // V1T-2(c): faqat saqlash — maslahat qoralama kartasida
+  function saveOnly() {
+    if (save.isPending || submit.isPending) return;
+    void saveDraft().then((d) => {
+      if (!d) return;
+      toast({ tone: "success", title: t("drawer.draftSaved"), description: draftFlow ? t("advice.savedHint") : d.number });
+      if (!doc) onCreated(d.id);
+    });
+  }
   function sendOrder() {
     if (save.isPending || submit.isPending) return;
+    // Qoralama oqimida: yangi/oʻzgargan — avval saqlanadi; xatoli (BLOCKED) qoralama yuborilmaydi
+    if (draftFlow && (!doc || dirty || (advice.data?.outcome !== "READY" && advice.data?.outcome !== "APPROVAL"))) return saveOnly();
     void saveDraft().then((d) => {
       if (!d) return;
       void submit.mutateAsync(d.id).then(
@@ -542,7 +564,24 @@ function Editor({
           {t("drawer.back")}
         </Button>
       ) : null}
-      {editable ? (
+      {editable && draftFlow ? (
+        <>
+          <Button
+            variant={adviceOn ? "secondary" : "primary"}
+            loading={save.isPending && !submit.isPending}
+            aria-keyshortcuts={adviceOn ? undefined : "Control+Enter"}
+            onClick={saveOnly}
+          >
+            {t("drawer.saveDraft")}
+          </Button>
+          {adviceOn && advice.data && advice.data.outcome !== "BLOCKED" ? (
+            <Button icon={Send} loading={submit.isPending} aria-keyshortcuts="Control+Enter" onClick={sendOrder}>
+              {advice.data.outcome === "READY" ? t("advice.toQueue") : t("advice.toApproval")}
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+      {editable && !draftFlow ? (
         <>
           <Button
             variant="secondary"
@@ -649,6 +688,7 @@ function Editor({
     <>
       <div className="flex flex-col gap-4">
         <Decision doc={doc} />
+        {adviceOn ? <AdvicePanel advice={advice.data} loading={advice.isPending} /> : null}
         {doc && doc.status === "DRAFT" ? <IssuesPanel issues={doc.issues} dirty={dirty} /> : null}
         {doc && doc.status !== "DRAFT" ? <DocumentsRow doc={doc} /> : null}
         <section className="grid grid-cols-1 items-start gap-x-5 gap-y-4 rounded-card border border-border bg-surface px-6 py-5 shadow-sm md:grid-cols-3">
@@ -1303,6 +1343,27 @@ function CreditRow({ doc }: { doc: OrderDetail }) {
 }
 
 /** «N ta muammo» paneli: xato — yuborilmaydi, tasdiq — tasdiqqa ketadi, ogohlantirish — faqat maʼlumot. */
+/** V1T-2(c): qoralama maslahati — muammo yoʻq (navbatga) / tasdiq kerak (sabablar, kim) / xato (yuborilmaydi). */
+function AdvicePanel({ advice, loading }: { advice: SubmitAdvice | undefined; loading: boolean }) {
+  const t = useTranslations("orders");
+  if (loading) return <Skeleton className="h-14 w-full" />;
+  if (!advice) return null;
+  if (advice.outcome === "READY") return <Alert tone="success" title={t("advice.ready")} />;
+  const list = advice.outcome === "APPROVAL" ? advice.reasons : advice.errors;
+  return (
+    <Alert
+      tone={advice.outcome === "APPROVAL" ? "warning" : "danger"}
+      title={advice.outcome === "APPROVAL" ? t("advice.approval", { who: advice.approver ?? "—" }) : t("advice.blocked")}
+    >
+      <ul className="mt-1 list-disc pl-5">
+        {list.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+    </Alert>
+  );
+}
+
 function IssuesPanel({ issues, dirty }: { issues: OrderIssue[]; dirty: boolean }) {
   const t = useTranslations("orders");
   const [open, setOpen] = useState(true);

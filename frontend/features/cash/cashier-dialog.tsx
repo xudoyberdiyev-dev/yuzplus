@@ -15,6 +15,15 @@ import { api, unwrap } from "@/lib/api/client";
 import { useCashierOptions } from "./api";
 
 const NONE = "none";
+export const CASHIER_ROLE = "CASHIER";
+
+/** V1T-6: tepada Kassir roli, pastda boshqa rollar (rol nomi, keyin ism boʻyicha). Kim tanlanishi mumkinligi — serverda. */
+export function cashierGroups<T extends { fullName: string; roleCode: string; roleName: string }>(list: T[]): T[] {
+  const rank = (o: T) => (o.roleCode === CASHIER_ROLE ? 0 : 1);
+  return [...list].sort(
+    (a, b) => rank(a) - rank(b) || a.roleName.localeCompare(b.roleName, "uz") || a.fullName.localeCompare(b.fullName, "uz"),
+  );
+}
 
 /** Kassalarga kassir biriktirish (Filial rahbari, Direktor, Admin). Kassir amallarni faqat oʻz kassasida bajaradi. */
 export function CashierDialog(props: { branchId: number; accounts: MoneyAccount[]; onClose: () => void }) {
@@ -56,17 +65,24 @@ export function CashierDialog(props: { branchId: number; accounts: MoneyAccount[
   const err = describeError(error);
   const people = [
     { value: NONE, label: t("none"), sub: t("noneSub") },
-    ...(options.data ?? []).map((o) => ({ value: String(o.id), label: o.fullName, sub: o.cashName ?? undefined })),
+    ...cashierGroups(options.data ?? []).map((o) => ({
+      value: String(o.id),
+      label: o.fullName,
+      sub: o.cashName ?? undefined,
+      meta: o.roleName,
+      group: o.roleCode === CASHIER_ROLE ? t("groupCashier") : t("groupOther"),
+    })),
   ];
   return (
     <Modal
       open
+      size="lg"
       onClose={props.onClose}
       title={t("title")}
       primaryAction={{ label: tc("save"), onClick: () => void save(), loading: pending, disabled: changed.length === 0 }}
       secondaryAction={{ label: tc("cancel"), onClick: props.onClose }}
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex min-h-[26rem] flex-col gap-4">
         <p className="text-text-secondary">{t("hint")}</p>
         {err.message ? <Alert tone="danger" title={err.message} /> : null}
         {options.error ? (

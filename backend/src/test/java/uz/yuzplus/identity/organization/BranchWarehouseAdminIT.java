@@ -128,7 +128,18 @@ class BranchWarehouseAdminIT {
                         "{\"name\":\"Samarqand filiali\",\"legalName\":\"Shifo Dori SMQ MChJ\",\"tin\":\"" + tin() + "\",\"phone\":\"+998 66 000 00 00\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Samarqand filiali"))
-                .andExpect(jsonPath("$.code").value(code));
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.phone").value("+998660000000"));
+        // V1T-1: eski (standartgacha) qiymat oʻzgartirilmasa — saqlash bloklanmaydi; oʻzgartirilgani tekshiriladi
+        jdbc.sql("UPDATE branch SET phone = '66-00 (ichki 12)' WHERE id = :id").param("id", id).update();
+        mvc.perform(json(put("/api/branches/" + id), admin,
+                        "{\"name\":\"Samarqand filiali\",\"legalName\":\"Shifo Dori SMQ MChJ\",\"tin\":\"" + tin() + "\",\"phone\":\"66-00 (ichki 12)\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value("66-00 (ichki 12)"));
+        mvc.perform(json(put("/api/branches/" + id), admin,
+                        "{\"name\":\"Samarqand filiali\",\"legalName\":\"Shifo Dori SMQ MChJ\",\"tin\":\"" + tin() + "\",\"phone\":\"+998 66 000\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("validation.phone"));
 
         mvc.perform(json(post("/api/branches/" + id + "/deactivate"), admin, "{\"reason\":\"\"}"))
                 .andExpect(status().isBadRequest());
@@ -149,7 +160,7 @@ class BranchWarehouseAdminIT {
                 .param("id", String.valueOf(id))
                 .query(Long.class)
                 .single();
-        org.assertj.core.api.Assertions.assertThat(audits).isEqualTo(4);
+        org.assertj.core.api.Assertions.assertThat(audits).isEqualTo(5);
     }
 
     @Test

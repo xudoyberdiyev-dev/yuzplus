@@ -449,12 +449,27 @@ class OrderIT {
         Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
         Cookie director = loginAs("DIRECTOR", null);
 
+        // V1T-2(c): qoralama maslahati — limit ichida: muammo yoʻq; oshsa: sabab + kim tasdiqlaydi; holat oʻzgarmaydi
+        long fine = draft(operator, order(p, c, new long[][] {{a, 50}}));
+        mvc.perform(get("/api/orders/" + fine + "/advice").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("READY"))
+                .andExpect(jsonPath("$.reasons.length()").value(0));
         // +10% — Filial rahbari
         long small = draft(operator, order(p, c, new long[][] {{a, 110}}));
+        mvc.perform(get("/api/orders/" + small + "/advice").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("APPROVAL"))
+                .andExpect(jsonPath("$.level").value("BRANCH"))
+                .andExpect(jsonPath("$.approver").isNotEmpty())
+                .andExpect(jsonPath("$.reasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi")));
+        mvc.perform(get("/api/orders/" + small + "/advice").cookie(director)).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + small).cookie(operator)).andExpect(jsonPath("$.status").value("DRAFT"));
         send(post("/api/orders/" + small + "/submit"), operator, "")
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalLevel").value("BRANCH"))
                 .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi — Filial rahbari")));
+        mvc.perform(get("/api/orders/" + small + "/advice").cookie(operator)).andExpect(status().isConflict());
         send(post("/api/orders/" + small + "/approve"), operator, "").andExpect(status().isForbidden());
         send(post("/api/orders/" + small + "/approve"), manager, "")
                 .andExpect(status().isOk())
@@ -835,6 +850,134 @@ class OrderIT {
         send(post("/api/orders/" + o + "/check"), keeper, "{\"checkedLines\":[" + lineA + "," + lineB + "],\"places\":1}")
                 .andExpect(jsonPath("$.status").value("DOCUMENTING"))
                 .andExpect(jsonPath("$.repickLineIds.length()").value(0));
+    }
+
+    /**
+     * V1T-3: «Markirovka majburiy» belgisi harakatdan keyin — faqat products.flagsOverride (Direktor), sabab majburiy, audit;
+     * markirovka…hujjatlashtirishdagi buyurtma boʻlsa — rad; yangi qiymat faqat hali markirovkaga yetmagan buyurtmaga taʼsir qiladi.
+     */
+    @Test
+    void markingFlagOverrideAffectsOnlyOrdersBeforeMarking() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", p.branchId());
+        Cookie marker = loginAs("MARKER", p.branchId());
+        long a = product(p, "BY Belgi A", "1000", 20, null, null);
+        long b = product(p, "BY Belgi B", "1000", 20, null, null);
+        jdbc.sql("UPDATE product SET marked = true WHERE id = :id").param("id", b).update();
+
+        long o1 = draft(operator, order(p, c, new long[][] {{a, 2}}));
+        send(post("/api/orders/" + o1 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/products/" + a + "/flags-check").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasMovements").value(true))
+                .andExpect(jsonPath("$.stockQty").value(20))
+                .andExpect(jsonPath("$.activeOrders").value(0));
+        mvc.perform(get("/api/products/" + a + "/flags-check").cookie(keeper)).andExpect(status().isForbidden());
+        send(put("/api/products/" + a + "/flags"), keeper, "{\"marked\":true,\"controlled\":false,\"reason\":\"x\"}")
+                .andExpect(status().isForbidden());
+        send(put("/api/products/" + a + "/flags"), director, "{\"marked\":true,\"controlled\":false,\"reason\":\" \"}")
+                .andExpect(status().isBadRequest());
+        // Navbatdagi (markirovkaga yetmagan) buyurtma bor — ruxsat etiladi
+        send(put("/api/products/" + a + "/flags"), director, "{\"marked\":true,\"controlled\":true,\"reason\":\"Egasi: markirovka majburiy boʻldi\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marked").value(true))
+                .andExpect(jsonPath("$.controlled").value(true));
+        assertThat(jdbc.sql("""
+                        SELECT new_value->>'reason' FROM audit_log WHERE action = 'product.flagsOverride' AND entity_id = :id ORDER BY id DESC LIMIT 1""")
+                        .param("id", String.valueOf(a)).query(String.class).single())
+                .isEqualTo("Egasi: markirovka majburiy boʻldi");
+
+        // o1 markirovkaga yetdi — qator endi markirovkali (tasdiq bilan oʻtkazib boʻlmaydi, kod skanerlanadi)
+        send(post("/api/orders/" + o1 + "/time"), keeper, "{\"pickMinutes\":15,\"markMinutes\":5}").andExpect(status().isOk());
+        send(post("/api/orders/" + o1 + "/pick/start"), picker, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o1 + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+        long line1 = jdbc.sql("SELECT id FROM sales_order_line WHERE order_id = :o").param("o", o1).query(Long.class).single();
+        send(post("/api/marking/orders/" + o1 + "/start"), marker, "").andExpect(status().isOk());
+        send(post("/api/marking/orders/" + o1 + "/confirm"), marker, "{\"lineIds\":[" + line1 + "]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("marking.confirmMarkedLine"));
+        // Markirovka bosqichida shu mahsulotli buyurtma bor — belgini qaytarish rad etiladi
+        String n1 = jdbc.sql("SELECT number FROM sales_order WHERE id = :id").param("id", o1).query(String.class).single();
+        mvc.perform(get("/api/products/" + a + "/flags-check").cookie(director))
+                .andExpect(jsonPath("$.activeOrders").value(1))
+                .andExpect(jsonPath("$.activeOrderNumbers[0]").value(n1));
+        send(put("/api/products/" + a + "/flags"), director, "{\"marked\":false,\"controlled\":true,\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("product.flagsActiveOrders"));
+
+        // B: markirovkali edi → oʻchirildi; keyingi buyurtmada qator tasdiq bilan oʻtadi
+        send(put("/api/products/" + b + "/flags"), director, "{\"marked\":false,\"controlled\":false,\"reason\":\"Markirovkadan chiqarildi\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.marked").value(false));
+        long o2 = draft(operator, order(p, c, new long[][] {{b, 3}}));
+        send(post("/api/orders/" + o2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + o2 + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o2 + "/pick/start"), picker, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o2 + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+        passMarking(p.branchId(), o2);
+        // Birlik va qadoq soni qulfda qoladi (oddiy tahrir harakatdan keyin rad etiladi — mavjud qoida)
+        assertThat(jdbc.sql("SELECT marked FROM product WHERE id = :id").param("id", b).query(Boolean.class).single()).isFalse();
+    }
+
+    /** V1T-4: ommaviy hisobdan oʻtkazish — har biri alohida, biri yiqilsa qolganlari oʻtadi; ≤ 50; ruxsat orders.check (Ombor mudiri, Direktor). */
+    @Test
+    void bulkCheckEachSeparately() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Ommaviy A", "1000", 20, null, null);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long[] os = new long[3];
+        for (int i = 0; i < 3; i++) {
+            os[i] = draft(operator, order(p, c, new long[][] {{a, 1 + i}}));
+            send(post("/api/orders/" + os[i] + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        }
+        for (int i = 0; i < 2; i++) {
+            send(post("/api/orders/" + os[i] + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+            send(post("/api/orders/" + os[i] + "/pick/start"), picker, "").andExpect(status().isOk());
+            send(post("/api/orders/" + os[i] + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+            passMarking(p.branchId(), os[i]);
+        }
+        // Monitor kartasida summa va joylar (tasdiq oynasidagi «jami summa» uchun)
+        mvc.perform(get("/api/orders/monitor").param("branchId", "" + p.branchId()).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[?(@.id == " + os[0] + ")].status").value("CHECKING"))
+                .andExpect(jsonPath("$.cards[?(@.id == " + os[0] + ")].total").exists());
+
+        String body = "{\"items\":[{\"id\":" + os[0] + ",\"places\":2},{\"id\":" + os[2] + ",\"places\":1},{\"id\":" + os[1] + ",\"places\":3}]}";
+        send(post("/api/orders/check-bulk"), picker, body).andExpect(status().isForbidden());
+        send(post("/api/orders/check-bulk"), keeper, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].ok").value(true))
+                .andExpect(jsonPath("$[1].ok").value(false))
+                .andExpect(jsonPath("$[1].code").value("order.badStatus"))
+                .andExpect(jsonPath("$[1].message").isNotEmpty())
+                .andExpect(jsonPath("$[2].ok").value(true));
+        assertThat(jdbc.sql("SELECT status || ':' || coalesce(places, 0) FROM sales_order WHERE id IN (:ids) ORDER BY id")
+                        .param("ids", List.of(os[0], os[1], os[2])).query(String.class).list())
+                .containsExactly("DOCUMENTING:2", "DOCUMENTING:3", "QUEUED:0");
+        // Direktor: takror — hammasi «oʻtmadi» (holat oʻzgargan), hech narsa buzilmaydi
+        send(post("/api/orders/check-bulk"), director, "{\"items\":[{\"id\":" + os[0] + ",\"places\":5}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ok").value(false))
+                .andExpect(jsonPath("$[0].number").isNotEmpty());
+        assertThat(jdbc.sql("SELECT places FROM sales_order WHERE id = :id").param("id", os[0]).query(Integer.class).single()).isEqualTo(2);
+        // Takror id va > 50 — rad
+        send(post("/api/orders/check-bulk"), keeper, "{\"items\":[{\"id\":" + os[2] + ",\"places\":1},{\"id\":" + os[2] + ",\"places\":1}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("order.bulkDuplicate"));
+        StringBuilder many = new StringBuilder("{\"items\":[");
+        for (int i = 0; i < 51; i++) {
+            many.append(i == 0 ? "" : ",").append("{\"id\":").append(1_000_000 + i).append(",\"places\":1}");
+        }
+        send(post("/api/orders/check-bulk"), keeper, many.append("]}").toString()).andExpect(status().isBadRequest());
     }
 
     /** Tasodifiy EAN-13 (to'g'ri nazorat raqami bilan) → GTIN-14. */

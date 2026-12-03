@@ -85,7 +85,7 @@ class ProfilePinIT {
                         .content("{\"login\":\"" + login(s) + "\",\"lastName\":\"Sinov\",\"firstName\":\"Profil\","
                                 + "\"phone\":\" +998 90 123 45 67 \"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.phone").value("+998 90 123 45 67"));
+                .andExpect(jsonPath("$.phone").value("+998901234567"));
     }
 
     private String login(Session s) {

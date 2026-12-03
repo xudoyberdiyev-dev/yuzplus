@@ -9,6 +9,7 @@ import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
+import { IdField, PhoneField } from "@/components/ui/numeric-fields";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
@@ -138,7 +139,7 @@ function FormBody({
   const zoneOpts = zoneOptions(zones.data, null);
   const zoneRequired = zoneOpts.length > 0;
   const serverErr = describeError(save.error ?? saveLicense.error ?? saveTerms.error);
-  const local = tried ? validateForm(eff, { isNew, supplier, terms: canTerms, zoneRequired }) : {};
+  const local = tried ? validateForm(eff, { isNew, supplier, terms: canTerms, zoneRequired, initial }) : {};
   const err = (k: ErrKey): string | undefined => {
     const e = local[k];
     if (e) return t(`errors.${e}`);
@@ -157,7 +158,7 @@ function FormBody({
 
   const submit = async () => {
     setTried(true);
-    const e = Object.keys(validateForm(eff, { isNew, supplier, terms: canTerms, zoneRequired }));
+    const e = Object.keys(validateForm(eff, { isNew, supplier, terms: canTerms, zoneRequired, initial }));
     if (e.length) return setTimeout(() => focusField(e[0]), 0);
     if (dup) return top.current?.scrollIntoView({ behavior: "smooth" });
     setBusy(true);
@@ -237,14 +238,12 @@ function FormBody({
         <Section title={t("secMain")} description={t("secMainD")}>
           <div className="grid grid-cols-2 gap-4">
             <div data-f="tin">
-              <TextField
+              <IdField
+                kind="tinOrPinfl"
                 label={tm("tin")}
                 value={f.tin}
                 onChange={set("tin")}
                 error={err("tin")}
-                inputMode="numeric"
-                maxLength={17}
-                placeholder="302 118 447"
                 required
                 disabled={!isNew}
               />
@@ -275,7 +274,7 @@ function FormBody({
               />
             </div>
             <div data-f="phone">
-              <TextField label={tm("phone")} value={f.phone} onChange={set("phone")} error={err("phone")} placeholder="+998 71 000 00 00" />
+              <PhoneField label={tm("phone")} value={f.phone} onChange={set("phone")} error={err("phone")} />
             </div>
             <div data-f="address" className="col-span-2">
               <TextField label={tm("address")} value={f.address} onChange={set("address")} error={err("address")} />
@@ -329,9 +328,21 @@ function FormBody({
                 data-f={`contact${i}`}
                 className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_34px] items-end gap-2.5"
               >
-                <TextField label={t("cName")} size="sm" value={k.name} onChange={contactsSet(i, "name")} error={err(`contact${i}`)} />
+                <TextField
+                  label={t("cName")}
+                  size="sm"
+                  value={k.name}
+                  onChange={contactsSet(i, "name")}
+                  error={local[`contact${i}`] === "phone" ? undefined : err(`contact${i}`)}
+                />
                 <TextField label={t("cPos")} size="sm" value={k.position} onChange={contactsSet(i, "position")} />
-                <TextField label={t("cPhone")} size="sm" value={k.phone} onChange={contactsSet(i, "phone")} />
+                <PhoneField
+                  label={t("cPhone")}
+                  size="sm"
+                  value={k.phone}
+                  onChange={contactsSet(i, "phone")}
+                  error={local[`contact${i}`] === "phone" ? t("errors.phone") : undefined}
+                />
                 <button
                   type="button"
                   aria-label={t("cRemove")}
@@ -366,46 +377,36 @@ function FormBody({
               <TextField label={tm("bank")} value={f.bankName} onChange={set("bankName")} error={err("bankName")} />
             </div>
             <div data-f="bankMfo">
-              <TextField
-                label={tm("mfo")}
-                value={f.bankMfo}
-                onChange={set("bankMfo")}
-                error={err("bankMfo")}
-                inputMode="numeric"
-                maxLength={5}
-              />
+              <IdField kind="mfo" label={tm("mfo")} value={f.bankMfo} onChange={set("bankMfo")} error={err("bankMfo")} />
             </div>
             <div data-f="bankAccount">
-              <TextField
+              <IdField
+                kind="bankAccount"
                 label={tm("account")}
                 value={f.bankAccount}
                 onChange={set("bankAccount")}
                 error={err("bankAccount")}
-                inputMode="numeric"
-                maxLength={24}
               />
             </div>
           </div>
           <div className="mt-3 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-3">
             <div data-f="treasuryAccount">
-              <TextField
+              <IdField
+                kind="treasuryAccount"
                 label={tm("treasuryAccount")}
                 value={f.treasuryAccount}
                 onChange={set("treasuryAccount")}
                 error={err("treasuryAccount")}
                 hint={t("treasuryHint")}
-                inputMode="numeric"
-                maxLength={30}
               />
             </div>
             <div data-f="treasuryTin">
-              <TextField
+              <IdField
+                kind="tin"
                 label={tm("treasuryTin")}
                 value={f.treasuryTin}
                 onChange={set("treasuryTin")}
                 error={err("treasuryTin")}
-                inputMode="numeric"
-                maxLength={9}
               />
             </div>
           </div>

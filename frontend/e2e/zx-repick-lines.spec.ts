@@ -61,7 +61,7 @@ test("Operator: oddiy va markirovkali qatorli buyurtma", async ({ page }) => {
   await expect(docNumber).toHaveText(/^BY-[A-Z]{3}-\d{6}$/);
   number = (await docNumber.textContent()) ?? "";
   expect(number).toMatch(/^BY-/);
-  await page.getByRole("button", { name: "Yuborish" }).click();
+  await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
   await expect(page.getByText("Buyurtma navbatga yuborildi")).toBeVisible();
 });
 

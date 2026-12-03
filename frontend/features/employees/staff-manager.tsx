@@ -31,6 +31,8 @@ import { RowMenu, type RowMenuItem } from "@/components/ui/row-menu";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
+import { PhoneField } from "@/components/ui/numeric-fields";
+import { formatPhone } from "@/lib/numeric-format";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { Tabs } from "@/components/ui/tabs";
@@ -60,7 +62,6 @@ import {
   checkStaff,
   cleanLogin,
   displayName,
-  formatPhone,
   generatePassword,
   initials,
   staffStatus,
@@ -96,7 +97,7 @@ const EMPTY: StaffForm = {
   last: "",
   first: "",
   mid: "",
-  phone: "+998",
+  phone: "",
   role: "",
   branch: "",
   whs: [],
@@ -105,7 +106,7 @@ const EMPTY: StaffForm = {
   loginTouched: false,
 };
 
-type Panel = { id: number | null; form: StaffForm; pw: string | null; tried: boolean };
+type Panel = { id: number | null; form: StaffForm; pw: string | null; tried: boolean; initialPhone?: string };
 type Dialog = { kind: "warn"; text: string } | { kind: "pw"; emp: Employee } | { kind: "block"; emp: Employee } | null;
 
 /**
@@ -195,7 +196,7 @@ export function StaffManager({
   );
   const loginBusy = loginQ.data?.available === false && !!f.login;
 
-  const check = (p: Panel) => checkStaff({ form: f, id: p.id, scope, loginBusy, seats, employees: emps });
+  const check = (p: Panel) => checkStaff({ form: f, id: p.id, scope, loginBusy, seats, employees: emps, initialPhone: p.initialPhone });
   const errs = panel?.tried ? check(panel).errors : [];
   const errText = (k: StaffErrorKey): string => {
     if (k === "login") return f.login ? busyText() : t("eLoginReq");
@@ -246,11 +247,12 @@ export function StaffManager({
       id: e.id,
       pw: null,
       tried: false,
+      initialPhone: e.phone ?? "",
       form: {
         last: e.lastName ?? e.fullName.split(/\s+/).slice(1).join(" "),
         first: e.firstName ?? e.fullName.split(/\s+/)[0] ?? "",
         mid: e.middleName ?? "",
-        phone: e.phone ? formatPhone(e.phone) : "+998",
+        phone: e.phone ?? "",
         pos: e.position ?? "",
         email: e.email ?? "",
         birth: formatIsoDate(e.birthDate),
@@ -400,7 +402,7 @@ export function StaffManager({
         ]
       : []),
     { key: "login", title: t("cLogin"), width: 150, mono: true },
-    { key: "phone", title: t("cPhone"), width: 160, render: (e) => e.phone ?? "—" },
+    { key: "phone", title: t("cPhone"), width: 160, render: (e) => (e.phone ? formatPhone(e.phone) : "—") },
     ...(page
       ? [
           {
@@ -682,16 +684,7 @@ export function StaffManager({
               </div>
               <TextField label={`${t("fMid")} (${t("opt")})`} value={f.mid} onChange={(v) => setF({ mid: v })} />
               <div data-f="phone" className="w-[220px] max-w-full">
-                <TextField
-                  label={t("fPhone")}
-                  required
-                  inputMode="tel"
-                  placeholder="+998 90 123 45 67"
-                  className="font-mono"
-                  value={f.phone}
-                  onChange={(v) => setF({ phone: formatPhone(v) })}
-                  error={err("phone")}
-                />
+                <PhoneField label={t("fPhone")} required value={f.phone} onChange={(v) => setF({ phone: v })} error={err("phone")} />
               </div>
               <TextField label={`${t("fPos")} (${t("opt")})`} value={f.pos ?? ""} onChange={(v) => setF({ pos: v })} />
               <div className="grid grid-cols-2 gap-4">

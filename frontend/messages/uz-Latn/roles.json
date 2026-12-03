@@ -328,6 +328,7 @@
     "stock_batchEdit": "Qoldiq: partiya raqami va yaroqlilik muddatini tahrirlash (sabab bilan)",
     "labels_print": "Quti etiketkalari: chop etish va joylar tarkibi",
     "branches_edit": "Filiallar: qoʻshish va tahrirlash",
+    "products_flagsOverride": "Mahsulot: markirovka/nazorat belgisini harakatdan keyin oʻzgartirish",
     "products_noBarcode": "Mahsulotlar: shtrix-kodsiz qoʻshish (sabab bilan)",
     "salesZones_assign": "Savdo zonalari: operatorga biriktirish (vaqtincha ham)",
     "clients_zoneOnly": "Mijozlar: faqat oʻziga biriktirilgan savdo zonalari (operator cheklovi)",

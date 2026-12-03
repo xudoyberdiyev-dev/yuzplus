@@ -44,6 +44,7 @@ class OrderController {
 
     private final Orders orders;
     private final OrderPicking picking;
+    private final OrderBulkCheck bulkCheck;
     private final OrderMonitor monitor;
     private final OrderIssues issues;
     private final OrderSales sales;
@@ -60,8 +61,8 @@ class OrderController {
 
     private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
-    OrderController(Orders orders, OrderPicking picking, OrderMonitor monitor, OrderIssues issues, OrderSales sales, OrderWaybillPdf waybill,
-            OrderPickSheetPdf pickSheet, OrderInvoices invoices, OrderInvoicePdf invoicePdf, OrderInvoiceExcel invoiceExcel, CurrentActor currentActor,
+    OrderController(Orders orders, OrderPicking picking, OrderBulkCheck bulkCheck, OrderMonitor monitor, OrderIssues issues, OrderSales sales,
+            OrderWaybillPdf waybill, OrderPickSheetPdf pickSheet, OrderInvoices invoices, OrderInvoicePdf invoicePdf, OrderInvoiceExcel invoiceExcel, CurrentActor currentActor,
             CodesOwners codesOwners, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
         this.zoneScope = zoneScope;
         this.codesOwners = codesOwners;
@@ -74,6 +75,7 @@ class OrderController {
         this.issues = issues;
         this.orders = orders;
         this.picking = picking;
+        this.bulkCheck = bulkCheck;
         this.monitor = monitor;
         this.currentActor = currentActor;
     }
@@ -287,6 +289,14 @@ class OrderController {
         return detail(id);
     }
 
+    @GetMapping("/{id}/advice")
+    @PreAuthorize("hasAuthority('orders.create')")
+    @Operation(summary = "Qoralama maslahati", description = "V1T-2(c): yuborishdan oldin tekshiruv — muammo yoʻq (navbatga), tasdiq kerak "
+            + "(sabablar, kim tasdiqlaydi) yoki xato. Holat oʻzgarmaydi.")
+    OrderModels.SubmitAdvice advice(@PathVariable long id) {
+        return orders.advice(actor(), id);
+    }
+
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Yuborish", description = "Xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — tasdiqqa, aks holda — Navbatga.")
@@ -424,6 +434,14 @@ class OrderController {
     OrderDetail check(@PathVariable long id, @Valid @RequestBody OrderModels.CheckRequest r) {
         picking.check(actor(), id, r.checkedLines(), r.places());
         return detail(id);
+    }
+
+    @PostMapping("/check-bulk")
+    @PreAuthorize("hasAuthority('orders.check')")
+    @Operation(summary = "Ommaviy hisobdan o'tkazish", description = "V1T-4: ≤ 50 ta «Hisobdan oʻtkazish»dagi buyurtma; har biri alohida "
+            + "tranzaksiyada (barcha qatorlar tekshirildi + joylar soni); biri yiqilsa qolganlari o'tadi; natija har buyurtma bo'yicha.")
+    List<OrderBulkCheck.BulkCheckResult> checkBulk(@Valid @RequestBody OrderBulkCheck.BulkCheckRequest r) {
+        return bulkCheck.check(actor(), r.items());
     }
 
     @PostMapping("/{id}/return-to-pick")

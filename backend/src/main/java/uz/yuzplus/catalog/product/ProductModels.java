@@ -155,6 +155,15 @@ final class ProductModels {
     record HistoryRow(Instant at, @Schema(nullable = true) String employee, String action, @Schema(nullable = true) String oldValue,
             @Schema(nullable = true) String newValue, @Schema(nullable = true) String reason) {}
 
+    /** V1T-3: belgilarni oʻzgartirishdan oldingi ogohlantirish maʼlumoti. */
+    record FlagsCheck(boolean marked, boolean controlled, boolean hasMovements,
+            @Schema(description = "Barcha omborlardagi qoldiq (dona)") long stockQty,
+            @Schema(description = "Markirovka…Hujjatlashtirish bosqichidagi shu mahsulotli buyurtmalar soni") long activeOrders,
+            @Schema(description = "Shu buyurtmalar raqamlari (koʻpi bilan 20 ta)") List<String> activeOrderNumbers) {}
+
+    record FlagsRequest(boolean marked, boolean controlled,
+            @NotBlank(message = "{validation.required}") @Size(max = 500) String reason) {}
+
     record ChangeCodeRequest(
             @NotBlank(message = "{validation.required}") @Pattern(regexp = "^[1-9][0-9]{7}$", message = "{validation.productCode}") String code,
             @NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}

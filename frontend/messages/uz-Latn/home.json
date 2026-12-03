@@ -51,7 +51,7 @@
       "post": "Oʻtkazish kutayotgan kirimlar",
       "bo": "Bonus olish sanasi oʻtgan chegirmalar",
       "rej": "Soʻnggi {days} kunda rad etilgan buyurtmalar ({count})",
-      "draft": "Yuborilmagan qoralamalar ({count})",
+      "draft": "Qoralamada turgan buyurtmalar: {count} ta",
       "pend": "Tasdiq kutayotgan buyurtmalar ({count})",
       "stale": "Bir holatda uzoq turgan buyurtmalar ({count})"
     }

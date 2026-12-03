@@ -32,7 +32,8 @@ public class Accounts {
 
     public record CashierRequest(@Schema(nullable = true, description = "null — biriktirishni olib tashlash") Long cashierId) {}
 
-    public record CashierOption(long id, String fullName, @Schema(nullable = true) String cashName) {}
+    /** V1T-6: rol kodi/nomi — oynada Kassir roli tepada, qolganlari «Boshqa rollar» ostida. */
+    public record CashierOption(long id, String fullName, @Schema(nullable = true) String cashName, String roleCode, String roleName) {}
 
     public record AccountRequest(@NotNull(message = "{validation.required}") Long branchId, @NotNull(message = "{validation.required}") Kind kind,
             @NotBlank(message = "{validation.required}") @Size(max = 120) String name, @Schema(nullable = true) @Size(max = 120) String bankName,
@@ -165,11 +166,15 @@ public class Accounts {
         }
         return jdbc.sql("""
                 SELECT e.id, e.full_name,
-                       (SELECT string_agg(a.name, ', ' ORDER BY a.id) FROM money_account a WHERE a.cashier_id = e.id AND a.branch_id = :b) AS cash_name
+                       (SELECT string_agg(a.name, ', ' ORDER BY a.id) FROM money_account a WHERE a.cashier_id = e.id AND a.branch_id = :b) AS cash_name,
+                       r.code AS role_code, r.name AS role_name
                 FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'cash.io'
-                WHERE (e.branch_id = :b OR e.all_branches) AND e.status = 'ACTIVE' ORDER BY e.full_name""")
+                JOIN role r ON r.id = e.role_id
+                WHERE (e.branch_id = :b OR e.all_branches) AND e.status = 'ACTIVE'
+                ORDER BY (r.code = 'CASHIER') DESC, r.name, e.full_name""")
                 .param("b", branchId)
-                .query((rs, n) -> new CashierOption(rs.getLong("id"), rs.getString("full_name"), rs.getString("cash_name")))
+                .query((rs, n) -> new CashierOption(rs.getLong("id"), rs.getString("full_name"), rs.getString("cash_name"),
+                        rs.getString("role_code"), rs.getString("role_name")))
                 .list();
     }
 
