@@ -33,7 +33,7 @@ class PermissionMatrixIT {
         assertThat(of("DIRECTOR")).contains("prices.below", "approvals.director", "staff.edit").doesNotContain("marking.scan");
         assertThat(of("ADMIN")).contains("staff.edit", "roles.view").doesNotContain("prices.below", "approvals.director");
         assertThat(of("BRANCH_MANAGER")).contains("staff.view", "clients.terms", "approvals.branch").doesNotContain("staff.edit", "warehouses.view");
-        assertThat(of("OPERATOR")).contains("orders.create", "clients.create", "qm.view", "qm.create").doesNotContain("prices.create");
+        assertThat(of("OPERATOR")).contains("orders.create", "clients.view", "qm.view", "qm.create").doesNotContain("prices.create", "clients.create");
         // EQ2 (egasi 30.11): referent narxlar, HC/QY, yetkazib beruvchilar, hisobotlar — operatorda yoʻq
         assertThat(of("OPERATOR")).doesNotContain("prices.reference", "suppliers.view", "reports.own", "reports.view", "reports.all",
                 "hc.view", "hc.create", "qy.view", "qy.create");

@@ -22377,6 +22377,35 @@
         "summary" : "Ommaviy hisobdan o'tkazish",
         "tags" : [ "orders" ]
       }
+    },
+    "/api/orders/{id}/advice" : {
+      "get" : {
+        "description" : "V1T-2(c)",
+        "operationId" : "advice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SubmitAdvice"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qoralama maslahati",
+        "tags" : [ "orders" ]
+      }
     }
   },
   "components" : {
@@ -45402,6 +45431,41 @@
           }
         },
         "required" : [ "id", "ok" ]
+      },
+      "SubmitAdvice" : {
+        "type" : "object",
+        "properties" : {
+          "approver" : {
+            "type" : "string",
+            "description" : "Kim tasdiqlaydi: «Filial rahbari» / «Direktor»"
+          },
+          "errors" : {
+            "type" : "array",
+            "description" : "Yuborishni toʻxtatuvchi xatolar",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "DIRECTOR" ]
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "READY", "APPROVAL", "BLOCKED" ]
+          },
+          "reasons" : {
+            "type" : "array",
+            "description" : "Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "errors", "outcome", "reasons", "total" ]
       }
     }
   }

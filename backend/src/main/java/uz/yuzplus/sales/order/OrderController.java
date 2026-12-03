@@ -289,6 +289,14 @@ class OrderController {
         return detail(id);
     }
 
+    @GetMapping("/{id}/advice")
+    @PreAuthorize("hasAuthority('orders.create')")
+    @Operation(summary = "Qoralama maslahati", description = "V1T-2(c): yuborishdan oldin tekshiruv — muammo yoʻq (navbatga), tasdiq kerak "
+            + "(sabablar, kim tasdiqlaydi) yoki xato. Holat oʻzgarmaydi.")
+    OrderModels.SubmitAdvice advice(@PathVariable long id) {
+        return orders.advice(actor(), id);
+    }
+
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Yuborish", description = "Xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — tasdiqqa, aks holda — Navbatga.")

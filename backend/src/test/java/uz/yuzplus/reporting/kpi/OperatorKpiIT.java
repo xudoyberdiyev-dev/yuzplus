@@ -271,4 +271,48 @@ class OperatorKpiIT {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("DELETE FROM sales_zone_operator WHERE zone_id = :z").param("z", z1).update())
                 .isInstanceOf(Exception.class);
     }
+
+    private long order(long branch, long warehouse, long customer, long by, String status) {
+        return jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
+                VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', :s, 1000, :e) RETURNING id""")
+                .param("n", "BY-V1T-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", warehouse)
+                .param("c", customer).param("s", status).param("e", by).query(Long.class).single();
+    }
+
+    /** V1T-2(a): operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari buyurtmalari va oʻzi yaratganlar; Direktor — hammasi. */
+    @Test
+    void operatorSeesOnlyZoneAndOwnOrders() throws Exception {
+        long b = branch();
+        long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b).query(Long.class).single();
+        String zoneRole = TestRoles.copy(jdbc, "T_OPERATOR_ZONE", "OPERATOR", "clients.zoneOnly");
+        Session director = loginAs("DIRECTOR", b);
+        Session op1 = loginAs(zoneRole, b);
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        long z1 = zone(b, "Sergeli " + tag);
+        long z2 = zone(b, "Olmazor " + tag);
+        long c1 = customer(tag, b, z1);
+        long c2 = customer(tag, b, z2);
+        long c3 = customer(tag, b, null);
+        send(post("/api/sales-zones/" + z1 + "/owner"), director.cookie(), "{\"employeeId\":" + op1.id() + ",\"validFrom\":\"" + today() + "\"}")
+                .andExpect(status().isOk());
+        long inZone = order(b, w, c1, director.id(), "QUEUED");
+        long otherZone = order(b, w, c2, director.id(), "QUEUED");
+        long own = order(b, w, c3, op1.id(), "DRAFT");
+
+        mvc.perform(get("/api/orders").param("branchId", "" + b).param("size", "100").cookie(op1.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id == " + inZone + ")]").exists())
+                .andExpect(jsonPath("$.items[?(@.id == " + own + ")]").exists())
+                .andExpect(jsonPath("$.items[?(@.id == " + otherZone + ")]").doesNotExist())
+                .andExpect(jsonPath("$.total").value(2));
+        mvc.perform(get("/api/orders").param("branchId", "" + b).param("size", "100").cookie(director.cookie()))
+                .andExpect(jsonPath("$.total").value(3));
+        mvc.perform(get("/api/orders/" + otherZone).cookie(op1.cookie())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/orders/" + inZone).cookie(op1.cookie())).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + own).cookie(op1.cookie())).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + otherZone).cookie(director.cookie())).andExpect(status().isOk());
+        // Eksport — roʻyxat bilan bir xil soʻrov (Orders.list), shu doirada
+        mvc.perform(get("/api/orders/export").param("branchId", "" + b).cookie(op1.cookie())).andExpect(status().isOk());
+    }
 }

@@ -449,12 +449,27 @@ class OrderIT {
         Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
         Cookie director = loginAs("DIRECTOR", null);
 
+        // V1T-2(c): qoralama maslahati — limit ichida: muammo yoʻq; oshsa: sabab + kim tasdiqlaydi; holat oʻzgarmaydi
+        long fine = draft(operator, order(p, c, new long[][] {{a, 50}}));
+        mvc.perform(get("/api/orders/" + fine + "/advice").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("READY"))
+                .andExpect(jsonPath("$.reasons.length()").value(0));
         // +10% — Filial rahbari
         long small = draft(operator, order(p, c, new long[][] {{a, 110}}));
+        mvc.perform(get("/api/orders/" + small + "/advice").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("APPROVAL"))
+                .andExpect(jsonPath("$.level").value("BRANCH"))
+                .andExpect(jsonPath("$.approver").isNotEmpty())
+                .andExpect(jsonPath("$.reasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi")));
+        mvc.perform(get("/api/orders/" + small + "/advice").cookie(director)).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + small).cookie(operator)).andExpect(jsonPath("$.status").value("DRAFT"));
         send(post("/api/orders/" + small + "/submit"), operator, "")
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalLevel").value("BRANCH"))
                 .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi — Filial rahbari")));
+        mvc.perform(get("/api/orders/" + small + "/advice").cookie(operator)).andExpect(status().isConflict());
         send(post("/api/orders/" + small + "/approve"), operator, "").andExpect(status().isForbidden());
         send(post("/api/orders/" + small + "/approve"), manager, "")
                 .andExpect(status().isOk())

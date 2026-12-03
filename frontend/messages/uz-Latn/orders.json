@@ -120,6 +120,14 @@
       "overdue": "Muddati oʻtgan qarz {amount} soʻm ({days} kun)"
     }
   },
+  "advice": {
+    "ready": "Muammo topilmadi — navbatga oʻtkazishingiz mumkin",
+    "approval": "Tasdiq kerak — {who} tasdiqlaydi",
+    "blocked": "Yuborib boʻlmaydi — avval xatolarni tuzating",
+    "toQueue": "Navbatga oʻtkazish",
+    "toApproval": "Tasdiqlashga yuborish",
+    "savedHint": "Qoralama kartasida dastur tekshiradi va maslahat beradi"
+  },
   "drawer": {
     "kind": "Buyurtma",
     "kindBy": "Buyurtma · {name}",

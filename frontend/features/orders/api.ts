@@ -10,6 +10,7 @@ export type OrderSummary = components["schemas"]["OrderSummary"];
 export type OrderDetail = components["schemas"]["OrderDetail"];
 export type OrderLine = components["schemas"]["OrderLine"];
 export type OrderIssue = components["schemas"]["OrderIssue"];
+export type SubmitAdvice = components["schemas"]["SubmitAdvice"];
 export type OrderRequest = components["schemas"]["OrderRequest"];
 export type OrderStatus = OrderDetail["status"];
 
@@ -109,6 +110,22 @@ export const useSetCodesOwner = () =>
   useOrderMutation(({ id, owner }: { id: number; owner: OrderDetail["codesOwner"] }) =>
     unwrap(api.POST("/api/orders/{id}/codes-owner", { params: { path: { id } }, body: { owner } })),
   );
+
+/** V1T-2(c): Direktor va Bosh administrator yaratgan buyurtma darhol yuboriladi; qolganlar — avval qoralama + maslahat. */
+export const DIRECT_SUBMIT_ROLES = ["DIRECTOR", "ADMIN"];
+
+export function submitsDirectly(roleCode: string | undefined): boolean {
+  return roleCode != null && DIRECT_SUBMIT_ROLES.includes(roleCode);
+}
+
+/** V1T-2(c): qoralama maslahati (serverda submit bilan bir xil baholash). */
+export function useOrderAdvice(id: number | null, enabled: boolean, version: string) {
+  return useQuery({
+    queryKey: ["orders", "advice", id, version],
+    queryFn: () => unwrap(api.GET("/api/orders/{id}/advice", { params: { path: { id: id as number } } })),
+    enabled: enabled && id != null,
+  });
+}
 
 export const useSubmitOrder = () =>
   useOrderMutation((id: number) => unwrap(api.POST("/api/orders/{id}/submit", { params: { path: { id } } })));

@@ -1,6 +1,6 @@
-import { parsePhone, phoneComplete } from "@/lib/numeric-format";
-("use client");
+"use client";
 
+import { parsePhone, phoneComplete } from "@/lib/numeric-format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf, ME_QUERY_KEY } from "@/features/auth/session";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";

@@ -46,7 +46,7 @@ test("Operator: yigʻilmagan buyurtma fakturasi — FEFO soʻrovi Ha/Yoʻq", asy
   const docNumber = page.getByRole("main").getByRole("heading", { level: 1 }).locator("xpath=following-sibling::span[1]");
   await expect(docNumber).toHaveText(/^BY-[A-Z]{3}-\d{6}$/);
   await expect(page.getByText("Qoralama saqlandi")).toHaveCount(0, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Yuborish" }).click();
+  await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
   await expect(page.getByText("Buyurtma navbatga yuborildi")).toBeVisible();
   const id = Number(/\/orders\/(\d+)/.exec(page.url())?.[1]);
   expect(id).toBeGreaterThan(0);

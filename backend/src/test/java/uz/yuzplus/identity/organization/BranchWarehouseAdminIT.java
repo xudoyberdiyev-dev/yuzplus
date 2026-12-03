@@ -160,7 +160,7 @@ class BranchWarehouseAdminIT {
                 .param("id", String.valueOf(id))
                 .query(Long.class)
                 .single();
-        org.assertj.core.api.Assertions.assertThat(audits).isEqualTo(4);
+        org.assertj.core.api.Assertions.assertThat(audits).isEqualTo(5);
     }
 
     @Test

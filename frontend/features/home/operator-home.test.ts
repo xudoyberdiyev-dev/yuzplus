@@ -19,7 +19,7 @@ describe("operatorAttentionRows", () => {
     expect(rows[0]?.danger).toBe(true);
     expect(rows[0]?.href).toBe("/orders?status=REJECTED&mine=1");
     const draft = rows[1];
-    expect(draft && t(`rows.${draft.key}`, draft.values)).toBe("Yuborilmagan qoralamalar (2)");
+    expect(draft && t(`rows.${draft.key}`, draft.values)).toBe("Qoralamada turgan buyurtmalar: 2 ta");
   });
 
   it("summasi nol, lekin soni bor qoralama ham koʻrinadi", () => {

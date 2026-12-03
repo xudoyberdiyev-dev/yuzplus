@@ -44,6 +44,20 @@ public class ClientZoneScope {
                 + " AND sales_zone_operator_on(zt.sales_zone_id, (now() AT TIME ZONE 'Asia/Tashkent')::date) = :" + PARAM + ")";
     }
 
+    /**
+     * V1T-2(a): buyurtma koʻrinadimi — mijozi operator zonasida YOKI buyurtmani operatorning oʻzi yaratgan.
+     * Parametr: {@code :zoneOp}.
+     */
+    public static String orderPredicate(String customerExpr, String creatorExpr) {
+        return "(" + predicate(customerExpr) + " OR " + creatorExpr + " = :" + PARAM + ")";
+    }
+
+    /** V1T-2(a): buyurtma (mijozi, yaratuvchisi) joriy xodimga koʻrinadimi. */
+    public boolean orderVisible(long customerId, long createdBy) {
+        Optional<Long> op = restrictedOperator();
+        return op.isEmpty() || op.get() == createdBy || visible(customerId);
+    }
+
     public boolean visible(long counterpartyId) {
         Optional<Long> op = restrictedOperator();
         if (op.isEmpty()) {

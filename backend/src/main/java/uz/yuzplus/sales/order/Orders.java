@@ -105,11 +105,13 @@ class Orders {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final Notifications notifications;
     private final Texts texts;
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
     Orders(JdbcClient jdbc, PriceBook prices, StockAvailability availability, PartyLedger parties, AuditLog audit,
             DocumentSequenceService numbers, Clock clock, StockReservations reservations, StockLedger stock,
             org.springframework.context.ApplicationEventPublisher events, Notifications notifications, Texts texts,
-            SystemSettings settings) {
+            SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.settings = settings;
         this.texts = texts;
         this.events = events;
@@ -380,6 +382,11 @@ class Orders {
             where.append(" AND o.branch_id = :b");
             params.put("b", branchId);
         }
+        // V1T-2(a): operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari buyurtmalari va oʻzi yaratganlar (roʻyxat, qidiruv, eksport, filtrlar)
+        zoneScope.restrictedOperator().ifPresent(op -> {
+            where.append(" AND ").append(uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("o.customer_id", "o.created_by"));
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, op);
+        });
         // Filtr variantlari (prototip FilterBar: har variant soni bilan) — faqat filial doirasida, boshqa filtrlarsiz
         String scope = where.toString();
         Map<String, Object> scopeParams = new HashMap<>(params);
@@ -619,7 +626,9 @@ class Orders {
                 .param("id", id)
                 .query(HeadRow.class)
                 .optional()
-                .filter(h -> actor.canAccessBranch(h.branchId()));
+                .filter(h -> actor.canAccessBranch(h.branchId()))
+                // V1T-2(a): operator — boshqa zona mijozining (oʻzi yaratmagan) buyurtmasi koʻrinmaydi (404)
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdById()));
         if (head.isEmpty()) {
             return Optional.empty();
         }
@@ -1108,6 +1117,25 @@ class Orders {
     }
 
     // ===== Yuborish va tasdiq =====
+
+    /**
+     * V1T-2(c): qoralama uchun maslahat (yuborishdan oldin) — submit bilan bir xil baholash, holat oʻzgarmaydi.
+     * READY — muammo yoʻq, navbatga oʻtkazish mumkin; APPROVAL — sabablar va kim tasdiqlaydi; BLOCKED — xatolar (yuborilmaydi).
+     */
+    @Transactional(readOnly = true)
+    OrderModels.SubmitAdvice advice(Actor actor, long id) {
+        OrderDetail d = find(id, actor).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (d.status() != OrderStatus.DRAFT) {
+            throw YuzplusException.conflict("order.badStatus", d.status().name());
+        }
+        List<LineRow> rows = lineRows(id);
+        Evaluation ev = evaluate(d.branchId(), d.warehouseId(), d.customerId(), rows.stream().map(LineRow::request).toList());
+        List<String> errors = ev.issues().stream().filter(i -> i.level() == IssueLevel.ERROR).map(OrderIssue::message).toList();
+        OrderModels.AdviceOutcome outcome = !errors.isEmpty() || rows.isEmpty() ? OrderModels.AdviceOutcome.BLOCKED
+                : ev.level() == null ? OrderModels.AdviceOutcome.READY : OrderModels.AdviceOutcome.APPROVAL;
+        return new OrderModels.SubmitAdvice(outcome, ev.level(), ev.level() == null ? null : approver(ev.level()), ev.approvalReasons(),
+                errors, ev.total().toString());
+    }
 
     /** Yuborish: xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — «Tasdiqlashda», aks holda — «Navbatda». Narx muzlatiladi. */
     @Transactional
