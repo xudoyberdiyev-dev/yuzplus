@@ -62,7 +62,7 @@ const norm = (s: string) =>
     .trim();
 
 const DANGER =
-  /o'chir|o'tkaz|tasdiql|to'lov qil|to'la\b|to'lash|saqla|yubor|rad et|bekor qil|arxiv|qabul qil|qabul|yakunla|boshla|olindi|qayta och|tikla|biriktir|jo'nat|reysga|yetkazildi|yetkaz|import|yuklash|^yukla|parol|blokla|faollashtir|o'chirib|yoqish|chiqish|chiqar|qaytar|hisobdan|ro'yxatdan o't|kiritish|tuzatish|tasdiq|imzola|almashtir|bog'la|uzish|band qil|zaxirala|qo'llash|o'rnat|nusxa ko'chir|tozala|hammasini|yangila$|sinxron/;
+  /o'zbek|ўзбек|рус|english|qorong'i|yorug'|mavzu|o'chir|o'tkaz|tasdiql|to'lov qil|to'la\b|to'lash|saqla|yubor|rad et|bekor qil|arxiv|qabul qil|qabul|yakunla|boshla|olindi|qayta och|tikla|biriktir|jo'nat|reysga|yetkazildi|yetkaz|import|yuklash|^yukla|parol|blokla|faollashtir|o'chirib|yoqish|chiqish|chiqar|qaytar|hisobdan|ro'yxatdan o't|kiritish|tuzatish|tasdiq|imzola|almashtir|bog'la|uzish|band qil|zaxirala|qo'llash|o'rnat|nusxa ko'chir|tozala|hammasini|yangila$|sinxron/;
 const NEW = /^yangi|qo'sh|yarat|\+/;
 const EXPORT = /eksport|excel|xlsx|csv|yuklab ol|pdf/;
 const PRINT = /chop/;
@@ -152,18 +152,18 @@ async function discover(page: Page): Promise<El[]> {
 async function rawKeys(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const root = document.querySelector("[data-app-content]") ?? document.body;
-    const re = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+){1,}$/;
+    const re = /^[a-z][A-Za-z]*(\.[a-z][A-Za-z_]*[A-Za-z])+$/;
     const out = new Set<string>();
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let n: Node | null;
     while ((n = walker.nextNode())) {
       const t = (n.textContent ?? "").trim();
-      if (t.length > 3 && t.length < 80 && re.test(t) && !/\.(pdf|xlsx|csv|png|jpg|uz|com|ru)$/.test(t)) out.add(t);
+      if (t.length > 3 && t.length < 80 && re.test(t) && t !== "kk.oo.yyyy" && !/\.(pdf|xlsx|csv|png|jpg|uz|com|ru)$/.test(t)) out.add(t);
     }
     root.querySelectorAll("[aria-label],[placeholder],[title]").forEach((el) => {
       for (const a of ["aria-label", "placeholder", "title"]) {
         const v = el.getAttribute(a);
-        if (v && re.test(v)) out.add(`@${a}=${v}`);
+        if (v && re.test(v) && v !== "kk.oo.yyyy") out.add(`@${a}=${v}`);
       }
     });
     return [...out].slice(0, 10);
@@ -296,7 +296,7 @@ async function openPage(page: Page, href: string, net: { cur: Net }) {
   const idleMs = Date.now() - t0;
   // cheksiz yuklanish: 10 s dan keyin ham spinner/skeleton
   let spinning = false;
-  const busy = page.locator('[aria-busy="true"], [role="progressbar"], .animate-pulse, .animate-spin');
+  const busy = page.locator('[aria-busy="true"], .animate-pulse, .animate-spin');
   if (
     await busy
       .first()
@@ -385,7 +385,10 @@ async function clickOne(page: Page, el: El, cls: string, net: { cur: Net }) {
       await page.waitForTimeout(cls === "export" || cls === "print" ? 1_800 : 900);
     }
   } catch (e) {
-    err = String(e).split("\n")[0].slice(0, 160);
+    const full = String(e);
+    const icp = /(<[^\n]{0,160}?>)[^\n]{0,80}intercepts pointer events/.exec(full);
+    const vis = /element is not visible|not stable|outside of the viewport|detached/.exec(full);
+    err = `${full.split("\n")[0].slice(0, 90)}${icp ? ` — ustida boshqa element: ${icp[1]}` : ""}${vis ? ` — ${vis[0]}` : ""}`;
   }
   const after = await snapshot(page).catch(() => before);
   const crash = await crashText(page);
@@ -422,8 +425,16 @@ async function clickOne(page: Page, el: El, cls: string, net: { cur: Net }) {
   if (n.console.length) problems.push(...n.console.slice(0, 3).map((c) => `console: ${c}`));
   const closed = await closeOverlays(page);
   const changed = after.url !== before.url || !closed || el.kind === "combobox" || el.kind === "input";
-  return { verdict, effects, problems, changed };
+  if (verdict === "fail") {
+    shotN++;
+    const f = `shots/${String(shotN).padStart(3, "0")}.png`;
+    mkdirSync(`${OUT}/shots`, { recursive: true });
+    await page.screenshot({ path: `${OUT}/${f}` }).catch(() => undefined);
+    problems.push(`skrinshot: ${f}`);
+  }
+  return { verdict, effects, problems, changed, err: !!err };
 }
+let shotN = 0;
 
 async function crawlRole(browser: Browser, u: User, testInfo: { setTimeout: (n: number) => void }) {
   testInfo.setTimeout(150 * 60_000);
@@ -463,15 +474,22 @@ async function crawlRole(browser: Browser, u: User, testInfo: { setTimeout: (n: 
   const header = page.locator("header").first();
   const hb = await header
     .locator("button, a[href]")
-    .evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") || e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60)));
+    .evaluateAll((els) =>
+      els.map((e) =>
+        e.getBoundingClientRect().width > 0
+          ? (e.getAttribute("aria-label") || e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60)
+          : "",
+      ),
+    );
   for (const [i, name] of hb.entries()) {
     const n = norm(name);
-    if (/til|language|mavzu|tema|qorong|yorug|filial|o'zbek|рус|ўзбек/.test(n) || !n) {
+    if (!n) continue;
+    if (/til|language|mavzu|tema|qorong|yorug|filial|o'zbek|рус|ўзбек/.test(n)) {
       emit("click", {
         role: u.role,
         page: "topbar",
         el: name,
-        kind: "button",
+        ek: "button",
         verdict: "skip",
         note: "holatni oʻzgartiradi (til/mavzu/filial) — bosilmadi",
       });
@@ -497,13 +515,13 @@ async function crawlRole(browser: Browser, u: User, testInfo: { setTimeout: (n: 
       role: u.role,
       page: "topbar",
       el: name,
-      kind: "button",
+      ek: "button",
       verdict: fail ? "fail" : err || (!eff.length && after.mut === before.mut) ? "warn" : "ok",
       effects: eff,
       problems: [err, ...net.cur.pageErrors, ...net.cur.errors].filter(Boolean),
     });
     await closeOverlays(page);
-    if (after.url !== before.url) await openPage(page, "/", net);
+    await openPage(page, "/", net);
   }
 
   const queue: string[] = [...menu, "/profile"];
@@ -605,7 +623,7 @@ async function crawlRole(browser: Browser, u: User, testInfo: { setTimeout: (n: 
           role: u.role,
           page: pat,
           el: el.name,
-          kind: el.kind,
+          ek: el.kind,
           verdict: "skip",
           note: "qaytarib boʻlmaydigan amal — bosilmadi",
           disabled: el.disabled,
@@ -614,13 +632,23 @@ async function crawlRole(browser: Browser, u: User, testInfo: { setTimeout: (n: 
         continue;
       }
       if (el.disabled) {
-        emit("click", { role: u.role, page: pat, el: el.name, kind: el.kind, verdict: "disabled", why: el.disabledWhy });
+        emit("click", { role: u.role, page: pat, el: el.name, ek: el.kind, verdict: "disabled", why: el.disabledWhy });
         continue;
       }
       if (el.kind === "checkbox" && el.row < 0 && /barchasi|hammasi|all/i.test(el.name) === false && !el.name) continue;
       clicks++;
-      const res = await clickOne(page, el, cls, net);
-      emit("click", { role: u.role, page: pat, el: el.name, kind: el.kind, cls, ...res });
+      let res = await clickOne(page, el, cls, net);
+      let retried = false;
+      if (res.err) {
+        // Crawler artefakti boʻlmasin: sahifani qayta ochib, bir marta yana urinib koʻramiz
+        await openPage(page, href, net);
+        const again = (await discover(page).catch(() => [] as El[])).find((e) => e.key === key);
+        if (again) {
+          res = await clickOne(page, again, cls, net);
+          retried = true;
+        }
+      }
+      emit("click", { role: u.role, page: pat, el: el.name, ek: el.kind, cls, retried, ...res });
       if (res.changed) await openPage(page, href, net);
     }
   }

@@ -172,9 +172,14 @@ jobs:
         continue-on-error: true
         env:
           AUDIT_OUT: /tmp/audit
-          AUDIT_REVERSE: "1"
-          AUDIT_MAX_CLICKS: "20"
         run: pnpm exec playwright test -c e2e/audit/playwright.audit.config.ts 2>&1 | grep -vE "^AUDIT_JSON" | tail -60
+      - name: AUDIT — skrinshotlar (artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-shots
+          path: /tmp/audit/shots
+          if-no-files-found: ignore
       - name: AUDIT — JSON natijalar
         if: always()
         run: cat /tmp/audit/audit.jsonl || true
