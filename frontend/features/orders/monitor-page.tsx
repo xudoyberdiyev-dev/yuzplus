@@ -44,6 +44,7 @@ import { useBranchSales, type BranchSaleSummary } from "@/features/branch-sales/
 import { BranchSaleDrawer } from "@/features/branch-sales/branch-sale-drawer";
 import type { OrderStatus } from "./api";
 import type { OrdersT } from "./i18n";
+import { BulkCheckList } from "./bulk-check";
 import { DocsTab } from "./docs-tab";
 import { KkHomeCard } from "@/features/expected-receipts/kk-home-card";
 import { IssuesList } from "./issues";
@@ -374,15 +375,11 @@ export function MonitorPage() {
               <EmptyState icon={PackageOpen} title={t("monitor.checkEmpty")} description={t("monitor.checkEmptyHint")} />
             </Card>
           ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("monitor.tab.check")}>
-              {board.data.cards
-                .filter((c) => c.status === "CHECKING")
-                .map((c) => (
-                  <li key={c.id}>
-                    <MonitorCardView card={c} now={now} onOpen={() => setOpen(c.id)} />
-                  </li>
-                ))}
-            </ul>
+            <BulkCheckList
+              cards={board.data.cards.filter((c) => c.status === "CHECKING")}
+              canCheck={can(me.data, "orders.check")}
+              renderCard={(c) => <MonitorCardView card={c} now={now} onOpen={() => setOpen(c.id)} />}
+            />
           )}
         </>
       ) : null}

@@ -256,6 +256,22 @@
     "give": "Vaqt berish",
     "picker": "Yigʻuvchi: {name}"
   },
+  "bulkCheck": {
+    "selectAll": "Hammasini belgilash",
+    "selectOne": "{number} — belgilash",
+    "action": "Belgilanganlarni hisobdan oʻtkazish ({n})",
+    "tooMany": "Bir martada eng koʻpi {max} ta — birinchi {max} tasi oʻtkaziladi.",
+    "confirmTitle": "{n} ta buyurtmani hisobdan oʻtkazasizmi?",
+    "confirmSummary": "{n} ta buyurtma, jami summa:",
+    "confirmHint": "Har buyurtmaning barcha qatorlari «Tekshirildi» deb belgilanadi. Joylar sonini kiriting. Biri oʻtmasa ham qolganlari oʻtadi.",
+    "confirmAction": "Hisobdan oʻtkazish",
+    "places": "Joylar soni",
+    "placesError": "1 dan 10 000 gacha son kiriting",
+    "resultTitle": "Natija",
+    "resultSummary": "Oʻtdi: {ok} ta · oʻtmadi: {fail} ta",
+    "ok": "oʻtdi",
+    "fail": "oʻtmadi"
+  },
   "check": {
     "title": "Hisobdan oʻtkazish",
     "checked": "Tekshirildi",

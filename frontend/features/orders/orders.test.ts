@@ -76,6 +76,7 @@ describe("monitor", () => {
     since,
     late,
     stale,
+    total: "1000.00",
   });
 
   it("ustunlar: kechikkanlar tepada, keyin eng eski", () => {

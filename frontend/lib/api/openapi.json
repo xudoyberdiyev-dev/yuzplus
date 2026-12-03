@@ -22344,6 +22344,39 @@
         "summary" : "Qoralamani o'tkazish",
         "tags" : [ "zone-transfer" ]
       }
+    },
+    "/api/orders/check-bulk" : {
+      "post" : {
+        "description" : "V1T-4",
+        "operationId" : "checkBulk",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BulkCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BulkCheckResult"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ommaviy hisobdan o'tkazish",
+        "tags" : [ "orders" ]
+      }
     }
   },
   "components" : {
@@ -32567,9 +32600,18 @@
           "totalQty" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "total" : {
+            "type" : "string",
+            "description" : "Buyurtma summasi (QQS bilan)"
+          },
+          "places" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Joylar soni (quti), kiritilgan boʻlsa"
           }
         },
-        "required" : [ "customer", "id", "late", "lines", "marked", "number", "since", "stale", "status", "timeGiven", "totalQty" ]
+        "required" : [ "customer", "id", "late", "lines", "marked", "number", "since", "stale", "status", "timeGiven", "total", "totalQty" ]
       },
       "MonthDelay" : {
         "type" : "object",
@@ -45306,6 +45348,60 @@
           }
         },
         "required" : [ "branchId", "createdAt", "createdBy", "from", "id", "lines", "needsApproval", "number", "qty", "status", "to", "warehouse", "warehouseId" ]
+      },
+      "BulkCheckItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "places" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "id", "places" ]
+      },
+      "BulkCheckRequest" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BulkCheckItem"
+            },
+            "maxItems" : 50,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "BulkCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "Oʻtmagan boʻlsa — i18n kalit"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "Oʻtmagan boʻlsa — sabab (foydalanuvchi tilida)"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "ok" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "id", "ok" ]
       }
     }
   }

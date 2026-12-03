@@ -9957,6 +9957,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/check-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ommaviy hisobdan o'tkazish
+         * @description V1T-4
+         */
+        post: operations["checkBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11076,6 +11096,8 @@ export interface components {
             fullName: string;
             /** Format: int64 */
             id: number;
+            roleCode: string;
+            roleName: string;
         };
         CashierRequest: {
             /**
@@ -14009,6 +14031,13 @@ export interface components {
             timeGiven: boolean;
             /** Format: int64 */
             totalQty: number;
+            /** @description Buyurtma summasi (QQS bilan) */
+            total: string;
+            /**
+             * Format: int32
+             * @description Joylar soni (quti), kiritilgan boʻlsa
+             */
+            places?: number;
         };
         MonthDelay: {
             /** Format: int32 */
@@ -19242,6 +19271,25 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        BulkCheckItem: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            places: number;
+        };
+        BulkCheckRequest: {
+            items: components["schemas"]["BulkCheckItem"][];
+        };
+        BulkCheckResult: {
+            /** @description Oʻtmagan boʻlsa — i18n kalit */
+            code?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Oʻtmagan boʻlsa — sabab (foydalanuvchi tilida) */
+            message?: string;
+            number?: string;
+            ok: boolean;
         };
     };
     responses: never;
@@ -33332,6 +33380,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
+                };
+            };
+        };
+    };
+    checkBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCheckResult"][];
                 };
             };
         };
