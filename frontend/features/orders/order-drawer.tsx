@@ -441,16 +441,21 @@ function Editor({
     setDialog("catalog");
   }
   // «Yuborish»: avval saqlanadi, keyin navbat yoki tasdiqqa yuboriladi
-  function sendOrder() {
+  // V1T-2(c): faqat saqlash — maslahat qoralama kartasida
+  function saveOnly() {
     if (save.isPending || submit.isPending) return;
     void saveDraft().then((d) => {
       if (!d) return;
-      if (draftFlow && (!doc || dirty)) {
-        // V1T-2(c): avval qoralama — maslahat qoralama kartasida
-        toast({ tone: "success", title: t("drawer.draftSaved"), description: t("advice.savedHint") });
-        if (!doc) onCreated(d.id);
-        return;
-      }
+      toast({ tone: "success", title: t("drawer.draftSaved"), description: draftFlow ? t("advice.savedHint") : d.number });
+      if (!doc) onCreated(d.id);
+    });
+  }
+  function sendOrder() {
+    if (save.isPending || submit.isPending) return;
+    // Qoralama oqimida: yangi/oʻzgargan — avval saqlanadi; xatoli (BLOCKED) qoralama yuborilmaydi
+    if (draftFlow && (!doc || dirty || (advice.data?.outcome !== "READY" && advice.data?.outcome !== "APPROVAL"))) return saveOnly();
+    void saveDraft().then((d) => {
+      if (!d) return;
       void submit.mutateAsync(d.id).then(
         (s) => {
           toast({
@@ -565,7 +570,7 @@ function Editor({
             variant={adviceOn ? "secondary" : "primary"}
             loading={save.isPending && !submit.isPending}
             aria-keyshortcuts={adviceOn ? undefined : "Control+Enter"}
-            onClick={sendOrder}
+            onClick={saveOnly}
           >
             {t("drawer.saveDraft")}
           </Button>
