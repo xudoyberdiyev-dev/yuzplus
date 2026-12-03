@@ -670,7 +670,10 @@ test("audit: Bosh administrator foydalanuvchisini yaratish", async ({ page }) =>
   }
 });
 
-for (const u of USERS) {
+/** Parallel ikkinchi yugurish uchun: AUDIT_REVERSE=1 — rollar teskari tartibda (CEO oxirida). */
+const ORDER = process.env.AUDIT_REVERSE ? [...USERS].reverse() : USERS;
+
+for (const u of ORDER) {
   test(`audit: ${u.role} (${u.login})`, async ({ browser }) => {
     try {
       await crawlRole(browser, u, test.info());

@@ -78,6 +78,19 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  prod-probe:
+    name: AUDIT — production GET oʻlchovi (faqat login va statik)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          U=https://app.100plus.uz
+          F='dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total} size=%{size_download} code=%{http_code} ver=%{http_version}\n'
+          for i in 1 2 3; do curl -s --compressed -o /tmp/login.html -D /tmp/h.txt -w "PROD /login #$i $F" $U/login; done
+          echo "--- /login sarlavhalari"; grep -iE "^(cache-control|content-encoding|server|via|x-railway|age|vary|x-nextjs|content-length|etag)" /tmp/h.txt
+          JS=$(grep -oE '/_next/static/chunks/[^"]+\.js' /tmp/login.html | head -1); CSS=$(grep -oE '/_next/static/chunks/[^"]+\.css' /tmp/login.html | head -1)
+          for a in "$JS" "$CSS"; do for i in 1 2; do curl -s --compressed -o /dev/null -D /tmp/s.txt -w "PROD $a #$i $F" "$U$a"; done; grep -iE "^(cache-control|content-encoding|server|age|etag)" /tmp/s.txt; done
+          echo "scripts: $(grep -oE '/_next/static/chunks/[^"]+\.js' /tmp/login.html | sort -u | wc -l)"
   e2e:
     name: E2E (Playwright, backend + frontend)
     runs-on: ubuntu-latest
@@ -159,6 +172,8 @@ jobs:
         continue-on-error: true
         env:
           AUDIT_OUT: /tmp/audit
+          AUDIT_REVERSE: "1"
+          AUDIT_MAX_CLICKS: "20"
         run: pnpm exec playwright test -c e2e/audit/playwright.audit.config.ts 2>&1 | grep -vE "^AUDIT_JSON" | tail -60
       - name: AUDIT — JSON natijalar
         if: always()
