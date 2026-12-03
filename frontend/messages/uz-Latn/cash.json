@@ -187,6 +187,8 @@
     "saved": "Kassirlar saqlandi",
     "none": "Biriktirilmagan",
     "noneSub": "Kassasi yoʻq xodimlar ishlatadi",
+    "groupCashier": "Kassir roli",
+    "groupOther": "Boshqa rollar",
     "title": "Kassirlar",
     "hint": "Kassir faqat oʻziga biriktirilgan kassada ishlaydi. Filial rahbari, Direktor va Admin istalgan kassada ishlay oladi.",
     "loadError": "Xodimlar roʻyxati yuklanmadi. Oynani yopib, qayta oching."

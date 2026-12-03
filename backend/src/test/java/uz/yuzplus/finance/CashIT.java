@@ -467,6 +467,8 @@ class CashIT {
         mvc.perform(get("/api/money-accounts/cashier-options").param("branchId", "" + b).cookie(manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == " + c1.id() + ")]").exists())
+                .andExpect(jsonPath("$[0].roleCode").value("CASHIER"))
+                .andExpect(jsonPath("$[?(@.id == " + acct.id() + ")].roleCode").value("ACCOUNTANT"))
                 .andExpect(jsonPath("$[?(@.id == " + acct.id() + ")]").exists())
                 .andExpect(jsonPath("$[?(@.id == " + picker.id() + ")]").doesNotExist());
         send(put("/api/money-accounts/" + t + "/cashier"), manager, "{\"cashierId\":" + c1.id() + "}")

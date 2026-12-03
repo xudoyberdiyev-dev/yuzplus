@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Field, controlClass, hintId, type ControlSize } from "./field";
 import { Icon } from "./icon";
@@ -16,6 +16,8 @@ export interface SelectOption {
   /** `meta` ni `warning` rangida koʻrsatish (masalan, qoldiq kam). */
   metaWarning?: boolean;
   disabled?: boolean;
+  /** Guruh sarlavhasi: ketma-ket bir xil `group` li variantlar ustida bir marta chiqadi. */
+  group?: string;
 }
 
 interface BaseProps {
@@ -310,46 +312,53 @@ export function Select(props: SelectProps) {
               ) : (
                 visible.map((o, i) => {
                   const isSelected = selected.includes(o.value);
+                  const groupHead = o.group && o.group !== visible[i - 1]?.group ? o.group : null;
                   return (
-                    <li
-                      key={o.value}
-                      id={`${id}-opt-${i}`}
-                      role="option"
-                      aria-selected={isSelected}
-                      aria-disabled={o.disabled || undefined}
-                      onMouseEnter={() => setActive(i)}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => choose(o)}
-                      className={cn(
-                        "flex min-h-8 cursor-pointer items-center gap-2 rounded-control px-2 py-1.5",
-                        i === active && "bg-table-header outline outline-1 -outline-offset-1 outline-border",
-                        isSelected && !props.multiple && "bg-primary-soft",
-                        o.disabled && "cursor-not-allowed text-text-disabled",
-                      )}
-                    >
-                      {props.multiple ? (
-                        <span className="pointer-events-none">
-                          <Checkbox checked={isSelected} disabled={o.disabled} onChange={() => undefined} aria-label={o.label} />
-                        </span>
+                    <Fragment key={o.value}>
+                      {groupHead ? (
+                        <li role="presentation" className="px-2 pt-2 pb-1 text-caption font-semibold text-text-secondary">
+                          {groupHead}
+                        </li>
                       ) : null}
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span>
-                          <Highlight text={o.label} query={query} />
+                      <li
+                        id={`${id}-opt-${i}`}
+                        role="option"
+                        aria-selected={isSelected}
+                        aria-disabled={o.disabled || undefined}
+                        onMouseEnter={() => setActive(i)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => choose(o)}
+                        className={cn(
+                          "flex min-h-8 cursor-pointer items-center gap-2 rounded-control px-2 py-1.5",
+                          i === active && "bg-table-header outline outline-1 -outline-offset-1 outline-border",
+                          isSelected && !props.multiple && "bg-primary-soft",
+                          o.disabled && "cursor-not-allowed text-text-disabled",
+                        )}
+                      >
+                        {props.multiple ? (
+                          <span className="pointer-events-none">
+                            <Checkbox checked={isSelected} disabled={o.disabled} onChange={() => undefined} aria-label={o.label} />
+                          </span>
+                        ) : null}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span>
+                            <Highlight text={o.label} query={query} />
+                          </span>
+                          {o.sub ? <span className="text-caption text-text-secondary">{o.sub}</span> : null}
                         </span>
-                        {o.sub ? <span className="text-caption text-text-secondary">{o.sub}</span> : null}
-                      </span>
-                      {o.meta ? (
-                        <span
-                          className={cn(
-                            "tabular ml-auto text-right text-caption whitespace-nowrap",
-                            o.metaWarning ? "text-warning" : "text-text-secondary",
-                          )}
-                        >
-                          {o.meta}
-                        </span>
-                      ) : null}
-                      {isSelected && !props.multiple ? <Icon icon={Check} className="text-link" /> : null}
-                    </li>
+                        {o.meta ? (
+                          <span
+                            className={cn(
+                              "tabular ml-auto text-right text-caption whitespace-nowrap",
+                              o.metaWarning ? "text-warning" : "text-text-secondary",
+                            )}
+                          >
+                            {o.meta}
+                          </span>
+                        ) : null}
+                        {isSelected && !props.multiple ? <Icon icon={Check} className="text-link" /> : null}
+                      </li>
+                    </Fragment>
                   );
                 })
               )}

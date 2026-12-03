@@ -11076,6 +11076,8 @@ export interface components {
             fullName: string;
             /** Format: int64 */
             id: number;
+            roleCode: string;
+            roleName: string;
         };
         CashierRequest: {
             /**
