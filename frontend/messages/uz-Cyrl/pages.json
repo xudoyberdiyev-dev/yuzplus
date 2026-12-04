@@ -61,5 +61,6 @@
   "onlinePayments": "Онлайн тўловлар",
   "boxLabels": "Қути этикеткалари",
   "kpi": "Операторлар КПИ",
-  "reportsProfitLoss": "Фойда ва зарар"
+  "reportsProfitLoss": "Фойда ва зарар",
+  "reportsDebtCollection": "Қарз ва ундириш"
 }

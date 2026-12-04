@@ -61,5 +61,6 @@
   "onlinePayments": "Online toʻlovlar",
   "boxLabels": "Quti etiketkalari",
   "kpi": "Operatorlar KPI",
-  "reportsProfitLoss": "Foyda va zarar"
+  "reportsProfitLoss": "Foyda va zarar",
+  "reportsDebtCollection": "Qarz va undirish"
 }

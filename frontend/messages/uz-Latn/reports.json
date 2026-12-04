@@ -101,6 +101,10 @@
       "audit": {
         "title": "Audit jurnali",
         "description": "Tizimdagi barcha harakatlar tarixi."
+      },
+      "debt-collection": {
+        "title": "Qarz va undirish",
+        "description": "Muddati oʻtgan qarz, DSO, xavfli mijozlar va qarz manbai: operator qarzga bergan / haydovchi pulni olmagan."
       }
     }
   },

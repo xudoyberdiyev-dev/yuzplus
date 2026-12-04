@@ -32,6 +32,7 @@ export type ReportKey =
   | "sales"
   | "gross-profit"
   | "profit-loss"
+  | "debt-collection"
   | "products"
   | "returns"
   | "expenses"
@@ -105,6 +106,16 @@ export const REPORTS: ReportEntry[] = [
     anyOf: REPORT_KEYS,
     allOf: ["prices.cost"],
     cost: true,
+  },
+  {
+    key: "debt-collection",
+    group: "sales",
+    icon: HandCoins,
+    title: "Qarz va undirish",
+    description: "Muddati oʻtgan qarz, DSO, xavfli mijozlar va qarz manbai: operator qarzga bergan / haydovchi pulni olmagan.",
+    href: "/reports/director/debt-collection",
+    anyOf: REPORT_KEYS,
+    allOf: ["cdebt.view"],
   },
   {
     key: "products",

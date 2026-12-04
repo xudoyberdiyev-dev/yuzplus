@@ -61,5 +61,6 @@
   "onlinePayments": "Онлайн-оплаты",
   "boxLabels": "Этикетки коробок",
   "kpi": "KPI операторов",
-  "reportsProfitLoss": "Прибыль и убытки"
+  "reportsProfitLoss": "Прибыль и убытки",
+  "reportsDebtCollection": "Долги и взыскание"
 }

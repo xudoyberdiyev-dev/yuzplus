@@ -124,5 +124,85 @@
       "net": "Sof foyda",
       "forecast": "Prognoz"
     }
+  },
+  "debt": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar va mijozlar qarzini koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Qarz va undirish",
+    "subtitle": "{date} holatiga · mijozlar qarzi",
+    "remind": "Eslatma roʻyxatini tuzish",
+    "empty": "Mijozlarda qarz yoʻq",
+    "emptyHint": "Qarzga sotuv boʻlganda bu yerda muddatlar, xavfli mijozlar va qarz manbai koʻrinadi.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "kpi": {
+      "debt": "Jami qarz",
+      "customers": "{n} ta mijoz",
+      "overdue": "Muddati oʻtgan",
+      "overduePct": "{pct}% jami qarzdan",
+      "dso": "DSO — qarz necha kunda qaytadi",
+      "days": "{n} kun",
+      "dsoNone": "Oxirgi 90 kunda savdo yoʻq",
+      "contract": "shartnoma boʻyicha {n}",
+      "expected": "30 kunda qaytishi kutiladi",
+      "range": "oraliq {low}–{high}"
+    },
+    "aging": {
+      "title": "Qarz muddatlari",
+      "notDue": "Muddati kelmagan",
+      "d1to30": "1–30 kun",
+      "d31to60": "31–60 kun",
+      "d61to90": "61–90 kun",
+      "d90plus": "90+ kun"
+    },
+    "insights": {
+      "title": "Nima boʻlyapti",
+      "concentration": "Muddati oʻtgan qarzning <b>{pct}%</b> i atigi <b>{count} ta mijozda</b>.",
+      "zoneDso": "<b>{zone}</b> zonasida DSO {days} kun — kompaniya oʻrtachasidan {diff} kun koʻp.",
+      "topRisk": "<b>«{name}»</b> — {days} kun kechikkan, xavf balli <b>{score}/100</b>.",
+      "topRiskNoDays": "<b>«{name}»</b> — xavf balli <b>{score}/100</b>.",
+      "driverShare": "Qarzning <b>{pct}%</b> i ({amount} {unit}) — haydovchi naqd olmay topshirgan yetkazishlardan.",
+      "none": "Hozircha eʼtibor talab qiladigan holat yoʻq."
+    },
+    "table": {
+      "title": "Qarzi eng xavfli mijozlar",
+      "hint": "Mijoz ustiga bosing — qarzni qaysi operator bergani va qaysi haydovchi pulni olmay qoldirgani ochiladi.",
+      "how": "Xavf qanday aniqlanadi: oldin necha marta kechikkani, qarz summasi, qarz oʻsyaptimi, chegaradan oshganmi",
+      "customer": "Mijoz",
+      "debt": "Jami qarzi",
+      "overdue": "Muddati oʻtgani",
+      "silent": "Necha kundan beri toʻlamayapti",
+      "risk": "Xavf",
+      "advice": "Nima qilish kerak",
+      "shown": "Eng xavfli {shown} ta mijoz koʻrsatildi (jami {total} ta).",
+      "card": "Mijoz kartasi",
+      "expand": "Qarz manbaini ochish"
+    },
+    "level": {
+      "HIGH": "Yuqori",
+      "MEDIUM": "Oʻrta",
+      "LOW": "Past"
+    },
+    "advice": {
+      "STOP_AND_RECONCILE": "Yangi buyurtmani toʻxtatish, akt sverka qilish",
+      "OVER_LIMIT": "Qarz chegarasidan oshgan — yangi buyurtma faqat toʻlovdan keyin",
+      "CALL": "Operator qoʻngʻiroq qilsin",
+      "WATCH": "Kuzatib borish",
+      "RAISE_LIMIT": "Qarz chegarasini oshirsa boʻladi"
+    },
+    "source": {
+      "title": "Jami <b>{amount} {unit}</b> qarz qayerdan paydo boʻlgan:",
+      "opShare": "<b>{amount} {unit}</b> — operatorlar qarzga bergan ({pct}%)",
+      "drShare": "<b>{amount} {unit}</b> — haydovchilar pulni olmay qoldirgan ({pct}%)",
+      "other": "Yana {amount} {unit} — boshqa hujjatlar (boshlangʻich qoldiq va h.k.)",
+      "operators": "Operatorlar qarzga bergan",
+      "operatorsHint": "buyurtmani qarzga rasmiylashtirgan · {people} kishi · {docs} ta buyurtma · {amount} {unit}",
+      "drivers": "Haydovchilar pulni olmay qoldirgan",
+      "driversHint": "naqd olinishi kerak edi, lekin pul olinmadi · {people} kishi · {docs} ta yetkazish · {amount} {unit}",
+      "none": "yoʻq",
+      "noDrivers": "Haydovchilar orqali qarz yoʻq — butun qarz operator ruxsati bilan",
+      "noOperators": "Operator orqali qarz yoʻq",
+      "orders": "{n} ta buyurtma",
+      "deliveries": "{n} ta yetkazish",
+      "unknown": "Aniqlanmagan"
+    }
   }
 }
