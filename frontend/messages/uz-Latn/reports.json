@@ -109,6 +109,10 @@
       "cash-flow": {
         "title": "Pul oqimi prognozi",
         "description": "Keyingi 30/60/90 kun kunma-kun pul qoldigʻi, pul yetmaydigan kun va katta toʻlov/tushumlar."
+      },
+      "stock-health": {
+        "title": "Ombor salomatligi",
+        "description": "Ombor qiymati, aylanish, oʻlik tovar va muddatigacha sotilib ulgurmaydigan partiyalar."
       }
     }
   },

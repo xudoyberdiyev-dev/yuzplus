@@ -34,6 +34,7 @@ export type ReportKey =
   | "profit-loss"
   | "debt-collection"
   | "cash-flow"
+  | "stock-health"
   | "products"
   | "returns"
   | "expenses"
@@ -127,6 +128,17 @@ export const REPORTS: ReportEntry[] = [
     href: "/reports/director/cash-flow",
     anyOf: REPORT_KEYS,
     allOf: ["cdebt.view", "sdebt.view", "cash.view"],
+  },
+  {
+    key: "stock-health",
+    group: "sales",
+    icon: Package,
+    title: "Ombor salomatligi",
+    description: "Ombor qiymati, aylanish, oʻlik tovar va muddatigacha sotilib ulgurmaydigan partiyalar.",
+    href: "/reports/director/stock-health",
+    anyOf: REPORT_KEYS,
+    allOf: ["prices.cost"],
+    cost: true,
   },
   {
     key: "products",

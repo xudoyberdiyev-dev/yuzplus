@@ -63,5 +63,6 @@
   "kpi": "KPI операторов",
   "reportsProfitLoss": "Прибыль и убытки",
   "reportsDebtCollection": "Долги и взыскание",
-  "reportsCashFlow": "Прогноз денежного потока"
+  "reportsCashFlow": "Прогноз денежного потока",
+  "reportsStockHealth": "Здоровье склада"
 }

@@ -63,5 +63,6 @@
   "kpi": "Operatorlar KPI",
   "reportsProfitLoss": "Foyda va zarar",
   "reportsDebtCollection": "Qarz va undirish",
-  "reportsCashFlow": "Pul oqimi prognozi"
+  "reportsCashFlow": "Pul oqimi prognozi",
+  "reportsStockHealth": "Ombor salomatligi"
 }

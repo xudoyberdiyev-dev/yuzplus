@@ -269,5 +269,61 @@
       "DOUBTFUL_DAYS": "Gumon — {n} kundan beri toʻlamayapti",
       "UNKNOWN": "Nomaʼlum — toʻlov tarixi yoʻq"
     }
+  },
+  "stock": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar va tannarxni koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Ombor salomatligi",
+    "subtitle": "{date} holatiga · tannarxda",
+    "promo": "Aksiya roʻyxatini tuzish",
+    "empty": "Omborda qoldiq yoʻq",
+    "emptyHint": "Kirim qilinganda bu yerda ombor qiymati, sotilish tezligi va xavfli partiyalar koʻrinadi.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "kpi": {
+      "value": "Ombor qiymati",
+      "valueHint": "{products} SKU · {batches} partiya",
+      "turnover": "Aylanish",
+      "days": "{n} kun",
+      "turnoverNone": "Oxirgi 90 kunda sotuv yoʻq",
+      "turnoverHint": "qoldiq oʻrtacha necha kunda sotiladi",
+      "dead": "Oʻlik tovar (90 kun sotilmagan)",
+      "deadHint": "{n} SKU · ombor qiymatining {pct}%",
+      "risk": "Sotilib ulgurmaydi",
+      "riskHint": "{n} partiya · muddatigacha sotilmaydi"
+    },
+    "groups": {
+      "title": "Ombor qiymati: sotilish tezligi boʻyicha",
+      "FAST": "Tez (≤ 30 kun)",
+      "MEDIUM": "Oʻrta (31–60 kun)",
+      "SLOW": "Sekin (61+ kun)",
+      "DEAD": "Oʻlik (90 kun sotilmagan)",
+      "note": "{unit} · tezlik: oxirgi 90 kunlik sotuv asosida, qoldiq necha kunda tugashi"
+    },
+    "insights": {
+      "title": "Nima boʻlyapti",
+      "deadMakers": "Oʻlik tovarning <b>{pct}%</b> i {count} ta ishlab chiqaruvchida: {names}.",
+      "atRisk": "{count} ta partiya sotish tezligiga koʻra muddatigacha tugamaydi — <b>{amount} {unit}</b> zarar xavfi. Aksiya yoki taʼminotchiga qaytarishni koʻring.",
+      "runningOut": "{count} ta tez sotiladigan dori <b>{days} kun ichida tugaydi</b> — xaridga buyurtma kerak.",
+      "none": "Hozircha eʼtibor talab qiladigan holat yoʻq."
+    },
+    "table": {
+      "title": "Muddatigacha sotilib ulgurmaydigan partiyalar",
+      "method": "prognoz: oʻrtacha kunlik sotuv × muddatgacha qolgan kun",
+      "product": "Mahsulot · partiya",
+      "expiry": "Muddat",
+      "qty": "Qoldiq",
+      "daily": "Kunlik sotuv",
+      "sellable": "Sotilib ulguradi",
+      "risk": "Xavfdagi summa",
+      "advice": "Tavsiya",
+      "daysLeft": "{n} kun",
+      "expired": "muddati oʻtgan",
+      "empty": "Barcha partiyalar muddatigacha sotilib ulguradi.",
+      "shown": "Eng katta {shown} ta partiya koʻrsatildi (jami {total} ta)."
+    },
+    "advice": {
+      "RETURN_SUPPLIER": "Taʼminotchiga qaytarish",
+      "TRANSFER": "Boshqa filialga koʻchirish",
+      "PROMO": "Aksiya (chegirma)"
+    }
   }
 }

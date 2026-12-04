@@ -27,7 +27,7 @@ describe("hisobotlar", () => {
       ["customer-debts", "money"],
       ["audit", "admin"],
     ]);
-    expect(REPORTS.filter((r) => r.cost).map((r) => r.key)).toEqual(["gross-profit", "profit-loss"]);
+    expect(REPORTS.filter((r) => r.cost).map((r) => r.key)).toEqual(["gross-profit", "profit-loss", "stock-health"]);
     expect(visibleReports(["reports.view", "prices.cost"]).find((r) => r.key === "supplier-company")?.href).toBe(
       "/reports/supplier-goods?kind=COMPANY",
     );

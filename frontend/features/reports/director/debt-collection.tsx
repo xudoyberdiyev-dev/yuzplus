@@ -423,22 +423,26 @@ export function Kpi({
 }: {
   label: string;
   value: string;
-  tone?: "danger" | "danger-text" | "success";
+  tone?: "danger" | "danger-text" | "warning" | "success";
   children: ReactNode;
 }) {
+  const box =
+    tone === "danger" ? "border-danger/40 bg-danger-bg" : tone === "warning" ? "border-warning/40 bg-warning-bg" : "border-border";
+  const text = tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-text-secondary";
   return (
-    <div className={cn("rounded-card border bg-surface p-4", tone === "danger" ? "border-danger/40 bg-danger-bg" : "border-border")}>
-      <div className={cn("text-body", tone === "danger" ? "text-danger" : "text-text-secondary")}>{label}</div>
+    <div className={cn("rounded-card border bg-surface p-4", box)}>
+      <div className={cn("text-body", text)}>{label}</div>
       <div
         className={cn(
           "mt-1 text-[28px] leading-9 font-semibold tabular-nums",
           (tone === "danger" || tone === "danger-text") && "text-danger",
+          tone === "warning" && "text-warning",
           tone === "success" && "text-success",
         )}
       >
         {value}
       </div>
-      <div className={cn("mt-1 text-caption", tone === "danger" ? "text-danger" : "text-text-secondary")}>{children}</div>
+      <div className={cn("mt-1 text-caption", text)}>{children}</div>
     </div>
   );
 }

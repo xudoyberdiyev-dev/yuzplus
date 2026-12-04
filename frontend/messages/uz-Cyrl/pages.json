@@ -63,5 +63,6 @@
   "kpi": "Операторлар КПИ",
   "reportsProfitLoss": "Фойда ва зарар",
   "reportsDebtCollection": "Қарз ва ундириш",
-  "reportsCashFlow": "Пул оқими прогнози"
+  "reportsCashFlow": "Пул оқими прогнози",
+  "reportsStockHealth": "Омбор саломатлиги"
 }
