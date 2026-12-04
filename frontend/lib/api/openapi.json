@@ -15851,6 +15851,42 @@
         "tags" : [ "reports" ]
       }
     },
+    "/api/reports/director/plan-fact" : {
+      "get" : {
+        "operationId" : "planFact",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "by",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "OPERATOR", "ZONE", "MANUFACTURER" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlanFactView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Reja va fakt (DH5): joriy oy rejasi (operator savdo rejalari), fakt (QQS bilan, qaytarishlar ayirilgan), oy oxiri prognozi, kerakli va hozirgi temp, yigʻma grafik; kesim — filiallar, operatorlar, zonalar, ishlab chiqaruvchilar",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/reports/director/profit-loss" : {
       "get" : {
         "operationId" : "profitLoss",
@@ -37485,6 +37521,166 @@
           }
         },
         "required" : [ "places" ]
+      },
+      "PlanFactRow" : {
+        "type" : "object",
+        "description" : "Kesim qatori; key null — «biriktirilmagan» (operator/zona/ishlab chiqaruvchi yoʻq)",
+        "properties" : {
+          "behindOperators" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Filial kesimida: ortda qolgan operatorlar soni"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "fact" : {
+            "type" : "string"
+          },
+          "factPct" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "forecast" : {
+            "type" : "string",
+            "description" : "Oy oxiri prognozi"
+          },
+          "forecastPct" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "key" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "neededPerDay" : {
+            "type" : "string",
+            "description" : "Kerakli temp (soʻm/kun)"
+          },
+          "plan" : {
+            "type" : "string",
+            "description" : "Oy rejasi (QQS bilan); rejasi yoʻq — null"
+          },
+          "prevToDate" : {
+            "type" : "string",
+            "description" : "Oʻtgan oyning shu kunigacha fakt"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DONE", "ON_TRACK", "NEAR", "BEHIND", "NO_PLAN" ]
+          }
+        },
+        "required" : [ "behindOperators", "fact", "forecast", "prevToDate", "status" ]
+      },
+      "PlanFactTotal" : {
+        "type" : "object",
+        "properties" : {
+          "currentPerDay" : {
+            "type" : "string"
+          },
+          "fact" : {
+            "type" : "string"
+          },
+          "factPct" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "forecast" : {
+            "type" : "string"
+          },
+          "forecastHigh" : {
+            "type" : "string"
+          },
+          "forecastLow" : {
+            "type" : "string"
+          },
+          "forecastPct" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "left" : {
+            "type" : "string",
+            "description" : "Rejagacha qoldi"
+          },
+          "neededPerDay" : {
+            "type" : "string"
+          },
+          "plan" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DONE", "ON_TRACK", "NEAR", "BEHIND", "NO_PLAN" ]
+          },
+          "timePct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Vaqt oʻtdi, %"
+          }
+        },
+        "required" : [ "fact", "forecast", "forecastHigh", "forecastLow", "status", "timePct" ]
+      },
+      "PlanFactView" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "by" : {
+            "type" : "string",
+            "enum" : [ "BRANCH", "OPERATOR", "ZONE", "MANUFACTURER" ]
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "elapsed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "factCum" : {
+            "type" : "array",
+            "description" : "Joriy oy yigʻma fakt, 1-kundan bugungacha",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "hasHistory" : {
+            "type" : "boolean",
+            "description" : "Oraliq bor-yoʻqligi (oxirgi 3 oyda savdo boʻlgan)"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "prevCum" : {
+            "type" : "array",
+            "description" : "Oʻtgan oy yigʻma fakt, butun oy",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "prevMonth" : {
+            "type" : "string"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlanFactRow"
+            }
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/PlanFactTotal"
+          }
+        },
+        "required" : [ "by", "days", "elapsed", "factCum", "hasHistory", "month", "prevCum", "prevMonth", "rows", "today", "total" ]
       },
       "PnlForecast" : {
         "type" : "object",

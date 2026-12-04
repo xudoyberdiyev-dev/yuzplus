@@ -7139,6 +7139,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/plan-fact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reja va fakt (DH5): joriy oy rejasi (operator savdo rejalari), fakt (QQS bilan, qaytarishlar ayirilgan), oy oxiri prognozi, kerakli va hozirgi temp, yigʻma grafik; kesim — filiallar, operatorlar, zonalar, ishlab chiqaruvchilar */
+        get: operations["planFact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/director/profit-loss": {
         parameters: {
             query?: never;
@@ -16190,6 +16207,77 @@ export interface components {
         PlacesRequest: {
             /** Format: int32 */
             places: number;
+        };
+        /** @description Kesim qatori; key null — «biriktirilmagan» (operator/zona/ishlab chiqaruvchi yoʻq) */
+        PlanFactRow: {
+            /**
+             * Format: int32
+             * @description Filial kesimida: ortda qolgan operatorlar soni
+             */
+            behindOperators: number;
+            code?: string;
+            fact: string;
+            /** Format: int32 */
+            factPct?: number;
+            /** @description Oy oxiri prognozi */
+            forecast: string;
+            /** Format: int32 */
+            forecastPct?: number;
+            /** Format: int64 */
+            key?: number;
+            name?: string;
+            /** @description Kerakli temp (soʻm/kun) */
+            neededPerDay?: string;
+            /** @description Oy rejasi (QQS bilan); rejasi yoʻq — null */
+            plan?: string;
+            /** @description Oʻtgan oyning shu kunigacha fakt */
+            prevToDate: string;
+            /** @enum {string} */
+            status: "DONE" | "ON_TRACK" | "NEAR" | "BEHIND" | "NO_PLAN";
+        };
+        PlanFactTotal: {
+            currentPerDay?: string;
+            fact: string;
+            /** Format: int32 */
+            factPct?: number;
+            forecast: string;
+            forecastHigh: string;
+            forecastLow: string;
+            /** Format: int32 */
+            forecastPct?: number;
+            /** @description Rejagacha qoldi */
+            left?: string;
+            neededPerDay?: string;
+            plan?: string;
+            /** @enum {string} */
+            status: "DONE" | "ON_TRACK" | "NEAR" | "BEHIND" | "NO_PLAN";
+            /**
+             * Format: int32
+             * @description Vaqt oʻtdi, %
+             */
+            timePct: number;
+        };
+        PlanFactView: {
+            /** Format: int64 */
+            branchId?: number;
+            /** @enum {string} */
+            by: "BRANCH" | "OPERATOR" | "ZONE" | "MANUFACTURER";
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            elapsed: number;
+            /** @description Joriy oy yigʻma fakt, 1-kundan bugungacha */
+            factCum: string[];
+            /** @description Oraliq bor-yoʻqligi (oxirgi 3 oyda savdo boʻlgan) */
+            hasHistory: boolean;
+            month: string;
+            /** @description Oʻtgan oy yigʻma fakt, butun oy */
+            prevCum: string[];
+            prevMonth: string;
+            rows: components["schemas"]["PlanFactRow"][];
+            /** Format: date */
+            today: string;
+            total: components["schemas"]["PlanFactTotal"];
         };
         PnlForecast: {
             cost: components["schemas"]["PnlRange"];
@@ -30354,6 +30442,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    planFact: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                by?: "BRANCH" | "OPERATOR" | "ZONE" | "MANUFACTURER";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanFactView"];
+                };
             };
         };
     };
