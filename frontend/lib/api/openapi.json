@@ -23498,7 +23498,7 @@
             }
           }
         },
-        "required" : [ "accrued", "accruals", "closing", "opening", "used", "uses" ]
+        "required" : [ "accruals", "accrued", "closing", "opening", "used", "uses" ]
       },
       "ActBonusLine" : {
         "type" : "object",
@@ -39514,7 +39514,7 @@
       },
       "QueueInfo" : {
         "type" : "object",
-        "description" : "NQ: navbat holati (faqat yoʻlga chiqmagan buyurtmalar uchun)",
+        "description" : "NQ: navbat va kutish holati (faqat yoʻlga chiqmagan buyurtmalar uchun)",
         "properties" : {
           "alertHours" : {
             "type" : "integer",

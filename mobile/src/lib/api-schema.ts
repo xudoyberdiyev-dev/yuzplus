@@ -17003,7 +17003,7 @@ export interface components {
             today: string;
             topSuppliers: components["schemas"]["Debtor"][];
         };
-        /** @description NQ: navbat holati (faqat yoʻlga chiqmagan buyurtmalar uchun) */
+        /** @description NQ: navbat va kutish holati (faqat yoʻlga chiqmagan buyurtmalar uchun) */
         QueueInfo: {
             /** Format: int32 */
             alertHours: number;
