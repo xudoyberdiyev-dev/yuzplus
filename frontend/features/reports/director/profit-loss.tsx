@@ -362,6 +362,29 @@ function ProfitLossBody({ r }: { r: ProfitLossView }) {
                   </tr>
                 );
               })}
+              {(["bonusReceived", "bonusGoodsProfit"] as const).map((k) => (
+                <tr key={k} className="border-b border-border">
+                  <th scope="row" className="px-4 py-3 text-left font-normal md:px-6">
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden
+                        className="inline-flex size-7 shrink-0 items-center justify-center rounded-control bg-info-bg text-info"
+                      >
+                        i
+                      </span>
+                      <span>
+                        <span className="block italic">{t(`pnl.info.${k}.title`)}</span>
+                        <span className="block text-caption text-text-secondary">{t(`pnl.info.${k}.hint`)}</span>
+                      </span>
+                    </span>
+                  </th>
+                  {columns.map((c) => (
+                    <td key={c.key} className="px-4 py-3 text-right text-text-secondary italic tabular-nums md:px-6">
+                      {c.month ? fmt(c.month[k]) : "—"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

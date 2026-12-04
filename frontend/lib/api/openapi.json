@@ -37102,6 +37102,14 @@
       "PnlMonth" : {
         "type" : "object",
         "properties" : {
+          "bonusGoodsProfit" : {
+            "type" : "string",
+            "description" : "CH2: bonus tovar (tannarx 0) sotuvidan foyda, QQSsiz — yalpi foyda ichida, maʼlumot"
+          },
+          "bonusReceived" : {
+            "type" : "string",
+            "description" : "CH2: shu oy tasdiqlangan taʼminotchi chegirmalari (bonus balansga) — maʼlumot, sof foydaga qoʻshilmaydi"
+          },
           "cost" : {
             "type" : "string"
           },
@@ -37153,7 +37161,7 @@
             "format" : "date"
           }
         },
-        "required" : [ "cost", "delivery", "expenses", "from", "gross", "month", "net", "other", "partial", "rent", "returns", "salary", "sales", "to" ]
+        "required" : [ "bonusGoodsProfit", "bonusReceived", "cost", "delivery", "expenses", "from", "gross", "month", "net", "other", "partial", "rent", "returns", "salary", "sales", "to" ]
       },
       "PnlRange" : {
         "type" : "object",

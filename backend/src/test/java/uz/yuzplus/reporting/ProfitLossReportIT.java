@@ -184,6 +184,14 @@ class ProfitLossReportIT {
         op(b, cash, systemItem("Ish haqi"), "999000.00", "PENDING", by);
         op(other, account(other), systemItem("Ijara"), "555000.00", "POSTED", by);
 
+        // CH2: taʼminotchi chegirmasi (BNS) — maʼlumot qatori, sof foydaga qoʻshilmaydi
+        long sup = jdbc.sql("INSERT INTO counterparty (tin, name, is_supplier) VALUES (:t, 'Bonus YB', true) RETURNING id")
+                .param("t", String.valueOf(600_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO supplier_bonus_ledger (branch_id, supplier_id, amount, doc_type, doc_id, doc_number)
+                VALUES (:b, :s, 70000.00, 'BNS', :id, 'BNS-TST')""")
+                .param("b", b).param("s", sup).param("id", ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L)).update();
+
         mvc.perform(get(URL).cookie(cashier)).andExpect(status().isForbidden());
         mvc.perform(get(URL).param("branchId", "" + b).param("months", "3").cookie(director.cookie()))
                 .andExpect(status().isOk())
@@ -202,6 +210,8 @@ class ProfitLossReportIT {
                 .andExpect(jsonPath("$.months[2].other").value("10000.00"))
                 .andExpect(jsonPath("$.months[2].expenses").value("110000.00"))
                 .andExpect(jsonPath("$.months[2].net").value("150000.00"))
+                .andExpect(jsonPath("$.months[2].bonusReceived").value("70000.00"))
+                .andExpect(jsonPath("$.months[2].bonusGoodsProfit").value("0.00"))
                 .andExpect(jsonPath("$.months[1].sales").value("0.00"))
                 .andExpect(jsonPath("$.months[1].grossPer100").value(Matchers.nullValue()))
                 // O'tgan oylarda xarajat yo'q — doimiy xarajatlar oy oxirida ham hozirgidek; o'tgan oy savdosi yo'q — oraliq standart ±10 %

@@ -11,6 +11,8 @@ const month = (ym: string, partial: boolean): PnlMonth => ({
   returns: "0.00",
   cost: "0.00",
   gross: "0.00",
+  bonusReceived: "0.00",
+  bonusGoodsProfit: "0.00",
   salary: "0.00",
   delivery: "0.00",
   rent: "0.00",

@@ -15952,6 +15952,10 @@ export interface components {
             to?: string;
         };
         PnlMonth: {
+            /** @description CH2: bonus tovar (tannarx 0) sotuvidan foyda, QQSsiz — yalpi foyda ichida, maʼlumot */
+            bonusGoodsProfit: string;
+            /** @description CH2: shu oy tasdiqlangan taʼminotchi chegirmalari (bonus balansga) — maʼlumot, sof foydaga qoʻshilmaydi */
+            bonusReceived: string;
             cost: string;
             delivery: string;
             expenses: string;

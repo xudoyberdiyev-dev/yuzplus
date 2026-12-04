@@ -55,7 +55,10 @@ class ProfitLossReport {
     public record PnlMonth(@Schema(description = "YYYY-MM") String month, LocalDate from, LocalDate to,
             @Schema(description = "Joriy oy (hozirgacha)") boolean partial, String sales, String returns, String cost, String gross,
             @Schema(nullable = true, description = "Har 100 so'm savdodan qolgan yalpi foyda, 1 kasr") String grossPer100, String salary,
-            String delivery, String rent, String other, String expenses, String net) {}
+            String delivery, String rent, String other, String expenses, String net,
+            @Schema(description = "CH2: shu oy tasdiqlangan taʼminotchi chegirmalari (bonus balansga) — maʼlumot, sof foydaga qoʻshilmaydi")
+            String bonusReceived,
+            @Schema(description = "CH2: bonus tovar (tannarx 0) sotuvidan foyda, QQSsiz — yalpi foyda ichida, maʼlumot") String bonusGoodsProfit) {}
 
     public record PnlRange(String low, String mid, String high) {}
 
@@ -107,6 +110,7 @@ class ProfitLossReport {
 
         Map<LocalDate, Day> daily = daily(from, today, branchId);
         Map<YearMonth, Map<ExpenseGroup, Money>> expenses = expenses(from, today, branchId);
+        Map<YearMonth, Money[]> bonus = bonus(from, today, branchId);
 
         Map<LocalDate, BigDecimal> dailySales = new HashMap<>();
         daily.forEach((d, v) -> dailySales.put(d, v.sales().amount()));
@@ -116,12 +120,12 @@ class ProfitLossReport {
         Map<YearMonth, PnlMonth> byMonth = new HashMap<>();
         for (int i = n - 1; i >= 0; i--) {
             YearMonth m = cur.minusMonths(i);
-            PnlMonth pm = month(m, today, daily, expenses);
+            PnlMonth pm = month(m, today, daily, expenses, bonus);
             months.add(pm);
             byMonth.put(m, pm);
         }
         PnlMonth now = byMonth.get(cur);
-        PnlMonth prev = month(cur.minusMonths(1), today, daily, expenses);
+        PnlMonth prev = month(cur.minusMonths(1), today, daily, expenses, bonus);
 
         // Oraliq: oxirgi 3 tugagan oyda shu kungacha × koeffitsiyent vs haqiqiy savdo
         int elapsed = today.getDayOfMonth();
@@ -243,7 +247,8 @@ class ProfitLossReport {
         return s;
     }
 
-    private static PnlMonth month(YearMonth m, LocalDate today, Map<LocalDate, Day> daily, Map<YearMonth, Map<ExpenseGroup, Money>> expenses) {
+    private static PnlMonth month(YearMonth m, LocalDate today, Map<LocalDate, Day> daily, Map<YearMonth, Map<ExpenseGroup, Money>> expenses,
+            Map<YearMonth, Money[]> bonus) {
         LocalDate f = m.atDay(1);
         LocalDate end = m.atEndOfMonth();
         boolean partial = !end.isBefore(today);
@@ -268,7 +273,36 @@ class ProfitLossReport {
         Money exp = salary.plus(delivery).plus(rent).plus(other);
         return new PnlMonth(m.toString(), f, t, partial, sales.toString(), returns.toString(), cost.toString(), gross.toString(),
                 PnlMath.per100(gross, sales), salary.toString(), delivery.toString(), rent.toString(), other.toString(), exp.toString(),
-                gross.minus(exp).toString());
+                gross.minus(exp).toString(), bonus.getOrDefault(m, ZERO2)[0].toString(), bonus.getOrDefault(m, ZERO2)[1].toString());
+    }
+
+    private static final Money[] ZERO2 = {Money.ZERO, Money.ZERO};
+
+    /**
+     * CH2 (maʼlumot qatorlari, sof foydaga qoʻshilmaydi): [0] — oy davomida tasdiqlangan taʼminotchi chegirmalari (BNS, bonus balansga);
+     * [1] — bonus partiyalar (tannarx 0) sotuvidan foyda QQSsiz (qaytarishlar hisobga olinmaydi).
+     */
+    private Map<YearMonth, Money[]> bonus(LocalDate f, LocalDate t, Long branchId) {
+        Map<YearMonth, Money[]> out = new HashMap<>();
+        jdbc.sql("""
+                SELECT to_char((occurred_at AT TIME ZONE 'Asia/Tashkent')::date, 'YYYY-MM') AS m, sum(amount) AS amount FROM supplier_bonus_ledger
+                WHERE doc_type = 'BNS' AND amount > 0 AND (occurred_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN :f AND :t
+                  AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
+                GROUP BY 1""")
+                .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId)
+                .query((rs, i) -> out.computeIfAbsent(YearMonth.parse(rs.getString("m")), k -> new Money[] {Money.ZERO, Money.ZERO})[0] =
+                        m(rs.getBigDecimal("amount")))
+                .list();
+        jdbc.sql("""
+                SELECT to_char(s.sale_date, 'YYYY-MM') AS m, sum(sl.amount - sl.vat_amount - sl.cost * sl.qty) AS amount
+                FROM sale_line sl JOIN sale s ON s.id = sl.sale_id JOIN batch bt ON bt.id = sl.batch_id
+                WHERE bt.bonus AND s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b)
+                GROUP BY 1""")
+                .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId)
+                .query((rs, i) -> out.computeIfAbsent(YearMonth.parse(rs.getString("m")), k -> new Money[] {Money.ZERO, Money.ZERO})[1] =
+                        m(rs.getBigDecimal("amount")))
+                .list();
+        return out;
     }
 
     /** Kunlik savdo/qaytarish (QQSsiz) va sof tannarx — {@code SalesReport} bilan bir manba. */

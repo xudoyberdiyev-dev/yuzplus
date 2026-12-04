@@ -123,6 +123,16 @@
       "gross": "Yalpi foyda",
       "net": "Sof foyda",
       "forecast": "Prognoz"
+    },
+    "info": {
+      "bonusReceived": {
+        "title": "Olingan chegirmalar",
+        "hint": "taʼminotchi bonus balansiga — maʼlumot, sof foydaga qoʻshilmaydi"
+      },
+      "bonusGoodsProfit": {
+        "title": "Bonus tovar sotuvidan foyda",
+        "hint": "«Savdodan qoldi» ichida — maʼlumot, alohida qoʻshilmaydi"
+      }
     }
   },
   "debt": {

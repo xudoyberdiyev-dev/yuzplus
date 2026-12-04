@@ -109,6 +109,17 @@ class ProfitLossReportController {
                 }
                 money(x.createCell(c), line.forecast().apply(r.forecast()), total ? boldRight : right);
             }
+            // CH2: maʼlumot qatorlari — sof foydaga qoʻshilmaydi
+            List<Line> info = List.of(new Line("Maʼlumot: olingan chegirmalar (bonus balansga)", ProfitLossReport.PnlMonth::bonusReceived, f -> null),
+                    new Line("Maʼlumot: bonus tovar sotuvidan foyda (yalpi foyda ichida)", ProfitLossReport.PnlMonth::bonusGoodsProfit, f -> null));
+            for (Line line : info) {
+                Row x = sheet.createRow(n++);
+                x.createCell(0).setCellValue(line.title());
+                int c = 1;
+                for (ProfitLossReport.PnlMonth m : r.months()) {
+                    money(x.createCell(c++), line.month().apply(m), right);
+                }
+            }
             sheet.createRow(n + 1).createCell(0).setCellValue("Sof foyda oy oxirida: " + Money.of(r.forecast().net().low()).format() + " – "
                     + Money.of(r.forecast().net().high()).format() + " oraligʻida (±" + r.forecast().spreadPct() + " %)");
             sheet.setColumnWidth(0, 34 * 256);
