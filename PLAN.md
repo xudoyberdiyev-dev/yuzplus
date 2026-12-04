@@ -12,11 +12,11 @@ Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testl
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
-## 🔴 CH — TAʼMINOTCHI CHEGIRMASI: AKT SVERKA VA FOYDA (egasi TASDIQLADI 04.12.2026 15:38) — V1, DH3 dan keyin (kechki/keyingi oyna)
+## ✅ CH — TAʼMINOTCHI CHEGIRMASI: AKT SVERKA VA FOYDA (egasi TASDIQLADI 04.12.2026 15:38) — V1, DH3 dan keyin (kechki/keyingi oyna)
 Hozir: chegirma = bonus balans (`supplier_bonus_ledger`, BNS), qarzni oʻzgartirmaydi (SPEC 5.1) → akt sverkaga (`party_ledger`) tushmaydi; foydaga bonusga olingan tovar (tannarx 0) sotilganda kiradi. Biznes qoidasi OʻZGARMAYDI (chegirma qarzdan ayrilmaydi).
-- [ ] **CH1 · Akt sverkada alohida boʻlim** (faqat taʼminotchi akti): qarz jadvali ostida «Chegirma (bonus) hisobi» — davr boshidagi bonus balans, davrda tasdiqlangan BNS (sana, raqam, summa, qaysi kirim/shartnoma), bonus hisobidan olingan kirimlar (sana, raqam, summa), davr oxiridagi balans. Ekranda, chop etish/server PDF va .xlsx da; uch tilda; IT (balans formulasi, filial filtri) + e2e.
+- [x] **CH1 · Akt sverkada alohida boʻlim** (✅ 04.12 kechki oyna, 2-sessiya: `Debts.act` → `bonus` (`ActBonus`, `supplier_bonus_ledger` dan, filial boʻyicha; harakat/balans yoʻq — null), `ReconActDoc.bonus` → PDF (`recon-act.html`) va .xlsx (`DebtActPdf`), UI `features/debts/act-bonus.tsx` (qarz sahifasidagi akt va AS varagʻi); `DebtIT.supplierActShowsBonusSection`, `ReconActBonusTest`, `act-bonus.test.ts`; mock skrinshot. e2e — DH7 bilan birga (bonus tasdigʻi UI oqimi kerak)) (faqat taʼminotchi akti): qarz jadvali ostida «Chegirma (bonus) hisobi» — davr boshidagi bonus balans, davrda tasdiqlangan BNS (sana, raqam, summa, qaysi kirim/shartnoma), bonus hisobidan olingan kirimlar (sana, raqam, summa), davr oxiridagi balans. Ekranda, chop etish/server PDF va .xlsx da; uch tilda; IT (balans formulasi, filial filtri) + e2e.
 - [x] **CH2 · Foyda va zarar (DH1)** (✅ 04.12 14:00 oynasi: `PnlMonth.bonusReceived/bonusGoodsProfit`, jadvalda «i» qatorlari, .xlsx, IT; SPEC R1): oylar kesimida **maʼlumot qatori** «Shu oy olingan chegirmalar (bonus balansga)» va «Bonus tovar sotuvidan foyda» — sof foydaga QOʻSHILMAYDI (ikki marta sanalmasin), izoh matni bilan; IT.
-- [ ] **CH3** SPEC (5.1 / akt sverka / DH1) + PLAN «✅ CH».
+- [x] **CH3** SPEC (5.1 «Akt sverkada (CH1)», R1 — CH2) + PLAN «✅ CH» (04.12 kechki oyna).
 
 ## 🔴 DH — DIREKTOR HISOBOTLARI VA ANALITIKA (egasi TASDIQLADI 04.12.2026 14:06: «hisobotlarni toʻliq tasdiqlayman, kodlarini yozishni boshlayver») — V1, KEYINGI KUNDUZGI/ERTALABKI OYNALARDA BIRINCHI
 Dizayn: `design/direktor-hisobotlari/` (README + 6 ta HTML + png). UI aynan shunga mos; matnlar sodda (README dagi egasi talabi), uch tilda.
