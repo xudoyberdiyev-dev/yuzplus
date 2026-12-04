@@ -41,9 +41,11 @@ class OrderPicking {
     private final StockReservations reservations;
     private final AuditLog audit;
     private final Orders orders;
+    private final OrderQueue orderQueue;
 
-    OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders) {
+    OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders, OrderQueue orderQueue) {
         this.orders = orders;
+        this.orderQueue = orderQueue;
         this.jdbc = jdbc;
         this.stock = stock;
         this.reservations = reservations;
@@ -91,7 +93,7 @@ class OrderPicking {
     /** Yig'uvchi navbati: vaqt berilgan «Navbatda» va «Yig'ilmoqda» buyurtmalar (o'z filiali). */
     @Transactional(readOnly = true)
     List<PickQueueItem> queue(Actor actor) {
-        return jdbc.sql("""
+        return withQueue(jdbc.sql("""
                 SELECT o.id, o.number, c.name AS customer, o.status, o.branch_id, o.pick_minutes, pk.full_name AS picker, o.picker_id,
                        o.pick_started_at, o.queued_at, o.delivery_type, o.delivery_date, o.note,
                        (SELECT count(*) FROM sales_order_line l WHERE l.order_id = o.id AND (o.repick_line_ids IS NULL OR l.id = ANY (o.repick_line_ids)))
@@ -118,12 +120,44 @@ class OrderPicking {
                             minutes, rs.getString("picker"), (Long) rs.getObject("picker_id"), started,
                             started == null || minutes == null ? null : started.plusSeconds(minutes * 60L), rs.getTimestamp("queued_at").toInstant(),
                             rs.getString("contract"), rs.getString("invoice"), DeliveryType.valueOf(rs.getString("delivery_type")),
-                            rs.getObject("delivery_date", java.time.LocalDate.class), rs.getString("note"));
+                            rs.getObject("delivery_date", java.time.LocalDate.class), rs.getString("note"), null);
                 })
                 .list()
                 .stream()
                 .filter(java.util.Objects::nonNull)
+                .toList());
+    }
+
+    /** NQ: navbat holati (kutish, shoshilinch, toʻxtatish, navbatsiz berilgan) va tartib — shoshilinch, keyin eng eski. */
+    private List<PickQueueItem> withQueue(List<PickQueueItem> items) {
+        Map<Long, OrderQueue.QueueInfo> infos = orderQueue.infos(items.stream().map(PickQueueItem::id).toList());
+        return items.stream()
+                .map(i -> i.withQueue(infos.get(i.id())))
+                .sorted(java.util.Comparator.comparing((PickQueueItem i) -> i.status() == OrderStatus.PICKING)
+                        .thenComparing(i -> i.queue() == null || !i.queue().urgent())
+                        .thenComparing(PickQueueItem::queuedAt)
+                        .thenComparingLong(PickQueueItem::id))
                 .toList();
+    }
+
+    /**
+     * NQ «Keyingisini olish»: navbat boshini (unga navbatsiz berilgani → shoshilinch → eng eski) qulflab oladi va yigʻishni
+     * boshlaydi; parallel chaqiruvda ikki yigʻuvchi bir buyurtmani olmaydi ({@code SKIP LOCKED}). Navbat boʻsh — 409.
+     */
+    @Transactional
+    long next(Actor actor) {
+        String busy = jdbc.sql("SELECT number FROM sales_order WHERE picker_id = :p AND status = 'PICKING' LIMIT 1")
+                .param("p", actor.employeeId())
+                .query(String.class)
+                .optional()
+                .orElse(null);
+        if (busy != null) {
+            throw YuzplusException.conflict("order.pickerBusy", busy);
+        }
+        long id = orderQueue.head(actor, true).orElseThrow(() -> YuzplusException.conflict("queue.empty"));
+        doStart(actor, id);
+        audit.record(AuditEntry.of("order.pickNext", "sales_order", id));
+        return id;
     }
 
     /** «Bugun yakunlanganlar»: shu yig'uvchi bugun (Toshkent) yakunlagan buyurtmalar, oxirgisi birinchi. */
@@ -154,6 +188,19 @@ class OrderPicking {
     /** «Yig'ishni boshlash»: vaqt berilgan bo'lishi shart; bir yig'uvchida bitta faol buyurtma (SPEC 5.2). */
     @Transactional
     void start(Actor actor, long id) {
+        Head h = lock(id, actor);
+        if (h.status() != OrderStatus.QUEUED) {
+            throw YuzplusException.conflict("order.badStatus", h.status().name());
+        }
+        if (h.pickMinutes() == null) {
+            throw YuzplusException.conflict("order.noTime");
+        }
+        // NQ: qatʼiy navbat — faqat navbat boshi yoki shu yigʻuvchiga navbatsiz berilgan buyurtma
+        orderQueue.checkMayStart(actor, id);
+        doStart(actor, id);
+    }
+
+    private void doStart(Actor actor, long id) {
         Head h = lock(id, actor);
         if (h.status() != OrderStatus.QUEUED) {
             throw YuzplusException.conflict("order.badStatus", h.status().name());

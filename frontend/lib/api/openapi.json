@@ -10161,6 +10161,59 @@
         "tags" : [ "orders" ]
       }
     },
+    "/api/orders/pick/next" : {
+      "post" : {
+        "description" : "Qatʼiy navbat: avval shu yigʻuvchiga navbatsiz berilgani, keyin shoshilinch, keyin eng eski; toʻxtatilgani oʻtkaziladi. Yigʻish darhol boshlanadi. Parallel chaqiruvda ikki yigʻuvchi bir buyurtmani olmaydi. Navbat boʻsh — 409.",
+        "operationId" : "pickNext",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Keyingisini olish (NQ)",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/pickers" : {
+      "get" : {
+        "description" : "Filialdagi faol yigʻuvchilar: hozir nima yigʻayapti va unga berilganlar soni.",
+        "operationId" : "queuePickers",
+        "parameters" : [ {
+          "description" : "Filial",
+          "in" : "query",
+          "name" : "branchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PickerOption"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Yigʻuvchilar (NQ)",
+        "tags" : [ "orders" ]
+      }
+    },
     "/api/orders/previous" : {
       "get" : {
         "description" : "«Oldingi buyurtmani takrorlash» uchun.",
@@ -10190,6 +10243,68 @@
           }
         },
         "summary" : "Mijozning oxirgi 5 ta buyurtmasi",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/queue/sla" : {
+      "get" : {
+        "description" : "Filiallar boʻyicha sariq/qizil chegaralar, soat (standart 24 / 48).",
+        "operationId" : "queueSlas",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BranchSla"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kutish chegaralari (NQ)",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/queue/sla/{branchId}" : {
+      "put" : {
+        "description" : "1 ≤ sariq < qizil ≤ 720 soat; audit.",
+        "operationId" : "saveQueueSla",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "branchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SlaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BranchSla"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kutish chegaralarini saqlash (NQ)",
         "tags" : [ "orders" ]
       }
     },
@@ -10407,6 +10522,58 @@
           }
         },
         "summary" : "Tasdiqlash",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/{id}/assign-picker" : {
+      "delete" : {
+        "description" : "Buyurtma umumiy navbatga qaytadi.",
+        "operationId" : "unassignPicker",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Navbatsiz berishni bekor qilish (NQ)",
+        "tags" : [ "orders" ]
+      },
+      "post" : {
+        "description" : "Navbatdagi (vaqt berilgan, toʻxtatilmagan) buyurtma tanlangan yigʻuvchiga — uning «Keyingisi»da birinchi chiqadi; sabab majburiy, audit, yigʻuvchiga bildirishnoma.",
+        "operationId" : "assignPicker",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignPickerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Navbatsiz berish (NQ)",
         "tags" : [ "orders" ]
       }
     },
@@ -10728,6 +10895,38 @@
           }
         },
         "summary" : "Buyurtma tarixi",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/{id}/hold" : {
+      "post" : {
+        "description" : "Tasdiqda yoki Navbatda. Sabab: NO_STOCK — Ombor mudiri / Yigʻuvchi, CUSTOMER_ASKED — Operator (buyurtma yaratuvchi), OTHER — izoh majburiy. Navbatdagi joy saqlanadi, yigʻuvchiga berilmaydi.",
+        "operationId" : "holdOrder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HoldRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Toʻxtatish (NQ)",
         "tags" : [ "orders" ]
       }
     },
@@ -11256,7 +11455,7 @@
     },
     "/api/orders/{id}/pick/start" : {
       "post" : {
-        "description" : "Bir yig'uvchida bitta faol buyurtma.",
+        "description" : "Bir yig'uvchida bitta faol buyurtma. NQ: faqat navbat boshi yoki shu yigʻuvchiga navbatsiz berilgan buyurtma (aks holda 409 queue.notNext).",
         "operationId" : "pickStart",
         "parameters" : [ {
           "in" : "path",
@@ -11318,6 +11517,28 @@
           }
         },
         "summary" : "Rad etish",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/{id}/release" : {
+      "post" : {
+        "description" : "Toʻxtatish olib tashlanadi — buyurtma navbatdagi joyiga qaytadi.",
+        "operationId" : "releaseOrder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Davom ettirish (NQ)",
         "tags" : [ "orders" ]
       }
     },
@@ -11485,6 +11706,38 @@
         },
         "summary" : "TTN — PDF (buyurtma)",
         "tags" : [ "ttn" ]
+      }
+    },
+    "/api/orders/{id}/urgent" : {
+      "post" : {
+        "description" : "Tasdiqda yoki Navbatda: navbat boshiga oʻtadi; sabab majburiy, audit.",
+        "operationId" : "orderUrgent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UrgentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Shoshilinch belgisi (NQ)",
+        "tags" : [ "orders" ]
       }
     },
     "/api/orders/{id}/waybill/pdf" : {
@@ -16636,6 +16889,36 @@
         },
         "summary" : "Savdo hisoboti .xlsx",
         "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/stuck-orders" : {
+      "get" : {
+        "description" : "Sariq chegaradan uzoq kutayotgan, yoʻlga chiqmagan buyurtmalar: sabab × soni × oʻrtacha kun va roʻyxat (eng uzoq kutgani birinchi).",
+        "operationId" : "stuckOrders",
+        "parameters" : [ {
+          "description" : "F1: faqat shu filial",
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StuckReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Turib qolgan buyurtmalar (NQ)",
+        "tags" : [ "orders" ]
       }
     },
     "/api/reports/supplier-goods" : {
@@ -23300,6 +23583,21 @@
         },
         "required" : [ "orders", "prices", "resolvedToday" ]
       },
+      "AssignPickerRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pickerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "pickerId", "reason" ]
+      },
       "Assignee" : {
         "type" : "object",
         "properties" : {
@@ -23379,6 +23677,11 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "stuckOrders" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "NQ: qizil chegaradan (filial sozlamasi, standart 48 soat) uzoq kutayotgan buyurtmalar"
+          },
           "supplierNext3Days" : {
             "type" : "string"
           },
@@ -23409,7 +23712,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "bonusDue", "branchOrders", "branchSaleShortagesOpen", "branchSalesToReceive", "cashApprovals", "directorOrders", "driverCash", "expiring", "inventoryCheck", "inventoryCounting", "overdue1to30", "overdue31to60", "overdue61to90", "overdue90plus", "receiptsToPost", "supplierNext3Days", "supplierOverdue", "supplierReturnsPending", "supplierToday", "transferShortagesOpen", "transfersInTransit", "writeOffsPending", "zoneTransfersPending" ]
+        "required" : [ "bonusDue", "branchOrders", "branchSaleShortagesOpen", "branchSalesToReceive", "cashApprovals", "directorOrders", "driverCash", "expiring", "inventoryCheck", "inventoryCounting", "overdue1to30", "overdue31to60", "overdue61to90", "overdue90plus", "receiptsToPost", "stuckOrders", "supplierNext3Days", "supplierOverdue", "supplierReturnsPending", "supplierToday", "transferShortagesOpen", "transfersInTransit", "writeOffsPending", "zoneTransfersPending" ]
       },
       "AuditFacet" : {
         "type" : "object",
@@ -24442,6 +24745,11 @@
           "kpi" : {
             "$ref" : "#/components/schemas/BranchKpi"
           },
+          "stuckOrders" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "NQ: qizil chegaradan uzoq kutayotgan buyurtmalar (shu filial)"
+          },
           "to" : {
             "type" : "string",
             "format" : "date"
@@ -24457,7 +24765,7 @@
             }
           }
         },
-        "required" : [ "accounts", "approvals", "branchId", "branchName", "from", "kpi", "to", "today", "trips" ]
+        "required" : [ "accounts", "approvals", "branchId", "branchName", "from", "kpi", "stuckOrders", "to", "today", "trips" ]
       },
       "BranchKpi" : {
         "type" : "object",
@@ -25130,6 +25438,32 @@
             "description" : "null — tanlanmagan (matn yoki rol boʻyicha)"
           }
         }
+      },
+      "BranchSla" : {
+        "type" : "object",
+        "description" : "Filial kutish chegaralari",
+        "properties" : {
+          "alertHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "custom" : {
+            "type" : "boolean",
+            "description" : "Standartdan farqlimi"
+          },
+          "warnHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "alertHours", "branch", "branchId", "custom", "warnHours" ]
       },
       "BranchStats" : {
         "type" : "object",
@@ -30246,6 +30580,21 @@
         },
         "required" : [ "id", "kind", "link", "title" ]
       },
+      "HoldRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "NO_STOCK", "CUSTOMER_ASKED", "OTHER" ]
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "Home" : {
         "type" : "object",
         "properties" : {
@@ -32995,6 +33344,10 @@
             "type" : "string",
             "description" : "Yig'uvchi"
           },
+          "queue" : {
+            "$ref" : "#/components/schemas/QueueInfo",
+            "description" : "NQ: kutish holati"
+          },
           "statusChangedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -33526,6 +33879,10 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Joylar soni (quti), kiritilgan boʻlsa"
+          },
+          "queue" : {
+            "$ref" : "#/components/schemas/QueueInfo",
+            "description" : "NQ: kutish va navbat holati"
           },
           "since" : {
             "type" : "string",
@@ -35307,6 +35664,10 @@
             "type" : "boolean",
             "description" : "Qoralamada narx o'zgargan qatorlar bor"
           },
+          "queue" : {
+            "$ref" : "#/components/schemas/QueueInfo",
+            "description" : "NQ: kutish va navbat holati (yoʻlga chiqmagan buyurtmalar)"
+          },
           "repickLineIds" : {
             "type" : "array",
             "description" : "Qator bo'yicha «Yig'ishga qaytarish»dan keyin qayta yig'iladigan qatorlar; bo'sh — barcha qatorlar (SPEC 188)",
@@ -35780,6 +36141,10 @@
           "pickStartedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "queue" : {
+            "$ref" : "#/components/schemas/QueueInfo",
+            "description" : "NQ: kutish va navbat holati (yoʻlga chiqmagan buyurtmalar)"
           },
           "region" : {
             "type" : "string",
@@ -36950,6 +37315,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "queue" : {
+            "$ref" : "#/components/schemas/QueueInfo",
+            "description" : "NQ: navbat holati"
+          },
           "queuedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -36964,6 +37333,29 @@
           }
         },
         "required" : [ "customer", "deliveryType", "id", "lines", "marked", "number", "queuedAt", "status", "totalQty" ]
+      },
+      "PickerOption" : {
+        "type" : "object",
+        "description" : "Navbatsiz berish uchun yigʻuvchi",
+        "properties" : {
+          "assigned" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Unga navbatsiz berilgan, hali boshlanmagan buyurtmalar"
+          },
+          "busyWith" : {
+            "type" : "string",
+            "description" : "Hozir yigʻayotgan buyurtma raqami"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "assigned", "id", "name" ]
       },
       "PickupRequest" : {
         "type" : "object",
@@ -38796,6 +39188,61 @@
           }
         },
         "required" : [ "bonus", "bonusDue", "due", "ownGoods", "ownMoves", "receipts", "supplierDebt", "today", "topSuppliers" ]
+      },
+      "QueueInfo" : {
+        "type" : "object",
+        "description" : "NQ: navbat holati (faqat yoʻlga chiqmagan buyurtmalar uchun)",
+        "properties" : {
+          "alertHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "assignedPicker" : {
+            "type" : "string"
+          },
+          "assignedPickerId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Navbatsiz berilgan yigʻuvchi"
+          },
+          "assignedReason" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "NORMAL", "WARN", "ALERT" ]
+          },
+          "stopNote" : {
+            "type" : "string",
+            "description" : "Qoʻlda toʻxtatilgan boʻlsa izoh"
+          },
+          "stopReason" : {
+            "type" : "string",
+            "enum" : [ "NO_STOCK", "CUSTOMER_ASKED", "OTHER", "DEBT_LIMIT", "APPROVAL" ]
+          },
+          "urgent" : {
+            "type" : "boolean"
+          },
+          "urgentReason" : {
+            "type" : "string"
+          },
+          "waitingMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Kutish, daqiqa"
+          },
+          "waitingSince" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Kutish boshlangan payt (yuborilgan)"
+          },
+          "warnHours" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Filial chegaralari, soat"
+          }
+        },
+        "required" : [ "alertHours", "level", "urgent", "waitingMinutes", "waitingSince", "warnHours" ]
       },
       "ReadReceipt" : {
         "type" : "object",
@@ -42147,6 +42594,24 @@
           }
         }
       },
+      "SlaRequest" : {
+        "type" : "object",
+        "properties" : {
+          "alertHours" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 720,
+            "minimum" : 2
+          },
+          "warnHours" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 719,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "alertHours", "warnHours" ]
+      },
       "SourcePerson" : {
         "type" : "object",
         "properties" : {
@@ -42724,6 +43189,101 @@
           }
         },
         "required" : [ "stopIds" ]
+      },
+      "StuckGroup" : {
+        "type" : "object",
+        "properties" : {
+          "avgDays" : {
+            "type" : "string",
+            "description" : "Oʻrtacha kutish, kun (1 xona)"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxHours" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Eng uzoq, soat"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "null — sababsiz (navbatda/jarayonda)",
+            "enum" : [ "NO_STOCK", "CUSTOMER_ASKED", "OTHER", "DEBT_LIMIT", "APPROVAL" ]
+          }
+        },
+        "required" : [ "avgDays", "count", "maxHours" ]
+      },
+      "StuckOrder" : {
+        "type" : "object",
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "NORMAL", "WARN", "ALERT" ]
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "NO_STOCK", "CUSTOMER_ASKED", "OTHER", "DEBT_LIMIT", "APPROVAL" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "QUEUED", "PICKING", "MARKING", "CHECKING", "DOCUMENTING", "LOADING", "IN_TRANSIT", "DELIVERED", "UNDELIVERED", "REJECTED", "CANCELLED" ]
+          },
+          "urgent" : {
+            "type" : "boolean"
+          },
+          "waitingHours" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "waitingSince" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "branch", "branchId", "customer", "id", "level", "number", "status", "urgent", "waitingHours", "waitingSince" ]
+      },
+      "StuckReport" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StuckGroup"
+            }
+          },
+          "orders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StuckOrder"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "groups", "orders", "total" ]
       },
       "SubmitAdvice" : {
         "type" : "object",
@@ -45170,6 +45730,20 @@
           }
         },
         "required" : [ "id" ]
+      },
+      "UrgentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "urgent" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "reason", "urgent" ]
       },
       "VatBulkApply" : {
         "type" : "object",

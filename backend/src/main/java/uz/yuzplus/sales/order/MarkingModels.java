@@ -61,7 +61,14 @@ final class MarkingModels {
             @Schema(nullable = true, description = "Hisob-faktura raqami — sotuv hujjatlashtirilgan bo'lsa") String invoice,
             OrderModels.DeliveryType deliveryType,
             @Schema(nullable = true) LocalDate deliveryDate,
-            @Schema(nullable = true, description = "Buyurtma izohi") String note) {}
+            @Schema(nullable = true, description = "Buyurtma izohi") String note,
+            @Schema(nullable = true, description = "NQ: kutish holati") OrderQueue.QueueInfo queue) {
+
+        MarkQueueItem withQueue(OrderQueue.QueueInfo q) {
+            return new MarkQueueItem(id, number, customer, lines, totalQty, unmarkedLines, markMinutes, marker, markerId, markStartedAt, deadline,
+                    statusChangedAt, boxesNeeded, unitsNeeded, picker, invoice, deliveryType, deliveryDate, note, q);
+        }
+    }
 
     record MarkBatch(long batchId, String batch, LocalDate expiryDate, int qty, int scanned) {}
 

@@ -66,7 +66,8 @@ class DirectorHome {
             CountAmount branchOrders, CountAmount cashApprovals, ExpiringBatches expiring, String supplierOverdue, String supplierToday, String supplierNext3Days,
             int receiptsToPost, String driverCash, int bonusDue, int zoneTransfersPending, int transfersInTransit,
             int writeOffsPending, int transferShortagesOpen, int inventoryCheck, int inventoryCounting, int supplierReturnsPending,
-            int branchSalesToReceive, int branchSaleShortagesOpen) {}
+            int branchSalesToReceive, int branchSaleShortagesOpen,
+            @Schema(description = "NQ: qizil chegaradan (filial sozlamasi, standart 48 soat) uzoq kutayotgan buyurtmalar") int stuckOrders) {}
 
     /**
      * Buyurtma holati katagi: soni va summasi — Hammasi / Bugungi (bugun kiritilgan) / Kechikkanlar (holatda 2 kundan
@@ -435,13 +436,20 @@ class DirectorHome {
                 SELECT count(*) FILTER (WHERE status = 'CHECK') AS chk, count(*) FILTER (WHERE status = 'COUNTING') AS cnt
                 FROM inventory_count WHERE status IN ('CHECK', 'COUNTING') AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
                 .param("b", branchId).query((rs, n) -> new InCounts(rs.getInt("chk"), rs.getInt("cnt"))).single();
+        // NQ: qizil chegaradan uzoq kutayotgan (yoʻlga chiqmagan) buyurtmalar
+        int stuckOrders = jdbc.sql("""
+                SELECT count(*) FROM sales_order o LEFT JOIN branch_queue_sla q ON q.branch_id = o.branch_id
+                WHERE o.status IN ('PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING')
+                  AND coalesce(o.submitted_at, o.created_at) <= now() - make_interval(hours => coalesce(q.alert_hours, 48))
+                  AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)""")
+                .param("b", branchId).query(Integer.class).single();
         DebtSummaries.DueSoon due = debts.supplierDue(actor, branchId, today);
         return new Attention(customers.d1to30(), customers.d31to60(), customers.d61to90(), customers.d90plus(),
                 new CountAmount(orders.count(), m(orders.amount()).toString()),
                 new CountAmount(branchOrders.count(), m(branchOrders.amount()).toString()), new CountAmount(cash.count(), m(cash.amount()).toString()),
                 expiring, due.overdue(), due.today(), due.next3Days(), receipts, m(driver).toString(), bonusDue, zonePending, inTransit,
                 writeOffPending, shortagesOpen, inv.check(), inv.counting(), supplierReturnPending, branchSalesToReceive,
-                branchSaleShortagesOpen);
+                branchSaleShortagesOpen, stuckOrders);
     }
 
     /**

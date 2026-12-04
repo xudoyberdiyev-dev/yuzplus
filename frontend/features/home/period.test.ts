@@ -42,6 +42,7 @@ describe("Diqqat talab qiladi", () => {
     transferShortagesOpen: 0,
     inventoryCheck: 0,
     inventoryCounting: 0,
+    stuckOrders: 0,
   };
   it("nol qatorlar yashiriladi", () => {
     expect(attentionRows(zero)).toEqual([]);

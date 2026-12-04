@@ -4532,6 +4532,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/pick/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keyingisini olish (NQ)
+         * @description Qatʼiy navbat: avval shu yigʻuvchiga navbatsiz berilgani, keyin shoshilinch, keyin eng eski; toʻxtatilgani oʻtkaziladi. Yigʻish darhol boshlanadi. Parallel chaqiruvda ikki yigʻuvchi bir buyurtmani olmaydi. Navbat boʻsh — 409.
+         */
+        post: operations["pickNext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/pickers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yigʻuvchilar (NQ)
+         * @description Filialdagi faol yigʻuvchilar: hozir nima yigʻayapti va unga berilganlar soni.
+         */
+        get: operations["queuePickers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/previous": {
         parameters: {
             query?: never;
@@ -4545,6 +4585,46 @@ export interface paths {
          */
         get: operations["previous"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/queue/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kutish chegaralari (NQ)
+         * @description Filiallar boʻyicha sariq/qizil chegaralar, soat (standart 24 / 48).
+         */
+        get: operations["queueSlas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/queue/sla/{branchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kutish chegaralarini saqlash (NQ)
+         * @description 1 ≤ sariq < qizil ≤ 720 soat; audit.
+         */
+        put: operations["saveQueueSla"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4665,6 +4745,30 @@ export interface paths {
         /** Tasdiqlash */
         post: operations["approve_4"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/assign-picker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Navbatsiz berish (NQ)
+         * @description Navbatdagi (vaqt berilgan, toʻxtatilmagan) buyurtma tanlangan yigʻuvchiga — uning «Keyingisi»da birinchi chiqadi; sabab majburiy, audit, yigʻuvchiga bildirishnoma.
+         */
+        post: operations["assignPicker"];
+        /**
+         * Navbatsiz berishni bekor qilish (NQ)
+         * @description Buyurtma umumiy navbatga qaytadi.
+         */
+        delete: operations["unassignPicker"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4838,6 +4942,26 @@ export interface paths {
         get: operations["history_6"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Toʻxtatish (NQ)
+         * @description Tasdiqda yoki Navbatda. Sabab: NO_STOCK — Ombor mudiri / Yigʻuvchi, CUSTOMER_ASKED — Operator (buyurtma yaratuvchi), OTHER — izoh majburiy. Navbatdagi joy saqlanadi, yigʻuvchiga berilmaydi.
+         */
+        post: operations["holdOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5081,7 +5205,7 @@ export interface paths {
         put?: never;
         /**
          * Yig'ishni boshlash
-         * @description Bir yig'uvchida bitta faol buyurtma.
+         * @description Bir yig'uvchida bitta faol buyurtma. NQ: faqat navbat boshi yoki shu yigʻuvchiga navbatsiz berilgan buyurtma (aks holda 409 queue.notNext).
          */
         post: operations["pickStart"];
         delete?: never;
@@ -5101,6 +5225,26 @@ export interface paths {
         put?: never;
         /** Rad etish */
         post: operations["reject_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Davom ettirish (NQ)
+         * @description Toʻxtatish olib tashlanadi — buyurtma navbatdagi joyiga qaytadi.
+         */
+        post: operations["releaseOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5201,6 +5345,26 @@ export interface paths {
         get: operations["order"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/urgent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shoshilinch belgisi (NQ)
+         * @description Tasdiqda yoki Navbatda: navbat boshiga oʻtadi; sabab majburiy, audit.
+         */
+        post: operations["orderUrgent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7310,6 +7474,26 @@ export interface paths {
         };
         /** Savdo hisoboti .xlsx */
         get: operations["salesReportExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/stuck-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Turib qolgan buyurtmalar (NQ)
+         * @description Sariq chegaradan uzoq kutayotgan, yoʻlga chiqmagan buyurtmalar: sabab × soni × oʻrtacha kun va roʻyxat (eng uzoq kutgani birinchi).
+         */
+        get: operations["stuckOrders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10392,6 +10576,11 @@ export interface components {
             prices: components["schemas"]["PriceApproval"][];
             resolvedToday: components["schemas"]["ResolvedApproval"][];
         };
+        AssignPickerRequest: {
+            /** Format: int64 */
+            pickerId: number;
+            reason: string;
+        };
         Assignee: {
             /** Format: date-time */
             doneAt?: string;
@@ -10425,6 +10614,11 @@ export interface components {
             overdue90plus: string;
             /** Format: int32 */
             receiptsToPost: number;
+            /**
+             * Format: int32
+             * @description NQ: qizil chegaradan (filial sozlamasi, standart 48 soat) uzoq kutayotgan buyurtmalar
+             */
+            stuckOrders: number;
             supplierNext3Days: string;
             supplierOverdue: string;
             /** Format: int32 */
@@ -10859,6 +11053,11 @@ export interface components {
             /** Format: date */
             from: string;
             kpi: components["schemas"]["BranchKpi"];
+            /**
+             * Format: int32
+             * @description NQ: qizil chegaradan uzoq kutayotgan buyurtmalar (shu filial)
+             */
+            stuckOrders: number;
             /** Format: date */
             to: string;
             /** Format: date */
@@ -11125,6 +11324,18 @@ export interface components {
              * @description null — tanlanmagan (matn yoki rol boʻyicha)
              */
             directorEmployeeId?: number;
+        };
+        /** @description Filial kutish chegaralari */
+        BranchSla: {
+            /** Format: int32 */
+            alertHours: number;
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            /** @description Standartdan farqlimi */
+            custom: boolean;
+            /** Format: int32 */
+            warnHours: number;
         };
         BranchStats: {
             /** Format: int64 */
@@ -13105,6 +13316,11 @@ export interface components {
             subtitle?: string;
             title: string;
         };
+        HoldRequest: {
+            note?: string;
+            /** @enum {string} */
+            reason: "NO_STOCK" | "CUSTOMER_ASKED" | "OTHER";
+        };
         Home: {
             attention: components["schemas"]["Attention"];
             avgSale: string;
@@ -14203,6 +14419,8 @@ export interface components {
             number: string;
             /** @description Yig'uvchi */
             picker?: string;
+            /** @description NQ: kutish holati */
+            queue?: components["schemas"]["QueueInfo"];
             /** Format: date-time */
             statusChangedAt: string;
             /**
@@ -14455,6 +14673,8 @@ export interface components {
              * @description Joylar soni (quti), kiritilgan boʻlsa
              */
             places?: number;
+            /** @description NQ: kutish va navbat holati */
+            queue?: components["schemas"]["QueueInfo"];
             /**
              * Format: date-time
              * @description Shu holatga o'tgan payt
@@ -15198,6 +15418,8 @@ export interface components {
             places?: number;
             /** @description Qoralamada narx o'zgargan qatorlar bor */
             priceChanged: boolean;
+            /** @description NQ: kutish va navbat holati (yoʻlga chiqmagan buyurtmalar) */
+            queue?: components["schemas"]["QueueInfo"];
             /** @description Qator bo'yicha «Yig'ishga qaytarish»dan keyin qayta yig'iladigan qatorlar; bo'sh — barcha qatorlar (SPEC 188) */
             repickLineIds: number[];
             /** @enum {string} */
@@ -15398,6 +15620,8 @@ export interface components {
             pickMinutes?: number;
             /** Format: date-time */
             pickStartedAt?: string;
+            /** @description NQ: kutish va navbat holati (yoʻlga chiqmagan buyurtmalar) */
+            queue?: components["schemas"]["QueueInfo"];
             /** @description Mijoz hududi */
             region?: string;
             /** @enum {string} */
@@ -15895,12 +16119,27 @@ export interface components {
             picker?: string;
             /** Format: int64 */
             pickerId?: number;
+            /** @description NQ: navbat holati */
+            queue?: components["schemas"]["QueueInfo"];
             /** Format: date-time */
             queuedAt: string;
             /** @enum {string} */
             status: "DRAFT" | "PENDING_APPROVAL" | "QUEUED" | "PICKING" | "MARKING" | "CHECKING" | "DOCUMENTING" | "LOADING" | "IN_TRANSIT" | "DELIVERED" | "UNDELIVERED" | "REJECTED" | "CANCELLED";
             /** Format: int64 */
             totalQty: number;
+        };
+        /** @description Navbatsiz berish uchun yigʻuvchi */
+        PickerOption: {
+            /**
+             * Format: int32
+             * @description Unga navbatsiz berilgan, hali boshlanmagan buyurtmalar
+             */
+            assigned: number;
+            /** @description Hozir yigʻayotgan buyurtma raqami */
+            busyWith?: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         PickupRequest: {
             /** Format: int64 */
@@ -16615,6 +16854,41 @@ export interface components {
             /** Format: date */
             today: string;
             topSuppliers: components["schemas"]["Debtor"][];
+        };
+        /** @description NQ: navbat holati (faqat yoʻlga chiqmagan buyurtmalar uchun) */
+        QueueInfo: {
+            /** Format: int32 */
+            alertHours: number;
+            assignedPicker?: string;
+            /**
+             * Format: int64
+             * @description Navbatsiz berilgan yigʻuvchi
+             */
+            assignedPickerId?: number;
+            assignedReason?: string;
+            /** @enum {string} */
+            level: "NORMAL" | "WARN" | "ALERT";
+            /** @description Qoʻlda toʻxtatilgan boʻlsa izoh */
+            stopNote?: string;
+            /** @enum {string} */
+            stopReason?: "NO_STOCK" | "CUSTOMER_ASKED" | "OTHER" | "DEBT_LIMIT" | "APPROVAL";
+            urgent: boolean;
+            urgentReason?: string;
+            /**
+             * Format: int64
+             * @description Kutish, daqiqa
+             */
+            waitingMinutes: number;
+            /**
+             * Format: date-time
+             * @description Kutish boshlangan payt (yuborilgan)
+             */
+            waitingSince: string;
+            /**
+             * Format: int32
+             * @description Filial chegaralari, soat
+             */
+            warnHours: number;
         };
         ReadReceipt: {
             /** Format: int64 */
@@ -17983,6 +18257,12 @@ export interface components {
              */
             headId?: number;
         };
+        SlaRequest: {
+            /** Format: int32 */
+            alertHours: number;
+            /** Format: int32 */
+            warnHours: number;
+        };
         SourcePerson: {
             amount: string;
             /** Format: int32 */
@@ -18228,6 +18508,49 @@ export interface components {
         };
         StopOrderRequest: {
             stopIds: number[];
+        };
+        StuckGroup: {
+            /** @description Oʻrtacha kutish, kun (1 xona) */
+            avgDays: string;
+            /** Format: int32 */
+            count: number;
+            /**
+             * Format: int64
+             * @description Eng uzoq, soat
+             */
+            maxHours: number;
+            /**
+             * @description null — sababsiz (navbatda/jarayonda)
+             * @enum {string}
+             */
+            reason?: "NO_STOCK" | "CUSTOMER_ASKED" | "OTHER" | "DEBT_LIMIT" | "APPROVAL";
+        };
+        StuckOrder: {
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            customer: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            level: "NORMAL" | "WARN" | "ALERT";
+            note?: string;
+            number: string;
+            /** @enum {string} */
+            reason?: "NO_STOCK" | "CUSTOMER_ASKED" | "OTHER" | "DEBT_LIMIT" | "APPROVAL";
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_APPROVAL" | "QUEUED" | "PICKING" | "MARKING" | "CHECKING" | "DOCUMENTING" | "LOADING" | "IN_TRANSIT" | "DELIVERED" | "UNDELIVERED" | "REJECTED" | "CANCELLED";
+            urgent: boolean;
+            /** Format: int64 */
+            waitingHours: number;
+            /** Format: date-time */
+            waitingSince: string;
+        };
+        StuckReport: {
+            groups: components["schemas"]["StuckGroup"][];
+            orders: components["schemas"]["StuckOrder"][];
+            /** Format: int32 */
+            total: number;
         };
         SubmitAdvice: {
             /** @description Kim tasdiqlaydi: «Filial rahbari» / «Direktor» */
@@ -19222,6 +19545,10 @@ export interface components {
         UploadedFile: {
             /** Format: int64 */
             id: number;
+        };
+        UrgentRequest: {
+            reason: string;
+            urgent: boolean;
         };
         VatBulkApply: {
             /** @description Oldindan koʻrilgan stavka — amaldagi bilan mos boʻlishi shart */
@@ -26319,6 +26646,49 @@ export interface operations {
             };
         };
     };
+    pickNext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+        };
+    };
+    queuePickers: {
+        parameters: {
+            query: {
+                /** @description Filial */
+                branchId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerOption"][];
+                };
+            };
+        };
+    };
     previous: {
         parameters: {
             query: {
@@ -26337,6 +26707,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviousOrder"][];
+                };
+            };
+        };
+    };
+    queueSlas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSla"][];
+                };
+            };
+        };
+    };
+    saveQueueSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSla"];
                 };
             };
         };
@@ -26499,6 +26915,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderDetail"];
                 };
+            };
+        };
+    };
+    assignPicker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignPickerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unassignPicker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -26715,6 +27175,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderHistoryEvent"][];
                 };
+            };
+        };
+    };
+    holdOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -27101,6 +27585,26 @@ export interface operations {
             };
         };
     };
+    releaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     returnToDraft: {
         parameters: {
             query?: never;
@@ -27216,6 +27720,30 @@ export interface operations {
                 content: {
                     "application/pdf": string;
                 };
+            };
+        };
+    };
+    orderUrgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrgentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -30283,6 +30811,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    stuckOrders: {
+        parameters: {
+            query?: {
+                /** @description F1: faqat shu filial */
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StuckReport"];
+                };
             };
         };
     };

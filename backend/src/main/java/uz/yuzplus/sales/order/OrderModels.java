@@ -142,7 +142,15 @@ final class OrderModels {
             @Schema(nullable = true, description = "Yig'ishga berilgan vaqt, daqiqa (null — «Vaqt kutilmoqda»)") Integer pickMinutes,
             @Schema(nullable = true) Instant pickStartedAt,
             @Schema(nullable = true) Instant pickFinishedAt,
-            @Schema(nullable = true, description = "Ochiq (qoralama / tasdiqlashda) buyurtma mijozining kredit ogohlantirishi") CreditFlag credit) {}
+            @Schema(nullable = true, description = "Ochiq (qoralama / tasdiqlashda) buyurtma mijozining kredit ogohlantirishi") CreditFlag credit,
+            @Schema(nullable = true, description = "NQ: kutish va navbat holati (yoʻlga chiqmagan buyurtmalar)") OrderQueue.QueueInfo queue) {
+
+        OrderSummary withQueue(OrderQueue.QueueInfo q) {
+            return new OrderSummary(id, number, branchId, warehouse, customerId, customer, orderDate, deliveryType, deliveryDate, paymentType, status,
+                    approvalLevel, lines, total, createdBy, createdAt, statusChangedAt, holder, region, pickMinutes, pickStartedAt, pickFinishedAt,
+                    credit, q);
+        }
+    }
 
     /**
      * Ro'yxatdagi ⚠ belgisi (prototip Orders: issue): mijoz bloklangan, limitdan oshgan summa (shu buyurtma bilan), muddati o'tgan qarz.
@@ -212,7 +220,8 @@ final class OrderModels {
             @Schema(description = "Kodlar egasi qo'lda tanlangan") boolean codesOwnerManual,
             @Schema(description = "O26: zaxira holati — markirovkali qatorlar bo'yicha: NONE «Zaxirasiz», PARTIAL «Qisman», FULL «To'liq»")
             CodesOwners.CodesMode codesMode,
-            @Schema(description = "O26: markirovkali qatorlar egasi (qator bo'yicha «Mijozga» / «Zaxiraga»)") List<CodesOwners.LineOwner> lineOwners) {}
+            @Schema(description = "O26: markirovkali qatorlar egasi (qator bo'yicha «Mijozga» / «Zaxiraga»)") List<CodesOwners.LineOwner> lineOwners,
+            @Schema(nullable = true, description = "NQ: kutish va navbat holati (yoʻlga chiqmagan buyurtmalar)") OrderQueue.QueueInfo queue) {}
 
     /** Buyurtmadan yozilgan hujjatlar (SPEC 7). */
     record OrderDocuments(
@@ -304,7 +313,14 @@ final class OrderModels {
             @Schema(nullable = true, description = "Hisob-faktura raqami — sotuv hujjatlashtirilgan bo'lsa") String invoice,
             DeliveryType deliveryType,
             @Schema(nullable = true) java.time.LocalDate deliveryDate,
-            @Schema(nullable = true, description = "Buyurtma izohi") String note) {}
+            @Schema(nullable = true, description = "Buyurtma izohi") String note,
+            @Schema(nullable = true, description = "NQ: navbat holati") OrderQueue.QueueInfo queue) {
+
+        PickQueueItem withQueue(OrderQueue.QueueInfo q) {
+            return new PickQueueItem(id, number, customer, status, lines, totalQty, marked, pickMinutes, picker, pickerId, pickStartedAt, deadline,
+                    queuedAt, contract, invoice, deliveryType, deliveryDate, note, q);
+        }
+    }
 
     /** Hisob-faktura (chop etish uchun, SPEC 300): summalar QQS bilan; tannarxsiz. */
     record InvoiceDoc(

@@ -5,6 +5,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -26,7 +27,10 @@ class OrderMonitor {
     private final JdbcClient jdbc;
     private final SystemSettings settings;
 
-    OrderMonitor(JdbcClient jdbc, SystemSettings settings) {
+    private final OrderQueue orderQueue;
+
+    OrderMonitor(JdbcClient jdbc, SystemSettings settings, OrderQueue orderQueue) {
+        this.orderQueue = orderQueue;
         this.jdbc = jdbc;
         this.settings = settings;
     }
@@ -46,7 +50,13 @@ class OrderMonitor {
             @Schema(description = "Berilgan vaqtdan o'tgan") boolean late,
             @Schema(description = "Holatda «N kundan oshgan»") boolean stale,
             @Schema(description = "Buyurtma summasi (QQS bilan)") String total,
-            @Schema(nullable = true, description = "Joylar soni (quti), kiritilgan boʻlsa") Integer places) {}
+            @Schema(nullable = true, description = "Joylar soni (quti), kiritilgan boʻlsa") Integer places,
+            @Schema(nullable = true, description = "NQ: kutish va navbat holati") OrderQueue.QueueInfo queue) {
+
+        MonitorCard withQueue(OrderQueue.QueueInfo q) {
+            return new MonitorCard(id, number, customer, status, lines, totalQty, marked, timeGiven, person, since, deadline, late, stale, total, places, q);
+        }
+    }
 
     record MonitorBoard(
             List<MonitorCard> cards,
@@ -93,12 +103,14 @@ class OrderMonitor {
                     boolean stale = Duration.between(since, now).toDays() >= lateDays;
                     return new MonitorCard(rs.getLong("id"), rs.getString("number"), rs.getString("customer"), st, rs.getInt("lines"),
                             rs.getLong("total_qty"), rs.getBoolean("marked"), pickMin != null, person, since, deadline, late, stale,
-                            new Money(rs.getBigDecimal("total")).toString(), (Integer) rs.getObject("places"));
+                            new Money(rs.getBigDecimal("total")).toString(), (Integer) rs.getObject("places"), null);
                 })
                 .list()
                 .stream()
                 .filter(Objects::nonNull)
                 .toList();
+        Map<Long, OrderQueue.QueueInfo> infos = orderQueue.infos(cards.stream().map(MonitorCard::id).toList());
+        cards = cards.stream().map(c -> c.withQueue(infos.get(c.id()))).toList();
         int late = (int) cards.stream().filter(MonitorCard::late).count();
         int stale = (int) cards.stream().filter(MonitorCard::stale).count();
         int waiting = (int) cards.stream().filter(c -> c.status() == OrderStatus.QUEUED && !c.timeGiven()).count();
