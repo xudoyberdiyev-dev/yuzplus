@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { assignToPicker } from "./queue";
 
 /**
  * «Yigʻishga qaytarish» tanlangan qatorlar boʻyicha (SPEC 188): ikki qatorli buyurtma (oddiy + markirovkali) yigʻiladi va
@@ -37,8 +38,10 @@ async function choose(page: Page, label: string, option: RegExp, search?: string
 
 async function pick(page: Page) {
   await login(page, "picker.1", PASSWORD);
+  // NQ: qatʼiy navbat — aniq buyurtma Ombor mudiri orqali navbatsiz beriladi
+  await assignToPicker(number);
   await page.goto("/picking");
-  await page.locator("article").filter({ hasText: number }).getByRole("button", { name: "Yigʻishni boshlash" }).click();
+  await page.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
 }
 

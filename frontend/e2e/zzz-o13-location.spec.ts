@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { assignToPicker } from "./queue";
 
 /**
  * O13 (egasi 17.11.2026): mahsulotning ombordagi joyi («Hudud»). Direktor mahsulot shaklida joy kiritadi → roʻyxatda ustun va
@@ -82,8 +83,10 @@ test("Yigʻuvchi panelida qator joyi koʻrinadi", async ({ page }) => {
   await expect(page.getByRole("status").getByText("Vaqt berildi", { exact: true })).toBeVisible();
 
   await login(page, "picker.1", PASSWORD);
+  // NQ: qatʼiy navbat — aniq buyurtma Ombor mudiri orqali navbatsiz beriladi
+  await assignToPicker(number);
   await page.goto("/picking");
-  await page.locator("article").filter({ hasText: number }).getByRole("button", { name: "Yigʻishni boshlash" }).click();
+  await page.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
   await expect(page.getByText(`Joyi: ${PLACE}`)).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Joy boʻyicha saralash/ })).toBeVisible();
