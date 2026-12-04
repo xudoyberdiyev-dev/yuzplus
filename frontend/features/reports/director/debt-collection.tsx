@@ -255,7 +255,7 @@ function CustomerRow({ c, fmt, u, initiallyOpen }: { c: DebtCustomer; fmt: (v: s
           <button type="button" className="text-left hover:underline" onClick={() => setOpen((v) => !v)}>
             {c.name}
           </button>
-          <Link href={`/customers/${c.counterpartyId}`} className="ml-2 text-caption font-normal text-link hover:underline print:hidden">
+          <Link href={`/customers/${c.counterpartyId}`} className="ml-2 text-caption font-normal whitespace-nowrap text-link hover:underline print:hidden">
             {t("debt.table.card")}
           </Link>
         </td>
