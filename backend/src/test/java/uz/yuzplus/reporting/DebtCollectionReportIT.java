@@ -106,7 +106,6 @@ class DebtCollectionReportIT {
                 .query(Long.class).single();
     }
 
-    /** Sotuv (QQS to'lamaydigan filial — tannarx cost_total dan); [sale_id, order_id]. */
     /** Sotuv + qarz jurnali (SV, muddat bilan); [sale_id, order_id]. */
     private long[] sale(long branch, long warehouse, long customer, long by, String total, String payment, int dueInDays) {
         long o = order(branch, warehouse, customer, by, total, payment);
