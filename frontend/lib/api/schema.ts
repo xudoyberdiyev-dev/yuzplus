@@ -6924,6 +6924,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/debt-collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qarz va undirish (DH2): jami/muddati o'tgan qarz, DSO, 30 kunda kutilayotgan tushum, muddat guruhlari, xavfli mijozlar (xavf balli, tavsiya) va qarz manbai — operator qarzga bergan / haydovchi naqd olmay topshirgan */
+        get: operations["debtCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/debt-collection/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak) */
+        get: operations["debtCollectionExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/director/profit-loss": {
         parameters: {
             query?: never;
@@ -11996,10 +12030,71 @@ export interface components {
         DeactivateRequest: {
             reason: string;
         };
+        DebtAging: {
+            d1to30: string;
+            d31to60: string;
+            d61to90: string;
+            d90plus: string;
+            notDue: string;
+        };
         DebtCard: {
             advance: string;
             debt: string;
             overdue: string;
+        };
+        DebtCollectionView: {
+            aging: components["schemas"]["DebtAging"];
+            /** Format: int64 */
+            branchId?: number;
+            /**
+             * Format: int32
+             * @description Shartnoma bo'yicha o'rtacha to'lov sharti, kun
+             */
+            contractDays?: number;
+            /** Format: int32 */
+            customers: number;
+            debt: string;
+            driverTotal: string;
+            /** Format: int32 */
+            dso?: number;
+            expected30: components["schemas"]["DebtRange"];
+            insights: components["schemas"]["DebtInsight"][];
+            operatorTotal: string;
+            otherTotal: string;
+            overdue: string;
+            /** @description Muddati o'tgan ulushi, %, 1 kasr */
+            overduePct: string;
+            rows: components["schemas"]["DebtCustomer"][];
+            /** Format: date */
+            today: string;
+        };
+        DebtCustomer: {
+            /** @enum {string} */
+            advice: "STOP_AND_RECONCILE" | "OVER_LIMIT" | "CALL" | "WATCH" | "RAISE_LIMIT";
+            /** Format: int64 */
+            counterpartyId: number;
+            creditLimit?: string;
+            debt: string;
+            growing: boolean;
+            /** @enum {string} */
+            level: "HIGH" | "MEDIUM" | "LOW";
+            /**
+             * Format: int32
+             * @description Eng eski muddati o'tgan hujjat necha kun kechikkan
+             */
+            maxOverdueDays: number;
+            name: string;
+            overLimit: boolean;
+            overdue: string;
+            phone?: string;
+            /** Format: int32 */
+            score: number;
+            /**
+             * Format: int32
+             * @description Muddati o'tgan qarz bo'lsa — oxirgi to'lovdan beri (to'lov bo'lmagan — eng eski ochiq hujjatdan) kun
+             */
+            silentDays?: number;
+            sources: components["schemas"]["DebtSources"];
         };
         DebtDoc: {
             branch: string;
@@ -12022,6 +12117,26 @@ export interface components {
             returned: string;
             /** @description Hujjat summasi */
             total: string;
+        };
+        DebtInsight: {
+            amount?: string;
+            /** Format: int32 */
+            count?: number;
+            /** Format: int32 */
+            days?: number;
+            /** Format: int32 */
+            diff?: number;
+            /** @enum {string} */
+            kind: "CONCENTRATION" | "ZONE_DSO" | "TOP_RISK" | "DRIVER_SHARE";
+            name?: string;
+            pct?: string;
+            /** Format: int32 */
+            score?: number;
+        };
+        DebtRange: {
+            high: string;
+            low: string;
+            mid: string;
         };
         DebtReport: {
             /** Format: int64 */
@@ -12090,6 +12205,14 @@ export interface components {
             /** @description Mijoz: savdo zonasi (O6; filial tanlanmasa — barcha filiallardagilar) */
             salesZone?: string;
             tin: string;
+        };
+        DebtSources: {
+            driverTotal: string;
+            drivers: components["schemas"]["SourcePerson"][];
+            operatorTotal: string;
+            operators: components["schemas"]["SourcePerson"][];
+            /** @description Sotuvdan boshqa hujjatlar (boshlang'ich qoldiq va h.k.) */
+            other: string;
         };
         Debtor: {
             branches: string;
@@ -17703,6 +17826,15 @@ export interface components {
              * @description null — avtomatik
              */
             headId?: number;
+        };
+        SourcePerson: {
+            amount: string;
+            /** Format: int32 */
+            docs: number;
+            /** Format: int64 */
+            employeeId?: number;
+            /** @description null — aniqlanmagan */
+            name?: string;
         };
         SplitRequest: {
             /** Format: int32 */
@@ -29382,6 +29514,50 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    debtCollection: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtCollectionView"];
+                };
+            };
+        };
+    };
+    debtCollectionExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;

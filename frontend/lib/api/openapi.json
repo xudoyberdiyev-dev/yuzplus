@@ -15497,6 +15497,71 @@
         "tags" : [ "reports" ]
       }
     },
+    "/api/reports/director/debt-collection" : {
+      "get" : {
+        "operationId" : "debtCollection",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DebtCollectionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qarz va undirish (DH2): jami/muddati o'tgan qarz, DSO, 30 kunda kutilayotgan tushum, muddat guruhlari, xavfli mijozlar (xavf balli, tavsiya) va qarz manbai — operator qarzga bergan / haydovchi naqd olmay topshirgan",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/director/debt-collection/export" : {
+      "get" : {
+        "operationId" : "debtCollectionExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak)",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/reports/director/profit-loss" : {
       "get" : {
         "operationId" : "profitLoss",
@@ -27515,6 +27580,27 @@
         },
         "required" : [ "reason" ]
       },
+      "DebtAging" : {
+        "type" : "object",
+        "properties" : {
+          "d1to30" : {
+            "type" : "string"
+          },
+          "d31to60" : {
+            "type" : "string"
+          },
+          "d61to90" : {
+            "type" : "string"
+          },
+          "d90plus" : {
+            "type" : "string"
+          },
+          "notDue" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "d1to30", "d31to60", "d61to90", "d90plus", "notDue" ]
+      },
       "DebtCard" : {
         "type" : "object",
         "properties" : {
@@ -27529,6 +27615,126 @@
           }
         },
         "required" : [ "advance", "debt", "overdue" ]
+      },
+      "DebtCollectionView" : {
+        "type" : "object",
+        "properties" : {
+          "aging" : {
+            "$ref" : "#/components/schemas/DebtAging"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "contractDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Shartnoma bo'yicha o'rtacha to'lov sharti, kun"
+          },
+          "customers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "debt" : {
+            "type" : "string"
+          },
+          "driverTotal" : {
+            "type" : "string"
+          },
+          "dso" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expected30" : {
+            "$ref" : "#/components/schemas/DebtRange"
+          },
+          "insights" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DebtInsight"
+            }
+          },
+          "operatorTotal" : {
+            "type" : "string"
+          },
+          "otherTotal" : {
+            "type" : "string"
+          },
+          "overdue" : {
+            "type" : "string"
+          },
+          "overduePct" : {
+            "type" : "string",
+            "description" : "Muddati o'tgan ulushi, %, 1 kasr"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DebtCustomer"
+            }
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "aging", "customers", "debt", "driverTotal", "expected30", "insights", "operatorTotal", "otherTotal", "overdue", "overduePct", "rows", "today" ]
+      },
+      "DebtCustomer" : {
+        "type" : "object",
+        "properties" : {
+          "advice" : {
+            "type" : "string",
+            "enum" : [ "STOP_AND_RECONCILE", "OVER_LIMIT", "CALL", "WATCH", "RAISE_LIMIT" ]
+          },
+          "counterpartyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "creditLimit" : {
+            "type" : "string"
+          },
+          "debt" : {
+            "type" : "string"
+          },
+          "growing" : {
+            "type" : "boolean"
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          },
+          "maxOverdueDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Eng eski muddati o'tgan hujjat necha kun kechikkan"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "overLimit" : {
+            "type" : "boolean"
+          },
+          "overdue" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "silentDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Muddati o'tgan qarz bo'lsa — oxirgi to'lovdan beri (to'lov bo'lmagan — eng eski ochiq hujjatdan) kun"
+          },
+          "sources" : {
+            "$ref" : "#/components/schemas/DebtSources"
+          }
+        },
+        "required" : [ "advice", "counterpartyId", "debt", "growing", "level", "maxOverdueDays", "name", "overLimit", "overdue", "score", "sources" ]
       },
       "DebtDoc" : {
         "type" : "object",
@@ -27579,6 +27785,56 @@
           }
         },
         "required" : [ "branch", "branchId", "date", "docId", "docNumber", "docType", "open", "overdueDays", "paid", "returned", "total" ]
+      },
+      "DebtInsight" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "diff" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CONCENTRATION", "ZONE_DSO", "TOP_RISK", "DRIVER_SHARE" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pct" : {
+            "type" : "string"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "kind" ]
+      },
+      "DebtRange" : {
+        "type" : "object",
+        "properties" : {
+          "high" : {
+            "type" : "string"
+          },
+          "low" : {
+            "type" : "string"
+          },
+          "mid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "high", "low", "mid" ]
       },
       "DebtReport" : {
         "type" : "object",
@@ -27740,6 +27996,34 @@
           }
         },
         "required" : [ "buckets", "counterpartyId", "maxOverdueDays", "name", "tin" ]
+      },
+      "DebtSources" : {
+        "type" : "object",
+        "properties" : {
+          "driverTotal" : {
+            "type" : "string"
+          },
+          "drivers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SourcePerson"
+            }
+          },
+          "operatorTotal" : {
+            "type" : "string"
+          },
+          "operators" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SourcePerson"
+            }
+          },
+          "other" : {
+            "type" : "string",
+            "description" : "Sotuvdan boshqa hujjatlar (boshlang'ich qoldiq va h.k.)"
+          }
+        },
+        "required" : [ "driverTotal", "drivers", "operatorTotal", "operators", "other" ]
       },
       "Debtor" : {
         "type" : "object",
@@ -41518,6 +41802,27 @@
             "description" : "null — avtomatik"
           }
         }
+      },
+      "SourcePerson" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "docs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "employeeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "null — aniqlanmagan"
+          }
+        },
+        "required" : [ "amount", "docs" ]
       },
       "SplitRequest" : {
         "type" : "object",
