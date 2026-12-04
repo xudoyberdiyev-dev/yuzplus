@@ -222,8 +222,17 @@ Eslatma: oldingi «Omborchi» va «Ombor nazoratchisi» («Ombor menejeri») rol
 
 ### 5.4 Panellar (qisqa)
 
+#### 5.4a Buyurtma navbati tartibi (NQ, egasi 04.12.2026 18:05)
+- **Qatʼiy navbat faqat Yigʻuvchi panelida.** Yigʻuvchi buyurtma tanlamaydi: «Navbat» yorligʻida faqat sonlar (navbatda, shoshilinch, sizga berilgan, toʻxtatilgan, eng uzoq kutayotgani) va **«Keyingisini olish»**. Tartib: shu yigʻuvchiga navbatsiz berilgani → «Shoshilinch» → eng eski (`queued_at`). Vaqt berilmagan, toʻxtatilgan va boshqa yigʻuvchiga berilgan buyurtma berilmaydi. `POST /api/orders/pick/next` — `FOR UPDATE SKIP LOCKED` (ikki yigʻuvchi bir buyurtmani olmaydi); `…/pick/start` faqat navbat boshi yoki oʻziga berilgan buyurtmaga (aks holda `queue.notNext`). Markirovkachi paneli oʻzgarmadi.
+- **«Navbatsiz berish» — Ombor mudiri** (`orders.outOfQueue`): buyurtma kartasida — yigʻuvchi (filialdagi faol, hozir nima yigʻayotgani koʻrinadi) + sabab (majburiy) → audit `order.outOfQueue`, yigʻuvchiga bildirishnoma; bekor qilish mumkin.
+- **«Shoshilinch» — Filial rahbari / Direktor** (`orders.urgent`): Tasdiqda yoki Navbatda; sabab majburiy (qoʻyish va olish), audit; navbat boshiga oʻtadi.
+- **Kutish** — yuborilgan paytdan (`submitted_at`) yoʻlga chiqquncha (Tasdiqda … Yuklanmoqda). Chegaralar **filial boʻyicha** (`branch_queue_sla`, `orders.queueSla` — Direktor, Filial rahbari; standart 24 soat sariq / 48 soat qizil; 1 ≤ sariq < qizil ≤ 720): Sozlamalar → Savdo va «Turib qolgan buyurtmalar» sahifasida. «Kutmoqda: N daq/soat/kun» (ikonka + soʻz + rang) — Buyurtmalar roʻyxati (yangi ustun), buyurtma kartasi, Ombor mudiri monitori, Markirovkachi navbati.
+- **Eskalatsiya** (har soat :10): qizil chegaradan oshgan buyurtma — **bir marta** (`queue_escalated_at`) Direktor, Bosh administrator va shu filial rahbariga bildirishnoma + tizim Telegram chatiga qisqa xulosa (raqam, filial, soat — mijoz nomisiz). Direktor bosh sahifasi «Diqqat talab qiladi» → «Uzoq kutayotgan buyurtmalar»; Filial rahbari bosh sahifasida qizil ogohlantirish; Ombor mudiri — faqat monitorda qizil.
+- **Toʻxtatish sababi** (`orders.hold`; Tasdiqda yoki Navbatda): Ombor mudiri / Yigʻuvchi — «Tovar yoʻq / yetmayapti», Operator — «Mijoz soʻradi», hammasi — «Boshqa» (izoh majburiy); avtomatik — «Qarz limiti oshgan» (tasdiqqa limit yoki muddati oʻtgan qarz sababli tushgan, `approval_debt`), «Tasdiq kutilmoqda». Toʻxtatilgan buyurtma navbatdagi joyini saqlaydi, lekin yigʻuvchiga berilmaydi; «Davom ettirish» — joyiga qaytadi. Hammasi auditda.
+- **Hisobot «Turib qolgan buyurtmalar»** (Hisobotlar; `reports.all` / `reports.view` — Direktor, Filial rahbari): sariq chegaradan uzoq kutayotganlar — sabab × soni × oʻrtacha kun × eng uzoq, va roʻyxat (eng uzoq kutgani birinchi).
+
 - **Yig'uvchi paneli.** Yorliqlar: Navbat, Mening yig'ishim, Bugun yakunlanganlar, «Bugungi natijam».
-  - Navbat kartasida: mijoz, faktura, shartnoma, dorilar soni, berilgan vaqt, markirovka belgisi.
+  - Navbat: tanlov roʻyxati yoʻq — «Keyingisini olish» (5.4a).
   - Katta taymer, qatorlarda «Olindi» belgisi, terish varag'ini chop etish.
   - Partiya tasdig'i: «Ha, shundan oldim» / «Boshqa partiyadan oldim».
 - **Markirovkachi paneli.** Yorliqlar: Navbat, Mening markirovkam, Bugun yakunlanganlar, Kodlar jurnali.
