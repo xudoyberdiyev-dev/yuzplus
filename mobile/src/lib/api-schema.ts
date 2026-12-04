@@ -6924,6 +6924,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pul oqimi prognozi (DH3): hozirgi pul (kassa/bank/terminal), keyingi 30/60/90 kun kunma-kun qoldiq (oraliq bilan), mijozlardan tushum (muddat × to'lov intizomi), ta'minotchilarga to'lov, doimiy xarajatlar, pul yetmaydigan kun va katta harakatlar */
+        get: operations["cashFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/director/debt-collection": {
         parameters: {
             query?: never;
@@ -11181,6 +11198,36 @@ export interface components {
             /** @description Bugungi chiqim, musbat son */
             todayOut: string;
         };
+        CashFlowView: {
+            bank: string;
+            bigFrom: string;
+            /** Format: int64 */
+            branchId?: number;
+            cash: string;
+            /** Format: int32 */
+            days: number;
+            endHigh: string;
+            endLow: string;
+            endMid: string;
+            /** @description Katta harakatlar (bigFrom dan; bo'lmasa — eng katta 10 tasi) */
+            events: components["schemas"]["CfEvent"][];
+            inflow: string;
+            inflowHigh: string;
+            inflowLow: string;
+            lowest: string;
+            /** Format: date */
+            lowestDate: string;
+            money: string;
+            outOther: string;
+            outSalary: string;
+            outSuppliers: string;
+            outflow: string;
+            points: components["schemas"]["CfPoint"][];
+            shortfall?: components["schemas"]["CfShortfall"];
+            terminal: string;
+            /** Format: date */
+            today: string;
+        };
         CashOp: {
             account: string;
             /** Format: int64 */
@@ -11321,6 +11368,56 @@ export interface components {
             price?: string;
             /** Format: int64 */
             productId: number;
+        };
+        CfEvent: {
+            /** @description Kutilgan summa: + kirim, − chiqim */
+            amount: string;
+            /** @description Shu kun oxirida hisobda qoladi (kutilgan) */
+            balanceAfter: string;
+            /** @enum {string} */
+            certainty: "EXACT" | "MONTHLY" | "LIKELY" | "MAYBE" | "DOUBTFUL" | "UNKNOWN";
+            /** Format: int64 */
+            counterpartyId?: number;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            docs: number;
+            /** @enum {string} */
+            kind: "RECEIVE" | "PAY_SUPPLIER" | "SALARY";
+            name?: string;
+            /** @description Muddati o'tgan hujjatlar (sana taxminiy) */
+            overdue: boolean;
+            /**
+             * Format: int32
+             * @description Mijoz: oxirgi to'lovdan beri kun (to'lov bo'lmagan — null)
+             */
+            silentDays?: number;
+        };
+        CfPoint: {
+            /** Format: date */
+            date: string;
+            high: string;
+            low: string;
+            mid: string;
+        };
+        CfShortfall: {
+            /** @description Yetishmaydi (musbat) */
+            amount: string;
+            causeAmount?: string;
+            /** @description Shu kundagi eng katta to'lov kimga */
+            causeName?: string;
+            collectAmount?: string;
+            /** @description Muddati o'tgan qarzi eng katta mijoz */
+            collectName?: string;
+            /** Format: date */
+            date: string;
+            /** @description Shu kungacha kutilayotgan tushum */
+            inflowUntil: string;
+            /**
+             * Format: date
+             * @description Qoldiq qayta musbat bo'ladigan kun — to'lovni shu kunga kelishish mumkin
+             */
+            recoverDate?: string;
         };
         ChangeCodeRequest: {
             code: string;
@@ -29527,6 +29624,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    cashFlow: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashFlowView"];
+                };
             };
         };
     };

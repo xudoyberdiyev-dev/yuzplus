@@ -15497,6 +15497,42 @@
         "tags" : [ "reports" ]
       }
     },
+    "/api/reports/director/cash-flow" : {
+      "get" : {
+        "operationId" : "cashFlow",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashFlowView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Pul oqimi prognozi (DH3): hozirgi pul (kassa/bank/terminal), keyingi 30/60/90 kun kunma-kun qoldiq (oraliq bilan), mijozlardan tushum (muddat × to'lov intizomi), ta'minotchilarga to'lov, doimiy xarajatlar, pul yetmaydigan kun va katta harakatlar",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/reports/director/debt-collection" : {
       "get" : {
         "operationId" : "debtCollection",
@@ -25297,6 +25333,92 @@
         },
         "required" : [ "balance", "branchId", "branchName", "code", "id", "name", "todayIn", "todayOut" ]
       },
+      "CashFlowView" : {
+        "type" : "object",
+        "properties" : {
+          "bank" : {
+            "type" : "string"
+          },
+          "bigFrom" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cash" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "endHigh" : {
+            "type" : "string"
+          },
+          "endLow" : {
+            "type" : "string"
+          },
+          "endMid" : {
+            "type" : "string"
+          },
+          "events" : {
+            "type" : "array",
+            "description" : "Katta harakatlar (bigFrom dan; bo'lmasa — eng katta 10 tasi)",
+            "items" : {
+              "$ref" : "#/components/schemas/CfEvent"
+            }
+          },
+          "inflow" : {
+            "type" : "string"
+          },
+          "inflowHigh" : {
+            "type" : "string"
+          },
+          "inflowLow" : {
+            "type" : "string"
+          },
+          "lowest" : {
+            "type" : "string"
+          },
+          "lowestDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "money" : {
+            "type" : "string"
+          },
+          "outOther" : {
+            "type" : "string"
+          },
+          "outSalary" : {
+            "type" : "string"
+          },
+          "outSuppliers" : {
+            "type" : "string"
+          },
+          "outflow" : {
+            "type" : "string"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CfPoint"
+            }
+          },
+          "shortfall" : {
+            "$ref" : "#/components/schemas/CfShortfall"
+          },
+          "terminal" : {
+            "type" : "string"
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "bank", "bigFrom", "cash", "days", "endHigh", "endLow", "endMid", "events", "inflow", "inflowHigh", "inflowLow", "lowest", "lowestDate", "money", "outOther", "outSalary", "outSuppliers", "outflow", "points", "terminal", "today" ]
+      },
       "CashOp" : {
         "type" : "object",
         "properties" : {
@@ -25643,6 +25765,108 @@
           }
         },
         "required" : [ "available", "code", "controlled", "marked", "name", "productId" ]
+      },
+      "CfEvent" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Kutilgan summa: + kirim, − chiqim"
+          },
+          "balanceAfter" : {
+            "type" : "string",
+            "description" : "Shu kun oxirida hisobda qoladi (kutilgan)"
+          },
+          "certainty" : {
+            "type" : "string",
+            "enum" : [ "EXACT", "MONTHLY", "LIKELY", "MAYBE", "DOUBTFUL", "UNKNOWN" ]
+          },
+          "counterpartyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "docs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "RECEIVE", "PAY_SUPPLIER", "SALARY" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "overdue" : {
+            "type" : "boolean",
+            "description" : "Muddati o'tgan hujjatlar (sana taxminiy)"
+          },
+          "silentDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Mijoz: oxirgi to'lovdan beri kun (to'lov bo'lmagan — null)"
+          }
+        },
+        "required" : [ "amount", "balanceAfter", "certainty", "date", "docs", "kind", "overdue" ]
+      },
+      "CfPoint" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "high" : {
+            "type" : "string"
+          },
+          "low" : {
+            "type" : "string"
+          },
+          "mid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "date", "high", "low", "mid" ]
+      },
+      "CfShortfall" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Yetishmaydi (musbat)"
+          },
+          "causeAmount" : {
+            "type" : "string"
+          },
+          "causeName" : {
+            "type" : "string",
+            "description" : "Shu kundagi eng katta to'lov kimga"
+          },
+          "collectAmount" : {
+            "type" : "string"
+          },
+          "collectName" : {
+            "type" : "string",
+            "description" : "Muddati o'tgan qarzi eng katta mijoz"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "inflowUntil" : {
+            "type" : "string",
+            "description" : "Shu kungacha kutilayotgan tushum"
+          },
+          "recoverDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Qoldiq qayta musbat bo'ladigan kun — to'lovni shu kunga kelishish mumkin"
+          }
+        },
+        "required" : [ "amount", "date", "inflowUntil" ]
       },
       "ChangeCodeRequest" : {
         "type" : "object",
