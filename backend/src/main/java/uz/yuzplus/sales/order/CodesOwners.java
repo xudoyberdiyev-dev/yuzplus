@@ -137,10 +137,10 @@ class CodesOwners {
                 .param("id", orderId)
                 .update();
         // O26: buyurtma bo'yicha tanlov — barcha qatorlar shu tomonga (qator tanlovlari bekor)
-        jdbc.sql("DELETE FROM sales_order_line_owner WHERE order_id = :id").param("id", orderId).update();
+        int clearedLines = jdbc.sql("DELETE FROM sales_order_line_owner WHERE order_id = :id").param("id", orderId).update();
         // O10d: «Yuklanmoqda» / «Yo'lda» da «Mijoz nomiga» ga o'tsa — faktura vazifasi ochiladi
         InvoiceTasks.openIfNeeded(jdbc, orderId);
-        if (h.current() != owner) {
+        if (h.current() != owner || clearedLines > 0) {
             audit.record(AuditEntry.of("order.codesOwner", "sales_order", orderId)
                     .change(Map.of("codesOwner", h.current().name()), Map.of("codesOwner", owner.name())));
         }

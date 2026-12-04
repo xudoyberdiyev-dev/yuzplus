@@ -305,6 +305,7 @@ Eslatma: oldingi «Omborchi» va «Ombor nazoratchisi» («Ombor menejeri») rol
 - **Saplayn tekshiruvi (egasi 13.11.2026, O10a):** hammasi skanerlangach yakunlash ikki qadamda — «Excelʼga chiqarish» (toʻliq kod, GTIN, seriya, partiya, yaroqlilik, Q/D, buyurtma, mijoz, STIR) → «Saplaynʼda tekshirildi — yakunlash» (tasdiq majburiy). Saplayn rad etgan kod «Saplayn: …» sababi bilan olib tashlanadi va oʻrniga boshqasi skanerlanadi.
 - **Kodlar egasi (O10b):** har buyurtmada «Mijoz nomiga» yoki «Zaxira kodlarga». Standart toʻlov turidan: Perechisleniye → Mijoz nomiga; Naqd / Terminal / Online → Zaxira kodlarga. Ombor mudiri, Filial rahbari, Direktor yetkazilguncha oʻzgartiradi (`marking.owner`). Yetkazilmagan tovar kodlari «Qaytarilgan» boʻladi.
 - **Zaxira kodlar (O10c):** «Zaxira kodlarga» buyurtmalarning kodlari Ombor → «Zaxira kodlar» sahifasida: Zaxirada → Ishlatildi / Hisobdan chiqarildi (izoh majburiy, audit). Ruxsatlar `zcodes.view` / `zcodes.edit`; filial filtri serverda.
+- **Qator boʻyicha kodlar egasi (O26, egasi 04.12.2026):** egasi endi **dori qatori** boʻyicha — «Mijozga» / «Zaxiraga» (qator ichida boʻlish yoʻq; quti va ichidagi donalar qator bilan birga). Markirovkachi «Markirovkada» holatida oʻzi tanlaydi (Ombor mudiri tasdigʻisiz), rahbarlar (`marking.owner`) yetkazilguncha tuzatadi; har tanlov auditga (`order.lineCodesOwner`). Qator tanlovi boʻlmasa — buyurtma tanlovi (O10b), u ham boʻlmasa — toʻlov turidan; buyurtma boʻyicha tanlov qator tanlovlarini bekor qiladi. Buyurtma holati avtomatik: **Zaxirasiz / Qisman zaxira / Toʻliq zaxira**; markirovka yakunida xulosa. Mijoz kodlari (mijoz kartochkasi), e-faktura kodlar fayli va hisob-fakturadagi kodlar soni — faqat «Mijozga» qatorlari; yetkazilganda «Zaxiraga» qatorlari kodlari «Zaxira kodlar»ga tushadi (Qisman / Toʻliq belgisi va filtri).
 
 **Mijozdan qaytarish muddati (egasi 13.11.2026, O8):** Sozlamalar → Savdo: «Mijozdan qaytarish muddati (kun)», standart 10, 0 = cheksiz. Muddat sotuv yetkazilgan sanadan sanaladi. Muddat oʻtgan sotuvga QM faqat `qm.late` ruxsati bilan (Direktor, Admin, Filial rahbari) yaratiladi; hujjatda «Muddatdan keyin» belgisi va audit.
 
@@ -392,6 +393,9 @@ Eslatma: oldingi «Omborchi» va «Ombor nazoratchisi» («Ombor menejeri») rol
 **Bitta manba qoidasi:** bir xil ko'rsatkich hamma joyda bir xil chiqadi — qarz, qoldiq, holatlar, kassa. Prototipda bu tekshirilgan.
 
 ---
+
+### Direktor hisobotlari (DH, egasi 04.12.2026; dizayn `design/direktor-hisobotlari/`)
+- **R1 Foyda va zarar** (`/reports/director/profit-loss`, `reports.all`/`reports.view` + `prices.cost`): oylar kesimida savdo QQSsiz − qaytarish QQSsiz − sof tannarx = «Savdodan qoldi» (+ «har 100 soʻmdan X soʻm»); − xarajatlar (oʻtkazilgan KO/BO chiqim, kamomad/avanssiz) guruhlari: «Ish haqi» → maosh va KPI; transport/yoqilgʻi/yoʻl/taʼmir/haydovchi ovqati → yetkazib berish; «Ijara» + «Kommunal»; qolganlari — boshqa = «Qoʻlimizda qoldi». Joriy oy — hozirgacha va oy oxiri taxmini: kunlik savdo × hafta kuni vaznlari (oxirgi 13 hafta), oraliq — oxirgi 3 tugagan oyda shu usul shu kunda adashgan eng katta foiz (2–30 %, tarix yoʻq — 10 %); doimiy xarajatlar — hozirgacha va oxirgi 3 oy oʻrtachasining kattasi, yetkazish — savdoga mutanosib. «Nima boʻlyapti» — 2–3 avtomatik izoh. Raqam bosilsa — tegishli hisobot shu davr bilan. Excel, PDF (chop etish).
 
 ## 9. Dizayn tizimi va UX qoidalari
 
