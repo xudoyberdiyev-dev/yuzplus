@@ -7009,6 +7009,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/stock-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ombor salomatligi (DH4): ombor qiymati tannarxda, aylanish, sotilish tezligi guruhlari (90 kunlik sotuv), oʻlik tovar, muddatigacha sotilib ulgurmaydigan partiyalar (FEFO) va tavsiya */
+        get: operations["stockHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/stock-health/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aksiya roʻyxati .xlsx: muddatigacha sotilib ulgurmaydigan partiyalar */
+        get: operations["stockHealthExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/expenses": {
         parameters: {
             query?: never;
@@ -17434,6 +17468,27 @@ export interface components {
             total: components["schemas"]["ReturnsRow"];
             truncated: boolean;
         };
+        RiskBatch: {
+            /** @enum {string} */
+            advice: "RETURN_SUPPLIER" | "TRANSFER" | "PROMO";
+            atRisk: string;
+            batch: string;
+            /** @description Kunlik sotuv, 1 kasr */
+            daily: string;
+            /** Format: int32 */
+            daysLeft: number;
+            /** Format: date */
+            expiry?: string;
+            product: string;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int64 */
+            qty: number;
+            /** Format: int64 */
+            sellable: number;
+            /** Format: int32 */
+            sellablePct: number;
+        };
         Role: {
             active: boolean;
             code: string;
@@ -17933,6 +17988,13 @@ export interface components {
             /** @description null — aniqlanmagan */
             name?: string;
         };
+        SpeedGroup: {
+            /** Format: int32 */
+            products: number;
+            /** @enum {string} */
+            speed: "FAST" | "MEDIUM" | "SLOW" | "DEAD";
+            value: string;
+        };
         SplitRequest: {
             /** Format: int32 */
             bag: number;
@@ -17989,6 +18051,44 @@ export interface components {
         StatusRequest: {
             /** @enum {string} */
             status: "NEW" | "IN_PROGRESS" | "DONE" | "CANCELLED";
+        };
+        StockHealthView: {
+            /** Format: int32 */
+            atRiskBatches: number;
+            atRiskValue: string;
+            /** Format: int32 */
+            batches: number;
+            /** Format: int64 */
+            branchId?: number;
+            /** @description O'lik tovar ulushi, %, 1 kasr */
+            deadPct: string;
+            /** Format: int32 */
+            deadProducts: number;
+            deadValue: string;
+            groups: components["schemas"]["SpeedGroup"][];
+            insights: components["schemas"]["StockInsight"][];
+            /** Format: int32 */
+            products: number;
+            risks: components["schemas"]["RiskBatch"][];
+            /** Format: date */
+            today: string;
+            /**
+             * Format: int32
+             * @description Aylanish, kun (90 kunda sotuv yo'q — null)
+             */
+            turnoverDays?: number;
+            value: string;
+        };
+        StockInsight: {
+            amount?: string;
+            /** Format: int32 */
+            count?: number;
+            /** Format: int32 */
+            days?: number;
+            /** @enum {string} */
+            kind: "DEAD_MAKERS" | "AT_RISK" | "RUNNING_OUT";
+            names?: string;
+            pct?: string;
         };
         StockLine: {
             /** Format: int64 */
@@ -29722,6 +29822,50 @@ export interface operations {
             query?: {
                 branchId?: number;
                 months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stockHealth: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockHealthView"];
+                };
+            };
+        };
+    };
+    stockHealthExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;

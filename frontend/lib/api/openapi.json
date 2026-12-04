@@ -15663,6 +15663,71 @@
         "tags" : [ "reports" ]
       }
     },
+    "/api/reports/director/stock-health" : {
+      "get" : {
+        "operationId" : "stockHealth",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StockHealthView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ombor salomatligi (DH4): ombor qiymati tannarxda, aylanish, sotilish tezligi guruhlari (90 kunlik sotuv), oʻlik tovar, muddatigacha sotilib ulgurmaydigan partiyalar (FEFO) va tavsiya",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/director/stock-health/export" : {
+      "get" : {
+        "operationId" : "stockHealthExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Aksiya roʻyxati .xlsx: muddatigacha sotilib ulgurmaydigan partiyalar",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/reports/expenses" : {
       "get" : {
         "operationId" : "expenses",
@@ -40774,6 +40839,53 @@
         },
         "required" : [ "from", "groupBy", "mineOnly", "rows", "to", "total", "truncated" ]
       },
+      "RiskBatch" : {
+        "type" : "object",
+        "properties" : {
+          "advice" : {
+            "type" : "string",
+            "enum" : [ "RETURN_SUPPLIER", "TRANSFER", "PROMO" ]
+          },
+          "atRisk" : {
+            "type" : "string"
+          },
+          "batch" : {
+            "type" : "string"
+          },
+          "daily" : {
+            "type" : "string",
+            "description" : "Kunlik sotuv, 1 kasr"
+          },
+          "daysLeft" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expiry" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sellable" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sellablePct" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "advice", "atRisk", "batch", "daily", "daysLeft", "product", "productId", "qty", "sellable", "sellablePct" ]
+      },
       "Role" : {
         "type" : "object",
         "properties" : {
@@ -42048,6 +42160,23 @@
         },
         "required" : [ "amount", "docs" ]
       },
+      "SpeedGroup" : {
+        "type" : "object",
+        "properties" : {
+          "products" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "speed" : {
+            "type" : "string",
+            "enum" : [ "FAST", "MEDIUM", "SLOW", "DEAD" ]
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "products", "speed", "value" ]
+      },
       "SplitRequest" : {
         "type" : "object",
         "properties" : {
@@ -42194,6 +42323,99 @@
           }
         },
         "required" : [ "status" ]
+      },
+      "StockHealthView" : {
+        "type" : "object",
+        "properties" : {
+          "atRiskBatches" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "atRiskValue" : {
+            "type" : "string"
+          },
+          "batches" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deadPct" : {
+            "type" : "string",
+            "description" : "O'lik tovar ulushi, %, 1 kasr"
+          },
+          "deadProducts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deadValue" : {
+            "type" : "string"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SpeedGroup"
+            }
+          },
+          "insights" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StockInsight"
+            }
+          },
+          "products" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "risks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RiskBatch"
+            }
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "turnoverDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Aylanish, kun (90 kunda sotuv yo'q — null)"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "atRiskBatches", "atRiskValue", "batches", "deadPct", "deadProducts", "deadValue", "groups", "insights", "products", "risks", "today", "value" ]
+      },
+      "StockInsight" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "DEAD_MAKERS", "AT_RISK", "RUNNING_OUT" ]
+          },
+          "names" : {
+            "type" : "string"
+          },
+          "pct" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind" ]
       },
       "StockLine" : {
         "type" : "object",
