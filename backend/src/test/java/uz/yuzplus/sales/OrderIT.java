@@ -4052,7 +4052,7 @@ class OrderIT {
         Cookie operator = loginAs("OPERATOR", p.branchId());
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
         Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
-        long managerId = jdbc.sql("SELECT max(id) FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'BRANCH_MANAGER' AND e.branch_id = :b")
+        long managerId = jdbc.sql("SELECT max(e.id) FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'BRANCH_MANAGER' AND e.branch_id = :b")
                 .param("b", p.branchId()).query(Long.class).single();
         long o = queued(operator, keeper, p, c, prod);
         long debt = draft(operator, order(p, limited, new long[][] {{prod, 5}}));
