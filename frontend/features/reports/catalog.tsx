@@ -33,6 +33,7 @@ export type ReportKey =
   | "gross-profit"
   | "profit-loss"
   | "debt-collection"
+  | "cash-flow"
   | "products"
   | "returns"
   | "expenses"
@@ -116,6 +117,16 @@ export const REPORTS: ReportEntry[] = [
     href: "/reports/director/debt-collection",
     anyOf: REPORT_KEYS,
     allOf: ["cdebt.view"],
+  },
+  {
+    key: "cash-flow",
+    group: "sales",
+    icon: Wallet,
+    title: "Pul oqimi prognozi",
+    description: "Keyingi 30/60/90 kun kunma-kun pul qoldigʻi, pul yetmaydigan kun va katta toʻlov/tushumlar.",
+    href: "/reports/director/cash-flow",
+    anyOf: REPORT_KEYS,
+    allOf: ["cdebt.view", "sdebt.view", "cash.view"],
   },
   {
     key: "products",

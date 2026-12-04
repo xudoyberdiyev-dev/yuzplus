@@ -204,5 +204,70 @@
       "deliveries": "{n} ta yetkazish",
       "unknown": "Aniqlanmagan"
     }
+  },
+  "cash": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar, mijozlar va taʼminotchilar qarzi hamda kassani koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Pul oqimi prognozi",
+    "subtitle": "Kassa + bank + kutilayotgan tushum − toʻlovlar − doimiy xarajatlar · kunma-kun",
+    "window": "{n} kun",
+    "schedule": "Toʻlovlar jadvalini ochish",
+    "alert": {
+      "title": "{date} da pul {amount} {unit} ga yetmaydi.",
+      "cause": "Sabab: {name} ga {pay} {unit} toʻlov muddati, shu kungacha kutilayotgan tushum {inflow} {unit}.",
+      "causeNoName": "Shu kungacha kutilayotgan tushum {inflow} {unit}.",
+      "fixes": "Yechimlar:",
+      "collect": "«{name}» dan {amount} {unit} qarzni undirish",
+      "postpone": "toʻlovni {date} ga kelishish",
+      "postponeAny": "toʻlov muddatini keyinga kelishish"
+    },
+    "ok": "Keyingi {n} kunda pul yetmaydigan kun koʻrinmayapti.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "kpi": {
+      "now": "Hozir pul (kassa + bank)",
+      "nowHint": "Kassa {cash} · Bank {bank} · Terminal {terminal}",
+      "in": "Kutilayotgan tushum, {n} kun",
+      "inHint": "mijozlar qarzi muddati boʻyicha × toʻlov intizomi",
+      "out": "Rejadagi chiqim, {n} kun",
+      "outHint": "taʼminotchilar {sup} · ish haqi {salary} · boshqa {other}",
+      "end": "{n}-kun oxirida",
+      "lowest": "eng past nuqta: {date} · {amount}"
+    },
+    "chart": {
+      "title": "Pul qoldigʻi — kunma-kun ({unit})",
+      "expected": "Kutilgan",
+      "range": "Ehtimoliy oraliq",
+      "zero": "Nol chizigʻi",
+      "aria": "Pul qoldigʻi grafigi: {from} dan {to} gacha, eng past nuqta {date} · {amount}"
+    },
+    "table": {
+      "title": "Yaqin kunlardagi katta toʻlov va tushumlar",
+      "hint": "{amount} {unit} dan kattalari. Oxirgi ustun — shu kundan keyin hisobimizda qancha pul qolishi.",
+      "hintTop": "Eng katta harakatlar. Oxirgi ustun — shu kundan keyin hisobimizda qancha pul qolishi.",
+      "date": "Sana",
+      "what": "Nima boʻladi",
+      "who": "Kimga / kimdan",
+      "sure": "Bu aniqmi?",
+      "amount": "Summa",
+      "left": "Hisobda qoladi",
+      "today": "Bugun, {date}",
+      "nowMoney": "Hozir hisobimizda bor pul",
+      "pay": "Toʻlaymiz",
+      "receive": "Olamiz",
+      "supplier": "{name} (taʼminotchi)",
+      "customerDocs": "{name} ({n} ta hujjat)",
+      "salary": "Xodimlar maoshi ({n} kishi)",
+      "short": "pul yetmaydi",
+      "empty": "Yaqin kunlarda katta toʻlov yoki tushum yoʻq.",
+      "note": "«Bu aniqmi?» — mijozning oxirgi 6 oydagi toʻlov tarixiga qarab · taʼminotchiga toʻlovlar kirim hujjatlaridagi muddatdan olinadi · muddati oʻtgan qarz bir hafta ichida undiriladi deb olinadi"
+    },
+    "sure": {
+      "EXACT": "Aniq — muddat hujjatda",
+      "MONTHLY": "Aniq — har oy",
+      "LIKELY": "Deyarli aniq — bu mijoz doim vaqtida toʻlaydi",
+      "MAYBE": "Ehtimol — mijoz qisman toʻlab boradi",
+      "DOUBTFUL": "Gumon — toʻlov intizomi past",
+      "DOUBTFUL_DAYS": "Gumon — {n} kundan beri toʻlamayapti",
+      "UNKNOWN": "Nomaʼlum — toʻlov tarixi yoʻq"
+    }
   }
 }

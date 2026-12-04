@@ -105,6 +105,10 @@
       "debt-collection": {
         "title": "Qarz va undirish",
         "description": "Muddati oʻtgan qarz, DSO, xavfli mijozlar va qarz manbai: operator qarzga bergan / haydovchi pulni olmagan."
+      },
+      "cash-flow": {
+        "title": "Pul oqimi prognozi",
+        "description": "Keyingi 30/60/90 kun kunma-kun pul qoldigʻi, pul yetmaydigan kun va katta toʻlov/tushumlar."
       }
     }
   },

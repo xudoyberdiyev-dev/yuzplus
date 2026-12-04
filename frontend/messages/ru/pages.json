@@ -62,5 +62,6 @@
   "boxLabels": "Этикетки коробок",
   "kpi": "KPI операторов",
   "reportsProfitLoss": "Прибыль и убытки",
-  "reportsDebtCollection": "Долги и взыскание"
+  "reportsDebtCollection": "Долги и взыскание",
+  "reportsCashFlow": "Прогноз денежного потока"
 }

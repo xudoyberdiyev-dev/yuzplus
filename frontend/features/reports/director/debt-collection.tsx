@@ -415,14 +415,24 @@ function insightText(t: T, x: DebtInsight, fmt: (v: string) => string, u: string
   }
 }
 
-function Kpi({ label, value, tone, children }: { label: string; value: string; tone?: "danger" | "success"; children: ReactNode }) {
+export function Kpi({
+  label,
+  value,
+  tone,
+  children,
+}: {
+  label: string;
+  value: string;
+  tone?: "danger" | "danger-text" | "success";
+  children: ReactNode;
+}) {
   return (
     <div className={cn("rounded-card border bg-surface p-4", tone === "danger" ? "border-danger/40 bg-danger-bg" : "border-border")}>
       <div className={cn("text-body", tone === "danger" ? "text-danger" : "text-text-secondary")}>{label}</div>
       <div
         className={cn(
           "mt-1 text-[28px] leading-9 font-semibold tabular-nums",
-          tone === "danger" && "text-danger",
+          (tone === "danger" || tone === "danger-text") && "text-danger",
           tone === "success" && "text-success",
         )}
       >

@@ -62,5 +62,6 @@
   "boxLabels": "Қути этикеткалари",
   "kpi": "Операторлар КПИ",
   "reportsProfitLoss": "Фойда ва зарар",
-  "reportsDebtCollection": "Қарз ва ундириш"
+  "reportsDebtCollection": "Қарз ва ундириш",
+  "reportsCashFlow": "Пул оқими прогнози"
 }
