@@ -335,5 +335,86 @@
       "TRANSFER": "Boshqa filialga koʻchirish",
       "PROMO": "Aksiya (chegirma)"
     }
+  },
+  "plan": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Reja va fakt",
+    "subtitle": "{month} {year} · {day}-kun / {days} · savdo QQS bilan, qaytarishlar ayirilgan",
+    "by": {
+      "label": "Kesim",
+      "BRANCH": "Filiallar",
+      "OPERATOR": "Operatorlar",
+      "ZONE": "Zonalar",
+      "MANUFACTURER": "Ishlab chiqaruvchilar"
+    },
+    "monthPlan": "Oy rejasi",
+    "noPlan": "Reja kiritilmagan",
+    "noPlanHint": "Operatorlar uchun savdo rejasini «Operatorlar KPI» sahifasida kiriting.",
+    "setPlan": "Reja kiritish",
+    "factLine": "Fakt: {fact} {unit} ({pct}) · vaqt oʻtdi: {time}%",
+    "factLineNoPlan": "Fakt: {fact} {unit} · vaqt oʻtdi: {time}%",
+    "badge": {
+      "DONE": "Reja bajarildi",
+      "ON_TRACK": "Rejada",
+      "NEAR": "Biroz ortda",
+      "BEHIND": "Ortda",
+      "NO_PLAN": "Reja yoʻq"
+    },
+    "today": "Bugun ({pct}%)",
+    "planEnd": "Reja {plan}",
+    "kpi": {
+      "forecast": "Oy oxiri prognozi",
+      "left": "Rejagacha qoldi",
+      "needed": "Kerakli temp",
+      "current": "Hozirgi temp",
+      "perDay": "{v} {unit}/kun",
+      "done": "Reja bajarildi"
+    },
+    "range": "Oraliq: {low} – {high} {unit}",
+    "chart": {
+      "title": "Yigʻma savdo: reja chizigʻi, fakt va prognoz ({unit})",
+      "plan": "Reja",
+      "fact": "Fakt",
+      "forecast": "Prognoz",
+      "aria": "Yigʻma savdo: bugungacha {fact} {unit}, oy oxiri prognozi {forecast} {unit}"
+    },
+    "table": {
+      "title": "{by} kesimi",
+      "name": {
+        "BRANCH": "Filial",
+        "OPERATOR": "Operator",
+        "ZONE": "Zona",
+        "MANUFACTURER": "Ishlab chiqaruvchi"
+      },
+      "plan": "Reja",
+      "fact": "Fakt",
+      "progress": "Bajarilishi",
+      "forecast": "Prognoz",
+      "needed": "Kerakli temp",
+      "prev": "Oʻtgan oy shu kungacha",
+      "change": "Oʻzgarish",
+      "status": "Holat",
+      "none": {
+        "BRANCH": "Filialsiz",
+        "OPERATOR": "Operator biriktirilmagan",
+        "ZONE": "Zonasiz mijozlar",
+        "MANUFACTURER": "Ishlab chiqaruvchi koʻrsatilmagan"
+      },
+      "behind": "{n} operator",
+      "empty": "Bu oyda savdo yoʻq",
+      "emptyHint": "Oʻtkazilgan sotuvlar boʻlganda bu yerda kesim koʻrinadi.",
+      "open": "{name} — operatorlar kesimini ochish"
+    },
+    "status": {
+      "DONE": "Reja bajarildi",
+      "ON_TRACK": "Reja bajariladi",
+      "NEAR": "Yaqin",
+      "BEHIND": "Ortda",
+      "NO_PLAN": "Reja yoʻq"
+    },
+    "back": "Barcha filiallar",
+    "note": "Prognoz: hozirgi kunlik temp, hafta kunlari taʼsiri (oxirgi 13 hafta) bilan; oraliq — oxirgi 3 oy xatosi. Reja — operatorlar savdo rejalari (filial — uning operatorlari rejalari yigʻindisi).",
+    "noteBranch": " Qator bosilsa — operatorlar kesimi.",
+    "noteNoPlan": " Zona va ishlab chiqaruvchi uchun reja kiritilmaydi — oʻtgan oyning shu kuni bilan solishtiriladi."
   }
 }

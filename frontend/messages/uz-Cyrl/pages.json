@@ -65,5 +65,6 @@
   "reportsDebtCollection": "Қарз ва ундириш",
   "reportsCashFlow": "Пул оқими прогнози",
   "reportsStockHealth": "Омбор саломатлиги",
-  "reportsStuckOrders": "Туриб қолган буюртмалар"
+  "reportsStuckOrders": "Туриб қолган буюртмалар",
+  "reportsPlanFact": "Режа ва факт"
 }

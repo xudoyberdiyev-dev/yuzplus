@@ -17,6 +17,7 @@ import {
   ScrollText,
   Timer,
   TrendingUp,
+  Target,
   Undo2,
   UserCheck,
   Users,
@@ -35,6 +36,7 @@ export type ReportKey =
   | "profit-loss"
   | "debt-collection"
   | "cash-flow"
+  | "plan-fact"
   | "stock-health"
   | "stuck-orders"
   | "products"
@@ -130,6 +132,15 @@ export const REPORTS: ReportEntry[] = [
     href: "/reports/director/cash-flow",
     anyOf: REPORT_KEYS,
     allOf: ["cdebt.view", "sdebt.view", "cash.view"],
+  },
+  {
+    key: "plan-fact",
+    group: "sales",
+    icon: Target,
+    title: "Reja va fakt",
+    description: "Oy rejasi va fakt, oy oxiri prognozi, kerakli temp; filiallar, operatorlar, zonalar va ishlab chiqaruvchilar kesimida.",
+    href: "/reports/director/plan-fact",
+    anyOf: REPORT_KEYS,
   },
   {
     key: "stock-health",
