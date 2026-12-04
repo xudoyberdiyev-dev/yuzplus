@@ -20,6 +20,7 @@ import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
+import { ActBonusSection } from "@/features/debts/act-bonus";
 import { useBranches } from "@/features/employees/api";
 import { searchCustomers } from "@/features/orders/api";
 import { searchSuppliers } from "@/features/receipts/api";
@@ -673,6 +674,7 @@ export function ReconViewPage({ id }: { id: number }) {
             z: formatMoney(d.act.closing),
           })}
         </p>
+        {d.act.bonus ? <ActBonusSection bonus={d.act.bonus} /> : null}
         <div className="grid gap-6 pt-2 md:grid-cols-2">
           {[our, h.counterparty].map((name) => (
             <div key={name} className="flex flex-col gap-3.5">

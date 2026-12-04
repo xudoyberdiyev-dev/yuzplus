@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
+import { ActBonusSection } from "@/features/debts/act-bonus";
 import { ActFiles } from "@/features/debts/act-files";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -110,6 +111,7 @@ export function ActSection(props: { side: "CUSTOMER" | "SUPPLIER"; counterpartyI
         />
       )}
       <p className="text-caption text-text-secondary">{t(`legend.${props.side}`)}</p>
+      {act.data?.bonus ? <ActBonusSection bonus={act.data.bonus} /> : null}
     </div>
   );
 }
