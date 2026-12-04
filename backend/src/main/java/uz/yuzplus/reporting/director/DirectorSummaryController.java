@@ -25,7 +25,7 @@ class DirectorSummaryController {
     @GetMapping("/api/reports/director/summary")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view') and hasAuthority('cdebt.view')")
     @Operation(summary = "Direktor analitikasi (DH6): shu oyda mijozlardan tushgan pul va o'tgan oyning shu kunigacha tushgani")
-    DirectorSummaryReport.DirectorSummaryView summary(@RequestParam(required = false) Long branchId) {
+    DirectorSummaryReport.DirectorSummaryView directorSummary(@RequestParam(required = false) Long branchId) {
         return report.summary(currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized")), branchId);
     }
 }

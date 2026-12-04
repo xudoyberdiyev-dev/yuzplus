@@ -16017,6 +16017,34 @@
         "tags" : [ "reports" ]
       }
     },
+    "/api/reports/director/summary" : {
+      "get" : {
+        "operationId" : "directorSummary",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectorSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Direktor analitikasi (DH6): shu oyda mijozlardan tushgan pul va o'tgan oyning shu kunigacha tushgani",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/reports/expenses" : {
       "get" : {
         "operationId" : "expenses",
@@ -28859,6 +28887,32 @@
           }
         },
         "required" : [ "platform", "token" ]
+      },
+      "DirectorSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "collected" : {
+            "type" : "string",
+            "description" : "Shu oy boshidan bugungacha mijozlardan tushgan pul"
+          },
+          "collectedPrev" : {
+            "type" : "string",
+            "description" : "O'tgan oyning shu kunigacha tushgan pul"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "Oy, YYYY-MM"
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "collected", "collectedPrev", "month", "today" ]
       },
       "DocPayment" : {
         "type" : "object",

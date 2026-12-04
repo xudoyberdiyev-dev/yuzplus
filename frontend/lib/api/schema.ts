@@ -7224,6 +7224,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Direktor analitikasi (DH6): shu oyda mijozlardan tushgan pul va o'tgan oyning shu kunigacha tushgani */
+        get: operations["directorSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/expenses": {
         parameters: {
             query?: never;
@@ -12643,6 +12660,18 @@ export interface components {
             platform: "ANDROID" | "IOS";
             /** @description ExponentPushToken[…] */
             token: string;
+        };
+        DirectorSummaryView: {
+            /** Format: int64 */
+            branchId?: number;
+            /** @description Shu oy boshidan bugungacha mijozlardan tushgan pul */
+            collected: string;
+            /** @description O'tgan oyning shu kunigacha tushgan pul */
+            collectedPrev: string;
+            /** @description Oy, YYYY-MM */
+            month: string;
+            /** Format: date */
+            today: string;
         };
         DocPayment: {
             /** Format: date */
@@ -30553,6 +30582,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    directorSummary: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorSummaryView"];
+                };
             };
         };
     };
