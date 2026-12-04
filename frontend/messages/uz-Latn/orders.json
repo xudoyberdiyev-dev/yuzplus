@@ -1096,7 +1096,20 @@
     "byPayment": "toʻlov turi boʻyicha",
     "toReserve": "Zaxira kodlarga oʻtkazish",
     "toCustomer": "Mijoz nomiga oʻtkazish",
-    "changed": "Kodlar egasi oʻzgartirildi"
+    "changed": "Kodlar egasi oʻzgartirildi",
+    "lineCustomer": "Mijozga",
+    "lineReserve": "Zaxiraga",
+    "lineAria": "«{product}» kodlari kimga",
+    "mode": {
+      "NONE": "Zaxirasiz",
+      "PARTIAL": "Qisman zaxira",
+      "FULL": "Toʻliq zaxira"
+    },
+    "summary": "Mijozga: {c} ta qator · Zaxiraga: {r} ta qator",
+    "lineChanged": "Qator kodlari oʻzgartirildi",
+    "linesTitle": "Qatorlar boʻyicha",
+    "finishSummary": "Yakunlash xulosasi",
+    "lineHint": "Butun qator bir tomonga oʻtadi (quti va ichidagi donalar ham). Boshlangʻich taklif — toʻlov turidan."
   },
   "invoiceForms": {
     "title": "Faktura — oldindan koʻrish va tuzatish",

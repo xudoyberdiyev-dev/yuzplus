@@ -60,5 +60,9 @@
   "batchEdit": "Partiyalarni tahrirlash",
   "onlinePayments": "Online toʻlovlar",
   "boxLabels": "Quti etiketkalari",
-  "kpi": "Operatorlar KPI"
+  "kpi": "Operatorlar KPI",
+  "reportsProfitLoss": "Foyda va zarar",
+  "reportsDebtCollection": "Qarz va undirish",
+  "reportsCashFlow": "Pul oqimi prognozi",
+  "reportsStockHealth": "Ombor salomatligi"
 }

@@ -8,6 +8,8 @@ import type { components } from "@/lib/api/schema";
 /** O10c «Zaxira kodlar»: «Zaxira kodlarga» egali buyurtmalar yetkazilganda tushgan markirovka kodlari. */
 export type ReserveCode = components["schemas"]["ReserveCode"];
 export type ReserveStatus = ReserveCode["status"];
+/** O26: buyurtma zaxiraga qisman yoki toʻliq ketgan. */
+export type ReserveCoverage = ReserveCode["coverage"];
 
 export const ZCODES_VIEW = "zcodes.view";
 export const ZCODES_EDIT = "zcodes.edit";
@@ -18,6 +20,7 @@ export type ReserveFilter = {
   from: string | null;
   to: string | null;
   q: string;
+  coverage?: ReserveCoverage | null;
 };
 
 function query(f: ReserveFilter) {
@@ -27,6 +30,7 @@ function query(f: ReserveFilter) {
     from: f.from ?? undefined,
     to: f.to ?? undefined,
     q: f.q.trim() || undefined,
+    coverage: f.coverage ?? undefined,
   };
 }
 

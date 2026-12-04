@@ -15,6 +15,9 @@ final class ReserveCodeModels {
     /** Zaxirada / Ishlatildi / Hisobdan chiqarildi. */
     enum ReserveStatus { IN_RESERVE, USED, WRITTEN_OFF }
 
+    /** O26: buyurtma zaxiraga qisman (ayrim qatorlari) yoki to'liq ketgan. */
+    enum ReserveCoverage { PARTIAL, FULL }
+
     record ReserveCode(
             long id,
             ReserveStatus status,
@@ -34,12 +37,13 @@ final class ReserveCodeModels {
             @Schema(description = "Zaxiraga tushgan payt (yetkazilgan)") Instant createdAt,
             @Schema(nullable = true) Instant changedAt,
             @Schema(nullable = true) String changedBy,
-            @Schema(nullable = true) String note) {}
+            @Schema(nullable = true) String note,
+            @Schema(description = "O26: buyurtma zaxiraga qisman yoki to'liq ketgan") ReserveCoverage coverage) {}
 
     record ReserveCodePage(List<ReserveCode> items, long total, int page, int size,
             @Schema(description = "Holat bo'yicha sonlar (boshqa filtrlar bilan)") long inReserve, long used, long writtenOff) {}
 
-    record ReserveCodeFilter(Long branchId, Long productId, ReserveStatus status, LocalDate from, LocalDate to, String q) {}
+    record ReserveCodeFilter(Long branchId, Long productId, ReserveStatus status, LocalDate from, LocalDate to, String q, ReserveCoverage coverage) {}
 
     record ReserveCloseRequest(@NotBlank(message = "{validation.required}") @Size(max = 300) String note) {}
 }

@@ -28,6 +28,7 @@ import {
   ZCODES_EDIT,
   ZCODES_VIEW,
   type ReserveCode,
+  type ReserveCoverage,
   type ReserveFilter,
   type ReserveStatus,
 } from "./api";
@@ -61,7 +62,7 @@ export function ReserveCodesPage() {
     setF((x) => ({ ...x, ...patch }));
     setPage(1);
   }
-  const filtered = f.q.trim() !== "" || f.from !== null || f.to !== null || f.branchId !== null;
+  const filtered = f.q.trim() !== "" || f.coverage != null || f.from !== null || f.to !== null || f.branchId !== null;
   const d = list.data;
 
   const columns: TableColumn<ReserveCode>[] = [
@@ -94,6 +95,7 @@ export function ReserveCodesPage() {
         <div className="flex flex-col">
           <span className="font-mono">{z.orderNumber}</span>
           <span className="text-caption text-text-secondary">{z.customer}</span>
+          <span className="text-caption text-text-secondary">{t(`coverage.${z.coverage}`)}</span>
         </div>
       ),
     },
@@ -177,6 +179,16 @@ export function ReserveCodesPage() {
                   />
                 </div>
               ) : null}
+              <div className="w-44">
+                <Select
+                  label={t("coverage.label")}
+                  size="sm"
+                  value={f.coverage ?? null}
+                  onChange={(v) => apply({ coverage: v ? (v as ReserveCoverage) : null })}
+                  placeholder={t("coverage.all")}
+                  options={(["PARTIAL", "FULL"] as const).map((c) => ({ value: c, label: t(`coverage.${c}`) }))}
+                />
+              </div>
               <DayField label={t("from")} value={f.from} invalid={t("dateInvalid")} onApply={(from) => apply({ from })} />
               <DayField label={t("to")} value={f.to} invalid={t("dateInvalid")} onApply={(to) => apply({ to })} />
             </div>

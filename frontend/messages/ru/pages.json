@@ -60,5 +60,9 @@
   "batchEdit": "Редактирование партий",
   "onlinePayments": "Онлайн-оплаты",
   "boxLabels": "Этикетки коробок",
-  "kpi": "KPI операторов"
+  "kpi": "KPI операторов",
+  "reportsProfitLoss": "Прибыль и убытки",
+  "reportsDebtCollection": "Долги и взыскание",
+  "reportsCashFlow": "Прогноз денежного потока",
+  "reportsStockHealth": "Здоровье склада"
 }

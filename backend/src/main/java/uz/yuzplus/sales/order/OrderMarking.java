@@ -584,7 +584,7 @@ class OrderMarking {
     @Transactional(readOnly = true)
     MarkCodePage customerCodes(Actor actor, long customerId, String q, int page, int size) {
         StringBuilder where = new StringBuilder("WHERE o.customer_id = :c AND o.status = 'DELIVERED' AND m.status = 'SOLD' AND "
-                + CodesOwners.EFFECTIVE + " = 'CUSTOMER'");
+                + CodesOwners.LINE_EFFECTIVE + " = 'CUSTOMER'");
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("c", customerId);
         if (!actor.allBranches()) {
@@ -683,6 +683,7 @@ class OrderMarking {
                 .query((rs, n) -> new MarkingModels.UnmarkedLine(rs.getLong("id"), rs.getInt("line_no"), rs.getString("code"), rs.getString("name"),
                         rs.getString("unit"), rs.getInt("qty"), rs.getBoolean("confirmed")))
                 .list();
+        List<CodesOwners.LineOwner> owners = CodesOwners.lineOwners(jdbc, id);
         List<MarkLine> lines = new ArrayList<>();
         int scannedQty = 0;
         int neededQty = 0;
@@ -697,7 +698,9 @@ class OrderMarking {
             scannedQty += scanned;
             neededQty += r.qty();
             complete &= scanned == r.qty();
-            lines.add(new MarkLine(r.id(), r.lineNo(), r.code(), r.name(), kindOf(r.unit()), r.qty(), scanned, batches));
+            CodesOwners.LineOwner lo = owners.stream().filter(x -> x.lineId() == r.id()).findFirst()
+                    .orElseGet(() -> new CodesOwners.LineOwner(r.id(), CodesOwners.info(jdbc, id).owner(), false));
+            lines.add(new MarkLine(r.id(), r.lineNo(), r.code(), r.name(), kindOf(r.unit()), r.qty(), scanned, batches, lo.owner(), lo.manual()));
         }
         int boxCodes = (int) codes.stream().filter(c -> c.kind() == MarkKind.AGGREGATE).count();
         int boxUnits = codes.stream().filter(c -> c.kind() == MarkKind.AGGREGATE).mapToInt(MarkCode::units).sum();
@@ -705,7 +708,7 @@ class OrderMarking {
         return new MarkWork(h.id(), h.number(), h.customer(), h.status(), h.markMinutes(), h.marker(), h.markerId(), h.startedAt(),
                 deadline(h.startedAt(), h.markMinutes()), lines, unmarked, codes, boxCodes, boxUnits, unitCodes, scannedQty, neededQty,
                 complete && unmarked.stream().allMatch(MarkingModels.UnmarkedLine::confirmed) && !(rows.isEmpty() && unmarked.isEmpty()),
-                rows.isEmpty() && !unmarked.isEmpty(), h.exportedAt());
+                rows.isEmpty() && !unmarked.isEmpty(), h.exportedAt(), CodesOwners.mode(owners, CodesOwners.info(jdbc, id).owner()));
     }
 
     static MarkKind kindOf(String unitShortName) {

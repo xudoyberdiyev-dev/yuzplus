@@ -19,11 +19,11 @@ export interface PeriodState {
 }
 
 /** Bosh sahifa davri holati: Bugun / Hafta / Oy / Ixtiyoriy (SPEC 8). */
-export function usePeriodState(initial: PeriodPreset = "today"): PeriodState {
+export function usePeriodState(initial: PeriodPreset = "today", custom?: { from: string; to: string }): PeriodState {
   const today = todayTashkent();
-  const [preset, setPreset] = useState<PeriodPreset>(initial);
-  const [customFrom, setCustomFrom] = useState(formatIsoDate(today));
-  const [customTo, setCustomTo] = useState(formatIsoDate(today));
+  const [preset, setPreset] = useState<PeriodPreset>(custom ? "custom" : initial);
+  const [customFrom, setCustomFrom] = useState(formatIsoDate(custom?.from ?? today));
+  const [customTo, setCustomTo] = useState(formatIsoDate(custom?.to ?? today));
   const range =
     preset === "custom" ? { from: parseUzDate(customFrom) ?? null, to: parseUzDate(customTo) ?? null } : periodRange(preset, today);
   return { preset, setPreset, customFrom, setCustomFrom, customTo, setCustomTo, range };

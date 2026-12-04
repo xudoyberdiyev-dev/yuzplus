@@ -68,7 +68,7 @@ class MarkingCodeReport {
             SELECT m.id, coalesce(m.scanned_raw, m.raw) AS scanned, m.gtin, m.serial, m.batch_no, coalesce(m.expiry_date, bt.expiry_date) AS expiry,
                    m.kind, m.status, m.scanned_at, p.id AS product_id, p.name AS product, o.id AS order_id, o.number AS order_number,
                    c.id AS customer_id, c.name AS customer, b.name AS branch, z.status AS reserve_status,
-            """ + CodesOwners.EFFECTIVE + " AS owner";
+            """ + CodesOwners.LINE_EFFECTIVE + " AS owner";
 
     private static final String FROM = """
              FROM sales_order_mark m JOIN sales_order o ON o.id = m.order_id JOIN sales_order_line l ON l.id = m.line_id
@@ -117,13 +117,13 @@ class MarkingCodeReport {
             where.append(" AND m.status <> 'REMOVED'");
         }
         record Counts(long customer, long reserve, long sold) {}
-        Counts counts = jdbc.sql("SELECT count(*) FILTER (WHERE " + CodesOwners.EFFECTIVE + " = 'CUSTOMER') AS cu, count(*) FILTER (WHERE "
-                        + CodesOwners.EFFECTIVE + " = 'RESERVE') AS re, count(*) FILTER (WHERE m.status = 'SOLD') AS so" + FROM + where)
+        Counts counts = jdbc.sql("SELECT count(*) FILTER (WHERE " + CodesOwners.LINE_EFFECTIVE + " = 'CUSTOMER') AS cu, count(*) FILTER (WHERE "
+                        + CodesOwners.LINE_EFFECTIVE + " = 'RESERVE') AS re, count(*) FILTER (WHERE m.status = 'SOLD') AS so" + FROM + where)
                 .params(params)
                 .query((rs, n) -> new Counts(rs.getLong("cu"), rs.getLong("re"), rs.getLong("so")))
                 .single();
         if (f.owner() != null) {
-            where.append(" AND ").append(CodesOwners.EFFECTIVE).append(" = :owner");
+            where.append(" AND ").append(CodesOwners.LINE_EFFECTIVE).append(" = :owner");
             params.put("owner", f.owner().name());
         }
         long total = jdbc.sql("SELECT count(*)" + FROM + where).params(params).query(Long.class).single();

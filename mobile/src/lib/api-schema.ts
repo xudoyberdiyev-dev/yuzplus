@@ -3360,6 +3360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marking/orders/{id}/lines/{lineId}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qator kodlari egasi (O26)
+         * @description «Mijozga» yoki «Zaxiraga» — butun dori qatori (quti va donalar birga). Markirovkachi — «Markirovkada» holatida, rahbar (marking.owner) — yetkazilguncha. Har o'zgarish auditga yoziladi.
+         */
+        post: operations["setLineOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/orders/{id}/scan": {
         parameters: {
             query?: never;
@@ -6896,6 +6916,125 @@ export interface paths {
         };
         /** Buxgalter natijasi .xlsx */
         get: operations["export_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pul oqimi prognozi (DH3): hozirgi pul (kassa/bank/terminal), keyingi 30/60/90 kun kunma-kun qoldiq (oraliq bilan), mijozlardan tushum (muddat × to'lov intizomi), ta'minotchilarga to'lov, doimiy xarajatlar, pul yetmaydigan kun va katta harakatlar */
+        get: operations["cashFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/debt-collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qarz va undirish (DH2): jami/muddati o'tgan qarz, DSO, 30 kunda kutilayotgan tushum, muddat guruhlari, xavfli mijozlar (xavf balli, tavsiya) va qarz manbai — operator qarzga bergan / haydovchi naqd olmay topshirgan */
+        get: operations["debtCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/debt-collection/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak) */
+        get: operations["debtCollectionExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/profit-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foyda va zarar (DH1): oylar kesimida savdo QQSsiz − qaytarish − tannarx = yalpi foyda; − xarajat guruhlari = sof foyda; joriy oy oxiri taxmini (oraliq bilan) va 2–3 ta avtomatik izoh */
+        get: operations["profitLoss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/profit-loss/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foyda va zarar .xlsx */
+        get: operations["profitLossExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/stock-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ombor salomatligi (DH4): ombor qiymati tannarxda, aylanish, sotilish tezligi guruhlari (90 kunlik sotuv), oʻlik tovar, muddatigacha sotilib ulgurmaydigan partiyalar (FEFO) va tavsiya */
+        get: operations["stockHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/stock-health/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aksiya roʻyxati .xlsx: muddatigacha sotilib ulgurmaydigan partiyalar */
+        get: operations["stockHealthExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11093,6 +11232,36 @@ export interface components {
             /** @description Bugungi chiqim, musbat son */
             todayOut: string;
         };
+        CashFlowView: {
+            bank: string;
+            bigFrom: string;
+            /** Format: int64 */
+            branchId?: number;
+            cash: string;
+            /** Format: int32 */
+            days: number;
+            endHigh: string;
+            endLow: string;
+            endMid: string;
+            /** @description Katta harakatlar (bigFrom dan; bo'lmasa — eng katta 10 tasi) */
+            events: components["schemas"]["CfEvent"][];
+            inflow: string;
+            inflowHigh: string;
+            inflowLow: string;
+            lowest: string;
+            /** Format: date */
+            lowestDate: string;
+            money: string;
+            outOther: string;
+            outSalary: string;
+            outSuppliers: string;
+            outflow: string;
+            points: components["schemas"]["CfPoint"][];
+            shortfall?: components["schemas"]["CfShortfall"];
+            terminal: string;
+            /** Format: date */
+            today: string;
+        };
         CashOp: {
             account: string;
             /** Format: int64 */
@@ -11233,6 +11402,56 @@ export interface components {
             price?: string;
             /** Format: int64 */
             productId: number;
+        };
+        CfEvent: {
+            /** @description Kutilgan summa: + kirim, − chiqim */
+            amount: string;
+            /** @description Shu kun oxirida hisobda qoladi (kutilgan) */
+            balanceAfter: string;
+            /** @enum {string} */
+            certainty: "EXACT" | "MONTHLY" | "LIKELY" | "MAYBE" | "DOUBTFUL" | "UNKNOWN";
+            /** Format: int64 */
+            counterpartyId?: number;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            docs: number;
+            /** @enum {string} */
+            kind: "RECEIVE" | "PAY_SUPPLIER" | "SALARY";
+            name?: string;
+            /** @description Muddati o'tgan hujjatlar (sana taxminiy) */
+            overdue: boolean;
+            /**
+             * Format: int32
+             * @description Mijoz: oxirgi to'lovdan beri kun (to'lov bo'lmagan — null)
+             */
+            silentDays?: number;
+        };
+        CfPoint: {
+            /** Format: date */
+            date: string;
+            high: string;
+            low: string;
+            mid: string;
+        };
+        CfShortfall: {
+            /** @description Yetishmaydi (musbat) */
+            amount: string;
+            causeAmount?: string;
+            /** @description Shu kundagi eng katta to'lov kimga */
+            causeName?: string;
+            collectAmount?: string;
+            /** @description Muddati o'tgan qarzi eng katta mijoz */
+            collectName?: string;
+            /** Format: date */
+            date: string;
+            /** @description Shu kungacha kutilayotgan tushum */
+            inflowUntil: string;
+            /**
+             * Format: date
+             * @description Qoldiq qayta musbat bo'ladigan kun — to'lovni shu kunga kelishish mumkin
+             */
+            recoverDate?: string;
         };
         ChangeCodeRequest: {
             code: string;
@@ -11942,10 +12161,71 @@ export interface components {
         DeactivateRequest: {
             reason: string;
         };
+        DebtAging: {
+            d1to30: string;
+            d31to60: string;
+            d61to90: string;
+            d90plus: string;
+            notDue: string;
+        };
         DebtCard: {
             advance: string;
             debt: string;
             overdue: string;
+        };
+        DebtCollectionView: {
+            aging: components["schemas"]["DebtAging"];
+            /** Format: int64 */
+            branchId?: number;
+            /**
+             * Format: int32
+             * @description Shartnoma bo'yicha o'rtacha to'lov sharti, kun
+             */
+            contractDays?: number;
+            /** Format: int32 */
+            customers: number;
+            debt: string;
+            driverTotal: string;
+            /** Format: int32 */
+            dso?: number;
+            expected30: components["schemas"]["DebtRange"];
+            insights: components["schemas"]["DebtInsight"][];
+            operatorTotal: string;
+            otherTotal: string;
+            overdue: string;
+            /** @description Muddati o'tgan ulushi, %, 1 kasr */
+            overduePct: string;
+            rows: components["schemas"]["DebtCustomer"][];
+            /** Format: date */
+            today: string;
+        };
+        DebtCustomer: {
+            /** @enum {string} */
+            advice: "STOP_AND_RECONCILE" | "OVER_LIMIT" | "CALL" | "WATCH" | "RAISE_LIMIT";
+            /** Format: int64 */
+            counterpartyId: number;
+            creditLimit?: string;
+            debt: string;
+            growing: boolean;
+            /** @enum {string} */
+            level: "HIGH" | "MEDIUM" | "LOW";
+            /**
+             * Format: int32
+             * @description Eng eski muddati o'tgan hujjat necha kun kechikkan
+             */
+            maxOverdueDays: number;
+            name: string;
+            overLimit: boolean;
+            overdue: string;
+            phone?: string;
+            /** Format: int32 */
+            score: number;
+            /**
+             * Format: int32
+             * @description Muddati o'tgan qarz bo'lsa — oxirgi to'lovdan beri (to'lov bo'lmagan — eng eski ochiq hujjatdan) kun
+             */
+            silentDays?: number;
+            sources: components["schemas"]["DebtSources"];
         };
         DebtDoc: {
             branch: string;
@@ -11968,6 +12248,26 @@ export interface components {
             returned: string;
             /** @description Hujjat summasi */
             total: string;
+        };
+        DebtInsight: {
+            amount?: string;
+            /** Format: int32 */
+            count?: number;
+            /** Format: int32 */
+            days?: number;
+            /** Format: int32 */
+            diff?: number;
+            /** @enum {string} */
+            kind: "CONCENTRATION" | "ZONE_DSO" | "TOP_RISK" | "DRIVER_SHARE";
+            name?: string;
+            pct?: string;
+            /** Format: int32 */
+            score?: number;
+        };
+        DebtRange: {
+            high: string;
+            low: string;
+            mid: string;
         };
         DebtReport: {
             /** Format: int64 */
@@ -12036,6 +12336,14 @@ export interface components {
             /** @description Mijoz: savdo zonasi (O6; filial tanlanmasa — barcha filiallardagilar) */
             salesZone?: string;
             tin: string;
+        };
+        DebtSources: {
+            driverTotal: string;
+            drivers: components["schemas"]["SourcePerson"][];
+            operatorTotal: string;
+            operators: components["schemas"]["SourcePerson"][];
+            /** @description Sotuvdan boshqa hujjatlar (boshlang'ich qoldiq va h.k.) */
+            other: string;
         };
         Debtor: {
             branches: string;
@@ -13683,6 +13991,17 @@ export interface components {
             productId: number;
             productName: string;
         };
+        LineOwner: {
+            /** Format: int64 */
+            lineId: number;
+            manual: boolean;
+            /** @enum {string} */
+            owner: "CUSTOMER" | "RESERVE";
+        };
+        LineOwnerRequest: {
+            /** @enum {string} */
+            owner: "CUSTOMER" | "RESERVE";
+        };
         LineRequest: {
             /**
              * Format: int64
@@ -13833,6 +14152,13 @@ export interface components {
             lineId: number;
             /** Format: int32 */
             lineNo: number;
+            /**
+             * @description O26: qator kodlari egasi — «Mijozga» / «Zaxiraga» (markirovkachi tanlaydi; boshlang'ich — to'lov turidan)
+             * @enum {string}
+             */
+            owner: "CUSTOMER" | "RESERVE";
+            /** @description O26: egasi shu qatorda qo'lda tanlangan */
+            ownerManual: boolean;
             productCode: string;
             productName: string;
             /** Format: int32 */
@@ -13912,6 +14238,11 @@ export interface components {
             boxUnits: number;
             /** @description Faol (olib tashlanmagan) kodlar */
             codes: components["schemas"]["MarkCode"][];
+            /**
+             * @description O26: zaxira holati (NONE / PARTIAL / FULL)
+             * @enum {string}
+             */
+            codesMode: "NONE" | "PARTIAL" | "FULL";
             /** @description Barcha kodlar skanerlangan va markirovkasiz qatorlar tasdiqlangan — yakunlash mumkin */
             complete: boolean;
             customer: string;
@@ -14798,6 +15129,11 @@ export interface components {
             cancelledAt?: string;
             cancelledBy?: string;
             /**
+             * @description O26: zaxira holati — markirovkali qatorlar bo'yicha: NONE «Zaxirasiz», PARTIAL «Qisman», FULL «To'liq»
+             * @enum {string}
+             */
+            codesMode: "NONE" | "PARTIAL" | "FULL";
+            /**
              * @description O10b: kodlar egasi (standart — to'lov turidan: Perechisleniye → mijoz, qolgani → zaxira)
              * @enum {string}
              */
@@ -14834,6 +15170,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             issues: components["schemas"]["OrderIssue"][];
+            /** @description O26: markirovkali qatorlar egasi (qator bo'yicha «Mijozga» / «Zaxiraga») */
+            lineOwners: components["schemas"]["LineOwner"][];
             lines: components["schemas"]["OrderLine"][];
             /** Format: int32 */
             markMinutes?: number;
@@ -15583,6 +15921,67 @@ export interface components {
             /** Format: int32 */
             places: number;
         };
+        PnlForecast: {
+            cost: components["schemas"]["PnlRange"];
+            delivery: components["schemas"]["PnlRange"];
+            /** Format: int32 */
+            elapsedDays: number;
+            expenses: components["schemas"]["PnlRange"];
+            gross: components["schemas"]["PnlRange"];
+            grossPer100?: string;
+            /** @description Oraliq oxirgi 3 oy tarixidan (false — tarix yo'q, standart ±10 %) */
+            history: boolean;
+            /** Format: int32 */
+            monthDays: number;
+            net: components["schemas"]["PnlRange"];
+            other: components["schemas"]["PnlRange"];
+            rent: components["schemas"]["PnlRange"];
+            returns: components["schemas"]["PnlRange"];
+            salary: components["schemas"]["PnlRange"];
+            sales: components["schemas"]["PnlRange"];
+            /** @description Oraliq foizi (± %), 1 kasr */
+            spreadPct: string;
+        };
+        PnlInsight: {
+            from?: string;
+            /** @enum {string} */
+            group?: "SALARY" | "DELIVERY" | "RENT" | "OTHER";
+            /** @enum {string} */
+            kind: "MARGIN_DOWN" | "MARGIN_UP" | "EXPENSE_UP" | "NET_FORECAST";
+            pct?: string;
+            to?: string;
+        };
+        PnlMonth: {
+            /** @description CH2: bonus tovar (tannarx 0) sotuvidan foyda, QQSsiz — yalpi foyda ichida, maʼlumot */
+            bonusGoodsProfit: string;
+            /** @description CH2: shu oy tasdiqlangan taʼminotchi chegirmalari (bonus balansga) — maʼlumot, sof foydaga qoʻshilmaydi */
+            bonusReceived: string;
+            cost: string;
+            delivery: string;
+            expenses: string;
+            /** Format: date */
+            from: string;
+            gross: string;
+            /** @description Har 100 so'm savdodan qolgan yalpi foyda, 1 kasr */
+            grossPer100?: string;
+            /** @description YYYY-MM */
+            month: string;
+            net: string;
+            other: string;
+            /** @description Joriy oy (hozirgacha) */
+            partial: boolean;
+            rent: string;
+            returns: string;
+            salary: string;
+            sales: string;
+            /** Format: date */
+            to: string;
+        };
+        PnlRange: {
+            high: string;
+            low: string;
+            mid: string;
+        };
         PointRequest: {
             /** Format: int32 */
             accuracy?: number;
@@ -16193,6 +16592,15 @@ export interface components {
              * @enum {string}
              */
             theme: "light" | "dark" | "system";
+        };
+        ProfitLossView: {
+            /** Format: int64 */
+            branchId?: number;
+            forecast: components["schemas"]["PnlForecast"];
+            insights: components["schemas"]["PnlInsight"][];
+            months: components["schemas"]["PnlMonth"][];
+            /** Format: date */
+            today: string;
         };
         PurchaserHomeView: {
             bonus: components["schemas"]["BonusInfo"];
@@ -16872,6 +17280,11 @@ export interface components {
             /** @description Qavsli kod */
             code: string;
             /**
+             * @description O26: buyurtma zaxiraga qisman yoki to'liq ketgan
+             * @enum {string}
+             */
+            coverage: "PARTIAL" | "FULL";
+            /**
              * Format: date-time
              * @description Zaxiraga tushgan payt (yetkazilgan)
              */
@@ -17058,6 +17471,27 @@ export interface components {
             to: string;
             total: components["schemas"]["ReturnsRow"];
             truncated: boolean;
+        };
+        RiskBatch: {
+            /** @enum {string} */
+            advice: "RETURN_SUPPLIER" | "TRANSFER" | "PROMO";
+            atRisk: string;
+            batch: string;
+            /** @description Kunlik sotuv, 1 kasr */
+            daily: string;
+            /** Format: int32 */
+            daysLeft: number;
+            /** Format: date */
+            expiry?: string;
+            product: string;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int64 */
+            qty: number;
+            /** Format: int64 */
+            sellable: number;
+            /** Format: int32 */
+            sellablePct: number;
         };
         Role: {
             active: boolean;
@@ -17549,6 +17983,22 @@ export interface components {
              */
             headId?: number;
         };
+        SourcePerson: {
+            amount: string;
+            /** Format: int32 */
+            docs: number;
+            /** Format: int64 */
+            employeeId?: number;
+            /** @description null — aniqlanmagan */
+            name?: string;
+        };
+        SpeedGroup: {
+            /** Format: int32 */
+            products: number;
+            /** @enum {string} */
+            speed: "FAST" | "MEDIUM" | "SLOW" | "DEAD";
+            value: string;
+        };
         SplitRequest: {
             /** Format: int32 */
             bag: number;
@@ -17605,6 +18055,44 @@ export interface components {
         StatusRequest: {
             /** @enum {string} */
             status: "NEW" | "IN_PROGRESS" | "DONE" | "CANCELLED";
+        };
+        StockHealthView: {
+            /** Format: int32 */
+            atRiskBatches: number;
+            atRiskValue: string;
+            /** Format: int32 */
+            batches: number;
+            /** Format: int64 */
+            branchId?: number;
+            /** @description O'lik tovar ulushi, %, 1 kasr */
+            deadPct: string;
+            /** Format: int32 */
+            deadProducts: number;
+            deadValue: string;
+            groups: components["schemas"]["SpeedGroup"][];
+            insights: components["schemas"]["StockInsight"][];
+            /** Format: int32 */
+            products: number;
+            risks: components["schemas"]["RiskBatch"][];
+            /** Format: date */
+            today: string;
+            /**
+             * Format: int32
+             * @description Aylanish, kun (90 kunda sotuv yo'q — null)
+             */
+            turnoverDays?: number;
+            value: string;
+        };
+        StockInsight: {
+            amount?: string;
+            /** Format: int32 */
+            count?: number;
+            /** Format: int32 */
+            days?: number;
+            /** @enum {string} */
+            kind: "DEAD_MAKERS" | "AT_RISK" | "RUNNING_OUT";
+            names?: string;
+            pct?: string;
         };
         StockLine: {
             /** Format: int64 */
@@ -24169,6 +24657,33 @@ export interface operations {
             };
         };
     };
+    setLineOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkWork"];
+                };
+            };
+        };
+    };
     scan: {
         parameters: {
             query?: never;
@@ -29216,6 +29731,161 @@ export interface operations {
             };
         };
     };
+    cashFlow: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashFlowView"];
+                };
+            };
+        };
+    };
+    debtCollection: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtCollectionView"];
+                };
+            };
+        };
+    };
+    debtCollectionExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    profitLoss: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitLossView"];
+                };
+            };
+        };
+    };
+    profitLossExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stockHealth: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockHealthView"];
+                };
+            };
+        };
+    };
+    stockHealthExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     expenses: {
         parameters: {
             query?: {
@@ -29673,6 +30343,7 @@ export interface operations {
                 from?: string;
                 to?: string;
                 q?: string;
+                coverage?: "PARTIAL" | "FULL";
                 page?: number;
                 size?: number;
             };
@@ -29702,6 +30373,7 @@ export interface operations {
                 from?: string;
                 to?: string;
                 q?: string;
+                coverage?: "PARTIAL" | "FULL";
             };
             header?: never;
             path?: never;

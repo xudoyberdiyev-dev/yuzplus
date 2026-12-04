@@ -37,7 +37,7 @@ class ReserveCodes {
     }
 
     private static final String SELECT = """
-            SELECT z.id, z.status, z.note, z.created_at, z.changed_at, ch.full_name AS changed_by, b.name AS branch,
+            SELECT z.id, z.status, z.coverage, z.note, z.created_at, z.changed_at, ch.full_name AS changed_by, b.name AS branch,
                    coalesce(m.scanned_raw, m.raw) AS scanned, m.raw, m.gtin, m.serial, m.batch_no, coalesce(m.expiry_date, bt.expiry_date) AS expiry,
                    m.kind, p.id AS product_id, p.name AS product, o.id AS order_id, o.number AS order_number, c.name AS customer
             """;
@@ -75,6 +75,10 @@ class ReserveCodes {
             where.append(" AND z.created_at < :to");
             params.put("to", Timestamp.from(f.to().plusDays(1).atStartOfDay(TASHKENT).toInstant()));
         }
+        if (f.coverage() != null) {
+            where.append(" AND z.coverage = :coverage");
+            params.put("coverage", f.coverage().name());
+        }
         if (f.q() != null && !f.q().isBlank()) {
             where.append(" AND (m.gtin LIKE :q OR upper(m.serial) LIKE :q OR upper(m.batch_no) LIKE :q OR o.number LIKE :q OR upper(p.name) LIKE :q)");
             params.put("q", "%" + f.q().strip().toUpperCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
@@ -97,7 +101,8 @@ class ReserveCodes {
                         rs.getString("batch_no"), rs.getDate("expiry") == null ? null : rs.getDate("expiry").toLocalDate(),
                         MarkingModels.MarkKind.ofDb(rs.getString("kind")), rs.getLong("order_id"),
                         rs.getString("order_number"), rs.getString("customer"), rs.getString("branch"), instant(rs.getTimestamp("created_at")),
-                        instant(rs.getTimestamp("changed_at")), rs.getString("changed_by"), rs.getString("note")))
+                        instant(rs.getTimestamp("changed_at")), rs.getString("changed_by"), rs.getString("note"),
+                        ReserveCodeModels.ReserveCoverage.valueOf(rs.getString("coverage"))))
                 .list();
         return new ReserveCodePage(items, total, page, size, counts.getOrDefault("IN_RESERVE", 0L), counts.getOrDefault("USED", 0L),
                 counts.getOrDefault("WRITTEN_OFF", 0L));

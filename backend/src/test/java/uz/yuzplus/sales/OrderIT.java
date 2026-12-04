@@ -1851,6 +1851,98 @@ class OrderIT {
         send(post("/api/marking/orders/" + o + "/finish"), m, "").andExpect(jsonPath("$.status").value("CHECKING"));
     }
 
+    /**
+     * O26 (egasi 04.12.2026): kodlar egasi dori qatori bo'yicha — markirovkachi «Markirovkada» tanlaydi, rahbar yetkazilguncha; holat
+     * Zaxirasiz / Qisman / To'liq; «Markirovka kodlari» hisobotida egasi qator bo'yicha; buyurtma bo'yicha tanlov qator tanlovlarini bekor
+     * qiladi; parallel tanlov — bitta yozuv; audit.
+     */
+    @Test
+    void lineCodesOwnerChosenByMarker() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie marker = loginAs("MARKER", p.branchId());
+        long[] prods = new long[2];
+        String[] eans = new String[2];
+        for (int i = 0; i < 2; i++) {
+            long prod = product(p, "BY O26 qator " + i, "1000", 0, null, null);
+            String ean = ean13();
+            jdbc.sql("UPDATE product SET marked = true WHERE id = :p").param("p", prod).update();
+            jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", prod).param("b", ean).update();
+            String lot = "LOT-O26-" + i;
+            tx.executeWithoutResult(st -> {
+                long b = ledger.createBatch(prod, lot, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+                ledger.post(new DocRef("BQ", prod, "BQ-" + lot), List.of(Move.in(p.main(), b, 5)));
+            });
+            prods[i] = prod;
+            eans[i] = ean;
+        }
+        long o = draft(operator, order(p, c, new long[][] {{prods[0], 1}, {prods[1], 1}}));
+        send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + o + "/time"), keeper, "{\"pickMinutes\":10,\"markMinutes\":5}").andExpect(status().isOk());
+        send(post("/api/orders/" + o + "/pick/start"), picker, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("MARKING"));
+        long l0 = jdbc.sql("SELECT id FROM sales_order_line WHERE order_id = :o AND product_id = :p").param("o", o).param("p", prods[0])
+                .query(Long.class).single();
+        long l1 = jdbc.sql("SELECT id FROM sales_order_line WHERE order_id = :o AND product_id = :p").param("o", o).param("p", prods[1])
+                .query(Long.class).single();
+        // Perechisleniye → boshlang'ich taklif «Mijozga», zaxirasiz
+        send(post("/api/marking/orders/" + o + "/start"), marker, "")
+                .andExpect(jsonPath("$.codesMode").value("NONE"))
+                .andExpect(jsonPath("$.lines[0].owner").value("CUSTOMER"))
+                .andExpect(jsonPath("$.lines[0].ownerManual").value(false));
+        String serial = "O26" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        send(post("/api/marking/orders/" + o + "/scan"), marker, mark(eans[0], serial + "A", "LOT-O26-0", "D")).andExpect(status().isOk());
+        send(post("/api/marking/orders/" + o + "/scan"), marker, mark(eans[1], serial + "B", "LOT-O26-1", "D")).andExpect(status().isOk());
+        String path = "/api/marking/orders/" + o + "/lines/";
+        // Operator — ruxsat yo'q; markirovkachi — qatorni «Zaxiraga» → «Qisman»
+        send(post(path + l0 + "/owner"), operator, "{\"owner\":\"RESERVE\"}").andExpect(status().isForbidden());
+        send(post(path + l0 + "/owner"), marker, "{\"owner\":\"RESERVE\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codesMode").value("PARTIAL"))
+                .andExpect(jsonPath("$.lines[?(@.lineId == " + l0 + ")].owner").value(hasItem("RESERVE")))
+                .andExpect(jsonPath("$.lines[?(@.lineId == " + l0 + ")].ownerManual").value(hasItem(true)))
+                .andExpect(jsonPath("$.lines[?(@.lineId == " + l1 + ")].owner").value(hasItem("CUSTOMER")));
+        send(post(path + l1 + "/owner"), marker, "{\"owner\":\"RESERVE\"}").andExpect(jsonPath("$.codesMode").value("FULL"));
+        mvc.perform(get("/api/orders/" + o).cookie(keeper))
+                .andExpect(jsonPath("$.codesMode").value("FULL"))
+                .andExpect(jsonPath("$.lineOwners.length()").value(2));
+        // Parallel tanlov (ikki so'rov bir vaqtda) — qatorda bitta yozuv, natija ikkisidan biri
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var a = pool.submit(() -> send(post(path + l1 + "/owner"), marker, "{\"owner\":\"CUSTOMER\"}").andReturn());
+            var b = pool.submit(() -> send(post(path + l1 + "/owner"), keeper, "{\"owner\":\"RESERVE\"}").andReturn());
+            assertThat(a.get().getResponse().getStatus()).isEqualTo(200);
+            assertThat(b.get().getResponse().getStatus()).isEqualTo(200);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM sales_order_line_owner WHERE line_id = :l").param("l", l1).query(Long.class).single()).isEqualTo(1);
+        send(post(path + l1 + "/owner"), marker, "{\"owner\":\"CUSTOMER\"}").andExpect(jsonPath("$.codesMode").value("PARTIAL"));
+        // «Markirovka kodlari» hisoboti: egasi qator bo'yicha
+        mvc.perform(get("/api/reports/marking-codes").param("q", serial).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.reserveOwned").value(1))
+                .andExpect(jsonPath("$.customerOwned").value(1));
+        // Audit: har o'zgarish
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.lineCodesOwner' AND entity_id = :o").param("o", String.valueOf(o))
+                .query(Long.class).single()).isGreaterThanOrEqualTo(3);
+        // Markirovka yakunlangach markirovkachi o'zgartira olmaydi, Ombor mudiri — yetkazilguncha mumkin
+        mvc.perform(get("/api/marking/orders/" + o + "/verify-export").cookie(marker)).andExpect(status().isOk());
+        send(post("/api/marking/orders/" + o + "/finish"), marker, "{\"verified\":true}").andExpect(jsonPath("$.status").value("CHECKING"));
+        send(post(path + l1 + "/owner"), marker, "{\"owner\":\"RESERVE\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("order.codesOwnerMarkingOnly"));
+        send(post(path + l1 + "/owner"), keeper, "{\"owner\":\"RESERVE\"}").andExpect(jsonPath("$.codesMode").value("FULL"));
+        // Buyurtma bo'yicha tanlov — qator tanlovlari bekor, hammasi «Mijozga»
+        send(post("/api/orders/" + o + "/codes-owner"), keeper, "{\"owner\":\"CUSTOMER\"}")
+                .andExpect(jsonPath("$.codesMode").value("NONE"))
+                .andExpect(jsonPath("$.lineOwners[0].manual").value(false));
+        assertThat(jdbc.sql("SELECT count(*) FROM sales_order_line_owner WHERE order_id = :o").param("o", o).query(Long.class).single()).isZero();
+    }
+
     /** E1 (07.11.2026): aralash buyurtma — markirovkali qator skanerlanadi, markirovkasizi tasdiqlanadi; hammasi markirovkasiz — tasdiq. */
     @Test
     void everyOrderPassesMarkingUnmarkedLinesConfirmed() throws Exception {

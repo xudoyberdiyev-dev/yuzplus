@@ -1,0 +1,339 @@
+{
+  "title": "Direktor analitikasi",
+  "crumbs": "Yoʻl",
+  "allBranches": "Barcha filiallar",
+  "branch": "Filial",
+  "excel": "Excel",
+  "pdf": "PDF",
+  "months": {
+    "m1": "Yanvar",
+    "m2": "Fevral",
+    "m3": "Mart",
+    "m4": "Aprel",
+    "m5": "May",
+    "m6": "Iyun",
+    "m7": "Iyul",
+    "m8": "Avgust",
+    "m9": "Sentabr",
+    "m10": "Oktabr",
+    "m11": "Noyabr",
+    "m12": "Dekabr"
+  },
+  "unit": {
+    "mln": "mln",
+    "k": "ming"
+  },
+  "unitLong": {
+    "mln": "million soʻmda",
+    "k": "ming soʻmda"
+  },
+  "pnl": {
+    "forbidden": "Foyda va zarar hisobotini koʻrish uchun hisobotlar va tannarx ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Foyda va zarar",
+    "subtitle": "Savdo − tannarx = yalpi foyda; − xarajatlar = sof foyda · QQSsiz",
+    "window": "Davr",
+    "lastMonths": "Oxirgi {n} oy",
+    "empty": "Bu davrda savdo va xarajat yoʻq",
+    "emptyHint": "Sotuvlar va kassa chiqimlari oʻtkazilgach, hisobot shu yerda chiqadi.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "toDate": "1–{d} kun",
+    "closed": "tugagan oy",
+    "curToDate": "{month} — hozirgacha",
+    "dayRange": "1–{d} {month}",
+    "endOf": "{month} oxirida",
+    "approx": "taxminan",
+    "kpi": {
+      "sales": "Savdo (QQSsiz), {month}",
+      "gross": "Yalpi foyda",
+      "expenses": "Xarajatlar",
+      "net": "Sof foyda"
+    },
+    "forecastRange": "prognoz {low}–{high} {unit}",
+    "per100Vs": "har 100 soʻmdan {v} soʻm ({month}da {prev})",
+    "per100": "har 100 soʻmdan {v} soʻm",
+    "vsPrev": "{pct}% · oʻtgan oyga nisbatan",
+    "netForecast": "Oy oxiri prognozi:",
+    "insights": {
+      "title": "Nima boʻlyapti",
+      "marginDown": "Har 100 soʻmlik savdodan qoladigan foyda <b>{from} soʻmdan {to} soʻmga tushdi</b>.",
+      "marginUp": "Har 100 soʻmlik savdodan qoladigan foyda <b>{from} soʻmdan {to} soʻmga oshdi</b>.",
+      "expenseUp": "Xarajatlarda eng katta oʻsish — <b>{group} (+{pct}%)</b>, oʻtgan oyga nisbatan.",
+      "netLess": "Hozirgi tezlikda oy oxiri sof foydasi <b>{low}–{high} {unit}</b> — {month}dan {pct}% kam.",
+      "netMore": "Hozirgi tezlikda oy oxiri sof foydasi <b>{low}–{high} {unit}</b> — {month}dan {pct}% koʻp.",
+      "net": "Hozirgi tezlikda oy oxiri sof foydasi <b>{low}–{high} {unit}</b>."
+    },
+    "groups": {
+      "SALARY": "xodimlar maoshi",
+      "DELIVERY": "yetkazib berish",
+      "RENT": "ijara va kommunal",
+      "OTHER": "boshqa xarajatlar"
+    },
+    "table": {
+      "title": "Pul qayerdan keldi va qayerga ketdi",
+      "hint": "Yuqoridan pastga oʻqing: sotuvdan xarajatlar ayriladi, oxirida qoʻlimizda qoladigan foyda chiqadi.",
+      "unit": "Hammasi <b>{unit}</b>.",
+      "short": "Qisqa koʻrinish",
+      "byMonth": "Oylar boʻyicha",
+      "line": "Koʻrsatkich",
+      "drill": "Qaysi hujjatlardan yigʻilganini koʻrish",
+      "netRange": "{low}–{high} oraligʻida",
+      "note": "«Taxminan» — 1–{d} {month}dagi kunlik savdodan (hafta kunlari hisobga olingan) hisoblangan, oraliq ±{spread}% · istalgan raqamni bossangiz, u qaysi hujjatlardan yigʻilgani chiqadi.",
+      "noHistory": "Oldingi oylar maʼlumoti yoʻq — oraliq taxminiy."
+    },
+    "lines": {
+      "sales": {
+        "title": "Sotdik",
+        "hint": "dorilar savdosi, QQSsiz"
+      },
+      "returns": {
+        "title": "Qaytib keldi",
+        "hint": "mijozlar qaytargan dori"
+      },
+      "cost": {
+        "title": "Dorilarning oʻz narxi",
+        "hint": "taʼminotchidan necha soʻmga olganmiz"
+      },
+      "gross": {
+        "title": "Savdodan qoldi",
+        "hint": "yalpi foyda"
+      },
+      "salary": {
+        "title": "Xodimlar maoshi va KPI",
+        "hint": "«Ish haqi» moddasi"
+      },
+      "delivery": {
+        "title": "Yetkazib berish",
+        "hint": "benzin, yoʻl xarajati"
+      },
+      "rent": {
+        "title": "Ijara va kommunal",
+        "hint": "«Ijara» va «Kommunal» moddalari"
+      },
+      "other": {
+        "title": "Boshqa xarajatlar",
+        "hint": "qolgan moddalar"
+      },
+      "net": {
+        "title": "Qoʻlimizda qoldi",
+        "hint": "sof foyda"
+      }
+    },
+    "chart": {
+      "title": "Oylar boʻyicha: yalpi foyda va sof foyda",
+      "gross": "Yalpi foyda",
+      "net": "Sof foyda",
+      "forecast": "Prognoz"
+    },
+    "info": {
+      "bonusReceived": {
+        "title": "Olingan chegirmalar",
+        "hint": "taʼminotchi bonus balansiga — maʼlumot, sof foydaga qoʻshilmaydi"
+      },
+      "bonusGoodsProfit": {
+        "title": "Bonus tovar sotuvidan foyda",
+        "hint": "«Savdodan qoldi» ichida — maʼlumot, alohida qoʻshilmaydi"
+      }
+    }
+  },
+  "debt": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar va mijozlar qarzini koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Qarz va undirish",
+    "subtitle": "{date} holatiga · mijozlar qarzi",
+    "remind": "Eslatma roʻyxatini tuzish",
+    "empty": "Mijozlarda qarz yoʻq",
+    "emptyHint": "Qarzga sotuv boʻlganda bu yerda muddatlar, xavfli mijozlar va qarz manbai koʻrinadi.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "kpi": {
+      "debt": "Jami qarz",
+      "customers": "{n} ta mijoz",
+      "overdue": "Muddati oʻtgan",
+      "overduePct": "{pct}% jami qarzdan",
+      "dso": "DSO — qarz necha kunda qaytadi",
+      "days": "{n} kun",
+      "dsoNone": "Oxirgi 90 kunda savdo yoʻq",
+      "contract": "shartnoma boʻyicha {n}",
+      "expected": "30 kunda qaytishi kutiladi",
+      "range": "oraliq {low}–{high}"
+    },
+    "aging": {
+      "title": "Qarz muddatlari",
+      "notDue": "Muddati kelmagan",
+      "d1to30": "1–30 kun",
+      "d31to60": "31–60 kun",
+      "d61to90": "61–90 kun",
+      "d90plus": "90+ kun"
+    },
+    "insights": {
+      "title": "Nima boʻlyapti",
+      "concentration": "Muddati oʻtgan qarzning <b>{pct}%</b> i atigi <b>{count} ta mijozda</b>.",
+      "zoneDso": "<b>{zone}</b> zonasida DSO {days} kun — kompaniya oʻrtachasidan {diff} kun koʻp.",
+      "topRisk": "<b>«{name}»</b> — {days} kun kechikkan, xavf balli <b>{score}/100</b>.",
+      "topRiskNoDays": "<b>«{name}»</b> — xavf balli <b>{score}/100</b>.",
+      "driverShare": "Qarzning <b>{pct}%</b> i ({amount} {unit}) — haydovchi naqd olmay topshirgan yetkazishlardan.",
+      "none": "Hozircha eʼtibor talab qiladigan holat yoʻq."
+    },
+    "table": {
+      "title": "Qarzi eng xavfli mijozlar",
+      "hint": "Mijoz ustiga bosing — qarzni qaysi operator bergani va qaysi haydovchi pulni olmay qoldirgani ochiladi.",
+      "how": "Xavf qanday aniqlanadi: oldin necha marta kechikkani, qarz summasi, qarz oʻsyaptimi, chegaradan oshganmi",
+      "customer": "Mijoz",
+      "debt": "Jami qarzi",
+      "overdue": "Muddati oʻtgani",
+      "silent": "Necha kundan beri toʻlamayapti",
+      "risk": "Xavf",
+      "advice": "Nima qilish kerak",
+      "shown": "Eng xavfli {shown} ta mijoz koʻrsatildi (jami {total} ta).",
+      "card": "Mijoz kartasi",
+      "expand": "Qarz manbaini ochish"
+    },
+    "level": {
+      "HIGH": "Yuqori",
+      "MEDIUM": "Oʻrta",
+      "LOW": "Past"
+    },
+    "advice": {
+      "STOP_AND_RECONCILE": "Yangi buyurtmani toʻxtatish, akt sverka qilish",
+      "OVER_LIMIT": "Qarz chegarasidan oshgan — yangi buyurtma faqat toʻlovdan keyin",
+      "CALL": "Operator qoʻngʻiroq qilsin",
+      "WATCH": "Kuzatib borish",
+      "RAISE_LIMIT": "Qarz chegarasini oshirsa boʻladi"
+    },
+    "source": {
+      "title": "Jami <b>{amount} {unit}</b> qarz qayerdan paydo boʻlgan:",
+      "opShare": "<b>{amount} {unit}</b> — operatorlar qarzga bergan ({pct}%)",
+      "drShare": "<b>{amount} {unit}</b> — haydovchilar pulni olmay qoldirgan ({pct}%)",
+      "other": "Yana {amount} {unit} — boshqa hujjatlar (boshlangʻich qoldiq va h.k.)",
+      "operators": "Operatorlar qarzga bergan",
+      "operatorsHint": "buyurtmani qarzga rasmiylashtirgan · {people} kishi · {docs} ta buyurtma · {amount} {unit}",
+      "drivers": "Haydovchilar pulni olmay qoldirgan",
+      "driversHint": "naqd olinishi kerak edi, lekin pul olinmadi · {people} kishi · {docs} ta yetkazish · {amount} {unit}",
+      "none": "yoʻq",
+      "noDrivers": "Haydovchilar orqali qarz yoʻq — butun qarz operator ruxsati bilan",
+      "noOperators": "Operator orqali qarz yoʻq",
+      "orders": "{n} ta buyurtma",
+      "deliveries": "{n} ta yetkazish",
+      "unknown": "Aniqlanmagan"
+    }
+  },
+  "cash": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar, mijozlar va taʼminotchilar qarzi hamda kassani koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Pul oqimi prognozi",
+    "subtitle": "Kassa + bank + kutilayotgan tushum − toʻlovlar − doimiy xarajatlar · kunma-kun",
+    "window": "{n} kun",
+    "schedule": "Toʻlovlar jadvalini ochish",
+    "alert": {
+      "title": "{date} da pul {amount} {unit} ga yetmaydi.",
+      "cause": "Sabab: {name} ga {pay} {unit} toʻlov muddati, shu kungacha kutilayotgan tushum {inflow} {unit}.",
+      "causeNoName": "Shu kungacha kutilayotgan tushum {inflow} {unit}.",
+      "fixes": "Yechimlar:",
+      "collect": "«{name}» dan {amount} {unit} qarzni undirish",
+      "postpone": "toʻlovni {date} ga kelishish",
+      "postponeAny": "toʻlov muddatini keyinga kelishish"
+    },
+    "ok": "Keyingi {n} kunda pul yetmaydigan kun koʻrinmayapti.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "kpi": {
+      "now": "Hozir pul (kassa + bank)",
+      "nowHint": "Kassa {cash} · Bank {bank} · Terminal {terminal}",
+      "in": "Kutilayotgan tushum, {n} kun",
+      "inHint": "mijozlar qarzi muddati boʻyicha × toʻlov intizomi",
+      "out": "Rejadagi chiqim, {n} kun",
+      "outHint": "taʼminotchilar {sup} · ish haqi {salary} · boshqa {other}",
+      "end": "{n}-kun oxirida",
+      "lowest": "eng past nuqta: {date} · {amount}"
+    },
+    "chart": {
+      "title": "Pul qoldigʻi — kunma-kun ({unit})",
+      "expected": "Kutilgan",
+      "range": "Ehtimoliy oraliq",
+      "zero": "Nol chizigʻi",
+      "aria": "Pul qoldigʻi grafigi: {from} dan {to} gacha, eng past nuqta {date} · {amount}"
+    },
+    "table": {
+      "title": "Yaqin kunlardagi katta toʻlov va tushumlar",
+      "hint": "{amount} {unit} dan kattalari. Oxirgi ustun — shu kundan keyin hisobimizda qancha pul qolishi.",
+      "hintTop": "Eng katta harakatlar. Oxirgi ustun — shu kundan keyin hisobimizda qancha pul qolishi.",
+      "date": "Sana",
+      "what": "Nima boʻladi",
+      "who": "Kimga / kimdan",
+      "sure": "Bu aniqmi?",
+      "amount": "Summa",
+      "left": "Hisobda qoladi",
+      "today": "Bugun, {date}",
+      "nowMoney": "Hozir hisobimizda bor pul",
+      "pay": "Toʻlaymiz",
+      "receive": "Olamiz",
+      "supplier": "{name} (taʼminotchi)",
+      "customerDocs": "{name} ({n} ta hujjat)",
+      "salary": "Xodimlar maoshi ({n} kishi)",
+      "short": "pul yetmaydi",
+      "empty": "Yaqin kunlarda katta toʻlov yoki tushum yoʻq.",
+      "note": "«Bu aniqmi?» — mijozning oxirgi 6 oydagi toʻlov tarixiga qarab · taʼminotchiga toʻlovlar kirim hujjatlaridagi muddatdan olinadi · muddati oʻtgan qarz bir hafta ichida undiriladi deb olinadi"
+    },
+    "sure": {
+      "EXACT": "Aniq — muddat hujjatda",
+      "MONTHLY": "Aniq — har oy",
+      "LIKELY": "Deyarli aniq — bu mijoz doim vaqtida toʻlaydi",
+      "MAYBE": "Ehtimol — mijoz qisman toʻlab boradi",
+      "DOUBTFUL": "Gumon — toʻlov intizomi past",
+      "DOUBTFUL_DAYS": "Gumon — {n} kundan beri toʻlamayapti",
+      "UNKNOWN": "Nomaʼlum — toʻlov tarixi yoʻq"
+    }
+  },
+  "stock": {
+    "forbidden": "Bu hisobotni koʻrish uchun hisobotlar va tannarxni koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Ombor salomatligi",
+    "subtitle": "{date} holatiga · tannarxda",
+    "promo": "Aksiya roʻyxatini tuzish",
+    "empty": "Omborda qoldiq yoʻq",
+    "emptyHint": "Kirim qilinganda bu yerda ombor qiymati, sotilish tezligi va xavfli partiyalar koʻrinadi.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "kpi": {
+      "value": "Ombor qiymati",
+      "valueHint": "{products} SKU · {batches} partiya",
+      "turnover": "Aylanish",
+      "days": "{n} kun",
+      "turnoverNone": "Oxirgi 90 kunda sotuv yoʻq",
+      "turnoverHint": "qoldiq oʻrtacha necha kunda sotiladi",
+      "dead": "Oʻlik tovar (90 kun sotilmagan)",
+      "deadHint": "{n} SKU · ombor qiymatining {pct}%",
+      "risk": "Sotilib ulgurmaydi",
+      "riskHint": "{n} partiya · muddatigacha sotilmaydi"
+    },
+    "groups": {
+      "title": "Ombor qiymati: sotilish tezligi boʻyicha",
+      "FAST": "Tez (≤ 30 kun)",
+      "MEDIUM": "Oʻrta (31–60 kun)",
+      "SLOW": "Sekin (61+ kun)",
+      "DEAD": "Oʻlik (90 kun sotilmagan)",
+      "note": "{unit} · tezlik: oxirgi 90 kunlik sotuv asosida, qoldiq necha kunda tugashi"
+    },
+    "insights": {
+      "title": "Nima boʻlyapti",
+      "deadMakers": "Oʻlik tovarning <b>{pct}%</b> i {count} ta ishlab chiqaruvchida: {names}.",
+      "atRisk": "{count} ta partiya sotish tezligiga koʻra muddatigacha tugamaydi — <b>{amount} {unit}</b> zarar xavfi. Aksiya yoki taʼminotchiga qaytarishni koʻring.",
+      "runningOut": "{count} ta tez sotiladigan dori <b>{days} kun ichida tugaydi</b> — xaridga buyurtma kerak.",
+      "none": "Hozircha eʼtibor talab qiladigan holat yoʻq."
+    },
+    "table": {
+      "title": "Muddatigacha sotilib ulgurmaydigan partiyalar",
+      "method": "prognoz: oʻrtacha kunlik sotuv × muddatgacha qolgan kun",
+      "product": "Mahsulot · partiya",
+      "expiry": "Muddat",
+      "qty": "Qoldiq",
+      "daily": "Kunlik sotuv",
+      "sellable": "Sotilib ulguradi",
+      "risk": "Xavfdagi summa",
+      "advice": "Tavsiya",
+      "daysLeft": "{n} kun",
+      "expired": "muddati oʻtgan",
+      "empty": "Barcha partiyalar muddatigacha sotilib ulguradi.",
+      "shown": "Eng katta {shown} ta partiya koʻrsatildi (jami {total} ta)."
+    },
+    "advice": {
+      "RETURN_SUPPLIER": "Taʼminotchiga qaytarish",
+      "TRANSFER": "Boshqa filialga koʻchirish",
+      "PROMO": "Aksiya (chegirma)"
+    }
+  }
+}

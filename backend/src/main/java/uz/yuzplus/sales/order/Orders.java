@@ -688,6 +688,7 @@ class Orders {
         String total = totalMoney.toString();
         Money gross = draft ? ev.gross() : storedGross;
         CodesOwners.Info owner = CodesOwners.info(jdbc, id);
+        List<CodesOwners.LineOwner> lineOwners = CodesOwners.lineOwners(jdbc, id);
         return Optional.of(new OrderDetail(h.id(), h.number(), h.branchId(), h.warehouseId(), h.warehouse(), h.customerId(), h.customer(),
                 h.customerTin(), h.orderDate().toLocalDate(), DeliveryType.valueOf(h.deliveryType()), localDate(h.deliveryDate()), h.address(),
                 PaymentType.valueOf(h.paymentType()), h.note(), status,
@@ -699,7 +700,7 @@ class Orders {
                 instant(h.pickStartedAt()), instant(h.pickFinishedAt()), h.fefoDeviation(), h.places(), documents(id),
                 holder(id, status, DeliveryType.valueOf(h.deliveryType())), lines,
                 jdbc.sql("SELECT unnest(repick_line_ids) FROM sales_order WHERE id = :id").param("id", id).query(Long.class).list(),
-                owner.owner(), owner.manual()));
+                owner.owner(), owner.manual(), CodesOwners.mode(lineOwners, owner.owner()), lineOwners));
     }
 
     /** O13: mahsulotlarning ombordagi joyi (catalog moduli jadvali, faqat o'qish). */

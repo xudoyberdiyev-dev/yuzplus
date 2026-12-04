@@ -66,9 +66,10 @@ class ReserveCodeController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) ReserveCodeModels.ReserveCoverage coverage,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return codes.list(actor(), new ReserveCodeFilter(branchId, productId, status, from, to, q), Math.max(page, 0), Math.clamp(size, 1, 200));
+        return codes.list(actor(), new ReserveCodeFilter(branchId, productId, status, from, to, q, coverage), Math.max(page, 0), Math.clamp(size, 1, 200));
     }
 
     @PostMapping("/{id}/use")
@@ -95,8 +96,9 @@ class ReserveCodeController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) ReserveCodeModels.ReserveCoverage coverage,
             HttpServletResponse response) throws IOException {
-        ReserveCodePage data = codes.list(actor(), new ReserveCodeFilter(branchId, productId, status, from, to, q), 0, MAX_EXPORT_ROWS);
+        ReserveCodePage data = codes.list(actor(), new ReserveCodeFilter(branchId, productId, status, from, to, q, coverage), 0, MAX_EXPORT_ROWS);
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"zaxira-kodlar.xlsx\"");
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {

@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   Package,
   ReceiptText,
+  Scale,
   ScanBarcode,
   ScrollText,
   Timer,
@@ -30,6 +31,10 @@ import { MyReports } from "./saved-reports";
 export type ReportKey =
   | "sales"
   | "gross-profit"
+  | "profit-loss"
+  | "debt-collection"
+  | "cash-flow"
+  | "stock-health"
   | "products"
   | "returns"
   | "expenses"
@@ -89,6 +94,48 @@ export const REPORTS: ReportEntry[] = [
     title: "Yalpi foyda",
     description: "Sof savdo minus sotilgan partiyalar tannarxi, marja va ustama.",
     href: "/reports/products",
+    anyOf: REPORT_KEYS,
+    allOf: ["prices.cost"],
+    cost: true,
+  },
+  {
+    key: "profit-loss",
+    group: "sales",
+    icon: Scale,
+    title: "Foyda va zarar",
+    description: "Oylar kesimida: savdo − tannarx = yalpi foyda, − xarajatlar = sof foyda; oy oxiri taxmini.",
+    href: "/reports/director/profit-loss",
+    anyOf: REPORT_KEYS,
+    allOf: ["prices.cost"],
+    cost: true,
+  },
+  {
+    key: "debt-collection",
+    group: "sales",
+    icon: HandCoins,
+    title: "Qarz va undirish",
+    description: "Muddati oʻtgan qarz, DSO, xavfli mijozlar va qarz manbai: operator qarzga bergan / haydovchi pulni olmagan.",
+    href: "/reports/director/debt-collection",
+    anyOf: REPORT_KEYS,
+    allOf: ["cdebt.view"],
+  },
+  {
+    key: "cash-flow",
+    group: "sales",
+    icon: Wallet,
+    title: "Pul oqimi prognozi",
+    description: "Keyingi 30/60/90 kun kunma-kun pul qoldigʻi, pul yetmaydigan kun va katta toʻlov/tushumlar.",
+    href: "/reports/director/cash-flow",
+    anyOf: REPORT_KEYS,
+    allOf: ["cdebt.view", "sdebt.view", "cash.view"],
+  },
+  {
+    key: "stock-health",
+    group: "sales",
+    icon: Package,
+    title: "Ombor salomatligi",
+    description: "Ombor qiymati, aylanish, oʻlik tovar va muddatigacha sotilib ulgurmaydigan partiyalar.",
+    href: "/reports/director/stock-health",
     anyOf: REPORT_KEYS,
     allOf: ["prices.cost"],
     cost: true,

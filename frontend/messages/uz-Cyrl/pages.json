@@ -60,5 +60,9 @@
   "batchEdit": "Партияларни таҳрирлаш",
   "onlinePayments": "Онлайн тўловлар",
   "boxLabels": "Қути этикеткалари",
-  "kpi": "Операторлар КПИ"
+  "kpi": "Операторлар КПИ",
+  "reportsProfitLoss": "Фойда ва зарар",
+  "reportsDebtCollection": "Қарз ва ундириш",
+  "reportsCashFlow": "Пул оқими прогнози",
+  "reportsStockHealth": "Омбор саломатлиги"
 }

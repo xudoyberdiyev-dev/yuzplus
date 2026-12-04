@@ -209,7 +209,10 @@ final class OrderModels {
             @Schema(description = "Qator bo'yicha «Yig'ishga qaytarish»dan keyin qayta yig'iladigan qatorlar; bo'sh — barcha qatorlar (SPEC 188)")
             List<Long> repickLineIds,
             @Schema(description = "O10b: kodlar egasi (standart — to'lov turidan: Perechisleniye → mijoz, qolgani → zaxira)") CodesOwner codesOwner,
-            @Schema(description = "Kodlar egasi qo'lda tanlangan") boolean codesOwnerManual) {}
+            @Schema(description = "Kodlar egasi qo'lda tanlangan") boolean codesOwnerManual,
+            @Schema(description = "O26: zaxira holati — markirovkali qatorlar bo'yicha: NONE «Zaxirasiz», PARTIAL «Qisman», FULL «To'liq»")
+            CodesOwners.CodesMode codesMode,
+            @Schema(description = "O26: markirovkali qatorlar egasi (qator bo'yicha «Mijozga» / «Zaxiraga»)") List<CodesOwners.LineOwner> lineOwners) {}
 
     /** Buyurtmadan yozilgan hujjatlar (SPEC 7). */
     record OrderDocuments(
