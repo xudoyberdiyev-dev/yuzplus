@@ -15,6 +15,7 @@ import {
   MAX_REPORT_NAME,
   MAX_REPORTS,
   parseReports,
+  customRangeFromParams,
   presetFromParam,
   removeReport,
   SAVED_REPORTS_KEY,
@@ -37,10 +38,10 @@ function write(list: SavedReport[]) {
   }
 }
 
-/** Hisobot davri: saqlangan hisobotdan ochilsa URL'dagi `period` qoʻllanadi. */
+/** Hisobot davri: saqlangan hisobotdan ochilsa URL'dagi `period` qoʻllanadi; `from`/`to` (ISO, DH1 drill-down) — ixtiyoriy davr. */
 export function useReportPeriod(): PeriodState {
   const params = useSearchParams();
-  return usePeriodState(presetFromParam(params.get("period")));
+  return usePeriodState(presetFromParam(params.get("period")), customRangeFromParams(params.get("from"), params.get("to")));
 }
 
 /** «Saqlash» (prototip Reports — askSave): joriy hisobot sozlamasini nom bilan saqlaydi. */

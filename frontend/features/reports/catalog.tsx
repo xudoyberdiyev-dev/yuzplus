@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   Package,
   ReceiptText,
+  Scale,
   ScanBarcode,
   ScrollText,
   Timer,
@@ -30,6 +31,7 @@ import { MyReports } from "./saved-reports";
 export type ReportKey =
   | "sales"
   | "gross-profit"
+  | "profit-loss"
   | "products"
   | "returns"
   | "expenses"
@@ -89,6 +91,17 @@ export const REPORTS: ReportEntry[] = [
     title: "Yalpi foyda",
     description: "Sof savdo minus sotilgan partiyalar tannarxi, marja va ustama.",
     href: "/reports/products",
+    anyOf: REPORT_KEYS,
+    allOf: ["prices.cost"],
+    cost: true,
+  },
+  {
+    key: "profit-loss",
+    group: "sales",
+    icon: Scale,
+    title: "Foyda va zarar",
+    description: "Oylar kesimida: savdo − tannarx = yalpi foyda, − xarajatlar = sof foyda; oy oxiri taxmini.",
+    href: "/reports/director/profit-loss",
     anyOf: REPORT_KEYS,
     allOf: ["prices.cost"],
     cost: true,

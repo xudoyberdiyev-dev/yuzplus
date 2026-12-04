@@ -13,6 +13,7 @@ import m_counterparties from "@/messages/uz-Latn/counterparties.json";
 import m_customerReturns from "@/messages/uz-Latn/customerReturns.json";
 import m_debts from "@/messages/uz-Latn/debts.json";
 import m_dictionaries from "@/messages/uz-Latn/dictionaries.json";
+import m_director from "@/messages/uz-Latn/director.json";
 import m_employees from "@/messages/uz-Latn/employees.json";
 import m_expectedReceipts from "@/messages/uz-Latn/expectedReceipts.json";
 import m_home from "@/messages/uz-Latn/home.json";
@@ -70,6 +71,7 @@ export const uzLatn = {
   customerReturns: m_customerReturns,
   debts: m_debts,
   dictionaries: m_dictionaries,
+  director: m_director,
   employees: m_employees,
   expectedReceipts: m_expectedReceipts,
   home: m_home,

@@ -1,0 +1,128 @@
+{
+  "title": "Direktor analitikasi",
+  "crumbs": "Yoʻl",
+  "allBranches": "Barcha filiallar",
+  "branch": "Filial",
+  "excel": "Excel",
+  "pdf": "PDF",
+  "months": {
+    "m1": "Yanvar",
+    "m2": "Fevral",
+    "m3": "Mart",
+    "m4": "Aprel",
+    "m5": "May",
+    "m6": "Iyun",
+    "m7": "Iyul",
+    "m8": "Avgust",
+    "m9": "Sentabr",
+    "m10": "Oktabr",
+    "m11": "Noyabr",
+    "m12": "Dekabr"
+  },
+  "unit": {
+    "mln": "mln",
+    "k": "ming"
+  },
+  "unitLong": {
+    "mln": "million soʻmda",
+    "k": "ming soʻmda"
+  },
+  "pnl": {
+    "forbidden": "Foyda va zarar hisobotini koʻrish uchun hisobotlar va tannarx ruxsati kerak. Administratorga murojaat qiling.",
+    "title": "Foyda va zarar",
+    "subtitle": "Savdo − tannarx = yalpi foyda; − xarajatlar = sof foyda · QQSsiz",
+    "window": "Davr",
+    "lastMonths": "Oxirgi {n} oy",
+    "empty": "Bu davrda savdo va xarajat yoʻq",
+    "emptyHint": "Sotuvlar va kassa chiqimlari oʻtkazilgach, hisobot shu yerda chiqadi.",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "toDate": "1–{d} kun",
+    "closed": "tugagan oy",
+    "curToDate": "{month} — hozirgacha",
+    "dayRange": "1–{d} {month}",
+    "endOf": "{month} oxirida",
+    "approx": "taxminan",
+    "kpi": {
+      "sales": "Savdo (QQSsiz), {month}",
+      "gross": "Yalpi foyda",
+      "expenses": "Xarajatlar",
+      "net": "Sof foyda"
+    },
+    "forecastRange": "prognoz {low}–{high} {unit}",
+    "per100Vs": "har 100 soʻmdan {v} soʻm ({month}da {prev})",
+    "per100": "har 100 soʻmdan {v} soʻm",
+    "vsPrev": "{pct}% · oʻtgan oyga nisbatan",
+    "netForecast": "Oy oxiri prognozi:",
+    "insights": {
+      "title": "Nima boʻlyapti",
+      "marginDown": "Har 100 soʻmlik savdodan qoladigan foyda <b>{from} soʻmdan {to} soʻmga tushdi</b>.",
+      "marginUp": "Har 100 soʻmlik savdodan qoladigan foyda <b>{from} soʻmdan {to} soʻmga oshdi</b>.",
+      "expenseUp": "Xarajatlarda eng katta oʻsish — <b>{group} (+{pct}%)</b>, oʻtgan oyga nisbatan.",
+      "netLess": "Hozirgi tezlikda oy oxiri sof foydasi <b>{low}–{high} {unit}</b> — {month}dan {pct}% kam.",
+      "netMore": "Hozirgi tezlikda oy oxiri sof foydasi <b>{low}–{high} {unit}</b> — {month}dan {pct}% koʻp.",
+      "net": "Hozirgi tezlikda oy oxiri sof foydasi <b>{low}–{high} {unit}</b>."
+    },
+    "groups": {
+      "SALARY": "xodimlar maoshi",
+      "DELIVERY": "yetkazib berish",
+      "RENT": "ijara va kommunal",
+      "OTHER": "boshqa xarajatlar"
+    },
+    "table": {
+      "title": "Pul qayerdan keldi va qayerga ketdi",
+      "hint": "Yuqoridan pastga oʻqing: sotuvdan xarajatlar ayriladi, oxirida qoʻlimizda qoladigan foyda chiqadi.",
+      "unit": "Hammasi <b>{unit}</b>.",
+      "short": "Qisqa koʻrinish",
+      "byMonth": "Oylar boʻyicha",
+      "line": "Koʻrsatkich",
+      "drill": "Qaysi hujjatlardan yigʻilganini koʻrish",
+      "netRange": "{low}–{high} oraligʻida",
+      "note": "«Taxminan» — 1–{d} {month}dagi kunlik savdodan (hafta kunlari hisobga olingan) hisoblangan, oraliq ±{spread}% · istalgan raqamni bossangiz, u qaysi hujjatlardan yigʻilgani chiqadi.",
+      "noHistory": "Oldingi oylar maʼlumoti yoʻq — oraliq taxminiy."
+    },
+    "lines": {
+      "sales": {
+        "title": "Sotdik",
+        "hint": "dorilar savdosi, QQSsiz"
+      },
+      "returns": {
+        "title": "Qaytib keldi",
+        "hint": "mijozlar qaytargan dori"
+      },
+      "cost": {
+        "title": "Dorilarning oʻz narxi",
+        "hint": "taʼminotchidan necha soʻmga olganmiz"
+      },
+      "gross": {
+        "title": "Savdodan qoldi",
+        "hint": "yalpi foyda"
+      },
+      "salary": {
+        "title": "Xodimlar maoshi va KPI",
+        "hint": "«Ish haqi» moddasi"
+      },
+      "delivery": {
+        "title": "Yetkazib berish",
+        "hint": "benzin, yoʻl xarajati"
+      },
+      "rent": {
+        "title": "Ijara va kommunal",
+        "hint": "«Ijara» va «Kommunal» moddalari"
+      },
+      "other": {
+        "title": "Boshqa xarajatlar",
+        "hint": "qolgan moddalar"
+      },
+      "net": {
+        "title": "Qoʻlimizda qoldi",
+        "hint": "sof foyda"
+      }
+    },
+    "chart": {
+      "title": "Oylar boʻyicha: yalpi foyda va sof foyda",
+      "gross": "Yalpi foyda",
+      "net": "Sof foyda",
+      "forecast": "Prognoz"
+    }
+  }
+}

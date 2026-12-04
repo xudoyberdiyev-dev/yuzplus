@@ -6904,6 +6904,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/profit-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foyda va zarar (DH1): oylar kesimida savdo QQSsiz − qaytarish − tannarx = yalpi foyda; − xarajat guruhlari = sof foyda; joriy oy oxiri taxmini (oraliq bilan) va 2–3 ta avtomatik izoh */
+        get: operations["profitLoss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/profit-loss/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foyda va zarar .xlsx */
+        get: operations["profitLossExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/expenses": {
         parameters: {
             query?: never;
@@ -15583,6 +15617,63 @@ export interface components {
             /** Format: int32 */
             places: number;
         };
+        PnlForecast: {
+            cost: components["schemas"]["PnlRange"];
+            delivery: components["schemas"]["PnlRange"];
+            /** Format: int32 */
+            elapsedDays: number;
+            expenses: components["schemas"]["PnlRange"];
+            gross: components["schemas"]["PnlRange"];
+            grossPer100?: string;
+            /** @description Oraliq oxirgi 3 oy tarixidan (false — tarix yo'q, standart ±10 %) */
+            history: boolean;
+            /** Format: int32 */
+            monthDays: number;
+            net: components["schemas"]["PnlRange"];
+            other: components["schemas"]["PnlRange"];
+            rent: components["schemas"]["PnlRange"];
+            returns: components["schemas"]["PnlRange"];
+            salary: components["schemas"]["PnlRange"];
+            sales: components["schemas"]["PnlRange"];
+            /** @description Oraliq foizi (± %), 1 kasr */
+            spreadPct: string;
+        };
+        PnlInsight: {
+            from?: string;
+            /** @enum {string} */
+            group?: "SALARY" | "DELIVERY" | "RENT" | "OTHER";
+            /** @enum {string} */
+            kind: "MARGIN_DOWN" | "MARGIN_UP" | "EXPENSE_UP" | "NET_FORECAST";
+            pct?: string;
+            to?: string;
+        };
+        PnlMonth: {
+            cost: string;
+            delivery: string;
+            expenses: string;
+            /** Format: date */
+            from: string;
+            gross: string;
+            /** @description Har 100 so'm savdodan qolgan yalpi foyda, 1 kasr */
+            grossPer100?: string;
+            /** @description YYYY-MM */
+            month: string;
+            net: string;
+            other: string;
+            /** @description Joriy oy (hozirgacha) */
+            partial: boolean;
+            rent: string;
+            returns: string;
+            salary: string;
+            sales: string;
+            /** Format: date */
+            to: string;
+        };
+        PnlRange: {
+            high: string;
+            low: string;
+            mid: string;
+        };
         PointRequest: {
             /** Format: int32 */
             accuracy?: number;
@@ -16193,6 +16284,15 @@ export interface components {
              * @enum {string}
              */
             theme: "light" | "dark" | "system";
+        };
+        ProfitLossView: {
+            /** Format: int64 */
+            branchId?: number;
+            forecast: components["schemas"]["PnlForecast"];
+            insights: components["schemas"]["PnlInsight"][];
+            months: components["schemas"]["PnlMonth"][];
+            /** Format: date */
+            today: string;
         };
         PurchaserHomeView: {
             bonus: components["schemas"]["BonusInfo"];
@@ -29200,6 +29300,50 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    profitLoss: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitLossView"];
+                };
+            };
+        };
+    };
+    profitLossExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                months?: number;
             };
             header?: never;
             path?: never;

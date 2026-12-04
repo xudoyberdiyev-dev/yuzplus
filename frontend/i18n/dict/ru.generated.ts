@@ -13,6 +13,7 @@ import m_counterparties from "@/messages/ru/counterparties.json";
 import m_customerReturns from "@/messages/ru/customerReturns.json";
 import m_debts from "@/messages/ru/debts.json";
 import m_dictionaries from "@/messages/ru/dictionaries.json";
+import m_director from "@/messages/ru/director.json";
 import m_employees from "@/messages/ru/employees.json";
 import m_expectedReceipts from "@/messages/ru/expectedReceipts.json";
 import m_home from "@/messages/ru/home.json";
@@ -70,6 +71,7 @@ export const ru = {
   customerReturns: m_customerReturns,
   debts: m_debts,
   dictionaries: m_dictionaries,
+  director: m_director,
   employees: m_employees,
   expectedReceipts: m_expectedReceipts,
   home: m_home,

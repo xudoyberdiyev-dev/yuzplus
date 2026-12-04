@@ -15450,6 +15450,71 @@
         "tags" : [ "reports" ]
       }
     },
+    "/api/reports/director/profit-loss" : {
+      "get" : {
+        "operationId" : "profitLoss",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "months",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProfitLossView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Foyda va zarar (DH1): oylar kesimida savdo QQSsiz − qaytarish − tannarx = yalpi foyda; − xarajat guruhlari = sof foyda; joriy oy oxiri taxmini (oraliq bilan) va 2–3 ta avtomatik izoh",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/director/profit-loss/export" : {
+      "get" : {
+        "operationId" : "profitLossExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "months",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Foyda va zarar .xlsx",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/reports/expenses" : {
       "get" : {
         "operationId" : "expenses",
@@ -36267,6 +36332,155 @@
         },
         "required" : [ "places" ]
       },
+      "PnlForecast" : {
+        "type" : "object",
+        "properties" : {
+          "cost" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "delivery" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "elapsedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "expenses" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "gross" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "grossPer100" : {
+            "type" : "string"
+          },
+          "history" : {
+            "type" : "boolean",
+            "description" : "Oraliq oxirgi 3 oy tarixidan (false — tarix yo'q, standart ±10 %)"
+          },
+          "monthDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "other" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "rent" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "returns" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "salary" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "sales" : {
+            "$ref" : "#/components/schemas/PnlRange"
+          },
+          "spreadPct" : {
+            "type" : "string",
+            "description" : "Oraliq foizi (± %), 1 kasr"
+          }
+        },
+        "required" : [ "cost", "delivery", "elapsedDays", "expenses", "gross", "history", "monthDays", "net", "other", "rent", "returns", "salary", "sales", "spreadPct" ]
+      },
+      "PnlInsight" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string"
+          },
+          "group" : {
+            "type" : "string",
+            "enum" : [ "SALARY", "DELIVERY", "RENT", "OTHER" ]
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MARGIN_DOWN", "MARGIN_UP", "EXPENSE_UP", "NET_FORECAST" ]
+          },
+          "pct" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind" ]
+      },
+      "PnlMonth" : {
+        "type" : "object",
+        "properties" : {
+          "cost" : {
+            "type" : "string"
+          },
+          "delivery" : {
+            "type" : "string"
+          },
+          "expenses" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "gross" : {
+            "type" : "string"
+          },
+          "grossPer100" : {
+            "type" : "string",
+            "description" : "Har 100 so'm savdodan qolgan yalpi foyda, 1 kasr"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "YYYY-MM"
+          },
+          "net" : {
+            "type" : "string"
+          },
+          "other" : {
+            "type" : "string"
+          },
+          "partial" : {
+            "type" : "boolean",
+            "description" : "Joriy oy (hozirgacha)"
+          },
+          "rent" : {
+            "type" : "string"
+          },
+          "returns" : {
+            "type" : "string"
+          },
+          "salary" : {
+            "type" : "string"
+          },
+          "sales" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "cost", "delivery", "expenses", "from", "gross", "month", "net", "other", "partial", "rent", "returns", "salary", "sales", "to" ]
+      },
+      "PnlRange" : {
+        "type" : "object",
+        "properties" : {
+          "high" : {
+            "type" : "string"
+          },
+          "low" : {
+            "type" : "string"
+          },
+          "mid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "high", "low", "mid" ]
+      },
       "PointRequest" : {
         "type" : "object",
         "properties" : {
@@ -37812,6 +38026,35 @@
           }
         },
         "required" : [ "favorites", "fullName", "id", "login", "pinSet", "roleCode", "roleName", "theme" ]
+      },
+      "ProfitLossView" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "forecast" : {
+            "$ref" : "#/components/schemas/PnlForecast"
+          },
+          "insights" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PnlInsight"
+            }
+          },
+          "months" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PnlMonth"
+            }
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "forecast", "insights", "months", "today" ]
       },
       "PurchaserHomeView" : {
         "type" : "object",

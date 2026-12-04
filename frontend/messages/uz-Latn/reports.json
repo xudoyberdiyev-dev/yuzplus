@@ -34,6 +34,10 @@
         "title": "Yalpi foyda",
         "description": "Sof savdo minus sotilgan partiyalar tannarxi, marja va ustama."
       },
+      "profit-loss": {
+        "title": "Foyda va zarar",
+        "description": "Oylar kesimida: savdo − tannarx = yalpi foyda, − xarajatlar = sof foyda; oy oxiri taxmini."
+      },
       "products": {
         "title": "Mahsulotlar savdosi",
         "description": "Dona va sof savdo mahsulot, kategoriya yoki ishlab chiqaruvchi boʻyicha; mijoz filtri."

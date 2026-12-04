@@ -13,6 +13,7 @@ import m_counterparties from "@/messages/uz-Cyrl/counterparties.json";
 import m_customerReturns from "@/messages/uz-Cyrl/customerReturns.json";
 import m_debts from "@/messages/uz-Cyrl/debts.json";
 import m_dictionaries from "@/messages/uz-Cyrl/dictionaries.json";
+import m_director from "@/messages/uz-Cyrl/director.json";
 import m_employees from "@/messages/uz-Cyrl/employees.json";
 import m_expectedReceipts from "@/messages/uz-Cyrl/expectedReceipts.json";
 import m_home from "@/messages/uz-Cyrl/home.json";
@@ -70,6 +71,7 @@ export const uzCyrl = {
   customerReturns: m_customerReturns,
   debts: m_debts,
   dictionaries: m_dictionaries,
+  director: m_director,
   employees: m_employees,
   expectedReceipts: m_expectedReceipts,
   home: m_home,

@@ -69,3 +69,10 @@ export function addReport(list: SavedReport[], name: string, href: string): AddR
 export function removeReport(list: SavedReport[], name: string): SavedReport[] {
   return list.filter((r) => r.name !== name);
 }
+
+/** URL'dagi `from`/`to` (YYYY-MM-DD, from ≤ to) — ixtiyoriy davr; notoʻgʻri boʻlsa — undefined. */
+export function customRangeFromParams(from: string | null, to: string | null): { from: string; to: string } | undefined {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!from || !to || !iso.test(from) || !iso.test(to) || from > to) return undefined;
+  return { from, to };
+}
