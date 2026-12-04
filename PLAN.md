@@ -12,6 +12,12 @@ Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testl
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
+## 🔴 CH — TAʼMINOTCHI CHEGIRMASI: AKT SVERKA VA FOYDA (egasi TASDIQLADI 04.12.2026 15:38) — V1, DH3 dan keyin (kechki/keyingi oyna)
+Hozir: chegirma = bonus balans (`supplier_bonus_ledger`, BNS), qarzni oʻzgartirmaydi (SPEC 5.1) → akt sverkaga (`party_ledger`) tushmaydi; foydaga bonusga olingan tovar (tannarx 0) sotilganda kiradi. Biznes qoidasi OʻZGARMAYDI (chegirma qarzdan ayrilmaydi).
+- [ ] **CH1 · Akt sverkada alohida boʻlim** (faqat taʼminotchi akti): qarz jadvali ostida «Chegirma (bonus) hisobi» — davr boshidagi bonus balans, davrda tasdiqlangan BNS (sana, raqam, summa, qaysi kirim/shartnoma), bonus hisobidan olingan kirimlar (sana, raqam, summa), davr oxiridagi balans. Ekranda, chop etish/server PDF va .xlsx da; uch tilda; IT (balans formulasi, filial filtri) + e2e.
+- [ ] **CH2 · Foyda va zarar (DH1)**: oylar kesimida **maʼlumot qatori** «Shu oy olingan chegirmalar (bonus balansga)» va «Bonus tovar sotuvidan foyda» — sof foydaga QOʻSHILMAYDI (ikki marta sanalmasin), izoh matni bilan; IT.
+- [ ] **CH3** SPEC (5.1 / akt sverka / DH1) + PLAN «✅ CH».
+
 ## 🔴 DH — DIREKTOR HISOBOTLARI VA ANALITIKA (egasi TASDIQLADI 04.12.2026 14:06: «hisobotlarni toʻliq tasdiqlayman, kodlarini yozishni boshlayver») — V1, KEYINGI KUNDUZGI/ERTALABKI OYNALARDA BIRINCHI
 Dizayn: `design/direktor-hisobotlari/` (README + 6 ta HTML + png). UI aynan shunga mos; matnlar sodda (README dagi egasi talabi), uch tilda.
 Umumiy qoidalar: `reporting` modulida (JdbcClient/jOOQ), har biri API + UI + .xlsx (kerak joyda) + IT; filial filtri serverda; tannarx/foyda faqat `prices.cost` bilan (ruxsatsizga API ham bermaydi); pul — BigDecimal/NUMERIC, frontendga satr; ruxsat: Direktor/Bosh admin (reports.all), Filial rahbari — oʻz filiali (reports.view). Prognozlar — kanvas pastidagi izohlardagi usul (kunlik oʻrtacha + hafta kuni taʼsiri, oraliq — oxirgi 3 oy farqi; mijoz toʻlash ehtimoli — oxirgi 6 oy toʻlov intizomi). Namuna maʼlumot kodga YOZILMAYDI — hammasi bazadan; maʼlumot yetmasa — boʻsh holat + izoh.
