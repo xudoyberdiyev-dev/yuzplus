@@ -386,6 +386,15 @@ test("Markirovkachi: birinchi kirish, kodlarni skanerlaydi (xato kod rad etiladi
   await expect(unmarked).toContainText("Paracetamol E2E");
   await unmarked.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(unmarked.getByText("Tasdiqlandi")).toBeVisible();
+  // O26: naqd → boshlangʻich taklif «Zaxiraga»; markirovkachi qatorni «Mijozga» oʻtkazadi va qaytaradi, xulosa holati oʻzgaradi
+  const owner = page.getByRole("group", { name: /kodlari kimga/ }).first();
+  await expect(owner.getByRole("button", { name: "Zaxiraga", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Toʻliq zaxira").first()).toBeVisible();
+  await owner.getByRole("button", { name: "Mijozga", exact: true }).click();
+  await expect(owner.getByRole("button", { name: "Mijozga", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Zaxirasiz").first()).toBeVisible();
+  await owner.getByRole("button", { name: "Zaxiraga", exact: true }).click();
+  await expect(owner.getByRole("button", { name: "Zaxiraga", exact: true })).toHaveAttribute("aria-pressed", "true");
   await saplaynFinish(page);
   await expect(page.getByText("Markirovka yakunlandi").first()).toBeVisible();
 });

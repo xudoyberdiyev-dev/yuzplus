@@ -34,5 +34,11 @@
   "used": "Kod ishlatildi deb belgilandi",
   "writtenOff": "Kod hisobdan chiqarildi",
   "emptyTitle": "Zaxira kodlar yoʻq",
-  "emptyDescription": "«Zaxira kodlarga» egali buyurtma yetkazilganda uning kodlari shu yerda paydo boʻladi."
+  "emptyDescription": "«Zaxira kodlarga» egali buyurtma yetkazilganda uning kodlari shu yerda paydo boʻladi.",
+  "coverage": {
+    "label": "Buyurtma zaxirasi",
+    "all": "Hammasi",
+    "PARTIAL": "Qisman zaxira",
+    "FULL": "Toʻliq zaxira"
+  }
 }

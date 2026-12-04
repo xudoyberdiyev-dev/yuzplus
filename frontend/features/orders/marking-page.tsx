@@ -35,6 +35,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/selection-controls";
 import { Icon, type LucideIcon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
+import { LineOwnerSwitch, ownerCounts } from "./line-owner";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
@@ -571,6 +572,14 @@ function ActiveMarking({ work }: { work: MarkWork }) {
   const finishErr = describeError(finishError);
   const removeErr = describeError(removeError);
   const phone = usePhone();
+  const ownerTotals = ownerCounts(work.lines);
+  /** O26: yakunlash xulosasi — qatorlar qaysi tomonga va buyurtma holati. */
+  const finishSummary = hasMarked ? (
+    <p className="text-caption text-text-secondary" aria-label={tr("codesOwner.finishSummary")}>
+      {tr("codesOwner.summary", { c: ownerTotals.customer, r: ownerTotals.reserve })} ·{" "}
+      <span className="font-medium text-text-primary">{tr(`codesOwner.mode.${work.codesMode}`)}</span>
+    </p>
+  ) : null;
   const finishButton = (
     <Button
       size={phone ? "lg" : "md"}
@@ -667,6 +676,7 @@ function ActiveMarking({ work }: { work: MarkWork }) {
               </div>
             </div>
           ) : null}
+          {hasMarked ? <p className="mt-3 text-caption text-text-secondary">{tr("codesOwner.lineHint")}</p> : null}
           <ul className="mt-4 flex flex-col">
             {work.lines.map((l) => (
               <li key={l.lineId} className="border-t border-border py-3">
@@ -674,8 +684,17 @@ function ActiveMarking({ work }: { work: MarkWork }) {
                   <div>
                     <span className="font-mono text-text-secondary">{l.productCode}</span> {l.productName}
                   </div>
-                  <div className={`text-subtitle tabular-nums ${l.scanned === l.qty ? "text-success" : ""}`}>
-                    {formatQuantity(l.scanned)} / {formatQuantity(l.qty)} {tr(`kind.${l.kind}`)}
+                  <div className="flex flex-col items-end gap-2">
+                    <div className={`text-subtitle tabular-nums ${l.scanned === l.qty ? "text-success" : ""}`}>
+                      {formatQuantity(l.scanned)} / {formatQuantity(l.qty)} {tr(`kind.${l.kind}`)}
+                    </div>
+                    <LineOwnerSwitch
+                      orderId={work.id}
+                      lineId={l.lineId}
+                      owner={l.owner}
+                      product={l.productName}
+                      onChanged={(w) => qc.setQueryData(["marking", "mine"], w)}
+                    />
                   </div>
                 </div>
                 <div className="text-caption text-text-secondary">
@@ -775,6 +794,7 @@ function ActiveMarking({ work }: { work: MarkWork }) {
             </section>
           ) : null}
           {finishErr.message ? <Alert tone="danger" title={finishErr.message} className="mt-3" /> : null}
+          {finishSummary ? <div className="mt-3 flex justify-end">{finishSummary}</div> : null}
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <IssueButton orderId={work.id} />
             {hasMarked && !work.complete ? <MarkImportButton orderId={work.id} /> : null}

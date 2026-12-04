@@ -333,9 +333,7 @@ function ProfitLossBody({ r }: { r: ProfitLossView }) {
                       const text = `${c.forecast ? "≈ " : ""}${fmt(v)}`;
                       const red = l.sign === "−" || (total && isNegative(v));
                       const cell = (
-                        <span className={cn("tabular-nums", red && "text-danger", total && "font-semibold text-text-primary")}>
-                          {text}
-                        </span>
+                        <span className={cn("tabular-nums", red && "text-danger", total && "font-semibold text-text-primary")}>{text}</span>
                       );
                       return (
                         <td key={c.key} className="px-4 py-3 text-right md:px-6">
@@ -498,7 +496,13 @@ function MonthsChart({
           </span>
         </div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-4 block h-56 w-full" role="img" aria-label={`${t("pnl.chart.title")} (${unitLabel})`}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        className="mt-4 block h-56 w-full"
+        role="img"
+        aria-label={`${t("pnl.chart.title")} (${unitLabel})`}
+      >
         {[0.25, 0.5, 0.75].map((y) => (
           <line key={y} x1={0} x2={W} y1={H - y * (H - 12)} y2={H - y * (H - 12)} className="stroke-border" strokeWidth={1} />
         ))}
