@@ -60,8 +60,11 @@ class InvoiceTasks {
         jdbc.sql("""
                 INSERT INTO invoice_task (order_id, branch_id)
                 SELECT o.id, o.branch_id FROM sales_order o
-                WHERE o.id = :id AND o.status IN ('LOADING', 'IN_TRANSIT') AND (o.payment_type = 'TRANSFER' OR\s""" + CodesOwners.EFFECTIVE
-                        + " = 'CUSTOMER') ON CONFLICT (order_id) DO NOTHING")
+                WHERE o.id = :id AND o.status IN ('LOADING', 'IN_TRANSIT') AND (o.payment_type = 'TRANSFER' OR EXISTS (
+                    SELECT 1 FROM sales_order_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = o.id AND p.marked AND\s"""
+                        + CodesOwners.LINE_EFFECTIVE + " = 'CUSTOMER') OR (" + CodesOwners.EFFECTIVE + """
+                 = 'CUSTOMER' AND NOT EXISTS (SELECT 1 FROM sales_order_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = o.id AND p.marked)))
+                ON CONFLICT (order_id) DO NOTHING""")
                 .param("id", orderId)
                 .update();
     }
@@ -72,7 +75,9 @@ class InvoiceTasks {
             """ + CodesOwners.EFFECTIVE + """
              AS owner, c.id AS customer_id, c.name AS customer, c.tin, b.name AS branch,
                    s.invoice_number, s.total AS sale_total, s.vat_total,
-                   (SELECT count(*) FROM sales_order_mark m WHERE m.order_id = o.id AND m.status IN ('ACTIVE', 'SOLD')) AS codes,
+                   (SELECT count(*) FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id WHERE m.order_id = o.id
+                      AND m.status IN ('ACTIVE', 'SOLD') AND\s""" + CodesOwners.LINE_EFFECTIVE + """
+             = 'CUSTOMER') AS codes,
                    EXISTS (SELECT 1 FROM invoice_task_file f WHERE f.task_id = t.id AND f.kind = 'EFAKTURA') AS has_ef,
                    EXISTS (SELECT 1 FROM invoice_task_file f WHERE f.task_id = t.id AND f.kind = 'TTN') AS has_ttn
             """;
@@ -281,10 +286,12 @@ class InvoiceTasks {
     @Transactional(readOnly = true)
     List<CodeRow> codes(Actor actor, long id) {
         InvoiceTask t = get(actor, id);
+        // O26: e-faktura kodlar fayli — faqat «Mijozga» qatorlari kodlari
         return jdbc.sql("""
                 SELECT coalesce(m.scanned_raw, m.raw) AS scanned, m.gtin, p.name AS product, m.kind
                 FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id JOIN product p ON p.id = l.product_id
-                WHERE m.order_id = :o AND m.status IN ('ACTIVE', 'SOLD') ORDER BY l.line_no, m.id""")
+                JOIN sales_order o ON o.id = m.order_id
+                WHERE m.order_id = :o AND m.status IN ('ACTIVE', 'SOLD') AND\s""" + CodesOwners.LINE_EFFECTIVE + " = 'CUSTOMER' ORDER BY l.line_no, m.id")
                 .param("o", t.orderId())
                 .query((rs, n) -> new CodeRow(rs.getString("scanned"), rs.getString("gtin"), rs.getString("product"),
                         MarkingModels.MarkKind.ofDb(rs.getString("kind"))))

@@ -7528,6 +7528,53 @@
         "tags" : [ "marking" ]
       }
     },
+    "/api/marking/orders/{id}/lines/{lineId}/owner" : {
+      "post" : {
+        "description" : "«Mijozga» yoki «Zaxiraga» — butun dori qatori (quti va donalar birga). Markirovkachi — «Markirovkada» holatida, rahbar (marking.owner) — yetkazilguncha. Har o'zgarish auditga yoziladi.",
+        "operationId" : "setLineOwner",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "lineId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LineOwnerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkWork"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qator kodlari egasi (O26)",
+        "tags" : [ "marking" ]
+      }
+    },
     "/api/marking/orders/{id}/scan" : {
       "post" : {
         "description" : "Tekshiruv tartibi: format → takror (global) → mahsulot (GTIN; quti/SSCC — lineId, gtin yoki yagona qator) → partiya (kodda bo'lsa) → qator to'lganmi. Quti (SSCC) mahsulotning «1 qadoqdagi dona» soni qadar birlik hisoblanadi.",
@@ -16575,6 +16622,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "coverage",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARTIAL", "FULL" ]
+          }
+        }, {
+          "in" : "query",
           "name" : "page",
           "required" : false,
           "schema" : {
@@ -16657,6 +16712,14 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "coverage",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARTIAL", "FULL" ]
           }
         } ],
         "responses" : {
@@ -31887,6 +31950,33 @@
         },
         "required" : [ "bigChange", "id", "newPrice", "priceType", "priceTypeId", "productCode", "productId", "productName" ]
       },
+      "LineOwner" : {
+        "type" : "object",
+        "properties" : {
+          "lineId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "manual" : {
+            "type" : "boolean"
+          },
+          "owner" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "RESERVE" ]
+          }
+        },
+        "required" : [ "lineId", "manual", "owner" ]
+      },
+      "LineOwnerRequest" : {
+        "type" : "object",
+        "properties" : {
+          "owner" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "RESERVE" ]
+          }
+        },
+        "required" : [ "owner" ]
+      },
       "LineRequest" : {
         "type" : "object",
         "properties" : {
@@ -32243,6 +32333,15 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "owner" : {
+            "type" : "string",
+            "description" : "O26: qator kodlari egasi — «Mijozga» / «Zaxiraga» (markirovkachi tanlaydi; boshlang'ich — to'lov turidan)",
+            "enum" : [ "CUSTOMER", "RESERVE" ]
+          },
+          "ownerManual" : {
+            "type" : "boolean",
+            "description" : "O26: egasi shu qatorda qo'lda tanlangan"
+          },
           "productCode" : {
             "type" : "string"
           },
@@ -32258,7 +32357,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "batches", "kind", "lineId", "lineNo", "productCode", "productName", "qty", "scanned" ]
+        "required" : [ "batches", "kind", "lineId", "lineNo", "owner", "ownerManual", "productCode", "productName", "qty", "scanned" ]
       },
       "MarkQueueItem" : {
         "type" : "object",
@@ -32375,6 +32474,11 @@
               "$ref" : "#/components/schemas/MarkCode"
             }
           },
+          "codesMode" : {
+            "type" : "string",
+            "description" : "O26: zaxira holati (NONE / PARTIAL / FULL)",
+            "enum" : [ "NONE", "PARTIAL", "FULL" ]
+          },
           "complete" : {
             "type" : "boolean",
             "description" : "Barcha kodlar skanerlangan va markirovkasiz qatorlar tasdiqlangan — yakunlash mumkin"
@@ -32450,7 +32554,7 @@
             "description" : "Buyurtmada markirovkali qator yo'q — «Markirovkasiz — tasdiqlash»"
           }
         },
-        "required" : [ "boxCodes", "boxUnits", "codes", "complete", "customer", "id", "lines", "neededQty", "number", "scannedQty", "status", "unitCodes", "unmarkedLines", "unmarkedOnly" ]
+        "required" : [ "boxCodes", "boxUnits", "codes", "codesMode", "complete", "customer", "id", "lines", "neededQty", "number", "scannedQty", "status", "unitCodes", "unmarkedLines", "unmarkedOnly" ]
       },
       "MarkupLine" : {
         "type" : "object",
@@ -34489,6 +34593,11 @@
           "cancelledBy" : {
             "type" : "string"
           },
+          "codesMode" : {
+            "type" : "string",
+            "description" : "O26: zaxira holati — markirovkali qatorlar bo'yicha: NONE «Zaxirasiz», PARTIAL «Qisman», FULL «To'liq»",
+            "enum" : [ "NONE", "PARTIAL", "FULL" ]
+          },
           "codesOwner" : {
             "type" : "string",
             "description" : "O10b: kodlar egasi (standart — to'lov turidan: Perechisleniye → mijoz, qolgani → zaxira)",
@@ -34567,6 +34676,13 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/OrderIssue"
+            }
+          },
+          "lineOwners" : {
+            "type" : "array",
+            "description" : "O26: markirovkali qatorlar egasi (qator bo'yicha «Mijozga» / «Zaxiraga»)",
+            "items" : {
+              "$ref" : "#/components/schemas/LineOwner"
             }
           },
           "lines" : {
@@ -34649,7 +34765,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "approvalReasons", "branchId", "codesOwner", "codesOwnerManual", "createdAt", "createdBy", "createdById", "credit", "customer", "customerId", "deliveryType", "discountTotal", "documents", "fefoDeviation", "grossTotal", "holder", "id", "issues", "lines", "number", "orderDate", "paymentType", "priceChanged", "repickLineIds", "status", "total", "vatTotal", "warehouse", "warehouseId" ]
+        "required" : [ "approvalReasons", "branchId", "codesMode", "codesOwner", "codesOwnerManual", "createdAt", "createdBy", "createdById", "credit", "customer", "customerId", "deliveryType", "discountTotal", "documents", "fefoDeviation", "grossTotal", "holder", "id", "issues", "lineOwners", "lines", "number", "orderDate", "paymentType", "priceChanged", "repickLineIds", "status", "total", "vatTotal", "warehouse", "warehouseId" ]
       },
       "OrderDocuments" : {
         "type" : "object",
@@ -39696,6 +39812,11 @@
             "type" : "string",
             "description" : "Qavsli kod"
           },
+          "coverage" : {
+            "type" : "string",
+            "description" : "O26: buyurtma zaxiraga qisman yoki to'liq ketgan",
+            "enum" : [ "PARTIAL", "FULL" ]
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time",
@@ -39748,7 +39869,7 @@
             "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
           }
         },
-        "required" : [ "batch", "branch", "code", "createdAt", "customer", "gtin", "id", "kind", "orderId", "orderNumber", "productId", "productName", "scanned", "serial", "status" ]
+        "required" : [ "batch", "branch", "code", "coverage", "createdAt", "customer", "gtin", "id", "kind", "orderId", "orderNumber", "productId", "productName", "scanned", "serial", "status" ]
       },
       "ReserveCodePage" : {
         "type" : "object",

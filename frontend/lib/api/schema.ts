@@ -3360,6 +3360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marking/orders/{id}/lines/{lineId}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qator kodlari egasi (O26)
+         * @description «Mijozga» yoki «Zaxiraga» — butun dori qatori (quti va donalar birga). Markirovkachi — «Markirovkada» holatida, rahbar (marking.owner) — yetkazilguncha. Har o'zgarish auditga yoziladi.
+         */
+        post: operations["setLineOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/orders/{id}/scan": {
         parameters: {
             query?: never;
@@ -13717,6 +13737,17 @@ export interface components {
             productId: number;
             productName: string;
         };
+        LineOwner: {
+            /** Format: int64 */
+            lineId: number;
+            manual: boolean;
+            /** @enum {string} */
+            owner: "CUSTOMER" | "RESERVE";
+        };
+        LineOwnerRequest: {
+            /** @enum {string} */
+            owner: "CUSTOMER" | "RESERVE";
+        };
         LineRequest: {
             /**
              * Format: int64
@@ -13867,6 +13898,13 @@ export interface components {
             lineId: number;
             /** Format: int32 */
             lineNo: number;
+            /**
+             * @description O26: qator kodlari egasi — «Mijozga» / «Zaxiraga» (markirovkachi tanlaydi; boshlang'ich — to'lov turidan)
+             * @enum {string}
+             */
+            owner: "CUSTOMER" | "RESERVE";
+            /** @description O26: egasi shu qatorda qo'lda tanlangan */
+            ownerManual: boolean;
             productCode: string;
             productName: string;
             /** Format: int32 */
@@ -13946,6 +13984,11 @@ export interface components {
             boxUnits: number;
             /** @description Faol (olib tashlanmagan) kodlar */
             codes: components["schemas"]["MarkCode"][];
+            /**
+             * @description O26: zaxira holati (NONE / PARTIAL / FULL)
+             * @enum {string}
+             */
+            codesMode: "NONE" | "PARTIAL" | "FULL";
             /** @description Barcha kodlar skanerlangan va markirovkasiz qatorlar tasdiqlangan — yakunlash mumkin */
             complete: boolean;
             customer: string;
@@ -14832,6 +14875,11 @@ export interface components {
             cancelledAt?: string;
             cancelledBy?: string;
             /**
+             * @description O26: zaxira holati — markirovkali qatorlar bo'yicha: NONE «Zaxirasiz», PARTIAL «Qisman», FULL «To'liq»
+             * @enum {string}
+             */
+            codesMode: "NONE" | "PARTIAL" | "FULL";
+            /**
              * @description O10b: kodlar egasi (standart — to'lov turidan: Perechisleniye → mijoz, qolgani → zaxira)
              * @enum {string}
              */
@@ -14868,6 +14916,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             issues: components["schemas"]["OrderIssue"][];
+            /** @description O26: markirovkali qatorlar egasi (qator bo'yicha «Mijozga» / «Zaxiraga») */
+            lineOwners: components["schemas"]["LineOwner"][];
             lines: components["schemas"]["OrderLine"][];
             /** Format: int32 */
             markMinutes?: number;
@@ -16971,6 +17021,11 @@ export interface components {
             changedBy?: string;
             /** @description Qavsli kod */
             code: string;
+            /**
+             * @description O26: buyurtma zaxiraga qisman yoki to'liq ketgan
+             * @enum {string}
+             */
+            coverage: "PARTIAL" | "FULL";
             /**
              * Format: date-time
              * @description Zaxiraga tushgan payt (yetkazilgan)
@@ -24269,6 +24324,33 @@ export interface operations {
             };
         };
     };
+    setLineOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                lineId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineOwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkWork"];
+                };
+            };
+        };
+    };
     scan: {
         parameters: {
             query?: never;
@@ -29817,6 +29899,7 @@ export interface operations {
                 from?: string;
                 to?: string;
                 q?: string;
+                coverage?: "PARTIAL" | "FULL";
                 page?: number;
                 size?: number;
             };
@@ -29846,6 +29929,7 @@ export interface operations {
                 from?: string;
                 to?: string;
                 q?: string;
+                coverage?: "PARTIAL" | "FULL";
             };
             header?: never;
             path?: never;

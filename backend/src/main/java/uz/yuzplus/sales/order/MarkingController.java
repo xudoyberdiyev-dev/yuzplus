@@ -19,6 +19,7 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,8 +60,10 @@ class MarkingController {
     private final MarkScanErrors scanErrors;
     private final CurrentActor currentActor;
     private final Texts texts;
+    private final CodesOwners codesOwners;
 
-    MarkingController(OrderMarking marking, MarkScanErrors scanErrors, CurrentActor currentActor, Texts texts) {
+    MarkingController(OrderMarking marking, MarkScanErrors scanErrors, CurrentActor currentActor, Texts texts, CodesOwners codesOwners) {
+        this.codesOwners = codesOwners;
         this.marking = marking;
         this.scanErrors = scanErrors;
         this.currentActor = currentActor;
@@ -122,6 +125,18 @@ class MarkingController {
     @Operation(summary = "Kodni olib tashlash", description = "Yakunlashdan oldin, sabab bilan.")
     MarkWork remove(@PathVariable long id, @PathVariable long markId, @Valid @RequestBody OrderReasonRequest r) {
         return marking.remove(actor(), id, markId, r.reason());
+    }
+
+    @PostMapping("/orders/{id}/lines/{lineId}/owner")
+    @PreAuthorize("hasAnyAuthority('marking.scan', 'marking.owner')")
+    @Operation(summary = "Qator kodlari egasi (O26)",
+            description = "«Mijozga» yoki «Zaxiraga» — butun dori qatori (quti va donalar birga). Markirovkachi — «Markirovkada» holatida, "
+                    + "rahbar (marking.owner) — yetkazilguncha. Har o'zgarish auditga yoziladi.")
+    MarkWork setLineOwner(@PathVariable long id, @PathVariable long lineId, @Valid @RequestBody MarkingModels.LineOwnerRequest r,
+            Authentication auth) {
+        boolean manager = auth.getAuthorities().stream().anyMatch(a -> "marking.owner".equals(a.getAuthority()));
+        codesOwners.setLine(actor(), id, lineId, r.owner(), manager);
+        return marking.get(actor(), id);
     }
 
     @PostMapping("/orders/{id}/confirm")

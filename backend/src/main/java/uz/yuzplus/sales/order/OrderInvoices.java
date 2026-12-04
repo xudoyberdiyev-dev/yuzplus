@@ -74,7 +74,8 @@ class OrderInvoices {
                 SELECT p.code AS product_code, p.name AS product_name, m.name AS manufacturer, b.number AS batch, b.expiry_date, sl.qty, sl.price,
                        sl.amount, sl.vat_rate, sl.vat_amount, p.ikpu, coalesce(u.short_name, u.name) AS unit, u.code AS unit_code,
                        (SELECT count(*) FROM sales_order_mark mk WHERE mk.line_id = sl.order_line_id AND mk.batch_id = sl.batch_id
-                          AND mk.status IN ('ACTIVE', 'SOLD'))::int AS marks
+                          AND mk.status IN ('ACTIVE', 'SOLD') AND (SELECT\s""" + CodesOwners.LINE_EFFECTIVE + """
+                 FROM sales_order_line l JOIN sales_order o ON o.id = l.order_id WHERE l.id = sl.order_line_id) = 'CUSTOMER')::int AS marks
                 FROM sale_line sl JOIN product p ON p.id = sl.product_id JOIN batch b ON b.id = sl.batch_id
                 JOIN sales_order_line ol ON ol.id = sl.order_line_id
                 LEFT JOIN manufacturer m ON m.id = p.manufacturer_id

@@ -3,6 +3,7 @@ package uz.yuzplus.sales.order;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -72,7 +73,10 @@ final class MarkingModels {
             MarkKind kind,
             int qty,
             int scanned,
-            List<MarkBatch> batches) {}
+            List<MarkBatch> batches,
+            @Schema(description = "O26: qator kodlari egasi — «Mijozga» / «Zaxiraga» (markirovkachi tanlaydi; boshlang'ich — to'lov turidan)")
+            OrderModels.CodesOwner owner,
+            @Schema(description = "O26: egasi shu qatorda qo'lda tanlangan") boolean ownerManual) {}
 
     /** Markirovkasiz qator — Markirovkachi «Tasdiqlash» bilan o'tkazadi (E1). */
     record UnmarkedLine(
@@ -124,7 +128,11 @@ final class MarkingModels {
             @Schema(description = "Barcha kodlar skanerlangan va markirovkasiz qatorlar tasdiqlangan — yakunlash mumkin") boolean complete,
             @Schema(description = "Buyurtmada markirovkali qator yo'q — «Markirovkasiz — tasdiqlash»") boolean unmarkedOnly,
             @Schema(nullable = true, description = "O10a: Saplayn tekshiruvi fayli yuklab olingan payt (yangi kod qabul qilinsa — null)")
-            Instant exportedAt) {}
+            Instant exportedAt,
+            @Schema(description = "O26: zaxira holati (NONE / PARTIAL / FULL)") CodesOwners.CodesMode codesMode) {}
+
+    /** O26: dori qatori kodlari egasi. */
+    record LineOwnerRequest(@NotNull(message = "{validation.required}") OrderModels.CodesOwner owner) {}
 
     /** O10a: «Saplayn'da tekshirildi — yakunlash». Kodlar bo'lsa verified=true majburiy. */
     record FinishRequest(@Schema(description = "«Kodlar firmamiz nomida va takrorlanmagan — Saplayn'da tekshirdim»") boolean verified) {}
