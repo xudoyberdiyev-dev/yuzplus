@@ -10496,6 +10496,8 @@ export interface components {
             ytPending: number;
         };
         Act: {
+            /** @description CH1: chegirma (bonus) hisobi — faqat taʼminotchi aktida, harakat/balans boʻlmasa null; qarzga taʼsir qilmaydi */
+            bonus?: components["schemas"]["ActBonus"];
             branch: string;
             /** Format: int64 */
             branchId: number;
@@ -10514,6 +10516,35 @@ export interface components {
             tin: string;
             /** Format: date */
             to: string;
+        };
+        /** @description CH1: davr boshi + tasdiqlangan chegirmalar − bonus hisobidan olingan tovar = davr oxiri */
+        ActBonus: {
+            accruals: components["schemas"]["ActBonusLine"][];
+            /** @description Davrda tasdiqlangan chegirmalar (BNS, bekor qilish bilan) */
+            accrued: string;
+            closing: string;
+            opening: string;
+            /** @description Davrda bonus hisobidan olingan tovar (kirim; YB ga qaytarish — ayriladi) */
+            used: string;
+            uses: components["schemas"]["ActBonusLine"][];
+        };
+        /** @description CH1: bonus balans harakati. amount — balans oʻzgarishi (+ oshdi, − kamaydi) */
+        ActBonusLine: {
+            amount: string;
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** Format: date */
+            receiptDate?: string;
+            /**
+             * Format: int64
+             * @description BNS — chegirma olingan kirim; KR — bonus hisobidan kirimning oʻzi
+             */
+            receiptId?: number;
+            receiptNumber?: string;
         };
         ActLine: {
             balance: string;

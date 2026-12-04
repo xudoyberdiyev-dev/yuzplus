@@ -61,7 +61,19 @@ class Debts {
 
     record Act(long counterpartyId, String name, String tin, long branchId, String branch, LocalDate from, LocalDate to, String opening,
             String debitTotal, String creditTotal, String closing, List<ActLine> lines,
-            @Schema(nullable = true, description = "HQ2: davrdagi kirimlarda shikastlangan tovar summasi (qarz ichida); yoʻq — null") String damaged) {}
+            @Schema(nullable = true, description = "HQ2: davrdagi kirimlarda shikastlangan tovar summasi (qarz ichida); yoʻq — null") String damaged,
+            @Schema(nullable = true, description = "CH1: chegirma (bonus) hisobi — faqat taʼminotchi aktida, harakat/balans boʻlmasa null; qarzga taʼsir qilmaydi")
+            ActBonus bonus) {}
+
+    @Schema(description = "CH1: bonus balans harakati. amount — balans oʻzgarishi (+ oshdi, − kamaydi)")
+    record ActBonusLine(LocalDate date, String docType, long docId, String docNumber,
+            @Schema(nullable = true, description = "BNS — chegirma olingan kirim; KR — bonus hisobidan kirimning oʻzi") Long receiptId,
+            @Schema(nullable = true) String receiptNumber, @Schema(nullable = true) LocalDate receiptDate, String amount) {}
+
+    @Schema(description = "CH1: davr boshi + tasdiqlangan chegirmalar − bonus hisobidan olingan tovar = davr oxiri")
+    record ActBonus(String opening, @Schema(description = "Davrda tasdiqlangan chegirmalar (BNS, bekor qilish bilan)") String accrued,
+            @Schema(description = "Davrda bonus hisobidan olingan tovar (kirim; YB ga qaytarish — ayriladi)") String used, String closing,
+            List<ActBonusLine> accruals, List<ActBonusLine> uses) {}
 
     record SupplierInvoice(long receiptId, String number, long branchId, String branch, long supplierId, String supplier, LocalDate date,
             String paymentType, @Schema(nullable = true) String owner, @Schema(nullable = true) LocalDate dueDate, boolean prepaid,
@@ -356,6 +368,59 @@ class Debts {
         return new Act(counterpartyId, p.name(), p.tin(), branchId, branch, f, t, opening.toString(), debit.toString(), credit.toString(),
                 balance.toString(), lines,
                 // Qarzdagi qismi: yakuniy qarzdan oshmaydi; qarz yoʻq (yoki avans) — koʻrsatilmaydi
-                damaged.isPositive() && balance.isPositive() ? (damaged.compareTo(balance) > 0 ? balance : damaged).toString() : null);
+                damaged.isPositive() && balance.isPositive() ? (damaged.compareTo(balance) > 0 ? balance : damaged).toString() : null,
+                side == Side.SUPPLIER ? bonus(branchId, counterpartyId, f, t) : null);
+    }
+
+    /**
+     * CH1 (egasi 04.12.2026): taʼminotchi aktida chegirma (bonus) hisobi — `supplier_bonus_ledger` dan (filial boʻyicha). Chegirma
+     * qarzdan ayrilmaydi (SPEC 5.1), shuning uchun qarz jadvaliga qoʻshilmaydi — alohida, maʼlumot uchun.
+     */
+    ActBonus bonus(long branchId, long supplierId, LocalDate f, LocalDate t) {
+        Money opening = new Money(jdbc.sql("""
+                SELECT coalesce(sum(amount), 0) FROM supplier_bonus_ledger WHERE branch_id = :b AND supplier_id = :s
+                  AND (occurred_at AT TIME ZONE 'Asia/Tashkent')::date < :f""")
+                .param("b", branchId)
+                .param("s", supplierId)
+                .param("f", java.sql.Date.valueOf(f))
+                .query(BigDecimal.class)
+                .single());
+        record Raw(LocalDate date, String type, long id, String number, Long receiptId, String receiptNumber, LocalDate receiptDate, Money amount) {}
+        List<Raw> raw = jdbc.sql("""
+                SELECT (l.occurred_at AT TIME ZONE 'Asia/Tashkent')::date AS d, l.doc_type, l.doc_id, l.doc_number, r.id AS receipt_id,
+                       r.number AS receipt_number, r.receipt_date, l.amount
+                FROM supplier_bonus_ledger l
+                     LEFT JOIN supplier_bonus sb ON l.doc_type = 'BNS' AND sb.id = l.doc_id
+                     LEFT JOIN receipt r ON r.id = CASE WHEN l.doc_type = 'BNS' THEN sb.receipt_id WHEN l.doc_type = 'KR' THEN l.doc_id END
+                WHERE l.branch_id = :b AND l.supplier_id = :s AND (l.occurred_at AT TIME ZONE 'Asia/Tashkent')::date BETWEEN :f AND :t
+                ORDER BY l.occurred_at, l.id LIMIT 5000""")
+                .param("b", branchId)
+                .param("s", supplierId)
+                .param("f", java.sql.Date.valueOf(f))
+                .param("t", java.sql.Date.valueOf(t))
+                .query((rs, n) -> new Raw(rs.getDate("d").toLocalDate(), rs.getString("doc_type"), rs.getLong("doc_id"), rs.getString("doc_number"),
+                        rs.getObject("receipt_id", Long.class), rs.getString("receipt_number"),
+                        rs.getDate("receipt_date") == null ? null : rs.getDate("receipt_date").toLocalDate(), new Money(rs.getBigDecimal("amount"))))
+                .list();
+        if (raw.isEmpty() && opening.isZero()) {
+            return null;
+        }
+        Money accrued = Money.ZERO;
+        Money used = Money.ZERO;
+        List<ActBonusLine> accruals = new ArrayList<>();
+        List<ActBonusLine> uses = new ArrayList<>();
+        for (Raw r : raw) {
+            ActBonusLine line = new ActBonusLine(r.date(), r.type(), r.id(), r.number(), r.receiptId(), r.receiptNumber(), r.receiptDate(),
+                    r.amount().toString());
+            if ("BNS".equals(r.type())) {
+                accrued = accrued.plus(r.amount());
+                accruals.add(line);
+            } else {
+                used = used.minus(r.amount());
+                uses.add(line);
+            }
+        }
+        return new ActBonus(opening.toString(), accrued.toString(), used.toString(), opening.plus(accrued).minus(used).toString(),
+                List.copyOf(accruals), List.copyOf(uses));
     }
 }

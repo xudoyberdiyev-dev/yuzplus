@@ -39,9 +39,15 @@ class ReconActDoc {
 
     record Letter(String date, String to, String toName, String title, String body, String director, String sign, String fio, String stamp) {}
 
+    /** CH1: bonus jadvali qatori; kind — SUM (jami/saldo, qalin), SECTION (kichik sarlavha), LINE (hujjat), NONE (harakat yoʻq). */
+    record BonusRow(String kind, String date, String doc, String amount) {}
+
+    /** CH1: «Chegirma (bonus) hisobi» — faqat taʼminotchi aktida, qarz jadvali ostida (qarzga taʼsir qilmaydi). */
+    record Bonus(String title, String colDate, String colDoc, String colSum, List<BonusRow> rows) {}
+
     record Doc(String lang, String title, String asOf, String between, String intro, String point1, String currencyLine, Map<String, String> l,
             Party us, Party them, Row opening, List<Row> rows, Row turnover, Row closing, String point2, String debtLine, String point3,
-            String head, String accountant, Letter letter, String fileName) {}
+            Bonus bonus, String head, String accountant, Letter letter, String fileName) {}
 
     private static final DateTimeFormatter DMY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
@@ -104,6 +110,18 @@ class ReconActDoc {
         t("AH", "Oʻzaro hisob-kitob №{0}, {1}", "Взаимозачет №{0} от {1}");
         t("BQ", "Boshlangʻich qoldiq №{0}, {1}", "Начальный остаток №{0} от {1}");
         t("OTHER", "Tuzatish №{0}, {1}", "Корректировка №{0} от {1}");
+        // CH1: chegirma (bonus) hisobi
+        t("bonusTitle", "4. Chegirma (bonus) hisobi — maʼlumot uchun, qarzga taʼsir qilmaydi",
+                "4. Учёт скидок (бонусов) — справочно, на задолженность не влияет");
+        t("bonusOpening", "Davr boshidagi bonus balans", "Бонусный баланс на начало периода");
+        t("bonusAccruals", "Davrda tasdiqlangan chegirmalar", "Подтверждённые скидки за период");
+        t("bonusAccruedTotal", "Jami tasdiqlangan", "Итого подтверждено");
+        t("bonusUses", "Bonus hisobidan olingan tovar", "Товар, полученный за счёт бонуса");
+        t("bonusUsedTotal", "Jami olingan", "Итого получено");
+        t("bonusClosing", "Davr oxiridagi bonus balans", "Бонусный баланс на конец периода");
+        t("bonusNone", "Harakat yoʻq", "Движений нет");
+        t("BNS", "Chegirma tasdigʻi №{0}, {1}", "Подтверждение скидки №{0} от {1}");
+        t("BNS_KR", "Chegirma tasdigʻi №{0}, {1} (kirim №{2}, {3})", "Подтверждение скидки №{0} от {1} (поступление №{2} от {3})");
     }
 
     private static void t(String key, String uz, String ru) {
@@ -124,6 +142,11 @@ class ReconActDoc {
     static String money(String lang, Money m) {
         String f = (m.isNegative() ? Money.ZERO.minus(m) : m).format();
         return "ru".equals(lang) ? f.replace('.', ' ') : f;
+    }
+
+    /** Ishorasi bilan: manfiy — «-» oldidan (bonus jadvalida bekor qilish/qaytarish). */
+    static String signed(String lang, Money m) {
+        return (m.isNegative() ? "-" : "") + money(lang, m);
     }
 
     private static String cell(String lang, Money m) {
@@ -227,7 +250,44 @@ class ReconActDoc {
         return new Doc(lang, tr(lang, "title", num, DMY.format(docDate)), tr(lang, "asOf", DMY.format(a.to())),
                 tr(lang, "between", us.name(), them.name()), tr(lang, "intro", us.name(), them.name()), tr(lang, "point1", DMY.format(a.to())),
                 tr(lang, "currency"), labels, us, them, openingRow, rows, turnover, closingRow, tr(lang, "point2", DMY.format(a.to())), debtLine,
-                point3, signers.head(), signers.accountant(), l, file);
+                point3, bonus(lang, a.bonus()), signers.head(), signers.accountant(), l, file);
+    }
+
+    /** CH1: bonus jadvali (davr boshi → tasdiqlangan → olingan → davr oxiri); bonus harakati/balansi yoʻq — null. */
+    static Bonus bonus(String lang, Debts.ActBonus b) {
+        if (b == null) {
+            return null;
+        }
+        List<BonusRow> rows = new ArrayList<>();
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusOpening"), signed(lang, Money.of(b.opening()))));
+        rows.add(new BonusRow("SECTION", "", tr(lang, "bonusAccruals"), ""));
+        for (Debts.ActBonusLine x : b.accruals()) {
+            String doc = x.receiptNumber() == null ? tr(lang, "BNS", x.docNumber(), DMY.format(x.date()))
+                    : tr(lang, "BNS_KR", x.docNumber(), DMY.format(x.date()), x.receiptNumber(),
+                            DMY.format(x.receiptDate() == null ? x.date() : x.receiptDate()));
+            rows.add(new BonusRow("LINE", DMY.format(x.date()), doc, signed(lang, Money.of(x.amount()))));
+        }
+        if (b.accruals().isEmpty()) {
+            rows.add(new BonusRow("NONE", "", tr(lang, "bonusNone"), ""));
+        }
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusAccruedTotal"), signed(lang, Money.of(b.accrued()))));
+        rows.add(new BonusRow("SECTION", "", tr(lang, "bonusUses"), ""));
+        for (Debts.ActBonusLine x : b.uses()) {
+            String d = DMY.format(x.date());
+            String doc = switch (x.docType()) {
+                case "KR" -> tr(lang, "KR", x.docNumber(), x.receiptDate() == null ? d : DMY.format(x.receiptDate()));
+                case "QY" -> tr(lang, "QY", x.docNumber(), d);
+                default -> tr(lang, "OTHER", x.docNumber(), d);
+            };
+            // Olingan tovar musbat koʻrsatiladi (balansdan ayrilgan summa); bekor qilish/qaytarish — manfiy
+            rows.add(new BonusRow("LINE", d, doc, signed(lang, Money.ZERO.minus(Money.of(x.amount())))));
+        }
+        if (b.uses().isEmpty()) {
+            rows.add(new BonusRow("NONE", "", tr(lang, "bonusNone"), ""));
+        }
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusUsedTotal"), signed(lang, Money.of(b.used()))));
+        rows.add(new BonusRow("SUM", "", tr(lang, "bonusClosing"), signed(lang, Money.of(b.closing()))));
+        return new Bonus(tr(lang, "bonusTitle"), tr(lang, "colDate"), tr(lang, "colDoc"), tr(lang, "colSum"), List.copyOf(rows));
     }
 
     /** Saldo qatori: mijoz — musbat Дебет (bizda), yetkazib beruvchi — musbat Кредит (bizda); kontragentda — teskari. */

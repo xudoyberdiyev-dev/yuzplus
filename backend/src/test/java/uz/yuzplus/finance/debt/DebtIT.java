@@ -278,4 +278,79 @@ class DebtIT {
         Cookie cashier = loginAs("CASHIER", b).cookie();
         mvc.perform(get("/api/debts/suppliers/invoices").param("branchId", "" + b).cookie(cashier)).andExpect(status().isForbidden());
     }
+
+    private void bonus(long branch, long supplier, String type, String amount, java.time.Instant at) {
+        jdbc.sql("""
+                INSERT INTO supplier_bonus_ledger (occurred_at, branch_id, supplier_id, amount, doc_type, doc_id, doc_number)
+                VALUES (:at, :b, :s, CAST(:a AS NUMERIC), :t, :i, :n)""")
+                .param("at", java.sql.Timestamp.from(at))
+                .param("b", branch)
+                .param("s", supplier)
+                .param("a", amount)
+                .param("t", type)
+                .param("i", ThreadLocalRandom.current().nextLong(1_000_000, 9_000_000_000L))
+                .param("n", type + "-TST-" + UUID.randomUUID().toString().substring(0, 6))
+                .update();
+    }
+
+    /** CH1: taʼminotchi aktida chegirma (bonus) hisobi — davr boshi + tasdiqlangan − olingan = davr oxiri, filial alohida. */
+    @Test
+    void supplierActShowsBonusSection() throws Exception {
+        long b = branch();
+        long other = branch();
+        long s = party(true);
+        long otherSupplier = party(true);
+        LocalDate from = today().withDayOfMonth(1);
+        java.time.Instant before = from.minusDays(3).atStartOfDay(ZoneId.of("Asia/Tashkent")).toInstant();
+        java.time.Instant inside = from.atStartOfDay(ZoneId.of("Asia/Tashkent")).plusHours(10).toInstant();
+        bonus(b, s, "BNS", "100000.00", before);
+        bonus(b, s, "KR", "-20000.00", before);
+        bonus(b, s, "BNS", "50000.00", inside);
+        bonus(b, s, "KR", "-30000.00", inside.plusSeconds(60));
+        bonus(b, s, "QY", "5000.00", inside.plusSeconds(120));
+        bonus(other, s, "BNS", "999000.00", inside);
+        bonus(b, otherSupplier, "BNS", "777000.00", inside);
+        entry(b, s, "SUPPLIER", "KR", 9_600_001L, "8000.00", today().plusDays(10), null, null);
+        Cookie purchaser = loginAs("PURCHASER", b).cookie();
+        String url = "/api/debts/suppliers/" + s + "/act";
+        mvc.perform(get(url).param("branchId", "" + b).param("from", from.toString()).param("to", today().toString()).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.closing").value("8000.00"))
+                .andExpect(jsonPath("$.bonus.opening").value("80000.00"))
+                .andExpect(jsonPath("$.bonus.accrued").value("50000.00"))
+                .andExpect(jsonPath("$.bonus.used").value("25000.00"))
+                .andExpect(jsonPath("$.bonus.closing").value("105000.00"))
+                .andExpect(jsonPath("$.bonus.accruals.length()").value(1))
+                .andExpect(jsonPath("$.bonus.accruals[0].amount").value("50000.00"))
+                .andExpect(jsonPath("$.bonus.uses.length()").value(2))
+                .andExpect(jsonPath("$.bonus.uses[0].docType").value("KR"))
+                .andExpect(jsonPath("$.bonus.uses[0].amount").value("-30000.00"))
+                .andExpect(jsonPath("$.bonus.uses[1].docType").value("QY"));
+        // Bonus harakati yoʻq taʼminotchi — boʻlim yoʻq
+        long plain = party(true);
+        entry(b, plain, "SUPPLIER", "KR", 9_600_002L, "1000.00", today().plusDays(10), null, null);
+        mvc.perform(get("/api/debts/suppliers/" + plain + "/act").param("branchId", "" + b).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bonus").value(org.hamcrest.Matchers.nullValue()));
+        // Server PDF va Excel boʻlim bilan chiziladi (uch tilda)
+        for (String lang : new String[] {"ru", "uz-Latn", "uz-Cyrl"}) {
+            mvc.perform(get(url + "/pdf").param("branchId", "" + b).param("from", from.toString()).param("lang", lang).cookie(purchaser))
+                    .andExpect(status().isOk());
+        }
+        byte[] xlsx = mvc.perform(get(url + "/xlsx").param("branchId", "" + b).param("from", from.toString()).param("lang", "uz-Latn")
+                        .cookie(purchaser))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            StringBuilder all = new StringBuilder();
+            for (var row : wb.getSheetAt(0)) {
+                for (var c : row) {
+                    all.append(c.toString()).append('|');
+                }
+            }
+            assertThat(all.toString()).contains("Chegirma (bonus) hisobi").contains("Davr oxiridagi bonus balans").contains("105.000,00");
+        }
+    }
 }

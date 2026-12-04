@@ -23349,6 +23349,10 @@
       "Act" : {
         "type" : "object",
         "properties" : {
+          "bonus" : {
+            "$ref" : "#/components/schemas/ActBonus",
+            "description" : "CH1: chegirma (bonus) hisobi — faqat taʼminotchi aktida, harakat/balans boʻlmasa null; qarzga taʼsir qilmaydi"
+          },
           "branch" : {
             "type" : "string"
           },
@@ -23398,6 +23402,75 @@
           }
         },
         "required" : [ "branch", "branchId", "closing", "counterpartyId", "creditTotal", "debitTotal", "from", "lines", "name", "opening", "tin", "to" ]
+      },
+      "ActBonus" : {
+        "type" : "object",
+        "description" : "CH1: davr boshi + tasdiqlangan chegirmalar − bonus hisobidan olingan tovar = davr oxiri",
+        "properties" : {
+          "accruals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActBonusLine"
+            }
+          },
+          "accrued" : {
+            "type" : "string",
+            "description" : "Davrda tasdiqlangan chegirmalar (BNS, bekor qilish bilan)"
+          },
+          "closing" : {
+            "type" : "string"
+          },
+          "opening" : {
+            "type" : "string"
+          },
+          "used" : {
+            "type" : "string",
+            "description" : "Davrda bonus hisobidan olingan tovar (kirim; YB ga qaytarish — ayriladi)"
+          },
+          "uses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActBonusLine"
+            }
+          }
+        },
+        "required" : [ "accrued", "accruals", "closing", "opening", "used", "uses" ]
+      },
+      "ActBonusLine" : {
+        "type" : "object",
+        "description" : "CH1: bonus balans harakati. amount — balans oʻzgarishi (+ oshdi, − kamaydi)",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "docId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "receiptDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "receiptId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "BNS — chegirma olingan kirim; KR — bonus hisobidan kirimning oʻzi"
+          },
+          "receiptNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "date", "docId", "docNumber", "docType" ]
       },
       "ActLine" : {
         "type" : "object",
