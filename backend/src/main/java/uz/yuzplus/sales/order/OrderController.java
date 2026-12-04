@@ -407,10 +407,19 @@ class OrderController {
 
     @PostMapping("/{id}/pick/start")
     @PreAuthorize("hasAuthority('picking.do')")
-    @Operation(summary = "Yig'ishni boshlash", description = "Bir yig'uvchida bitta faol buyurtma.")
+    @Operation(summary = "Yig'ishni boshlash", description = "Bir yig'uvchida bitta faol buyurtma. NQ: faqat navbat boshi yoki shu yigʻuvchiga "
+            + "navbatsiz berilgan buyurtma (aks holda 409 queue.notNext).")
     OrderDetail pickStart(@PathVariable long id) {
         picking.start(actor(), id);
         return detail(id);
+    }
+
+    @PostMapping("/pick/next")
+    @PreAuthorize("hasAuthority('picking.do')")
+    @Operation(summary = "Keyingisini olish (NQ)", description = "Qatʼiy navbat: avval shu yigʻuvchiga navbatsiz berilgani, keyin shoshilinch, keyin eng "
+            + "eski; toʻxtatilgani oʻtkaziladi. Yigʻish darhol boshlanadi. Parallel chaqiruvda ikki yigʻuvchi bir buyurtmani olmaydi. Navbat boʻsh — 409.")
+    OrderDetail pickNext() {
+        return detail(picking.next(actor()));
     }
 
     @GetMapping("/{id}/pick/lines/{lineId}/batches")

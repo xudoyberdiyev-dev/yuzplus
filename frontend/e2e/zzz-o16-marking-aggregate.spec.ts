@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { assignToPicker } from "./queue";
 
 /**
  * O16 (egasi 17.11.2026): markirovka haqiqiy kodlari. Butun quti uchun faqat quti (agregatsiya, SSCC) kodi skanerlanadi — mahsulotning
@@ -85,8 +86,10 @@ test("Buyurtma 3 dona → yigʻish", async ({ page }) => {
   await expect(page.getByRole("status").getByText("Vaqt berildi", { exact: true })).toBeVisible();
 
   await login(page, "picker.1", PASSWORD);
+  // NQ: qatʼiy navbat — aniq buyurtma Ombor mudiri orqali navbatsiz beriladi
+  await assignToPicker(number);
   await page.goto("/picking");
-  await page.locator("article").filter({ hasText: number }).getByRole("button", { name: "Yigʻishni boshlash" }).click();
+  await page.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
   for (const c of await page.getByRole("checkbox", { name: /^Olindi/ }).all()) await c.click();
   await page.getByRole("button", { name: "Yigʻishni yakunlash" }).click();

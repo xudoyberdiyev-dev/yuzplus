@@ -3919,4 +3919,174 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT places FROM sales_order WHERE id = :o").param("o", o).query(Integer.class).single()).isEqualTo(12);
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM box_label_print WHERE order_id = :o").param("o", o).update()).isNotNull();
     }
+
+    // ---------- NQ: buyurtma navbati (egasi 04.12.2026) ----------
+
+    @Autowired
+    uz.yuzplus.sales.order.OrderQueue orderQueue;
+
+    private long queued(Cookie operator, Cookie keeper, Place p, long c, long prod) throws Exception {
+        long o = draft(operator, order(p, c, new long[][] {{prod, 1}}));
+        send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + o + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        return o;
+    }
+
+    private long nextId(Cookie picker) throws Exception {
+        return id(send(post("/api/orders/pick/next"), picker, "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PICKING")).andReturn());
+    }
+
+    /**
+     * NQ1: qatʼiy navbat — yigʻuvchi oʻzi tanlamaydi («Keyingisi»: navbatsiz berilgani → shoshilinch → eng eski), toʻxtatilgani
+     * oʻtkaziladi; «Shoshilinch» — Filial rahbari, «Navbatsiz berish» — Ombor mudiri (sabab majburiy, audit); NQ4 sabab ruxsatlari.
+     */
+    @Test
+    void strictQueueUrgentOutOfQueueAndHold() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        long prod = product(p, "NQ Navbat", "1000", 100, null, null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie picker2 = loginAs("PICKER", p.branchId());
+        Cookie picker3 = loginAs("PICKER", p.branchId());
+        long o1 = queued(operator, keeper, p, c, prod);
+        long o2 = queued(operator, keeper, p, c, prod);
+        long o3 = queued(operator, keeper, p, c, prod);
+
+        // Navbat boshida emas — oʻzi tanlab boshlay olmaydi
+        send(post("/api/orders/" + o2 + "/pick/start"), picker, "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("queue.notNext"));
+
+        // Shoshilinch: faqat orders.urgent (Filial rahbari / Direktor), sabab majburiy
+        send(post("/api/orders/" + o3 + "/urgent"), keeper, "{\"urgent\":true,\"reason\":\"Mijoz kutmoqda\"}").andExpect(status().isForbidden());
+        send(post("/api/orders/" + o3 + "/urgent"), manager, "{\"urgent\":true,\"reason\":\"\"}").andExpect(status().isBadRequest());
+        send(post("/api/orders/" + o3 + "/urgent"), manager, "{\"urgent\":true,\"reason\":\"Kasalxona buyurtmasi\"}").andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + o3).cookie(manager))
+                .andExpect(jsonPath("$.queue.urgent").value(true))
+                .andExpect(jsonPath("$.queue.urgentReason").value("Kasalxona buyurtmasi"))
+                .andExpect(jsonPath("$.queue.level").value("NORMAL"));
+        assertThat(nextId(picker)).isEqualTo(o3);
+
+        // Toʻxtatish: Ombor mudiri «Tovar yoʻq»; Operator «Tovar yoʻq» — yoʻq, «Boshqa» — izohsiz yoʻq
+        send(post("/api/orders/" + o1 + "/hold"), operator, "{\"reason\":\"NO_STOCK\"}").andExpect(status().isForbidden());
+        send(post("/api/orders/" + o1 + "/hold"), operator, "{\"reason\":\"OTHER\"}").andExpect(status().isBadRequest());
+        send(post("/api/orders/" + o1 + "/hold"), keeper, "{\"reason\":\"NO_STOCK\"}").andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + o1).cookie(keeper)).andExpect(jsonPath("$.queue.stopReason").value("NO_STOCK"));
+        // Navbatsiz berish: faqat orders.outOfQueue; toʻxtatilgan — berilmaydi
+        // Yaratilish tartibi: picker, picker2, picker3 — ikkinchisi
+        long picker2Id = jdbc.sql("""
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'PICKER' AND e.branch_id = :b ORDER BY e.id LIMIT 1 OFFSET 1""")
+                .param("b", p.branchId()).query(Long.class).single();
+        send(post("/api/orders/" + o2 + "/assign-picker"), manager, "{\"pickerId\":" + picker2Id + ",\"reason\":\"Tez\"}").andExpect(status().isForbidden());
+        send(post("/api/orders/" + o1 + "/assign-picker"), keeper, "{\"pickerId\":" + picker2Id + ",\"reason\":\"Tez\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("queue.onHold"));
+        mvc.perform(get("/api/orders/pickers").param("branchId", String.valueOf(p.branchId())).cookie(keeper))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].id", hasItem((int) picker2Id)));
+        send(post("/api/orders/" + o1 + "/release"), keeper, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o2 + "/assign-picker"), keeper, "{\"pickerId\":" + picker2Id + ",\"reason\":\"Haydovchi kutmoqda\"}")
+                .andExpect(status().isOk());
+        // Boshqa yigʻuvchi navbatsiz berilganini ololmaydi; picker2 «Keyingisi» — o2 (o1 eskiroq boʻlsa ham)
+        send(post("/api/orders/" + o2 + "/pick/start"), picker3, "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("queue.assignedOther"));
+        assertThat(nextId(picker2)).isEqualTo(o2);
+        assertThat(nextId(picker3)).isEqualTo(o1);
+        Cookie picker4 = loginAs("PICKER", p.branchId());
+        send(post("/api/orders/pick/next"), picker4, "").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("queue.empty"));
+
+        assertThat(jdbc.sql("SELECT string_agg(action || ':' || coalesce(reason, ''), ',' ORDER BY id) FROM audit_log WHERE entity_type = 'sales_order' "
+                        + "AND entity_id IN (:a, :b) AND action IN ('order.urgent', 'order.outOfQueue')")
+                .param("a", String.valueOf(o2)).param("b", String.valueOf(o3)).query(String.class).single())
+                .contains("order.urgent:Kasalxona buyurtmasi").contains("order.outOfQueue:Haydovchi kutmoqda");
+    }
+
+    /** NQ1: parallel «Keyingisi» — ikki yigʻuvchi bir buyurtmani olmaydi (FOR UPDATE SKIP LOCKED). */
+    @Test
+    void parallelNextNeverGivesSameOrderTwice() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        long prod = product(p, "NQ Parallel", "1000", 100, null, null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long a = queued(operator, keeper, p, c, prod);
+        long b = queued(operator, keeper, p, c, prod);
+        Cookie[] pickers = {loginAs("PICKER", p.branchId()), loginAs("PICKER", p.branchId()), loginAs("PICKER", p.branchId())};
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(pickers.length);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
+        for (Cookie pk : pickers) {
+            futures.add(pool.submit(() -> {
+                go.await();
+                return send(post("/api/orders/pick/next"), pk, "").andReturn();
+            }));
+        }
+        go.countDown();
+        List<Long> taken = new java.util.ArrayList<>();
+        int empty = 0;
+        for (var f : futures) {
+            MvcResult r = f.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            if (r.getResponse().getStatus() == 200) {
+                taken.add(id(r));
+            } else {
+                assertThat(r.getResponse().getStatus()).isEqualTo(409);
+                empty++;
+            }
+        }
+        pool.shutdown();
+        assertThat(taken).containsExactlyInAnyOrder(a, b);
+        assertThat(empty).isEqualTo(1);
+    }
+
+    /**
+     * NQ2–NQ4: kutish darajasi (filial chegaralari), samarali toʻxtatish sababi (qarz limiti — avtomatik), qizil chegaradan
+     * oshganda bir martalik eskalatsiya (Filial rahbari), «Diqqat talab qiladi» soni va «Turib qolgan buyurtmalar» hisoboti.
+     */
+    @Test
+    void waitingLevelsEscalationAndStuckReport() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        long limited = customer(p.branchId(), "100");
+        long prod = product(p, "NQ Kutish", "1000", 100, null, null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long managerId = jdbc.sql("SELECT max(e.id) FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'BRANCH_MANAGER' AND e.branch_id = :b")
+                .param("b", p.branchId()).query(Long.class).single();
+        long o = queued(operator, keeper, p, c, prod);
+        long debt = draft(operator, order(p, limited, new long[][] {{prod, 5}}));
+        send(post("/api/orders/" + debt + "/submit"), operator, "").andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        mvc.perform(get("/api/orders/" + debt).cookie(manager)).andExpect(jsonPath("$.queue.stopReason").value("DEBT_LIMIT"));
+
+        jdbc.sql("UPDATE sales_order SET submitted_at = now() - interval '30 hours' WHERE id IN (:a, :b)").param("a", o).param("b", debt).update();
+        mvc.perform(get("/api/orders/" + o).cookie(manager)).andExpect(jsonPath("$.queue.level").value("WARN"))
+                .andExpect(jsonPath("$.queue.warnHours").value(24)).andExpect(jsonPath("$.queue.alertHours").value(48));
+        // Filial chegaralari: faqat orders.queueSla; sariq < qizil
+        send(put("/api/orders/queue/sla/" + p.branchId()), keeper, "{\"warnHours\":10,\"alertHours\":20}").andExpect(status().isForbidden());
+        send(put("/api/orders/queue/sla/" + p.branchId()), manager, "{\"warnHours\":20,\"alertHours\":10}").andExpect(status().isBadRequest());
+        send(put("/api/orders/queue/sla/" + p.branchId()), manager, "{\"warnHours\":10,\"alertHours\":20}")
+                .andExpect(jsonPath("$.custom").value(true)).andExpect(jsonPath("$.alertHours").value(20));
+        mvc.perform(get("/api/orders").param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(jsonPath("$.items[?(@.id == " + o + ")].queue.level", hasItem("ALERT")));
+        mvc.perform(get("/api/home/director").param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(jsonPath("$.attention.stuckOrders").value(2));
+
+        // Eskalatsiya: bir marta (filial rahbariga bildirishnoma)
+        orderQueue.escalate(java.time.Instant.now());
+        orderQueue.escalate(java.time.Instant.now());
+        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE employee_id = :e AND dedup_key = :k")
+                .param("e", managerId).param("k", "order-stuck-" + o).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT queue_escalated_at IS NOT NULL FROM sales_order WHERE id = :o").param("o", o).query(Boolean.class).single()).isTrue();
+
+        // Hisobot: sabab × soni × oʻrtacha kun; ruxsatsizga — yoʻq
+        mvc.perform(get("/api/reports/stuck-orders").param("branchId", String.valueOf(p.branchId())).cookie(keeper)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/reports/stuck-orders").param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.groups[?(@.reason == 'DEBT_LIMIT')].count", hasItem(1)))
+                .andExpect(jsonPath("$.groups.length()").value(2))
+                .andExpect(jsonPath("$.groups[*].avgDays", everyItem(is("1.3"))))
+                .andExpect(jsonPath("$.orders[0].level").value("ALERT"));
+    }
 }

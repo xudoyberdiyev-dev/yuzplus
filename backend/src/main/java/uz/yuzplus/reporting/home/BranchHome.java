@@ -53,7 +53,8 @@ class BranchHome {
     record HomeAccount(long id, String name, String kind, String balance, @Schema(nullable = true) OffsetDateTime closedAt) {}
 
     record BranchHomeView(LocalDate from, LocalDate to, LocalDate today, long branchId, String branchName, List<PendingApproval> approvals, BranchKpi kpi,
-            List<HomeTrip> trips, List<HomeAccount> accounts) {}
+            List<HomeTrip> trips, List<HomeAccount> accounts,
+            @Schema(description = "NQ: qizil chegaradan uzoq kutayotgan buyurtmalar (shu filial)") int stuckOrders) {}
 
     private final JdbcClient jdbc;
     private final DebtSummaries debts;
@@ -82,7 +83,11 @@ class BranchHome {
         }
         String branchName = jdbc.sql("SELECT name FROM branch WHERE id = :b").param("b", branchId).query(String.class).single();
         return new BranchHomeView(f, t, today, branchId, branchName, approvals(perms, branchId), kpi(actor, perms, branchId, f, t),
-                trips(branchId, today), accounts(branchId, today));
+                trips(branchId, today), accounts(branchId, today), jdbc.sql("""
+                SELECT count(*) FROM sales_order o LEFT JOIN branch_queue_sla q ON q.branch_id = o.branch_id
+                WHERE o.status IN ('PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING')
+                  AND coalesce(o.submitted_at, o.created_at) <= now() - make_interval(hours => coalesce(q.alert_hours, 48))
+                  AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)""").param("b", branchId).query(Integer.class).single());
     }
 
     private record Raw(String type, long id, String number, String createdBy, BigDecimal amount, Timestamp since) {}

@@ -346,7 +346,7 @@ test("Ombor mudiri: birinchi kirish, yigʻish vaqtini beradi", async ({ page }) 
 test("Yigʻuvchi: birinchi kirish, buyurtmani yigʻadi", async ({ page }) => {
   await firstLogin(page, "picker.1");
   await page.goto("/picking");
-  await page.getByRole("button", { name: "Yigʻishni boshlash" }).first().click();
+  await page.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
   for (const c of await page.getByRole("checkbox", { name: /^Olindi/ }).all()) await c.click();
   await page.getByRole("button", { name: "Yigʻishni yakunlash" }).click();
@@ -724,6 +724,20 @@ async function warehouseChain(page: Page) {
   await field(page, "Yigʻish vaqti").fill("15");
   await page.getByRole("button", { name: "Vaqt berish" }).click();
   await expect(page.getByRole("status").getByText("Vaqt berildi", { exact: true })).toBeVisible();
+  // NQ: navbat holati («Kutmoqda») va «Navbatsiz berish» — Ombor mudiri yigʻuvchini va sababni tanlaydi
+  const queuePanel = page.getByRole("region", { name: "Navbat holati" });
+  await expect(queuePanel.getByText(/^Kutmoqda: /)).toBeVisible();
+  await queuePanel.getByRole("button", { name: "Navbatsiz berish" }).click();
+  const assign = page.getByRole("dialog").last();
+  await assign.getByRole("combobox", { name: "Yigʻuvchi", exact: true }).click();
+  await page
+    .getByRole("option", { name: /Yusuf Yigʻuvchiyev/ })
+    .first()
+    .click();
+  await field(assign, "Sabab").fill("Haydovchi kutmoqda");
+  await assign.getByRole("button", { name: "Navbatsiz berish" }).click();
+  await expect(page.getByRole("status").getByText("Buyurtma yigʻuvchiga navbatsiz berildi")).toBeVisible();
+  await expect(queuePanel.getByText(/Navbatsiz berilgan: Yusuf Yigʻuvchiyev — Haydovchi kutmoqda/)).toBeVisible();
 
   const picker = await page
     .context()
@@ -732,7 +746,8 @@ async function warehouseChain(page: Page) {
   await login(picker, "picker.1", PASSWORD);
   await expect(picker).toHaveURL(/\/$/);
   await picker.goto("/picking");
-  await picker.getByRole("button", { name: "Yigʻishni boshlash" }).first().click();
+  await expect(picker.getByText("Sizga navbatsiz berilgan: 1 ta")).toBeVisible();
+  await picker.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(picker.getByRole("timer")).toBeVisible();
   for (const c of await picker.getByRole("checkbox", { name: /^Olindi/ }).all()) await c.click();
   await picker.getByRole("button", { name: "Yigʻishni yakunlash" }).click();

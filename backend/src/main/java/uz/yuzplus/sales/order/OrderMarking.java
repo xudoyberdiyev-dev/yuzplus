@@ -52,7 +52,10 @@ class OrderMarking {
     private final JdbcClient jdbc;
     private final AuditLog audit;
 
-    OrderMarking(JdbcClient jdbc, AuditLog audit) {
+    private final OrderQueue orderQueue;
+
+    OrderMarking(JdbcClient jdbc, AuditLog audit, OrderQueue orderQueue) {
+        this.orderQueue = orderQueue;
         this.jdbc = jdbc;
         this.audit = audit;
     }
@@ -98,7 +101,7 @@ class OrderMarking {
     /** Markirovkachi navbati: «Markirovkada» buyurtmalar (o'z filiali), boshlanganlari oldin. */
     @Transactional(readOnly = true)
     List<MarkQueueItem> queue(Actor actor) {
-        return jdbc.sql("""
+        List<MarkQueueItem> items = jdbc.sql("""
                 SELECT o.id, o.number, c.name AS customer, o.branch_id, o.mark_minutes, mk.full_name AS marker, o.marker_id, o.mark_started_at,
                        o.status_changed_at, o.delivery_type, o.delivery_date, o.note, pk.full_name AS picker,
                        (SELECT s.invoice_number FROM sale s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) AS invoice,
@@ -128,12 +131,15 @@ class OrderMarking {
                             rs.getLong("total_qty"), rs.getInt("unmarked"), minutes, rs.getString("marker"), (Long) rs.getObject("marker_id"), started,
                             deadline(started, minutes), rs.getTimestamp("status_changed_at").toInstant(), rs.getLong("boxes"), rs.getLong("units"),
                             rs.getString("picker"), rs.getString("invoice"), OrderModels.DeliveryType.valueOf(rs.getString("delivery_type")),
-                            rs.getObject("delivery_date", LocalDate.class), rs.getString("note"));
+                            rs.getObject("delivery_date", LocalDate.class), rs.getString("note"), null);
                 })
                 .list()
                 .stream()
                 .filter(Objects::nonNull)
                 .toList();
+        // NQ: «Kutmoqda» — markirovkachi panelida ham
+        Map<Long, OrderQueue.QueueInfo> infos = orderQueue.infos(items.stream().map(MarkQueueItem::id).toList());
+        return items.stream().map(i -> i.withQueue(infos.get(i.id()))).toList();
     }
 
     /** Markirovkachining faol ishi (bo'lsa). */

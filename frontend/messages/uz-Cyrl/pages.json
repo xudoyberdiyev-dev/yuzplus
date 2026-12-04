@@ -64,5 +64,8 @@
   "reportsProfitLoss": "Фойда ва зарар",
   "reportsDebtCollection": "Қарз ва ундириш",
   "reportsCashFlow": "Пул оқими прогнози",
-  "reportsStockHealth": "Омбор саломатлиги"
+  "reportsStockHealth": "Омбор саломатлиги",
+  "reportsStuckOrders": "Туриб қолган буюртмалар",
+  "reportsPlanFact": "Режа ва факт",
+  "directorAnalytics": "Директор аналитикаси"
 }

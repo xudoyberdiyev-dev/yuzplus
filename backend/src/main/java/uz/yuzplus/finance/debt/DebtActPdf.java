@@ -144,6 +144,16 @@ class DebtActPdf {
             r = merged(s, r, d.point2(), bold);
             r = merged(s, r, d.debtLine(), wrap);
             r = merged(s, r, d.point3(), bold);
+            if (d.bonus() != null) {
+                // CH1: chegirma (bonus) hisobi — A sana, B–C hujjat, D summa
+                r++;
+                r = merged(s, r, d.bonus().title(), bold);
+                r = bonusRow(s, r, d.bonus().colDate(), d.bonus().colDoc(), d.bonus().colSum(), head, head);
+                for (ReconActDoc.BonusRow x : d.bonus().rows()) {
+                    boolean strong = "SUM".equals(x.kind()) || "SECTION".equals(x.kind());
+                    r = bonusRow(s, r, x.date(), x.doc(), x.amount(), strong ? tot : cell, strong ? totNum : num);
+                }
+            }
             r++;
             Row req = s.createRow(r);
             req.setHeightInPoints(42);
@@ -239,6 +249,17 @@ class DebtActPdf {
             row.createCell(i).setCellValue(v[i]);
             row.getCell(i).setCellStyle(i < 3 ? text : num);
         }
+        return r + 1;
+    }
+
+    private static int bonusRow(Sheet s, int r, String date, String doc, String amount, CellStyle text, CellStyle num) {
+        Row row = s.createRow(r);
+        String[] v = {date, doc, "", amount};
+        for (int i = 0; i < 4; i++) {
+            row.createCell(i).setCellValue(v[i]);
+            row.getCell(i).setCellStyle(i < 3 ? text : num);
+        }
+        s.addMergedRegion(new CellRangeAddress(r, r, 1, 2));
         return r + 1;
     }
 

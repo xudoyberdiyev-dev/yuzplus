@@ -44,6 +44,18 @@ public class SystemErrors {
         this.chatId = chatId;
     }
 
+    /**
+     * NQ: boshqa modullar uchun — tizim Telegram chatiga qisqa xabar (token/chat berilmagan bo'lsa — hech narsa qilinmaydi).
+     * Shaxsiy maʼlumot (mijoz nomi, telefon) yuborilmaydi — faqat hujjat raqamlari va sonlar. Qaytaradi: yuborishga urinildimi.
+     */
+    public boolean telegram(String text) {
+        if (botToken.isBlank() || chatId.isBlank()) {
+            return false;
+        }
+        send(text);
+        return true;
+    }
+
     /** Ushlanmagan xatoni yozadi (o'z tranzaksiyasisiz — chaqiruvchi tranzaksiyasi allaqachon bekor qilingan). */
     public void record(String method, String path, Throwable e) {
         try {

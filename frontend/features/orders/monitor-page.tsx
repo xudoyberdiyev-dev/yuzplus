@@ -51,6 +51,7 @@ import { IssuesList } from "./issues";
 import { ReturnsList } from "./returns";
 import { OrderDrawer } from "./order-drawer";
 import { useLiveConnected, useLivePoll } from "@/lib/live";
+import { QueueBadges } from "./queue";
 
 export type MonitorCard = components["schemas"]["MonitorCard"];
 
@@ -457,6 +458,8 @@ function MonitorCardView({ card: c, now, onOpen }: { card: MonitorCard; now: Dat
             {tr("monitor.lateBadge")}
           </Badge>
         ) : null}
+        {/* NQ: kutish (yuborilgandan beri), shoshilinch, toʻxtatish sababi */}
+        <QueueBadges q={c.queue} compact />
       </div>
     </button>
   );

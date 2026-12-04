@@ -7,6 +7,7 @@ import {
   Factory,
   FileCheck2,
   HandCoins,
+  Hourglass,
   Lock,
   type LucideIcon,
   Package,
@@ -16,6 +17,7 @@ import {
   ScrollText,
   Timer,
   TrendingUp,
+  Target,
   Undo2,
   UserCheck,
   Users,
@@ -34,7 +36,9 @@ export type ReportKey =
   | "profit-loss"
   | "debt-collection"
   | "cash-flow"
+  | "plan-fact"
   | "stock-health"
+  | "stuck-orders"
   | "products"
   | "returns"
   | "expenses"
@@ -130,6 +134,15 @@ export const REPORTS: ReportEntry[] = [
     allOf: ["cdebt.view", "sdebt.view", "cash.view"],
   },
   {
+    key: "plan-fact",
+    group: "sales",
+    icon: Target,
+    title: "Reja va fakt",
+    description: "Oy rejasi va fakt, oy oxiri prognozi, kerakli temp; filiallar, operatorlar, zonalar va ishlab chiqaruvchilar kesimida.",
+    href: "/reports/director/plan-fact",
+    anyOf: REPORT_KEYS,
+  },
+  {
     key: "stock-health",
     group: "sales",
     icon: Package,
@@ -139,6 +152,15 @@ export const REPORTS: ReportEntry[] = [
     anyOf: REPORT_KEYS,
     allOf: ["prices.cost"],
     cost: true,
+  },
+  {
+    key: "stuck-orders",
+    group: "sales",
+    icon: Hourglass,
+    title: "Turib qolgan buyurtmalar",
+    description: "Chegaradan uzoq kutayotgan buyurtmalar: toʻxtatish sababi, soni va oʻrtacha kutish (kun).",
+    href: "/reports/stuck-orders",
+    anyOf: REPORT_KEYS,
   },
   {
     key: "products",

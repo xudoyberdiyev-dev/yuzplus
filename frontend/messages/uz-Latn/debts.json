@@ -84,7 +84,32 @@
       "uz-Latn": "Oʻzbek (lotin)",
       "uz-Cyrl": "Oʻzbek (kirill)"
     },
-    "damaged": "Qarzning {amount} soʻmi — shikastlangan tovar uchun (qarzda qoladi)."
+    "damaged": "Qarzning {amount} soʻmi — shikastlangan tovar uchun (qarzda qoladi).",
+    "bonus": {
+      "title": "Chegirma (bonus) hisobi",
+      "hint": "Maʼlumot uchun: chegirma qarzdan ayrilmaydi — bonus balansga yoziladi va keyingi kirimlarda tovar bilan olinadi.",
+      "opening": "Davr boshidagi bonus balans",
+      "accruals": "Davrda tasdiqlangan chegirmalar",
+      "accrued": "Jami tasdiqlangan",
+      "uses": "Bonus hisobidan olingan tovar",
+      "used": "Jami olingan",
+      "closing": "Davr oxiridagi bonus balans",
+      "none": "Harakat yoʻq",
+      "forReceipt": "kirim {number}, {date}",
+      "col": {
+        "date": "Sana",
+        "doc": "Hujjat",
+        "what": "Nima",
+        "amount": "Summa"
+      },
+      "docType": {
+        "BNS": "Chegirma tasdigʻi",
+        "KR": "Bonus hisobidan kirim",
+        "QY": "Yetkazib beruvchiga qaytarish",
+        "other": "Tuzatish"
+      },
+      "formula": "{o} + {a} − {u} = {z} soʻm"
+    }
   },
   "offset": {
     "done": "Avans hisobga olindi",

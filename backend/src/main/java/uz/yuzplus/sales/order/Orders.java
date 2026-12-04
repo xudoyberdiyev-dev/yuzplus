@@ -106,11 +106,13 @@ class Orders {
     private final Notifications notifications;
     private final Texts texts;
     private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+    private final OrderQueue orderQueue;
 
     Orders(JdbcClient jdbc, PriceBook prices, StockAvailability availability, PartyLedger parties, AuditLog audit,
             DocumentSequenceService numbers, Clock clock, StockReservations reservations, StockLedger stock,
             org.springframework.context.ApplicationEventPublisher events, Notifications notifications, Texts texts,
-            SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+            SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope, OrderQueue orderQueue) {
+        this.orderQueue = orderQueue;
         this.zoneScope = zoneScope;
         this.settings = settings;
         this.texts = texts;
@@ -498,9 +500,10 @@ class Orders {
                         holderText(OrderStatus.valueOf(rs.getString("status")), DeliveryType.valueOf(rs.getString("delivery_type")),
                                 rs.getString("created_by"), rs.getString("picker"), rs.getString("marker"), rs.getString("driver")),
                         rs.getString("region"), (Integer) rs.getObject("pick_minutes"), instant(rs.getTimestamp("pick_started_at")),
-                        instant(rs.getTimestamp("pick_finished_at")), null))
+                        instant(rs.getTimestamp("pick_finished_at")), null, null))
                 .list();
-        items = items.stream().map(this::withCreditFlag).toList();
+        Map<Long, OrderQueue.QueueInfo> queueInfos = orderQueue.infos(items.stream().map(OrderSummary::id).toList());
+        items = items.stream().map(this::withCreditFlag).map(o -> o.withQueue(queueInfos.get(o.id()))).toList();
         OrderFacets facets = cachedFacets(scope, scopeParams);
         return new OrderPage(items, total, page, size, statusTabs(statuses), facets);
     }
@@ -590,7 +593,7 @@ class Orders {
         return new OrderSummary(o.id(), o.number(), o.branchId(), o.warehouse(), o.customerId(), o.customer(), o.orderDate(), o.deliveryType(),
                 o.deliveryDate(), o.paymentType(), o.status(), o.approvalLevel(), o.lines(), o.total(), o.createdBy(), o.createdAt(),
                 o.statusChangedAt(), o.holder(), o.region(), o.pickMinutes(), o.pickStartedAt(), o.pickFinishedAt(),
-                new CreditFlag(c.blocked(), over, overdue, cs.overdueDays()));
+                new CreditFlag(c.blocked(), over, overdue, cs.overdueDays()), o.queue());
     }
 
     record LineRow(long id, int lineNo, long productId, int qty, BigDecimal price, Long priceTypeId, String priceType, BigDecimal discountPct,
@@ -700,7 +703,7 @@ class Orders {
                 instant(h.pickStartedAt()), instant(h.pickFinishedAt()), h.fefoDeviation(), h.places(), documents(id),
                 holder(id, status, DeliveryType.valueOf(h.deliveryType())), lines,
                 jdbc.sql("SELECT unnest(repick_line_ids) FROM sales_order WHERE id = :id").param("id", id).query(Long.class).list(),
-                owner.owner(), owner.manual(), CodesOwners.mode(lineOwners, owner.owner()), lineOwners));
+                owner.owner(), owner.manual(), CodesOwners.mode(lineOwners, owner.owner()), lineOwners, orderQueue.info(id).orElse(null)));
     }
 
     /** O13: mahsulotlarning ombordagi joyi (catalog moduli jadvali, faqat o'qish). */
@@ -1165,13 +1168,16 @@ class Orders {
             reserve(h, rows, ev);
         }
         jdbc.sql("""
-                UPDATE sales_order SET status = :s, total = :t, approval_level = :lvl, approval_reasons = :rs, submitted_at = now(),
+                UPDATE sales_order SET status = :s, total = :t, approval_level = :lvl, approval_reasons = :rs, submitted_at = now(), approval_debt = :debt,
                        queued_at = CASE WHEN :s = 'QUEUED' THEN now() ELSE NULL END, decided_by = NULL, decided_at = NULL, decision_reason = NULL,
                        status_changed_at = now(), updated_at = now(), version = version + 1 WHERE id = :id""")
                 .param("s", next.name())
                 .param("t", ev.total().amount())
                 .param("lvl", ev.level() == null ? null : ev.level().name())
                 .param("rs", ev.level() == null ? null : String.join("\n", ev.approvalReasons()))
+                // NQ: toʻxtatish sababi «Qarz limiti oshgan» — tasdiqqa limit yoki muddati oʻtgan qarz sababli tushganda
+                .param("debt", ev.level() != null && ev.issues().stream()
+                        .anyMatch(i -> i.level() == IssueLevel.APPROVAL && ("order.overLimit".equals(i.code()) || "order.overdue".equals(i.code()))))
                 .param("id", id)
                 .update();
         audit.record(AuditEntry.of("order.submit", "sales_order", id).change(Map.of("status", OrderStatus.DRAFT.name()),

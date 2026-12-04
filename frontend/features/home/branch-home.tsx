@@ -5,6 +5,7 @@ import { ArrowRight, CircleCheck, Clock, Minus, TrendingDown, TrendingUp, Truck 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { Alert } from "@/components/ui/alert";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
@@ -87,6 +88,18 @@ export function BranchHome() {
         <Skeleton className="h-40 w-full" />
       ) : (
         <div className="flex flex-col gap-4">
+          {v.stuckOrders > 0 ? (
+            <Alert
+              tone="danger"
+              title={t("stuck", { n: v.stuckOrders })}
+              action={
+                <Link href="/reports/stuck-orders" className="inline-flex items-center gap-1 text-link">
+                  {t("stuckOpen")}
+                  <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+                </Link>
+              }
+            />
+          ) : null}
           <Approvals rows={v.approvals} />
           <Kpis view={v} />
           <Flow cells={dir.data.orderStatuses} />

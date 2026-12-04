@@ -29,7 +29,7 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(164);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(168);
         assertThat(of("DIRECTOR")).contains("prices.below", "approvals.director", "staff.edit").doesNotContain("marking.scan");
         assertThat(of("ADMIN")).contains("staff.edit", "roles.view").doesNotContain("prices.below", "approvals.director");
         assertThat(of("BRANCH_MANAGER")).contains("staff.view", "clients.terms", "approvals.branch").doesNotContain("staff.edit", "warehouses.view");
@@ -56,7 +56,7 @@ class PermissionMatrixIT {
         assertThat(of("CASHIER")).contains("cash.create", "special.till").doesNotContain("cash.closeDiff");
         assertThat(of("ACCOUNTANT")).contains("receipt.post", "lookups.items", "invoices.view", "invoices.send").doesNotContain("stock.view");
         assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "orders.view", "messages.use");
-        assertThat(of("PICKER")).containsExactlyInAnyOrder("orders.view", "picking.do", "messages.use");
+        assertThat(of("PICKER")).containsExactlyInAnyOrder("orders.view", "picking.do", "messages.use", "orders.hold");
         assertThat(of("DRIVER")).containsExactlyInAnyOrder("trip.driver", "messages.use");
         // O12: rol/filialga yuborish — Direktor, Admin, Filial rahbari, Ombor mudiri
         assertThat(of("WAREHOUSE_MANAGER")).contains("messages.use", "messages.broadcast");

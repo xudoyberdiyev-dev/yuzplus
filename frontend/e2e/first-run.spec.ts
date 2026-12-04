@@ -498,7 +498,7 @@ test("CEO: buyurtma — mijoz, mahsulot, muammolar paneli, navbatga yuborish", a
   await expect(page.getByRole("status").getByText("Vaqt berildi", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.goto("/picking");
-  await page.getByRole("button", { name: "Yigʻishni boshlash" }).first().click();
+  await page.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
   await page
     .getByRole("checkbox", { name: /^Olindi/ })
