@@ -8,6 +8,7 @@ import {
   Building2,
   CalendarClock,
   ChartColumn,
+  ChartLine,
   ClipboardCheck,
   ClipboardList,
   Database,
@@ -56,6 +57,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Koʻrish uchun ruxsat kalitlaridan biri kerak (1.3, T12 §7 «Menyu sahifalari»); berilmasa — hamma. */
   anyOf?: string[];
+  /** Shu manzillar (va ichki sahifalari) bu bandga tegishli emas — boshqa band faol boʻladi. */
+  not?: string[];
   /** Shu band ostidagi boshqa sahifalar (yorliqlar): ularda ham band faol koʻrinadi. */
   also?: string[];
   /** Panel bandi — faqat bosh sahifasi shu panel boʻlgan rolga koʻrinadi (prototip: Monitor/Yigʻish/Markirovka/Reysim — oʻz rollari uchun). */
@@ -259,9 +262,17 @@ export const navigation: NavGroup[] = [
     // Prototip: «Hisobotlar» — sarlavhasiz, yuqori darajadagi band
     items: [
       {
+        key: "directorAnalytics",
+        label: "Direktor analitikasi",
+        href: "/reports/director",
+        icon: ChartLine,
+        anyOf: ["reports.all", "reports.view"],
+      },
+      {
         key: "reports",
         label: "Hisobotlar",
         href: "/reports",
+        not: ["/reports/director"],
         icon: ChartColumn,
         anyOf: ["reports.view", "reports.own", "reports.pickers", "reports.markers"],
       },
@@ -291,9 +302,10 @@ export const navigation: NavGroup[] = [
 ];
 
 /** Band faolmi: oʻz manzili yoki `also` sahifalaridan biri (va ularning ichki sahifalari). */
-export function isNavActive(pathname: string, item: Pick<NavItem, "href" | "also" | "exact">): boolean {
+export function isNavActive(pathname: string, item: Pick<NavItem, "href" | "also" | "exact" | "not">): boolean {
   if (item.exact) return pathname === item.href;
   const hit = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+  if ((item.not ?? []).some(hit)) return false;
   return hit(item.href) || (item.also ?? []).some(hit);
 }
 

@@ -83,7 +83,7 @@ export function ProfitLossPage() {
   return (
     <div className="mx-auto max-w-[1280px]">
       <nav aria-label={t("crumbs")} className="mb-1 flex items-center gap-1 text-caption text-text-secondary print:hidden">
-        <Link href="/reports" className="text-link hover:underline">
+        <Link href="/reports/director" className="text-link hover:underline">
           {t("title")}
         </Link>
         <ChevronRight size={14} strokeWidth={1.5} aria-hidden />

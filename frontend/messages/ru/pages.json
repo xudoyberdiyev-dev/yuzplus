@@ -66,5 +66,6 @@
   "reportsCashFlow": "Прогноз денежного потока",
   "reportsStockHealth": "Здоровье склада",
   "reportsStuckOrders": "Зависшие заказы",
-  "reportsPlanFact": "План и факт"
+  "reportsPlanFact": "План и факт",
+  "directorAnalytics": "Аналитика директора"
 }

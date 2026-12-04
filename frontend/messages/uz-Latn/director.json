@@ -416,5 +416,106 @@
     "note": "Prognoz: hozirgi kunlik temp, hafta kunlari taʼsiri (oxirgi 13 hafta) bilan; oraliq — oxirgi 3 oy xatosi. Reja — operatorlar savdo rejalari (filial — uning operatorlari rejalari yigʻindisi).",
     "noteBranch": " Qator bosilsa — operatorlar kesimi.",
     "noteNoPlan": " Zona va ishlab chiqaruvchi uchun reja kiritilmaydi — oʻtgan oyning shu kuni bilan solishtiriladi."
+  },
+  "main": {
+    "forbidden": "Direktor analitikasini koʻrish uchun hisobotlar ruxsati kerak. Administratorga murojaat qiling.",
+    "subtitle": "{month} {year} · 1–{day}-kun fakt, {next}–{days}-kun prognoz",
+    "subtitleDone": "{month} {year} · 1–{days} fakt",
+    "period": "Davr: {month} {year}",
+    "compare": "Solishtirish: oʻtgan oy",
+    "print": "PDF paketni yuklab olish",
+    "kpis": "Asosiy koʻrsatkichlar",
+    "days": "{n} kun",
+    "daysPlus": "{n}+ kun",
+    "kpi": {
+      "sales": "Savdo (QQS bilan)",
+      "vsPrev": "{pct}% oʻtgan oyga",
+      "forecast": "Oy oxiri prognozi",
+      "gross": "Yalpi foyda",
+      "per100Vs": "har 100 soʻmdan {v} soʻm ({month}da {prev})",
+      "per100": "har 100 soʻmdan {v} soʻm",
+      "collected": "Tushgan pul",
+      "collectedPct": "Savdoga nisbatan {pct}%",
+      "expected30": "Kutilmoqda 30 kunda",
+      "cash": "Pul yetarliligi",
+      "short": "{date} da {amount} yetishmaydi",
+      "enough": "{n} kun ichida pul yetadi",
+      "money": "Kassa + bank",
+      "debt": "Mijozlar qarzi",
+      "overdue": "Muddati oʻtgan: {amount} ({pct}%)",
+      "dso": "Qarz qaytishi",
+      "stock": "Ombor (tannarxda)",
+      "turnover": "Aylanish {n} kun",
+      "atRisk": "Sotilib ulgurmaydi"
+    },
+    "insights": {
+      "title": "Bu oy nima boʻlyapti",
+      "planBehind": "Savdo rejadan <b>{pct}% orqada</b>",
+      "planAhead": "Savdo rejadan <b>{pct}% oldinda</b>",
+      "planCause": ", asosiy sabab — <b>{name}</b> (−{pct}%)",
+      "planEnd": "Hozirgi tezlikda oy oxirida reja <b>{pct}%</b> bajariladi.",
+      "cash": "<r>{date} da pul yetishmasligi mumkin</r>: {name} ga {pay} toʻlov, kutilayotgan tushum {inflow}.",
+      "cashNoName": "<r>{date} da pul yetishmasligi mumkin</r>: shu kungacha kutilayotgan tushum {inflow}.",
+      "none": "Hozircha eʼtibor talab qiladigan holat yoʻq.",
+      "note": "Xulosa hisob-kitobdan avtomatik yoziladi · batafsil — hisobot kartasini bosing"
+    },
+    "reports": "Hisobotlar",
+    "allReports": "Barcha hisobotlar",
+    "r1": {
+      "title": "Foyda va zarar",
+      "hint": "Oy oxirida aslida qancha foyda qoladi",
+      "badge": "Foyda ulushi pasaydi",
+      "label": "Sof foyda (prognoz)",
+      "labelNow": "Sof foyda"
+    },
+    "r2": {
+      "title": "Pul oqimi prognozi",
+      "hint": "Pul qachon yetmay qoladi — 30/60/90 kun",
+      "badge": "{date} yetishmovchilik",
+      "ok": "Pul yetadi",
+      "label": "Eng past nuqta"
+    },
+    "r3": {
+      "title": "Reja va fakt",
+      "hint": "Reja bajariladimi, kim orqada",
+      "badge": "{status}: {pct}%",
+      "label": "Kunlik kerakli temp",
+      "labelFact": "Fakt (reja kiritilmagan)",
+      "perDay": "{v} {unit}/kun"
+    },
+    "r4": {
+      "title": "Qarz va undirish",
+      "hint": "Pulimiz kimda qotib turibdi",
+      "badge": "{n} ta xavfli mijoz",
+      "label": "Muddati oʻtgan"
+    },
+    "r5": {
+      "title": "Ombor salomatligi",
+      "hint": "Pulimiz omborda oʻlik yotibdimi",
+      "badge": "Oʻlik tovar {amount}",
+      "label": "Muddati oʻtib ketadi"
+    },
+    "r6": {
+      "title": "ABC / XYZ · Mijozlar tahlili",
+      "hint": "Qaysi dorilar pul topyapti · qaysi mijozlar ketyapti",
+      "badge": "Keyingi bosqich"
+    },
+    "attention": {
+      "title": "Bugun eʼtibor bering",
+      "cash": "{date} — {name} ga toʻlov {pay}, pul yetishmasligi {amount}",
+      "cashNoName": "{date} — pul yetishmasligi {amount}",
+      "debt": "«{name}» qarzi {days} kun kechikkan, {amount} — {advice}",
+      "plan": "{name} rejadan orqada — oy oxiri prognozi {pct}%",
+      "stock": "{n} ta partiya muddatigacha sotilib ulgurmaydi — {amount}",
+      "openCash": "Pul oqimini ochish",
+      "openDebt": "Qarzni ochish",
+      "openPlan": "Reja-faktni ochish",
+      "openStock": "Omborni ochish",
+      "none": "Bugun shoshilinch eʼtibor talab qiladigan holat yoʻq.",
+      "tone": {
+        "danger": "Muhim:",
+        "warning": "Diqqat:"
+      }
+    }
   }
 }

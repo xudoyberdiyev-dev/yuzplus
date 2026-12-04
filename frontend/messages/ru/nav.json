@@ -40,5 +40,6 @@
   "invoices": "Фактуры",
   "messages": "Сообщения",
   "boxLabels": "Этикетки коробок",
-  "kpi": "KPI операторов"
+  "kpi": "KPI операторов",
+  "directorAnalytics": "Аналитика директора"
 }
