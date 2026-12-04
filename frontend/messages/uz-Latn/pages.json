@@ -64,5 +64,6 @@
   "reportsProfitLoss": "Foyda va zarar",
   "reportsDebtCollection": "Qarz va undirish",
   "reportsCashFlow": "Pul oqimi prognozi",
-  "reportsStockHealth": "Ombor salomatligi"
+  "reportsStockHealth": "Ombor salomatligi",
+  "reportsStuckOrders": "Turib qolgan buyurtmalar"
 }

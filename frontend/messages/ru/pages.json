@@ -64,5 +64,6 @@
   "reportsProfitLoss": "Прибыль и убытки",
   "reportsDebtCollection": "Долги и взыскание",
   "reportsCashFlow": "Прогноз денежного потока",
-  "reportsStockHealth": "Здоровье склада"
+  "reportsStockHealth": "Здоровье склада",
+  "reportsStuckOrders": "Зависшие заказы"
 }

@@ -62,6 +62,7 @@ import { day } from "./orders-page";
 import { deliveryText, StatCards, timerText } from "./picking-page";
 import { repickLines } from "./pick-sheet";
 import type { OrdersT } from "./i18n";
+import { QueueBadges } from "./queue";
 
 export type MarkWork = components["schemas"]["MarkWork"];
 export type MarkCode = components["schemas"]["MarkCode"];
@@ -291,6 +292,9 @@ function MarkQueueCard({ o, blocked, pending, onStart }: { o: MarkQueueItem; blo
         <div className="min-w-0">
           <div className={cn("font-mono text-table font-semibold", busy && "text-text-secondary")}>{o.number}</div>
           <div className={cn("mt-0.5 text-subtitle", busy && "text-text-secondary")}>{o.customer}</div>
+          <div className="mt-1.5">
+            <QueueBadges q={o.queue} compact />
+          </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           {busy ? (

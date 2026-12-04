@@ -38,6 +38,7 @@ import { formatDate, formatMoney, formatQuantity, formatTime } from "@/lib/forma
 import { useBranchStore } from "@/lib/stores/branch";
 import { useSalesZones } from "@/features/sales-zones/api";
 import { useHiddenColumns } from "@/lib/use-hidden-columns";
+import { QueueBadges } from "./queue";
 import { SavedViews } from "@/components/ui/saved-views";
 import { ORDER_CREATE, useOrders, type OrderStatus, type OrderSummary } from "./api";
 import type { OrdersT } from "./i18n";
@@ -375,6 +376,12 @@ export function OrdersPage() {
           </span>
         );
       },
+    },
+    {
+      // NQ: «Kutmoqda» — yoʻlga chiqmagan buyurtmalar (sariq/qizil chegara, shoshilinch, toʻxtatish sababi)
+      key: "waiting",
+      title: t("queue.waitCol"),
+      render: (o) => (o.queue ? <QueueBadges q={o.queue} compact /> : <span className="text-text-secondary">—</span>),
     },
     {
       key: "holder",

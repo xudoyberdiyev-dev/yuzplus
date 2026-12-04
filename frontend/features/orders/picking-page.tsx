@@ -3,29 +3,22 @@
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   ArrowUpRight,
+  CirclePause,
+  ListOrdered,
+  UserCheck,
+  Zap,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  FileSignature,
   Inbox,
   Info,
-  List,
-  Lock,
   MapPin,
-  MessageSquareText,
   PackageCheck,
   PackageOpen,
   Play,
   FileSpreadsheet,
   Printer,
-  ReceiptText,
   Replace,
-  ScanBarcode,
-  Timer,
   TriangleAlert,
-  Truck,
   Undo2,
-  User,
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -34,7 +27,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Icon, type LucideIcon } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
 import { Checkbox } from "@/components/ui/selection-controls";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
@@ -56,6 +49,7 @@ import { useLiveConnected } from "@/lib/live";
 import { day } from "./orders-page";
 import type { OrdersT } from "./i18n";
 import { repickLines, sortByLocation } from "./pick-sheet";
+import { QueueBadges } from "./queue";
 
 /** Qolgan vaqt: musbat — «12:05», manfiy — «Kechikdi: N daqiqa» (SPEC 5.2). */
 export function timerText(deadline: Date, now: Date, t: OrdersT): { text: string; late: boolean } {
@@ -103,18 +97,25 @@ export function PickingPage() {
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   const mine = (queue.data ?? []).find((o) => o.status === "PICKING" && o.pickerId === me.data?.id) ?? null;
-  const others = (queue.data ?? []).filter((o) => o.id !== mine?.id);
+  // Navbatda (vaqt berilgan): toʻxtatilmagan va boshqa yigʻuvchiga navbatsiz berilmagan
+  const queued = (queue.data ?? []).filter((o) => o.status === "QUEUED");
+  const held = queued.filter((o) => o.queue?.stopReason != null);
+  const waiting = queued.filter(
+    (o) => o.queue?.stopReason == null && (o.queue?.assignedPickerId == null || o.queue.assignedPickerId === me.data?.id),
+  );
   const current: PickTab = tab ?? (mine ? "mine" : "queue");
 
   if (me.data && !allowed) return <ForbiddenState description={t("picking.forbidden")} />;
 
-  async function start(id: number) {
-    setPending(id);
+  // NQ: qatʼiy navbat — yigʻuvchi buyurtma tanlamaydi, «Keyingisini olish» navbat boshini beradi
+  async function takeNext() {
+    setPending(-1);
     setError(null);
     try {
       await ensureCsrf();
-      await unwrap(api.POST("/api/orders/{id}/pick/start", { params: { path: { id } } }));
+      const d = await unwrap(api.POST("/api/orders/pick/next"));
       await qc.invalidateQueries({ queryKey: ["orders"] });
+      toast({ tone: "success", title: t("queue.taken", { number: d.number }) });
       setTab("mine");
     } catch (e) {
       setError(e);
@@ -136,7 +137,7 @@ export function PickingPage() {
         value={current}
         onChange={(k) => setTab(k as PickTab)}
         items={[
-          { key: "queue", label: t("picking.queue"), count: others.filter((o) => o.status !== "PICKING").length || undefined },
+          { key: "queue", label: t("picking.queue"), count: waiting.length || undefined },
           { key: "mine", label: t("picking.mine"), count: mine ? 1 : undefined },
           { key: "done", label: t("picking.doneToday"), short: t("picking.doneTodayShort"), count: done.data?.length || undefined },
         ]}
@@ -165,16 +166,15 @@ export function PickingPage() {
               />
             </Card>
           )
-        ) : others.length === 0 ? (
-          <Card>
-            <EmptyState icon={Inbox} title={t("picking.queueEmptyTitle")} description={t("picking.queueEmptyHint")} />
-          </Card>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-            {others.map((o) => (
-              <QueueCard key={o.id} o={o} blocked={Boolean(mine)} pending={pending === o.id} onStart={() => void start(o.id)} />
-            ))}
-          </div>
+          <NextPanel
+            waiting={waiting}
+            held={held}
+            meId={me.data?.id ?? null}
+            blocked={Boolean(mine)}
+            pending={pending === -1}
+            onNext={() => void takeNext()}
+          />
         )}
       </div>
     </>
@@ -236,87 +236,70 @@ export function deliveryText(o: { deliveryType: string; deliveryDate?: string | 
 }
 
 /** Navbat kartasi (prototip): raqam, mijoz, belgilar (Band / Yigʻish: N daqiqa / Markirovka), nakladnoy, qatorlar, yetkazish; «Tafsilot» — partiya rejasi. */
-function QueueCard({ o, blocked, pending, onStart }: { o: QueueItem; blocked: boolean; pending: boolean; onStart: () => void }) {
+/** NQ: navbat paneli — tanlov roʻyxati yoʻq, faqat «Keyingisini olish» va sonlar (navbatda, shoshilinch, sizga berilgan, toʻxtatilgan). */
+function NextPanel(props: {
+  waiting: QueueItem[];
+  held: QueueItem[];
+  meId: number | null;
+  blocked: boolean;
+  pending: boolean;
+  onNext: () => void;
+}) {
   const t = useTranslations("orders");
-  const [open, setOpen] = useState(false);
-  const busy = o.status === "PICKING";
-  const meta: [LucideIcon, string][] = [
-    [ReceiptText, o.invoice ? t("picking.invoiceN", { number: o.invoice }) : t("picking.noInvoice")],
-    ...(o.contract ? ([[FileSignature, t("picking.contract", { number: o.contract })]] as [LucideIcon, string][]) : []),
-    [List, t("picking.linesQty", { lines: formatQuantity(o.lines), qty: formatQuantity(o.totalQty) })],
-    [o.deliveryType === "PICKUP" ? User : Truck, deliveryText(o, t)],
-  ];
+  const urgent = props.waiting.filter((o) => o.queue?.urgent).length;
+  const mine = props.waiting.filter((o) => o.queue?.assignedPickerId != null && o.queue.assignedPickerId === props.meId).length;
+  const oldest = props.waiting.reduce<QueueItem | null>(
+    (a, o) => (a == null || (o.queue?.waitingMinutes ?? 0) > (a.queue?.waitingMinutes ?? 0) ? o : a),
+    null,
+  );
+  if (props.waiting.length === 0)
+    return (
+      <Card>
+        <EmptyState
+          icon={Inbox}
+          title={t("picking.queueEmptyTitle")}
+          description={props.held.length > 0 ? t("queue.onHoldCount", { n: props.held.length }) : t("picking.queueEmptyHint")}
+        />
+      </Card>
+    );
   return (
-    <article className={cn("rounded-card border border-border p-4", busy ? "bg-background" : "bg-surface")}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className={cn("font-mono text-table font-semibold", busy && "text-text-secondary")}>{o.number}</div>
-          <div className={cn("mt-0.5 text-subtitle", busy && "text-text-secondary")}>{o.customer}</div>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {busy ? (
-            <Badge tone="neutral" icon={Lock}>
-              {t("picking.busy", { name: o.picker ?? "" })}
-            </Badge>
-          ) : null}
-          <Badge tone={busy ? "neutral" : "info"} icon={Timer}>
-            {o.pickMinutes != null ? t("picking.tm", { n: o.pickMinutes }) : t("picking.tmWait")}
+    <Card>
+      <div className="flex flex-col items-center gap-4 px-4 py-8 text-center">
+        <h2 className="text-section-title">{t("queue.nextTitle")}</h2>
+        <p className="max-w-md text-text-secondary">{t("queue.nextHint")}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Badge tone="info" icon={ListOrdered}>
+            {t("queue.inQueue", { n: props.waiting.length })}
           </Badge>
-          {o.marked ? (
-            <Badge tone="primary" icon={ScanBarcode}>
-              {t("picking.marking")}
+          {urgent > 0 ? (
+            <Badge tone="danger" icon={Zap}>
+              {t("queue.urgentCount", { n: urgent })}
             </Badge>
           ) : null}
+          {mine > 0 ? (
+            <Badge tone="primary" icon={UserCheck}>
+              {t("queue.assignedToMe", { n: mine })}
+            </Badge>
+          ) : null}
+          {props.held.length > 0 ? (
+            <Badge tone="warning" icon={CirclePause}>
+              {t("queue.onHoldCount", { n: props.held.length })}
+            </Badge>
+          ) : null}
+          {oldest ? <QueueBadges q={oldest.queue} compact /> : null}
         </div>
-      </div>
-      <div className={cn("mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-table", busy ? "text-text-secondary" : "text-text-secondary")}>
-        {meta.map(([icon, text]) => (
-          <span key={text} className="inline-flex items-start gap-1.5">
-            <Icon icon={icon} size="sm" className="mt-0.5 shrink-0" />
-            <span>{text}</span>
-          </span>
-        ))}
-      </div>
-      {o.note ? (
-        <div className="mt-3 flex items-start gap-1.5 rounded-control bg-background px-3 py-2 text-table">
-          <Icon icon={MessageSquareText} size="sm" className="mt-0.5 shrink-0 text-text-secondary" />
-          <span>{o.note}</span>
-        </div>
-      ) : null}
-      {open ? <QueueLines id={o.id} /> : null}
-      <div className={cn("mt-4 grid gap-2", busy ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")}>
-        <Button variant="secondary" size="lg" icon={open ? ChevronUp : ChevronDown} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? t("picking.hide") : t("picking.details")}
-        </Button>
-        {busy ? null : blocked ? (
+        {props.blocked ? (
           <span className="inline-flex items-center gap-1.5 text-table text-text-secondary">
             <Icon icon={Info} size="sm" />
-            {t("picking.oneActive")}
+            {t("queue.busyFirst")}
           </span>
         ) : (
-          <Button size="lg" icon={Play} loading={pending} onClick={onStart}>
-            {t("picking.start")}
+          <Button size="lg" icon={Play} loading={props.pending} onClick={props.onNext}>
+            {t("queue.next")}
           </Button>
         )}
       </div>
-    </article>
-  );
-}
-
-/** «Tafsilot»: qatorlar va FEFO zahirasi (partiya, muddat, zona, miqdor). */
-function QueueLines({ id }: { id: number }) {
-  const t = useTranslations("orders");
-  const order = useOrder(id);
-  if (order.error) return <ErrorState error={order.error} onRetry={() => order.refetch()} />;
-  if (!order.data) return <Skeleton className="mt-3 h-16 w-full" />;
-  return (
-    <ul className="mt-3 flex flex-col border-t border-border">
-      {repickLines(order.data).map((l) => (
-        <li key={l.id} className="border-b border-border py-2">
-          <PlanLine line={l} t={t} />
-        </li>
-      ))}
-    </ul>
+    </Card>
   );
 }
 

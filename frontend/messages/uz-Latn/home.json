@@ -43,6 +43,7 @@
       "hc": "Hisobdan chiqarish tasdigʻi kutilmoqda",
       "qy": "YB ga qaytarish tasdigʻi kutilmoqda",
       "oks": "Hal qilinmagan koʻchirish kamomadlari",
+      "stk": "Uzoq kutayotgan buyurtmalar (qizil chegaradan oshgan)",
       "fss": "Hal qilinmagan filiallararo savdo kamomadlari",
       "inc": "Inventarizatsiya tasdigʻi kutilmoqda",
       "inl": "Sanoq ketmoqda — ombor harakati toʻxtatilgan",
@@ -366,5 +367,7 @@
       "PRODUCTS": "Mahsulotlar",
       "OPENING_STOCK": "Boshlangʻich qoldiq"
     }
-  }
+  },
+  "stuck": "Uzoq kutayotgan buyurtmalar: {n} ta — qizil chegaradan oshgan",
+  "stuckOpen": "Koʻrish"
 }

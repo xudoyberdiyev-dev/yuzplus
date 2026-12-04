@@ -82,6 +82,7 @@ import { OrderCardAside, OrderCardBody, OrderStepper } from "./order-card";
 import { CustomerStateRow, RecentOrders, useCustomerCredit, type PreviousOrder } from "./customer-state";
 import { clearOpenDraft, draftFormFor, readDraftBackup, readOpenDraft, writeDraftBackup, writeOpenDraft } from "./open-draft";
 import { OrderStatusBadge, day } from "./orders-page";
+import { QueuePanel } from "./queue";
 
 const PAYMENT_VALUES = ["TRANSFER", "CASH", "ONLINE"] as const;
 
@@ -688,6 +689,7 @@ function Editor({
     <>
       <div className="flex flex-col gap-4">
         <Decision doc={doc} />
+        <QueuePanel doc={doc} />
         {adviceOn ? <AdvicePanel advice={advice.data} loading={advice.isPending} /> : null}
         {doc && doc.status === "DRAFT" ? <IssuesPanel issues={doc.issues} dirty={dirty} /> : null}
         {doc && doc.status !== "DRAFT" ? <DocumentsRow doc={doc} /> : null}
@@ -1144,6 +1146,7 @@ function Editor({
           <>
             <OrderStepper doc={doc} />
             <Decision doc={doc} />
+            <QueuePanel doc={doc} />
             {doc.status === "QUEUED" && can(me.data, "orders.queue") ? <TimeForm doc={doc} /> : null}
             {doc.status === "CHECKING" && can(me.data, "orders.check") ? <CheckForm doc={doc} /> : null}
             {err.message ? <Alert tone="danger" title={err.message} /> : null}

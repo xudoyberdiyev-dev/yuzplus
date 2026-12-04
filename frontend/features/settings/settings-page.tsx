@@ -37,6 +37,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { SystemStatusSection } from "./system-status";
 import { displaySetting, settingChanges, settingError, vatRateValid, type SettingKind } from "./settings-form";
+import { QueueSlaCard } from "@/features/orders/queue-sla";
 
 type View = components["schemas"]["SettingsView"];
 type SettingValue = components["schemas"]["SettingValue"];
@@ -212,6 +213,7 @@ export function SettingsPage() {
                     />
                   );
                 })}
+                {sec === "SALES" ? <QueueSlaCard /> : null}
                 {sec === "VAT" ? <VatSection view={d} onSaved={onSaved} onFail={onFail} /> : null}
                 {sec === "PRINT" ? <PrintSection view={d} onSaved={onSaved} onFail={onFail} onRo={() => showRo("print")} /> : null}
                 {sec === "DOCS" ? <DocsSection view={d} /> : null}

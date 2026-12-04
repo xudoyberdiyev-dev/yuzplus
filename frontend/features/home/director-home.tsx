@@ -184,6 +184,14 @@ export function attentionRows(
       money: false,
     },
     {
+      // NQ: qizil chegaradan uzoq kutayotgan buyurtmalar
+      key: "stk",
+      value: String(a.stuckOrders),
+      href: "/reports/stuck-orders",
+      money: false,
+      danger: true,
+    },
+    {
       key: "fss",
       value: String(a.branchSaleShortagesOpen),
       href: "/branch-sales?status=RECEIVED",

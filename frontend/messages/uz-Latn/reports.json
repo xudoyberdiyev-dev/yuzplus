@@ -113,6 +113,10 @@
       "stock-health": {
         "title": "Ombor salomatligi",
         "description": "Ombor qiymati, aylanish, oʻlik tovar va muddatigacha sotilib ulgurmaydigan partiyalar."
+      },
+      "stuck-orders": {
+        "title": "Turib qolgan buyurtmalar",
+        "description": "Chegaradan uzoq kutayotgan buyurtmalar: toʻxtatish sababi, soni va oʻrtacha kutish (kun)."
       }
     }
   },

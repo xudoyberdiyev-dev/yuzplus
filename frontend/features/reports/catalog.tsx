@@ -7,6 +7,7 @@ import {
   Factory,
   FileCheck2,
   HandCoins,
+  Hourglass,
   Lock,
   type LucideIcon,
   Package,
@@ -35,6 +36,7 @@ export type ReportKey =
   | "debt-collection"
   | "cash-flow"
   | "stock-health"
+  | "stuck-orders"
   | "products"
   | "returns"
   | "expenses"
@@ -139,6 +141,15 @@ export const REPORTS: ReportEntry[] = [
     anyOf: REPORT_KEYS,
     allOf: ["prices.cost"],
     cost: true,
+  },
+  {
+    key: "stuck-orders",
+    group: "sales",
+    icon: Hourglass,
+    title: "Turib qolgan buyurtmalar",
+    description: "Chegaradan uzoq kutayotgan buyurtmalar: toʻxtatish sababi, soni va oʻrtacha kutish (kun).",
+    href: "/reports/stuck-orders",
+    anyOf: REPORT_KEYS,
   },
   {
     key: "products",
