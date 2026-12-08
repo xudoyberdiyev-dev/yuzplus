@@ -206,13 +206,20 @@ public class Roles {
         return matrix();
     }
 
-    /** XV-1: yangi beriladigan (oldin yoʻq) kalitlar beruvchida boʻlishi shart. */
-    static void requireOwned(Set<String> keys, java.util.Collection<String> before, Set<String> grantorPermissions) {
+    /**
+     * XV-1: yangi beriladigan (oldin yoʻq) nozik kalitlar beruvchida boʻlishi shart. Nozik — «Boshqaruv» va «Maxsus» guruhlari,
+     * tasdiqlash amallari va tannarx ({@code prices.cost}); «excl» (doirani toraytiruvchi: oʻz ombori/kassasi, markirovka) — tekshirilmaydi.
+     */
+    private void requireOwned(Set<String> keys, java.util.Collection<String> before, Set<String> grantorPermissions) {
         if (grantorPermissions == null) {
             return;
         }
+        Set<String> guarded = new HashSet<>(jdbc.sql("""
+                SELECT key FROM permission
+                WHERE (grp IN ('admin', 'special') OR kind = 'approve' OR key = 'prices.cost') AND lock_kind IS DISTINCT FROM 'excl'""")
+                .query(String.class).list());
         for (String k : new TreeSet<>(keys)) {
-            if (!before.contains(k) && !grantorPermissions.contains(k)) {
+            if (guarded.contains(k) && !before.contains(k) && !grantorPermissions.contains(k)) {
                 throw YuzplusException.forbidden("role.grantNotOwned", k);
             }
         }

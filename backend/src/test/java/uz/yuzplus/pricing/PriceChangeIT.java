@@ -446,8 +446,9 @@ class PriceChangeIT {
         mvc.perform(get("/api/price-changes/" + low).cookie(director))
                 .andExpect(jsonPath("$.lines[0].cost").value("12000.00"))
                 .andExpect(jsonPath("$.decidedBy").isNotEmpty());
+        // XV-3 (08.12): tannarx — bitta kalit prices.cost; Xarid uni Narxlar sahifasida koʻradi (SPEC 3)
         mvc.perform(get("/api/price-changes/" + low).cookie(purchaser))
-                .andExpect(jsonPath("$.lines[0].cost").doesNotExist())
+                .andExpect(jsonPath("$.lines[0].cost").value("12000.00"))
                 .andExpect(jsonPath("$.lines[0].productName").value("Tannarx NO sinov"));
         // Bildirishnomalar: tasdiq kutmoqda — Direktorga (prices.below), rad etildi — muallifga (Xarid)
         String link = "/prices?tab=documents&open=" + low;
@@ -591,7 +592,7 @@ class PriceChangeIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items", hasSize(2)))
                 .andExpect(jsonPath("$.items[0].qty").value(3))
-                .andExpect(jsonPath("$.items[0].cost").doesNotExist())
+                .andExpect(jsonPath("$.items[0].cost").value("1000.00")) // XV-3: Xarid — prices.cost
                 .andExpect(jsonPath("$.items[1].batchPrices['" + base + "']").value("1100.00"))
                 .andExpect(jsonPath("$.items[1].productPrices['" + base + "']").value("1200.00"));
         mvc.perform(get("/api/price-changes/receipt-batches/" + draftRc).cookie(purchaser)).andExpect(status().isBadRequest());
