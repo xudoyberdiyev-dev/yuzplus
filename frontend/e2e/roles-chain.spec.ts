@@ -510,25 +510,32 @@ test("Operator: buyurtma «Yetkazildi» holatida", async ({ page }) => {
   await expect(page.getByRole("cell", { name: CUSTOMER }).first()).toBeVisible();
 });
 
-test("Ombor mudiri: naqd buyurtma kodlari «Zaxira kodlar»da — biri ishlatildi deb belgilanadi (O10b/c)", async ({ page }) => {
+test("Ombor mudiri: naqd buyurtma kodlari «Zaxira kodlar»da — guruhdan bittasi ishlatildi deb belgilanadi (O10b/c, T8-3)", async ({
+  page,
+}) => {
   await login(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/reserve-codes");
   await expect(page.getByRole("heading", { name: "Zaxira kodlar" }).first()).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Zaxirada/ })).toHaveAttribute("aria-selected", "true");
-  const rows = page.getByRole("row").filter({ hasText: CUSTOMER });
-  await expect(rows).toHaveCount(2);
-  await rows.first().getByRole("button", { name: "Amallar" }).click();
-  await page.getByRole("menuitem", { name: "Ishlatildi deb belgilash" }).click();
-  const dialog = page.getByRole("dialog", { name: "Kodni ishlatildi deb belgilash" });
+  // T8-3: kodlar dori + seriya + buyurtma boʻyicha guruhlangan — guruhni ochib, bitta kodni tanlaymiz
+  const group = page.getByRole("row").filter({ hasText: CUSTOMER }).first();
+  await expect(group).toBeVisible();
+  await group.getByRole("button", { name: /Kodlarni koʻrsatish$/ }).click();
+  const codes = page.locator("ul[aria-label] li input[type=checkbox]");
+  await expect(codes.first()).toBeVisible();
+  await codes.first().check();
+  const panel = page.getByRole("region", { name: "Tanlandi: 1 ta kod" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Ishlatildi", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "1 ta kodni ishlatildi deb belgilash" });
   await dialog.getByRole("button", { name: "Ishlatildi deb belgilash" }).click();
   await expect(dialog.getByText(/^Izoh yozing/)).toBeVisible();
   await field(dialog, "Izoh").fill("Naqd mijozga qayta ishlatildi");
   await dialog.getByRole("button", { name: "Ishlatildi deb belgilash" }).click();
-  await expect(page.getByText("Kod ishlatildi deb belgilandi").first()).toBeVisible();
-  await expect(rows).toHaveCount(1);
+  await expect(page.getByText("1 ta kod ishlatildi deb belgilandi").first()).toBeVisible();
   await page.getByRole("tab", { name: /^Ishlatildi/ }).click();
-  await expect(page.getByText("Naqd mijozga qayta ishlatildi")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: CUSTOMER }).first()).toBeVisible();
 });
 
 test("CEO: Paracetamol uchun maksimal miqdor — 5", async ({ page }) => {
