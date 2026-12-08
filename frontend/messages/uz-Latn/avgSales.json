@@ -96,5 +96,9 @@
     "hint": "Bu — maslahat. Yakuniy sonni xarid xodimi oʻzi belgilaydi. Tanlanganlar «Buyurtma roʻyxati»ga yigʻiladi va Excel/PDF qilib taʼminotchiga yuboriladi.",
     "close": "Yopish"
   },
-  "truncatedTitle": "Roʻyxat qisqartirildi"
+  "truncatedTitle": "Roʻyxat qisqartirildi",
+  "pickBranch": {
+    "title": "Filialni tanlang",
+    "description": "Oʻrtacha sotuv filial boʻyicha hisoblanadi — yuqoridagi filial tanlovidan filialni tanlang."
+  }
 }

@@ -24,7 +24,13 @@ test("T8-4: Oʻrtacha sotuv — roʻyxat, batafsil oyna, buyurtma roʻyxati", as
 
   // Roʻyxat yuklanishini kutamiz (skelet → jadval yoki boʻsh holat), aks holda count() darhol 0 qaytaradi
   const first = page.locator("tbody tr").first().getByRole("button");
-  await expect(first.or(page.getByText("Dori topilmadi")).first()).toBeVisible();
+  // CEO (barcha filiallar, oʻz filiali yoʻq) — avval filial tanlanadi
+  await expect(
+    first
+      .or(page.getByText("Dori topilmadi"))
+      .or(page.getByText("Filialni tanlang", { exact: true }))
+      .first(),
+  ).toBeVisible();
   if ((await first.count()) > 0) {
     const name = (await page.locator("tbody tr").first().locator(".font-semibold").first().innerText()).trim();
     await first.click();
@@ -34,7 +40,12 @@ test("T8-4: Oʻrtacha sotuv — roʻyxat, batafsil oyna, buyurtma roʻyxati", as
     await expect(page.getByRole("listitem").filter({ hasText: name }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Excel — taʼminotchiga" }).first()).toBeEnabled();
   } else {
-    await expect(page.getByText("Dori topilmadi")).toBeVisible();
+    await expect(
+      page
+        .getByText("Dori topilmadi")
+        .or(page.getByText("Filialni tanlang", { exact: true }))
+        .first(),
+    ).toBeVisible();
   }
 
   // Telefon koʻrinishi

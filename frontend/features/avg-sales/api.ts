@@ -35,12 +35,13 @@ function query(f: AvgFilter) {
   };
 }
 
-export function useAvgSales(f: AvgFilter) {
+export function useAvgSales(f: AvgFilter, enabled = true) {
   return useQuery({
     queryKey: ["avg-sales", f],
     queryFn: () => unwrap(api.GET("/api/avg-sales", { params: { query: query(f) } })),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    enabled,
   });
 }
 

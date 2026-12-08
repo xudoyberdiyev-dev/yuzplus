@@ -125,7 +125,9 @@ export function AvgSalesPage() {
   const [exporting, setExporting] = useState(false);
   const makers = useDictionary("MANUFACTURER");
 
-  const list = useAvgSales(f);
+  // Hisob filial boʻyicha: barcha filiallar koʻrinishida (oʻz filiali yoʻq xodim) — avval filial tanlanadi
+  const needBranch = scope == null && !!me.data && me.data.branchId == null;
+  const list = useAvgSales(f, !!me.data && !needBranch);
   if (me.data && !can(me.data, AVGSALES_VIEW)) return <ForbiddenState />;
 
   function add(row: AvgSalesRow, qty?: number) {
@@ -226,7 +228,9 @@ export function AvgSalesPage() {
           </div>
         ) : null}
         {!phone || showFilters ? filters : null}
-        {list.isPending ? (
+        {needBranch ? (
+          <EmptyState icon={PackageSearch} title={t("pickBranch.title")} description={t("pickBranch.description")} />
+        ) : list.isPending ? (
           <div className="flex flex-col gap-2 p-5">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-12 w-full" />
