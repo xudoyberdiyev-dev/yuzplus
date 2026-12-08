@@ -37,6 +37,7 @@ import {
   Tags,
   Target,
   Tag,
+  TrendingUp,
   Truck,
   Users,
   UsersRound,
@@ -193,6 +194,8 @@ export const navigation: NavGroup[] = [
         icon: PackageSearch,
         anyOf: ["kk.view", "kk.create", "kk.approve"],
       },
+      // T8-4 (egasi 08.12.2026): Oʻrtacha sotuv va buyurtma tavsiyasi — Xarid, Direktor, Bosh admin, Filial rahbari
+      { key: "avgSales", label: "Oʻrtacha sotuv", href: "/avg-sales", icon: TrendingUp, anyOf: ["avgsales.view"] },
       { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
       { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"] },
       {

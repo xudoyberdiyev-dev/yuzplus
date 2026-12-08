@@ -67,5 +67,6 @@
   "reportsStockHealth": "Здоровье склада",
   "reportsStuckOrders": "Зависшие заказы",
   "reportsPlanFact": "План и факт",
-  "directorAnalytics": "Аналитика директора"
+  "directorAnalytics": "Аналитика директора",
+  "avgSales": "Средние продажи"
 }
