@@ -2814,6 +2814,144 @@ class OrderIT {
                 .hasMessageContaining("oʻzgarmaydi");
     }
 
+    /** Yetkazilgan, kodlari «Zaxira kodlarga» tushgan buyurtma (T8-3 testlari uchun): {@code codes} ta kod, partiya «L1». */
+    private record ReserveOrder(long orderId, long productId, String serial) {}
+
+    private ReserveOrder reserveOrder(Place p, int codes) throws Exception {
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie driverSession = loginAs("DRIVER", p.branchId());
+        long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long prod = product(p, "BY Guruh kod", "1000", 20, null, null);
+        long o = documenting(p, c, prod, 2, 1, "DELIVERY", operator, keeper, picker);
+        send(post("/api/orders/" + o + "/codes-owner"), keeper, "{\"owner\":\"RESERVE\"}").andExpect(status().isOk());
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                .param("b", p.branchId()).param("p", "40" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+        MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                + "\",\"orderIds\":[" + o + "]}").andExpect(status().isCreated()).andReturn();
+        long trip = id(t);
+        long stop = ((Number) JsonPath.read(t.getResponse().getContentAsString(), "$.stops[0].id")).longValue();
+        send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
+        send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
+        String serial = "G" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        jdbc.sql("""
+                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_raw, status, scanned_by,
+                                              closed_by, closed_at)
+                SELECT :o, sl.order_line_id, sl.batch_id, '04601234567893', :s || lpad(g::text, 3, '0'), 'L1', 'D',
+                       '(01)04601234567893(21)' || :s || lpad(g::text, 3, '0'),
+                       '0104601234567893' || '21' || :s || lpad(g::text, 3, '0') || chr(29) || '93Ab1c', 'SOLD', so.created_by, so.created_by, now()
+                FROM sale_line sl JOIN sale sa ON sa.id = sl.sale_id JOIN sales_order so ON so.id = sa.order_id
+                CROSS JOIN generate_series(1, :n) g WHERE sa.order_id = :o""")
+                .param("o", o).param("s", serial).param("n", codes).update();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isCreated());
+        send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
+        return new ReserveOrder(o, prod, serial);
+    }
+
+    /** T8-3: guruhli roʻyxat, guruh kodlari, ommaviy «Ishlatildi»/«Hisobdan chiqarish» (hammasi yoki hech biri), audit, filial. */
+    @Test
+    void reserveCodesGroupedAndBulkClosed() throws Exception {
+        Place p = place();
+        ReserveOrder r = reserveOrder(p, 6);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        mvc.perform(get("/api/reserve-codes/groups").param("q", r.serial()).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].orderId").value(r.orderId()))
+                .andExpect(jsonPath("$.items[0].productId").value(r.productId()))
+                .andExpect(jsonPath("$.items[0].batch").value("L1"))
+                .andExpect(jsonPath("$.items[0].total").value(6))
+                .andExpect(jsonPath("$.items[0].inReserve").value(6))
+                .andExpect(jsonPath("$.inReserve").value(6));
+        MvcResult codes = mvc.perform(get("/api/reserve-codes/group-codes").param("orderId", String.valueOf(r.orderId()))
+                        .param("productId", String.valueOf(r.productId())).param("batch", "L1").param("status", "IN_RESERVE").cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].serial").value(r.serial() + "001"))
+                .andReturn();
+        List<Number> ids = JsonPath.read(codes.getResponse().getContentAsString(), "$[*].id");
+        long z1 = ids.get(0).longValue();
+        long z2 = ids.get(1).longValue();
+        // Boshqa filial: guruh ham, kodlar ham koʻrinmaydi; id bilan — 404; guruh bilan — hech narsa yopilmaydi
+        Cookie stranger = loginAs("WAREHOUSE_MANAGER", place().branchId());
+        mvc.perform(get("/api/reserve-codes/groups").param("q", r.serial()).cookie(stranger)).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/reserve-codes/group-codes").param("orderId", String.valueOf(r.orderId()))
+                        .param("productId", String.valueOf(r.productId())).param("batch", "L1").cookie(stranger))
+                .andExpect(jsonPath("$.length()").value(0));
+        send(post("/api/reserve-codes/bulk/use"), stranger, "{\"ids\":[" + z1 + "],\"note\":\"x\"}").andExpect(status().isNotFound());
+        String group = "{\"orderId\":" + r.orderId() + ",\"productId\":" + r.productId() + ",\"batch\":\"L1\"}";
+        send(post("/api/reserve-codes/bulk/use"), stranger, "{\"groups\":[" + group + "],\"note\":\"x\"}").andExpect(status().isConflict());
+        // Ruxsat va izoh
+        send(post("/api/reserve-codes/bulk/use"), operator, "{\"ids\":[" + z1 + "],\"note\":\"x\"}").andExpect(status().isForbidden());
+        send(post("/api/reserve-codes/bulk/use"), keeper, "{\"ids\":[" + z1 + "],\"note\":\" \"}").andExpect(status().isBadRequest());
+        // Alohida 2 ta kod — «Ishlatildi» (bitta izoh)
+        send(post("/api/reserve-codes/bulk/use"), keeper, "{\"ids\":[" + z1 + "," + z2 + "," + z1 + "],\"note\":\"Naqd mijozga\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(2));
+        // Yopilgan kod tanlovda bo'lsa — hech biri yopilmaydi (hammasi yoki hech biri)
+        long z3 = ids.get(2).longValue();
+        send(post("/api/reserve-codes/bulk/write-off"), keeper, "{\"ids\":[" + z3 + "," + z1 + "],\"note\":\"Yaroqsiz\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("zcodes.closed"));
+        assertThat(jdbc.sql("SELECT status FROM reserve_code WHERE id = :z").param("z", z3).query(String.class).single()).isEqualTo("IN_RESERVE");
+        // Excel — tanlov bo'yicha
+        mvc.perform(post("/api/reserve-codes/export-selected").with(csrf()).cookie(keeper).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groups\":[" + group + "]}"))
+                .andExpect(status().isOk());
+        // Guruh tanlovi — qolgan 4 ta «Zaxirada» dagi kod hisobdan chiqadi; audit har kod uchun
+        send(post("/api/reserve-codes/bulk/write-off"), keeper, "{\"groups\":[" + group + "],\"note\":\"Saplayn: yaroqsiz\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(4));
+        mvc.perform(get("/api/reserve-codes/groups").param("q", r.serial()).cookie(keeper))
+                .andExpect(jsonPath("$.items[0].inReserve").value(0))
+                .andExpect(jsonPath("$.items[0].used").value(2))
+                .andExpect(jsonPath("$.items[0].writtenOff").value(4));
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE entity_type = 'reserve_code' AND entity_id IN (:ids)""")
+                .param("ids", ids.stream().map(String::valueOf).toList()).query(Long.class).single()).isEqualTo(6L);
+    }
+
+    /** T8-3: bir guruhni ikki kishi bir vaqtda yopsa — bittasi oʻtadi, ikkinchisi 409; kod ikki marta yopilmaydi. */
+    @Test
+    void reserveBulkCloseIsSafeUnderConcurrency() throws Exception {
+        Place p = place();
+        ReserveOrder r = reserveOrder(p, 5);
+        Cookie a = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie b = loginAs("ACCOUNTANT", p.branchId());
+        String body = "{\"groups\":[{\"orderId\":" + r.orderId() + ",\"productId\":" + r.productId() + ",\"batch\":\"L1\"}],\"note\":\"Parallel\"}";
+        MvcResult codes = mvc.perform(get("/api/reserve-codes/group-codes").param("orderId", String.valueOf(r.orderId()))
+                        .param("productId", String.valueOf(r.productId())).param("batch", "L1").cookie(a))
+                .andReturn();
+        List<Number> ids = JsonPath.read(codes.getResponse().getContentAsString(), "$[*].id");
+        String idsBody = "{\"ids\":" + ids + ",\"note\":\"Parallel\"}";
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var f1 = pool.submit(() -> {
+                start.await();
+                return send(post("/api/reserve-codes/bulk/use"), a, body).andReturn().getResponse().getStatus();
+            });
+            var f2 = pool.submit(() -> {
+                start.await();
+                return send(post("/api/reserve-codes/bulk/write-off"), b, idsBody).andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            List<Integer> statuses = List.of(f1.get(), f2.get());
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+        List<String> st = jdbc.sql("SELECT DISTINCT status FROM reserve_code WHERE id IN (:ids)")
+                .param("ids", ids.stream().map(Number::longValue).toList()).query(String.class).list();
+        assertThat(st).hasSize(1).doesNotContain("IN_RESERVE");
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE entity_type = 'reserve_code' AND entity_id IN (:ids)")
+                .param("ids", ids.stream().map(String::valueOf).toList()).query(Long.class).single()).isEqualTo(5L);
+    }
+
     /**
      * O10d: «Yuklanmoqda» da faktura vazifasi (Perechisleniye yoki kodlar «Mijoz nomiga»); naqd + zaxira — yo'q, egasi «Mijoz nomiga» ga
      * o'zgarsa — ochiladi. Fayl turi/hajmi, «Yuborildi» uchun e-faktura + TTN fayllari va raqam/sana majburiy, yakuniy holat, ruxsatlar, filial.
