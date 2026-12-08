@@ -113,7 +113,21 @@ class AvgSales {
         LocalDate from = today.minusDays(p.days);
         boolean hasP = productIds != null && !productIds.isEmpty();
         boolean hasM = manufacturerIds != null && !manufacturerIds.isEmpty();
-        List<Long> ids = jdbc.sql("""
+        // Filtrsiz — filial yigʻmasidan boshlanadi (10 000 mahsulotni birma-bir aylanmaydi); filtr bilan — tanlangan mahsulotlardan.
+        String sql = !hasP && !hasM && supplierId == null ? """
+                WITH a AS (
+                    SELECT d.product_id, sum(d.sold) AS s, sum(d.sold - d.returned) AS n FROM product_daily_sales d
+                    WHERE d.branch_id = :b AND d.day BETWEEN :f AND :t GROUP BY d.product_id
+                ), st AS (
+                    SELECT DISTINCT sb.product_id FROM stock_balance sb WHERE sb.branch_id = :b AND sb.qty > 0
+                ), c AS (
+                    SELECT a.product_id, a.n FROM a WHERE a.s > 0
+                    UNION ALL
+                    SELECT st.product_id, 0 FROM st WHERE NOT EXISTS (SELECT 1 FROM a WHERE a.product_id = st.product_id AND a.s > 0)
+                )
+                SELECT c.product_id FROM c JOIN product p ON p.id = c.product_id
+                WHERE p.active
+                ORDER BY c.n DESC, c.product_id LIMIT :lim""" : """
                 WITH c AS (
                     SELECT p.id FROM product p
                     WHERE p.active AND (NOT :hasP OR p.id IN (:pids)) AND (NOT :hasM OR p.manufacturer_id IN (:mids))
@@ -126,7 +140,8 @@ class AvgSales {
                 GROUP BY c.id
                 HAVING coalesce(sum(d.sold), 0) > 0
                     OR EXISTS (SELECT 1 FROM stock_balance sb WHERE sb.product_id = c.id AND sb.branch_id = :b AND sb.qty > 0)
-                ORDER BY coalesce(sum(d.sold - d.returned), 0) DESC, c.id LIMIT :lim""")
+                ORDER BY coalesce(sum(d.sold - d.returned), 0) DESC, c.id LIMIT :lim""";
+        List<Long> ids = jdbc.sql(sql)
                 .param("hasP", hasP).param("pids", hasP ? productIds : List.of(-1L))
                 .param("hasM", hasM).param("mids", hasM ? manufacturerIds : List.of(-1L))
                 .param("s", supplierId).param("b", b).param("f", Date.valueOf(from)).param("t", Date.valueOf(to))

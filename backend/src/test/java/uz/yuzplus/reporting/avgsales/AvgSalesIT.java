@@ -438,7 +438,7 @@ class AvgSalesIT {
             System.out.printf("T8-4 tezlik: roʻyxat %d ms, batafsil %d ms, filtrsiz %d ms%n", listMs, detailMs, allMs);
             assertThat(listMs).isLessThan(300);
             assertThat(detailMs).isLessThan(300);
-            assertThat(allMs).isLessThan(1500);
+            assertThat(allMs).isLessThan(1000);
         } finally {
             jdbc.sql("DELETE FROM product_daily_sales WHERE branch_id = :b").param("b", b).update();
             jdbc.sql("DELETE FROM product WHERE name LIKE :like").param("like", "Tezlik " + tag + " %").update();
