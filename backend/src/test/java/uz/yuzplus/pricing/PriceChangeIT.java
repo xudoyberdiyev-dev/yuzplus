@@ -460,12 +460,12 @@ class PriceChangeIT {
                 SELECT n.body FROM notification n JOIN price_change c ON c.created_by = n.employee_id
                 WHERE n.kind = 'priceChange.rejected' AND n.link = :l AND c.id = :id""").param("l", link).param("id", low)
                 .query(String.class).single()).isEqualTo("Tannarxdan past");
-        // Ommaviy ustama kirim narxidan (+10%): Xarid tannarxni ko'rmaydi — faqat natija
+        // Ommaviy ustama kirim narxidan (+10%): XV-3 (08.12) — Xarid Narxlarda tannarxni koʻradi (prices.cost)
         for (String kind : new String[] {"AVG_RECEIPT", "LAST_RECEIPT"}) {
             mvc.perform(json(post("/api/price-changes/markup"), purchaser, "{\"branchId\":" + branch + ",\"productIds\":[" + p
                             + "],\"priceTypeId\":" + base + ",\"base\":\"" + kind + "\",\"percent\":10}"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[0].basePrice").doesNotExist())
+                    .andExpect(jsonPath("$[0].basePrice").value("12000.00"))
                     .andExpect(jsonPath("$[0].newPrice").value("13200.00"));
         }
         // Tannarxga teng — darhol kuchga kiradi
