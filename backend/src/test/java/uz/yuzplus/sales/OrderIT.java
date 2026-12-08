@@ -3595,6 +3595,95 @@ class OrderIT {
                 .isEqualTo(ct.stops()[0]);
     }
 
+    // ===== T8-1: haydovchi ilovasi «Xarajatlar» — reyssiz xarajat =====
+
+    private ResultActions driverPhoto(long expenseId, Cookie session) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/driver/expenses/" + expenseId + "/photos")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                .with(csrf()).cookie(session));
+    }
+
+    @Test
+    void driverExpenseWithoutTripIsApprovedByCashier() throws Exception {
+        Place p = place();
+        Cookie driver = loginAs("DRIVER", p.branchId());
+        long driverId = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        long k = kassa(p.branchId());
+        jdbc.sql("UPDATE money_account SET balance = 100000 WHERE id = :a").param("a", k).update();
+
+        // Reyssiz — faqat «oʻz pulidan»; summa musbat; «Boshqa» — izoh
+        send(post("/api/driver/expenses"), driver, "{\"kind\":\"MEAL\",\"amount\":\"100\",\"source\":\"ADVANCE\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.expenseNoTripSource"));
+        send(post("/api/driver/expenses"), driver, "{\"kind\":\"OTHER\",\"amount\":\"100\",\"source\":\"OWN\"}")
+                .andExpect(status().isBadRequest());
+        send(post("/api/driver/expenses"), cashier, "{\"kind\":\"MEAL\",\"amount\":\"100\",\"source\":\"OWN\"}")
+                .andExpect(status().isForbidden());
+        String uuid = UUID.randomUUID().toString();
+        String fuel = "{\"kind\":\"FUEL\",\"amount\":\"50 000,00\",\"source\":\"OWN\",\"liters\":5,\"clientUuid\":\"" + uuid + "\"}";
+        long e1 = id(send(post("/api/driver/expenses"), driver, fuel).andExpect(status().isCreated()).andReturn());
+        assertThat(id(send(post("/api/driver/expenses"), driver, fuel).andExpect(status().isCreated()).andReturn())).isEqualTo(e1);
+        long e2 = id(send(post("/api/driver/expenses"), driver, "{\"kind\":\"MEAL\",\"amount\":\"15000\",\"source\":\"OWN\"}")
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(jdbc.sql("SELECT driver_id FROM trip_expense WHERE id = :e").param("e", e1).query(Long.class).single()).isEqualTo(driverId);
+
+        // Yoqilgʻi rasmsiz tasdiqlanmaydi; bir nechta rasm
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true,\"accountId\":" + k + "}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.expensePhotoRequired"));
+        driverPhoto(e1, driver).andExpect(status().isCreated());
+        driverPhoto(e1, driver).andExpect(status().isCreated());
+        mvc.perform(get("/api/trip-expenses/" + e1 + "/photos").cookie(driver)).andExpect(jsonPath("$.length()").value(2));
+
+        // Boshqa haydovchi: koʻrmaydi, rasm qoʻsha olmaydi
+        Cookie other = loginAs("DRIVER", place().branchId());
+        mvc.perform(get("/api/driver/expenses").cookie(other)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        driverPhoto(e1, other).andExpect(status().isNotFound());
+        mvc.perform(get("/api/trip-expenses/" + e1 + "/photos").cookie(other)).andExpect(status().isNotFound());
+
+        // Oʻz xarajatlari: oy jami, tasdiq kutmoqda
+        mvc.perform(get("/api/driver/expenses").cookie(driver))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].tripId").doesNotExist())
+                .andExpect(jsonPath("$.total").value("65000.00"))
+                .andExpect(jsonPath("$.pending").value("65000.00"))
+                .andExpect(jsonPath("$.pendingCount").value(2));
+
+        // Kassa: reyssiz tasdiq roʻyxati — oʻz filiali; boshqa filial kassiri koʻrmaydi
+        mvc.perform(get("/api/trip-expenses/no-trip").cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem((int) e1)));
+        Cookie strangerCashier = loginAs("CASHIER", place().branchId());
+        mvc.perform(get("/api/trip-expenses/no-trip").cookie(strangerCashier)).andExpect(jsonPath("$[*].id", not(hasItem((int) e1))));
+        send(post("/api/trip-expenses/" + e1 + "/decide"), strangerCashier, "{\"approve\":false,\"reason\":\"x\"}").andExpect(status().isNotFound());
+        send(post("/api/trip-expenses/" + e1 + "/decide"), driver, "{\"approve\":true,\"accountId\":" + k + "}").andExpect(status().isForbidden());
+
+        // Tasdiq: KO chiqim (kassa 100 000 → 50 000); rad — sabab majburiy
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true}").andExpect(status().isBadRequest());
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true,\"accountId\":" + k + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.cashOp", matchesPattern("KO-[A-Z]{3}-\\d{6}")));
+        assertThat(balanceOf(k)).isEqualTo("50000.00");
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":false,\"reason\":\"Takror\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.expenseClosed"));
+        driverPhoto(e1, driver).andExpect(status().isConflict());
+        send(post("/api/trip-expenses/" + e2 + "/decide"), cashier, "{\"approve\":false,\"reason\":\" \"}").andExpect(status().isBadRequest());
+        send(post("/api/trip-expenses/" + e2 + "/decide"), cashier, "{\"approve\":false,\"reason\":\"Chek yoʻq\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE trip_expense SET status = 'PENDING' WHERE id = :e").param("e", e2).update())
+                .hasMessageContaining("Reyssiz xarajat hal qilingan");
+        mvc.perform(get("/api/driver/expenses").cookie(driver))
+                .andExpect(jsonPath("$.total").value("50000.00"))
+                .andExpect(jsonPath("$.approved").value("50000.00"))
+                .andExpect(jsonPath("$.pendingCount").value(0));
+        // «Yoʻl xarajatlari» hisobotida reyssiz ham bor
+        mvc.perform(get("/api/trip-expenses").param("branchId", String.valueOf(p.branchId())).cookie(loginAs("DIRECTOR", p.branchId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[*].id", hasItem((int) e2)));
+    }
+
     // ===== HD2: reys avansi va yo'l xarajatlari =====
 
     private long expense(CashTrip ct, String json) throws Exception {
