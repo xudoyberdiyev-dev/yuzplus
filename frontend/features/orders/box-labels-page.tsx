@@ -3,7 +3,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, CircleDot, Printer, Tags, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
-import QRCode from "qrcode";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DayField } from "@/components/ui/day-field";
 import { Modal } from "@/components/ui/modal";
-import { Checkbox, Radio } from "@/components/ui/selection-controls";
+import { Radio } from "@/components/ui/selection-controls";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
@@ -52,26 +51,20 @@ function stamp(iso: string): string {
 }
 
 /** Chop etish: yangi oynada 57,5 × 60 mm sahifalar, brauzer orqali termoprinterga. */
-async function openPrint(sheets: Sheet[], withQr: boolean, origin: string): Promise<boolean> {
+function openPrint(sheets: Sheet[]): boolean {
   const labels: LabelData[] = [];
   for (const s of sheets) {
-    const qrSvg = withQr
-      ? await QRCode.toString(`${origin}/orders?open=${s.orderId}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" })
-      : null;
     for (const b of s.boxes) {
       labels.push({
         seller: s.seller,
         printed: stamp(s.printedAt),
         contract: s.contract ?? null,
-        invoice: s.invoice ?? null,
         customer: s.customer,
-        address: s.address ?? null,
         order: s.orderNumber,
         total: s.total,
         box: b.box,
         kind: b.kind,
         split: s.split,
-        qrSvg,
       });
     }
   }
@@ -122,7 +115,7 @@ export function BoxLabelsPage() {
   const active = all.find((r) => r.orderId === activeId) ?? rows[0] ?? null;
   const printable = selected.map((k) => all.find((r) => String(r.orderId) === k)).filter((r): r is Row => !!r && stateOf(r) !== "noPlaces");
 
-  async function printOrders(list: { orderId: number; boxes?: number[] }[], withQr: boolean) {
+  async function printOrders(list: { orderId: number; boxes?: number[] }[]) {
     setBusy(true);
     setError(null);
     try {
@@ -138,7 +131,7 @@ export function BoxLabelsPage() {
           ),
         );
       }
-      const ok = await openPrint(sheets, withQr, window.location.origin);
+      const ok = openPrint(sheets);
       if (!ok) toast({ tone: "warning", title: t("popupBlocked") });
       await qc.invalidateQueries({ queryKey: ["box-labels"] });
     } catch (e) {
@@ -237,12 +230,7 @@ export function BoxLabelsPage() {
           icon={Printer}
           disabled={printable.length === 0}
           loading={busy}
-          onClick={() =>
-            void printOrders(
-              printable.map((r) => ({ orderId: r.orderId })),
-              true,
-            )
-          }
+          onClick={() => void printOrders(printable.map((r) => ({ orderId: r.orderId })))}
         >
           {t("printSelected", { n: printable.length })}
         </Button>
@@ -324,7 +312,7 @@ export function BoxLabelsPage() {
             r={active}
             busy={busy}
             onPlaces={() => setPlacesFor(active)}
-            onPrint={(boxes, qr) => void printOrders([{ orderId: active.orderId, boxes }], qr)}
+            onPrint={(boxes) => void printOrders([{ orderId: active.orderId, boxes }])}
           />
         ) : null}
       </div>
@@ -344,7 +332,7 @@ function Kpi(props: { label: string; value: number; unit: string; warn?: boolean
   );
 }
 
-function Aside(props: { r: Row; busy: boolean; onPlaces: () => void; onPrint: (boxes: number[] | undefined, qr: boolean) => void }) {
+function Aside(props: { r: Row; busy: boolean; onPlaces: () => void; onPrint: (boxes: number[] | undefined) => void }) {
   const t = useTranslations("orders.boxLabels");
   const qc = useQueryClient();
   const { r } = props;
@@ -352,7 +340,6 @@ function Aside(props: { r: Row; busy: boolean; onPlaces: () => void; onPrint: (b
   const [split, setSplit] = useState<Split>(r.split ?? { original: total, sbor: 0, bag: 0 });
   const [scope, setScope] = useState<"all" | "some">("all");
   const [boxesText, setBoxesText] = useState("");
-  const [qr, setQr] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const sum = splitSum(split);
@@ -364,15 +351,12 @@ function Aside(props: { r: Row; busy: boolean; onPlaces: () => void; onPrint: (b
     seller: "—",
     printed: stamp(new Date().toISOString()),
     contract: r.contract ?? null,
-    invoice: r.invoice ?? null,
     customer: r.customer,
-    address: r.address ?? null,
     order: r.number,
     total: total || 1,
     box: boxes?.[0] ?? 1,
     kind: kindOf(split, boxes?.[0] ?? 1),
     split,
-    qrSvg: null,
   };
 
   async function print() {
@@ -390,7 +374,7 @@ function Aside(props: { r: Row; busy: boolean; onPlaces: () => void; onPrint: (b
       }
       setSaving(false);
     }
-    props.onPrint(scope === "some" ? (boxes ?? undefined) : undefined, qr);
+    props.onPrint(scope === "some" ? (boxes ?? undefined) : undefined);
   }
 
   const err = describeError(error);
@@ -460,7 +444,6 @@ function Aside(props: { r: Row; busy: boolean; onPlaces: () => void; onPrint: (b
                 />
               </div>
             ) : null}
-            <Checkbox label={t("withQr")} checked={qr} onChange={setQr} />
           </fieldset>
           <div className="rounded-control bg-info-bg px-3 py-2.5 text-caption text-text-secondary">{t("printerInfo")}</div>
           {err.message ? <Alert tone="danger" title={err.message} /> : null}
