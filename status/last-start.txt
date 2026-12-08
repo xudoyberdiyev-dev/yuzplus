@@ -1,1 +1,1 @@
-▶️ 100+: 13:00 sessiya boshlandi — reja: T8-3 (zahira kodlar guruhlab tanlash) → T8-2 (sonlar formati) → T8-1 (haydovchi xarajatlari) → T8-4 (oʻrtacha sotuv)
+▶️ 100+: 20:00 sessiya boshlandi — reja: develop CI tuzatish (RoleMatrixIT, AvgSalesIT, 2 e2e) → XV-1..4,6 xavfsizlik → ET2 termoetiketka
