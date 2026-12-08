@@ -44,7 +44,9 @@ describe("Badge", () => {
 
 describe("TextField", () => {
   it("summani parse qiladi", () => {
-    expect(parseAmount("1.250.000,5")).toBe("1250000.50");
+    expect(parseAmount("1\u00a0250\u00a0000,5")).toBe("1250000.50");
+    expect(parseAmount("1.250.000,5")).toBe("1250000.50"); // T8-2: eski nuqtali yozuv ham qabul qilinadi
+    expect(parseAmount("1 250 000,5")).toBe("1250000.50");
     expect(parseAmount("12")).toBe("12.00");
     expect(parseAmount("-0,5")).toBe("-0.50");
     expect(parseAmount("-0")).toBe("0.00");
@@ -88,7 +90,7 @@ describe("TextField", () => {
     await userEvent.type(input, "1250000,5");
     await userEvent.tab();
     expect(screen.getByTestId("raw")).toHaveTextContent("1250000.50");
-    expect(input).toHaveValue("1.250.000,50");
+    expect(input).toHaveValue("1\u00a0250\u00a0000,50");
   });
 
   it("xato matni maydonga bogʻlanadi", () => {
@@ -280,8 +282,8 @@ describe("Pagination", () => {
   });
 
   it("oraliq matni", () => {
-    expect(rangeLabel(1, 50, 1240)).toBe("1–50 / 1.240");
-    expect(rangeLabel(25, 50, 1240)).toBe("1.201–1.240 / 1.240");
+    expect(rangeLabel(1, 50, 1240)).toBe("1–50 / 1\u00a0240");
+    expect(rangeLabel(25, 50, 1240)).toBe("1\u00a0201–1\u00a0240 / 1\u00a0240");
     expect(rangeLabel(1, 50, 37)).toBe("1–37 / 37");
     expect(rangeLabel(1, 50, 0)).toBe("0 / 0");
   });

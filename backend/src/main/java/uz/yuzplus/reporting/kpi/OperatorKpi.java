@@ -509,7 +509,7 @@ class OperatorKpi {
             throw YuzplusException.badRequest(code);
         }
         try {
-            return new BigDecimal(s.strip().replace(" ", "").replace(",", "."));
+            return new BigDecimal(s.strip().replaceAll("[\\s\\u00A0]", "").replace(",", "."));
         } catch (NumberFormatException e) {
             throw YuzplusException.badRequest(code);
         }

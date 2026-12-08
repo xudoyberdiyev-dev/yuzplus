@@ -200,8 +200,8 @@ class DebtIT {
                         .param("letter", "false").cookie(cashier))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (var pdfDoc = org.apache.pdfbox.Loader.loadPDF(uzPdf)) {
-            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc))
-                    .contains("Davr aylanmasi", "3.700,00", "2.900,00", "Ikki ming toʻqqiz yuz soʻm 00 tiyin", "M.Oʻ.")
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc).replace('\u00A0', ' '))
+                    .contains("Davr aylanmasi", "3 700,00", "2 900,00", "Ikki ming toʻqqiz yuz soʻm 00 tiyin", "M.Oʻ.")
                     .doesNotContain("Qarzdorlikni tan olish xati");
         }
         byte[] cyrPdf = mvc.perform(get("/api/debts/customers/" + c1 + "/act/pdf").param("branchId", "" + b).param("lang", "uz-Cyrl").cookie(cashier))
@@ -350,7 +350,7 @@ class DebtIT {
                     all.append(c.toString()).append('|');
                 }
             }
-            assertThat(all.toString()).contains("Chegirma (bonus) hisobi").contains("Davr oxiridagi bonus balans").contains("105.000,00");
+            assertThat(all.toString()).contains("Chegirma (bonus) hisobi").contains("Davr oxiridagi bonus balans").contains("105\u00A0000,00");
         }
     }
 }

@@ -99,7 +99,7 @@ docs/  design/  reports/  PLAN.md
 - Prototipdagi demo vositalari (demo soat, demo skaner, demo rejimi) haqiqiy dasturga o'tkazilmaydi.
 - Bir vaqtda bitta modul.
 
-**UI (design/system/README.md):** faqat tokenlar (HEX yozmang), bitta asosiy tugma, tugma matni fe'l, holat = ikonka + so'z + rang, xato = nima bo'ldi + nima qilish kerak, `ʻ`/`ʼ` belgilari, pul `1.250.000,00`, sana `04.10.2026`, faqat Lucide (stroke 1.5), har jadvalda bo'sh/yuklanish/xato/ruxsat yo'q holatlari.
+**UI (design/system/README.md):** faqat tokenlar (HEX yozmang), bitta asosiy tugma, tugma matni fe'l, holat = ikonka + so'z + rang, xato = nima bo'ldi + nima qilish kerak, `ʻ`/`ʼ` belgilari, pul `1 250 000,00` va miqdor `1 240` (minglar — uzilmaydigan boʻsh joy U+00A0, egasi 08.12.2026 T8-2), sana `04.10.2026`, faqat Lucide (stroke 1.5), har jadvalda bo'sh/yuklanish/xato/ruxsat yo'q holatlari.
 
 ## Commit va branch
 - Ish branch'i: `develop`. Commit xabari o'zbekcha, qisqa: `backend: hujjat raqamlash servisi`, `frontend: login sahifasi`.

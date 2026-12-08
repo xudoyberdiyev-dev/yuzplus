@@ -209,8 +209,8 @@ class BranchSaleIT {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (var pdf = org.apache.pdfbox.Loader.loadPDF(bytes)) {
-            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
-            assertThat(text).contains("Filiallararo savdo").contains("Hisob-faktura").contains("4.480,00").contains("480,00");
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf).replace('\u00A0', ' ');
+            assertThat(text).contains("Filiallararo savdo").contains("Hisob-faktura").contains("4 480,00").contains("480,00");
         }
         // Guruh ichidagi qarz mijoz / YB qarzi jurnaliga yozilmaydi
         assertThat(jdbc.sql("SELECT count(*) FROM party_ledger WHERE doc_id = :id AND doc_type = 'FS'").param("id", id).query(Long.class)

@@ -328,8 +328,8 @@ class PriceChangeIT {
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(exported))) {
             Sheet sh = wb.getSheetAt(0);
             assertThat(sh.getRow(0).getCell(3).getStringCellValue()).isEqualTo("Yangi narx (QQS bilan)");
-            assertThat(sh.getRow(1).getCell(2).getStringCellValue()).isEqualTo("1.250.000,00");
-            assertThat(sh.getRow(1).getCell(3).getStringCellValue()).isEqualTo("1.300.000,50");
+            assertThat(sh.getRow(1).getCell(2).getStringCellValue()).isEqualTo("1\u00A0250\u00A0000,00");
+            assertThat(sh.getRow(1).getCell(3).getStringCellValue()).isEqualTo("1\u00A0300\u00A0000,50");
             assertThat(sh.getRow(2).getCell(3).getStringCellValue()).isEmpty();
         }
         // Eksport qilingan fayl qayta yuklanadi
@@ -579,8 +579,8 @@ class PriceChangeIT {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("application/pdf"))
                 .andReturn().getResponse().getContentAsByteArray();
         try (var pdfDoc = org.apache.pdfbox.Loader.loadPDF(pdfBytes)) {
-            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc);
-            org.assertj.core.api.Assertions.assertThat(text).contains("Narx oʻzgarishi", "NO-", "KB-1", "1.100,00", "Kirim boʻyicha");
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc).replace('\u00A0', ' ');
+            org.assertj.core.api.Assertions.assertThat(text).contains("Narx oʻzgarishi", "NO-", "KB-1", "1 100,00", "Kirim boʻyicha");
         }
         mvc.perform(get("/api/price-changes").param("branchId", String.valueOf(branch)).cookie(purchaser))
                 .andExpect(jsonPath("$.items[0].receiptNumber").value(matchesPattern("^KR-T-.*")));
@@ -654,7 +654,7 @@ class PriceChangeIT {
             }
             assertThat(col).isGreaterThanOrEqualTo(3);
             assertThat(sheet.getRow(1).getCell(1).getStringCellValue()).isEqualTo("Alfa " + tag);
-            assertThat(sheet.getRow(1).getCell(col).getStringCellValue()).isEqualTo("1.250.000,00");
+            assertThat(sheet.getRow(1).getCell(col).getStringCellValue()).isEqualTo("1\u00A0250\u00A0000,00");
             assertThat(sheet.getRow(2).getCell(col).getStringCellValue()).isEmpty();
             assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isEqualTo("Jami");
             assertThat(sheet.getRow(3).getCell(1).getNumericCellValue()).isEqualTo(2.0);

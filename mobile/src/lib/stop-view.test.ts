@@ -5,7 +5,7 @@ import { cashDigits, checkCash, digitsToTiyin, groupDigits, returnedAmount, tiyi
 test("naqd summa kiritish", () => {
   assert.equal(cashDigits("800.000"), "800000");
   assert.equal(cashDigits("00120"), "120");
-  assert.equal(groupDigits("800000"), "800.000");
+  assert.equal(groupDigits("800000"), "800\u00a0000");
   assert.equal(digitsToTiyin("800000"), 80000000n);
   assert.equal(tiyinToApi(80000000n), "800000.00");
   assert.equal(tiyinToApi(0n), null);

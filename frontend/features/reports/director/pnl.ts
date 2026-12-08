@@ -23,7 +23,7 @@ export function pickUnit(values: readonly string[]): PnlUnit {
 }
 
 function groupThousands(digits: string): string {
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 }
 
 /** Summani birlikka boʻlib, butun songa HALF_UP yaxlitlaydi: "3410000000.00", mln → "3.410"; manfiy — "−". */

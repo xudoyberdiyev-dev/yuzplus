@@ -203,8 +203,8 @@ class WriteOffIT {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (var d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
-            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(d);
-            assertThat(text).contains("Hisobdan chiqarish dalolatnomasi").contains("HC darhol").contains("5.002,00");
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(d).replace('\u00A0', ' ');
+            assertThat(text).contains("Hisobdan chiqarish dalolatnomasi").contains("HC darhol").contains("5 002,00");
         }
         mvc.perform(get("/api/write-offs/zone-stock").param("zoneId", String.valueOf(p.quarantine())).cookie(manager))
                 .andExpect(status().isOk())

@@ -73,7 +73,7 @@ Bu hujjat loyihaning yagona umumiy tavsifi. Batafsil qarorlar tarixi `claude/yuz
 | Birinchi ishga tushirish | Tizim faqat CEO hisobi bilan ochiladi. Sozlash ustasi orqali kompaniya, filiallar, omborlar va zonalar, rollar, xodimlar yaratiladi |
 | Tillar | O'zbek (lotin) — asosiy; o'zbek (kirill), rus. Qidiruv lotin va kirillda bir xil ishlaydi. V1 da faqat lotin, kirill va rus — V2 da |
 | Sana va vaqt | Ko'rinishi KK.OO.YYYY, 16:40. Vaqt zonasi Asia/Tashkent |
-| Pul ko'rinishi | `1.250.000,00` — minglar nuqta bilan, tiyin vergul bilan |
+| Pul ko'rinishi | `1 250 000,00` — minglar bo'sh joy (U+00A0) bilan, tiyin vergul bilan (egasi 08.12.2026, T8-2) |
 
 ---
 

@@ -3,11 +3,17 @@
  * Pul serverdan satr sifatida keladi ("1250000.50") — float ishlatilmaydi.
  */
 
-function groupThousands(digits: string): string {
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+/**
+ * T8-2 (egasi 08.12.2026): minglar ajratuvchisi — uzilmaydigan boʻsh joy U+00A0 («1 250 000,00», «12 480»), nuqta emas.
+ * Bitta belgi butun dasturda (kiritish maydonlari ham — `lib/digit-group.ts`).
+ */
+export const THOUSANDS_SEP = "\u00a0";
+
+export function groupThousands(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, THOUSANDS_SEP);
 }
 
-/** "1250000.5" → "1.250.000,50". Kirish — oʻnli nuqtali satr yoki butun son. */
+/** "1250000.5" → "1 250 000,50" (boʻsh joy — U+00A0). Kirish — oʻnli nuqtali satr yoki butun son. */
 export function formatMoney(amount: string | bigint): string {
   const raw = typeof amount === "bigint" ? amount.toString() : amount.trim();
   if (!/^-?\d+(\.\d+)?$/.test(raw)) {
@@ -38,7 +44,7 @@ export function formatMoneyOrDash(amount: string | bigint): string {
   return /[1-9]/.test(v) ? v : "—";
 }
 
-/** 1240 → "1.240" */
+/** 1240 → "1 240" (U+00A0) */
 export function formatQuantity(qty: number): string {
   if (!Number.isInteger(qty)) {
     throw new Error(`Miqdor butun son boʻlishi kerak: ${qty}`);

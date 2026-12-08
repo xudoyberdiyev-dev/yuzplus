@@ -34,7 +34,7 @@ class ReconActBonusTest {
 
         ReconActDoc.Bonus uz = ReconActDoc.bonus("uz-Latn", b);
         assertThat(uz.rows().get(8).doc()).isEqualTo("Davr oxiridagi bonus balans");
-        assertThat(uz.rows().get(8).amount()).isEqualTo("105.000,00");
+        assertThat(uz.rows().get(8).amount()).isEqualTo("105\u00A0000,00");
         assertThat(ReconActDoc.bonus("uz-Cyrl", b).rows().get(8).doc()).isEqualTo("Давр охиридаги бонус баланс");
     }
 

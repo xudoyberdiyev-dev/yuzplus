@@ -4,7 +4,7 @@ import type { ChangeEvent } from "react";
  * Raqam yoziladigan maydonlarda minglarni boʻsh joy bilan ajratish (egasi 24.11.2026: «1 000 000»).
  * Koʻrinish: «1 000 000» / «1 250 000,50»; ichki (saqlanadigan) qiymat boʻsh joysiz: «1000000» / «1250000,50».
  */
-const SEP = " "; // uzilmaydigan boʻsh joy — qator boʻlinmaydi, koʻrinishi oddiy boʻsh joy
+export const SEP = " "; // uzilmaydigan boʻsh joy — qator boʻlinmaydi, koʻrinishi oddiy boʻsh joy
 const SPACES = /[\s  ]/g;
 
 export function ungroupDigits(display: string): string {

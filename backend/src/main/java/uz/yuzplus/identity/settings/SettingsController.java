@@ -246,7 +246,7 @@ class SettingsController {
             }
             BigDecimal v;
             try {
-                v = new BigDecimal(raw == null ? "" : raw.strip().replace(" ", "").replace(',', '.'));
+                v = new BigDecimal(raw == null ? "" : raw.strip().replaceAll("[\\s\\u00A0]", "").replace(',', '.'));
             } catch (NumberFormatException e) {
                 throw YuzplusException.badRequest("settings.invalid");
             }

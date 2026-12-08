@@ -352,8 +352,8 @@ class InventoryCountIT {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (var d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
-            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(d);
-            assertThat(text).contains("Inventarizatsiya qaydnomasi").contains("IN kamomad").contains("-3").contains("+2").contains("3.000,00");
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(d).replace('\u00A0', ' ');
+            assertThat(text).contains("Inventarizatsiya qaydnomasi").contains("IN kamomad").contains("-3").contains("+2").contains("3 000,00");
         }
         assertThat(bal(p.main(), b)).isEqualTo(7);
         assertThat(bal(p.quarantine(), q)).isEqualTo(3);

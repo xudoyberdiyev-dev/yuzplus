@@ -462,13 +462,13 @@ class OrderIT {
                 .andExpect(jsonPath("$.outcome").value("APPROVAL"))
                 .andExpect(jsonPath("$.level").value("BRANCH"))
                 .andExpect(jsonPath("$.approver").isNotEmpty())
-                .andExpect(jsonPath("$.reasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi")));
+                .andExpect(jsonPath("$.reasons[0]").value(containsString("Limitdan 10\u00A0000,00 soʻm oshadi")));
         mvc.perform(get("/api/orders/" + small + "/advice").cookie(director)).andExpect(status().isOk());
         mvc.perform(get("/api/orders/" + small).cookie(operator)).andExpect(jsonPath("$.status").value("DRAFT"));
         send(post("/api/orders/" + small + "/submit"), operator, "")
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalLevel").value("BRANCH"))
-                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi — Filial rahbari")));
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10\u00A0000,00 soʻm oshadi — Filial rahbari")));
         mvc.perform(get("/api/orders/" + small + "/advice").cookie(operator)).andExpect(status().isConflict());
         send(post("/api/orders/" + small + "/approve"), operator, "").andExpect(status().isForbidden());
         send(post("/api/orders/" + small + "/approve"), manager, "")
@@ -2371,7 +2371,7 @@ class OrderIT {
                         .param("k", "trip-return-cash-" + trip + "-" + day)
                         .param("d", driver)
                         .query(String.class).single())
-                .contains("2.000,00 soʻm");
+                .contains("2\u00A0000,00 soʻm");
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE dedup_key = :k").param("k", "trip-return-cash-" + trip3 + "-" + day)
                         .query(Long.class).single())
                 .isZero();

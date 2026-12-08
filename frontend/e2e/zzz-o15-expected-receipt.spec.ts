@@ -117,7 +117,7 @@ test("O15: KK → tasdiq (qarz darhol, Yoʻlda) → qabul qilish — kirim qoral
   await closeDlg.getByLabel(/^Sabab\s*\*?$/).fill("Qolgani kelmaydi");
   await closeDlg.getByRole("button", { name: "Yakuniy qabul" }).click();
   await expect(page.getByText("Yakunlandi").first()).toBeVisible();
-  await expect(page.getByText("7.000,00").first()).toBeVisible();
+  await expect(page.getByText("7\u00a0000,00").first()).toBeVisible();
 
   // O17: YB bilan akt sverka — PDF (ru, uz-Cyrl) va Excel yuklab olinadi
   const kk = (await (await page.request.get(`/api/expected-receipts/${kkId}`)).json()) as { supplierId: number; branchId: number };

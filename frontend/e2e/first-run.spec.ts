@@ -282,7 +282,7 @@ test("CEO: mahsulot qoʻshish va narx oʻrnatish (NO)", async ({ page }) => {
   await dlg.getByRole("button", { name: "Saqlash" }).click();
   await expect(page.getByText(/Saqlandi: NO-[A-Z]{3}-\d{6} — 1 ta narx/)).toBeVisible();
   await page.goto("/prices?tab=prices");
-  await expect(page.getByRole("cell", { name: "2.500,00" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "2\u00a0500,00" })).toBeVisible();
   // Narx oʻzgarishlari: holat yorligʻi, mahsulot boʻyicha qidiruv (kirillda), manba
   await page.goto("/prices?tab=documents");
   await expect(page.getByRole("tab", { name: /Tasdiqlangan/ })).toBeVisible();
@@ -382,7 +382,7 @@ test("CEO: boshlangʻich qoldiq (BQ) → Qoldiqlar", async ({ page }) => {
   const row = page.getByRole("row", { name: /Paracetamol E2E/ });
   await expect(row).toContainText("E2E-01");
   await expect(row).toContainText("120");
-  await expect(row).toContainText("1.800,50");
+  await expect(row).toContainText("1\u00a0800,50");
 });
 
 test("CEO: kirim — qoralama → qabul (kam keldi) → oʻtkazish → Qoldiqlar", async ({ page }) => {
@@ -448,7 +448,7 @@ test("CEO: kirim — qoralama → qabul (kam keldi) → oʻtkazish → Qoldiqlar
   await postDialog.getByText("Haqiqiy soni boʻyicha").click();
   await postDialog.getByRole("button", { name: "Oʻtkazish" }).click();
   await expect(page.getByText("Kirim oʻtkazildi")).toBeVisible();
-  await expect(page.getByText("qarz 96.000,00 soʻm")).toBeVisible();
+  await expect(page.getByText("qarz 96\u00a0000,00 soʻm")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.goto("/stock?view=batch");
@@ -486,7 +486,7 @@ test("CEO: buyurtma — mijoz, mahsulot, muammolar paneli, navbatga yuborish", a
   await page.getByRole("button", { name: "Qoralamani saqlash" }).click();
   await expect(page.getByText("Qoralama saqlandi")).toBeVisible();
   await expect(page.getByText("Muammo yoʻq — buyurtmani yuborish mumkin")).toBeVisible();
-  await expect(page.locator(`dl[aria-label="Jami"]`).getByText("25.000,00", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(`dl[aria-label="Jami"]`).getByText("25\u00a0000,00", { exact: true }).last()).toBeVisible();
 
   await page.getByRole("button", { name: "Yuborish" }).click();
   await expect(page.getByText("Buyurtma navbatga yuborildi")).toBeVisible();
@@ -624,7 +624,7 @@ test("CEO: Kassa — kirim, katta chiqim tasdiqqa → tasdiqlash, kunni yopish",
   await expect(page.getByText(/kassa kuni yopilgan/).first()).toBeVisible();
   await page.goto("/cash");
   await page.getByRole("tab", { name: "Yopilgan kunlar" }).click();
-  await expect(page.getByRole("cell", { name: "500.000,00" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "500\u00a0000,00" }).first()).toBeVisible();
 });
 
 test("CEO: ombor koʻchirishi (OK) — qoralama → joʻnatish → qabul (kamomad bilan)", async ({ page }) => {
@@ -730,7 +730,7 @@ test("CEO: hisobdan chiqarish (HC) — shikastlangan tovar darhol oʻtkaziladi, 
   await expect(page.getByText("Tovar hisobdan chiqarildi")).toBeVisible();
   // Hujjat — toʻliq sahifa (prototip StockDocs, kind = hc): tannarx bilan
   await expect(page).toHaveURL(/\/write-offs\/\d+$/);
-  await expect(page.getByRole("main").getByText("3.601,00", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("3\u00a0601,00", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("main").getByText(/^Oʻtkazildi · \d/)).toBeVisible();
 
   await page.goto("/write-offs");
@@ -835,7 +835,7 @@ test("CEO: YB ga qaytarish (QY) — kirim partiyasi darhol qaytariladi, qarz kam
   await expect(page.getByText("Tovar YB ga qaytarildi")).toBeVisible();
   // Hujjat — toʻliq sahifa (prototip StockDocs, kind = qy)
   await expect(page).toHaveURL(/\/supplier-returns\/\d+$/);
-  await expect(page.getByRole("main").getByText("2.000,00", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("2\u00a0000,00", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("main").getByRole("link", { name: /KR-/ })).toBeVisible();
 
   await page.goto("/supplier-returns");

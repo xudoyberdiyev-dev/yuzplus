@@ -322,7 +322,7 @@ test("Operator: naqd toʻlovli buyurtma kiritadi va navbatga yuboradi", async ({
   await page.getByRole("button", { name: "Qator qoʻshish" }).click();
   await page.getByRole("button", { name: "Qoralamani saqlash" }).click();
   await expect(page.getByText("Qoralama saqlandi")).toBeVisible();
-  await expect(page.locator(`dl[aria-label="Jami"]`).getByText("20.000,00", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(`dl[aria-label="Jami"]`).getByText("20\u00a0000,00", { exact: true }).last()).toBeVisible();
   // V1T-2(c): operator — avval qoralama, dastur maslahati
   await expect(page.getByText("Muammo topilmadi — navbatga oʻtkazishingiz mumkin")).toBeVisible();
   await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
@@ -645,7 +645,7 @@ test("Ombor mudiri: kirimni qabul qiladi (narxni koʻrmaydi)", async ({ page }) 
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Kirim qabuli/ }).click();
   await page.getByRole("cell", { name: "YX-777" }).click();
-  await expect(page.getByText("60.000,00")).toHaveCount(0);
+  await expect(page.getByText("60\u00a0000,00")).toHaveCount(0);
   await page.getByRole("button", { name: "Qabul qilish" }).click();
   const accept = page.getByRole("dialog", { name: "Tovarni qabul qilish" });
   await accept.getByLabel(/^Yaroqli\s*\*?$/).fill("30");

@@ -35,7 +35,7 @@ function dateText(iso: string): string {
 }
 
 function qty(n: number): string {
-  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 }
 
 /** DH4 · R5 Ombor salomatligi (dizayn `design/direktor-hisobotlari/Ombor.html`). */

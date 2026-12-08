@@ -16,11 +16,11 @@ function trip(list: TripStop[]): TripDetail {
 
 test("pul formati — float'siz", () => {
   assert.equal(toTiyin("820000.5"), 82000050n);
-  assert.equal(formatMoney("1250000"), "1.250.000,00");
-  assert.equal(formatMoney("820000.00", true), "820.000");
+  assert.equal(formatMoney("1250000"), "1\u00a0250\u00a0000,00");
+  assert.equal(formatMoney("820000.00", true), "820\u00a0000");
   assert.equal(formatMoney("0.10"), "0,10");
   assert.equal(formatMoney(null), "0,00");
-  assert.equal(formatMoney("-1500.00"), "−1.500,00");
+  assert.equal(formatMoney("-1500.00"), "−1\u00a0500,00");
 });
 
 test("sana va vaqt — Toshkent", () => {

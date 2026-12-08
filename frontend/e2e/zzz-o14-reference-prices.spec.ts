@@ -38,7 +38,7 @@ test("O14: referent narx fayli → solishtirish → yorliqlar → Excel → tari
   await expect(notFound).toContainText("2");
   await notFound.click();
   await expect(page.getByRole("cell", { name: /E2E nomaʼlum dori A/ })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "12.500,00" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "12\u00a0500,00" })).toBeVisible();
 
   const href = await page.getByRole("link", { name: "Hammasini Excelʼga" }).getAttribute("href");
   const xlsx = await page.request.get(href ?? "");
