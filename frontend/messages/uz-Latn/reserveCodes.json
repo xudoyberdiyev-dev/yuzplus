@@ -15,7 +15,9 @@
     "order": "Buyurtma / mijoz",
     "branch": "Filial",
     "date": "Zaxiraga tushgan",
-    "status": "Holat"
+    "status": "Holat",
+    "group": "Dori · seriya",
+    "codes": "Kodlar"
   },
   "search": "Qidiruv",
   "searchPlaceholder": "Mahsulot, GTIN, seriya, partiya yoki buyurtma",
@@ -40,5 +42,31 @@
     "all": "Hammasi",
     "PARTIAL": "Qisman zaxira",
     "FULL": "Toʻliq zaxira"
+  },
+  "group": {
+    "selectAll": "Sahifadagi hammasini tanlash",
+    "selectGroup": "{name} guruhini tanlash",
+    "expand": "Kodlarni koʻrsatish",
+    "collapse": "Kodlarni yashirish",
+    "pick": "Tanlash:",
+    "pickAll": "Hammasi",
+    "pickNone": "Hech biri",
+    "pickCount": "Soni boʻyicha",
+    "pickCountApply": "Tanlash",
+    "scan": "Skaner bilan",
+    "scanLabel": "Kodni skanerlang yoki yozing",
+    "scanNotFound": "Bu kod shu guruhda topilmadi. Boshqa guruhni oching yoki kodni tekshiring.",
+    "scanDone": "{serial} tanlandi",
+    "noBatch": "seriyasiz",
+    "loading": "Kodlar yuklanmoqda…",
+    "codesError": "Kodlar yuklanmadi. Qayta urinib koʻring.",
+    "selected": "Tanlandi: {count} ta kod",
+    "clear": "Tanlovni bekor qilish",
+    "bulkUseTitle": "{count} ta kodni ishlatildi deb belgilash",
+    "bulkWriteOffTitle": "{count} ta kodni hisobdan chiqarish",
+    "bulkNoteHint": "Izoh hamma tanlangan kodlarga yoziladi.",
+    "bulkUsed": "{count} ta kod ishlatildi deb belgilandi",
+    "bulkWrittenOff": "{count} ta kod hisobdan chiqarildi",
+    "excelError": "Excel fayli yuklanmadi. Qayta urinib koʻring."
   }
 }
