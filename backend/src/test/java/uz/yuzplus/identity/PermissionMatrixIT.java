@@ -29,7 +29,11 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(168);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(169);
+        // T8-4: Oʻrtacha sotuv — Xarid, Direktor, Admin, Filial rahbari
+        assertThat(of("PURCHASER")).contains("avgsales.view");
+        assertThat(of("BRANCH_MANAGER")).contains("avgsales.view");
+        assertThat(of("OPERATOR")).doesNotContain("avgsales.view");
         assertThat(of("DIRECTOR")).contains("prices.below", "approvals.director", "staff.edit").doesNotContain("marking.scan");
         assertThat(of("ADMIN")).contains("staff.edit", "roles.view").doesNotContain("prices.below", "approvals.director");
         assertThat(of("BRANCH_MANAGER")).contains("staff.view", "clients.terms", "approvals.branch").doesNotContain("staff.edit", "warehouses.view");

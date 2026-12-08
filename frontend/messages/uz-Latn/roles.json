@@ -43,6 +43,7 @@
     "invoices": "Fakturalar",
     "messages": "Xabarlar",
     "kk": "Kutilayotgan kirim",
+    "avgsales": "Oʻrtacha sotuv",
     "kpi": "Operatorlar KPI"
   },
   "forbidden": "Rollar va ruxsatlarni Direktor va Bosh administrator boshqaradi.",
@@ -322,6 +323,7 @@
     "messages_use": "Xabarlar: yozish, javob berish, topshiriq berish va bajarish",
     "messages_broadcast": "Xabarlar: butun rol yoki filialga yuborish",
     "prices_reference": "Narxlar: referent narx bilan solishtirish",
+    "avgsales_view": "Oʻrtacha sotuv va buyurtma tavsiyasi: koʻrish",
     "kk_view": "Kutilayotgan kirim: koʻrish",
     "kk_create": "Kutilayotgan kirim: yaratish va tahrirlash",
     "kk_approve": "Kutilayotgan kirim: tasdiqlash (qarz yoziladi), bekor qilish",
