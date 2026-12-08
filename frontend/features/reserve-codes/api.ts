@@ -64,3 +64,55 @@ export function useCloseReserveCode() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["reserve-codes"] }),
   });
 }
+
+/* ── T8-3: guruhlar va ommaviy amallar ── */
+export type ReserveGroup = components["schemas"]["ReserveGroup"];
+export type ReserveGroupCode = components["schemas"]["ReserveGroupCode"];
+
+export function useReserveGroups(f: ReserveFilter, page: number, size: number) {
+  return useQuery({
+    queryKey: ["reserve-codes", "groups", f, page, size],
+    queryFn: () => unwrap(api.GET("/api/reserve-codes/groups", { params: { query: { ...query(f), page: page - 1, size } } })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useGroupCodes(g: { orderId: number; productId: number; batch: string }, status: ReserveStatus | null) {
+  return useQuery({
+    queryKey: ["reserve-codes", "group-codes", g, status],
+    queryFn: () => unwrap(api.GET("/api/reserve-codes/group-codes", { params: { query: { ...g, status: status ?? undefined } } })),
+  });
+}
+
+export type BulkSelection = { ids: number[]; groups: { orderId: number; productId: number; batch: string }[] };
+
+/** Ommaviy «Ishlatildi» / «Hisobdan chiqarish» — bitta izoh hammasiga; hammasi yoki hech biri. */
+export function useBulkCloseReserveCodes() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: BulkSelection & { action: "use" | "writeOff"; note: string }) => {
+      await ensureCsrf();
+      const body = { ids: v.ids, groups: v.groups, note: v.note };
+      return v.action === "use"
+        ? unwrap(api.POST("/api/reserve-codes/bulk/use", { body }))
+        : unwrap(api.POST("/api/reserve-codes/bulk/write-off", { body }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["reserve-codes"] }),
+  });
+}
+
+/** Tanlangan kodlar Excel fayli (yuklab olish). */
+export async function downloadSelectedExcel(sel: BulkSelection): Promise<void> {
+  await ensureCsrf();
+  const { data, error } = await api.POST("/api/reserve-codes/export-selected", {
+    body: { ids: sel.ids, groups: sel.groups },
+    parseAs: "blob",
+  });
+  if (error !== undefined || !data) throw new Error("export");
+  const url = URL.createObjectURL(data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "zaxira-kodlar.xlsx";
+  a.click();
+  URL.revokeObjectURL(url);
+}

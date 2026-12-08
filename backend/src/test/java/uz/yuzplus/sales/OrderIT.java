@@ -462,13 +462,13 @@ class OrderIT {
                 .andExpect(jsonPath("$.outcome").value("APPROVAL"))
                 .andExpect(jsonPath("$.level").value("BRANCH"))
                 .andExpect(jsonPath("$.approver").isNotEmpty())
-                .andExpect(jsonPath("$.reasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi")));
+                .andExpect(jsonPath("$.reasons[0]").value(containsString("Limitdan 10\u00A0000,00 soʻm oshadi")));
         mvc.perform(get("/api/orders/" + small + "/advice").cookie(director)).andExpect(status().isOk());
         mvc.perform(get("/api/orders/" + small).cookie(operator)).andExpect(jsonPath("$.status").value("DRAFT"));
         send(post("/api/orders/" + small + "/submit"), operator, "")
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalLevel").value("BRANCH"))
-                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10.000,00 soʻm oshadi — Filial rahbari")));
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 10\u00A0000,00 soʻm oshadi — Filial rahbari")));
         mvc.perform(get("/api/orders/" + small + "/advice").cookie(operator)).andExpect(status().isConflict());
         send(post("/api/orders/" + small + "/approve"), operator, "").andExpect(status().isForbidden());
         send(post("/api/orders/" + small + "/approve"), manager, "")
@@ -1448,7 +1448,7 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT total::text FROM sales_order WHERE id = :o").param("o", o).query(String.class).single()).isEqualTo("75231968.00");
         long contract = jdbc.sql("INSERT INTO counterparty_contract (counterparty_id, branch_id, number) VALUES (:c, :b, '1478') RETURNING id")
                 .param("c", c).param("b", p.branchId()).query(Long.class).single();
-        // Ruxsat: operatorda invoices.costPrint yo'q
+        // Ruxsat: operatorda prices.cost yo'q
         mvc.perform(get("/api/orders/" + o + "/client-docs").cookie(operator)).andExpect(status().isForbidden());
         mvc.perform(get("/api/orders/" + o + "/client-docs/INVOICE/xlsx").cookie(operator)).andExpect(status().isForbidden());
         mvc.perform(get("/api/orders/" + o + "/client-docs").cookie(director))
@@ -2371,7 +2371,7 @@ class OrderIT {
                         .param("k", "trip-return-cash-" + trip + "-" + day)
                         .param("d", driver)
                         .query(String.class).single())
-                .contains("2.000,00 soʻm");
+                .contains("2\u00A0000,00 soʻm");
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE dedup_key = :k").param("k", "trip-return-cash-" + trip3 + "-" + day)
                         .query(Long.class).single())
                 .isZero();
@@ -2812,6 +2812,144 @@ class OrderIT {
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM reserve_code WHERE id = :z").param("z", z1).update()).hasMessageContaining("oʻchirilmaydi");
         assertThatThrownBy(() -> jdbc.sql("UPDATE reserve_code SET status = 'IN_RESERVE' WHERE id = :z").param("z", z1).update())
                 .hasMessageContaining("oʻzgarmaydi");
+    }
+
+    /** Yetkazilgan, kodlari «Zaxira kodlarga» tushgan buyurtma (T8-3 testlari uchun): {@code codes} ta kod, partiya «L1». */
+    private record ReserveOrder(long orderId, long productId, String serial) {}
+
+    private ReserveOrder reserveOrder(Place p, int codes) throws Exception {
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie driverSession = loginAs("DRIVER", p.branchId());
+        long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long prod = product(p, "BY Guruh kod", "1000", 20, null, null);
+        long o = documenting(p, c, prod, 2, 1, "DELIVERY", operator, keeper, picker);
+        send(post("/api/orders/" + o + "/codes-owner"), keeper, "{\"owner\":\"RESERVE\"}").andExpect(status().isOk());
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                .param("b", p.branchId()).param("p", "40" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+        MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                + "\",\"orderIds\":[" + o + "]}").andExpect(status().isCreated()).andReturn();
+        long trip = id(t);
+        long stop = ((Number) JsonPath.read(t.getResponse().getContentAsString(), "$.stops[0].id")).longValue();
+        send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
+        send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
+        String serial = "G" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        jdbc.sql("""
+                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_raw, status, scanned_by,
+                                              closed_by, closed_at)
+                SELECT :o, sl.order_line_id, sl.batch_id, '04601234567893', :s || lpad(g::text, 3, '0'), 'L1', 'D',
+                       '(01)04601234567893(21)' || :s || lpad(g::text, 3, '0'),
+                       '0104601234567893' || '21' || :s || lpad(g::text, 3, '0') || chr(29) || '93Ab1c', 'SOLD', so.created_by, so.created_by, now()
+                FROM sale_line sl JOIN sale sa ON sa.id = sl.sale_id JOIN sales_order so ON so.id = sa.order_id
+                CROSS JOIN generate_series(1, :n) g WHERE sa.order_id = :o""")
+                .param("o", o).param("s", serial).param("n", codes).update();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isCreated());
+        send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
+        return new ReserveOrder(o, prod, serial);
+    }
+
+    /** T8-3: guruhli roʻyxat, guruh kodlari, ommaviy «Ishlatildi»/«Hisobdan chiqarish» (hammasi yoki hech biri), audit, filial. */
+    @Test
+    void reserveCodesGroupedAndBulkClosed() throws Exception {
+        Place p = place();
+        ReserveOrder r = reserveOrder(p, 6);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        mvc.perform(get("/api/reserve-codes/groups").param("q", r.serial()).cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].orderId").value(r.orderId()))
+                .andExpect(jsonPath("$.items[0].productId").value(r.productId()))
+                .andExpect(jsonPath("$.items[0].batch").value("L1"))
+                .andExpect(jsonPath("$.items[0].total").value(6))
+                .andExpect(jsonPath("$.items[0].inReserve").value(6))
+                .andExpect(jsonPath("$.inReserve").value(6));
+        MvcResult codes = mvc.perform(get("/api/reserve-codes/group-codes").param("orderId", String.valueOf(r.orderId()))
+                        .param("productId", String.valueOf(r.productId())).param("batch", "L1").param("status", "IN_RESERVE").cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[0].serial").value(r.serial() + "001"))
+                .andReturn();
+        List<Number> ids = JsonPath.read(codes.getResponse().getContentAsString(), "$[*].id");
+        long z1 = ids.get(0).longValue();
+        long z2 = ids.get(1).longValue();
+        // Boshqa filial: guruh ham, kodlar ham koʻrinmaydi; id bilan — 404; guruh bilan — hech narsa yopilmaydi
+        Cookie stranger = loginAs("WAREHOUSE_MANAGER", place().branchId());
+        mvc.perform(get("/api/reserve-codes/groups").param("q", r.serial()).cookie(stranger)).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/reserve-codes/group-codes").param("orderId", String.valueOf(r.orderId()))
+                        .param("productId", String.valueOf(r.productId())).param("batch", "L1").cookie(stranger))
+                .andExpect(jsonPath("$.length()").value(0));
+        send(post("/api/reserve-codes/bulk/use"), stranger, "{\"ids\":[" + z1 + "],\"note\":\"x\"}").andExpect(status().isNotFound());
+        String group = "{\"orderId\":" + r.orderId() + ",\"productId\":" + r.productId() + ",\"batch\":\"L1\"}";
+        send(post("/api/reserve-codes/bulk/use"), stranger, "{\"groups\":[" + group + "],\"note\":\"x\"}").andExpect(status().isConflict());
+        // Ruxsat va izoh
+        send(post("/api/reserve-codes/bulk/use"), operator, "{\"ids\":[" + z1 + "],\"note\":\"x\"}").andExpect(status().isForbidden());
+        send(post("/api/reserve-codes/bulk/use"), keeper, "{\"ids\":[" + z1 + "],\"note\":\" \"}").andExpect(status().isBadRequest());
+        // Alohida 2 ta kod — «Ishlatildi» (bitta izoh)
+        send(post("/api/reserve-codes/bulk/use"), keeper, "{\"ids\":[" + z1 + "," + z2 + "," + z1 + "],\"note\":\"Naqd mijozga\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(2));
+        // Yopilgan kod tanlovda bo'lsa — hech biri yopilmaydi (hammasi yoki hech biri)
+        long z3 = ids.get(2).longValue();
+        send(post("/api/reserve-codes/bulk/write-off"), keeper, "{\"ids\":[" + z3 + "," + z1 + "],\"note\":\"Yaroqsiz\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("zcodes.closed"));
+        assertThat(jdbc.sql("SELECT status FROM reserve_code WHERE id = :z").param("z", z3).query(String.class).single()).isEqualTo("IN_RESERVE");
+        // Excel — tanlov bo'yicha
+        mvc.perform(post("/api/reserve-codes/export-selected").with(csrf()).cookie(keeper).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groups\":[" + group + "]}"))
+                .andExpect(status().isOk());
+        // Guruh tanlovi — qolgan 4 ta «Zaxirada» dagi kod hisobdan chiqadi; audit har kod uchun
+        send(post("/api/reserve-codes/bulk/write-off"), keeper, "{\"groups\":[" + group + "],\"note\":\"Saplayn: yaroqsiz\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(4));
+        mvc.perform(get("/api/reserve-codes/groups").param("q", r.serial()).cookie(keeper))
+                .andExpect(jsonPath("$.items[0].inReserve").value(0))
+                .andExpect(jsonPath("$.items[0].used").value(2))
+                .andExpect(jsonPath("$.items[0].writtenOff").value(4));
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE entity_type = 'reserve_code' AND entity_id IN (:ids)""")
+                .param("ids", ids.stream().map(String::valueOf).toList()).query(Long.class).single()).isEqualTo(6L);
+    }
+
+    /** T8-3: bir guruhni ikki kishi bir vaqtda yopsa — bittasi oʻtadi, ikkinchisi 409; kod ikki marta yopilmaydi. */
+    @Test
+    void reserveBulkCloseIsSafeUnderConcurrency() throws Exception {
+        Place p = place();
+        ReserveOrder r = reserveOrder(p, 5);
+        Cookie a = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie b = loginAs("ACCOUNTANT", p.branchId());
+        String body = "{\"groups\":[{\"orderId\":" + r.orderId() + ",\"productId\":" + r.productId() + ",\"batch\":\"L1\"}],\"note\":\"Parallel\"}";
+        MvcResult codes = mvc.perform(get("/api/reserve-codes/group-codes").param("orderId", String.valueOf(r.orderId()))
+                        .param("productId", String.valueOf(r.productId())).param("batch", "L1").cookie(a))
+                .andReturn();
+        List<Number> ids = JsonPath.read(codes.getResponse().getContentAsString(), "$[*].id");
+        String idsBody = "{\"ids\":" + ids + ",\"note\":\"Parallel\"}";
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var f1 = pool.submit(() -> {
+                start.await();
+                return send(post("/api/reserve-codes/bulk/use"), a, body).andReturn().getResponse().getStatus();
+            });
+            var f2 = pool.submit(() -> {
+                start.await();
+                return send(post("/api/reserve-codes/bulk/write-off"), b, idsBody).andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            List<Integer> statuses = List.of(f1.get(), f2.get());
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+        List<String> st = jdbc.sql("SELECT DISTINCT status FROM reserve_code WHERE id IN (:ids)")
+                .param("ids", ids.stream().map(Number::longValue).toList()).query(String.class).list();
+        assertThat(st).hasSize(1).doesNotContain("IN_RESERVE");
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE entity_type = 'reserve_code' AND entity_id IN (:ids)")
+                .param("ids", ids.stream().map(String::valueOf).toList()).query(Long.class).single()).isEqualTo(5L);
     }
 
     /**
@@ -3455,6 +3593,95 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT count(*) FROM employee_shortage WHERE employee_id = :e").param("e", ct.driver()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT overage_stop_id FROM trip_cash_accept WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single())
                 .isEqualTo(ct.stops()[0]);
+    }
+
+    // ===== T8-1: haydovchi ilovasi «Xarajatlar» — reyssiz xarajat =====
+
+    private ResultActions driverPhoto(long expenseId, Cookie session) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/driver/expenses/" + expenseId + "/photos")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                .with(csrf()).cookie(session));
+    }
+
+    @Test
+    void driverExpenseWithoutTripIsApprovedByCashier() throws Exception {
+        Place p = place();
+        Cookie driver = loginAs("DRIVER", p.branchId());
+        long driverId = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        long k = kassa(p.branchId());
+        jdbc.sql("UPDATE money_account SET balance = 100000 WHERE id = :a").param("a", k).update();
+
+        // Reyssiz — faqat «oʻz pulidan»; summa musbat; «Boshqa» — izoh
+        send(post("/api/driver/expenses"), driver, "{\"kind\":\"MEAL\",\"amount\":\"100\",\"source\":\"ADVANCE\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.expenseNoTripSource"));
+        send(post("/api/driver/expenses"), driver, "{\"kind\":\"OTHER\",\"amount\":\"100\",\"source\":\"OWN\"}")
+                .andExpect(status().isBadRequest());
+        send(post("/api/driver/expenses"), cashier, "{\"kind\":\"MEAL\",\"amount\":\"100\",\"source\":\"OWN\"}")
+                .andExpect(status().isForbidden());
+        String uuid = UUID.randomUUID().toString();
+        String fuel = "{\"kind\":\"FUEL\",\"amount\":\"50 000,00\",\"source\":\"OWN\",\"liters\":5,\"clientUuid\":\"" + uuid + "\"}";
+        long e1 = id(send(post("/api/driver/expenses"), driver, fuel).andExpect(status().isCreated()).andReturn());
+        assertThat(id(send(post("/api/driver/expenses"), driver, fuel).andExpect(status().isCreated()).andReturn())).isEqualTo(e1);
+        long e2 = id(send(post("/api/driver/expenses"), driver, "{\"kind\":\"MEAL\",\"amount\":\"15000\",\"source\":\"OWN\"}")
+                .andExpect(status().isCreated()).andReturn());
+        assertThat(jdbc.sql("SELECT driver_id FROM trip_expense WHERE id = :e").param("e", e1).query(Long.class).single()).isEqualTo(driverId);
+
+        // Yoqilgʻi rasmsiz tasdiqlanmaydi; bir nechta rasm
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true,\"accountId\":" + k + "}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.expensePhotoRequired"));
+        driverPhoto(e1, driver).andExpect(status().isCreated());
+        driverPhoto(e1, driver).andExpect(status().isCreated());
+        mvc.perform(get("/api/trip-expenses/" + e1 + "/photos").cookie(driver)).andExpect(jsonPath("$.length()").value(2));
+
+        // Boshqa haydovchi: koʻrmaydi, rasm qoʻsha olmaydi
+        Cookie other = loginAs("DRIVER", place().branchId());
+        mvc.perform(get("/api/driver/expenses").cookie(other)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        driverPhoto(e1, other).andExpect(status().isNotFound());
+        mvc.perform(get("/api/trip-expenses/" + e1 + "/photos").cookie(other)).andExpect(status().isNotFound());
+
+        // Oʻz xarajatlari: oy jami, tasdiq kutmoqda
+        mvc.perform(get("/api/driver/expenses").cookie(driver))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].tripId").doesNotExist())
+                .andExpect(jsonPath("$.total").value("65000.00"))
+                .andExpect(jsonPath("$.pending").value("65000.00"))
+                .andExpect(jsonPath("$.pendingCount").value(2));
+
+        // Kassa: reyssiz tasdiq roʻyxati — oʻz filiali; boshqa filial kassiri koʻrmaydi
+        mvc.perform(get("/api/trip-expenses/no-trip").cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem((int) e1)));
+        Cookie strangerCashier = loginAs("CASHIER", place().branchId());
+        mvc.perform(get("/api/trip-expenses/no-trip").cookie(strangerCashier)).andExpect(jsonPath("$[*].id", not(hasItem((int) e1))));
+        send(post("/api/trip-expenses/" + e1 + "/decide"), strangerCashier, "{\"approve\":false,\"reason\":\"x\"}").andExpect(status().isNotFound());
+        send(post("/api/trip-expenses/" + e1 + "/decide"), driver, "{\"approve\":true,\"accountId\":" + k + "}").andExpect(status().isForbidden());
+
+        // Tasdiq: KO chiqim (kassa 100 000 → 50 000); rad — sabab majburiy
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true}").andExpect(status().isBadRequest());
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true,\"accountId\":" + k + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.cashOp", matchesPattern("KO-[A-Z]{3}-\\d{6}")));
+        assertThat(balanceOf(k)).isEqualTo("50000.00");
+        send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":false,\"reason\":\"Takror\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.expenseClosed"));
+        driverPhoto(e1, driver).andExpect(status().isConflict());
+        send(post("/api/trip-expenses/" + e2 + "/decide"), cashier, "{\"approve\":false,\"reason\":\" \"}").andExpect(status().isBadRequest());
+        send(post("/api/trip-expenses/" + e2 + "/decide"), cashier, "{\"approve\":false,\"reason\":\"Chek yoʻq\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE trip_expense SET status = 'PENDING' WHERE id = :e").param("e", e2).update())
+                .hasMessageContaining("Reyssiz xarajat hal qilingan");
+        mvc.perform(get("/api/driver/expenses").cookie(driver))
+                .andExpect(jsonPath("$.total").value("50000.00"))
+                .andExpect(jsonPath("$.approved").value("50000.00"))
+                .andExpect(jsonPath("$.pendingCount").value(0));
+        // «Yoʻl xarajatlari» hisobotida reyssiz ham bor
+        mvc.perform(get("/api/trip-expenses").param("branchId", String.valueOf(p.branchId())).cookie(loginAs("DIRECTOR", p.branchId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[*].id", hasItem((int) e2)));
     }
 
     // ===== HD2: reys avansi va yo'l xarajatlari =====

@@ -16,7 +16,7 @@ const perms = [
   P("orders.cancel", "cancel"),
   P("approvals.director", "approve", "sales", "dir"),
   P("marking.scan", "create", "wh", "excl"),
-  P("special.cost", "special", "special"),
+  P("prices.cost", "special", "special"),
 ];
 
 describe("rollar matritsasi", () => {

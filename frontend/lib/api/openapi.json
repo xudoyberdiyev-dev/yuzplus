@@ -877,6 +877,154 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/avg-sales" : {
+      "get" : {
+        "operationId" : "avgSalesList",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "W4", "M3", "M6" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "reserveDays",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "productIds",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "manufacturerIds",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "supplierId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AvgSalesView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Oʻrtacha sotuv roʻyxati (≤ 200 dori): kunlik/haftalik/oylik oʻrtacha, 12 hafta, omborda, yoʻlda, necha kunga yetadi, buyurtma tavsiyasi",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/avg-sales/order-list.xlsx" : {
+      "post" : {
+        "operationId" : "avgSalesOrderList",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AvgOrderListRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/avg-sales/{productId}" : {
+      "get" : {
+        "operationId" : "avgSalesDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "W4", "M3", "M6" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "reserveDays",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AvgSalesDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Dori batafsil: KPI, oʻtgan yil shu oy, haftalik grafik, eng koʻp oluvchi mijozlar, «Nega shuncha?», taxminiy summa (prices.cost)",
+        "tags" : [ "reports" ]
+      }
+    },
     "/api/bank-reconciliations" : {
       "get" : {
         "operationId" : "list_28",
@@ -1559,7 +1707,7 @@
     },
     "/api/branch-sales/{id}/pdf" : {
       "get" : {
-        "description" : "Narx, summa va QQS — faqat special.cost.",
+        "description" : "Narx, summa va QQS — faqat prices.cost.",
         "operationId" : "pdf_7",
         "parameters" : [ {
           "in" : "path",
@@ -1657,7 +1805,7 @@
     },
     "/api/branch-sales/{id}/shortage" : {
       "get" : {
-        "description" : "Ochiqmi, summa (special.cost) va hal qilish tarixi.",
+        "description" : "Ochiqmi, summa (prices.cost) va hal qilish tarixi.",
         "operationId" : "get_30",
         "parameters" : [ {
           "in" : "path",
@@ -3464,7 +3612,7 @@
     },
     "/api/counterparties/{id}/products" : {
       "get" : {
-        "description" : "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — special.cost yoki kirimni qabul qilmaydigan xodim (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.",
+        "description" : "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — faqat prices.cost (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.",
         "operationId" : "products_1",
         "parameters" : [ {
           "in" : "path",
@@ -4756,6 +4904,109 @@
         },
         "summary" : "Nofaol qilish",
         "tags" : [ "dictionaries" ]
+      }
+    },
+    "/api/driver/expenses" : {
+      "get" : {
+        "description" : "Faqat oʻz xarajatlari: reysli va reyssiz; oy jami va tasdiq kutayotgan.",
+        "operationId" : "myExpenses",
+        "parameters" : [ {
+          "description" : "YYYY-MM; boʻlmasa joriy oy",
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "description" : "YYYY-MM; boʻlmasa joriy oy"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyExpenses"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: mening xarajatlarim (oy boʻyicha)",
+        "tags" : [ "trip-expenses" ]
+      },
+      "post" : {
+        "description" : "Reyssiz — manba faqat «oʻz pulidan»; rasmlar keyin yuklanadi.",
+        "operationId" : "addDriverExpense",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DriverExpenseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExpenseCreated"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "T8-1: xarajat yozish (reys ixtiyoriy)",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/driver/expenses/{expenseId}/photos" : {
+      "post" : {
+        "description" : "JPEG/PNG/WEBP, ≤ 5 MB; hal qilinmaguncha.",
+        "operationId" : "addDriverPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PhotoResult"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "T8-1: chek rasmi (bir nechta, ≤ 10)",
+        "tags" : [ "trip-expenses" ]
       }
     },
     "/api/employee-lookup" : {
@@ -12684,7 +12935,7 @@
     },
     "/api/price-changes/receipt-batches/{receiptId}" : {
       "get" : {
-        "description" : "Tannarx — faqat special.cost bilan.",
+        "description" : "Tannarx — faqat prices.cost bilan.",
         "operationId" : "receiptBatches",
         "parameters" : [ {
           "in" : "path",
@@ -13267,7 +13518,7 @@
     },
     "/api/prices/grid" : {
       "get" : {
-        "description" : "Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat special.cost bilan.",
+        "description" : "Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat prices.cost bilan.",
         "operationId" : "grid",
         "parameters" : [ {
           "in" : "query",
@@ -17176,6 +17427,65 @@
         "tags" : [ "reserve-codes" ]
       }
     },
+    "/api/reserve-codes/bulk/use" : {
+      "post" : {
+        "description" : "Bitta tranzaksiya: hammasi yoki hech biri; izoh hammasiga bitta.",
+        "operationId" : "bulkUse",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveBulkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReserveBulkResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: tanlanganlarni «Ishlatildi»",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/bulk/write-off" : {
+      "post" : {
+        "operationId" : "bulkWriteOff",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveBulkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReserveBulkResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: tanlanganlarni hisobdan chiqarish",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
     "/api/reserve-codes/export" : {
       "get" : {
         "operationId" : "export_1",
@@ -17241,6 +17551,177 @@
           }
         },
         "summary" : "Zaxira kodlar .xlsx",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/export-selected" : {
+      "post" : {
+        "operationId" : "exportSelected",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveSelection"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: tanlangan kodlar .xlsx",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/group-codes" : {
+      "get" : {
+        "operationId" : "groupCodes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "batch",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReserveGroupCode"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: guruh ichidagi kodlar",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/groups" : {
+      "get" : {
+        "description" : "Dori + seriya + buyurtma bo'yicha; filtrlar kodlarga qo'llanadi.",
+        "operationId" : "groups",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "productId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "coverage",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARTIAL", "FULL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReserveGroupPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: zaxira kodlar guruhlari",
         "tags" : [ "reserve-codes" ]
       }
     },
@@ -17348,7 +17829,7 @@
         "tags" : [ "roles" ]
       },
       "put" : {
-        "description" : "Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. Xodimning keyingi kirishida kuchga kiradi.",
+        "description" : "Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. XV-1: roles.edit; Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.",
         "operationId" : "save",
         "requestBody" : {
           "content" : {
@@ -17401,6 +17882,7 @@
     },
     "/api/roles/{code}/copy" : {
       "post" : {
+        "description" : "XV-1: Direktor boʻlmasa — manba rolda oʻzida yoʻq ruxsat boʻlsa rad etiladi.",
         "operationId" : "copy",
         "parameters" : [ {
           "in" : "path",
@@ -17438,7 +17920,7 @@
     },
     "/api/roles/{code}/permissions" : {
       "put" : {
-        "description" : "Direktor roli himoyalangan. Xodimning keyingi kirishida kuchga kiradi.",
+        "description" : "Direktor roli himoyalangan. XV-1: Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.",
         "operationId" : "setPermissions",
         "parameters" : [ {
           "in" : "path",
@@ -20018,6 +20500,77 @@
         "tags" : [ "trip-expenses" ]
       }
     },
+    "/api/trip-expenses/no-trip" : {
+      "get" : {
+        "description" : "Kassa → «Haydovchilardan naqd» yonida.",
+        "operationId" : "noTrip",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TripExpense"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: tasdiq kutayotgan reyssiz xarajatlar",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/trip-expenses/{expenseId}/decide" : {
+      "post" : {
+        "description" : "Tasdiq — KO chiqim (haydovchiga), rad — sabab bilan.",
+        "operationId" : "decide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecideRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TripExpense"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: reyssiz xarajatni tasdiqlash / rad etish",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
     "/api/trip-expenses/{expenseId}/photo" : {
       "get" : {
         "operationId" : "photoView",
@@ -20044,6 +20597,75 @@
           }
         },
         "summary" : "Chek rasmini koʻrish",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/trip-expenses/{expenseId}/photos" : {
+      "get" : {
+        "operationId" : "photoIds",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: xarajat rasmlari (id lar)",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/trip-expenses/{expenseId}/photos/{photoId}" : {
+      "get" : {
+        "operationId" : "photoById",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "photoId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: bitta rasm",
         "tags" : [ "trip-expenses" ]
       }
     },
@@ -24001,6 +24623,258 @@
         },
         "required" : [ "count", "view" ]
       },
+      "AvgOrderLine" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "productId", "qty" ]
+      },
+      "AvgOrderListRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AvgOrderLine"
+            },
+            "maxItems" : 500,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "lines" ]
+      },
+      "AvgSalesDetail" : {
+        "type" : "object",
+        "properties" : {
+          "estimate" : {
+            "type" : "string",
+            "description" : "Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost)"
+          },
+          "lastPrice" : {
+            "type" : "string",
+            "description" : "Oxirgi kirim narxi (faqat prices.cost)"
+          },
+          "lastYearMonth" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Oʻtgan yil shu oy sof sotuvi"
+          },
+          "lastYearPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bu yil oylik oʻrtacha oʻtgan yil shu oyga nisbatan, %"
+          },
+          "otherCustomers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "row" : {
+            "$ref" : "#/components/schemas/AvgSalesRow"
+          },
+          "topCustomers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AvgTopCustomer"
+            }
+          },
+          "weekStarts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "date"
+            }
+          }
+        },
+        "required" : [ "lastYearMonth", "otherCustomers", "row", "topCustomers", "weekStarts" ]
+      },
+      "AvgSalesRow" : {
+        "type" : "object",
+        "properties" : {
+          "boxQty" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Qutidagi dona (mahsulotning «1 qadoqdagi dona»)"
+          },
+          "coverDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "coverUntil" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "daily" : {
+            "type" : "string",
+            "description" : "Kunlik oʻrtacha, 2 xona («42.00»)"
+          },
+          "inTransit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "leadDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "RED", "YELLOW", "GREEN", "NONE" ]
+          },
+          "manufacturer" : {
+            "type" : "string"
+          },
+          "monthly" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "need" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "orderBoxes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "orderQty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stockoutDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stockoutWeeks" : {
+            "type" : "array",
+            "description" : "Hafta dori tugagan holda oʻtgan (≥ 4 kun yoʻq edi)",
+            "items" : {
+              "type" : "boolean"
+            }
+          },
+          "supplier" : {
+            "type" : "string"
+          },
+          "supplierId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "surplus" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "trendPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Trend, %: oxirgi 6 hafta / oldingi 6 hafta"
+          },
+          "usable" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weekly" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weeks" : {
+            "type" : "array",
+            "description" : "Oxirgi 12 hafta sof sotuvi (eskidan yangiga, oxirgisi — joriy hafta)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "daily", "inTransit", "leadDays", "level", "monthly", "name", "need", "onHand", "orderQty", "productId", "reserved", "stockoutDays", "stockoutWeeks", "surplus", "usable", "weekly", "weeks" ]
+      },
+      "AvgSalesView" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "costVisible" : {
+            "type" : "boolean"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "W4", "M3", "M6" ]
+          },
+          "reserveDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AvgSalesRow"
+            }
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "branchId", "branchName", "costVisible", "from", "period", "reserveDays", "rows", "to", "truncated" ]
+      },
+      "AvgTopCustomer" : {
+        "type" : "object",
+        "properties" : {
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sharePct" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "name", "qty", "sharePct" ]
+      },
       "Badge" : {
         "type" : "object",
         "description" : "Ko'rsatkich: son va xavfli holat (qizil)",
@@ -24138,7 +25012,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Birlik tannarxi — faqat special.cost"
+            "description" : "Birlik tannarxi — faqat prices.cost"
           },
           "expired" : {
             "type" : "boolean"
@@ -24374,11 +25248,11 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "costSum" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "daysLeft" : {
             "type" : "integer",
@@ -25325,7 +26199,7 @@
           },
           "total" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "totalQty" : {
             "type" : "integer",
@@ -25333,7 +26207,7 @@
           },
           "vatTotal" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           }
         },
         "required" : [ "buyer", "createdAt", "createdBy", "fromWarehouse", "fromZone", "id", "lines", "number", "seller", "shortageQty", "status", "toWarehouse", "totalQty" ]
@@ -25343,7 +26217,7 @@
         "properties" : {
           "amount" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "batchId" : {
             "type" : "integer",
@@ -25384,11 +26258,11 @@
           },
           "unitCost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "vatAmount" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "vatRate" : {
             "type" : "string"
@@ -25527,7 +26401,7 @@
           },
           "total" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           }
         },
         "required" : [ "buyer", "createdAt", "createdBy", "fromWarehouse", "fromZone", "id", "lines", "number", "qty", "seller", "shortageQty", "status", "toWarehouse" ]
@@ -28811,6 +29685,26 @@
         },
         "required" : [ "branches", "debt", "id", "maxOverdueDays", "name", "overdue" ]
       },
+      "DecideRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tasdiqlashda — kassa"
+          },
+          "approve" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Rad etishda majburiy",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "approve" ]
+      },
       "DecisionRequest" : {
         "type" : "object",
         "properties" : {
@@ -29073,6 +29967,69 @@
           }
         },
         "required" : [ "amount", "collectedAt", "customer", "customerId", "driver", "orderNumber", "stopId", "tripId", "tripNumber", "tripStatus" ]
+      },
+      "DriverExpenseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 24,
+            "minLength" : 0
+          },
+          "clientUuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "FUEL", "MEAL", "TOLL", "REPAIR", "OTHER" ]
+          },
+          "lat" : {
+            "type" : "number",
+            "maximum" : 90,
+            "minimum" : -90
+          },
+          "liters" : {
+            "type" : "number",
+            "maximum" : 10000,
+            "minimum" : 0.01
+          },
+          "lng" : {
+            "type" : "number",
+            "maximum" : 180,
+            "minimum" : -180
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "odometer" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 9999999,
+            "minimum" : 0
+          },
+          "price" : {
+            "type" : "string",
+            "maxLength" : 24,
+            "minLength" : 0
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "ADVANCE", "OWN", "COLLECTED" ]
+          },
+          "spentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Reys (ixtiyoriy); boʻlmasa — reyssiz, manba faqat OWN"
+          }
+        },
+        "required" : [ "amount", "kind", "source" ]
       },
       "DriverOption" : {
         "type" : "object",
@@ -30175,7 +31132,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda — faqat special.cost"
+            "description" : "Tannarxda — faqat prices.cost"
           }
         },
         "required" : [ "batches", "group", "qty" ]
@@ -30553,7 +31510,7 @@
         "properties" : {
           "amount" : {
             "type" : "string",
-            "description" : "Tannarxda; faqat special.cost"
+            "description" : "Tannarxda; faqat prices.cost"
           },
           "bearer" : {
             "type" : "string",
@@ -30561,7 +31518,7 @@
           },
           "debtChange" : {
             "type" : "string",
-            "description" : "Xaridor qarzi o'zgarishi (− kamaydi); faqat special.cost"
+            "description" : "Xaridor qarzi o'zgarishi (− kamaydi); faqat prices.cost"
           },
           "kind" : {
             "type" : "string",
@@ -32996,7 +33953,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat special.cost bilan"
+            "description" : "Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat prices.cost bilan"
           },
           "expiryDate" : {
             "type" : "string",
@@ -33650,7 +34607,7 @@
         "properties" : {
           "basePrice" : {
             "type" : "string",
-            "description" : "Kirim narxi asosida — faqat special.cost bilan"
+            "description" : "Kirim narxi asosida — faqat prices.cost bilan"
           },
           "newPrice" : {
             "type" : "string"
@@ -34164,6 +35121,38 @@
         },
         "required" : [ "at", "balance", "branch", "docId", "docNumber", "docType", "in", "out", "warehouse" ]
       },
+      "MyExpenses" : {
+        "type" : "object",
+        "properties" : {
+          "approved" : {
+            "type" : "string",
+            "description" : "Tasdiqlangan (summa)"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TripExpense"
+            }
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "Oy, YYYY-MM"
+          },
+          "pending" : {
+            "type" : "string",
+            "description" : "Tasdiq kutmoqda (summa)"
+          },
+          "pendingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "string",
+            "description" : "Oy jami (rad etilganlarsiz)"
+          }
+        },
+        "required" : [ "approved", "items", "month", "pending", "pendingCount", "total" ]
+      },
       "NavBadgesView" : {
         "type" : "object",
         "properties" : {
@@ -34643,7 +35632,7 @@
           },
           "totalCost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "totalQty" : {
             "type" : "integer",
@@ -34814,7 +35803,7 @@
         "properties" : {
           "amount" : {
             "type" : "string",
-            "description" : "Tovar — tannarx jami (faqat special.cost bilan); boshqalar — summa jami"
+            "description" : "Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa jami"
           },
           "qty" : {
             "type" : "integer",
@@ -35131,7 +36120,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "expired" : {
             "type" : "boolean",
@@ -35320,7 +36309,7 @@
           },
           "totalCost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "totalQty" : {
             "type" : "integer",
@@ -38246,7 +39235,7 @@
           },
           "showCost" : {
             "type" : "boolean",
-            "description" : "Tannarx ustunlari ko'rinadimi (special.cost)"
+            "description" : "Tannarx ustunlari ko'rinadimi (prices.cost)"
           }
         },
         "required" : [ "batchLinked", "branchId", "items", "priceTypeId", "priceTypeName", "showCost" ]
@@ -38256,7 +39245,7 @@
         "properties" : {
           "avgCost" : {
             "type" : "string",
-            "description" : "O'rtacha kirim narxi — faqat special.cost bilan"
+            "description" : "O'rtacha kirim narxi — faqat prices.cost bilan"
           },
           "basePrice" : {
             "type" : "string",
@@ -38270,7 +39259,7 @@
           },
           "costLimit" : {
             "type" : "string",
-            "description" : "Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat special.cost bilan"
+            "description" : "Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat prices.cost bilan"
           },
           "country" : {
             "type" : "string"
@@ -38281,7 +39270,7 @@
           },
           "lastCost" : {
             "type" : "string",
-            "description" : "Oxirgi kirim narxi — faqat special.cost bilan"
+            "description" : "Oxirgi kirim narxi — faqat prices.cost bilan"
           },
           "manufacturer" : {
             "type" : "string"
@@ -39192,7 +40181,7 @@
           },
           "avgCost" : {
             "type" : "string",
-            "description" : "O'rtacha tortilgan tannarx — faqat special.cost bilan"
+            "description" : "O'rtacha tortilgan tannarx — faqat prices.cost bilan"
           },
           "batches" : {
             "type" : "integer",
@@ -39301,7 +40290,7 @@
           },
           "costSum" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "country" : {
             "type" : "string"
@@ -39685,7 +40674,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Tannarx — faqat special.cost bilan"
+            "description" : "Tannarx — faqat prices.cost bilan"
           },
           "expiryDate" : {
             "type" : "string",
@@ -41132,6 +42121,45 @@
         },
         "required" : [ "customerOwned", "from", "items", "page", "reserveOwned", "size", "sold", "to", "total" ]
       },
+      "ReserveBulkRequest" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReserveGroupKey"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 5000,
+            "minItems" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "groups", "ids", "note" ]
+      },
+      "ReserveBulkResult" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Yopilgan kodlar soni"
+          }
+        },
+        "required" : [ "count" ]
+      },
       "ReserveCloseRequest" : {
         "type" : "object",
         "properties" : {
@@ -41258,6 +42286,161 @@
           }
         },
         "required" : [ "inReserve", "items", "page", "size", "total", "used", "writtenOff" ]
+      },
+      "ReserveGroup" : {
+        "type" : "object",
+        "properties" : {
+          "batch" : {
+            "type" : "string",
+            "description" : "Partiya (seriya); bo'lmasa bo'sh satr"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Oxirgi kod zaxiraga tushgan payt"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "inReserve" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Guruhdagi kodlar (filtr bo'yicha)"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenOff" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "batch", "branch", "createdAt", "customer", "inReserve", "orderId", "orderNumber", "productId", "productName", "total", "used", "writtenOff" ]
+      },
+      "ReserveGroupCode" : {
+        "type" : "object",
+        "properties" : {
+          "gtin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scanned" : {
+            "type" : "string",
+            "description" : "To'liq skanerlangan kod"
+          },
+          "serial" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
+          }
+        },
+        "required" : [ "gtin", "id", "scanned", "serial", "status" ]
+      },
+      "ReserveGroupKey" : {
+        "type" : "object",
+        "properties" : {
+          "batch" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "batch", "orderId", "productId" ]
+      },
+      "ReserveGroupPage" : {
+        "type" : "object",
+        "properties" : {
+          "inReserve" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Kodlar soni holat bo'yicha (boshqa filtrlar bilan)"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReserveGroup"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenOff" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "inReserve", "items", "page", "size", "total", "used", "writtenOff" ]
+      },
+      "ReserveSelection" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReserveGroupKey"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 5000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "groups", "ids" ]
       },
       "ReservedBatch" : {
         "type" : "object",
@@ -42433,11 +43616,11 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "receiptDupDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "receiptDupDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "RDAY", "RSUM", "DPCT" ]
+            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT" ]
           },
           "max" : {
             "type" : "integer",
@@ -43236,7 +44419,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost bilan"
+            "description" : "Faqat prices.cost bilan"
           },
           "expiryDate" : {
             "type" : "string",
@@ -43310,11 +44493,11 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "costSum" : {
             "type" : "string",
-            "description" : "Tannarxda summa (miqdor × tannarx) — faqat special.cost"
+            "description" : "Tannarxda summa (miqdor × tannarx) — faqat prices.cost"
           },
           "daysLeft" : {
             "type" : "integer",
@@ -43463,7 +44646,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda qoldiq — faqat special.cost"
+            "description" : "Tannarxda qoldiq — faqat prices.cost"
           },
           "warehouses" : {
             "type" : "array",
@@ -44947,7 +46130,7 @@
           },
           "total" : {
             "type" : "string",
-            "description" : "Faqat FS va special.cost ruxsati bilan"
+            "description" : "Faqat FS va prices.cost ruxsati bilan"
           }
         },
         "required" : [ "createdAt", "createdBy", "direction", "from", "id", "kind", "lines", "number", "qty", "shortageQty", "state", "to" ]
@@ -45051,7 +46234,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda — faqat special.cost"
+            "description" : "Tannarxda — faqat prices.cost"
           }
         },
         "required" : [ "batchNumber", "docId", "fromBranch", "fromWarehouse", "kind", "number", "productId", "productName", "qty", "shortage", "toBranch", "toWarehouse" ]
@@ -45081,7 +46264,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda — faqat special.cost"
+            "description" : "Tannarxda — faqat prices.cost"
           },
           "warehouse" : {
             "type" : "string"
@@ -45387,7 +46570,8 @@
           },
           "tripId" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "T8-1: reyssiz — null"
           },
           "tripNumber" : {
             "type" : "string"
@@ -45396,7 +46580,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "amount", "driver", "id", "kind", "overLimit", "photos", "settled", "source", "spentAt", "status", "tripId", "tripNumber", "vehicle" ]
+        "required" : [ "amount", "driver", "id", "kind", "overLimit", "photos", "settled", "source", "spentAt", "status" ]
       },
       "TripMoneyView" : {
         "type" : "object",

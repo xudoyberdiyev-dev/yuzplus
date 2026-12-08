@@ -322,7 +322,7 @@ test("Operator: naqd toʻlovli buyurtma kiritadi va navbatga yuboradi", async ({
   await page.getByRole("button", { name: "Qator qoʻshish" }).click();
   await page.getByRole("button", { name: "Qoralamani saqlash" }).click();
   await expect(page.getByText("Qoralama saqlandi")).toBeVisible();
-  await expect(page.locator(`dl[aria-label="Jami"]`).getByText("20.000,00", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(`dl[aria-label="Jami"]`).getByText("20\u00a0000,00", { exact: true }).last()).toBeVisible();
   // V1T-2(c): operator — avval qoralama, dastur maslahati
   await expect(page.getByText("Muammo topilmadi — navbatga oʻtkazishingiz mumkin")).toBeVisible();
   await page.getByRole("button", { name: "Navbatga oʻtkazish" }).click();
@@ -486,7 +486,7 @@ test("Kassir: haydovchidagi pulni qabul qiladi (MT)", async ({ page }) => {
   await page.getByRole("button", { name: "Pulni qabul qilish" }).click();
   await expect(page.getByText("Pul qabul qilindi").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Haydovchilardan kutilayotgan pul" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Kassa 2.*20\.000,00/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Kassa 2.*20\s000,00/ })).toBeVisible();
   // Kassir hisob qoʻsha olmaydi
   await expect(page.getByRole("button", { name: "Hisob qoʻshish" })).toHaveCount(0);
 });
@@ -510,25 +510,32 @@ test("Operator: buyurtma «Yetkazildi» holatida", async ({ page }) => {
   await expect(page.getByRole("cell", { name: CUSTOMER }).first()).toBeVisible();
 });
 
-test("Ombor mudiri: naqd buyurtma kodlari «Zaxira kodlar»da — biri ishlatildi deb belgilanadi (O10b/c)", async ({ page }) => {
+test("Ombor mudiri: naqd buyurtma kodlari «Zaxira kodlar»da — guruhdan bittasi ishlatildi deb belgilanadi (O10b/c, T8-3)", async ({
+  page,
+}) => {
   await login(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/reserve-codes");
   await expect(page.getByRole("heading", { name: "Zaxira kodlar" }).first()).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Zaxirada/ })).toHaveAttribute("aria-selected", "true");
-  const rows = page.getByRole("row").filter({ hasText: CUSTOMER });
-  await expect(rows).toHaveCount(2);
-  await rows.first().getByRole("button", { name: "Amallar" }).click();
-  await page.getByRole("menuitem", { name: "Ishlatildi deb belgilash" }).click();
-  const dialog = page.getByRole("dialog", { name: "Kodni ishlatildi deb belgilash" });
+  // T8-3: kodlar dori + seriya + buyurtma boʻyicha guruhlangan — guruhni ochib, bitta kodni tanlaymiz
+  const group = page.getByRole("row").filter({ hasText: CUSTOMER }).first();
+  await expect(group).toBeVisible();
+  await group.getByRole("button", { name: /Kodlarni koʻrsatish$/ }).click();
+  const codes = page.locator("ul[aria-label] li input[type=checkbox]");
+  await expect(codes.first()).toBeVisible();
+  await codes.first().check();
+  const panel = page.getByRole("region", { name: "Tanlandi: 1 ta kod" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Ishlatildi", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "1 ta kodni ishlatildi deb belgilash" });
   await dialog.getByRole("button", { name: "Ishlatildi deb belgilash" }).click();
   await expect(dialog.getByText(/^Izoh yozing/)).toBeVisible();
   await field(dialog, "Izoh").fill("Naqd mijozga qayta ishlatildi");
   await dialog.getByRole("button", { name: "Ishlatildi deb belgilash" }).click();
-  await expect(page.getByText("Kod ishlatildi deb belgilandi").first()).toBeVisible();
-  await expect(rows).toHaveCount(1);
+  await expect(page.getByText("1 ta kod ishlatildi deb belgilandi").first()).toBeVisible();
   await page.getByRole("tab", { name: /^Ishlatildi/ }).click();
-  await expect(page.getByText("Naqd mijozga qayta ishlatildi")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: CUSTOMER }).first()).toBeVisible();
 });
 
 test("CEO: Paracetamol uchun maksimal miqdor — 5", async ({ page }) => {
@@ -613,7 +620,7 @@ test("Filial rahbari: kassirning katta chiqimini tasdiqlaydi", async ({ page }) 
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByText("Chiqim tasdiqlandi").first()).toBeVisible();
   // 20 000 (haydovchidan) + 3 000 000 − 2 500 000 = 520 000
-  await expect(page.getByRole("button", { name: /Kassa 2.*520\.000,00/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Kassa 2.*520\s000,00/ })).toBeVisible();
 });
 
 test("Xarid: birinchi kirish, kirim qoralamasini kiritadi (qabul qila olmaydi)", async ({ page }) => {
@@ -645,7 +652,7 @@ test("Ombor mudiri: kirimni qabul qiladi (narxni koʻrmaydi)", async ({ page }) 
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Kirim qabuli/ }).click();
   await page.getByRole("cell", { name: "YX-777" }).click();
-  await expect(page.getByText("60.000,00")).toHaveCount(0);
+  await expect(page.getByText("60\u00a0000,00")).toHaveCount(0);
   await page.getByRole("button", { name: "Qabul qilish" }).click();
   const accept = page.getByRole("dialog", { name: "Tovarni qabul qilish" });
   await accept.getByLabel(/^Yaroqli\s*\*?$/).fill("30");
@@ -694,7 +701,7 @@ test("Filial rahbari: YT ni tasdiqlaydi va oʻtkazadi", async ({ page }) => {
   await expect(page.getByText(/Tasdiqlangan toʻlov tahrirlanmaydi/)).toBeVisible();
   await page.goto("/cash");
   // 520 000 − 60 000 = 460 000
-  await expect(page.getByRole("button", { name: /Kassa 2.*460\.000,00/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Kassa 2.*460\s000,00/ })).toBeVisible();
 });
 
 /** E1: Markirovkachi markirovkasiz buyurtmani boshlaydi, qatorlarni tasdiqlaydi va yakunlaydi. */
@@ -804,7 +811,7 @@ test("Haydovchi: qisman yetkazadi (3 ta qaytdi)", async ({ page }) => {
   if (await cash.count()) await cash.fill("12.500,00");
   await modal.getByRole("button", { name: "Qisman yetkazildi deb belgilash" }).click();
   await expect(page.getByText("Qisman yetkazildi").first()).toBeVisible();
-  await expect(page.getByText(/Qaytgan tovar: 7\.500,00 soʻm/).first()).toBeVisible();
+  await expect(page.getByText(/Qaytgan tovar: 7\s500,00 soʻm/).first()).toBeVisible();
   await page.getByRole("button", { name: "Reysni yakunlash" }).click();
   await expect(page.getByText("Reys yakunlandi").first()).toBeVisible();
 });

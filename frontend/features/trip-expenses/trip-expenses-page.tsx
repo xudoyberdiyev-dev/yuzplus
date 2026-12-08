@@ -60,9 +60,9 @@ export function TripExpensesPage() {
 
   const rowCols: TableColumn<TripExpense>[] = [
     { key: "spentAt", title: t("cDate"), render: (r) => formatDateTime(new Date(r.spentAt)) },
-    { key: "tripNumber", title: t("cTrip"), mono: true },
+    { key: "tripNumber", title: t("cTrip"), mono: true, render: (r) => r.tripNumber ?? t("noTrip") },
     { key: "driver", title: t("cDriver"), wrap: true },
-    { key: "vehicle", title: t("cVehicle"), mono: true, hideBelow: "xl" },
+    { key: "vehicle", title: t("cVehicle"), mono: true, hideBelow: "xl", render: (r) => r.vehicle ?? "—" },
     {
       key: "kind",
       title: t("cKind"),

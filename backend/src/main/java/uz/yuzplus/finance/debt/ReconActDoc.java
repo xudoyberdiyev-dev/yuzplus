@@ -138,10 +138,9 @@ class ReconActDoc {
         return s;
     }
 
-    /** Pul hujjat tilida: ru — «51 216 371,45», uz — «51.216.371,45». */
+    /** Pul: «51 216 371,45» (T8-2: ikkala tilda ham bo'sh joy U+00A0). */
     static String money(String lang, Money m) {
-        String f = (m.isNegative() ? Money.ZERO.minus(m) : m).format();
-        return "ru".equals(lang) ? f.replace('.', ' ') : f;
+        return (m.isNegative() ? Money.ZERO.minus(m) : m).format();
     }
 
     /** Ishorasi bilan: manfiy — «-» oldidan (bonus jadvalida bekor qilish/qaytarish). */

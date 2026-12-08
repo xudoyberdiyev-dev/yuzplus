@@ -1,6 +1,7 @@
 // AVTOMATIK YASALGAN (`pnpm i18n:cyrl`) — qoʻlda oʻzgartirmang.
 import m_approvals from "@/messages/ru/approvals.json";
 import m_audit from "@/messages/ru/audit.json";
+import m_avgSales from "@/messages/ru/avgSales.json";
 import m_bank from "@/messages/ru/bank.json";
 import m_bonuses from "@/messages/ru/bonuses.json";
 import m_branchPanel from "@/messages/ru/branchPanel.json";
@@ -59,6 +60,7 @@ import m_zoneTransfers from "@/messages/ru/zoneTransfers.json";
 export const ru = {
   "approvals": m_approvals,
   "audit": m_audit,
+  "avgSales": m_avgSales,
   "bank": m_bank,
   "bonuses": m_bonuses,
   "branchPanel": m_branchPanel,

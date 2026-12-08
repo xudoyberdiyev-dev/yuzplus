@@ -307,6 +307,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avg-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oʻrtacha sotuv roʻyxati (≤ 200 dori): kunlik/haftalik/oylik oʻrtacha, 12 hafta, omborda, yoʻlda, necha kunga yetadi, buyurtma tavsiyasi */
+        get: operations["avgSalesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avg-sales/order-list.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti */
+        post: operations["avgSalesOrderList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avg-sales/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dori batafsil: KPI, oʻtgan yil shu oy, haftalik grafik, eng koʻp oluvchi mijozlar, «Nega shuncha?», taxminiy summa (prices.cost) */
+        get: operations["avgSalesDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliations": {
         parameters: {
             query?: never;
@@ -640,7 +691,7 @@ export interface paths {
         };
         /**
          * FS va hisob-faktura — PDF (chop etish)
-         * @description Narx, summa va QQS — faqat special.cost.
+         * @description Narx, summa va QQS — faqat prices.cost.
          */
         get: operations["pdf_7"];
         put?: never;
@@ -700,7 +751,7 @@ export interface paths {
         };
         /**
          * FS kamomadi
-         * @description Ochiqmi, summa (special.cost) va hal qilish tarixi.
+         * @description Ochiqmi, summa (prices.cost) va hal qilish tarixi.
          */
         get: operations["get_30"];
         put?: never;
@@ -1461,7 +1512,7 @@ export interface paths {
         };
         /**
          * YB kartochkasi «Mahsulotlar»: o'tkazilgan kirimlardagi mahsulotlar (oxirgi narx, sana, soni, kirimlar)
-         * @description Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — special.cost yoki kirimni qabul qilmaydigan xodim (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.
+         * @description Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — faqat prices.cost (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.
          */
         get: operations["products_1"];
         put?: never;
@@ -2006,6 +2057,50 @@ export interface paths {
          * @description Yozuv o'chirilmaydi; yangi hujjatlarda tanlanmaydi.
          */
         post: operations["deactivate_6"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driver/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * T8-1: mening xarajatlarim (oy boʻyicha)
+         * @description Faqat oʻz xarajatlari: reysli va reyssiz; oy jami va tasdiq kutayotgan.
+         */
+        get: operations["myExpenses"];
+        put?: never;
+        /**
+         * T8-1: xarajat yozish (reys ixtiyoriy)
+         * @description Reyssiz — manba faqat «oʻz pulidan»; rasmlar keyin yuklanadi.
+         */
+        post: operations["addDriverExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driver/expenses/{expenseId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T8-1: chek rasmi (bir nechta, ≤ 10)
+         * @description JPEG/PNG/WEBP, ≤ 5 MB; hal qilinmaguncha.
+         */
+        post: operations["addDriverPhoto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5755,7 +5850,7 @@ export interface paths {
         };
         /**
          * «Kirim bo'yicha»: o'tkazilgan kirim partiyalari
-         * @description Tannarx — faqat special.cost bilan.
+         * @description Tannarx — faqat prices.cost bilan.
          */
         get: operations["receiptBatches"];
         put?: never;
@@ -5999,7 +6094,7 @@ export interface paths {
         };
         /**
          * «Narx o'rnatish» jadvali
-         * @description Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat special.cost bilan.
+         * @description Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat prices.cost bilan.
          */
         get: operations["grid"];
         put?: never;
@@ -7590,6 +7685,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reserve-codes/bulk/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T8-3: tanlanganlarni «Ishlatildi»
+         * @description Bitta tranzaksiya: hammasi yoki hech biri; izoh hammasiga bitta.
+         */
+        post: operations["bulkUse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/bulk/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** T8-3: tanlanganlarni hisobdan chiqarish */
+        post: operations["bulkWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reserve-codes/export": {
         parameters: {
             query?: never;
@@ -7599,6 +7731,60 @@ export interface paths {
         };
         /** Zaxira kodlar .xlsx */
         get: operations["export_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/export-selected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** T8-3: tanlangan kodlar .xlsx */
+        post: operations["exportSelected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/group-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** T8-3: guruh ichidagi kodlar */
+        get: operations["groupCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * T8-3: zaxira kodlar guruhlari
+         * @description Dori + seriya + buyurtma bo'yicha; filtrlar kodlarga qo'llanadi.
+         */
+        get: operations["groups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7672,7 +7858,7 @@ export interface paths {
         get: operations["matrix"];
         /**
          * Matritsani saqlash
-         * @description Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. Xodimning keyingi kirishida kuchga kiradi.
+         * @description Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. XV-1: roles.edit; Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.
          */
         put: operations["save"];
         post?: never;
@@ -7711,7 +7897,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rol nusxasi */
+        /**
+         * Rol nusxasi
+         * @description XV-1: Direktor boʻlmasa — manba rolda oʻzida yoʻq ruxsat boʻlsa rad etiladi.
+         */
         post: operations["copy"];
         delete?: never;
         options?: never;
@@ -7729,7 +7918,7 @@ export interface paths {
         get?: never;
         /**
          * Rol ruxsatlarini saqlash
-         * @description Direktor roli himoyalangan. Xodimning keyingi kirishida kuchga kiradi.
+         * @description Direktor roli himoyalangan. XV-1: Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.
          */
         put: operations["setPermissions"];
         post?: never;
@@ -8862,6 +9051,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trip-expenses/no-trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * T8-1: tasdiq kutayotgan reyssiz xarajatlar
+         * @description Kassa → «Haydovchilardan naqd» yonida.
+         */
+        get: operations["noTrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trip-expenses/{expenseId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T8-1: reyssiz xarajatni tasdiqlash / rad etish
+         * @description Tasdiq — KO chiqim (haydovchiga), rad — sabab bilan.
+         */
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trip-expenses/{expenseId}/photo": {
         parameters: {
             query?: never;
@@ -8871,6 +9100,40 @@ export interface paths {
         };
         /** Chek rasmini koʻrish */
         get: operations["photoView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trip-expenses/{expenseId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** T8-1: xarajat rasmlari (id lar) */
+        get: operations["photoIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trip-expenses/{expenseId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** T8-1: bitta rasm */
+        get: operations["photoById"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10750,6 +11013,118 @@ export interface components {
             /** @enum {string} */
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
         };
+        AvgOrderLine: {
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            qty: number;
+        };
+        AvgOrderListRequest: {
+            /** Format: int64 */
+            branchId?: number;
+            lines: components["schemas"]["AvgOrderLine"][];
+        };
+        AvgSalesDetail: {
+            /** @description Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost) */
+            estimate?: string;
+            /** @description Oxirgi kirim narxi (faqat prices.cost) */
+            lastPrice?: string;
+            /**
+             * Format: int32
+             * @description Oʻtgan yil shu oy sof sotuvi
+             */
+            lastYearMonth: number;
+            /**
+             * Format: int32
+             * @description Bu yil oylik oʻrtacha oʻtgan yil shu oyga nisbatan, %
+             */
+            lastYearPct?: number;
+            /** Format: int32 */
+            otherCustomers: number;
+            row: components["schemas"]["AvgSalesRow"];
+            topCustomers: components["schemas"]["AvgTopCustomer"][];
+            weekStarts: string[];
+        };
+        AvgSalesRow: {
+            /**
+             * Format: int32
+             * @description Qutidagi dona (mahsulotning «1 qadoqdagi dona»)
+             */
+            boxQty?: number;
+            /** Format: int32 */
+            coverDays?: number;
+            /** Format: date */
+            coverUntil?: string;
+            /** @description Kunlik oʻrtacha, 2 xona («42.00») */
+            daily: string;
+            /** Format: int32 */
+            inTransit: number;
+            /** Format: int32 */
+            leadDays: number;
+            /** @enum {string} */
+            level: "RED" | "YELLOW" | "GREEN" | "NONE";
+            manufacturer?: string;
+            /** Format: int32 */
+            monthly: number;
+            name: string;
+            /** Format: int32 */
+            need: number;
+            /** Format: int32 */
+            onHand: number;
+            /** Format: int32 */
+            orderBoxes?: number;
+            /** Format: int32 */
+            orderQty: number;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            reserved: number;
+            /** Format: int32 */
+            stockoutDays: number;
+            /** @description Hafta dori tugagan holda oʻtgan (≥ 4 kun yoʻq edi) */
+            stockoutWeeks: boolean[];
+            supplier?: string;
+            /** Format: int64 */
+            supplierId?: number;
+            /** Format: int32 */
+            surplus: number;
+            /**
+             * Format: int32
+             * @description Trend, %: oxirgi 6 hafta / oldingi 6 hafta
+             */
+            trendPct?: number;
+            /** Format: int32 */
+            usable: number;
+            /** Format: int32 */
+            weekly: number;
+            /** @description Oxirgi 12 hafta sof sotuvi (eskidan yangiga, oxirgisi — joriy hafta) */
+            weeks: number[];
+        };
+        AvgSalesView: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            costVisible: boolean;
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            period: "W4" | "M3" | "M6";
+            /** Format: int32 */
+            reserveDays: number;
+            rows: components["schemas"]["AvgSalesRow"][];
+            /** Format: date */
+            to: string;
+            truncated: boolean;
+        };
+        AvgTopCustomer: {
+            /** Format: int64 */
+            customerId?: number;
+            name: string;
+            /** Format: int32 */
+            qty: number;
+            /** Format: int32 */
+            sharePct: number;
+        };
         /** @description Ko'rsatkich: son va xavfli holat (qizil) */
         Badge: {
             /** Format: int32 */
@@ -10804,7 +11179,7 @@ export interface components {
             branch: string;
             /** Format: int64 */
             closed: number;
-            /** @description Birlik tannarxi — faqat special.cost */
+            /** @description Birlik tannarxi — faqat prices.cost */
             cost?: string;
             expired: boolean;
             /** Format: date */
@@ -10908,9 +11283,9 @@ export interface components {
             /** Format: int64 */
             branchId: number;
             controlled: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             cost?: string;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             costSum?: string;
             /**
              * Format: int64
@@ -11281,15 +11656,15 @@ export interface components {
             status: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
             toWarehouse: components["schemas"]["WarehouseRef"];
             toZone?: components["schemas"]["ZoneRef"];
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             total?: string;
             /** Format: int64 */
             totalQty: number;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             vatTotal?: string;
         };
         BranchSaleLine: {
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             amount?: string;
             /** Format: int64 */
             batchId: number;
@@ -11308,9 +11683,9 @@ export interface components {
             qty: number;
             /** Format: int32 */
             receivedQty?: number;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             unitCost?: string;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             vatAmount?: string;
             vatRate?: string;
         };
@@ -11363,7 +11738,7 @@ export interface components {
             status: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
             toWarehouse: components["schemas"]["WarehouseRef"];
             toZone?: components["schemas"]["ZoneRef"];
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             total?: string;
         };
         BranchSigners: {
@@ -12631,6 +13006,16 @@ export interface components {
             name: string;
             overdue: string;
         };
+        DecideRequest: {
+            /**
+             * Format: int64
+             * @description Tasdiqlashda — kassa
+             */
+            accountId?: number;
+            approve: boolean;
+            /** @description Rad etishda majburiy */
+            reason?: string;
+        };
         DecisionRequest: {
             /** @description Rad etishda majburiy */
             reason?: string;
@@ -12743,6 +13128,29 @@ export interface components {
             tripNumber: string;
             /** @enum {string} */
             tripStatus: "PLANNED" | "IN_TRANSIT" | "RETURN_WAIT" | "DONE" | "CANCELLED";
+        };
+        DriverExpenseRequest: {
+            amount: string;
+            /** Format: uuid */
+            clientUuid?: string;
+            /** @enum {string} */
+            kind: "FUEL" | "MEAL" | "TOLL" | "REPAIR" | "OTHER";
+            lat?: number;
+            liters?: number;
+            lng?: number;
+            note?: string;
+            /** Format: int32 */
+            odometer?: number;
+            price?: string;
+            /** @enum {string} */
+            source: "ADVANCE" | "OWN" | "COLLECTED";
+            /** Format: date-time */
+            spentAt?: string;
+            /**
+             * Format: int64
+             * @description Reys (ixtiyoriy); boʻlmasa — reyssiz, manba faqat OWN
+             */
+            tripId?: number;
         };
         DriverOption: {
             activeTrip?: string;
@@ -13173,7 +13581,7 @@ export interface components {
             group: string;
             /** Format: int64 */
             qty: number;
-            /** @description Tannarxda — faqat special.cost */
+            /** @description Tannarxda — faqat prices.cost */
             value?: string;
         };
         ExtraColumn: {
@@ -13313,11 +13721,11 @@ export interface components {
             shortageQty: number;
         };
         FsShortageResolution: {
-            /** @description Tannarxda; faqat special.cost */
+            /** @description Tannarxda; faqat prices.cost */
             amount?: string;
             /** @enum {string} */
             bearer: "BUYER" | "SELLER";
-            /** @description Xaridor qarzi o'zgarishi (− kamaydi); faqat special.cost */
+            /** @description Xaridor qarzi o'zgarishi (− kamaydi); faqat prices.cost */
             debtChange?: string;
             /** @enum {string} */
             kind: "WRITE_OFF" | "RETURN";
@@ -14267,7 +14675,7 @@ export interface components {
             bigChange: boolean;
             /** @description O'zgarish, % */
             changePercent?: string;
-            /** @description Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat special.cost bilan */
+            /** @description Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat prices.cost bilan */
             cost?: string;
             /** Format: date */
             expiryDate?: string;
@@ -14582,7 +14990,7 @@ export interface components {
             unmarkedOnly: boolean;
         };
         MarkupLine: {
-            /** @description Kirim narxi asosida — faqat special.cost bilan */
+            /** @description Kirim narxi asosida — faqat prices.cost bilan */
             basePrice?: string;
             newPrice?: string;
             oldPrice?: string;
@@ -14807,6 +15215,19 @@ export interface components {
             out: number;
             warehouse: string;
         };
+        MyExpenses: {
+            /** @description Tasdiqlangan (summa) */
+            approved: string;
+            items: components["schemas"]["TripExpense"][];
+            /** @description Oy, YYYY-MM */
+            month: string;
+            /** @description Tasdiq kutmoqda (summa) */
+            pending: string;
+            /** Format: int32 */
+            pendingCount: number;
+            /** @description Oy jami (rad etilganlarsiz) */
+            total: string;
+        };
         NavBadgesView: {
             /** @description Tashkilot nomi (sidebar sarlavhasida, 100+ ostida) */
             company?: string;
@@ -14999,7 +15420,7 @@ export interface components {
             source: "MANUAL" | "IMPORT";
             /** @enum {string} */
             status: "DRAFT" | "POSTED" | "CANCELLED";
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             totalCost?: string;
             /** Format: int64 */
             totalQty: number;
@@ -15065,7 +15486,7 @@ export interface components {
             posted: boolean;
         };
         OpeningFileSection: {
-            /** @description Tovar — tannarx jami (faqat special.cost bilan); boshqalar — summa jami */
+            /** @description Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa jami */
             amount?: string;
             /**
              * Format: int64
@@ -15199,7 +15620,7 @@ export interface components {
             batchId?: number;
             batchNumber: string;
             bonus: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             cost?: string;
             /** @description Yaroqlilik qoldiq sanasigacha tugagan */
             expired: boolean;
@@ -15276,7 +15697,7 @@ export interface components {
             source: "MANUAL" | "IMPORT";
             /** @enum {string} */
             status: "DRAFT" | "POSTED" | "CANCELLED";
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             totalCost?: string;
             /** Format: int64 */
             totalQty: number;
@@ -16513,22 +16934,22 @@ export interface components {
             /** Format: int64 */
             priceTypeId: number;
             priceTypeName: string;
-            /** @description Tannarx ustunlari ko'rinadimi (special.cost) */
+            /** @description Tannarx ustunlari ko'rinadimi (prices.cost) */
             showCost: boolean;
         };
         PriceGridRow: {
-            /** @description O'rtacha kirim narxi — faqat special.cost bilan */
+            /** @description O'rtacha kirim narxi — faqat prices.cost bilan */
             avgCost?: string;
             /** @description Bazaviy tur narxi */
             basePrice?: string;
             category?: string;
             code: string;
-            /** @description Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat special.cost bilan */
+            /** @description Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat prices.cost bilan */
             costLimit?: string;
             country?: string;
             /** @description Bugun amaldagi narx (QQS bilan) */
             currentPrice?: string;
-            /** @description Oxirgi kirim narxi — faqat special.cost bilan */
+            /** @description Oxirgi kirim narxi — faqat prices.cost bilan */
             lastCost?: string;
             manufacturer?: string;
             name: string;
@@ -16868,7 +17289,7 @@ export interface components {
         ProductStockCard: {
             /** Format: int64 */
             available: number;
-            /** @description O'rtacha tortilgan tannarx — faqat special.cost bilan */
+            /** @description O'rtacha tortilgan tannarx — faqat prices.cost bilan */
             avgCost?: string;
             /** Format: int64 */
             batches: number;
@@ -16915,7 +17336,7 @@ export interface components {
             closed: number;
             code: string;
             controlled: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             costSum?: string;
             country?: string;
             /** Format: date */
@@ -17097,7 +17518,7 @@ export interface components {
                 [key: string]: string;
             };
             bonus: boolean;
-            /** @description Tannarx — faqat special.cost bilan */
+            /** @description Tannarx — faqat prices.cost bilan */
             cost?: string;
             /** Format: date */
             expiryDate: string;
@@ -17690,6 +18111,18 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        ReserveBulkRequest: {
+            groups: components["schemas"]["ReserveGroupKey"][];
+            ids: number[];
+            note: string;
+        };
+        ReserveBulkResult: {
+            /**
+             * Format: int32
+             * @description Yopilgan kodlar soni
+             */
+            count: number;
+        };
         ReserveCloseRequest: {
             note: string;
         };
@@ -17749,6 +18182,73 @@ export interface components {
             used: number;
             /** Format: int64 */
             writtenOff: number;
+        };
+        ReserveGroup: {
+            /** @description Partiya (seriya); bo'lmasa bo'sh satr */
+            batch: string;
+            branch: string;
+            /**
+             * Format: date-time
+             * @description Oxirgi kod zaxiraga tushgan payt
+             */
+            createdAt: string;
+            customer: string;
+            /** Format: int64 */
+            inReserve: number;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * Format: int64
+             * @description Guruhdagi kodlar (filtr bo'yicha)
+             */
+            total: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            writtenOff: number;
+        };
+        ReserveGroupCode: {
+            gtin: string;
+            /** Format: int64 */
+            id: number;
+            /** @description To'liq skanerlangan kod */
+            scanned: string;
+            serial: string;
+            /** @enum {string} */
+            status: "IN_RESERVE" | "USED" | "WRITTEN_OFF";
+        };
+        ReserveGroupKey: {
+            batch: string;
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            productId: number;
+        };
+        ReserveGroupPage: {
+            /**
+             * Format: int64
+             * @description Kodlar soni holat bo'yicha (boshqa filtrlar bilan)
+             */
+            inReserve: number;
+            items: components["schemas"]["ReserveGroup"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            writtenOff: number;
+        };
+        ReserveSelection: {
+            groups: components["schemas"]["ReserveGroupKey"][];
+            ids: number[];
         };
         ReservedBatch: {
             batch: string;
@@ -18225,9 +18725,9 @@ export interface components {
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
-            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM" | "DPCT";
+            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT";
             /** Format: int64 */
             max: number;
             /** Format: int64 */
@@ -18531,7 +19031,7 @@ export interface components {
             branch: string;
             /** Format: int64 */
             branchId: number;
-            /** @description Faqat special.cost bilan */
+            /** @description Faqat prices.cost bilan */
             cost?: string;
             /** Format: date */
             expiryDate: string;
@@ -18564,9 +19064,9 @@ export interface components {
             batchId: number;
             batchNumber: string;
             bonus: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             cost?: string;
-            /** @description Tannarxda summa (miqdor × tannarx) — faqat special.cost */
+            /** @description Tannarxda summa (miqdor × tannarx) — faqat prices.cost */
             costSum?: string;
             /**
              * Format: int64
@@ -18641,7 +19141,7 @@ export interface components {
              * @description Yo'lda (OK va FS jo'natilgan, qabul qilinmagan + hal qilinmagan kamomad) — dona
              */
             transitQty: number;
-            /** @description Tannarxda qoldiq — faqat special.cost */
+            /** @description Tannarxda qoldiq — faqat prices.cost */
             value?: string;
             /** @description Variantlar soni — partiya × zona qatorlari, filial doirasida */
             warehouses: components["schemas"]["Facet"][];
@@ -19256,7 +19756,7 @@ export interface components {
             /** @enum {string} */
             state: "PENDING" | "POSTED" | "REJECTED" | "DRAFT" | "TRANSIT" | "RECEIVED" | "DIFF" | "CANCELLED";
             to: components["schemas"]["Place"];
-            /** @description Faqat FS va special.cost ruxsati bilan */
+            /** @description Faqat FS va prices.cost ruxsati bilan */
             total?: string;
         };
         TransferOverview: {
@@ -19301,7 +19801,7 @@ export interface components {
             shortage: boolean;
             toBranch: string;
             toWarehouse: string;
-            /** @description Tannarxda — faqat special.cost */
+            /** @description Tannarxda — faqat prices.cost */
             value?: string;
         };
         TreeNode: {
@@ -19317,7 +19817,7 @@ export interface components {
             products: number;
             /** Format: int64 */
             qty: number;
-            /** @description Tannarxda — faqat special.cost */
+            /** @description Tannarxda — faqat prices.cost */
             value?: string;
             warehouse?: string;
             /** Format: int64 */
@@ -19437,10 +19937,13 @@ export interface components {
             spentAt: string;
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED";
-            /** Format: int64 */
-            tripId: number;
-            tripNumber: string;
-            vehicle: string;
+            /**
+             * Format: int64
+             * @description T8-1: reyssiz — null
+             */
+            tripId?: number;
+            tripNumber?: string;
+            vehicle?: string;
         };
         TripMoneyView: {
             /** @description Qabul qilinmagan avanslar jami */
@@ -20791,6 +21294,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    avgSalesList: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                period?: "W4" | "M3" | "M6";
+                reserveDays?: number;
+                productIds?: number[];
+                manufacturerIds?: number[];
+                supplierId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvgSalesView"];
+                };
+            };
+        };
+    };
+    avgSalesOrderList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvgOrderListRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    avgSalesDetail: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                period?: "W4" | "M3" | "M6";
+                reserveDays?: number;
+            };
+            header?: never;
+            path: {
+                productId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvgSalesDetail"];
+                };
             };
         };
     };
@@ -23293,6 +23871,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Entry"];
+                };
+            };
+        };
+    };
+    myExpenses: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM; boʻlmasa joriy oy */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyExpenses"];
+                };
+            };
+        };
+    };
+    addDriverExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseCreated"];
+                };
+            };
+        };
+    };
+    addDriverPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoResult"];
                 };
             };
         };
@@ -31108,6 +31762,54 @@ export interface operations {
             };
         };
     };
+    bulkUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveBulkResult"];
+                };
+            };
+        };
+    };
+    bulkWriteOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveBulkResult"];
+                };
+            };
+        };
+    };
     export_1: {
         parameters: {
             query?: {
@@ -31131,6 +31833,83 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    exportSelected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    groupCodes: {
+        parameters: {
+            query: {
+                orderId: number;
+                productId: number;
+                batch?: string;
+                status?: "IN_RESERVE" | "USED" | "WRITTEN_OFF";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveGroupCode"][];
+                };
+            };
+        };
+    };
+    groups: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                productId?: number;
+                status?: "IN_RESERVE" | "USED" | "WRITTEN_OFF";
+                from?: string;
+                to?: string;
+                q?: string;
+                coverage?: "PARTIAL" | "FULL";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveGroupPage"];
+                };
             };
         };
     };
@@ -32879,12 +33658,105 @@ export interface operations {
             };
         };
     };
+    noTrip: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripExpense"][];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripExpense"];
+                };
+            };
+        };
+    };
     photoView: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    photoIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+        };
+    };
+    photoById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+                photoId: number;
             };
             cookie?: never;
         };

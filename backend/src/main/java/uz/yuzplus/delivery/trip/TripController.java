@@ -427,7 +427,7 @@ class TripController {
 
     private static Money parseMoney(String s) {
         try {
-            return Money.of(s.strip().replace(" ", "").replace(',', '.'));
+            return Money.of(s.strip().replaceAll("[\\s\\u00A0]", "").replace(',', '.'));
         } catch (NumberFormatException e) {
             throw YuzplusException.badRequest("trip.cashReceivedInvalid");
         }

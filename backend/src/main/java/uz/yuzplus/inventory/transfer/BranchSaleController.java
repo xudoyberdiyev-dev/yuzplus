@@ -35,7 +35,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 /**
  * FS — filiallararo savdo. Ruxsatlar (T12): ko'rish — transfer.view / transfer.fs / transfer.send / transfer.receive, qoralama —
  * transfer.fs, jo'natish — transfer.send (sotuvchi filial), qabul — transfer.receive (xaridor filial), bekor qilish — transfer.cancel.
- * Hujjatni sotuvchi va xaridor filial xodimlari ko'radi; summalar — faqat special.cost bilan.
+ * Hujjatni sotuvchi va xaridor filial xodimlari ko'radi; summalar — faqat prices.cost bilan.
  */
 @RestController
 @RequestMapping("/api/branch-sales")
@@ -61,7 +61,7 @@ class BranchSaleController {
     }
 
     private static boolean canSeeCost(Authentication auth) {
-        return auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        return auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
     }
 
     private BranchSaleDetail detail(long id, Authentication auth) {
@@ -89,7 +89,7 @@ class BranchSaleController {
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize(VIEW)
-    @Operation(summary = "FS va hisob-faktura — PDF (chop etish)", description = "Narx, summa va QQS — faqat special.cost.")
+    @Operation(summary = "FS va hisob-faktura — PDF (chop etish)", description = "Narx, summa va QQS — faqat prices.cost.")
     ResponseEntity<byte[]> pdf(@PathVariable long id, Authentication auth) {
         BranchSalePdf.Rendered r = pdf.render(actor(), id, canSeeCost(auth));
         return ResponseEntity.ok()
@@ -99,7 +99,7 @@ class BranchSaleController {
     }
 
     @GetMapping("/balances")
-    @PreAuthorize(VIEW + " and hasAuthority('special.cost')")
+    @PreAuthorize(VIEW + " and hasAuthority('prices.cost')")
     @Operation(summary = "Filiallararo qarz", description = "Guruh ichidagi qarz qoldiqlari (mijoz / YB qarzi jamiga kirmaydi).")
     List<BranchBalance> balances() {
         return sales.balances(actor());

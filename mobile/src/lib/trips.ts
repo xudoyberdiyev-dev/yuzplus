@@ -108,3 +108,27 @@ export function uploadReceipt(tripId: number, expenseId: number, uri: string): P
   form.append("file", { uri, name: "chek.jpg", type: "image/jpeg" } as unknown as Blob);
   return api<{ id: number }>(`/api/trips/${tripId}/expenses/${expenseId}/photo`, { method: "POST", body: form });
 }
+
+/* ── T8-1: «Xarajatlar» boʻlimi ── */
+export type MyExpenses = components["schemas"]["MyExpenses"];
+export type MyExpense = MyExpenses["items"][number];
+
+/** Oʻz xarajatlarim (reysli va reyssiz), oy boʻyicha («YYYY-MM»; boʻlmasa — joriy oy). */
+export function myExpenses(month?: string): Promise<MyExpenses> {
+  return api<MyExpenses>(`/api/driver/expenses${month ? `?month=${month}` : ""}`);
+}
+
+/** Xarajat yozish: reys ixtiyoriy (null — reyssiz, manba faqat OWN); takroriy clientUuid — oʻsha yozuv. */
+export function addDriverExpense(tripId: number | null, body: NewExpense): Promise<{ id: number }> {
+  return api<{ id: number }>("/api/driver/expenses", {
+    method: "POST",
+    body: { ...body, tripId, liters: body.liters ? Number(body.liters) : null },
+  });
+}
+
+/** Chek rasmi (bir nechta, ≤ 10; JPEG, ≤ 5 MB). */
+export function uploadDriverPhoto(expenseId: number, uri: string): Promise<{ id: number }> {
+  const form = new FormData();
+  form.append("file", { uri, name: "chek.jpg", type: "image/jpeg" } as unknown as Blob);
+  return api<{ id: number }>(`/api/driver/expenses/${expenseId}/photos`, { method: "POST", body: form });
+}

@@ -58,7 +58,7 @@ class ReferencePriceController {
 
     /** Kirim narxi (tannarx) — faqat tannarx ruxsati bilan. */
     static boolean costVisible(Authentication auth) {
-        return auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()) || "special.cost".equals(a.getAuthority()));
+        return auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
     }
 
     @PostMapping(path = "/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

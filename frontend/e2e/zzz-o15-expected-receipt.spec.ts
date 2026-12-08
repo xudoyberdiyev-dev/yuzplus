@@ -70,7 +70,7 @@ test("O15: KK → tasdiq (qarz darhol, Yoʻlda) → qabul qilish — kirim qoral
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByText(/Tovar yoʻlda — kutilgan sana/)).toBeVisible();
-  await expect(page.getByText(/Qarz yozilgan: 10\.000,00/)).toBeVisible();
+  await expect(page.getByText(/Qarz yozilgan: 10\s000,00/)).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(page.getByText("Tasdiqlandi — tovar yoʻlda", { exact: true })).toBeHidden({ timeout: 15_000 });
 
@@ -117,7 +117,7 @@ test("O15: KK → tasdiq (qarz darhol, Yoʻlda) → qabul qilish — kirim qoral
   await closeDlg.getByLabel(/^Sabab\s*\*?$/).fill("Qolgani kelmaydi");
   await closeDlg.getByRole("button", { name: "Yakuniy qabul" }).click();
   await expect(page.getByText("Yakunlandi").first()).toBeVisible();
-  await expect(page.getByText("7.000,00").first()).toBeVisible();
+  await expect(page.getByText("7\u00a0000,00").first()).toBeVisible();
 
   // O17: YB bilan akt sverka — PDF (ru, uz-Cyrl) va Excel yuklab olinadi
   const kk = (await (await page.request.get(`/api/expected-receipts/${kkId}`)).json()) as { supplierId: number; branchId: number };

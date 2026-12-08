@@ -17,7 +17,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.security.Actor;
 
-/** FS hujjati va hisob-faktura — server PDF. Narx, summa va QQS ustunlari faqat special.cost bilan. */
+/** FS hujjati va hisob-faktura — server PDF. Narx, summa va QQS ustunlari faqat prices.cost bilan. */
 @Service
 class BranchSalePdf {
 

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * FT6 (egasi 26.11.2026): buyurtma → «Chop etish» → «Mijoz hujjatlari (3 ta)» — hisob varaq-faktura, tijorat taklifi, spetsifikatsiya.
- * Filial rahbarida `invoices.costPrint` bor, operatorda yoʻq. Raqamlar namunaga mosligi — backend IT (OrderIT.clientDocsMatchOwnerSample).
+ * Filial rahbarida `prices.cost` bor, operatorda yoʻq. Raqamlar namunaga mosligi — backend IT (OrderIT.clientDocsMatchOwnerSample).
  */
 test.describe.configure({ mode: "serial" });
 

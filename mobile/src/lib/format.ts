@@ -1,4 +1,4 @@
-// Pul va sana (100+ qoidasi): pul «1.250.000,00», sana «20.11.2026», vaqt Asia/Tashkent (UTC+5, yozgi vaqt yoʻq).
+// Pul va sana (100+ qoidasi): pul «1 250 000,00» (T8-2: minglar — U+00A0), sana «20.11.2026», vaqt Asia/Tashkent (UTC+5, yozgi vaqt yoʻq).
 // Pul serverdan satr boʻlib keladi — float ishlatilmaydi: tiyinlar butun son (bigint) sifatida hisoblanadi.
 
 /** «820000.5» → 82000050n (tiyin). */
@@ -11,10 +11,10 @@ export function toTiyin(amount: string | null | undefined): bigint {
 }
 
 function groups(n: bigint): string {
-  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 }
 
-/** 82000050n → «820.000,50»; short=true → «820.000» (sarlavhadagi qisqa koʻrinish). */
+/** 82000050n → «820 000,50»; short=true → «820 000» (sarlavhadagi qisqa koʻrinish). */
 export function formatTiyin(v: bigint, short = false): string {
   const neg = v < 0n;
   const abs = neg ? -v : v;

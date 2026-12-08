@@ -18,7 +18,9 @@ export type QueuedAction =
     }
   | { kind: "point"; tripId: number; stopId: number | null; point: PointKind; lat: number; lng: number; accuracy: number | null; recordedAt: string }
   // HD2: yoʻl xarajati (+ chek rasmi); stopId yoʻq — reys darajasida
-  | { kind: "expense"; tripId: number; stopId: null; expense: ExpenseBody; uri: string | null };
+  | { kind: "expense"; tripId: number; stopId: null; expense: ExpenseBody; uri: string | null }
+  // T8-1: «Xarajatlar» boʻlimi — reys ixtiyoriy (null — reyssiz), bir nechta rasm; expenseId/sent — qisman yuborilganini eslab qoladi
+  | { kind: "driverExpense"; tripId: number | null; stopId: null; expense: ExpenseBody; uris: string[]; expenseId?: number; sent?: number };
 
 /** HD2: navbatdagi xarajat tanasi (server bilan bir xil; clientUuid — takroriy yuborishdan himoya). */
 export type ExpenseBody = {

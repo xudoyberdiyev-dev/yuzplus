@@ -24,10 +24,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.sales.order.ReserveCodeModels.ReserveBulkRequest;
+import uz.yuzplus.sales.order.ReserveCodeModels.ReserveBulkResult;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveCloseRequest;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveCode;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveCodeFilter;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveCodePage;
+import uz.yuzplus.sales.order.ReserveCodeModels.ReserveGroupCode;
+import uz.yuzplus.sales.order.ReserveCodeModels.ReserveGroupKey;
+import uz.yuzplus.sales.order.ReserveCodeModels.ReserveGroupPage;
+import uz.yuzplus.sales.order.ReserveCodeModels.ReserveSelection;
 import uz.yuzplus.sales.order.ReserveCodeModels.ReserveStatus;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.gs1.Gs1Code;
@@ -86,6 +92,55 @@ class ReserveCodeController {
         codes.close(actor(), id, ReserveStatus.WRITTEN_OFF, r.note());
     }
 
+    @GetMapping("/groups")
+    @PreAuthorize("hasAuthority('zcodes.view')")
+    @Operation(summary = "T8-3: zaxira kodlar guruhlari", description = "Dori + seriya + buyurtma bo'yicha; filtrlar kodlarga qo'llanadi.")
+    ReserveGroupPage groups(
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) ReserveStatus status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) ReserveCodeModels.ReserveCoverage coverage,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return codes.groups(actor(), new ReserveCodeFilter(branchId, productId, status, from, to, q, coverage), Math.max(page, 0),
+                Math.clamp(size, 1, 200));
+    }
+
+    @GetMapping("/group-codes")
+    @PreAuthorize("hasAuthority('zcodes.view')")
+    @Operation(summary = "T8-3: guruh ichidagi kodlar")
+    List<ReserveGroupCode> groupCodes(
+            @RequestParam long orderId,
+            @RequestParam long productId,
+            @RequestParam(defaultValue = "") String batch,
+            @RequestParam(required = false) ReserveStatus status) {
+        return codes.groupCodes(actor(), new ReserveGroupKey(orderId, productId, batch), status);
+    }
+
+    @PostMapping("/bulk/use")
+    @PreAuthorize("hasAuthority('zcodes.edit')")
+    @Operation(summary = "T8-3: tanlanganlarni «Ishlatildi»", description = "Bitta tranzaksiya: hammasi yoki hech biri; izoh hammasiga bitta.")
+    ReserveBulkResult bulkUse(@Valid @RequestBody ReserveBulkRequest r) {
+        return new ReserveBulkResult(codes.closeMany(actor(), r.ids(), r.groups(), ReserveStatus.USED, r.note()));
+    }
+
+    @PostMapping("/bulk/write-off")
+    @PreAuthorize("hasAuthority('zcodes.edit')")
+    @Operation(summary = "T8-3: tanlanganlarni hisobdan chiqarish")
+    ReserveBulkResult bulkWriteOff(@Valid @RequestBody ReserveBulkRequest r) {
+        return new ReserveBulkResult(codes.closeMany(actor(), r.ids(), r.groups(), ReserveStatus.WRITTEN_OFF, r.note()));
+    }
+
+    @PostMapping("/export-selected")
+    @PreAuthorize("hasAuthority('zcodes.view')")
+    @Operation(summary = "T8-3: tanlangan kodlar .xlsx")
+    void exportSelected(@Valid @RequestBody ReserveSelection r, HttpServletResponse response) throws IOException {
+        write(codes.selected(actor(), r.ids(), r.groups()), response);
+    }
+
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('zcodes.view')")
     @Operation(summary = "Zaxira kodlar .xlsx")
@@ -99,6 +154,10 @@ class ReserveCodeController {
             @RequestParam(required = false) ReserveCodeModels.ReserveCoverage coverage,
             HttpServletResponse response) throws IOException {
         ReserveCodePage data = codes.list(actor(), new ReserveCodeFilter(branchId, productId, status, from, to, q, coverage), 0, MAX_EXPORT_ROWS);
+        write(data.items(), response);
+    }
+
+    private static void write(List<ReserveCode> items, HttpServletResponse response) throws IOException {
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"zaxira-kodlar.xlsx\"");
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {
@@ -116,7 +175,7 @@ class ReserveCodeController {
                 c.setCellStyle(header);
             }
             int r = 1;
-            for (ReserveCode z : data.items()) {
+            for (ReserveCode z : items) {
                 Row row = sheet.createRow(r++);
                 int i = 0;
                 row.createCell(i++).setCellValue(Gs1Code.visibleGs(z.scanned()));

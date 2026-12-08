@@ -17,6 +17,10 @@ on:
   push:
     branches: [s1-load]
 
+# XV-6: GITHUB_TOKEN — minimal huquq
+permissions:
+  contents: read
+
 jobs:
   load:
     runs-on: ubuntu-latest
@@ -31,7 +35,7 @@ jobs:
       PGADMIN: yuzplus
       YUZPLUS_COOKIE_SECURE: "false"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Runner resurslari
         run: nproc; free -m; df -h / | tail -1
       - name: PostgreSQL 18 (pg_stat_statements bilan)
@@ -41,11 +45,11 @@ jobs:
             postgres:18-alpine -c shared_buffers=1GB -c max_connections=200 -c work_mem=16MB \
             -c shared_preload_libraries=pg_stat_statements -c synchronous_commit=on -c log_lock_waits=on -c deadlock_timeout=200ms
           for i in $(seq 1 30); do pg_isready -h localhost -U yuzplus && break; sleep 2; done
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: Backend jar
         working-directory: backend
         run: ./gradlew --no-daemon bootJar -x test > /tmp/gradle.log 2>&1 || (tail -40 /tmp/gradle.log; exit 1)

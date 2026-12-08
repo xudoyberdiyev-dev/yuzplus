@@ -97,7 +97,7 @@ export function useCancelBranchSale() {
   return useFsMutation((id: number) => unwrap(api.POST("/api/branch-sales/{id}/cancel", { params: { path: { id } } })));
 }
 
-/** Filiallararo qarz qoldiqlari — faqat special.cost bilan (server ham tekshiradi). */
+/** Filiallararo qarz qoldiqlari — faqat prices.cost bilan (server ham tekshiradi). */
 export function useBranchBalances(enabled: boolean) {
   return useQuery({
     queryKey: ["branch-sales", "balances"],
@@ -111,7 +111,7 @@ export type FsShortageKind = components["schemas"]["FsShortageResolveRequest"]["
 export type FsShortageBearer = NonNullable<components["schemas"]["FsShortageResolveRequest"]["bearer"]>;
 export const TRANSFER_RESOLVE = "transfer.resolve";
 
-/** FS kamomadi: ochiqmi, summa (special.cost), tarix. */
+/** FS kamomadi: ochiqmi, summa (prices.cost), tarix. */
 export function useBranchSaleShortage(id: number, enabled: boolean) {
   return useQuery({
     queryKey: ["branch-sales", "shortage", id],

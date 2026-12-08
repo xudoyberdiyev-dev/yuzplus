@@ -56,7 +56,7 @@ final class PriceChangeModels {
             @Schema(nullable = true) LocalDate expiryDate,
             @Schema(nullable = true) String manufacturer,
             @Schema(nullable = true, description = "Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi "
-                    + "qoldig'i bor partiyalarning eng yuqori tannarxi; faqat special.cost bilan") String cost) {}
+                    + "qoldig'i bor partiyalarning eng yuqori tannarxi; faqat prices.cost bilan") String cost) {}
 
     record PriceChangeSummary(long id, String number, long branchId, Status status, LocalDate effectiveFrom, int lines,
             String createdBy, Instant createdAt, @Schema(nullable = true) Instant decidedAt,
@@ -108,7 +108,7 @@ final class PriceChangeModels {
             Boolean roundNet) {}
 
     record MarkupLine(long productId, String productCode, String productName,
-            @Schema(nullable = true, description = "Kirim narxi asosida — faqat special.cost bilan") String basePrice,
+            @Schema(nullable = true, description = "Kirim narxi asosida — faqat prices.cost bilan") String basePrice,
             @Schema(nullable = true) String oldPrice, @Schema(nullable = true) String newPrice) {}
 
     /** «Narxlar» jadvali: mahsulot va narx turlari bo'yicha amaldagi narxlar. */
@@ -129,12 +129,12 @@ final class PriceChangeModels {
             @Schema(nullable = true, description = "Kelgusi (rejalashtirilgan) narx") String nextPrice,
             @Schema(nullable = true) LocalDate nextFrom,
             @Schema(nullable = true, description = "Bazaviy tur narxi") String basePrice,
-            @Schema(nullable = true, description = "O'rtacha kirim narxi — faqat special.cost bilan") String avgCost,
-            @Schema(nullable = true, description = "Oxirgi kirim narxi — faqat special.cost bilan") String lastCost,
-            @Schema(nullable = true, description = "Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat special.cost bilan") String costLimit) {}
+            @Schema(nullable = true, description = "O'rtacha kirim narxi — faqat prices.cost bilan") String avgCost,
+            @Schema(nullable = true, description = "Oxirgi kirim narxi — faqat prices.cost bilan") String lastCost,
+            @Schema(nullable = true, description = "Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat prices.cost bilan") String costLimit) {}
 
     record PriceGrid(long branchId, long priceTypeId, String priceTypeName, boolean batchLinked,
-            @Schema(description = "Tannarx ustunlari ko'rinadimi (special.cost)") boolean showCost, List<PriceGridRow> items) {}
+            @Schema(description = "Tannarx ustunlari ko'rinadimi (prices.cost)") boolean showCost, List<PriceGridRow> items) {}
 
     /** «Kirim bo'yicha» rejimi: o'tkazilgan kirim partiyasi va uning amaldagi partiya narxlari. */
     record ReceiptBatch(
@@ -146,7 +146,7 @@ final class PriceChangeModels {
             LocalDate expiryDate,
             boolean bonus,
             @Schema(description = "Kirimdagi miqdor") int qty,
-            @Schema(nullable = true, description = "Tannarx — faqat special.cost bilan") String cost,
+            @Schema(nullable = true, description = "Tannarx — faqat prices.cost bilan") String cost,
             @Schema(description = "Narx turi id → partiya narxi") Map<String, String> batchPrices,
             @Schema(description = "Narx turi id → mahsulot narxi") Map<String, String> productPrices) {}
 

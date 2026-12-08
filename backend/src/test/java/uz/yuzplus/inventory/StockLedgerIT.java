@@ -254,8 +254,8 @@ class StockLedgerIT {
                 .andReturn().getResponse().getContentAsByteArray();
         try (var wb = org.apache.poi.ss.usermodel.WorkbookFactory.create(new java.io.ByteArrayInputStream(adminFile))) {
             var row = wb.getSheetAt(0).getRow(1);
-            assertThat(row.getCell(11).getStringCellValue()).isEqualTo("12.500,50");
-            assertThat(row.getCell(12).getStringCellValue()).isEqualTo("50.002,00");
+            assertThat(row.getCell(11).getStringCellValue()).isEqualTo("12\u00A0500,50");
+            assertThat(row.getCell(12).getStringCellValue()).isEqualTo("50\u00A0002,00");
         }
 
         Cookie accountant = loginAs("ACCOUNTANT", null);

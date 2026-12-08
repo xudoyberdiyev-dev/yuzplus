@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { NoTripExpensesSection } from "@/features/trip-expenses/no-trip-section";
 import { ArrowLeftRight, Banknote, Fuel, Landmark, LockKeyhole, Plus, Smartphone, UserRound, UserRoundX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -194,6 +195,7 @@ export function CashPage() {
           canAccept={canAccept}
         />
       ) : null}
+      {canAccept ? <NoTripExpensesSection branchId={branchId} kassas={kassas} /> : null}
       {branchId != null ? <PendingOps branchId={branchId} /> : null}
       {branchId != null ? (
         <>

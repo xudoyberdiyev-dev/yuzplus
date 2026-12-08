@@ -126,8 +126,8 @@ describe("buyurtma holat yorliqlari", () => {
       ["DRAFT", "Qoralama", 1],
       ["CANCELLED", "Bekor qilingan", 2],
     ]);
-    expect(tabSummary(counts, null, t)).toBe("Hammasi: 3 ta · 3.500,00 soʻm");
-    expect(tabSummary(counts, "CANCELLED", t)).toBe("Bekor qilingan: 2 ta · 3.000,00 soʻm");
+    expect(tabSummary(counts, null, t)).toBe("Hammasi: 3 ta · 3\u00a0500,00 soʻm");
+    expect(tabSummary(counts, "CANCELLED", t)).toBe("Bekor qilingan: 2 ta · 3\u00a0000,00 soʻm");
   });
 });
 

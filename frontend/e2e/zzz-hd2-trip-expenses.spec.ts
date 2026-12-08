@@ -98,11 +98,11 @@ test("Kassir: yoʻl xarajatlarini tasdiqlaydi / rad etadi — topshiriladigan su
   await expect(section).toContainText("Avans");
   await section.getByRole("button", { name: "Qabul qilish", exact: true }).click();
   // Ikkalasi tasdiqlansa: 0 + 300 000 − 170 000 = 130 000
-  await expect(section).toContainText("Topshiriladi: 130.000,00 soʻm");
+  await expect(section).toContainText("Topshiriladi: 130\u00a0000,00 soʻm");
   const moyka = section.locator("div.rounded-control").filter({ hasText: "Moyka" }).first();
   await moyka.getByText("Rad etish", { exact: true }).click();
-  await expect(section).toContainText("Topshiriladi: 180.000,00 soʻm");
-  await expect(section).toContainText("Rad etilgan 50.000,00 soʻm");
+  await expect(section).toContainText("Topshiriladi: 180\u00a0000,00 soʻm");
+  await expect(section).toContainText("Rad etilgan 50\u00a0000,00 soʻm");
   await section.getByRole("button", { name: "Pulni qabul qilish" }).click();
   await expect(section.getByText("Rad etish sababini yozing")).toBeVisible();
   await field(page, "Rad etish sababi").fill("Chek yoʻq");
@@ -159,7 +159,7 @@ test("Kassir: «Yoʻl xarajatlari» sahifasi — roʻyxat va hisobot", async ({ 
   await expect(page).toHaveURL(/\/cash\/trip-expenses/);
   await expect(page.getByRole("heading", { name: "Yoʻl xarajatlari", level: 1 })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Moyka");
-  await expect(page.getByRole("main")).toContainText("170.000,00");
+  await expect(page.getByRole("main")).toContainText("170\u00a0000,00");
   await page.getByRole("tab", { name: "Mashina" }).click();
   await expect(page.getByRole("main")).toContainText("500,00");
 });

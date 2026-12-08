@@ -24,7 +24,7 @@ jobs:
     # S1 6-qism: 2 yillik hajmda nusxa ~1 GB, tiklash 3–5 daq (mahalliy) + tarmoq — 30 daq chegarasi tor edi
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Sirlar bormi
         id: cfg
         env:
@@ -54,7 +54,7 @@ jobs:
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: scripts/backup/restore-test.sh "$FILE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.cfg.outputs.ok == 'true'
         with:
           name: ${{ env.FILE }}
@@ -72,3 +72,10 @@ jobs:
           curl -sS -X POST "https://api.telegram.org/bot${TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=🔴 100+: kunlik zaxira nusxa olinmadi yoki tiklash sinovi yiqildi. ${URL}" > /dev/null
+
+  # XV-6: ommaviy repoda zaxira olinmaydi (artefaktni har kim yuklab olishi mumkin) — jimgina emas, ogohlantirish bilan
+  public-repo:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::warning title=Zaxira olinmadi::Repo ommaviy — kunlik zaxira faqat private repoda ishlaydi (egasi qarori kerak, PLAN.md → XV-6)."

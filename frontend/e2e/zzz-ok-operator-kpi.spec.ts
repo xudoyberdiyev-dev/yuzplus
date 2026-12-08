@@ -60,7 +60,7 @@ test("OK: Direktor — reja kiritadi, «Operatorlar KPI» va zona operatori koʻ
       .first(),
   ).toBeVisible();
   await page.getByRole("tab", { name: "Savdo rejalari" }).click();
-  await expect(page.getByRole("cell", { name: "100.000.000,00" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "100\u00a0000\u00a0000,00" }).first()).toBeVisible();
 
   await page.goto("/sales-zones");
   const zoneRow = page.getByRole("row").filter({ hasText: "Markaz E2E" });

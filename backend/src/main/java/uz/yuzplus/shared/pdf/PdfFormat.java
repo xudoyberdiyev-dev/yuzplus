@@ -24,21 +24,21 @@ public final class PdfFormat {
         return t == null ? DASH : t.atZone(TASHKENT).format(DATE_TIME);
     }
 
-    /** Butun son, minglar nuqta bilan: 1250 → «1.250». */
+    /** Butun son, minglar U+00A0 bilan (T8-2): 1250 → «1 250». */
     public static String qty(long n) {
         String digits = Long.toString(Math.abs(n));
         StringBuilder sb = new StringBuilder();
         int lead = digits.length() % 3;
         for (int i = 0; i < digits.length(); i++) {
             if (i > 0 && (i - lead) % 3 == 0) {
-                sb.append('.');
+                sb.append(uz.yuzplus.shared.money.MoneyFormat.THOUSANDS);
             }
             sb.append(digits.charAt(i));
         }
         return (n < 0 ? "-" : "") + sb;
     }
 
-    /** Pul satri (API formatidagi «1250000.00») → «1.250.000,00»; null → «—». */
+    /** Pul satri (API formatidagi «1250000.00») → «1 250 000,00»; null → «—». */
     public static String money(String amount) {
         return amount == null ? DASH : Money.of(amount).format();
     }

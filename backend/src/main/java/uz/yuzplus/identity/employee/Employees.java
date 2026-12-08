@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -338,10 +339,49 @@ public class Employees {
         return e;
     }
 
+    /** XV-2: kim rol beryapti — Direktormi va oʻz ruxsatlari. {@code null} — tekshiruvsiz (ichki: birinchi sozlash). */
+    public record Grantor(boolean director, Set<String> permissions) {}
+
+    /** XV-2: shu kalitlar boʻlgan rolni faqat oʻzida ham shu kalit bor xodim beradi (imtiyozni oshirmaslik). */
+    static final Set<String> SENSITIVE = Set.of("roles.view", "roles.edit", "staff.edit", "settings.edit", "settings.security", "prices.cost");
+
+    /**
+     * XV-2: Direktor / Bosh administrator rolini — faqat Direktor; «Barcha filiallar» doirali rolni — faqat Direktor;
+     * nozik ruxsatli (rollar, xodimlar tahriri, sozlamalar, tannarx, «faqat Direktor») rolni — beruvchida shu ruxsat boʻlsagina.
+     */
+    void checkAssignable(String roleCode, Grantor g) {
+        if (g == null || g.director()) {
+            return;
+        }
+        if ("DIRECTOR".equals(roleCode) || "ADMIN".equals(roleCode)) {
+            throw YuzplusException.forbidden("employee.roleDirectorOnly");
+        }
+        boolean all = jdbc.sql("SELECT scope = 'all' FROM role WHERE code = :c").param("c", roleCode).query(Boolean.class).optional().orElse(false);
+        if (all) {
+            throw YuzplusException.forbidden("employee.roleDirectorOnly");
+        }
+        List<String> keys = jdbc.sql("""
+                SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                JOIN permission p ON p.key = rp.permission_key
+                WHERE r.code = :c AND (rp.permission_key IN (:s) OR p.lock_kind = 'dir') ORDER BY 1""")
+                .param("c", roleCode).param("s", SENSITIVE).query(String.class).list();
+        for (String k : keys) {
+            if (!g.permissions().contains(k)) {
+                throw YuzplusException.forbidden("employee.roleExceedsOwn", k);
+            }
+        }
+    }
+
     @Transactional
     public Employee create(NewEmployee n) {
+        return create(n, null);
+    }
+
+    @Transactional
+    public Employee create(NewEmployee n, Grantor grantor) {
         passwords.check(n.temporaryPassword());
         Long roleId = roleId(n.roleCode());
+        checkAssignable(n.roleCode(), grantor);
         checkBranch(n.branchId());
         String fullName = fullName(n.fullName(), n.firstName(), n.lastName());
         if (limit > 0) {
@@ -392,8 +432,16 @@ public class Employees {
      */
     @Transactional
     public Employee update(Actor actor, long id, EmployeeChange c) {
+        return update(actor, id, c, null);
+    }
+
+    @Transactional
+    public Employee update(Actor actor, long id, EmployeeChange c, Grantor grantor) {
         Employee before = accessible(actor, id);
         Long roleId = roleId(c.roleCode());
+        if (!before.roleCode().equals(c.roleCode())) {
+            checkAssignable(c.roleCode(), grantor);
+        }
         if (id == actor.employeeId() && !before.roleCode().equals(c.roleCode())) {
             throw YuzplusException.badRequest("employee.cannotChangeOwnRole");
         }

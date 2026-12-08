@@ -26,15 +26,15 @@ class ReconActBonusTest {
         assertThat(ru.title()).startsWith("4. Учёт скидок");
         assertThat(ru.rows()).extracting(ReconActDoc.BonusRow::kind)
                 .containsExactly("SUM", "SECTION", "LINE", "SUM", "SECTION", "LINE", "LINE", "SUM", "SUM");
-        assertThat(ru.rows().get(0).amount()).isEqualTo("80 000,00");
+        assertThat(ru.rows().get(0).amount()).isEqualTo("80\u00A0000,00");
         assertThat(ru.rows().get(2).doc()).isEqualTo("Подтверждение скидки №BNS-TSH-000001 от 02.12.2026 (поступление №KR-TSH-000007 от 20.11.2026)");
-        assertThat(ru.rows().get(5).amount()).isEqualTo("30 000,00");
-        assertThat(ru.rows().get(6).amount()).isEqualTo("-5 000,00");
-        assertThat(ru.rows().get(8).amount()).isEqualTo("105 000,00");
+        assertThat(ru.rows().get(5).amount()).isEqualTo("30\u00A0000,00");
+        assertThat(ru.rows().get(6).amount()).isEqualTo("-5\u00A0000,00");
+        assertThat(ru.rows().get(8).amount()).isEqualTo("105\u00A0000,00");
 
         ReconActDoc.Bonus uz = ReconActDoc.bonus("uz-Latn", b);
         assertThat(uz.rows().get(8).doc()).isEqualTo("Davr oxiridagi bonus balans");
-        assertThat(uz.rows().get(8).amount()).isEqualTo("105.000,00");
+        assertThat(uz.rows().get(8).amount()).isEqualTo("105\u00A0000,00");
         assertThat(ReconActDoc.bonus("uz-Cyrl", b).rows().get(8).doc()).isEqualTo("Давр охиридаги бонус баланс");
     }
 

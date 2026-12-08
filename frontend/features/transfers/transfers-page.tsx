@@ -199,7 +199,7 @@ export function TransfersPage() {
   const rows = all.filter((x) => matches(x, f));
   const shown = rows.slice((page - 1) * per, page * per);
   const k = kpisOf(all);
-  const showSum = all.some((x) => x.total != null) || can(me.data, "special.cost");
+  const showSum = all.some((x) => x.total != null) || can(me.data, "prices.cost");
   const creatable = TRANSFER_KINDS.filter((kind) => can(me.data, KIND_CREATE[kind]));
   const canReceive = can(me.data, "transfer.receive");
   const hasFilters = f.kinds.length > 0 || f.states.length > 0 || f.from != null || f.q !== "";

@@ -41,5 +41,6 @@
   "messages": "Сообщения",
   "boxLabels": "Этикетки коробок",
   "kpi": "KPI операторов",
-  "directorAnalytics": "Аналитика директора"
+  "directorAnalytics": "Аналитика директора",
+  "avgSales": "Средние продажи"
 }

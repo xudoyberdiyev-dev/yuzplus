@@ -38,3 +38,44 @@ export function advanceLeft(advance: bigint, expenses: readonly { amount: bigint
 export function defaultSource(left: bigint, amount: bigint): ExpenseSource {
   return left > 0n && left >= amount ? "ADVANCE" : "COLLECTED";
 }
+
+/* ── T8-1: «Xarajatlar» boʻlimi ── */
+
+const TASHKENT_MS = 5 * 60 * 60 * 1000;
+
+/** Joriy oy (Asia/Tashkent), «YYYY-MM». */
+export function thisMonth(now: Date = new Date()): string {
+  return new Date(now.getTime() + TASHKENT_MS).toISOString().slice(0, 7);
+}
+
+/** «2026-12» + (−1) → «2026-11». */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const i = y * 12 + (m - 1) + delta;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+}
+
+const MONTHS: Record<string, string[]> = {
+  "uz-Latn": ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"],
+  "uz-Cyrl": ["Январ", "Феврал", "Март", "Апрел", "Май", "Июн", "Июл", "Август", "Сентабр", "Октабр", "Ноябр", "Декабр"],
+  ru: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
+};
+
+/** Sarlavha: «Dekabr» (joriy yil) yoki «Dekabr 2025». */
+export function monthLabel(month: string, locale: string, now: Date = new Date()): string {
+  const [y, m] = month.split("-").map(Number);
+  const name = (MONTHS[locale] ?? MONTHS["uz-Latn"])[m - 1];
+  return thisMonth(now).slice(0, 4) === String(y) ? name : `${name} ${y}`;
+}
+
+/** Reyssiz xarajat — faqat «oʻz pulidan»; reysli — tanlangan manba. */
+export function sourceFor(tripId: number | null, chosen: ExpenseSource): ExpenseSource {
+  return tripId === null ? "OWN" : chosen;
+}
+
+export const MAX_PHOTOS = 10;
+
+/** Rasmlarni qoʻshish: takrorlar tashlanadi, koʻpi bilan 10 ta. */
+export function addPhotos(current: readonly string[], more: readonly string[]): string[] {
+  return [...new Set([...current, ...more])].slice(0, MAX_PHOTOS);
+}

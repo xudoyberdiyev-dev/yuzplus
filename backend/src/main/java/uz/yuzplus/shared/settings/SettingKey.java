@@ -30,6 +30,8 @@ public enum SettingKey {
     tripExpenseLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     pwMin(Section.SEC, Kind.LEN, Scope.SECURITY),
     sessionMin(Section.SEC, Kind.MIN, Scope.SECURITY),
+    /** XV-4 (egasi 08.12.2026): sessiyaning mutlaq muddati, soat (faollikdan qatʼi nazar; standart 12). */
+    sessionMaxHours(Section.SEC, Kind.HOUR, Scope.SECURITY),
     pinTries(Section.SEC, Kind.TRIES, Scope.SECURITY),
     pinLockMin(Section.SEC, Kind.LOCK, Scope.SECURITY);
 
@@ -40,6 +42,8 @@ public enum SettingKey {
     /** Qiymat turi va ruxsat etilgan oraliq (prototip KIND). SUM — so'm (2 xona), qolganlari butun son. */
     public enum Kind {
         DAY(1, 365), PCT(0, 100), SUM(0, 0), LEN(6, 64), MIN(5, 480), TRIES(1, 10), LOCK(1, 120),
+        /** Soat (sessiyaning mutlaq muddati). */
+        HOUR(1, 24),
         /** Kun, 0 — cheksiz (qaytarish muddati). */
         RDAY(0, 365),
         /** So'm, 0 — o'chiq (limit). */

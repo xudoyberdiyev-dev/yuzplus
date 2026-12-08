@@ -6,31 +6,31 @@ describe("formatMoney", () => {
     ["0", "0,00"],
     ["5", "5,00"],
     ["999.5", "999,50"],
-    ["1000", "1.000,00"],
-    ["1250000", "1.250.000,00"],
-    ["1250000.5", "1.250.000,50"],
-    ["48250000.00", "48.250.000,00"],
-    ["-4200000", "-4.200.000,00"],
-    ["123456789012.34", "123.456.789.012,34"],
+    ["1000", "1\u00a0000,00"],
+    ["1250000", "1\u00a0250\u00a0000,00"],
+    ["1250000.5", "1\u00a0250\u00a0000,50"],
+    ["48250000.00", "48\u00a0250\u00a0000,00"],
+    ["-4200000", "-4\u00a0200\u00a0000,00"],
+    ["123456789012.34", "123\u00a0456\u00a0789\u00a0012,34"],
     ["10.005", "10,01"],
     ["10.004", "10,00"],
-    ["999.995", "1.000,00"],
+    ["999.995", "1\u00a0000,00"],
   ])("%s → %s", (input, expected) => {
     expect(formatMoney(input)).toBe(expected);
   });
 
   it("accepts bigint and rejects garbage", () => {
-    expect(formatMoney(1250000n)).toBe("1.250.000,00");
+    expect(formatMoney(1250000n)).toBe("1\u00a0250\u00a0000,00");
     expect(() => formatMoney("12,5")).toThrow();
     expect(() => formatMoney("abc")).toThrow();
   });
 });
 
 describe("formatQuantity", () => {
-  it("groups thousands with dots", () => {
-    expect(formatQuantity(1240)).toBe("1.240");
+  it("T8-2: minglar U+00A0 boʻsh joy bilan", () => {
+    expect(formatQuantity(1240)).toBe("1\u00a0240");
     expect(formatQuantity(25)).toBe("25");
-    expect(formatQuantity(-1000000)).toBe("-1.000.000");
+    expect(formatQuantity(-1000000)).toBe("-1\u00a0000\u00a0000");
     expect(() => formatQuantity(1.5)).toThrow();
   });
 });
@@ -53,6 +53,6 @@ describe("formatMoneyOrDash (U8)", () => {
     expect(formatMoneyOrDash("0.00")).toBe("—");
     expect(formatMoneyOrDash("0")).toBe("—");
     expect(formatMoneyOrDash("0.004")).toBe("—");
-    expect(formatMoneyOrDash("1250.5")).toBe("1.250,50");
+    expect(formatMoneyOrDash("1250.5")).toBe("1\u00a0250,50");
   });
 });

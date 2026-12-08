@@ -246,7 +246,7 @@ function Wizard({
   const types = usePriceTypes();
   const profile = useRefProfile();
   const run = useRunCompare();
-  const costVisible = can(me.data, "prices.cost") || can(me.data, "special.cost");
+  const costVisible = can(me.data, "prices.cost");
 
   const firstSheet = Math.max(
     0,

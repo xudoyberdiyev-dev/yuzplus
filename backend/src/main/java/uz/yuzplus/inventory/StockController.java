@@ -34,7 +34,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.SearchText;
 
 /**
- * Qoldiqlar va Muddat nazorati (SPEC 4). Filial doirasi serverda. Tannarx faqat {@code special.cost} ruxsati borlarga yuboriladi
+ * Qoldiqlar va Muddat nazorati (SPEC 4). Filial doirasi serverda. Tannarx faqat {@code prices.cost} ruxsati borlarga yuboriladi
  * (SPEC 13: «API ham tannarx maydonini yubormaydi»).
  */
 @RestController
@@ -61,7 +61,7 @@ class StockController {
             ZoneType zoneType,
             boolean sellable,
             int qty,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String cost,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String cost,
             boolean bonus,
             @Schema(description = "Faol zahiralar (shu zona × partiya)") int reserved,
             @Schema(nullable = true) LocalDate producedOn,
@@ -70,7 +70,7 @@ class StockController {
             @Schema(nullable = true) LocalDate receiptDate,
             @Schema(nullable = true) String supplier,
             @Schema(description = "Partiya manbasi: KR, BQ, ...") String sourceType,
-            @Schema(nullable = true, description = "Tannarxda summa (miqdor × tannarx) — faqat special.cost") String costSum) {}
+            @Schema(nullable = true, description = "Tannarxda summa (miqdor × tannarx) — faqat prices.cost") String costSum) {}
 
     record StockPage(List<StockRow> items, long total, int page, int size, @Schema(description = "Sahifadagi emas, filtr bo'yicha jami") long totalQty) {}
 
@@ -105,9 +105,9 @@ class StockController {
                 Math.max(page, 0), Math.clamp(size, 1, 200), auth);
     }
 
-    /** Qoldiqlar .xlsx — jadvaldagi filtrlar bilan, ko'pi bilan {@value #MAX_EXPORT_ROWS} qator. Tannarx faqat special.cost bilan. */
+    /** Qoldiqlar .xlsx — jadvaldagi filtrlar bilan, ko'pi bilan {@value #MAX_EXPORT_ROWS} qator. Tannarx faqat prices.cost bilan. */
     record ExpiryGroup(@Schema(description = "EXPIRED, D30 (0–30), D90 (31–90), D180 (91–180)") String group, long batches, long qty,
-            @Schema(nullable = true, description = "Tannarxda — faqat special.cost") String value) {}
+            @Schema(nullable = true, description = "Tannarxda — faqat prices.cost") String value) {}
 
     @GetMapping("/expiry-groups")
     @PreAuthorize("hasAnyAuthority('stock.view', 'expiry.view')")
@@ -115,7 +115,7 @@ class StockController {
     @Operation(summary = "Muddat nazorati — guruhlar", description = "Prototip «ExpiryControl» kartalari: partiya × zona soni, miqdor, tannarxda summa.")
     List<ExpiryGroup> expiryGroups(@RequestParam(required = false) Long branchId, Authentication auth) {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
         LocalDate today = LocalDate.now(clock.withZone(TASHKENT));
         StringBuilder where = new StringBuilder(" WHERE s.qty > 0 AND b.expiry_date <= :d180");
         Map<String, Object> params = new HashMap<>();
@@ -168,7 +168,7 @@ class StockController {
             HttpServletResponse response) throws IOException {
         StockPage data = query(branchId, warehouseId, q, sellableOnly, expiringWithinDays, minDaysLeft, orderBy(sort, desc, expiringWithinDays != null), 0,
                 MAX_EXPORT_ROWS, auth);
-        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition",
                 "attachment; filename=\"" + (expiringWithinDays != null ? "muddat-nazorati.xlsx" : "qoldiqlar.xlsx") + "\"");
@@ -249,7 +249,7 @@ class StockController {
             String orderBy,
             int safePage, int safeSize, Authentication auth) {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
         LocalDate today = LocalDate.now(clock.withZone(TASHKENT));
         StringBuilder where = new StringBuilder(" WHERE s.qty > 0");
         Map<String, Object> params = new HashMap<>();

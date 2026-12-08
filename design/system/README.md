@@ -26,8 +26,8 @@ Uslub: Linear, Stripe Dashboard, Dynamics 365 kabi toza va jiddiy — **qimmat k
 - Xavfli oynada bekor tugmasi «Ortga».
 
 ## Raqamlar, pul, sana
-- Pul: `1.250.000,50 soʻm` — minglar nuqta, tiyin vergul, doim tiyini bilan.
-- Miqdor: `1.240 dona`. Sahifalash: `1–50 / 1.240`.
+- Pul: `1 250 000,50 soʻm` — minglar **boʻsh joy (U+00A0, uzilmaydigan)**, tiyin vergul, doim tiyini bilan (egasi 08.12.2026, T8-2; oldin nuqta edi). Kiritishda nuqta va oddiy boʻsh joy ham qabul qilinadi.
+- Miqdor: `1 240 dona`. Sahifalash: `1–50 / 1 240`.
 - Sana `04.10.2026`, vaqt `16:40`.
 - `tabular-nums`, raqamli ustunlar oʻngga.
 - Hujjat raqami, partiya, shtrix-kod, zona, STIR — mono (JetBrains Mono 13px).

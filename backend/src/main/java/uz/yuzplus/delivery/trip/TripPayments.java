@@ -87,7 +87,7 @@ class TripPayments {
         }
         Money m;
         try {
-            m = Money.of(value.strip().replace(" ", "").replace(',', '.'));
+            m = Money.of(value.strip().replaceAll("[\\s\\u00A0]", "").replace(',', '.'));
         } catch (RuntimeException e) {
             throw YuzplusException.badRequest("trip.cashInvalid", limit.format());
         }

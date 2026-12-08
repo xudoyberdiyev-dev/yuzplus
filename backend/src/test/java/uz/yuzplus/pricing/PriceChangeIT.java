@@ -328,8 +328,8 @@ class PriceChangeIT {
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(exported))) {
             Sheet sh = wb.getSheetAt(0);
             assertThat(sh.getRow(0).getCell(3).getStringCellValue()).isEqualTo("Yangi narx (QQS bilan)");
-            assertThat(sh.getRow(1).getCell(2).getStringCellValue()).isEqualTo("1.250.000,00");
-            assertThat(sh.getRow(1).getCell(3).getStringCellValue()).isEqualTo("1.300.000,50");
+            assertThat(sh.getRow(1).getCell(2).getStringCellValue()).isEqualTo("1\u00A0250\u00A0000,00");
+            assertThat(sh.getRow(1).getCell(3).getStringCellValue()).isEqualTo("1\u00A0300\u00A0000,50");
             assertThat(sh.getRow(2).getCell(3).getStringCellValue()).isEmpty();
         }
         // Eksport qilingan fayl qayta yuklanadi
@@ -442,12 +442,13 @@ class PriceChangeIT {
         Cookie director = loginAs("DIRECTOR", null);
         mvc.perform(json(post("/api/price-changes/" + low + "/reject"), director, "{\"reason\":\"Tannarxdan past\"}"))
                 .andExpect(jsonPath("$.status").value("REJECTED"));
-        // NO hujjati: tannarx (eng yuqori partiya tannarxi) — faqat special.cost bilan; ishlab chiqaruvchi qatorda
+        // NO hujjati: tannarx (eng yuqori partiya tannarxi) — faqat prices.cost bilan; ishlab chiqaruvchi qatorda
         mvc.perform(get("/api/price-changes/" + low).cookie(director))
                 .andExpect(jsonPath("$.lines[0].cost").value("12000.00"))
                 .andExpect(jsonPath("$.decidedBy").isNotEmpty());
+        // XV-3 (08.12): tannarx — bitta kalit prices.cost; Xarid uni Narxlar sahifasida koʻradi (SPEC 3)
         mvc.perform(get("/api/price-changes/" + low).cookie(purchaser))
-                .andExpect(jsonPath("$.lines[0].cost").doesNotExist())
+                .andExpect(jsonPath("$.lines[0].cost").value("12000.00"))
                 .andExpect(jsonPath("$.lines[0].productName").value("Tannarx NO sinov"));
         // Bildirishnomalar: tasdiq kutmoqda — Direktorga (prices.below), rad etildi — muallifga (Xarid)
         String link = "/prices?tab=documents&open=" + low;
@@ -459,12 +460,12 @@ class PriceChangeIT {
                 SELECT n.body FROM notification n JOIN price_change c ON c.created_by = n.employee_id
                 WHERE n.kind = 'priceChange.rejected' AND n.link = :l AND c.id = :id""").param("l", link).param("id", low)
                 .query(String.class).single()).isEqualTo("Tannarxdan past");
-        // Ommaviy ustama kirim narxidan (+10%): Xarid tannarxni ko'rmaydi — faqat natija
+        // Ommaviy ustama kirim narxidan (+10%): XV-3 (08.12) — Xarid Narxlarda tannarxni koʻradi (prices.cost)
         for (String kind : new String[] {"AVG_RECEIPT", "LAST_RECEIPT"}) {
             mvc.perform(json(post("/api/price-changes/markup"), purchaser, "{\"branchId\":" + branch + ",\"productIds\":[" + p
                             + "],\"priceTypeId\":" + base + ",\"base\":\"" + kind + "\",\"percent\":10}"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[0].basePrice").doesNotExist())
+                    .andExpect(jsonPath("$[0].basePrice").value("12000.00"))
                     .andExpect(jsonPath("$[0].newPrice").value("13200.00"));
         }
         // Tannarxga teng — darhol kuchga kiradi
@@ -579,8 +580,8 @@ class PriceChangeIT {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("application/pdf"))
                 .andReturn().getResponse().getContentAsByteArray();
         try (var pdfDoc = org.apache.pdfbox.Loader.loadPDF(pdfBytes)) {
-            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc);
-            org.assertj.core.api.Assertions.assertThat(text).contains("Narx oʻzgarishi", "NO-", "KB-1", "1.100,00", "Kirim boʻyicha");
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc).replace('\u00A0', ' ');
+            org.assertj.core.api.Assertions.assertThat(text).contains("Narx oʻzgarishi", "NO-", "KB-1", "1 100,00", "Kirim boʻyicha");
         }
         mvc.perform(get("/api/price-changes").param("branchId", String.valueOf(branch)).cookie(purchaser))
                 .andExpect(jsonPath("$.items[0].receiptNumber").value(matchesPattern("^KR-T-.*")));
@@ -591,7 +592,7 @@ class PriceChangeIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items", hasSize(2)))
                 .andExpect(jsonPath("$.items[0].qty").value(3))
-                .andExpect(jsonPath("$.items[0].cost").doesNotExist())
+                .andExpect(jsonPath("$.items[0].cost").value("1000.00")) // XV-3: Xarid — prices.cost
                 .andExpect(jsonPath("$.items[1].batchPrices['" + base + "']").value("1100.00"))
                 .andExpect(jsonPath("$.items[1].productPrices['" + base + "']").value("1200.00"));
         mvc.perform(get("/api/price-changes/receipt-batches/" + draftRc).cookie(purchaser)).andExpect(status().isBadRequest());
@@ -654,7 +655,7 @@ class PriceChangeIT {
             }
             assertThat(col).isGreaterThanOrEqualTo(3);
             assertThat(sheet.getRow(1).getCell(1).getStringCellValue()).isEqualTo("Alfa " + tag);
-            assertThat(sheet.getRow(1).getCell(col).getStringCellValue()).isEqualTo("1.250.000,00");
+            assertThat(sheet.getRow(1).getCell(col).getStringCellValue()).isEqualTo("1\u00A0250\u00A0000,00");
             assertThat(sheet.getRow(2).getCell(col).getStringCellValue()).isEmpty();
             assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isEqualTo("Jami");
             assertThat(sheet.getRow(3).getCell(1).getNumericCellValue()).isEqualTo(2.0);

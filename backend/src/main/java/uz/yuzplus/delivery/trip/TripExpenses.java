@@ -43,11 +43,12 @@ public class TripExpenses {
     public record TripAdvance(long id, String amount, String cashOp, @Schema(nullable = true) String note, String createdBy, Instant createdAt,
             boolean settled) {}
 
-    public record TripExpense(long id, long tripId, String tripNumber, Kind kind, String amount, Source source, @Schema(nullable = true) String note,
+    public record TripExpense(long id, @Schema(nullable = true, description = "T8-1: reyssiz — null") Long tripId,
+            @Schema(nullable = true) String tripNumber, Kind kind, String amount, Source source, @Schema(nullable = true) String note,
             @Schema(nullable = true) String liters, @Schema(nullable = true) String price, @Schema(nullable = true) Integer odometer,
             @Schema(nullable = true) BigDecimal lat, @Schema(nullable = true) BigDecimal lng, Instant spentAt, Status status,
             @Schema(nullable = true) String rejectReason, @Schema(nullable = true) String decidedBy, boolean settled,
-            @Schema(nullable = true) String cashOp, int photos, String driver, String vehicle,
+            @Schema(nullable = true) String cashOp, int photos, String driver, @Schema(nullable = true) String vehicle,
             @Schema(description = "Summa sozlamadagi limitdan oshgan (limit 0 — oʻchiq)") boolean overLimit) {}
 
     /** Reysning pul holati: avanslar, xarajatlar va ochiq (hali qabul qilinmagan) yig'indilar. */
@@ -154,9 +155,10 @@ public class TripExpenses {
         Instant spent = e.spentAt() == null || e.spentAt().isAfter(Instant.now().plusSeconds(300)) ? Instant.now() : e.spentAt();
         boolean fuel = e.kind() == Kind.FUEL;
         long id = jdbc.sql("""
-                INSERT INTO trip_expense (trip_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at, client_uuid, created_by)
-                VALUES (:t, :k, :a, :s, :n, :l, :p, :o, :lat, :lng, :at, :u, :by) RETURNING id""")
-                .param("t", tripId).param("k", e.kind().name()).param("a", e.amount().amount()).param("s", e.source().name()).param("n", note)
+                INSERT INTO trip_expense (trip_id, driver_id, branch_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at,
+                                          client_uuid, created_by)
+                VALUES (:t, :d, :b, :k, :a, :s, :n, :l, :p, :o, :lat, :lng, :at, :u, :by) RETURNING id""")
+                .param("t", tripId).param("d", t.driverId()).param("b", t.branchId()).param("k", e.kind().name()).param("a", e.amount().amount()).param("s", e.source().name()).param("n", note)
                 .param("l", fuel && e.liters() != null && e.liters().signum() > 0 ? e.liters() : null)
                 .param("p", fuel && e.price() != null && e.price().isPositive() ? e.price().amount() : null)
                 .param("o", e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null)
@@ -170,26 +172,69 @@ public class TripExpenses {
 
     private static final java.util.Set<String> IMAGE_TYPES = java.util.Set.of("image/jpeg", "image/png", "image/webp");
 
-    /** Chek rasmi (hisob-kitobgacha). */
+    /** Chek rasmi (hisob-kitobgacha) — reys orqali (eski yo'l). */
     @Transactional
     long addPhoto(Actor actor, long tripId, long expenseId, String contentType, byte[] data) {
         TripRef t = lockTrip(tripId);
         if (!actor.canAccessBranch(t.branchId()) || t.driverId() != actor.employeeId()) {
             throw YuzplusException.forbidden("trip.notDriver");
         }
-        Long settled = jdbc.sql("SELECT coalesce(accept_id, 0) FROM trip_expense WHERE id = :e AND trip_id = :t")
-                .param("e", expenseId).param("t", tripId).query(Long.class).optional()
+        jdbc.sql("SELECT id FROM trip_expense WHERE id = :e AND trip_id = :t").param("e", expenseId).param("t", tripId).query(Long.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        if (settled != 0) {
+        return addPhoto(actor, expenseId, contentType, data);
+    }
+
+    /** Bitta xarajatga eng ko'p rasm. */
+    static final int MAX_PHOTOS = 10;
+
+    /** T8-1: chek rasmi (bir nechta) — haydovchining o'z xarajati, hal qilinmaguncha. */
+    @Transactional
+    long addPhoto(Actor actor, long expenseId, String contentType, byte[] data) {
+        record X(long driverId, long branchId, boolean closed) {}
+        X x = jdbc.sql("""
+                SELECT driver_id, branch_id, (accept_id IS NOT NULL OR status <> 'PENDING') AS closed FROM trip_expense WHERE id = :e FOR UPDATE""")
+                .param("e", expenseId)
+                .query((rs, n) -> new X(rs.getLong("driver_id"), rs.getLong("branch_id"), rs.getBoolean("closed"))).optional()
+                .filter(v -> v.driverId() == actor.employeeId() && actor.canAccessBranch(v.branchId()))
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (x.closed()) {
             throw YuzplusException.conflict("trip.expenseClosed");
         }
         if (contentType == null || !IMAGE_TYPES.contains(contentType) || data.length == 0 || data.length > 5 * 1024 * 1024) {
             throw YuzplusException.badRequest("trip.photoInvalid");
         }
+        int count = jdbc.sql("SELECT count(*) FROM trip_expense_photo WHERE expense_id = :e").param("e", expenseId).query(Integer.class).single();
+        if (count >= MAX_PHOTOS) {
+            throw YuzplusException.badRequest("trip.photoTooMany");
+        }
         return jdbc.sql("""
                 INSERT INTO trip_expense_photo (expense_id, content_type, size_bytes, data) VALUES (:e, :ct, :sz, :d) RETURNING id""")
                 .param("e", expenseId).param("ct", contentType).param("sz", data.length).param("d", data)
                 .query(Long.class).single();
+    }
+
+    /** T8-1: xarajat rasmlari (id lar, yuklangan tartibda). */
+    @Transactional(readOnly = true)
+    List<Long> photoIds(Actor actor, long expenseId, boolean wide) {
+        visible(actor, expenseId, wide);
+        return jdbc.sql("SELECT id FROM trip_expense_photo WHERE expense_id = :e ORDER BY id").param("e", expenseId).query(Long.class).list();
+    }
+
+    /** T8-1: bitta rasm. */
+    @Transactional(readOnly = true)
+    Photo photo(Actor actor, long expenseId, long photoId, boolean wide) {
+        visible(actor, expenseId, wide);
+        return jdbc.sql("SELECT content_type, data FROM trip_expense_photo WHERE id = :p AND expense_id = :e")
+                .param("p", photoId).param("e", expenseId)
+                .query((rs, n) -> new Photo(rs.getString("content_type"), rs.getBytes("data"))).optional()
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+    }
+
+    private void visible(Actor actor, long expenseId, boolean wide) {
+        jdbc.sql("SELECT branch_id, driver_id FROM trip_expense WHERE id = :e").param("e", expenseId)
+                .query((rs, n) -> actor.canAccessBranch(rs.getLong("branch_id")) && (wide || rs.getLong("driver_id") == actor.employeeId()))
+                .optional().filter(Boolean::booleanValue)
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
     public record Photo(String contentType, byte[] data) {}
@@ -198,8 +243,8 @@ public class TripExpenses {
     @Transactional(readOnly = true)
     Photo photo(Actor actor, long expenseId, boolean wide) {
         return jdbc.sql("""
-                SELECT p.content_type, p.data, t.branch_id, t.driver_id FROM trip_expense_photo p JOIN trip_expense x ON x.id = p.expense_id
-                JOIN trip t ON t.id = x.trip_id WHERE p.expense_id = :e ORDER BY p.id DESC LIMIT 1""")
+                SELECT p.content_type, p.data, x.branch_id, x.driver_id FROM trip_expense_photo p JOIN trip_expense x ON x.id = p.expense_id
+                WHERE p.expense_id = :e ORDER BY p.id DESC LIMIT 1""")
                 .param("e", expenseId)
                 .query((rs, n) -> actor.canAccessBranch(rs.getLong("branch_id")) && (wide || rs.getLong("driver_id") == actor.employeeId())
                         ? new Photo(rs.getString("content_type"), rs.getBytes("data"))
@@ -279,16 +324,16 @@ public class TripExpenses {
         p.put("f", java.sql.Timestamp.from(from.atStartOfDay(TASHKENT).toInstant()));
         p.put("to", java.sql.Timestamp.from(to.plusDays(1).atStartOfDay(TASHKENT).toInstant()));
         if (branchId != null) {
-            where.append(" AND t.branch_id = :b");
+            where.append(" AND x.branch_id = :b");
             p.put("b", branchId);
         } else {
             // Filial berilmagan — faqat xodimga ruxsat etilgan filiallar
             List<Long> allowed = jdbc.sql("SELECT id FROM branch").query(Long.class).list().stream().filter(actor::canAccessBranch).toList();
-            where.append(" AND t.branch_id IN (:bs)");
+            where.append(" AND x.branch_id IN (:bs)");
             p.put("bs", allowed.isEmpty() ? List.of(-1L) : allowed);
         }
         if (driverId != null) {
-            where.append(" AND t.driver_id = :d");
+            where.append(" AND x.driver_id = :d");
             p.put("d", driverId);
         }
         if (vehicleId != null) {
@@ -310,7 +355,7 @@ public class TripExpenses {
         java.time.format.DateTimeFormatter ym = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM");
         for (TripExpense r : rows) {
             drivers.computeIfAbsent(r.driver(), k -> new ArrayList<>()).add(r);
-            vehicles.computeIfAbsent(r.vehicle(), k -> new ArrayList<>()).add(r);
+            vehicles.computeIfAbsent(r.vehicle() == null ? "—" : r.vehicle(), k -> new ArrayList<>()).add(r);
             months.computeIfAbsent(ym.format(r.spentAt().atZone(TASHKENT)), k -> new ArrayList<>()).add(r);
             kinds.get(r.kind().name()).add(r);
         }
@@ -355,23 +400,24 @@ public class TripExpenses {
     private List<TripExpense> expenses(String where, Map<String, ?> params, int limit) {
         var q = jdbc.sql("""
                 SELECT x.id, x.trip_id, t.number AS trip, x.kind, x.amount, x.source, x.note, x.liters, x.price, x.odometer, x.lat, x.lng, x.spent_at,
-                       x.status, x.reject_reason, db.full_name AS decided_by, x.accept_id, c.number AS ko, t.branch_id,
+                       x.status, x.reject_reason, db.full_name AS decided_by, x.accept_id, c.number AS ko, x.branch_id,
                        (SELECT count(*) FROM trip_expense_photo p WHERE p.expense_id = x.id) AS photos, d.full_name AS driver,
                        v.plate_number AS vehicle
-                FROM trip_expense x JOIN trip t ON t.id = x.trip_id JOIN employee d ON d.id = t.driver_id JOIN vehicle v ON v.id = t.vehicle_id
+                FROM trip_expense x LEFT JOIN trip t ON t.id = x.trip_id JOIN employee d ON d.id = x.driver_id LEFT JOIN vehicle v ON v.id = t.vehicle_id
                 LEFT JOIN employee db ON db.id = x.decided_by LEFT JOIN cash_op c ON c.id = x.cash_op_id
                 WHERE\s""" + where + " ORDER BY x.spent_at DESC, x.id DESC LIMIT " + limit);
         for (var e : params.entrySet()) {
             q = q.param(e.getKey(), e.getValue());
         }
         BigDecimal cap = settings.value(uz.yuzplus.shared.settings.SettingKey.tripExpenseLimit);
-        return q.query((rs, n) -> new TripExpense(rs.getLong("id"), rs.getLong("trip_id"), rs.getString("trip"), Kind.valueOf(rs.getString("kind")),
+        return q.query((rs, n) -> new TripExpense(rs.getLong("id"), rs.getObject("trip_id", Long.class), rs.getString("trip"), Kind.valueOf(rs.getString("kind")),
                         new Money(rs.getBigDecimal("amount")).toString(), Source.valueOf(rs.getString("source")), rs.getString("note"),
                         rs.getBigDecimal("liters") == null ? null : rs.getBigDecimal("liters").toPlainString(),
                         rs.getBigDecimal("price") == null ? null : new Money(rs.getBigDecimal("price")).toString(),
                         rs.getObject("odometer", Integer.class), rs.getBigDecimal("lat"), rs.getBigDecimal("lng"),
                         rs.getTimestamp("spent_at").toInstant(), Status.valueOf(rs.getString("status")), rs.getString("reject_reason"),
-                        rs.getString("decided_by"), rs.getObject("accept_id") != null, rs.getString("ko"), rs.getInt("photos"),
+                        rs.getString("decided_by"), rs.getObject("accept_id") != null || (rs.getObject("trip_id") == null
+                                && !"PENDING".equals(rs.getString("status"))), rs.getString("ko"), rs.getInt("photos"),
                         rs.getString("driver"), rs.getString("vehicle"),
                         cap.signum() > 0 && rs.getBigDecimal("amount").compareTo(cap) > 0))
                 .list();
@@ -467,6 +513,135 @@ public class TripExpenses {
                     "approved", o.approved().toString(), "rejected", o.rejectedIds().size(), "ko", String.join(", ", kos))));
         }
         return new Settled(o.advance(), o.approved(), kos);
+    }
+
+    // ===== T8-1: reyssiz xarajat va haydovchining o'z xarajatlari =====
+
+    /** Reyssiz xarajat: haydovchining o'zi, filiali — xodimniki; manba faqat «o'z pulidan». Takroriy {@code clientUuid} — o'sha yozuv. */
+    @Transactional
+    long addNoTripExpense(Actor actor, NewExpense e) {
+        if (e.clientUuid() != null) {
+            Long existing = jdbc.sql("SELECT id FROM trip_expense WHERE client_uuid = :u AND driver_id = :d")
+                    .param("u", e.clientUuid()).param("d", actor.employeeId()).query(Long.class).optional().orElse(null);
+            if (existing != null) {
+                return existing;
+            }
+        }
+        if (e.source() != Source.OWN) {
+            throw YuzplusException.badRequest("trip.expenseNoTripSource");
+        }
+        if (e.amount() == null || !e.amount().isPositive()) {
+            throw YuzplusException.badRequest("trip.expenseAmountInvalid");
+        }
+        String note = blank(e.note());
+        if (e.kind() == Kind.OTHER && note == null) {
+            throw YuzplusException.badRequest("trip.expenseNoteRequired");
+        }
+        // Xodimni qulflash — bir xil clientUuid parallel kelsa takrorlanmasin
+        jdbc.sql("SELECT id FROM employee WHERE id = :d FOR UPDATE").param("d", actor.employeeId()).query(Long.class).single();
+        if (e.clientUuid() != null) {
+            Long again = jdbc.sql("SELECT id FROM trip_expense WHERE client_uuid = :u").param("u", e.clientUuid()).query(Long.class).optional().orElse(null);
+            if (again != null) {
+                return again;
+            }
+        }
+        Instant spent = e.spentAt() == null || e.spentAt().isAfter(Instant.now().plusSeconds(300)) ? Instant.now() : e.spentAt();
+        boolean fuel = e.kind() == Kind.FUEL;
+        long id = jdbc.sql("""
+                INSERT INTO trip_expense (trip_id, driver_id, branch_id, kind, amount, source, note, liters, price, odometer, lat, lng, spent_at,
+                                          client_uuid, created_by)
+                VALUES (NULL, :d, :b, :k, :a, 'OWN', :n, :l, :p, :o, :lat, :lng, :at, :u, :d) RETURNING id""")
+                .param("d", actor.employeeId()).param("b", actor.branchId()).param("k", e.kind().name()).param("a", e.amount().amount())
+                .param("n", note)
+                .param("l", fuel && e.liters() != null && e.liters().signum() > 0 ? e.liters() : null)
+                .param("p", fuel && e.price() != null && e.price().isPositive() ? e.price().amount() : null)
+                .param("o", e.odometer() != null && e.odometer() >= 0 ? e.odometer() : null)
+                .param("lat", e.lat()).param("lng", e.lng())
+                .param("at", java.sql.Timestamp.from(spent)).param("u", e.clientUuid())
+                .query(Long.class).single();
+        audit.record(AuditEntry.of("trip.expenseNoTrip", "trip_expense", id)
+                .change(null, Map.of("kind", e.kind().name(), "amount", e.amount().toString(), "source", Source.OWN.name())));
+        return id;
+    }
+
+    public record MyExpenses(@Schema(description = "Oy, YYYY-MM") String month, List<TripExpense> items,
+            @Schema(description = "Oy jami (rad etilganlarsiz)") String total,
+            @Schema(description = "Tasdiq kutmoqda (summa)") String pending, int pendingCount,
+            @Schema(description = "Tasdiqlangan (summa)") String approved) {}
+
+    /** Haydovchining o'z xarajatlari (reysli va reyssiz) — oy bo'yicha; boshqa haydovchiniki ko'rinmaydi. */
+    @Transactional(readOnly = true)
+    MyExpenses mine(Actor actor, java.time.YearMonth month) {
+        Map<String, Object> p = new java.util.HashMap<>();
+        p.put("d", actor.employeeId());
+        p.put("f", java.sql.Timestamp.from(month.atDay(1).atStartOfDay(TASHKENT).toInstant()));
+        p.put("to", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(TASHKENT).toInstant()));
+        List<TripExpense> rows = expenses("x.driver_id = :d AND x.spent_at >= :f AND x.spent_at < :to", p, 500);
+        Money total = rows.stream().filter(x -> x.status() != Status.REJECTED).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
+        Money pending = rows.stream().filter(x -> x.status() == Status.PENDING).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
+        int pendingCount = (int) rows.stream().filter(x -> x.status() == Status.PENDING).count();
+        return new MyExpenses(month.toString(), rows, total.toString(), pending.toString(), pendingCount, sum(rows, true).toString());
+    }
+
+    /** Kassa: tasdiq kutayotgan reyssiz xarajatlar (filial filtri serverda). */
+    @Transactional(readOnly = true)
+    List<TripExpense> pendingNoTrip(Actor actor, Long branchId) {
+        Map<String, Object> p = new java.util.HashMap<>();
+        StringBuilder where = new StringBuilder("x.trip_id IS NULL AND x.status = 'PENDING'");
+        if (!actor.allBranches()) {
+            where.append(" AND x.branch_id = :b");
+            p.put("b", actor.branchId());
+        } else if (branchId != null) {
+            where.append(" AND x.branch_id = :b");
+            p.put("b", branchId);
+        }
+        return expenses(where.toString(), p, 500);
+    }
+
+    /** Kassir reyssiz xarajatni tasdiqlaydi (KO chiqim haydovchiga — o'z pulini qaytarish) yoki rad etadi (sabab bilan). */
+    @Transactional
+    TripExpense decideNoTrip(Actor actor, long expenseId, boolean approve, String reason, Long accountId) {
+        record X(long branchId, long driverId, String status, String kind, BigDecimal amount, String note, boolean photo, Long trip) {}
+        X x = jdbc.sql("""
+                SELECT x.branch_id, x.driver_id, x.status, x.kind, x.amount, x.note, x.trip_id,
+                       EXISTS (SELECT 1 FROM trip_expense_photo p WHERE p.expense_id = x.id) AS photo
+                FROM trip_expense x WHERE x.id = :e FOR UPDATE OF x""")
+                .param("e", expenseId)
+                .query((rs, n) -> new X(rs.getLong("branch_id"), rs.getLong("driver_id"), rs.getString("status"), rs.getString("kind"),
+                        rs.getBigDecimal("amount"), rs.getString("note"), rs.getBoolean("photo"), rs.getObject("trip_id", Long.class)))
+                .optional()
+                .filter(v -> actor.canAccessBranch(v.branchId()))
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (x.trip() != null) {
+            throw YuzplusException.conflict("trip.expenseHasTrip");
+        }
+        if (!Status.PENDING.name().equals(x.status())) {
+            throw YuzplusException.conflict("trip.expenseClosed");
+        }
+        if (approve) {
+            if (accountId == null) {
+                throw YuzplusException.badRequest("payment.cashAccountRequired");
+            }
+            if ("FUEL".equals(x.kind()) && !x.photo()) {
+                throw YuzplusException.conflict("trip.expensePhotoRequired");
+            }
+            TripMoney.Posted ko = money.expense(actor, x.branchId(), accountId, x.driverId(), "Reyssiz", Kind.valueOf(x.kind()), new Money(x.amount()),
+                    x.note());
+            jdbc.sql("UPDATE trip_expense SET status = 'APPROVED', decided_by = :by, decided_at = now(), cash_op_id = :c WHERE id = :id")
+                    .param("by", actor.employeeId()).param("c", ko.id()).param("id", expenseId).update();
+            audit.record(AuditEntry.of("trip.expenseApproved", "trip_expense", expenseId).change(Map.of("status", "PENDING"),
+                    Map.of("status", "APPROVED", "ko", ko.number())));
+        } else {
+            String r = blank(reason);
+            if (r == null) {
+                throw YuzplusException.badRequest("trip.expenseRejectReason");
+            }
+            jdbc.sql("UPDATE trip_expense SET status = 'REJECTED', reject_reason = :r, decided_by = :by, decided_at = now() WHERE id = :id")
+                    .param("r", r).param("by", actor.employeeId()).param("id", expenseId).update();
+            audit.record(AuditEntry.of("trip.expenseRejected", "trip_expense", expenseId).change(Map.of("status", "PENDING"), Map.of("status", "REJECTED"))
+                    .withReason(r));
+        }
+        return expenses("x.id = :id", Map.of("id", expenseId), 1).getFirst();
     }
 
     /** Reysda hisob-kitob qilinmagan avans yoki xarajat bormi. */

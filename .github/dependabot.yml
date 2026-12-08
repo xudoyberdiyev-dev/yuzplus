@@ -1,0 +1,52 @@
+# XV-6 (egasi 08.12.2026): bogʻliqliklarni avtomatik yangilash va zaifliklar — haftalik, develop’ga PR.
+# Xavfsizlik yangilanishlari (Dependabot alerts) ham shu fayl orqali develop’ga keladi.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "03:00"
+      timezone: Asia/Tashkent
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /mobile
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "03:10"
+      timezone: Asia/Tashkent
+    open-pull-requests-limit: 3
+    groups:
+      mobile-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: gradle
+    directory: /backend
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "03:20"
+      timezone: Asia/Tashkent
+    open-pull-requests-limit: 5
+    groups:
+      backend-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "03:30"
+      timezone: Asia/Tashkent
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]

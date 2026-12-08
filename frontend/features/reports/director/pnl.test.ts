@@ -28,7 +28,7 @@ describe("DH1 foyda va zarar yordamchilari", () => {
   });
 
   it("million/ming koʻrinishi HALF_UP, manfiy — «−»", () => {
-    expect(formatScaled("3410000000.00", "mln")).toBe("3.410");
+    expect(formatScaled("3410000000.00", "mln")).toBe("3\u00a0410");
     expect(formatScaled("1499999.99", "mln")).toBe("1");
     expect(formatScaled("1500000.00", "mln")).toBe("2");
     expect(formatScaled("-41200000.00", "mln")).toBe("−41");

@@ -38,7 +38,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 /**
  * Kirim (KR). Ruxsatlar (T12): yaratish — receipt.create, qabul — receipt.accept, o'tkazish — receipt.post, bekor qilish —
  * receipt.cancel (qoralama / qabul qilingan), receipt.cancelPosted (o'tkazilgan). Narx va summalar Ombor mudiriga yuborilmaydi
- * (SPEC 5.1-2): ko'radi — special.cost yoki qabul qilmaydigan xodim (Xarid).
+ * (SPEC 5.1-2): ko'radi — faqat prices.cost (XV-3).
  */
 @RestController
 @RequestMapping("/api/receipts")
@@ -63,9 +63,9 @@ class ReceiptController {
         return auth.getAuthorities().stream().anyMatch(a -> key.equals(a.getAuthority()));
     }
 
-    /** Narxni ko'rish: tannarx huquqi bor yoki qabul qilmaydigan (Xarid) xodim. Ombor mudiri — yo'q. */
+    /** Narxni ko'rish — faqat tannarx huquqi (prices.cost) bilan (XV-3: «qabul qilmaydigan har kim» teskari qoidasi olib tashlandi). */
     static boolean pricesVisible(Authentication auth) {
-        return has(auth, "special.cost") || !has(auth, "receipt.accept");
+        return has(auth, "prices.cost");
     }
 
     private ReceiptDetail detail(long id, Authentication auth) {

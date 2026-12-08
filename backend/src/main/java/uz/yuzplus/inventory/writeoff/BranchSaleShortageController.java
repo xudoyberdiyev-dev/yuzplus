@@ -18,7 +18,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 
-/** FS kamomadini hal qilish: ko'rish — FS ko'ra oladiganlar, hal qilish — transfer.resolve. Summalar — special.cost. */
+/** FS kamomadini hal qilish: ko'rish — FS ko'ra oladiganlar, hal qilish — transfer.resolve. Summalar — prices.cost. */
 @RestController
 @RequestMapping("/api/branch-sales/{id}/shortage")
 @Tag(name = "branch-sale", description = "Filiallararo savdo (FS)")
@@ -42,9 +42,9 @@ class BranchSaleShortageController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('transfer.view', 'transfer.fs', 'transfer.send', 'transfer.receive', 'transfer.resolve')")
-    @Operation(summary = "FS kamomadi", description = "Ochiqmi, summa (special.cost) va hal qilish tarixi.")
+    @Operation(summary = "FS kamomadi", description = "Ochiqmi, summa (prices.cost) va hal qilish tarixi.")
     FsShortageInfo get(@PathVariable long id, Authentication auth) {
-        return shortages.info(actor(), id, has(auth, "special.cost")).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        return shortages.info(actor(), id, has(auth, "prices.cost")).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
     @PostMapping("/resolve")
@@ -53,6 +53,6 @@ class BranchSaleShortageController {
             description = "WRITE_OFF + BUYER — HC xaridor zonasida, qarz o'zgarmaydi; WRITE_OFF + SELLER — HC sotuvchi zonasida, xaridor qarzi "
                     + "kamayadi; RETURN — topildi, sotuvchi zonaga qaytariladi, xaridor qarzi kamayadi. HC tasdiq qoidalari amal qiladi.")
     FsShortageInfo resolve(@PathVariable long id, @Valid @RequestBody FsShortageResolveRequest r, Authentication auth) {
-        return shortages.resolve(actor(), id, r, new Approver(has(auth, "hc.approve"), has(auth, "hc.director")), has(auth, "special.cost"));
+        return shortages.resolve(actor(), id, r, new Approver(has(auth, "hc.approve"), has(auth, "hc.director")), has(auth, "prices.cost"));
     }
 }

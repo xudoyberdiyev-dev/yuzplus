@@ -52,12 +52,12 @@ class BranchSaleShortages {
             @Size(max = 500) String note) {}
 
     record FsShortageResolution(ShortageKind kind, Bearer bearer, int qty,
-            @Schema(nullable = true, description = "Tannarxda; faqat special.cost") String amount,
-            @Schema(nullable = true, description = "Xaridor qarzi o'zgarishi (− kamaydi); faqat special.cost") String debtChange,
+            @Schema(nullable = true, description = "Tannarxda; faqat prices.cost") String amount,
+            @Schema(nullable = true, description = "Xaridor qarzi o'zgarishi (− kamaydi); faqat prices.cost") String debtChange,
             @Schema(nullable = true) Long writeOffId, @Schema(nullable = true) String writeOffNumber,
             @Schema(nullable = true) Status writeOffStatus, @Schema(nullable = true) String note, String resolvedBy, Instant resolvedAt) {}
 
-    /** FS kamomadi: ochiqmi, summa (special.cost), hal qilish tarixi (eng yangisi birinchi). */
+    /** FS kamomadi: ochiqmi, summa (prices.cost), hal qilish tarixi (eng yangisi birinchi). */
     record FsShortageInfo(long saleId, String number, int shortageQty, @Schema(nullable = true) String amount, boolean open,
             boolean canResolveAsBuyer, boolean canResolveAsSeller, List<FsShortageResolution> history) {}
 

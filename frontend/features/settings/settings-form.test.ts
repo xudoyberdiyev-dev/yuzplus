@@ -3,12 +3,13 @@ import { canonicalSetting, displaySetting, settingChanges, settingError, vatRate
 
 describe("sozlama qiymati", () => {
   it("summa va butun son koʻrinishi", () => {
+    expect(canonicalSetting("SUM", "2\u00a0000\u00a0000,00")).toBe("2000000.00");
     expect(canonicalSetting("SUM", "2.000.000,00")).toBe("2000000.00");
     expect(canonicalSetting("SUM", "2 500 000")).toBe("2500000.00");
     expect(canonicalSetting("SUM", "12,5")).toBe("12.50");
     expect(canonicalSetting("DAY", "060")).toBe("60");
     expect(canonicalSetting("DAY", "6,5")).toBeNull();
-    expect(displaySetting("SUM", "2000000.00")).toBe("2.000.000,00");
+    expect(displaySetting("SUM", "2000000.00")).toBe("2\u00a0000\u00a0000,00");
     expect(displaySetting("DAY", "90")).toBe("90");
   });
 
@@ -25,7 +26,7 @@ describe("sozlama qiymati", () => {
       { key: "b", kind: "SUM" as const, min: 0, max: 0, value: "2000000.00" },
       { key: "c", kind: "PCT" as const, min: 0, max: 100, value: "20" },
     ];
-    expect(settingChanges(rows, { a: "60", b: "2.000.000,00", c: "200" })).toEqual([{ key: "a", from: "90", to: "60" }]);
+    expect(settingChanges(rows, { a: "60", b: "2\u00a0000\u00a0000,00", c: "200" })).toEqual([{ key: "a", from: "90", to: "60" }]);
   });
 
   it("QQS stavkasi", () => {

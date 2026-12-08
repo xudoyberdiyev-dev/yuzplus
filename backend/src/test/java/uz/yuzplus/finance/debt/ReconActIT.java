@@ -200,8 +200,8 @@ class ReconActIT {
             }
             assertThat(kr).isNotNull();
             assertThat(kr.getCell(4).getStringCellValue()).isEqualTo("-");
-            assertThat(kr.getCell(5).getStringCellValue()).isEqualTo("1 000,00");
-            assertThat(kr.getCell(7).getStringCellValue()).isEqualTo("1 000,00");
+            assertThat(kr.getCell(5).getStringCellValue()).isEqualTo("1\u00A0000,00");
+            assertThat(kr.getCell(7).getStringCellValue()).isEqualTo("1\u00A0000,00");
             assertThat(kr.getCell(8).getStringCellValue()).isEqualTo("-");
             assertThat(yt.getCell(4).getStringCellValue()).isEqualTo("400,00");
             assertThat(closing.getCell(5).getStringCellValue()).isEqualTo("600,00");

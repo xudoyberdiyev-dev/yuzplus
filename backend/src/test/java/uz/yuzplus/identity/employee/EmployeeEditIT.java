@@ -234,4 +234,56 @@ class EmployeeEditIT {
                         {"login":"%s","lastName":"Sinov","firstName":"Admin","roleCode":"OPERATOR"}""".formatted(adm)))
                 .andExpect(status().isBadRequest());
     }
+
+    /** XV-2 (08.12): staff.edit egasi Direktor/Admin yoki oʻzidan kuchliroq rolni bera olmaydi; boshqa filialga oʻtkaza olmaydi. */
+    @Test
+    void xv2StaffEditorCannotEscalateRolesOrBranches() throws Exception {
+        long b = branch();
+        long other = branch();
+        String code = "XV2_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "XV2 " + code).query(Long.class).single();
+        for (String k : new String[] {"staff.view", "staff.edit"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        String hr = uniq("hr");
+        employee(hr, code, b);
+        Cookie s = login(hr);
+        String body = """
+                {"login":"%s","lastName":"Karimov","firstName":"Jasur","roleCode":"%s","branchId":%d,"temporaryPassword":"Abcdefgh23"}""";
+
+        for (String role : new String[] {"DIRECTOR", "ADMIN"}) {
+            mvc.perform(json(post("/api/employees"), s, body.formatted(uniq("x."), role, b)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("employee.roleDirectorOnly"));
+        }
+        // Filial rahbari rolida tannarx (prices.cost) bor — beruvchida yoʻq
+        mvc.perform(json(post("/api/employees"), s, body.formatted(uniq("x."), "BRANCH_MANAGER", b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.roleExceedsOwn"));
+        // Boshqa filial — yoʻq
+        mvc.perform(json(post("/api/employees"), s, body.formatted(uniq("x."), "OPERATOR", other)))
+                .andExpect(status().isForbidden());
+        // Oddiy rol oʻz filialida — mumkin
+        MvcResult ok = mvc.perform(json(post("/api/employees"), s, body.formatted(uniq("x."), "OPERATOR", b)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long id = ((Number) JsonPath.read(ok.getResponse().getContentAsString(), "$.id")).longValue();
+        String login = JsonPath.read(ok.getResponse().getContentAsString(), "$.login");
+        String upd = """
+                {"login":"%s","lastName":"Karimov","firstName":"Jasur","roleCode":"%s","branchId":%d}""";
+        mvc.perform(json(put("/api/employees/" + id), s, upd.formatted(login, "ADMIN", b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.roleDirectorOnly"));
+        mvc.perform(json(put("/api/employees/" + id), s, upd.formatted(login, "OPERATOR", other)))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(put("/api/employees/" + id), s, upd.formatted(login, "OPERATOR", b)))
+                .andExpect(status().isOk());
+
+        // Direktor — Bosh administrator rolini bera oladi
+        String dir = uniq("dir");
+        employee(dir, "DIRECTOR", null);
+        mvc.perform(json(post("/api/employees"), login(dir), body.formatted(uniq("x."), "ADMIN", b)))
+                .andExpect(status().isCreated());
+    }
 }

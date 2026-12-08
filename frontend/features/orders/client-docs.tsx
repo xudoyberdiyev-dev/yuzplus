@@ -22,7 +22,7 @@ export type ClientDocKind = "INVOICE" | "OFFER" | "SPECIFICATION";
 export const CLIENT_DOC_KINDS: ClientDocKind[] = ["INVOICE", "OFFER", "SPECIFICATION"];
 
 /** FT6 ruxsati: kirim narxi chiqadigan hujjatlar. */
-export const CLIENT_DOCS_PERMISSIONS = ["orders.view", "prices.view", "invoices.costPrint"] as const;
+export const CLIENT_DOCS_PERMISSIONS = ["orders.view", "prices.view", "prices.cost"] as const;
 
 /** Shartnoma ro'yxatdagi ko'rinishi: «№ 1478 · 05.01.2026». */
 export function contractLabel(c: Pick<Contract, "number" | "signedOn">): string {

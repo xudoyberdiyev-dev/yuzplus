@@ -1,13 +1,13 @@
 // Bekatdagi hisob-kitob (sof, testlar bilan). Pul — tiyinda (bigint), float yoʻq.
 import { toTiyin } from "./format.ts";
 
-/** Kiritilgan summa (faqat raqamlar, soʻm) → maydonda koʻrinishi «800.000». */
+/** Kiritilgan summa (faqat raqamlar, soʻm) → maydonda koʻrinishi «800 000». */
 export function cashDigits(input: string): string {
   return input.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 13);
 }
 
 export function groupDigits(digits: string): string {
-  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 }
 
 /** «800000» → 80000000n tiyin. */

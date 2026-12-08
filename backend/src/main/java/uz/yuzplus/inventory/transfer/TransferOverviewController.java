@@ -25,7 +25,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 
 /**
  * Ko'chirish — bitta ro'yxat (prototip «Transfers»): ZK + OK + FS. Har tur faqat o'z ko'rish ruxsati bo'lsa qo'shiladi; filial
- * doirasi har turning o'z servisida. Summa — faqat FS va special.cost bilan.
+ * doirasi har turning o'z servisida. Summa — faqat FS va prices.cost bilan.
  */
 @RestController
 @RequestMapping("/api/transfers")
@@ -50,7 +50,7 @@ class TransferOverviewController {
 
     record TransferItem(Kind kind, long id, String number, Instant createdAt, Place from, Place to, State state,
             Direction direction, int lines, long qty, int shortageQty,
-            @Schema(nullable = true, description = "Faqat FS va special.cost ruxsati bilan") String total,
+            @Schema(nullable = true, description = "Faqat FS va prices.cost ruxsati bilan") String total,
             @Schema(nullable = true) String invoiceNumber, String createdBy) {}
 
     record TransferOverview(List<TransferItem> items, boolean truncated) {}
@@ -78,7 +78,7 @@ class TransferOverviewController {
     TransferOverview overview(@RequestParam(required = false) Long branchId, Authentication auth) {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         Set<String> auths = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(java.util.stream.Collectors.toSet());
-        boolean canCost = auths.contains("special.cost");
+        boolean canCost = auths.contains("prices.cost");
         Long me = branchId != null ? branchId : actor.allBranches() ? null : actor.branchId();
         List<TransferItem> items = new ArrayList<>();
         boolean truncated = false;

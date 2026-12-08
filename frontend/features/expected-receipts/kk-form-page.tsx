@@ -47,7 +47,7 @@ interface FormLine {
 
 /** Narxni koʻrish: tannarx huquqi bor yoki qabul qilmaydigan xodim (kirimdagidek). Ombor mudiri — yoʻq. */
 export function kkPricesVisible(me: Parameters<typeof can>[0]): boolean {
-  return can(me, "special.cost") || !can(me, "receipt.accept");
+  return can(me, "prices.cost");
 }
 
 const MONEY_RE = /^\d{1,16}([.,]\d{1,2})?$/;

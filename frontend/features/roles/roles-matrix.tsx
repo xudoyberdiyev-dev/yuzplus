@@ -109,6 +109,8 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
   const me = useMe();
   // Rol doirasini faqat Direktor oʻzgartiradi (E14); server ham tekshiradi
   const scopeLocked = me.data?.role.code !== DIRECTOR;
+  // XV-1: oʻzgartirish — faqat roles.edit bilan; roles.view — faqat koʻrish (server ham tekshiradi)
+  const editable = can(me.data, "roles.edit");
   const employees = useEmployees("all");
   const branches = useBranches();
   const perms: MatrixPermission[] = data.permissions;
@@ -163,6 +165,7 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
     id == null ? t("matrix.scAll") : ((branches.data ?? []).find((b) => b.id === id)?.name ?? "—");
 
   function click(role: string, p: MatrixPermission, e: MouseEvent<HTMLButtonElement>) {
+    if (!editable) return;
     const lock = lockOf(role, p);
     if (lock) {
       const r = e.currentTarget.getBoundingClientRect();
@@ -232,6 +235,7 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
       : undefined;
 
   function savePanel() {
+    if (!editable) return;
     if (!panel) return;
     const dup = draft.roles.some((r) => r.code !== panel.code && r.name.toLowerCase() === nameTrim.toLowerCase());
     if (panel.mode === "new") {
@@ -367,24 +371,26 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() =>
-              setPanel({
-                mode: "new",
-                name: "",
-                description: "",
-                scope: "own",
-                from: "OPERATOR",
-                home: homeOfRole("OPERATOR"),
-                tried: false,
-              })
-            }
-            className="flex h-[84px] w-[180px] flex-none items-center justify-center gap-1.5 rounded-modal border border-dashed border-border text-body font-medium text-link hover:bg-background"
-          >
-            <Plus size={16} strokeWidth={1.5} aria-hidden />
-            {t("matrix.addRole")}
-          </button>
+          {editable ? (
+            <button
+              type="button"
+              onClick={() =>
+                setPanel({
+                  mode: "new",
+                  name: "",
+                  description: "",
+                  scope: "own",
+                  from: "OPERATOR",
+                  home: homeOfRole("OPERATOR"),
+                  tried: false,
+                })
+              }
+              className="flex h-[84px] w-[180px] flex-none items-center justify-center gap-1.5 rounded-modal border border-dashed border-border text-body font-medium text-link hover:bg-background"
+            >
+              <Plus size={16} strokeWidth={1.5} aria-hidden />
+              {t("matrix.addRole")}
+            </button>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -542,27 +548,29 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-10 flex h-16 flex-none items-center justify-between gap-3 border-t border-border bg-surface px-6">
-        <span className="flex min-w-0 items-center gap-2 text-table text-text-secondary" aria-live="polite">
-          {ch.n ? (
-            <>
-              <span aria-hidden className="size-2 flex-none rounded-full bg-warning" />
-              <span className="truncate">
-                {t("matrix.changes", { n: ch.n })}
-                {ch.roles.length ? t("matrix.impact", { r: ch.roles.length, e: ch.employees }) : ""}
-              </span>
-            </>
-          ) : null}
-        </span>
-        <div className="flex flex-none gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setDraft(base)} disabled={!ch.n}>
-            {t("matrix.cancel")}
-          </Button>
-          <Button size="sm" icon={Check} loading={save.isPending} onClick={trySave}>
-            {mode === "wizard" ? t("matrix.saveNext") : t("matrix.save")}
-          </Button>
+      {editable ? (
+        <div className="sticky bottom-0 z-10 flex h-16 flex-none items-center justify-between gap-3 border-t border-border bg-surface px-6">
+          <span className="flex min-w-0 items-center gap-2 text-table text-text-secondary" aria-live="polite">
+            {ch.n ? (
+              <>
+                <span aria-hidden className="size-2 flex-none rounded-full bg-warning" />
+                <span className="truncate">
+                  {t("matrix.changes", { n: ch.n })}
+                  {ch.roles.length ? t("matrix.impact", { r: ch.roles.length, e: ch.employees }) : ""}
+                </span>
+              </>
+            ) : null}
+          </span>
+          <div className="flex flex-none gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setDraft(base)} disabled={!ch.n}>
+              {t("matrix.cancel")}
+            </Button>
+            <Button size="sm" icon={Check} loading={save.isPending} onClick={trySave}>
+              {mode === "wizard" ? t("matrix.saveNext") : t("matrix.save")}
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <Drawer
         open={!!panel}
@@ -571,12 +579,12 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
         actions={
           <div className="flex w-full items-center justify-between gap-2">
             <div className="flex">
-              {panelRole?.system && panelRole.code !== DIRECTOR ? (
+              {editable && panelRole?.system && panelRole.code !== DIRECTOR ? (
                 <Button variant="secondary" size="sm" icon={RotateCcw} onClick={askReset}>
                   {t("matrix.pReset")}
                 </Button>
               ) : null}
-              {panelRole && !panelRole.system && panelRole.active ? (
+              {editable && panelRole && !panelRole.system && panelRole.active ? (
                 <Button variant="secondary" size="sm" className="text-danger" onClick={deactivate}>
                   {t("matrix.pDeact")}
                 </Button>
@@ -586,9 +594,11 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
               <Button variant="secondary" size="sm" onClick={() => setPanel(null)}>
                 {t("matrix.cancel")}
               </Button>
-              <Button size="sm" onClick={savePanel}>
-                {t("matrix.pSave")}
-              </Button>
+              {editable ? (
+                <Button size="sm" onClick={savePanel}>
+                  {t("matrix.pSave")}
+                </Button>
+              ) : null}
             </div>
           </div>
         }

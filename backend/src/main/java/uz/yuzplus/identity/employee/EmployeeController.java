@@ -91,25 +91,25 @@ class EmployeeController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Xodim qo'shish")
-    Employees.Employee create(@Valid @RequestBody CreateEmployeeRequest r) {
+    Employees.Employee create(@Valid @RequestBody CreateEmployeeRequest r, org.springframework.security.core.Authentication auth) {
         Actor a = actor();
         if (!a.allBranches() && (r.branchId() == null || !a.canAccessBranch(r.branchId()))) {
             throw YuzplusException.forbidden("auth.forbidden");
         }
         return employees.create(new Employees.NewEmployee(r.login(), r.fullName(), r.lastName(), r.firstName(), r.middleName(),
-                r.phone(), r.position(), r.roleCode(), r.branchId(), r.temporaryPassword(), r.warehouseIds(), r.cashAccountIds()));
+                r.phone(), r.position(), r.roleCode(), r.branchId(), r.temporaryPassword(), r.warehouseIds(), r.cashAccountIds()), grantor(auth));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('staff.edit')")
     @Operation(summary = "Xodimni tahrirlash", description = "Login, rol yoki filial oʻzgarsa ochiq sessiyalari tugatiladi.")
-    Employees.Employee update(@PathVariable long id, @Valid @RequestBody UpdateEmployeeRequest r) {
+    Employees.Employee update(@PathVariable long id, @Valid @RequestBody UpdateEmployeeRequest r, org.springframework.security.core.Authentication auth) {
         Actor a = actor();
         if (!a.allBranches() && (r.branchId() == null || !a.canAccessBranch(r.branchId()))) {
             throw YuzplusException.forbidden("auth.forbidden");
         }
         return employees.update(a, id, new Employees.EmployeeChange(r.login(), r.lastName(), r.firstName(), r.middleName(),
-                r.phone(), r.position(), r.roleCode(), r.branchId(), r.warehouseIds(), r.cashAccountIds(), r.email(), r.birthDate()));
+                r.phone(), r.position(), r.roleCode(), r.branchId(), r.warehouseIds(), r.cashAccountIds(), r.email(), r.birthDate()), grantor(auth));
     }
 
     @GetMapping("/login-check")
@@ -177,5 +177,12 @@ class EmployeeController {
     @Operation(summary = "PIN-kodni bekor qilish (xodim yangisini oʻrnatadi)")
     Employees.Employee resetPin(@PathVariable long id) {
         return employees.resetPin(actor(), id);
+    }
+
+    /** XV-2: rol beruvchi — Direktormi va oʻz ruxsatlari. */
+    private static Employees.Grantor grantor(org.springframework.security.core.Authentication auth) {
+        java.util.Set<String> perms = auth.getAuthorities().stream().map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .collect(java.util.stream.Collectors.toSet());
+        return new Employees.Grantor(perms.contains("ROLE_DIRECTOR"), perms);
     }
 }

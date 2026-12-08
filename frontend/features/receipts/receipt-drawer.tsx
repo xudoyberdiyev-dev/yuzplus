@@ -222,7 +222,7 @@ function Editor({
   const canAccept = can(me.data, RECEIPT_ACCEPT);
   const canPost = can(me.data, RECEIPT_POST);
   // Narxni koʻrish — server bilan bir xil qoida: tannarx huquqi yoki qabul qilmaydigan xodim.
-  const pricesVisible = doc ? doc.pricesVisible : can(me.data, "special.cost") || !canAccept;
+  const pricesVisible = doc ? doc.pricesVisible : can(me.data, "prices.cost");
   // O15: kutilayotgan kirimdan tuzilgan kirim — qatorlari KK ga bogʻlangan, server tahrirlashga ruxsat bermaydi (faqat qabul)
   const kkLinked = doc?.expectedReceiptId != null;
   const editable = canCreate && (!doc || doc.status === "DRAFT") && (pricesVisible || !doc?.hasPrices) && !kkLinked;
@@ -1148,7 +1148,7 @@ function ReceiptRefNote({ doc }: { doc: ReceiptDetail }) {
   const t = useTranslations("receipts.refPrice");
   const me = useMe();
   const warnings = useReceiptRefWarnings(doc.id, true);
-  const canCompare = can(me.data, PRICES_REFERENCE) && (can(me.data, "prices.cost") || can(me.data, "special.cost"));
+  const canCompare = can(me.data, PRICES_REFERENCE) && can(me.data, "prices.cost");
   const list = warnings.data ?? [];
   const link = canCompare ? (
     <Link

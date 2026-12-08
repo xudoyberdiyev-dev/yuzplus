@@ -118,12 +118,21 @@ public class Roles {
      */
     @Transactional
     public Matrix save(List<RoleDraft> drafts) {
-        return save(drafts, true);
+        return save(drafts, true, null);
     }
 
     /** {@code director} — false boʻlsa rol doirasini («Barcha filiallar») oʻzgartirib boʻlmaydi (egasi E14). */
     @Transactional
     public Matrix save(List<RoleDraft> drafts, boolean director) {
+        return save(drafts, director, null);
+    }
+
+    /**
+     * XV-1: {@code grantorPermissions} — saqlayotgan xodimning oʻz ruxsatlari. Direktor boʻlmasa, oʻzida yoʻq ruxsatni
+     * hech bir rolga YANGI bera olmaydi (imtiyozni oʻzi oshirmasin). {@code null} — tekshiruvsiz (ichki chaqiruvlar).
+     */
+    @Transactional
+    public Matrix save(List<RoleDraft> drafts, boolean director, Set<String> grantorPermissions) {
         Map<String, Role> byCode = new LinkedHashMap<>();
         list().forEach(r -> byCode.put(r.code(), r));
         Map<String, String[]> meta = new LinkedHashMap<>();
@@ -164,11 +173,14 @@ public class Roles {
             Set<String> before = r == null ? Set.of() : new HashSet<>(jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r")
                     .param("r", r.id()).query(String.class).list());
             Set<String> keys = normalize(d.permissions() == null ? Set.of() : d.permissions(), before, meta);
+            if (!director) {
+                requireOwned(keys, before, grantorPermissions);
+            }
             if (r == null) {
                 create(d, keys);
                 continue;
             }
-            if ("ADMIN".equals(r.code()) && !keys.contains("roles.view")) {
+            if ("ADMIN".equals(r.code()) && !(keys.contains("roles.view") && keys.contains("roles.edit"))) {
                 throw YuzplusException.conflict("role.adminNeedsRoles");
             }
             boolean active = r.system() || d.active();
@@ -182,7 +194,8 @@ public class Roles {
             if (fieldsChanged) {
                 jdbc.sql("""
                         UPDATE role SET name = :n, description = :d, scope = :s, home_kind = :h, active = :a,
-                               updated_at = now(), version = version + 1 WHERE id = :id""")
+                               updated_at = now(), version = version + 1,
+                               perm_version = perm_version + CASE WHEN scope <> :s OR active <> :a THEN 1 ELSE 0 END WHERE id = :id""")
                         .param("n", name).param("d", desc).param("s", d.scope()).param("h", d.home()).param("a", active).param("id", r.id())
                         .update();
                 audit.record(AuditEntry.of("role.update", "role", r.id())
@@ -191,6 +204,30 @@ public class Roles {
             replacePermissions(r.id(), keys);
         }
         return matrix();
+    }
+
+    /**
+     * XV-1: yangi beriladigan (oldin yoʻq) nozik kalitlar beruvchida boʻlishi shart. Nozik — «Boshqaruv» va «Maxsus» guruhlari,
+     * tasdiqlash amallari va tannarx ({@code prices.cost}); «excl» (doirani toraytiruvchi: oʻz ombori/kassasi, markirovka) — tekshirilmaydi.
+     */
+    private void requireOwned(Set<String> keys, java.util.Collection<String> before, Set<String> grantorPermissions) {
+        if (grantorPermissions == null) {
+            return;
+        }
+        Set<String> guarded = new HashSet<>(jdbc.sql("""
+                SELECT key FROM permission
+                WHERE (grp IN ('admin', 'special') OR kind = 'approve' OR key = 'prices.cost') AND lock_kind IS DISTINCT FROM 'excl'""")
+                .query(String.class).list());
+        for (String k : new TreeSet<>(keys)) {
+            if (guarded.contains(k) && !before.contains(k) && !grantorPermissions.contains(k)) {
+                throw YuzplusException.forbidden("role.grantNotOwned", k);
+            }
+        }
+    }
+
+    /** XV-4: ruxsatlar oʻzgardi — shu rolli xodimlarning ochiq sessiyalari keyingi soʻrovda yangilanadi. */
+    private void bumpPermVersion(long roleId) {
+        jdbc.sql("UPDATE role SET perm_version = perm_version + 1 WHERE id = :r").param("r", roleId).update();
     }
 
     private static Map<String, Object> fields(String name, String desc, String scope, String home, boolean active) {
@@ -269,6 +306,7 @@ public class Roles {
         for (String k : new TreeSet<>(keys)) {
             jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
         }
+        bumpPermVersion(roleId);
         audit.record(AuditEntry.of("role.permissions", "role", roleId)
                 .change(Map.of("removed", List.copyOf(removed)), Map.of("added", List.copyOf(added))));
     }
@@ -279,6 +317,12 @@ public class Roles {
      */
     @Transactional
     public void setPermissions(String roleCode, Set<String> keys) {
+        setPermissions(roleCode, keys, true, null);
+    }
+
+    /** XV-1: Direktor boʻlmasa — oʻzida yoʻq ruxsatni yangi bera olmaydi. */
+    @Transactional
+    public void setPermissions(String roleCode, Set<String> keys, boolean director, Set<String> grantorPermissions) {
         Role role = list().stream().filter(r -> r.code().equals(roleCode)).findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if ("DIRECTOR".equals(role.code())) {
@@ -290,13 +334,17 @@ public class Roles {
                 throw YuzplusException.badRequest("role.unknownPermission", k);
             }
         }
-        if ("ADMIN".equals(role.code()) && !keys.contains("roles.view")) {
+        if ("ADMIN".equals(role.code()) && !(keys.contains("roles.view") && keys.contains("roles.edit"))) {
             throw YuzplusException.conflict("role.adminNeedsRoles");
         }
         List<String> before = jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r ORDER BY permission_key")
                 .param("r", role.id())
                 .query(String.class)
                 .list();
+        if (!director) {
+            requireOwned(keys, before, grantorPermissions);
+        }
+        bumpPermVersion(role.id());
         jdbc.sql("DELETE FROM role_permission WHERE role_id = :r").param("r", role.id()).update();
         for (String k : new TreeSet<>(keys)) {
             jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", role.id()).param("k", k).update();
@@ -312,8 +360,18 @@ public class Roles {
     /** Rol nusxasi (SPEC 3): standart rol asosida yangi rol, ruxsatlari bilan. */
     @Transactional
     public Role copy(String sourceCode, String name) {
+        return copy(sourceCode, name, true, null);
+    }
+
+    /** XV-1: Direktor boʻlmasa — manba rolda oʻzida yoʻq ruxsat boʻlsa nusxa olinmaydi. */
+    @Transactional
+    public Role copy(String sourceCode, String name, boolean director, Set<String> grantorPermissions) {
         Role source = list().stream().filter(r -> r.code().equals(sourceCode)).findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (!director) {
+            requireOwned(new HashSet<>(jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r")
+                    .param("r", source.id()).query(String.class).list()), Set.of(), grantorPermissions);
+        }
         boolean taken = jdbc.sql("SELECT EXISTS (SELECT 1 FROM role WHERE lower(name) = lower(:n))").param("n", name.strip()).query(Boolean.class).single();
         if (taken) {
             throw YuzplusException.conflict("role.nameTaken", name.strip());
