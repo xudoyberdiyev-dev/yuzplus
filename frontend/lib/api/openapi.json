@@ -1707,7 +1707,7 @@
     },
     "/api/branch-sales/{id}/pdf" : {
       "get" : {
-        "description" : "Narx, summa va QQS — faqat special.cost.",
+        "description" : "Narx, summa va QQS — faqat prices.cost.",
         "operationId" : "pdf_7",
         "parameters" : [ {
           "in" : "path",
@@ -1805,7 +1805,7 @@
     },
     "/api/branch-sales/{id}/shortage" : {
       "get" : {
-        "description" : "Ochiqmi, summa (special.cost) va hal qilish tarixi.",
+        "description" : "Ochiqmi, summa (prices.cost) va hal qilish tarixi.",
         "operationId" : "get_30",
         "parameters" : [ {
           "in" : "path",
@@ -3612,7 +3612,7 @@
     },
     "/api/counterparties/{id}/products" : {
       "get" : {
-        "description" : "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — special.cost yoki kirimni qabul qilmaydigan xodim (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.",
+        "description" : "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — faqat prices.cost (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.",
         "operationId" : "products_1",
         "parameters" : [ {
           "in" : "path",
@@ -12935,7 +12935,7 @@
     },
     "/api/price-changes/receipt-batches/{receiptId}" : {
       "get" : {
-        "description" : "Tannarx — faqat special.cost bilan.",
+        "description" : "Tannarx — faqat prices.cost bilan.",
         "operationId" : "receiptBatches",
         "parameters" : [ {
           "in" : "path",
@@ -13518,7 +13518,7 @@
     },
     "/api/prices/grid" : {
       "get" : {
-        "description" : "Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat special.cost bilan.",
+        "description" : "Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat prices.cost bilan.",
         "operationId" : "grid",
         "parameters" : [ {
           "in" : "query",
@@ -17829,7 +17829,7 @@
         "tags" : [ "roles" ]
       },
       "put" : {
-        "description" : "Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. Xodimning keyingi kirishida kuchga kiradi.",
+        "description" : "Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. XV-1: roles.edit; Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.",
         "operationId" : "save",
         "requestBody" : {
           "content" : {
@@ -17882,6 +17882,7 @@
     },
     "/api/roles/{code}/copy" : {
       "post" : {
+        "description" : "XV-1: Direktor boʻlmasa — manba rolda oʻzida yoʻq ruxsat boʻlsa rad etiladi.",
         "operationId" : "copy",
         "parameters" : [ {
           "in" : "path",
@@ -17919,7 +17920,7 @@
     },
     "/api/roles/{code}/permissions" : {
       "put" : {
-        "description" : "Direktor roli himoyalangan. Xodimning keyingi kirishida kuchga kiradi.",
+        "description" : "Direktor roli himoyalangan. XV-1: Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.",
         "operationId" : "setPermissions",
         "parameters" : [ {
           "in" : "path",
@@ -25011,7 +25012,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Birlik tannarxi — faqat special.cost"
+            "description" : "Birlik tannarxi — faqat prices.cost"
           },
           "expired" : {
             "type" : "boolean"
@@ -25247,11 +25248,11 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "costSum" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "daysLeft" : {
             "type" : "integer",
@@ -26198,7 +26199,7 @@
           },
           "total" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "totalQty" : {
             "type" : "integer",
@@ -26206,7 +26207,7 @@
           },
           "vatTotal" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           }
         },
         "required" : [ "buyer", "createdAt", "createdBy", "fromWarehouse", "fromZone", "id", "lines", "number", "seller", "shortageQty", "status", "toWarehouse", "totalQty" ]
@@ -26216,7 +26217,7 @@
         "properties" : {
           "amount" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "batchId" : {
             "type" : "integer",
@@ -26257,11 +26258,11 @@
           },
           "unitCost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "vatAmount" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "vatRate" : {
             "type" : "string"
@@ -26400,7 +26401,7 @@
           },
           "total" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           }
         },
         "required" : [ "buyer", "createdAt", "createdBy", "fromWarehouse", "fromZone", "id", "lines", "number", "qty", "seller", "shortageQty", "status", "toWarehouse" ]
@@ -31131,7 +31132,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda — faqat special.cost"
+            "description" : "Tannarxda — faqat prices.cost"
           }
         },
         "required" : [ "batches", "group", "qty" ]
@@ -31509,7 +31510,7 @@
         "properties" : {
           "amount" : {
             "type" : "string",
-            "description" : "Tannarxda; faqat special.cost"
+            "description" : "Tannarxda; faqat prices.cost"
           },
           "bearer" : {
             "type" : "string",
@@ -31517,7 +31518,7 @@
           },
           "debtChange" : {
             "type" : "string",
-            "description" : "Xaridor qarzi o'zgarishi (− kamaydi); faqat special.cost"
+            "description" : "Xaridor qarzi o'zgarishi (− kamaydi); faqat prices.cost"
           },
           "kind" : {
             "type" : "string",
@@ -33952,7 +33953,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat special.cost bilan"
+            "description" : "Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat prices.cost bilan"
           },
           "expiryDate" : {
             "type" : "string",
@@ -34606,7 +34607,7 @@
         "properties" : {
           "basePrice" : {
             "type" : "string",
-            "description" : "Kirim narxi asosida — faqat special.cost bilan"
+            "description" : "Kirim narxi asosida — faqat prices.cost bilan"
           },
           "newPrice" : {
             "type" : "string"
@@ -35631,7 +35632,7 @@
           },
           "totalCost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "totalQty" : {
             "type" : "integer",
@@ -35802,7 +35803,7 @@
         "properties" : {
           "amount" : {
             "type" : "string",
-            "description" : "Tovar — tannarx jami (faqat special.cost bilan); boshqalar — summa jami"
+            "description" : "Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa jami"
           },
           "qty" : {
             "type" : "integer",
@@ -36119,7 +36120,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "expired" : {
             "type" : "boolean",
@@ -36308,7 +36309,7 @@
           },
           "totalCost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "totalQty" : {
             "type" : "integer",
@@ -39234,7 +39235,7 @@
           },
           "showCost" : {
             "type" : "boolean",
-            "description" : "Tannarx ustunlari ko'rinadimi (special.cost)"
+            "description" : "Tannarx ustunlari ko'rinadimi (prices.cost)"
           }
         },
         "required" : [ "batchLinked", "branchId", "items", "priceTypeId", "priceTypeName", "showCost" ]
@@ -39244,7 +39245,7 @@
         "properties" : {
           "avgCost" : {
             "type" : "string",
-            "description" : "O'rtacha kirim narxi — faqat special.cost bilan"
+            "description" : "O'rtacha kirim narxi — faqat prices.cost bilan"
           },
           "basePrice" : {
             "type" : "string",
@@ -39258,7 +39259,7 @@
           },
           "costLimit" : {
             "type" : "string",
-            "description" : "Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat special.cost bilan"
+            "description" : "Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat prices.cost bilan"
           },
           "country" : {
             "type" : "string"
@@ -39269,7 +39270,7 @@
           },
           "lastCost" : {
             "type" : "string",
-            "description" : "Oxirgi kirim narxi — faqat special.cost bilan"
+            "description" : "Oxirgi kirim narxi — faqat prices.cost bilan"
           },
           "manufacturer" : {
             "type" : "string"
@@ -40180,7 +40181,7 @@
           },
           "avgCost" : {
             "type" : "string",
-            "description" : "O'rtacha tortilgan tannarx — faqat special.cost bilan"
+            "description" : "O'rtacha tortilgan tannarx — faqat prices.cost bilan"
           },
           "batches" : {
             "type" : "integer",
@@ -40289,7 +40290,7 @@
           },
           "costSum" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "country" : {
             "type" : "string"
@@ -40673,7 +40674,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Tannarx — faqat special.cost bilan"
+            "description" : "Tannarx — faqat prices.cost bilan"
           },
           "expiryDate" : {
             "type" : "string",
@@ -43615,11 +43616,11 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "receiptDupDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "receiptDupDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "RDAY", "RSUM", "DPCT" ]
+            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT" ]
           },
           "max" : {
             "type" : "integer",
@@ -44418,7 +44419,7 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost bilan"
+            "description" : "Faqat prices.cost bilan"
           },
           "expiryDate" : {
             "type" : "string",
@@ -44492,11 +44493,11 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Faqat special.cost ruxsati bilan"
+            "description" : "Faqat prices.cost ruxsati bilan"
           },
           "costSum" : {
             "type" : "string",
-            "description" : "Tannarxda summa (miqdor × tannarx) — faqat special.cost"
+            "description" : "Tannarxda summa (miqdor × tannarx) — faqat prices.cost"
           },
           "daysLeft" : {
             "type" : "integer",
@@ -44645,7 +44646,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda qoldiq — faqat special.cost"
+            "description" : "Tannarxda qoldiq — faqat prices.cost"
           },
           "warehouses" : {
             "type" : "array",
@@ -46129,7 +46130,7 @@
           },
           "total" : {
             "type" : "string",
-            "description" : "Faqat FS va special.cost ruxsati bilan"
+            "description" : "Faqat FS va prices.cost ruxsati bilan"
           }
         },
         "required" : [ "createdAt", "createdBy", "direction", "from", "id", "kind", "lines", "number", "qty", "shortageQty", "state", "to" ]
@@ -46233,7 +46234,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda — faqat special.cost"
+            "description" : "Tannarxda — faqat prices.cost"
           }
         },
         "required" : [ "batchNumber", "docId", "fromBranch", "fromWarehouse", "kind", "number", "productId", "productName", "qty", "shortage", "toBranch", "toWarehouse" ]
@@ -46263,7 +46264,7 @@
           },
           "value" : {
             "type" : "string",
-            "description" : "Tannarxda — faqat special.cost"
+            "description" : "Tannarxda — faqat prices.cost"
           },
           "warehouse" : {
             "type" : "string"

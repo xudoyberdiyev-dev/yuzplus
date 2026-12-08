@@ -691,7 +691,7 @@ export interface paths {
         };
         /**
          * FS va hisob-faktura — PDF (chop etish)
-         * @description Narx, summa va QQS — faqat special.cost.
+         * @description Narx, summa va QQS — faqat prices.cost.
          */
         get: operations["pdf_7"];
         put?: never;
@@ -751,7 +751,7 @@ export interface paths {
         };
         /**
          * FS kamomadi
-         * @description Ochiqmi, summa (special.cost) va hal qilish tarixi.
+         * @description Ochiqmi, summa (prices.cost) va hal qilish tarixi.
          */
         get: operations["get_30"];
         put?: never;
@@ -1512,7 +1512,7 @@ export interface paths {
         };
         /**
          * YB kartochkasi «Mahsulotlar»: o'tkazilgan kirimlardagi mahsulotlar (oxirgi narx, sana, soni, kirimlar)
-         * @description Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — special.cost yoki kirimni qabul qilmaydigan xodim (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.
+         * @description Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — faqat prices.cost (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.
          */
         get: operations["products_1"];
         put?: never;
@@ -5850,7 +5850,7 @@ export interface paths {
         };
         /**
          * «Kirim bo'yicha»: o'tkazilgan kirim partiyalari
-         * @description Tannarx — faqat special.cost bilan.
+         * @description Tannarx — faqat prices.cost bilan.
          */
         get: operations["receiptBatches"];
         put?: never;
@@ -6094,7 +6094,7 @@ export interface paths {
         };
         /**
          * «Narx o'rnatish» jadvali
-         * @description Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat special.cost bilan.
+         * @description Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat prices.cost bilan.
          */
         get: operations["grid"];
         put?: never;
@@ -7858,7 +7858,7 @@ export interface paths {
         get: operations["matrix"];
         /**
          * Matritsani saqlash
-         * @description Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. Xodimning keyingi kirishida kuchga kiradi.
+         * @description Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. XV-1: roles.edit; Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.
          */
         put: operations["save"];
         post?: never;
@@ -7897,7 +7897,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rol nusxasi */
+        /**
+         * Rol nusxasi
+         * @description XV-1: Direktor boʻlmasa — manba rolda oʻzida yoʻq ruxsat boʻlsa rad etiladi.
+         */
         post: operations["copy"];
         delete?: never;
         options?: never;
@@ -7915,7 +7918,7 @@ export interface paths {
         get?: never;
         /**
          * Rol ruxsatlarini saqlash
-         * @description Direktor roli himoyalangan. Xodimning keyingi kirishida kuchga kiradi.
+         * @description Direktor roli himoyalangan. XV-1: Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.
          */
         put: operations["setPermissions"];
         post?: never;
@@ -11176,7 +11179,7 @@ export interface components {
             branch: string;
             /** Format: int64 */
             closed: number;
-            /** @description Birlik tannarxi — faqat special.cost */
+            /** @description Birlik tannarxi — faqat prices.cost */
             cost?: string;
             expired: boolean;
             /** Format: date */
@@ -11280,9 +11283,9 @@ export interface components {
             /** Format: int64 */
             branchId: number;
             controlled: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             cost?: string;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             costSum?: string;
             /**
              * Format: int64
@@ -11653,15 +11656,15 @@ export interface components {
             status: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
             toWarehouse: components["schemas"]["WarehouseRef"];
             toZone?: components["schemas"]["ZoneRef"];
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             total?: string;
             /** Format: int64 */
             totalQty: number;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             vatTotal?: string;
         };
         BranchSaleLine: {
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             amount?: string;
             /** Format: int64 */
             batchId: number;
@@ -11680,9 +11683,9 @@ export interface components {
             qty: number;
             /** Format: int32 */
             receivedQty?: number;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             unitCost?: string;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             vatAmount?: string;
             vatRate?: string;
         };
@@ -11735,7 +11738,7 @@ export interface components {
             status: "DRAFT" | "IN_TRANSIT" | "RECEIVED" | "CANCELLED";
             toWarehouse: components["schemas"]["WarehouseRef"];
             toZone?: components["schemas"]["ZoneRef"];
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             total?: string;
         };
         BranchSigners: {
@@ -13578,7 +13581,7 @@ export interface components {
             group: string;
             /** Format: int64 */
             qty: number;
-            /** @description Tannarxda — faqat special.cost */
+            /** @description Tannarxda — faqat prices.cost */
             value?: string;
         };
         ExtraColumn: {
@@ -13718,11 +13721,11 @@ export interface components {
             shortageQty: number;
         };
         FsShortageResolution: {
-            /** @description Tannarxda; faqat special.cost */
+            /** @description Tannarxda; faqat prices.cost */
             amount?: string;
             /** @enum {string} */
             bearer: "BUYER" | "SELLER";
-            /** @description Xaridor qarzi o'zgarishi (− kamaydi); faqat special.cost */
+            /** @description Xaridor qarzi o'zgarishi (− kamaydi); faqat prices.cost */
             debtChange?: string;
             /** @enum {string} */
             kind: "WRITE_OFF" | "RETURN";
@@ -14672,7 +14675,7 @@ export interface components {
             bigChange: boolean;
             /** @description O'zgarish, % */
             changePercent?: string;
-            /** @description Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat special.cost bilan */
+            /** @description Tannarx (QQS bilan): partiya qatori — partiya tannarxi, mahsulot qatori — filialdagi qoldig'i bor partiyalarning eng yuqori tannarxi; faqat prices.cost bilan */
             cost?: string;
             /** Format: date */
             expiryDate?: string;
@@ -14987,7 +14990,7 @@ export interface components {
             unmarkedOnly: boolean;
         };
         MarkupLine: {
-            /** @description Kirim narxi asosida — faqat special.cost bilan */
+            /** @description Kirim narxi asosida — faqat prices.cost bilan */
             basePrice?: string;
             newPrice?: string;
             oldPrice?: string;
@@ -15417,7 +15420,7 @@ export interface components {
             source: "MANUAL" | "IMPORT";
             /** @enum {string} */
             status: "DRAFT" | "POSTED" | "CANCELLED";
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             totalCost?: string;
             /** Format: int64 */
             totalQty: number;
@@ -15483,7 +15486,7 @@ export interface components {
             posted: boolean;
         };
         OpeningFileSection: {
-            /** @description Tovar — tannarx jami (faqat special.cost bilan); boshqalar — summa jami */
+            /** @description Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa jami */
             amount?: string;
             /**
              * Format: int64
@@ -15617,7 +15620,7 @@ export interface components {
             batchId?: number;
             batchNumber: string;
             bonus: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             cost?: string;
             /** @description Yaroqlilik qoldiq sanasigacha tugagan */
             expired: boolean;
@@ -15694,7 +15697,7 @@ export interface components {
             source: "MANUAL" | "IMPORT";
             /** @enum {string} */
             status: "DRAFT" | "POSTED" | "CANCELLED";
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             totalCost?: string;
             /** Format: int64 */
             totalQty: number;
@@ -16931,22 +16934,22 @@ export interface components {
             /** Format: int64 */
             priceTypeId: number;
             priceTypeName: string;
-            /** @description Tannarx ustunlari ko'rinadimi (special.cost) */
+            /** @description Tannarx ustunlari ko'rinadimi (prices.cost) */
             showCost: boolean;
         };
         PriceGridRow: {
-            /** @description O'rtacha kirim narxi — faqat special.cost bilan */
+            /** @description O'rtacha kirim narxi — faqat prices.cost bilan */
             avgCost?: string;
             /** @description Bazaviy tur narxi */
             basePrice?: string;
             category?: string;
             code: string;
-            /** @description Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat special.cost bilan */
+            /** @description Tannarx chegarasi (qoldiqdagi eng yuqori) — faqat prices.cost bilan */
             costLimit?: string;
             country?: string;
             /** @description Bugun amaldagi narx (QQS bilan) */
             currentPrice?: string;
-            /** @description Oxirgi kirim narxi — faqat special.cost bilan */
+            /** @description Oxirgi kirim narxi — faqat prices.cost bilan */
             lastCost?: string;
             manufacturer?: string;
             name: string;
@@ -17286,7 +17289,7 @@ export interface components {
         ProductStockCard: {
             /** Format: int64 */
             available: number;
-            /** @description O'rtacha tortilgan tannarx — faqat special.cost bilan */
+            /** @description O'rtacha tortilgan tannarx — faqat prices.cost bilan */
             avgCost?: string;
             /** Format: int64 */
             batches: number;
@@ -17333,7 +17336,7 @@ export interface components {
             closed: number;
             code: string;
             controlled: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             costSum?: string;
             country?: string;
             /** Format: date */
@@ -17515,7 +17518,7 @@ export interface components {
                 [key: string]: string;
             };
             bonus: boolean;
-            /** @description Tannarx — faqat special.cost bilan */
+            /** @description Tannarx — faqat prices.cost bilan */
             cost?: string;
             /** Format: date */
             expiryDate: string;
@@ -18722,9 +18725,9 @@ export interface components {
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
-            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM" | "DPCT";
+            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT";
             /** Format: int64 */
             max: number;
             /** Format: int64 */
@@ -19028,7 +19031,7 @@ export interface components {
             branch: string;
             /** Format: int64 */
             branchId: number;
-            /** @description Faqat special.cost bilan */
+            /** @description Faqat prices.cost bilan */
             cost?: string;
             /** Format: date */
             expiryDate: string;
@@ -19061,9 +19064,9 @@ export interface components {
             batchId: number;
             batchNumber: string;
             bonus: boolean;
-            /** @description Faqat special.cost ruxsati bilan */
+            /** @description Faqat prices.cost ruxsati bilan */
             cost?: string;
-            /** @description Tannarxda summa (miqdor × tannarx) — faqat special.cost */
+            /** @description Tannarxda summa (miqdor × tannarx) — faqat prices.cost */
             costSum?: string;
             /**
              * Format: int64
@@ -19138,7 +19141,7 @@ export interface components {
              * @description Yo'lda (OK va FS jo'natilgan, qabul qilinmagan + hal qilinmagan kamomad) — dona
              */
             transitQty: number;
-            /** @description Tannarxda qoldiq — faqat special.cost */
+            /** @description Tannarxda qoldiq — faqat prices.cost */
             value?: string;
             /** @description Variantlar soni — partiya × zona qatorlari, filial doirasida */
             warehouses: components["schemas"]["Facet"][];
@@ -19753,7 +19756,7 @@ export interface components {
             /** @enum {string} */
             state: "PENDING" | "POSTED" | "REJECTED" | "DRAFT" | "TRANSIT" | "RECEIVED" | "DIFF" | "CANCELLED";
             to: components["schemas"]["Place"];
-            /** @description Faqat FS va special.cost ruxsati bilan */
+            /** @description Faqat FS va prices.cost ruxsati bilan */
             total?: string;
         };
         TransferOverview: {
@@ -19798,7 +19801,7 @@ export interface components {
             shortage: boolean;
             toBranch: string;
             toWarehouse: string;
-            /** @description Tannarxda — faqat special.cost */
+            /** @description Tannarxda — faqat prices.cost */
             value?: string;
         };
         TreeNode: {
@@ -19814,7 +19817,7 @@ export interface components {
             products: number;
             /** Format: int64 */
             qty: number;
-            /** @description Tannarxda — faqat special.cost */
+            /** @description Tannarxda — faqat prices.cost */
             value?: string;
             warehouse?: string;
             /** Format: int64 */
