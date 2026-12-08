@@ -17176,6 +17176,65 @@
         "tags" : [ "reserve-codes" ]
       }
     },
+    "/api/reserve-codes/bulk/use" : {
+      "post" : {
+        "description" : "Bitta tranzaksiya: hammasi yoki hech biri; izoh hammasiga bitta.",
+        "operationId" : "bulkUse",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveBulkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReserveBulkResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: tanlanganlarni «Ishlatildi»",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/bulk/write-off" : {
+      "post" : {
+        "operationId" : "bulkWriteOff",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveBulkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReserveBulkResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: tanlanganlarni hisobdan chiqarish",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
     "/api/reserve-codes/export" : {
       "get" : {
         "operationId" : "export_1",
@@ -17241,6 +17300,177 @@
           }
         },
         "summary" : "Zaxira kodlar .xlsx",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/export-selected" : {
+      "post" : {
+        "operationId" : "exportSelected",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReserveSelection"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: tanlangan kodlar .xlsx",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/group-codes" : {
+      "get" : {
+        "operationId" : "groupCodes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "batch",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReserveGroupCode"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: guruh ichidagi kodlar",
+        "tags" : [ "reserve-codes" ]
+      }
+    },
+    "/api/reserve-codes/groups" : {
+      "get" : {
+        "description" : "Dori + seriya + buyurtma bo'yicha; filtrlar kodlarga qo'llanadi.",
+        "operationId" : "groups",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "productId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "coverage",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARTIAL", "FULL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReserveGroupPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-3: zaxira kodlar guruhlari",
         "tags" : [ "reserve-codes" ]
       }
     },
@@ -41132,6 +41362,45 @@
         },
         "required" : [ "customerOwned", "from", "items", "page", "reserveOwned", "size", "sold", "to", "total" ]
       },
+      "ReserveBulkRequest" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReserveGroupKey"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 5000,
+            "minItems" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "groups", "ids", "note" ]
+      },
+      "ReserveBulkResult" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Yopilgan kodlar soni"
+          }
+        },
+        "required" : [ "count" ]
+      },
       "ReserveCloseRequest" : {
         "type" : "object",
         "properties" : {
@@ -41258,6 +41527,161 @@
           }
         },
         "required" : [ "inReserve", "items", "page", "size", "total", "used", "writtenOff" ]
+      },
+      "ReserveGroup" : {
+        "type" : "object",
+        "properties" : {
+          "batch" : {
+            "type" : "string",
+            "description" : "Partiya (seriya); bo'lmasa bo'sh satr"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Oxirgi kod zaxiraga tushgan payt"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "inReserve" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Guruhdagi kodlar (filtr bo'yicha)"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenOff" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "batch", "branch", "createdAt", "customer", "inReserve", "orderId", "orderNumber", "productId", "productName", "total", "used", "writtenOff" ]
+      },
+      "ReserveGroupCode" : {
+        "type" : "object",
+        "properties" : {
+          "gtin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scanned" : {
+            "type" : "string",
+            "description" : "To'liq skanerlangan kod"
+          },
+          "serial" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "IN_RESERVE", "USED", "WRITTEN_OFF" ]
+          }
+        },
+        "required" : [ "gtin", "id", "scanned", "serial", "status" ]
+      },
+      "ReserveGroupKey" : {
+        "type" : "object",
+        "properties" : {
+          "batch" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "batch", "orderId", "productId" ]
+      },
+      "ReserveGroupPage" : {
+        "type" : "object",
+        "properties" : {
+          "inReserve" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Kodlar soni holat bo'yicha (boshqa filtrlar bilan)"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReserveGroup"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenOff" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "inReserve", "items", "page", "size", "total", "used", "writtenOff" ]
+      },
+      "ReserveSelection" : {
+        "type" : "object",
+        "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReserveGroupKey"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 5000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "groups", "ids" ]
       },
       "ReservedBatch" : {
         "type" : "object",

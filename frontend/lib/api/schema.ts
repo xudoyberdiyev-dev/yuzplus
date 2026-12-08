@@ -7590,6 +7590,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reserve-codes/bulk/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T8-3: tanlanganlarni «Ishlatildi»
+         * @description Bitta tranzaksiya: hammasi yoki hech biri; izoh hammasiga bitta.
+         */
+        post: operations["bulkUse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/bulk/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** T8-3: tanlanganlarni hisobdan chiqarish */
+        post: operations["bulkWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reserve-codes/export": {
         parameters: {
             query?: never;
@@ -7599,6 +7636,60 @@ export interface paths {
         };
         /** Zaxira kodlar .xlsx */
         get: operations["export_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/export-selected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** T8-3: tanlangan kodlar .xlsx */
+        post: operations["exportSelected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/group-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** T8-3: guruh ichidagi kodlar */
+        get: operations["groupCodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reserve-codes/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * T8-3: zaxira kodlar guruhlari
+         * @description Dori + seriya + buyurtma bo'yicha; filtrlar kodlarga qo'llanadi.
+         */
+        get: operations["groups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17690,6 +17781,18 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        ReserveBulkRequest: {
+            groups: components["schemas"]["ReserveGroupKey"][];
+            ids: number[];
+            note: string;
+        };
+        ReserveBulkResult: {
+            /**
+             * Format: int32
+             * @description Yopilgan kodlar soni
+             */
+            count: number;
+        };
         ReserveCloseRequest: {
             note: string;
         };
@@ -17749,6 +17852,73 @@ export interface components {
             used: number;
             /** Format: int64 */
             writtenOff: number;
+        };
+        ReserveGroup: {
+            /** @description Partiya (seriya); bo'lmasa bo'sh satr */
+            batch: string;
+            branch: string;
+            /**
+             * Format: date-time
+             * @description Oxirgi kod zaxiraga tushgan payt
+             */
+            createdAt: string;
+            customer: string;
+            /** Format: int64 */
+            inReserve: number;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * Format: int64
+             * @description Guruhdagi kodlar (filtr bo'yicha)
+             */
+            total: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            writtenOff: number;
+        };
+        ReserveGroupCode: {
+            gtin: string;
+            /** Format: int64 */
+            id: number;
+            /** @description To'liq skanerlangan kod */
+            scanned: string;
+            serial: string;
+            /** @enum {string} */
+            status: "IN_RESERVE" | "USED" | "WRITTEN_OFF";
+        };
+        ReserveGroupKey: {
+            batch: string;
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            productId: number;
+        };
+        ReserveGroupPage: {
+            /**
+             * Format: int64
+             * @description Kodlar soni holat bo'yicha (boshqa filtrlar bilan)
+             */
+            inReserve: number;
+            items: components["schemas"]["ReserveGroup"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            writtenOff: number;
+        };
+        ReserveSelection: {
+            groups: components["schemas"]["ReserveGroupKey"][];
+            ids: number[];
         };
         ReservedBatch: {
             batch: string;
@@ -31108,6 +31278,54 @@ export interface operations {
             };
         };
     };
+    bulkUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveBulkResult"];
+                };
+            };
+        };
+    };
+    bulkWriteOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveBulkResult"];
+                };
+            };
+        };
+    };
     export_1: {
         parameters: {
             query?: {
@@ -31131,6 +31349,83 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    exportSelected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    groupCodes: {
+        parameters: {
+            query: {
+                orderId: number;
+                productId: number;
+                batch?: string;
+                status?: "IN_RESERVE" | "USED" | "WRITTEN_OFF";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveGroupCode"][];
+                };
+            };
+        };
+    };
+    groups: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                productId?: number;
+                status?: "IN_RESERVE" | "USED" | "WRITTEN_OFF";
+                from?: string;
+                to?: string;
+                q?: string;
+                coverage?: "PARTIAL" | "FULL";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReserveGroupPage"];
+                };
             };
         };
     };
