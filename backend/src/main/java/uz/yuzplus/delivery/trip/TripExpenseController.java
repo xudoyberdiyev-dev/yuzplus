@@ -136,6 +136,89 @@ class TripExpenseController {
                 .body(p.data());
     }
 
+    // ===== T8-1: haydovchi ilovasi «Xarajatlar» boʻlimi =====
+
+    record DriverExpenseRequest(@Schema(nullable = true, description = "Reys (ixtiyoriy); boʻlmasa — reyssiz, manba faqat OWN") Long tripId,
+            @NotNull(message = "{validation.required}") TripMoney.Kind kind,
+            @NotNull(message = "{validation.required}") @Size(max = 24) String amount,
+            @NotNull(message = "{validation.required}") TripExpenses.Source source,
+            @Schema(nullable = true) @Size(max = 300) String note,
+            @Schema(nullable = true) @DecimalMin("0.01") @DecimalMax("10000") BigDecimal liters,
+            @Schema(nullable = true) @Size(max = 24) String price,
+            @Schema(nullable = true) @Min(0) @jakarta.validation.constraints.Max(9_999_999) Integer odometer,
+            @Schema(nullable = true) @DecimalMin("-90") @DecimalMax("90") BigDecimal lat,
+            @Schema(nullable = true) @DecimalMin("-180") @DecimalMax("180") BigDecimal lng,
+            @Schema(nullable = true) Instant spentAt,
+            @Schema(nullable = true) UUID clientUuid) {}
+
+    record DecideRequest(@NotNull(message = "{validation.required}") Boolean approve,
+            @Schema(nullable = true, description = "Tasdiqlashda — kassa") Long accountId,
+            @Schema(nullable = true, description = "Rad etishda majburiy") @Size(max = 300) String reason) {}
+
+    @PostMapping("/api/driver/expenses")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('trip.driver')")
+    @Operation(summary = "T8-1: xarajat yozish (reys ixtiyoriy)", description = "Reyssiz — manba faqat «oʻz pulidan»; rasmlar keyin yuklanadi.")
+    ExpenseCreated addDriverExpense(@Valid @RequestBody DriverExpenseRequest r) {
+        TripExpenses.NewExpense e = new TripExpenses.NewExpense(r.kind(), parseMoney(r.amount()), r.source(), r.note(), r.liters(),
+                r.price() == null || r.price().isBlank() ? null : parseMoney(r.price()), r.odometer(), r.lat(), r.lng(), r.spentAt(), r.clientUuid());
+        return new ExpenseCreated(r.tripId() == null ? expenses.addNoTripExpense(actor(), e) : expenses.addExpense(actor(), r.tripId(), e));
+    }
+
+    @PostMapping(value = "/api/driver/expenses/{expenseId}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('trip.driver')")
+    @Operation(summary = "T8-1: chek rasmi (bir nechta, ≤ 10)", description = "JPEG/PNG/WEBP, ≤ 5 MB; hal qilinmaguncha.")
+    PhotoResult addDriverPhoto(@PathVariable long expenseId, @RequestParam("file") MultipartFile file) throws java.io.IOException {
+        return new PhotoResult(expenses.addPhoto(actor(), expenseId, file.getContentType(), file.getBytes()));
+    }
+
+    @GetMapping("/api/driver/expenses")
+    @PreAuthorize("hasAuthority('trip.driver')")
+    @Operation(summary = "T8-1: mening xarajatlarim (oy boʻyicha)", description = "Faqat oʻz xarajatlari: reysli va reyssiz; oy jami va tasdiq kutayotgan.")
+    TripExpenses.MyExpenses myExpenses(@RequestParam(required = false) @Schema(description = "YYYY-MM; boʻlmasa joriy oy") String month) {
+        java.time.YearMonth m;
+        try {
+            m = month == null || month.isBlank() ? java.time.YearMonth.now(ZoneId.of("Asia/Tashkent")) : java.time.YearMonth.parse(month.strip());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw YuzplusException.badRequest("cash.periodInvalid");
+        }
+        return expenses.mine(actor(), m);
+    }
+
+    @GetMapping("/api/trip-expenses/{expenseId}/photos")
+    @PreAuthorize(WIDE)
+    @Operation(summary = "T8-1: xarajat rasmlari (id lar)")
+    List<Long> photoIds(@PathVariable long expenseId) {
+        return expenses.photoIds(actor(), expenseId, wide());
+    }
+
+    @GetMapping("/api/trip-expenses/{expenseId}/photos/{photoId}")
+    @PreAuthorize(WIDE)
+    @Operation(summary = "T8-1: bitta rasm")
+    ResponseEntity<byte[]> photoById(@PathVariable long expenseId, @PathVariable long photoId) {
+        TripExpenses.Photo p = expenses.photo(actor(), expenseId, photoId, wide());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(p.contentType()))
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(p.data());
+    }
+
+    @GetMapping("/api/trip-expenses/no-trip")
+    @PreAuthorize("hasAuthority('payments.mt')")
+    @Operation(summary = "T8-1: tasdiq kutayotgan reyssiz xarajatlar", description = "Kassa → «Haydovchilardan naqd» yonida.")
+    List<TripExpenses.TripExpense> noTrip(@RequestParam(required = false) Long branchId) {
+        return expenses.pendingNoTrip(actor(), branchId);
+    }
+
+    @PostMapping("/api/trip-expenses/{expenseId}/decide")
+    @PreAuthorize("hasAuthority('payments.mt')")
+    @Operation(summary = "T8-1: reyssiz xarajatni tasdiqlash / rad etish", description = "Tasdiq — KO chiqim (haydovchiga), rad — sabab bilan.")
+    TripExpenses.TripExpense decide(@PathVariable long expenseId, @Valid @RequestBody DecideRequest r) {
+        return expenses.decideNoTrip(actor(), expenseId, r.approve(), r.reason(), r.accountId());
+    }
+
     @GetMapping("/api/trip-expenses")
     @PreAuthorize("hasAuthority('tripExpenses.view')")
     @Operation(summary = "Yoʻl xarajatlari: roʻyxat va hisobot", description = "Haydovchi / mashina / oy / tur boʻyicha; 1 km ga soʻm — odometr boʻyicha.")
