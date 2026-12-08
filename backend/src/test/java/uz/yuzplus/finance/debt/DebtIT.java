@@ -191,7 +191,7 @@ class DebtIT {
                 .andReturn().getResponse().getContentAsByteArray();
         // O17: egasi shabloni — standart rus tilida, ikki tomonlama ustunlar, qarz so'z bilan, qarzni tan olish xati (mijoz qarzdor)
         try (var pdfDoc = org.apache.pdfbox.Loader.loadPDF(actPdf)) {
-            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc))
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(pdfDoc).replace('\u00A0', ' '))
                     .contains("Акт сверки взаимных расчетов", "Сальдо начальное", "Обороты за период", "Сальдо конечное", "3 700,00",
                             "2 900,00", "по данным", "Две тысячи девятьсот сум 00 тийин", "расхождений не выявлено",
                             "Письмо о признании суммы задолженности", "М.П.");
@@ -222,7 +222,7 @@ class DebtIT {
                     all.append(cell.toString()).append('|');
                 }
             }
-            assertThat(all.toString()).contains("Сальдо конечное", "2 900,00", "Письмо о признании суммы задолженности");
+            assertThat(all.toString()).contains("Сальдо конечное", "2\u00A0900,00", "Письмо о признании суммы задолженности");
         }
         mvc.perform(get("/api/debts/customers/" + c1 + "/act/pdf").param("branchId", "" + other).cookie(cashier)).andExpect(status().isNotFound());
         mvc.perform(get("/api/debts/customers/" + c1 + "/act").param("branchId", "" + b).param("from", t.plusDays(1).toString())
