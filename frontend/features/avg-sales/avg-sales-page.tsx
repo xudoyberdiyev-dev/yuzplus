@@ -177,7 +177,7 @@ export function AvgSalesPage() {
   const errorMessage = list.error ? describeError(list.error).message : null;
 
   const filters = (
-    <div className="grid gap-3 border-b border-border px-5 py-4 sm:grid-cols-[minmax(220px,2fr)_minmax(160px,1fr)_minmax(150px,1fr)_120px_auto] sm:items-end">
+    <div className="grid gap-3 border-b border-border px-5 py-4 sm:grid-cols-[minmax(220px,2fr)_minmax(160px,1fr)_minmax(150px,1fr)_190px_auto] sm:items-end">
       <Select
         multiple
         label={t("filter.products")}
