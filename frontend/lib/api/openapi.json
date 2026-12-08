@@ -4758,6 +4758,109 @@
         "tags" : [ "dictionaries" ]
       }
     },
+    "/api/driver/expenses" : {
+      "get" : {
+        "description" : "Faqat oʻz xarajatlari: reysli va reyssiz; oy jami va tasdiq kutayotgan.",
+        "operationId" : "myExpenses",
+        "parameters" : [ {
+          "description" : "YYYY-MM; boʻlmasa joriy oy",
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "description" : "YYYY-MM; boʻlmasa joriy oy"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyExpenses"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: mening xarajatlarim (oy boʻyicha)",
+        "tags" : [ "trip-expenses" ]
+      },
+      "post" : {
+        "description" : "Reyssiz — manba faqat «oʻz pulidan»; rasmlar keyin yuklanadi.",
+        "operationId" : "addDriverExpense",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DriverExpenseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExpenseCreated"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "T8-1: xarajat yozish (reys ixtiyoriy)",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/driver/expenses/{expenseId}/photos" : {
+      "post" : {
+        "description" : "JPEG/PNG/WEBP, ≤ 5 MB; hal qilinmaguncha.",
+        "operationId" : "addDriverPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PhotoResult"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "T8-1: chek rasmi (bir nechta, ≤ 10)",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
     "/api/employee-lookup" : {
       "get" : {
         "operationId" : "list_37",
@@ -20248,6 +20351,77 @@
         "tags" : [ "trip-expenses" ]
       }
     },
+    "/api/trip-expenses/no-trip" : {
+      "get" : {
+        "description" : "Kassa → «Haydovchilardan naqd» yonida.",
+        "operationId" : "noTrip",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TripExpense"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: tasdiq kutayotgan reyssiz xarajatlar",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/trip-expenses/{expenseId}/decide" : {
+      "post" : {
+        "description" : "Tasdiq — KO chiqim (haydovchiga), rad — sabab bilan.",
+        "operationId" : "decide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecideRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TripExpense"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: reyssiz xarajatni tasdiqlash / rad etish",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
     "/api/trip-expenses/{expenseId}/photo" : {
       "get" : {
         "operationId" : "photoView",
@@ -20274,6 +20448,75 @@
           }
         },
         "summary" : "Chek rasmini koʻrish",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/trip-expenses/{expenseId}/photos" : {
+      "get" : {
+        "operationId" : "photoIds",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: xarajat rasmlari (id lar)",
+        "tags" : [ "trip-expenses" ]
+      }
+    },
+    "/api/trip-expenses/{expenseId}/photos/{photoId}" : {
+      "get" : {
+        "operationId" : "photoById",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "expenseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "photoId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T8-1: bitta rasm",
         "tags" : [ "trip-expenses" ]
       }
     },
@@ -29041,6 +29284,26 @@
         },
         "required" : [ "branches", "debt", "id", "maxOverdueDays", "name", "overdue" ]
       },
+      "DecideRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tasdiqlashda — kassa"
+          },
+          "approve" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Rad etishda majburiy",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "approve" ]
+      },
       "DecisionRequest" : {
         "type" : "object",
         "properties" : {
@@ -29303,6 +29566,69 @@
           }
         },
         "required" : [ "amount", "collectedAt", "customer", "customerId", "driver", "orderNumber", "stopId", "tripId", "tripNumber", "tripStatus" ]
+      },
+      "DriverExpenseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 24,
+            "minLength" : 0
+          },
+          "clientUuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "FUEL", "MEAL", "TOLL", "REPAIR", "OTHER" ]
+          },
+          "lat" : {
+            "type" : "number",
+            "maximum" : 90,
+            "minimum" : -90
+          },
+          "liters" : {
+            "type" : "number",
+            "maximum" : 10000,
+            "minimum" : 0.01
+          },
+          "lng" : {
+            "type" : "number",
+            "maximum" : 180,
+            "minimum" : -180
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "odometer" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 9999999,
+            "minimum" : 0
+          },
+          "price" : {
+            "type" : "string",
+            "maxLength" : 24,
+            "minLength" : 0
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "ADVANCE", "OWN", "COLLECTED" ]
+          },
+          "spentAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Reys (ixtiyoriy); boʻlmasa — reyssiz, manba faqat OWN"
+          }
+        },
+        "required" : [ "amount", "kind", "source" ]
       },
       "DriverOption" : {
         "type" : "object",
@@ -34393,6 +34719,38 @@
           }
         },
         "required" : [ "at", "balance", "branch", "docId", "docNumber", "docType", "in", "out", "warehouse" ]
+      },
+      "MyExpenses" : {
+        "type" : "object",
+        "properties" : {
+          "approved" : {
+            "type" : "string",
+            "description" : "Tasdiqlangan (summa)"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TripExpense"
+            }
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "Oy, YYYY-MM"
+          },
+          "pending" : {
+            "type" : "string",
+            "description" : "Tasdiq kutmoqda (summa)"
+          },
+          "pendingCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "string",
+            "description" : "Oy jami (rad etilganlarsiz)"
+          }
+        },
+        "required" : [ "approved", "items", "month", "pending", "pendingCount", "total" ]
       },
       "NavBadgesView" : {
         "type" : "object",
@@ -45811,7 +46169,8 @@
           },
           "tripId" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "T8-1: reyssiz — null"
           },
           "tripNumber" : {
             "type" : "string"
@@ -45820,7 +46179,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "amount", "driver", "id", "kind", "overLimit", "photos", "settled", "source", "spentAt", "status", "tripId", "tripNumber", "vehicle" ]
+        "required" : [ "amount", "driver", "id", "kind", "overLimit", "photos", "settled", "source", "spentAt", "status" ]
       },
       "TripMoneyView" : {
         "type" : "object",

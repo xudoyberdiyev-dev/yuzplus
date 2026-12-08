@@ -55,7 +55,8 @@
   "tabs": {
     "trip": "Reys",
     "history": "Tarix",
-    "profile": "Profil"
+    "profile": "Profil",
+    "expenses": "Xarajatlar"
   },
   "common": {
     "retry": "Qayta urinish",
@@ -313,5 +314,26 @@
       "needMethod": "Online usulini tanlang: karta, Click, Payme yoki bank.",
       "mixedBoth": "Aralashda naqd va online — ikkalasi ham boʻlsin."
     }
+  },
+  "myexp": {
+    "title": "Xarajatlar",
+    "month": "Shu oy",
+    "pending": "Tasdiq kutmoqda",
+    "noTrip": "reyssiz",
+    "photos": "{count} ta rasm",
+    "trip": "Reys (ixtiyoriy)",
+    "tripNone": "Reyssiz",
+    "tripHint": "Reyssiz xarajat oʻz pulingizdan hisoblanadi — kassir tasdiqlasa, kassadan qaytariladi.",
+    "receipts": "Chek / rasmlar",
+    "camera": "Suratga olish",
+    "gallery": "Galereyadan",
+    "removePhoto": "Rasmni olib tashlash",
+    "photosMax": "Koʻpi bilan 10 ta rasm.",
+    "galleryDenied": "Galereyaga ruxsat berilmagan. Telefon sozlamalarida ruxsat bering.",
+    "emptyMonth": "Bu oyda xarajat yoʻq",
+    "prevMonth": "Oldingi oy",
+    "nextMonth": "Keyingi oy",
+    "rejected": "Rad etildi: {reason}",
+    "kindLabel": "Turi"
   }
 }

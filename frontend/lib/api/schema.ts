@@ -2012,6 +2012,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/driver/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * T8-1: mening xarajatlarim (oy boʻyicha)
+         * @description Faqat oʻz xarajatlari: reysli va reyssiz; oy jami va tasdiq kutayotgan.
+         */
+        get: operations["myExpenses"];
+        put?: never;
+        /**
+         * T8-1: xarajat yozish (reys ixtiyoriy)
+         * @description Reyssiz — manba faqat «oʻz pulidan»; rasmlar keyin yuklanadi.
+         */
+        post: operations["addDriverExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driver/expenses/{expenseId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T8-1: chek rasmi (bir nechta, ≤ 10)
+         * @description JPEG/PNG/WEBP, ≤ 5 MB; hal qilinmaguncha.
+         */
+        post: operations["addDriverPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/employee-lookup": {
         parameters: {
             query?: never;
@@ -8953,6 +8997,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trip-expenses/no-trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * T8-1: tasdiq kutayotgan reyssiz xarajatlar
+         * @description Kassa → «Haydovchilardan naqd» yonida.
+         */
+        get: operations["noTrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trip-expenses/{expenseId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * T8-1: reyssiz xarajatni tasdiqlash / rad etish
+         * @description Tasdiq — KO chiqim (haydovchiga), rad — sabab bilan.
+         */
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trip-expenses/{expenseId}/photo": {
         parameters: {
             query?: never;
@@ -8962,6 +9046,40 @@ export interface paths {
         };
         /** Chek rasmini koʻrish */
         get: operations["photoView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trip-expenses/{expenseId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** T8-1: xarajat rasmlari (id lar) */
+        get: operations["photoIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trip-expenses/{expenseId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** T8-1: bitta rasm */
+        get: operations["photoById"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12722,6 +12840,16 @@ export interface components {
             name: string;
             overdue: string;
         };
+        DecideRequest: {
+            /**
+             * Format: int64
+             * @description Tasdiqlashda — kassa
+             */
+            accountId?: number;
+            approve: boolean;
+            /** @description Rad etishda majburiy */
+            reason?: string;
+        };
         DecisionRequest: {
             /** @description Rad etishda majburiy */
             reason?: string;
@@ -12834,6 +12962,29 @@ export interface components {
             tripNumber: string;
             /** @enum {string} */
             tripStatus: "PLANNED" | "IN_TRANSIT" | "RETURN_WAIT" | "DONE" | "CANCELLED";
+        };
+        DriverExpenseRequest: {
+            amount: string;
+            /** Format: uuid */
+            clientUuid?: string;
+            /** @enum {string} */
+            kind: "FUEL" | "MEAL" | "TOLL" | "REPAIR" | "OTHER";
+            lat?: number;
+            liters?: number;
+            lng?: number;
+            note?: string;
+            /** Format: int32 */
+            odometer?: number;
+            price?: string;
+            /** @enum {string} */
+            source: "ADVANCE" | "OWN" | "COLLECTED";
+            /** Format: date-time */
+            spentAt?: string;
+            /**
+             * Format: int64
+             * @description Reys (ixtiyoriy); boʻlmasa — reyssiz, manba faqat OWN
+             */
+            tripId?: number;
         };
         DriverOption: {
             activeTrip?: string;
@@ -14897,6 +15048,19 @@ export interface components {
             /** Format: int64 */
             out: number;
             warehouse: string;
+        };
+        MyExpenses: {
+            /** @description Tasdiqlangan (summa) */
+            approved: string;
+            items: components["schemas"]["TripExpense"][];
+            /** @description Oy, YYYY-MM */
+            month: string;
+            /** @description Tasdiq kutmoqda (summa) */
+            pending: string;
+            /** Format: int32 */
+            pendingCount: number;
+            /** @description Oy jami (rad etilganlarsiz) */
+            total: string;
         };
         NavBadgesView: {
             /** @description Tashkilot nomi (sidebar sarlavhasida, 100+ ostida) */
@@ -19607,10 +19771,13 @@ export interface components {
             spentAt: string;
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED";
-            /** Format: int64 */
-            tripId: number;
-            tripNumber: string;
-            vehicle: string;
+            /**
+             * Format: int64
+             * @description T8-1: reyssiz — null
+             */
+            tripId?: number;
+            tripNumber?: string;
+            vehicle?: string;
         };
         TripMoneyView: {
             /** @description Qabul qilinmagan avanslar jami */
@@ -23463,6 +23630,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Entry"];
+                };
+            };
+        };
+    };
+    myExpenses: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM; boʻlmasa joriy oy */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyExpenses"];
+                };
+            };
+        };
+    };
+    addDriverExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseCreated"];
+                };
+            };
+        };
+    };
+    addDriverPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoResult"];
                 };
             };
         };
@@ -33174,12 +33417,105 @@ export interface operations {
             };
         };
     };
+    noTrip: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripExpense"][];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripExpense"];
+                };
+            };
+        };
+    };
     photoView: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    photoIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+        };
+    };
+    photoById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expenseId: number;
+                photoId: number;
             };
             cookie?: never;
         };

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advanceLeft, checkDraft, defaultSource, type ExpenseDraft } from "./expense-core.ts";
+import { addPhotos, advanceLeft, checkDraft, defaultSource, monthLabel, shiftMonth, sourceFor, thisMonth, type ExpenseDraft } from "./expense-core.ts";
 
 const base: ExpenseDraft = { kind: "MEAL", amount: 3000000n, source: "OWN", note: "", photo: null, liters: "", price: 0n, odometer: "" };
 
@@ -24,4 +24,19 @@ test("HD2: avans qoldigʻi va boshlangʻich manba", () => {
   assert.equal(defaultSource(left, 10000000n), "ADVANCE");
   assert.equal(defaultSource(left, 20000000n), "COLLECTED");
   assert.equal(defaultSource(0n, 1n), "COLLECTED");
+});
+
+test("T8-1: oy (Toshkent vaqti), oyni surish va sarlavha", () => {
+  assert.equal(thisMonth(new Date("2026-11-30T20:30:00Z")), "2026-12"); // Toshkentda 01.12 01:30
+  assert.equal(shiftMonth("2026-01", -1), "2025-12");
+  assert.equal(shiftMonth("2026-12", 1), "2027-01");
+  assert.equal(monthLabel("2026-12", "uz-Latn", new Date("2026-12-08T08:00:00Z")), "Dekabr");
+  assert.equal(monthLabel("2025-12", "ru", new Date("2026-12-08T08:00:00Z")), "Декабрь 2025");
+});
+
+test("T8-1: reyssiz — faqat oʻz pulidan; rasmlar takrorsiz, koʻpi bilan 10", () => {
+  assert.equal(sourceFor(null, "ADVANCE"), "OWN");
+  assert.equal(sourceFor(7, "ADVANCE"), "ADVANCE");
+  assert.deepEqual(addPhotos(["a"], ["a", "b"]), ["a", "b"]);
+  assert.equal(addPhotos([], Array.from({ length: 12 }, (_, i) => `f${i}`)).length, 10);
 });

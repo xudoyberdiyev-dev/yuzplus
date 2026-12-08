@@ -32,6 +32,11 @@ export function expensePhotoUrl(id: number): string {
   return `/api/trip-expenses/${id}/photo`;
 }
 
+/** T8-1: bitta rasm (bir nechta rasmli xarajat). */
+export function expensePhotosUrl(id: number, photoId: number): string {
+  return `/api/trip-expenses/${id}/photos/${photoId}`;
+}
+
 /** Reysning avans va xarajatlari (kassir, rahbar, haydovchi — oʻz reysi). */
 export function useTripMoney(tripId: number | null) {
   return useQuery({

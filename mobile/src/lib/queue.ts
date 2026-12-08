@@ -1,7 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
 import { dropFirst, hasPendingFor, type Queued, type QueuedAction } from "./queue-core";
-import { addExpense, deliver, partial, postPoint, undeliver, uploadPhoto, uploadReceipt } from "./trips";
+import { addDriverExpense, addExpense, deliver, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
 
 // Oflayn navbat (M5): internet yoʻqda amallar telefonda saqlanadi va tartib bilan yuboriladi.
 // Fayl: hujjatlar papkasi (ilova oʻchirilmaguncha saqlanadi). Server rad etgan amal — «failed» roʻyxatiga.
@@ -79,7 +79,9 @@ export async function enqueue(action: QueuedAction): Promise<void> {
       ? { ...action, uri: await keep(action.uri) }
       : action.kind === "expense" && action.uri
         ? { ...action, uri: await keep(action.uri) }
-        : action;
+        : action.kind === "driverExpense"
+          ? { ...action, uris: await Promise.all(action.uris.map(keep)) }
+          : action;
   q.push({ ...a, id: `${Date.now()}-${q.length}`, at: new Date().toISOString() });
   await save();
 }
@@ -92,6 +94,15 @@ async function send(a: Queued): Promise<void> {
   if (a.kind === "expense") {
     const { id } = await addExpense(a.tripId, a.expense);
     if (a.uri) await uploadReceipt(a.tripId, id, a.uri);
+  }
+  if (a.kind === "driverExpense") {
+    const id = a.expenseId ?? (await addDriverExpense(a.tripId, a.expense)).id;
+    for (let i = a.sent ?? 0; i < a.uris.length; i++) {
+      await uploadDriverPhoto(id, a.uris[i]);
+      // Qisman yuborilgan boʻlsa, qayta urinishda yuklangan rasmlar takrorlanmasin
+      queue = (queue ?? []).map((q) => (q.id === a.id && q.kind === "driverExpense" ? { ...q, expenseId: id, sent: i + 1 } : q));
+      await save();
+    }
   }
   if (a.kind === "point")
     await postPoint(a.tripId, { stopId: a.stopId, kind: a.point, lat: a.lat, lng: a.lng, accuracy: a.accuracy, recordedAt: a.recordedAt });
@@ -124,6 +135,7 @@ export async function flush(): Promise<void> {
       }
       if (next.kind === "photo") remove(next.uri);
       if (next.kind === "expense" && next.uri) remove(next.uri);
+      if (next.kind === "driverExpense") next.uris.forEach(remove);
       queue = dropFirst(q, next.id);
       await save();
     }
