@@ -215,7 +215,7 @@ export function AvgSalesPage() {
     <div className="flex flex-col gap-5">
       <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
         <div className="flex items-center justify-between gap-3 bg-brand-900 px-5 py-3 text-white">
-          <h2 className="text-base font-semibold">{t("header")}</h2>
+          <h1 className="text-base font-semibold">{t("header")}</h1>
           <span className="text-sm font-semibold">{d?.branchName ?? ""}</span>
         </div>
         {phone ? (

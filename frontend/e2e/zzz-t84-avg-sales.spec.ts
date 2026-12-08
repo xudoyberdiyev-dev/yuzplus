@@ -22,7 +22,9 @@ test("T8-4: Oʻrtacha sotuv — roʻyxat, batafsil oyna, buyurtma roʻyxati", as
   await expect(page.getByText(/^Qizil — 7 kundan kam qoldi/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Buyurtma roʻyxati/ })).toBeVisible();
 
+  // Roʻyxat yuklanishini kutamiz (skelet → jadval yoki boʻsh holat), aks holda count() darhol 0 qaytaradi
   const first = page.locator("tbody tr").first().getByRole("button");
+  await expect(first.or(page.getByText("Dori topilmadi")).first()).toBeVisible();
   if ((await first.count()) > 0) {
     const name = (await page.locator("tbody tr").first().locator(".font-semibold").first().innerText()).trim();
     await first.click();

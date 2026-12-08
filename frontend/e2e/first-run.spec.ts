@@ -607,7 +607,7 @@ test("CEO: Kassa — kirim, katta chiqim tasdiqqa → tasdiqlash, kunni yopish",
   await expect(page.getByRole("heading", { name: /Tasdiqlashni kutmoqda/ })).toBeVisible();
   await page.getByRole("button", { name: "Tasdiqlash" }).click();
   await expect(page.getByText("Chiqim tasdiqlandi").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Asosiy kassa.*500\.000,00/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Asosiy kassa.*500\s000,00/ })).toBeVisible();
 
   // Kunni yopish — toʻliq sahifa (prototip CashClose): 2 × 200 000 + 1 × 100 000 = tizim qoldigʻi 500 000 — farqsiz
   await page.getByRole("button", { name: "Kunni yopish" }).first().click();

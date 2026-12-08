@@ -307,6 +307,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avg-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oʻrtacha sotuv roʻyxati (≤ 200 dori): kunlik/haftalik/oylik oʻrtacha, 12 hafta, omborda, yoʻlda, necha kunga yetadi, buyurtma tavsiyasi */
+        get: operations["avgSalesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avg-sales/order-list.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti */
+        post: operations["avgSalesOrderList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avg-sales/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dori batafsil: KPI, oʻtgan yil shu oy, haftalik grafik, eng koʻp oluvchi mijozlar, «Nega shuncha?», taxminiy summa (prices.cost) */
+        get: operations["avgSalesDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliations": {
         parameters: {
             query?: never;
@@ -10959,6 +11010,118 @@ export interface components {
             /** @enum {string} */
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
         };
+        AvgOrderLine: {
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            qty: number;
+        };
+        AvgOrderListRequest: {
+            /** Format: int64 */
+            branchId?: number;
+            lines: components["schemas"]["AvgOrderLine"][];
+        };
+        AvgSalesDetail: {
+            /** @description Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost) */
+            estimate?: string;
+            /** @description Oxirgi kirim narxi (faqat prices.cost) */
+            lastPrice?: string;
+            /**
+             * Format: int32
+             * @description Oʻtgan yil shu oy sof sotuvi
+             */
+            lastYearMonth: number;
+            /**
+             * Format: int32
+             * @description Bu yil oylik oʻrtacha oʻtgan yil shu oyga nisbatan, %
+             */
+            lastYearPct?: number;
+            /** Format: int32 */
+            otherCustomers: number;
+            row: components["schemas"]["AvgSalesRow"];
+            topCustomers: components["schemas"]["AvgTopCustomer"][];
+            weekStarts: string[];
+        };
+        AvgSalesRow: {
+            /**
+             * Format: int32
+             * @description Qutidagi dona (mahsulotning «1 qadoqdagi dona»)
+             */
+            boxQty?: number;
+            /** Format: int32 */
+            coverDays?: number;
+            /** Format: date */
+            coverUntil?: string;
+            /** @description Kunlik oʻrtacha, 2 xona («42.00») */
+            daily: string;
+            /** Format: int32 */
+            inTransit: number;
+            /** Format: int32 */
+            leadDays: number;
+            /** @enum {string} */
+            level: "RED" | "YELLOW" | "GREEN" | "NONE";
+            manufacturer?: string;
+            /** Format: int32 */
+            monthly: number;
+            name: string;
+            /** Format: int32 */
+            need: number;
+            /** Format: int32 */
+            onHand: number;
+            /** Format: int32 */
+            orderBoxes?: number;
+            /** Format: int32 */
+            orderQty: number;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            reserved: number;
+            /** Format: int32 */
+            stockoutDays: number;
+            /** @description Hafta dori tugagan holda oʻtgan (≥ 4 kun yoʻq edi) */
+            stockoutWeeks: boolean[];
+            supplier?: string;
+            /** Format: int64 */
+            supplierId?: number;
+            /** Format: int32 */
+            surplus: number;
+            /**
+             * Format: int32
+             * @description Trend, %: oxirgi 6 hafta / oldingi 6 hafta
+             */
+            trendPct?: number;
+            /** Format: int32 */
+            usable: number;
+            /** Format: int32 */
+            weekly: number;
+            /** @description Oxirgi 12 hafta sof sotuvi (eskidan yangiga, oxirgisi — joriy hafta) */
+            weeks: number[];
+        };
+        AvgSalesView: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            costVisible: boolean;
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            period: "W4" | "M3" | "M6";
+            /** Format: int32 */
+            reserveDays: number;
+            rows: components["schemas"]["AvgSalesRow"][];
+            /** Format: date */
+            to: string;
+            truncated: boolean;
+        };
+        AvgTopCustomer: {
+            /** Format: int64 */
+            customerId?: number;
+            name: string;
+            /** Format: int32 */
+            qty: number;
+            /** Format: int32 */
+            sharePct: number;
+        };
         /** @description Ko'rsatkich: son va xavfli holat (qizil) */
         Badge: {
             /** Format: int32 */
@@ -21128,6 +21291,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    avgSalesList: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                period?: "W4" | "M3" | "M6";
+                reserveDays?: number;
+                productIds?: number[];
+                manufacturerIds?: number[];
+                supplierId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvgSalesView"];
+                };
+            };
+        };
+    };
+    avgSalesOrderList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvgOrderListRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    avgSalesDetail: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                period?: "W4" | "M3" | "M6";
+                reserveDays?: number;
+            };
+            header?: never;
+            path: {
+                productId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvgSalesDetail"];
+                };
             };
         };
     };

@@ -275,12 +275,15 @@ class AvgSalesIT {
                 .param("s", s).param("b", b).update();
         long kk = jdbc.sql("""
                 INSERT INTO expected_receipt (number, branch_id, warehouse_id, supplier_id, waybill_number, waybill_date, payment_kind, status,
-                                              total_amount, debt_amount, created_by, approved_by, approved_at)
-                VALUES (:n, :b, :w, :s, 'YX-1', :d, 'CASH', 'IN_TRANSIT', 0, 0, :e, :e, now()) RETURNING id""")
+                                              total_amount, debt_amount, created_by)
+                VALUES (:n, :b, :w, :s, 'YX-1', :d, 'CASH', 'DRAFT', 0, 0, :e) RETURNING id""")
                 .param("n", "KK-OS-" + uid()).param("b", b).param("w", w).param("s", s).param("d", Date.valueOf(t)).param("e", director.id())
                 .query(Long.class).single();
+        // Qatorlar faqat qoralamada qoʻshiladi (qulf triggeri) — keyin tasdiqlanadi (Yoʻlda)
         jdbc.sql("INSERT INTO expected_receipt_line (expected_receipt_id, line_no, product_id, qty, received_qty) VALUES (:k, 1, :p, 25, 5)")
                 .param("k", kk).param("p", pa).update();
+        jdbc.sql("UPDATE expected_receipt SET status = 'IN_TRANSIT', approved_by = :e, approved_at = now() WHERE id = :k")
+                .param("e", director.id()).param("k", kk).update();
         long rc = jdbc.sql("""
                 INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, due_date, created_by)
                 VALUES (:n, :b, :w, :s, :d, 'TRANSFER', :d, :e) RETURNING id""")

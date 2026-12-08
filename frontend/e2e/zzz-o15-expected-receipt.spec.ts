@@ -70,7 +70,7 @@ test("O15: KK → tasdiq (qarz darhol, Yoʻlda) → qabul qilish — kirim qoral
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByText(/Tovar yoʻlda — kutilgan sana/)).toBeVisible();
-  await expect(page.getByText(/Qarz yozilgan: 10\.000,00/)).toBeVisible();
+  await expect(page.getByText(/Qarz yozilgan: 10\s000,00/)).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(page.getByText("Tasdiqlandi — tovar yoʻlda", { exact: true })).toBeHidden({ timeout: 15_000 });
 
