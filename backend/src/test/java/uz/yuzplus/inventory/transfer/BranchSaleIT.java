@@ -229,7 +229,7 @@ class BranchSaleIT {
         // Sotuvchi filial xodimi xaridor nomidan qabul qila olmaydi
         send(post("/api/branch-sales/" + id + "/receive"), manager, "{\"toZoneId\":" + buyer.receiving() + "}")
                 .andExpect(status().isNotFound());
-        // Xaridor ombor mudiri: special.cost yo'q — summalar ko'rinmaydi
+        // Xaridor ombor mudiri: prices.cost yo'q — summalar ko'rinmaydi
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", buyer.branchId());
         mvc.perform(get("/api/branch-sales").cookie(keeper))
                 .andExpect(status().isOk())

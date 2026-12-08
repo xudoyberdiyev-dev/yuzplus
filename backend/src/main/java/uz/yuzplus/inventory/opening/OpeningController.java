@@ -34,7 +34,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 
 /**
  * BQ — boshlang'ich qoldiq (tovar). Ruxsatlar (T12): yaratish — opening.create + opening.goods, o'tkazish — opening.approve,
- * o'tkazilganni bekor qilish — opening.cancel (Direktor). Filial doirasi serverda; tannarx faqat special.cost bilan.
+ * o'tkazilganni bekor qilish — opening.cancel (Direktor). Filial doirasi serverda; tannarx faqat prices.cost bilan.
  */
 @RestController
 @RequestMapping("/api/opening-balances")
@@ -62,7 +62,7 @@ class OpeningController {
     }
 
     private OpeningDetail detail(long id, Authentication auth) {
-        return openings.find(id, actor(), has(auth, "special.cost")).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        return openings.find(id, actor(), has(auth, "prices.cost")).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
     @GetMapping
@@ -74,7 +74,7 @@ class OpeningController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size,
             Authentication auth) {
-        return openings.list(actor(), branchId, status, Math.max(page, 0), Math.clamp(size, 1, 200), has(auth, "special.cost"));
+        return openings.list(actor(), branchId, status, Math.max(page, 0), Math.clamp(size, 1, 200), has(auth, "prices.cost"));
     }
 
     @GetMapping("/{id}")

@@ -49,7 +49,7 @@ class OpeningImportController {
     }
 
     private static OpeningImports.Rights rights(Authentication auth) {
-        return new OpeningImports.Rights(has(auth, "opening.goods"), has(auth, "special.cost"), has(auth, "opening.approve"));
+        return new OpeningImports.Rights(has(auth, "opening.goods"), has(auth, "prices.cost"), has(auth, "opening.approve"));
     }
 
     private static void checkSize(MultipartFile file) {

@@ -183,7 +183,7 @@ function Card({
     },
     ...(s && s.avgCost !== undefined && s.avgCost !== null
       ? [{ label: t("sAvgCost"), value: formatMoney(s.avgCost) }]
-      : s && s.total === 0 && can(me.data, "special.cost")
+      : s && s.total === 0 && can(me.data, "prices.cost")
         ? [{ label: t("sAvgCost"), value: "—" }]
         : []),
   ];

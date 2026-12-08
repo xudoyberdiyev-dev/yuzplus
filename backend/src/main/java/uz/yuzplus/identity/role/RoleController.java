@@ -45,28 +45,38 @@ class RoleController {
     record SaveRequest(@NotNull(message = "{validation.required}") List<Roles.RoleDraft> roles) {}
 
     @PutMapping("/matrix")
-    @PreAuthorize("hasAuthority('roles.view')")
+    @PreAuthorize("hasAuthority('roles.edit')")
     @Operation(summary = "Matritsani saqlash", description = "Rollar (nom, tavsif, doira, bosh sahifa, faollik), ruxsatlar va yangi rollar — "
-            + "bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. Xodimning keyingi kirishida kuchga kiradi.")
+            + "bitta tranzaksiyada. Direktor roli o'zgarmaydi. Rol doirasini (barcha filiallar) faqat Direktor oʻzgartiradi. XV-1: roles.edit; "
+            + "Direktor boʻlmasa — oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.")
     Roles.Matrix save(@Valid @RequestBody SaveRequest r, Authentication auth) {
-        boolean director = auth.getAuthorities().stream().anyMatch(g -> "ROLE_DIRECTOR".equals(g.getAuthority()));
-        return roles.save(r.roles(), director);
+        return roles.save(r.roles(), director(auth), authorities(auth));
     }
 
     @PutMapping("/{code}/permissions")
-    @PreAuthorize("hasAuthority('roles.view')")
-    @Operation(summary = "Rol ruxsatlarini saqlash", description = "Direktor roli himoyalangan. Xodimning keyingi kirishida kuchga kiradi.")
-    Roles.Matrix setPermissions(@PathVariable String code, @Valid @RequestBody PermissionsRequest r) {
-        roles.setPermissions(code, r.permissions());
+    @PreAuthorize("hasAuthority('roles.edit')")
+    @Operation(summary = "Rol ruxsatlarini saqlash", description = "Direktor roli himoyalangan. XV-1: Direktor boʻlmasa — oʻzida yoʻq ruxsatni "
+            + "bera olmaydi. XV-4: ochiq sessiyalar keyingi soʻrovda yangilanadi.")
+    Roles.Matrix setPermissions(@PathVariable String code, @Valid @RequestBody PermissionsRequest r, Authentication auth) {
+        roles.setPermissions(code, r.permissions(), director(auth), authorities(auth));
         return roles.matrix();
     }
 
     @PostMapping("/{code}/copy")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('roles.view')")
-    @Operation(summary = "Rol nusxasi")
-    Roles.Role copy(@PathVariable String code, @Valid @RequestBody CopyRequest r) {
-        return roles.copy(code, r.name());
+    @PreAuthorize("hasAuthority('roles.edit')")
+    @Operation(summary = "Rol nusxasi", description = "XV-1: Direktor boʻlmasa — manba rolda oʻzida yoʻq ruxsat boʻlsa rad etiladi.")
+    Roles.Role copy(@PathVariable String code, @Valid @RequestBody CopyRequest r, Authentication auth) {
+        return roles.copy(code, r.name(), director(auth), authorities(auth));
+    }
+
+    private static boolean director(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(g -> "ROLE_DIRECTOR".equals(g.getAuthority()));
+    }
+
+    private static java.util.Set<String> authorities(Authentication auth) {
+        return auth.getAuthorities().stream().map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     @GetMapping("/summary")

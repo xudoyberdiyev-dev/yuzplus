@@ -137,7 +137,7 @@ export function sumMoney(values: string[]): string {
 export interface TransferKpis {
   transit: number;
   transitQty: number;
-  /** Yoʻldagi FS summasi (special.cost bilan, `"1250.50"`); null — summa koʻrinmaydi. */
+  /** Yoʻldagi FS summasi (prices.cost bilan, `"1250.50"`); null — summa koʻrinmaydi. */
   transitSum: string | null;
   incoming: number;
   drafts: number;

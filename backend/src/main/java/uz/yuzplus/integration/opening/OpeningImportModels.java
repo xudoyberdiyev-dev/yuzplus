@@ -22,7 +22,7 @@ final class OpeningImportModels {
 
     record OpeningFileSection(Section section, int rows,
             @Schema(description = "Tovar — dona; boshqalar — 0") long qty,
-            @Schema(nullable = true, description = "Tovar — tannarx jami (faqat special.cost bilan); boshqalar — summa jami") String amount) {}
+            @Schema(nullable = true, description = "Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa jami") String amount) {}
 
     record OpeningFileGroup(Section section, long branchId, String branch, @Schema(nullable = true) Long warehouseId,
             @Schema(nullable = true) String warehouse, int rows, long qty, @Schema(nullable = true) String amount, Existing existing) {}

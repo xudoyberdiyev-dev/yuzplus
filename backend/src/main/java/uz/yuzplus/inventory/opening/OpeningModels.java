@@ -58,7 +58,7 @@ final class OpeningModels {
             String batchNumber,
             @Schema(nullable = true) LocalDate producedOn,
             LocalDate expiryDate,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String cost,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String cost,
             boolean bonus,
             int qty,
             @Schema(nullable = true, description = "O'tkazilgandan keyin yaratilgan partiya") Long batchId,
@@ -75,7 +75,7 @@ final class OpeningModels {
             Source source,
             int lines,
             long totalQty,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String totalCost,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String totalCost,
             String createdBy,
             Instant createdAt,
             @Schema(nullable = true) Instant postedAt) {}
@@ -101,7 +101,7 @@ final class OpeningModels {
             @Schema(nullable = true) Instant cancelledAt,
             @Schema(nullable = true) String cancelReason,
             long totalQty,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String totalCost,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String totalCost,
             int expiredLines,
             List<OpeningLine> lines) {}
 

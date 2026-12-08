@@ -29,7 +29,17 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(169);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(168);
+        // XV-1 (08.12): roles.edit — roles.view bor rollarga; XV-3: tannarx — bitta kalit prices.cost (special.cost, invoices.costPrint oʻchirildi)
+        assertThat(of("DIRECTOR")).contains("roles.edit", "roles.view", "prices.cost");
+        assertThat(of("ADMIN")).contains("roles.edit", "prices.cost");
+        assertThat(of("BRANCH_MANAGER")).contains("prices.cost").doesNotContain("roles.edit");
+        assertThat(of("ACCOUNTANT")).contains("prices.cost");
+        assertThat(of("PURCHASER")).contains("prices.cost");
+        assertThat(of("WAREHOUSE_MANAGER")).doesNotContain("prices.cost");
+        assertThat(of("OPERATOR")).doesNotContain("prices.cost");
+        assertThat(jdbc.sql("SELECT count(*) FROM permission WHERE key IN ('special.cost', 'invoices.costPrint')").query(Long.class).single())
+                .isZero();
         // T8-4: Oʻrtacha sotuv — Xarid, Direktor, Admin, Filial rahbari
         assertThat(of("PURCHASER")).contains("avgsales.view");
         assertThat(of("BRANCH_MANAGER")).contains("avgsales.view");

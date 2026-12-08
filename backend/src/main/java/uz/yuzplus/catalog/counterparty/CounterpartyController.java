@@ -211,8 +211,8 @@ class CounterpartyController {
     @GetMapping("/{id}/products")
     @PreAuthorize("hasAnyAuthority('clients.view', 'suppliers.view')")
     @Operation(summary = "YB kartochkasi «Mahsulotlar»: o'tkazilgan kirimlardagi mahsulotlar (oxirgi narx, sana, soni, kirimlar)",
-            description = "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — special.cost "
-                    + "yoki kirimni qabul qilmaydigan xodim (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.")
+            description = "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — faqat prices.cost "
+                    + "(kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.")
     CounterpartyDocuments.SupplierProductsPage products(@PathVariable long id, @RequestParam(required = false) Integer days,
             Authentication auth) {
         require(auth, "suppliers.view");
@@ -221,7 +221,7 @@ class CounterpartyController {
             throw YuzplusException.badRequest("counterparty.section.invalid");
         }
         detail(id);
-        boolean prices = has(auth, "special.cost") || !has(auth, "receipt.accept");
+        boolean prices = has(auth, "prices.cost");
         return documents.products(actor(), id, days, prices, LocalDate.now(PdfFormat.TASHKENT));
     }
 

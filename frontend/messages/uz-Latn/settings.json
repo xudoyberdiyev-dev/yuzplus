@@ -59,6 +59,10 @@
       "name": "Harakatsizlikdan keyin sessiya tugashi",
       "desc": "Shuncha daqiqa harakat boʻlmasa, tizimdan avtomatik chiqiladi."
     },
+    "sessionMaxHours": {
+      "name": "Sessiyaning eng uzoq muddati",
+      "desc": "Faol ishlansa ham, kirgandan shuncha soat oʻtgach tizimdan chiqiladi — qayta kirish kerak."
+    },
     "pinTries": {
       "name": "PIN — notoʻgʻri urinishlar",
       "desc": "Tasdiqlash PIN kodi shuncha marta notoʻgʻri kiritilsa, tasdiqlash vaqtincha bloklanadi."
@@ -106,6 +110,7 @@
     "SUM": "soʻm",
     "LEN": "belgi",
     "MIN": "daqiqa",
+    "HOUR": "soat",
     "TRIES": "urinish",
     "LOCK": "daqiqa",
     "DATE": "sana",

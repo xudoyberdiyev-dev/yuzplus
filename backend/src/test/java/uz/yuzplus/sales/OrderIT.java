@@ -1448,7 +1448,7 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT total::text FROM sales_order WHERE id = :o").param("o", o).query(String.class).single()).isEqualTo("75231968.00");
         long contract = jdbc.sql("INSERT INTO counterparty_contract (counterparty_id, branch_id, number) VALUES (:c, :b, '1478') RETURNING id")
                 .param("c", c).param("b", p.branchId()).query(Long.class).single();
-        // Ruxsat: operatorda invoices.costPrint yo'q
+        // Ruxsat: operatorda prices.cost yo'q
         mvc.perform(get("/api/orders/" + o + "/client-docs").cookie(operator)).andExpect(status().isForbidden());
         mvc.perform(get("/api/orders/" + o + "/client-docs/INVOICE/xlsx").cookie(operator)).andExpect(status().isForbidden());
         mvc.perform(get("/api/orders/" + o + "/client-docs").cookie(director))

@@ -75,7 +75,7 @@ class PriceChangeController {
 
     private static boolean showCost() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
     }
 
     @GetMapping("/prices")
@@ -99,9 +99,9 @@ class PriceChangeController {
 
     @GetMapping("/prices/grid")
     @PreAuthorize(SET_PRICES)
-    @Operation(summary = "«Narx o'rnatish» jadvali", description = "Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat special.cost bilan.")
+    @Operation(summary = "«Narx o'rnatish» jadvali", description = "Faol mahsulotlar × narx turi: amaldagi, kelgusi, bazaviy narx; kirim narxlari — faqat prices.cost bilan.")
     PriceGrid grid(@RequestParam long branchId, @RequestParam long priceTypeId, Authentication auth) {
-        return changes.grid(actor(), branchId, priceTypeId, auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority())));
+        return changes.grid(actor(), branchId, priceTypeId, auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority())));
     }
 
     @GetMapping("/prices/export")
@@ -232,15 +232,15 @@ class PriceChangeController {
 
     @GetMapping("/price-changes/receipt-batches/{receiptId}")
     @PreAuthorize(SET_PRICES)
-    @Operation(summary = "«Kirim bo'yicha»: o'tkazilgan kirim partiyalari", description = "Tannarx — faqat special.cost bilan.")
+    @Operation(summary = "«Kirim bo'yicha»: o'tkazilgan kirim partiyalari", description = "Tannarx — faqat prices.cost bilan.")
     ReceiptBatches receiptBatches(@PathVariable long receiptId, Authentication auth) {
-        return changes.receiptBatches(actor(), receiptId, auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority())));
+        return changes.receiptBatches(actor(), receiptId, auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority())));
     }
 
     @PostMapping("/price-changes/markup")
     @PreAuthorize(SET_PRICES)
     @Operation(summary = "Ommaviy ustama hisoblash", description = "Hech narsa yozilmaydi; natija NO qatorlariga qo'yiladi.")
     List<MarkupLine> markup(@Valid @RequestBody MarkupRequest r, Authentication auth) {
-        return changes.markup(actor(), r, auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority())));
+        return changes.markup(actor(), r, auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority())));
     }
 }

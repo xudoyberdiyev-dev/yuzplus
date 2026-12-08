@@ -73,7 +73,7 @@ class RoleMatrixIT {
         Cookie admin = login(employee("ADMIN"));
         mvc.perform(get("/api/roles/matrix").cookie(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.permissions", hasSize(169)))
+                .andExpect(jsonPath("$.permissions", hasSize(168)))
                 .andExpect(jsonPath("$.grants.DRIVER", hasSize(2)));
 
         String name = "Katta operator " + UUID.randomUUID().toString().substring(0, 4);
@@ -187,5 +187,77 @@ class RoleMatrixIT {
         mvc.perform(get("/api/auth/me").cookie(login(employee(code))))
                 .andExpect(jsonPath("$.role.home").value("operator"))
                 .andExpect(jsonPath("$.allBranches").value(false));
+    }
+
+    /** XV-1 (08.12): matritsani oʻzgartirish — roles.edit; oʻzida yoʻq ruxsatni bera olmaydi. XV-4: ochiq sessiya darhol yangilanadi. */
+    @Test
+    void xv1EditKeyNoEscalationAndXv4LiveSessionRefresh() throws Exception {
+        String code = "XV_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system) VALUES (:c, :n, false) RETURNING id")
+                .param("c", code).param("n", "XV sinov " + code).query(Long.class).single();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'roles.view')").param("r", roleId).update();
+        Cookie viewer = login(employee(code));
+
+        // Faqat koʻrish: matritsa ochiladi, yozish — 403
+        mvc.perform(get("/api/roles/matrix").cookie(viewer)).andExpect(status().isOk());
+        mvc.perform(put("/api/roles/OPERATOR/permissions").with(csrf()).cookie(viewer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[\"orders.view\"]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/roles/OPERATOR/copy").with(csrf()).cookie(viewer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"XV nusxa " + code + "\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(viewer).contentType(MediaType.APPLICATION_JSON)
+                        .content(draft(null, "XV yangi " + code, "own", "operator", true, "")))
+                .andExpect(status().isForbidden());
+
+        // Direktor rolga roles.edit beradi — xodim qayta kirmasdan (oʻsha sessiya) yangi ruxsat bilan ishlaydi (XV-4)
+        Cookie director = login(employee("DIRECTOR"));
+        mvc.perform(put("/api/roles/" + code + "/permissions").with(csrf()).cookie(director)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[\"roles.view\",\"roles.edit\",\"orders.view\"]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions", hasItem("roles.edit")));
+
+        // Imtiyozni oshirish yoʻq: oʻzida yoʻq prices.cost ni Operatorga bera olmaydi; tannarxli rol nusxasi ham yoʻq
+        String operatorPerms = String.join(",", jdbc.sql("""
+                SELECT '"' || rp.permission_key || '"' FROM role_permission rp JOIN role r ON r.id = rp.role_id WHERE r.code = 'OPERATOR'""")
+                .query(String.class).list());
+        mvc.perform(put("/api/roles/OPERATOR/permissions").with(csrf()).cookie(viewer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[" + operatorPerms + ",\"prices.cost\"]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("role.grantNotOwned"));
+        mvc.perform(post("/api/roles/ACCOUNTANT/copy").with(csrf()).cookie(viewer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"XV buxgalter " + code + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("role.grantNotOwned"));
+        // Oʻzida bor ruxsat — mumkin (oʻzgarishsiz toʻplam + orders.view allaqachon bor)
+        mvc.perform(put("/api/roles/OPERATOR/permissions").with(csrf()).cookie(viewer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[" + operatorPerms + "]}"))
+                .andExpect(status().isOk());
+
+        // Ruxsat olib tashlansa — ochiq sessiyada darhol kuchga kiradi
+        mvc.perform(put("/api/roles/" + code + "/permissions").with(csrf()).cookie(director)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[\"orders.view\"]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/roles/matrix").cookie(viewer)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auth/me").cookie(viewer))
+                .andExpect(jsonPath("$.permissions", not(hasItem("roles.view"))));
+    }
+
+    /** XV-4: sessiyaning mutlaq muddati (sessionMaxHours, standart 12 soat) — faollikdan qatʼi nazar tugaydi. */
+    @Test
+    void xv4AbsoluteSessionLifetime() throws Exception {
+        String login = employee("OPERATOR");
+        Cookie c = login(login);
+        mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isOk());
+        jdbc.sql("UPDATE spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+                .param("ms", 11L * 3_600_000L).param("l", login).update();
+        mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isOk());
+        jdbc.sql("UPDATE spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+                .param("ms", 2L * 3_600_000L).param("l", login).update();
+        mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isUnauthorized());
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM spring_session WHERE principal_name = :l")
+                .param("l", login).query(Long.class).single()).isZero();
     }
 }

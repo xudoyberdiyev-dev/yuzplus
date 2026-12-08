@@ -20,7 +20,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Tag(name = "client-docs", description = "Mijoz hujjatlari: hisob varaq-faktura, tijorat taklifi, spetsifikatsiya (FT6)")
 class ClientDocController {
 
-    private static final String CAN = "hasAuthority('orders.view') and hasAuthority('prices.view') and hasAuthority('invoices.costPrint')";
+    private static final String CAN = "hasAuthority('orders.view') and hasAuthority('prices.view') and hasAuthority('prices.cost')";
 
     private final ClientDocs docs;
     private final CurrentActor currentActor;

@@ -70,7 +70,7 @@ class StockOverviewController {
             int batches,
             @Schema(nullable = true) LocalDate nearestExpiry,
             @Schema(nullable = true, description = "Eng yaqin yaroqlilikka qolgan kun (manfiy — o'tgan)") Long nearestDays,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String costSum,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String costSum,
             @Schema(description = "Bazaviy narx turida (partiya narxi, bo'lmasa mahsulot narxi), QQS bilan") String saleSum,
             @Schema(nullable = true) LocalDate lastIn,
             @Schema(nullable = true) String supplyBy,
@@ -97,7 +97,7 @@ class StockOverviewController {
 
     record StockSummary(
             @Schema(description = "Qoldig'i bor mahsulotlar") long products,
-            @Schema(nullable = true, description = "Tannarxda qoldiq — faqat special.cost") String value,
+            @Schema(nullable = true, description = "Tannarxda qoldiq — faqat prices.cost") String value,
             @Schema(description = "0–90 kun ichida tugaydigan partiyalar") long near,
             long expired,
             @Schema(description = "Karantindagi partiyalar") long quarantine,
@@ -123,7 +123,7 @@ class StockOverviewController {
             @Schema(nullable = true) ZoneType zoneType,
             @Schema(description = "Turli mahsulotlar soni") long products,
             long qty,
-            @Schema(nullable = true, description = "Tannarxda — faqat special.cost") String value) {}
+            @Schema(nullable = true, description = "Tannarxda — faqat prices.cost") String value) {}
 
     record TransitRow(
             @Schema(description = "OK — ombor ko'chirishi, FS — filiallararo savdo") String kind,
@@ -137,7 +137,7 @@ class StockOverviewController {
             String productName,
             String batchNumber,
             @Schema(description = "Yo'ldagi (yoki kamomad bo'lsa — hal qilinmagan) miqdor") long qty,
-            @Schema(nullable = true, description = "Tannarxda — faqat special.cost") String value,
+            @Schema(nullable = true, description = "Tannarxda — faqat prices.cost") String value,
             @Schema(description = "Qabul qilingan, lekin yetishmagan va hal qilinmagan miqdor") boolean shortage,
             @Schema(nullable = true) OffsetDateTime sentAt) {}
 
@@ -163,7 +163,7 @@ class StockOverviewController {
             long reserved,
             long available,
             long closed,
-            @Schema(nullable = true, description = "Birlik tannarxi — faqat special.cost") String cost,
+            @Schema(nullable = true, description = "Birlik tannarxi — faqat prices.cost") String cost,
             @Schema(nullable = true) Long receiptId,
             @Schema(nullable = true) String receiptNumber,
             @Schema(nullable = true) LocalDate receiptDate,
@@ -303,8 +303,8 @@ class StockOverviewController {
             int qty,
             int reserved,
             @Schema(description = "Sotuvga ochiq zonada, muddati o'tmagan: miqdor − band") int available,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String cost,
-            @Schema(nullable = true, description = "Faqat special.cost ruxsati bilan") String costSum,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String cost,
+            @Schema(nullable = true, description = "Faqat prices.cost ruxsati bilan") String costSum,
             @Schema(description = "Bazaviy narx turida (partiya narxi, bo'lmasa mahsulot narxi), QQS bilan") String saleSum,
             @Schema(nullable = true, description = "Kirim hujjati (partiya kirimdan bo'lsa)") Long receiptId,
             @Schema(nullable = true) String receiptNumber,
@@ -801,6 +801,6 @@ class StockOverviewController {
     }
 
     private static boolean showCost(Authentication auth) {
-        return auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        return auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
     }
 }

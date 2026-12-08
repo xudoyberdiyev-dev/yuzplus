@@ -48,7 +48,7 @@ export function BranchSalesPage() {
   const canCreate = can(me.data, TRANSFER_FS);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : null;
   const docs = useBranchSales(branchId, (status as BranchSaleStatus | null) ?? null, page);
-  const balances = useBranchBalances(allowed && can(me.data, "special.cost"));
+  const balances = useBranchBalances(allowed && can(me.data, "prices.cost"));
   const canSeePayments = allowed && canAny(me.data, ["cash.view", "bank.view"]);
   const payments = useBranchPayments(canSeePayments);
   const [paying, setPaying] = useState<BranchBalance | null>(null);

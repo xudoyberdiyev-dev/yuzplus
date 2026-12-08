@@ -28,7 +28,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 /**
  * Mahsulot kartochkasi (prototip `Products` → «Umumiy» yon xulosasi, «Qoldiqlar», «Harakatlar»): filial doirasidagi qoldiq
  * (zona × partiya, rezerv va mavjud), filiallar bo'yicha qoldiq, hujjatlar bo'yicha harakatlar (kirim/chiqim va qoldiq).
- * Tannarx faqat {@code special.cost} ruxsati bilan.
+ * Tannarx faqat {@code prices.cost} ruxsati bilan.
  */
 @RestController
 @RequestMapping("/api/stock/product-card")
@@ -49,7 +49,7 @@ class ProductStockCardController {
             long batchId,
             String batch,
             LocalDate expiryDate,
-            @Schema(nullable = true, description = "Faqat special.cost bilan") String cost,
+            @Schema(nullable = true, description = "Faqat prices.cost bilan") String cost,
             long qty,
             long reserved,
             long available) {}
@@ -71,7 +71,7 @@ class ProductStockCardController {
             long available,
             long batches,
             @Schema(nullable = true) LocalDate nearestExpiry,
-            @Schema(nullable = true, description = "O'rtacha tortilgan tannarx — faqat special.cost bilan") String avgCost,
+            @Schema(nullable = true, description = "O'rtacha tortilgan tannarx — faqat prices.cost bilan") String avgCost,
             List<BranchQty> byBranch,
             List<StockLine> lines,
             List<MoveRow> moves) {}
@@ -98,7 +98,7 @@ class ProductStockCardController {
         if (!exists) {
             throw YuzplusException.notFound("error.notFound");
         }
-        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "special.cost".equals(a.getAuthority()));
+        boolean showCost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
         Map<String, Object> params = new HashMap<>();
         params.put("p", productId);
         StringBuilder scope = new StringBuilder();
