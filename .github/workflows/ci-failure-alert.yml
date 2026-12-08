@@ -6,6 +6,9 @@ on:
     workflows: [CI]
     types: [completed]
 
+# XV-6: GITHUB_TOKEN — minimal huquq
+permissions: {}
+
 jobs:
   alert:
     if: ${{ github.event.workflow_run.conclusion == 'failure' }}

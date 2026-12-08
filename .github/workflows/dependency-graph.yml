@@ -1,0 +1,32 @@
+# XV-6: backend (Gradle) bogʻliqliklar grafigini GitHub’ga yuborish — Dependabot zaiflik ogohlantirishlari (CVE) Gradle uchun ham ishlaydi.
+# npm (frontend, mobile) — lock fayllardan GitHub oʻzi oʻqiydi; CI’da qoʻshimcha `pnpm audit` / `npm audit`.
+name: Bogʻliqliklar grafigi
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**/*.gradle.kts", "backend/gradle/**"]
+  schedule:
+    - cron: "41 22 * * 5" # shanba 03:41 Toshkent
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-graph
+  cancel-in-progress: true
+
+jobs:
+  gradle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/dependency-submission@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          build-root-directory: backend
