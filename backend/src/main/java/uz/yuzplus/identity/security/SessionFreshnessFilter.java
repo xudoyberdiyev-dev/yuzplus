@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.Optional;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -28,17 +27,16 @@ import uz.yuzplus.shared.settings.SystemSettings;
  */
 class SessionFreshnessFilter extends OncePerRequestFilter {
 
-    static final String PERM_STAMP = "yuzplus.permStamp";
-
     private final AuthService auth;
-    private final JdbcClient jdbc;
+    private final SessionPermStamp stamps;
     private final SecurityContextRepository contextRepository;
     private final SystemSettings settings;
     private final Clock clock;
 
-    SessionFreshnessFilter(AuthService auth, JdbcClient jdbc, SecurityContextRepository contextRepository, SystemSettings settings, Clock clock) {
+    SessionFreshnessFilter(AuthService auth, SessionPermStamp stamps, SecurityContextRepository contextRepository, SystemSettings settings,
+            Clock clock) {
         this.auth = auth;
-        this.jdbc = jdbc;
+        this.stamps = stamps;
         this.contextRepository = contextRepository;
         this.settings = settings;
         this.clock = clock;
@@ -60,17 +58,19 @@ class SessionFreshnessFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        Optional<Long> version = jdbc.sql("SELECT perm_version FROM role WHERE code = :c")
-                .param("c", p.roleCode())
-                .query(Long.class)
-                .optional();
-        if (version.isPresent() && !version.get().equals(session.getAttribute(PERM_STAMP))) {
+        Optional<Long> version = stamps.current(p.roleCode());
+        Object stored = session.getAttribute(SessionPermStamp.ATTR);
+        if (version.isPresent() && !version.get().equals(stored)) {
             try {
                 var context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(auth.reload(p.id()));
                 SecurityContextHolder.setContext(context);
                 contextRepository.saveContext(context, request, response);
-                session.setAttribute(PERM_STAMP, version.get());
+                // Versiya kirishda yozilgan boʻlsa — faqat yangilanadi; yoʻq boʻlsa (oʻzgarishdan oldingi sessiya) yangi atribut
+                // qoʻshilmaydi (parallel soʻrovlarda toʻqnashuv) — bunday sessiya har soʻrovda bazadan oʻqiladi, muddati tugaguncha.
+                if (stored != null) {
+                    session.setAttribute(SessionPermStamp.ATTR, version.get());
+                }
             } catch (YuzplusException e) {
                 end(session);
             }

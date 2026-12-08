@@ -37,10 +37,12 @@ class AuthController {
     private final SessionAuthenticationStrategy sessionStrategy;
     private final Roles roles;
     private final SystemSettings settings;
+    private final uz.yuzplus.identity.security.SessionPermStamp permStamp;
 
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
-            SystemSettings settings) {
+            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp) {
         this.settings = settings;
+        this.permStamp = permStamp;
         this.auth = auth;
         this.roles = roles;
         this.contextRepository = contextRepository;
@@ -109,6 +111,10 @@ class AuthController {
         var session = request.getSession(false);
         if (session != null) {
             session.setMaxInactiveInterval(settings.intValue(SettingKey.sessionMin) * 60);
+            // XV-4: rol ruxsatlari versiyasi — oʻzgarsa ochiq sessiya keyingi soʻrovda yangilanadi
+            if (authentication.getPrincipal() instanceof uz.yuzplus.identity.security.YuzplusPrincipal p) {
+                permStamp.mark(session, p.roleCode());
+            }
         }
     }
 }
