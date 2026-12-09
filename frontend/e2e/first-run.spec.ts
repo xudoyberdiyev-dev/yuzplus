@@ -638,8 +638,11 @@ test("CEO: ombor koʻchirishi (OK) — qoralama → joʻnatish → qabul (kamoma
   await page.getByRole("button", { name: "Omborni saqlash" }).click();
   await expect(page.getByRole("heading", { name: "E2E ikkinchi ombor" })).toBeVisible();
 
+  // K1 (V5-2): eski roʻyxat yoʻli yagona «Koʻchirish» sahifasiga (Ombor turi) yoʻnaltiriladi
   await page.goto("/warehouse-transfers");
-  await page.getByRole("button", { name: "Koʻchirish tuzish" }).first().click();
+  await expect(page).toHaveURL(/\/transfers\?kind=OK$/);
+  await expect(page.getByTestId("transfer-kind-chips").getByRole("button", { name: /^Ombor/ })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/warehouse-transfers/new");
   await expect(page).toHaveURL(/\/warehouse-transfers\/new$/);
   await expect(page.getByRole("heading", { name: "Yangi ombor koʻchirishi" })).toBeVisible();
   await choose(page, "Qaysi ombordan", /Markaziy ombor/);
@@ -673,8 +676,9 @@ test("CEO: ombor koʻchirishi (OK) — qoralama → joʻnatish → qabul (kamoma
   await expect(page.getByText("farq bilan qabul qildi")).toBeVisible();
 
   await page.goto("/warehouse-transfers");
+  await expect(page).toHaveURL(/\/transfers\?kind=OK$/);
   const row = page.getByRole("row", { name: /OK-/ }).first();
-  await expect(row).toContainText("Qabul qilindi");
+  await expect(row).toContainText(/qabul qilindi/i);
   await expect(row).toContainText("E2E ikkinchi ombor");
 
   // Koʻchirish — bitta roʻyxat: kamomad bilan qabul — «Farq bilan qabul qilindi», qator → tur sahifasidagi hujjat
@@ -868,8 +872,7 @@ test("CEO: filiallararo savdo (FS) — ikkinchi filial, joʻnatish (HF, tannarx)
   await page.getByRole("button", { name: "Omborni saqlash" }).click();
   await expect(page.getByRole("heading", { name: "Samarqand ombori" })).toBeVisible();
 
-  await page.goto("/branch-sales");
-  await page.getByRole("button", { name: "Savdo tuzish" }).first().click();
+  await page.goto("/branch-sales/new");
   // Yangi qoralama — toʻliq sahifa (prototip TransferDoc, kind = fs): avtomatik saqlanadi → hujjat sahifasi
   await expect(page).toHaveURL(/\/branch-sales\/new$/);
   await expect(page.getByRole("heading", { name: "Yangi filiallararo savdo" })).toBeVisible();
@@ -891,17 +894,17 @@ test("CEO: filiallararo savdo (FS) — ikkinchi filial, joʻnatish (HF, tannarx)
   await page.keyboard.press("Escape");
 
   await page.goto("/branch-sales");
+  await expect(page).toHaveURL(/\/transfers\?kind=FS$/);
   const row = page.getByRole("row", { name: /FS-/ }).first();
   await expect(row).toContainText("Qabul qilindi");
-  await expect(row).toContainText("E2E Samarqand");
+  await expect(row).toContainText("Samarqand ombori");
 });
 
 test("CEO: FS kamomadi — topildi, sotuvchiga qaytariladi (qarz kamayadi)", async ({ page }) => {
   await login(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto("/branch-sales");
-  await page.getByRole("button", { name: "Savdo tuzish" }).first().click();
+  await page.goto("/branch-sales/new");
   await choose(page, "Qaysi ombordan", /Markaziy ombor/);
   await choose(page, "Zona", /Asosiy saqlash/);
   await choose(page, "Xaridor ombori", /Samarqand ombori/);

@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -181,7 +181,12 @@ export function TransfersPage() {
   // FS yoʻnalishi (chiquvchi/kiruvchi) faqat bitta filial nuqtai nazaridan maʼnoli
   const scoped = branchId != null || me.data?.allBranches === false;
   const overview = useTransfersOverview(branchId, allowed);
-  const [f, setF] = useState<TransferFilters>(EMPTY_FILTERS);
+  const params = useSearchParams();
+  // K1 (V5-2): eski sahifalardan yoʻnaltirish — ?kind=OK|ZK|FS turi tanlangan holda ochiladi
+  const [f, setF] = useState<TransferFilters>(() => {
+    const kind = params.get("kind");
+    return (TRANSFER_KINDS as readonly string[]).includes(kind ?? "") ? { ...EMPTY_FILTERS, kinds: [kind as TransferKind] } : EMPTY_FILTERS;
+  });
   const [page, setPage] = useState(1);
   const [per, setPer] = useState<PageSize>(25);
 
@@ -345,6 +350,27 @@ export function TransfersPage() {
       />
       <ResolveBlock branchId={branchId} enabled={can(me.data, "stock.view")} />
       {overview.data?.truncated ? <Alert tone="info" title={t("truncated")} className="mb-3" /> : null}
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("kindChips")} data-testid="transfer-kind-chips">
+        {[null, ...TRANSFER_KINDS].map((kind) => {
+          const active = kind == null ? f.kinds.length === 0 : f.kinds.length === 1 && f.kinds[0] === kind;
+          const count = kind == null ? all.length : all.filter((x) => x.kind === kind).length;
+          return (
+            <button
+              key={kind ?? "ALL"}
+              type="button"
+              aria-pressed={active}
+              onClick={() => apply({ kinds: kind == null ? [] : [kind] })}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors",
+                active ? "bg-info-bg text-info" : "bg-background text-text-primary hover:bg-table-header",
+              )}
+            >
+              {kind == null ? t("kindAll") : t(`kindChip.${kind}`)}
+              <span className="tabular-nums">{formatQuantity(count)}</span>
+            </button>
+          );
+        })}
+      </div>
       <div className="mb-3">
         <Tabs
           aria-label={t("viewsLabel")}
