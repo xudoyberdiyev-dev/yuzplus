@@ -348,6 +348,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** T9-1 dori qidiruvi (≤ 20): nomi, shartnoma/klassifikator nomi, ishlab chiqaruvchi, kod, shtrix-kod; filial qoldigʻi */
         get: operations["avgSalesSearch"];
         put?: never;
         post?: never;
@@ -3575,9 +3576,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Telegram ulanganmi (tasdiq xabarlari uchun) */
         get: operations["myTelegram"];
         put?: never;
         post?: never;
+        /** Telegramni uzish */
         delete: operations["unlinkTelegram"];
         options?: never;
         head?: never;
@@ -3593,6 +3596,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Telegramni ulash: bir martalik havola (15 daqiqa) — botda /start <kod> */
         post: operations["linkTelegram"];
         delete?: never;
         options?: never;
@@ -4384,8 +4388,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Boshlangʻich qoldiq yakunlanganmi (filial boʻyicha) */
         get: operations["openingLockStatus"];
         put?: never;
+        /**
+         * Boshlangʻich qoldiqni yakunlash (qulflash)
+         * @description Faqat Direktor. Qoralamalar boʻlsa — 409 opening.lockHasDrafts; allaqachon yakunlangan — 409 opening.locked.
+         */
         post: operations["lockOpening"];
         delete?: never;
         options?: never;
@@ -6420,6 +6429,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Birlashtirish (bitta tranzaksiya): bogʻliq yozuvlar asosiy kartaga, qoʻshilgan karta arxivlanadi; audit */
         post: operations["mergeProducts"];
         delete?: never;
         options?: never;
@@ -6434,6 +6444,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Birlashtirish — oldindan koʻrish: kartalar, natija (qoldiq, oylik sotuv, kirim/sotuv qatorlari), ziddiyatlar */
         get: operations["mergePreview"];
         put?: never;
         post?: never;
@@ -11110,6 +11121,7 @@ export interface components {
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
         };
         AvgCheapest: {
+            /** @description 1 dona narxi (faqat prices.cost) */
             price?: string;
             /** Format: int64 */
             productId: number;
@@ -11134,7 +11146,10 @@ export interface components {
             dose?: string;
             /** @description Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost) */
             estimate?: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Muddat nazorati chegarasi (expiryWarnDays)
+             */
             expiryWarnDays: number;
             /** @description Oxirgi kirim narxi (faqat prices.cost) */
             lastPrice?: string;
@@ -11150,7 +11165,10 @@ export interface components {
             lastYearPct?: number;
             /** Format: int32 */
             nextOrderBoxes?: number;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Hozir shart boʻlmasa — qachon buyurtma kerak
+             */
             nextOrderDate?: string;
             /** Format: int32 */
             nextOrderQty?: number;
@@ -11158,7 +11176,10 @@ export interface components {
             otherCustomers: number;
             row: components["schemas"]["AvgSalesRow"];
             series: components["schemas"]["AvgSeries"][];
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Taʼminotchilar davri, oy
+             */
             supplierMonths: number;
             suppliers: components["schemas"]["AvgSupplier"][];
             topCustomers: components["schemas"]["AvgTopCustomer"][];
@@ -11223,6 +11244,7 @@ export interface components {
             /** Format: int64 */
             branchId: number;
             branchName: string;
+            /** @description T9-3: har dori uchun eng arzon taʼminotchi (oxirgi 6 oy kirimlari; narx — faqat prices.cost) */
             cheapest: components["schemas"]["AvgCheapest"][];
             costVisible: boolean;
             /** Format: date */
@@ -11261,9 +11283,11 @@ export interface components {
             reserved: number;
         };
         AvgSupplier: {
+            /** @description Eng arzon (oxirgi narx boʻyicha) */
             cheapest: boolean;
             /** Format: date */
             lastDate: string;
+            /** @description Oxirgi kirim 1 dona narxi (faqat prices.cost) */
             lastPrice?: string;
             /** Format: int32 */
             lastQty: number;
@@ -15216,7 +15240,10 @@ export interface components {
             /** Format: int64 */
             id: number;
             manufacturer?: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Oxirgi 30 kun sof sotuvi
+             */
             monthlySales: number;
             name: string;
             /** Format: int64 */
@@ -15231,16 +15258,23 @@ export interface components {
             table: string;
         };
         MergePreview: {
+            /** @description Bitta hujjatda ikkala karta — birlashtirib boʻlmaydi */
             conflicts: components["schemas"]["MergeConflict"][];
             main: components["schemas"]["MergeCard"];
             merged: components["schemas"]["MergeCard"][];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Natija: oxirgi 30 kun sotuvi
+             */
             monthlySales: number;
             /** Format: int64 */
             receiptLines: number;
             /** Format: int64 */
             saleLines: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Natija: qoldiq
+             */
             stock: number;
         };
         MergeRequest: {
@@ -15252,6 +15286,7 @@ export interface components {
             /** Format: int64 */
             mainId: number;
             mergedIds: number[];
+            /** @description Jadval → koʻchirilgan qatorlar */
             moved: {
                 [key: string]: number;
             };
@@ -15872,7 +15907,10 @@ export interface components {
         OpeningLockStatus: {
             /** Format: int64 */
             branchId: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Yakunlanmagan qoralamalar (tovar + pul)
+             */
             drafts: number;
             locked: boolean;
             /** Format: date-time */
@@ -19801,6 +19839,7 @@ export interface components {
             linked: boolean;
             /** Format: date-time */
             linkedAt?: string;
+            /** @description Bir martalik havola (15 daqiqa) */
             url?: string;
             username?: string;
         };
