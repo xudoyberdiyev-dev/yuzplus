@@ -71,7 +71,7 @@ class SecurityConfig {
                         // S1: qolgan actuator (indeks, metrikalar) — faqat tizim xavfsizligi ruxsati bilan
                         .requestMatchers("/actuator/**")
                         .hasAuthority("settings.security")
-                        .requestMatchers("/api/openapi/**", "/api/docs/**", "/swagger-ui/**")
+                        .requestMatchers("/api/openapi/**", "/api/docs/**", "/swagger-ui/**", "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers("/error")
                         .permitAll()
