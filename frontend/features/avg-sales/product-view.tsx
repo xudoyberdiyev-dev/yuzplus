@@ -56,11 +56,6 @@ function Kpi({
   );
 }
 
-/** «N quti» yoki «N ta». */
-function qtyLabel(t: ReturnType<typeof useTranslations>, qty: number, boxes: number | null | undefined): string {
-  return boxes != null ? t("boxes", { n: q(boxes) }) : t("pieces", { n: q(qty) });
-}
-
 /**
  * T9-2: bitta dorining toʻliq koʻrinishi (design/takliflar-0912): sarlavha, KPI, taʼminotchilar (narx — faqat prices.cost), seriyalar
  * boʻyicha qoldiq (FEFO), pastda 12 haftalik grafik va «Nega shuncha?» (children).
@@ -77,6 +72,9 @@ export function ProductView(props: {
   const tf = useTranslations("products.dosageForm");
   const router = useRouter();
   const detail = useAvgSalesDetail(props.productId, props.filter);
+  /** «N quti» yoki «N ta». */
+  const qtyLabel = (qty: number, boxes: number | null | undefined): string =>
+    boxes != null ? t("boxes", { n: q(boxes) }) : t("pieces", { n: q(qty) });
   const d = detail.data;
 
   if (detail.isPending)
@@ -122,7 +120,7 @@ export function ProductView(props: {
           </Link>
           {addQty > 0 ? (
             <Button icon={Plus} onClick={() => props.onAdd(row, addQty)}>
-              {tv("addOrder", { qty: qtyLabel(t, addQty, addBoxes) })}
+              {tv("addOrder", { qty: qtyLabel(addQty, addBoxes) })}
             </Button>
           ) : null}
         </div>
@@ -160,14 +158,14 @@ export function ProductView(props: {
           label={tv("kpiAdvice")}
           className="border-primary bg-primary-soft"
           valueClass="text-primary"
-          value={row.orderQty > 0 ? qtyLabel(t, row.orderQty, row.orderBoxes) : tv("notNow")}
+          value={row.orderQty > 0 ? qtyLabel(row.orderQty, row.orderBoxes) : tv("notNow")}
           sub={
             row.orderQty > 0
               ? row.orderBoxes != null
                 ? t("pieces", { n: q(row.orderQty) })
                 : null
               : d.nextOrderDate && d.nextOrderQty
-                ? tv("nextOrder", { date: dmy(d.nextOrderDate).slice(0, 5), qty: qtyLabel(t, d.nextOrderQty, d.nextOrderBoxes) })
+                ? tv("nextOrder", { date: dmy(d.nextOrderDate).slice(0, 5), qty: qtyLabel(d.nextOrderQty, d.nextOrderBoxes) })
                 : null
           }
         />

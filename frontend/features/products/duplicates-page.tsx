@@ -1,15 +1,19 @@
 "use client";
 
-import { CircleAlert, Copy, Equal } from "lucide-react";
+import { CircleAlert, Copy, Equal, Merge } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { can } from "@/features/auth/can";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { useMe } from "@/features/auth/session";
 import { formatDateTime, formatQuantity } from "@/lib/format";
 import type { components } from "@/lib/api/schema";
-import { usePossibleDuplicates } from "./api";
+import { PRODUCTS_MERGE, usePossibleDuplicates } from "./api";
+import { MergeDialog } from "./merge-dialog";
 
 type Pair = components["schemas"]["PossibleDuplicate"];
 type Side = components["schemas"]["DupSide"];
@@ -22,6 +26,9 @@ export function DuplicatesPage() {
   const me = useMe();
   const allowed = !!me.data && DUP_ROLES.includes(me.data.role.code);
   const q = usePossibleDuplicates(allowed);
+  const tm = useTranslations("products.merge");
+  const canMerge = can(me.data, PRODUCTS_MERGE);
+  const [merging, setMerging] = useState<Pair | null>(null);
 
   if (me.data && !allowed) return <ForbiddenState description={t("forbidden")} />;
 
@@ -60,6 +67,20 @@ export function DuplicatesPage() {
           </Badge>
         ),
     },
+    ...(canMerge
+      ? [
+          {
+            key: "merge",
+            title: "",
+            width: 150,
+            render: (p: Pair) => (
+              <Button size="sm" variant="secondary" icon={Merge} onClick={() => setMerging(p)}>
+                {tm("open")}
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -83,6 +104,7 @@ export function DuplicatesPage() {
           emptyState={<EmptyState icon={CircleAlert} title={t("emptyT")} description={t("emptyD")} />}
         />
       )}
+      {merging ? <MergeDialog a={merging.a} b={merging.b} onClose={() => setMerging(null)} /> : null}
     </div>
   );
 }

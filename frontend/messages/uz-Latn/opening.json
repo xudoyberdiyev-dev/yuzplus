@@ -255,5 +255,19 @@
     "csvSheet": "Varaq",
     "csvRow": "Qator",
     "csvMessage": "Sabab"
+  },
+  "lock": {
+    "pickBranch": "Boshlangʻich qoldiqni yakunlash uchun tepada filialni tanlang.",
+    "locked": "Yakunlandi · {date} · {who}",
+    "lockedHint": "Tahrirlash yopiq. Xato boʻlsa — «Inventarizatsiya» hujjati orqali tuzatiladi (izi qoladi).",
+    "open": "Boshlangʻich qoldiq hali yakunlanmagan — tahrirlash mumkin.",
+    "openDrafts": "Yakunlashdan oldin {n} ta qoralamani oʻtkazing yoki bekor qiling.",
+    "action": "Yakunlash",
+    "confirmTitle": "Boshlangʻich qoldiqni yakunlaysizmi?",
+    "c1": "Shu filialning boshlangʻich qoldigʻi (tovar, qarz, pul) boshqa oʻzgartirilmaydi va qoʻshilmaydi.",
+    "c2": "Tuzatish faqat inventarizatsiya hujjati bilan — kim va qachon tuzatgani koʻrinadi.",
+    "c3": "Bu amalni qaytarib boʻlmaydi.",
+    "done": "Boshlangʻich qoldiq yakunlandi",
+    "failed": "Yakunlab boʻlmadi"
   }
 }

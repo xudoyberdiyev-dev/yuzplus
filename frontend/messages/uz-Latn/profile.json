@@ -106,5 +106,18 @@
     "saved": "Eslab qolingan tanlov: {choice}",
     "yes": "Ha, FEFO bilan",
     "no": "Yoʻq, oddiy"
+  },
+  "telegram": {
+    "title": "Telegram",
+    "hint": "Telegramni ulasangiz, muhim bildirishnomalar u yerga ham keladi.",
+    "hintApprover": "Ulasangiz, tasdiq kerak boʻlgan buyurtmalar Telegram’ga «Tasdiqlash / Rad etish» tugmalari bilan keladi.",
+    "linked": "Ulangan {user} · {date}",
+    "connect": "Telegramni ulash",
+    "unlink": "Uzish",
+    "open": "Telegram’da ochish va «Start» ni bosing →",
+    "manual": "Botga yozing: /start {code}",
+    "expires": "Havola 15 daqiqa amal qiladi.",
+    "ready": "Tasdiq soʻrovlari Telegram’ga keladi",
+    "failed": "Telegramni ulab boʻlmadi"
   }
 }

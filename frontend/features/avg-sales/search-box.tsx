@@ -76,6 +76,7 @@ export function AvgSearchBox(props: {
           aria-controls={listId}
           aria-autocomplete="list"
           autoComplete="off"
+          disabled={!props.enabled}
           value={text}
           placeholder={t("placeholder")}
           onChange={(e) => {

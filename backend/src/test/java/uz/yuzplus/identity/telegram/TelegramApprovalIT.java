@@ -186,7 +186,7 @@ class TelegramApprovalIT {
         return JsonPath.read(r.getResponse().getContentAsString(), "$.code");
     }
 
-    private String status(long order) {
+    private String orderStatus(long order) {
         return jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", order).query(String.class).single();
     }
 
@@ -234,12 +234,12 @@ class TelegramApprovalIT {
         mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", "boshqa").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"callback_query\":{\"id\":\"x\",\"from\":{\"id\":" + dChat + "},\"data\":\"oa:" + order + "\"}}"))
                 .andExpect(status().isForbidden());
-        assertThat(status(order)).isEqualTo("PENDING_APPROVAL");
+        assertThat(orderStatus(order)).isEqualTo("PENDING_APPROVAL");
         verify(bot).answer(eq("cb" + mChat), contains("huquqi yoʻq"));
 
         // Direktor tasdiqlaydi → Navbatga; audit — kanal Telegram; xabar tahrirlanadi
         press(dChat, "oa:" + order);
-        assertThat(status(order)).isEqualTo("QUEUED");
+        assertThat(orderStatus(order)).isEqualTo("QUEUED");
         assertThat(jdbc.sql("SELECT decided_by FROM sales_order WHERE id = :id").param("id", order).query(Long.class).single())
                 .isEqualTo(director.id());
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.approve.telegram' AND entity_id = :id")
@@ -248,12 +248,12 @@ class TelegramApprovalIT {
         // Ikkinchi bosish — idempotent
         press(dChat, "oa:" + order);
         verify(bot, timeout(1000).times(1)).answer(eq("cb" + dChat), contains("allaqachon"));
-        assertThat(status(order)).isEqualTo("QUEUED");
+        assertThat(orderStatus(order)).isEqualTo("QUEUED");
 
         // Rad etish — standart sabab
         long order2 = submitted(p, c, a, operator);
         press(dChat, "or:" + order2);
-        assertThat(status(order2)).isEqualTo("REJECTED");
+        assertThat(orderStatus(order2)).isEqualTo("REJECTED");
         assertThat(jdbc.sql("SELECT decision_reason FROM sales_order WHERE id = :id").param("id", order2).query(String.class).single())
                 .isEqualTo(TelegramApprovals.STANDARD_REJECT);
     }

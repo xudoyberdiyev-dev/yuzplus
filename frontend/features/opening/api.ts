@@ -131,3 +131,26 @@ export function tiyinToMoney(t: bigint): string {
 export function duplicateKey(l: Pick<DraftLine, "productId" | "batchNumber" | "zoneId" | "bonus">): string {
   return `${l.productId}|${l.batchNumber.trim().toUpperCase()}|${l.bonus}|${l.zoneId}`;
 }
+
+/* ── V5-3 (K2): boshlangʻich qoldiqni yakunlash (filial boʻyicha) ── */
+export type OpeningLockStatus = components["schemas"]["OpeningLockStatus"];
+export const OPENING_LOCK = "opening.lock";
+
+export function useOpeningLock(branchId: number | null) {
+  return useQuery({
+    queryKey: ["opening-lock", branchId],
+    queryFn: () => unwrap(api.GET("/api/opening-lock", { params: { query: { branchId: branchId ?? undefined } } })),
+    enabled: branchId != null,
+  });
+}
+
+export function useLockOpening() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (branchId: number) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/opening-lock", { body: { branchId } }));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["opening-lock"] }),
+  });
+}
