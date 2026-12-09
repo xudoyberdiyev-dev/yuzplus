@@ -20,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.settings.SettingKey;
+import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.text.SearchText;
 
 /**
  * T8-4 «Oʻrtacha sotuv» va buyurtma tavsiyasi (egasi 08.12.2026). Hisob kunlik yigʻma jadvaldan (product_daily_sales, V138) —
@@ -55,7 +58,25 @@ class AvgSales {
             int stockoutDays) {}
 
     public record AvgSalesView(long branchId, String branchName, Period period, LocalDate from, LocalDate to, int reserveDays,
-            List<AvgSalesRow> rows, boolean truncated, boolean costVisible) {}
+            List<AvgSalesRow> rows, boolean truncated, boolean costVisible,
+            @Schema(description = "T9-3: har dori uchun eng arzon taʼminotchi (oxirgi 6 oy kirimlari; narx — faqat prices.cost)")
+            List<AvgCheapest> cheapest) {}
+
+    /** T9-3 eng arzon taʼminotchi (oxirgi kirim narxi boʻyicha). */
+    public record AvgCheapest(long productId, long supplierId, String supplier,
+            @Schema(nullable = true, description = "1 dona narxi (faqat prices.cost)") String price) {}
+
+    /** T9-1 qidiruv varianti: faqat dorilar; qoldiq (karantinsiz, zahirasiz) va daraja (kunlik oʻrtachaga nisbatan). */
+    public record AvgSearchHit(long productId, String name, @Schema(nullable = true) String dosageForm, @Schema(nullable = true) String dose,
+            @Schema(nullable = true) String manufacturer, @Schema(nullable = true) String country, int usable, AvgSalesMath.Level level) {}
+
+    /** T9-2 taʼminotchi: shu dori kimdan kelgan (oxirgi 6 oy oʻtkazilgan kirimlar). */
+    public record AvgSupplier(long supplierId, String name, LocalDate lastDate,
+            @Schema(nullable = true, description = "Oxirgi kirim 1 dona narxi (faqat prices.cost)") String lastPrice, int lastQty,
+            int totalQty, int leadDays, @Schema(description = "Eng arzon (oxirgi narx boʻyicha)") boolean cheapest) {}
+
+    /** T9-2 seriya boʻyicha qoldiq (karantinsiz). */
+    public record AvgSeries(long batchId, String number, LocalDate expiryDate, int qty, int reserved) {}
 
     public record AvgTopCustomer(@Schema(nullable = true) Long customerId, String name, int qty, int sharePct) {}
 
@@ -63,7 +84,12 @@ class AvgSales {
             @Schema(nullable = true, description = "Bu yil oylik oʻrtacha oʻtgan yil shu oyga nisbatan, %") Integer lastYearPct,
             List<LocalDate> weekStarts, List<AvgTopCustomer> topCustomers, int otherCustomers,
             @Schema(nullable = true, description = "Oxirgi kirim narxi (faqat prices.cost)") String lastPrice,
-            @Schema(nullable = true, description = "Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost)") String estimate) {}
+            @Schema(nullable = true, description = "Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost)") String estimate,
+            @Schema(nullable = true) String dosageForm, @Schema(nullable = true) String dose, @Schema(nullable = true) String country,
+            List<AvgSupplier> suppliers, @Schema(description = "Taʼminotchilar davri, oy") int supplierMonths, List<AvgSeries> series,
+            @Schema(description = "Muddat nazorati chegarasi (expiryWarnDays)") int expiryWarnDays,
+            @Schema(nullable = true, description = "Hozir shart boʻlmasa — qachon buyurtma kerak") LocalDate nextOrderDate,
+            @Schema(nullable = true) Integer nextOrderQty, @Schema(nullable = true) Integer nextOrderBoxes) {}
 
     private record Info(long id, String name, String manufacturer, Integer boxQty) {}
 
@@ -71,12 +97,17 @@ class AvgSales {
 
     private record Stock(int onHand, int reserved, int inTransit) {}
 
+    static final int SUPPLIER_MONTHS = 6;
+    static final int SEARCH_LIMIT = 20;
+
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final SystemSettings settings;
 
-    AvgSales(JdbcClient jdbc, Clock clock) {
+    AvgSales(JdbcClient jdbc, Clock clock, SystemSettings settings) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.settings = settings;
     }
 
     LocalDate today() {
@@ -162,7 +193,10 @@ class AvgSales {
             return cx != cy ? Integer.compare(cx, cy) : x.name().compareTo(y.name());
         });
         String branchName = jdbc.sql("SELECT name FROM branch WHERE id = :b").param("b", b).query(String.class).single();
-        return new AvgSalesView(b, branchName, p, from, to, reserveDays, rows, truncated, canSeeCost);
+        List<AvgCheapest> cheapest = new ArrayList<>();
+        suppliers(b, shown, today, canSeeCost).forEach((pid, list) -> list.stream().filter(AvgSupplier::cheapest).findFirst()
+                .ifPresent(c -> cheapest.add(new AvgCheapest(pid, c.supplierId(), c.name(), c.lastPrice()))));
+        return new AvgSalesView(b, branchName, p, from, to, reserveDays, rows, truncated, canSeeCost, cheapest);
     }
 
     @Transactional(readOnly = true)
@@ -228,7 +262,148 @@ class AvgSales {
                 estimate = price.times(row.orderQty()).toString();
             }
         }
-        return new AvgSalesDetail(row, lastYear, lyPct, weekStarts, top, others, lastPrice, estimate);
+        record Head(String form, String dose, String country) {}
+        Head head = jdbc.sql("""
+                SELECT p.dosage_form AS form, p.dose, c.name AS country FROM product p LEFT JOIN country c ON c.id = p.country_id
+                WHERE p.id = :p""").param("p", productId).query(Head.class).single();
+        List<AvgSupplier> sups = suppliers(b, List.of(productId), today, canSeeCost).getOrDefault(productId, List.of());
+        AvgSalesMath.NextOrder next = row.orderQty() > 0 ? null
+                : AvgSalesMath.nextOrder(new BigDecimal(row.daily()), row.surplus(), reserveDays, row.boxQty(), today);
+        return new AvgSalesDetail(row, lastYear, lyPct, weekStarts, top, others, lastPrice, estimate, head.form(), head.dose(),
+                head.country(), sups, SUPPLIER_MONTHS, series(b, productId), settings.intValue(SettingKey.expiryWarnDays),
+                next == null ? null : next.date(), next == null ? null : next.qty(), next == null ? null : next.boxes());
+    }
+
+    /** T9-1: faqat dorilar — nomi, shartnoma/klassifikator nomi, ishlab chiqaruvchi, kod yoki shtrix-kod boʻyicha (trigram indeks). */
+    @Transactional(readOnly = true)
+    public List<AvgSearchHit> search(Actor actor, Long requestedBranch, String text) {
+        long b = resolveBranch(actor, requestedBranch);
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        if (text.length() > 100) {
+            text = text.substring(0, 100);
+        }
+        String q = SearchText.normalize(text);
+        if (q.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Object> params = new HashMap<>();
+        StringBuilder words = new StringBuilder("true");
+        String[] parts = q.split(" ");
+        for (int i = 0; i < parts.length && i < 8; i++) {
+            words.append(" AND p.search_text LIKE :w").append(i).append(" ESCAPE '\\'");
+            params.put("w" + i, "%" + SearchText.likeEscape(parts[i]) + "%");
+        }
+        String raw = text.strip();
+        params.put("exact", raw);
+        params.put("prefix", SearchText.likeEscape(raw.toLowerCase(java.util.Locale.ROOT).split("\\s+")[0]) + "%");
+        LocalDate today = today();
+        record Hit(long id, String name, String form, String dose, String mf, String country, int onHand, int reserved, int sold) {}
+        List<Hit> hits = jdbc.sql("""
+                WITH c AS (
+                    SELECT p.id, p.name, p.dosage_form, p.dose, p.manufacturer_id, p.country_id FROM product p
+                    WHERE p.active AND ((""" + words + """
+                        ) OR p.code = :exact OR EXISTS (SELECT 1 FROM product_barcode pb WHERE pb.product_id = p.id AND pb.barcode = :exact))
+                    ORDER BY (lower(p.name) LIKE :prefix ESCAPE '\\') DESC, length(p.name), p.name LIMIT :lim
+                )
+                SELECT c.id, c.name, c.dosage_form AS form, c.dose, mf.name AS mf, co.name AS country,
+                       (SELECT coalesce(sum(sb.qty), 0) FROM stock_balance sb JOIN zone z ON z.id = sb.zone_id
+                        WHERE sb.product_id = c.id AND sb.branch_id = :b AND z.type <> 'QUARANTINE')::INTEGER AS on_hand,
+                       (SELECT coalesce(sum(sr.qty), 0) FROM stock_reservation sr JOIN warehouse w ON w.id = sr.warehouse_id
+                        JOIN zone z ON z.id = sr.zone_id
+                        WHERE sr.product_id = c.id AND w.branch_id = :b AND sr.status = 'ACTIVE' AND z.type <> 'QUARANTINE')::INTEGER AS reserved,
+                       (SELECT coalesce(sum(d.sold - d.returned), 0) FROM product_daily_sales d
+                        WHERE d.product_id = c.id AND d.branch_id = :b AND d.day BETWEEN :f AND :t)::INTEGER AS sold
+                FROM c LEFT JOIN manufacturer mf ON mf.id = c.manufacturer_id LEFT JOIN country co ON co.id = c.country_id
+                ORDER BY (lower(c.name) LIKE :prefix ESCAPE '\\') DESC, length(c.name), c.name""")
+                .params(params).param("b", b).param("lim", SEARCH_LIMIT)
+                .param("f", Date.valueOf(today.minusDays(Period.M3.days))).param("t", Date.valueOf(today.minusDays(1)))
+                .query((rs, n) -> new Hit(rs.getLong("id"), rs.getString("name"), rs.getString("form"), rs.getString("dose"),
+                        rs.getString("mf"), rs.getString("country"), rs.getInt("on_hand"), rs.getInt("reserved"), rs.getInt("sold")))
+                .list();
+        List<AvgSearchHit> out = new ArrayList<>();
+        for (Hit h : hits) {
+            int usable = Math.max(0, h.onHand() - h.reserved());
+            BigDecimal daily = BigDecimal.valueOf(Math.max(0, h.sold())).divide(BigDecimal.valueOf(Period.M3.days), 2, RoundingMode.HALF_UP);
+            AvgSalesMath.Level level = usable == 0 ? AvgSalesMath.Level.RED : AvgSalesMath.level(AvgSalesMath.coverDays(daily, usable, 0));
+            out.add(new AvgSearchHit(h.id(), h.name(), h.form(), h.dose(), h.mf(), h.country(), usable, level));
+        }
+        return out;
+    }
+
+    /** T9-2: oxirgi 6 oy oʻtkazilgan kirimlar taʼminotchilar boʻyicha; narx faqat prices.cost bilan. Eng arzon — oxirgi narxi eng kami. */
+    Map<Long, List<AvgSupplier>> suppliers(long b, List<Long> ids, LocalDate today, boolean canSeeCost) {
+        Map<Long, List<AvgSupplier>> m = new HashMap<>();
+        if (ids.isEmpty()) {
+            return m;
+        }
+        record Raw(long productId, long supplierId, String name, LocalDate lastDate, BigDecimal price, int lastQty, int total, int lead) {}
+        List<Raw> raws = jdbc.sql("""
+                WITH x AS (
+                    SELECT rl.product_id, r.supplier_id, r.receipt_date, r.id AS rid, rl.qty, rl.price
+                    FROM receipt_line rl JOIN receipt r ON r.id = rl.receipt_id
+                    WHERE r.branch_id = :b AND r.status = 'POSTED' AND rl.product_id IN (:ids) AND r.receipt_date >= :since
+                ), per_doc AS (
+                    SELECT product_id, supplier_id, rid, receipt_date, sum(qty) AS qty, max(price) AS price FROM x
+                    GROUP BY product_id, supplier_id, rid, receipt_date
+                ), last AS (
+                    SELECT DISTINCT ON (product_id, supplier_id) product_id, supplier_id, receipt_date, price, qty
+                    FROM per_doc ORDER BY product_id, supplier_id, receipt_date DESC, rid DESC
+                ), tot AS (
+                    SELECT product_id, supplier_id, sum(qty) AS total FROM per_doc GROUP BY product_id, supplier_id
+                )
+                SELECT last.product_id, last.supplier_id, cp.name, last.receipt_date, last.price, last.qty::INTEGER AS last_qty,
+                       tot.total::INTEGER AS total, t.supplier_delivery_days AS lead
+                FROM last JOIN tot USING (product_id, supplier_id) JOIN counterparty cp ON cp.id = last.supplier_id
+                LEFT JOIN counterparty_branch_terms t ON t.counterparty_id = last.supplier_id AND t.branch_id = :b
+                ORDER BY last.product_id, last.receipt_date DESC, cp.name""")
+                .param("b", b).param("ids", ids).param("since", Date.valueOf(today.minusMonths(SUPPLIER_MONTHS)))
+                .query((rs, n) -> {
+                    Integer lead = (Integer) rs.getObject("lead");
+                    return new Raw(rs.getLong("product_id"), rs.getLong("supplier_id"), rs.getString("name"),
+                            rs.getDate("receipt_date").toLocalDate(), rs.getBigDecimal("price"), rs.getInt("last_qty"), rs.getInt("total"),
+                            lead == null ? AvgSalesMath.DEFAULT_LEAD_DAYS : lead);
+                })
+                .list();
+        Map<Long, List<Raw>> byProduct = new HashMap<>();
+        for (Raw r : raws) {
+            byProduct.computeIfAbsent(r.productId(), k -> new ArrayList<>()).add(r);
+        }
+        byProduct.forEach((pid, list) -> {
+            Raw best = null;
+            for (Raw r : list) {
+                if (r.price() != null && (best == null || r.price().compareTo(best.price()) < 0)) {
+                    best = r;
+                }
+            }
+            if (best == null && !list.isEmpty()) {
+                best = list.getFirst();
+            }
+            List<AvgSupplier> out = new ArrayList<>();
+            for (Raw r : list) {
+                String price = canSeeCost && r.price() != null ? new Money(r.price()).toString() : null;
+                out.add(new AvgSupplier(r.supplierId(), r.name(), r.lastDate(), price, r.lastQty(), r.total(), r.lead(), r == best));
+            }
+            m.put(pid, out);
+        });
+        return m;
+    }
+
+    /** T9-2: seriyalar boʻyicha qoldiq (karantinsiz) va faol zahira; FEFO tartibida. */
+    private List<AvgSeries> series(long b, long productId) {
+        return jdbc.sql("""
+                SELECT bt.id, bt.number, bt.expiry_date, sum(sb.qty)::INTEGER AS qty,
+                       (SELECT coalesce(sum(sr.qty), 0) FROM stock_reservation sr JOIN warehouse w ON w.id = sr.warehouse_id
+                        JOIN zone z2 ON z2.id = sr.zone_id
+                        WHERE sr.batch_id = bt.id AND w.branch_id = :b AND sr.status = 'ACTIVE' AND z2.type <> 'QUARANTINE')::INTEGER AS reserved
+                FROM stock_balance sb JOIN batch bt ON bt.id = sb.batch_id JOIN zone z ON z.id = sb.zone_id
+                WHERE sb.product_id = :p AND sb.branch_id = :b AND sb.qty > 0 AND z.type <> 'QUARANTINE'
+                GROUP BY bt.id, bt.number, bt.expiry_date ORDER BY bt.expiry_date, bt.number""")
+                .param("p", productId).param("b", b)
+                .query((rs, n) -> new AvgSeries(rs.getLong("id"), rs.getString("number"), rs.getDate("expiry_date").toLocalDate(),
+                        rs.getInt("qty"), rs.getInt("reserved")))
+                .list();
     }
 
     private static int pct(int part, int total) {

@@ -369,6 +369,127 @@ class AvgSalesIT {
                 .andExpect(status().isBadRequest());
     }
 
+    private void postedReceipt(long b, long w, long z, long supplier, long emp, long product, int qty, String price, LocalDate date) {
+        long rc = jdbc.sql("""
+                INSERT INTO receipt (number, branch_id, warehouse_id, supplier_id, receipt_date, payment_type, due_date, created_by)
+                VALUES (:n, :b, :w, :s, :d, 'TRANSFER', :d, :e) RETURNING id""")
+                .param("n", "KR-T9-" + uid()).param("b", b).param("w", w).param("s", supplier).param("d", Date.valueOf(date))
+                .param("e", emp).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO receipt_line (receipt_id, line_no, product_id, qty, bonus_qty, expiry_date, zone_id, batch_number, price)
+                VALUES (:r, 1, :p, :q, 0, :x, :z, :bn, :pr)""")
+                .param("r", rc).param("p", product).param("q", qty).param("x", Date.valueOf(today().plusYears(2))).param("z", z)
+                .param("bn", "B" + uid()).param("pr", new java.math.BigDecimal(price)).update();
+        jdbc.sql("UPDATE receipt SET status = 'POSTED', accepted_at = now(), posted_at = now(), debt_amount = 0 WHERE id = :r")
+                .param("r", rc).update();
+    }
+
+    /** T9: qidiruv (faqat dorilar, shtrix-kod, filial qoldigʻi), bitta dori — taʼminotchilar (narx ruxsat bilan), seriyalar, eng arzon. */
+    @Test
+    void searchSuppliersAndSeries() throws Exception {
+        long b = branch();
+        long other = branch();
+        long w = warehouse(b);
+        long z = zone(w, "MAIN");
+        long q = zone(w, "QUARANTINE");
+        long mk = maker();
+        String tag = uid();
+        long p1 = product("Sitramon" + tag + " tab", mk, 100);
+        long p2 = product("Sitramon" + tag + " P tab", mk, null);
+        String barcode = "478" + tag.replaceAll("[^0-9]", "1");
+        jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :c)").param("p", p2).param("c", barcode).update();
+        jdbc.sql("UPDATE product SET search_text = lower(name) WHERE id IN (:ids)").param("ids", List.of(p1, p2)).update();
+        Session director = loginAs("DIRECTOR", b);
+        Cookie noCost = loginAs(TestRoles.copy(jdbc, "T_WHM_AVGSALES", "WAREHOUSE_MANAGER", "avgsales.view"), b).cookie();
+        Cookie otherManager = loginAs("BRANCH_MANAGER", other).cookie();
+        LocalDate t = today();
+        // Seriyalar: A — 6 oydan keyin, B — 30 kundan keyin (FEFO birinchi); karantin hisobga kirmaydi
+        long ba = jdbc.sql("INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'A2311', :x, 1000, 'TST') RETURNING id")
+                .param("p", p1).param("x", Date.valueOf(t.plusMonths(6))).query(Long.class).single();
+        long bb = jdbc.sql("INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'A2307', :x, 1000, 'TST') RETURNING id")
+                .param("p", p1).param("x", Date.valueOf(t.plusDays(30))).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO stock_balance (zone_id, batch_id, product_id, warehouse_id, branch_id, qty) VALUES
+                    (:z, :ba, :p, :w, :b, 600), (:z, :bb, :p, :w, :b, 140), (:q, :ba, :p, :w, :b, 30)""")
+                .param("z", z).param("q", q).param("ba", ba).param("bb", bb).param("p", p1).param("w", w).param("b", b).update();
+        jdbc.sql("""
+                INSERT INTO stock_reservation (doc_type, doc_id, doc_line_id, doc_number, zone_id, batch_id, product_id, warehouse_id, qty)
+                VALUES ('BY', 1, 1, 'BY-T9-000001', :z, :ba, :p, :w, 40)""")
+                .param("z", z).param("ba", ba).param("p", p1).param("w", w).update();
+        // Taʼminotchilar: s1 — 2 ta kirim (oxirgisi 3 450), s2 — 3 620 (eng arzon s1); 8 oy oldingi kirim davrga kirmaydi
+        long s1 = supplier();
+        long s2 = supplier();
+        postedReceipt(b, w, z, s1, director.id(), p1, 3000, "3500.00", t.minusDays(40));
+        postedReceipt(b, w, z, s1, director.id(), p1, 1000, "3450.00", t.minusDays(7));
+        postedReceipt(b, w, z, s2, director.id(), p1, 500, "3620.00", t.minusDays(25));
+        postedReceipt(b, w, z, s2, director.id(), p1, 999, "100.00", t.minusMonths(8));
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, supplier_delivery_days) VALUES (:s, :b, 3)")
+                .param("s", s2).param("b", b).update();
+
+        // Qidiruv: nom boʻyicha ikkala dori, qisqasi birinchi; qoldiq — karantinsiz va zahirasiz (740 − 40)
+        mvc.perform(get("/api/avg-sales/search").param("q", "sitramon" + tag).cookie(director.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].productId").value(p1))
+                .andExpect(jsonPath("$[0].usable").value(700))
+                .andExpect(jsonPath("$[1].productId").value(p2))
+                .andExpect(jsonPath("$[1].usable").value(0))
+                .andExpect(jsonPath("$[1].level").value("RED"));
+        // Shtrix-kod aniq mosligi
+        mvc.perform(get("/api/avg-sales/search").param("q", barcode).cookie(director.cookie()))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].productId").value(p2));
+        mvc.perform(get("/api/avg-sales/search").param("q", "  ").cookie(director.cookie())).andExpect(jsonPath("$.length()").value(0));
+        // Boshqa filial rahbari — oʻz filiali qoldigʻi (0), begona filial — 404
+        mvc.perform(get("/api/avg-sales/search").param("q", "sitramon" + tag).cookie(otherManager))
+                .andExpect(jsonPath("$[0].usable").value(0));
+        mvc.perform(get("/api/avg-sales/search").param("q", "sitramon").param("branchId", "" + b).cookie(otherManager))
+                .andExpect(status().isNotFound());
+
+        // Bitta dori: taʼminotchilar (oxirgi kirim — yangidan eskiga), narx faqat prices.cost bilan
+        mvc.perform(get("/api/avg-sales/" + p1).cookie(director.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.supplierMonths").value(6))
+                .andExpect(jsonPath("$.suppliers.length()").value(2))
+                .andExpect(jsonPath("$.suppliers[0].supplierId").value(s1))
+                .andExpect(jsonPath("$.suppliers[0].lastDate").value(t.minusDays(7).toString()))
+                .andExpect(jsonPath("$.suppliers[0].lastPrice").value("3450.00"))
+                .andExpect(jsonPath("$.suppliers[0].lastQty").value(1000))
+                .andExpect(jsonPath("$.suppliers[0].totalQty").value(4000))
+                .andExpect(jsonPath("$.suppliers[0].leadDays").value(5))
+                .andExpect(jsonPath("$.suppliers[0].cheapest").value(true))
+                .andExpect(jsonPath("$.suppliers[1].supplierId").value(s2))
+                .andExpect(jsonPath("$.suppliers[1].totalQty").value(500))
+                .andExpect(jsonPath("$.suppliers[1].leadDays").value(3))
+                .andExpect(jsonPath("$.suppliers[1].cheapest").value(false))
+                .andExpect(jsonPath("$.series.length()").value(2))
+                .andExpect(jsonPath("$.series[0].number").value("A2307"))
+                .andExpect(jsonPath("$.series[0].qty").value(140))
+                .andExpect(jsonPath("$.series[0].reserved").value(0))
+                .andExpect(jsonPath("$.series[1].number").value("A2311"))
+                .andExpect(jsonPath("$.series[1].qty").value(600))
+                .andExpect(jsonPath("$.series[1].reserved").value(40))
+                .andExpect(jsonPath("$.expiryWarnDays").isNumber());
+        mvc.perform(get("/api/avg-sales/" + p1).cookie(noCost))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suppliers[0].cheapest").value(true))
+                .andExpect(jsonPath("$.suppliers[0].lastPrice").doesNotExist())
+                .andExpect(jsonPath("$.suppliers[1].lastPrice").doesNotExist());
+        // Roʻyxat: eng arzon taʼminotchi (narx — ruxsat bilan)
+        mvc.perform(get("/api/avg-sales").param("productIds", "" + p1).cookie(director.cookie()))
+                .andExpect(jsonPath("$.cheapest[0].productId").value(p1))
+                .andExpect(jsonPath("$.cheapest[0].supplierId").value(s1))
+                .andExpect(jsonPath("$.cheapest[0].price").value("3450.00"));
+        mvc.perform(get("/api/avg-sales").param("productIds", "" + p1).cookie(noCost))
+                .andExpect(jsonPath("$.cheapest[0].supplierId").value(s1))
+                .andExpect(jsonPath("$.cheapest[0].price").doesNotExist());
+        // Boshqa filial: shu dori taʼminotchilari va seriyalari yoʻq
+        mvc.perform(get("/api/avg-sales/" + p1).cookie(otherManager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suppliers.length()").value(0))
+                .andExpect(jsonPath("$.series.length()").value(0));
+    }
+
     @Test
     void customersAndLastYear() throws Exception {
         long b = branch();

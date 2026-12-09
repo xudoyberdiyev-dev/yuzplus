@@ -70,4 +70,18 @@ class AvgSalesMathTest {
         assertThat(AvgSalesMath.trendPercent(BigDecimal.ZERO, new BigDecimal("5"))).isNull();
         assertThat(AvgSalesMath.times(new BigDecimal("42"), 30)).isEqualTo(1260);
     }
+
+    @Test
+    void nextOrderWhenSurplusRunsOut() {
+        // 28/kun, ortiqcha 476 → 17 kundan keyin; 30 kun zaxira = 840 → qutida 100 → 9 quti
+        AvgSalesMath.NextOrder n = AvgSalesMath.nextOrder(new BigDecimal("28.00"), 476, 30, 100, D0);
+        assertThat(n.date()).isEqualTo(D0.plusDays(17));
+        assertThat(n.boxes()).isEqualTo(9);
+        assertThat(n.qty()).isEqualTo(900);
+        AvgSalesMath.NextOrder noBox = AvgSalesMath.nextOrder(new BigDecimal("1.50"), 0, 7, null, D0);
+        assertThat(noBox.date()).isEqualTo(D0);
+        assertThat(noBox.qty()).isEqualTo(11);
+        assertThat(noBox.boxes()).isNull();
+        assertThat(AvgSalesMath.nextOrder(BigDecimal.ZERO, 10, 30, null, D0)).isNull();
+    }
 }
