@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import uz.yuzplus.identity.security.AuthService;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
@@ -50,9 +51,12 @@ public class TelegramApprovals implements TelegramNotifier {
     private final String botUsername;
     private final String appUrl;
     private final SecureRandom random = new SecureRandom();
+    private final TransactionTemplate tx;
 
     TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders, Clock clock,
-            @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl) {
+            @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
+            TransactionTemplate tx) {
+        this.tx = tx;
         this.jdbc = jdbc;
         this.bot = bot;
         this.auth = auth;
@@ -94,8 +98,10 @@ public class TelegramApprovals implements TelegramNotifier {
     }
 
     void unlink(long employeeId) {
-        jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :e").param("e", employeeId).update();
-        audit.record(AuditEntry.of("telegram.unlink", "employee", employeeId));
+        tx.executeWithoutResult(s -> {
+            jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :e").param("e", employeeId).update();
+            audit.record(AuditEntry.of("telegram.unlink", "employee", employeeId));
+        });
     }
 
     // ===== Tasdiq soʻrovi =====
@@ -162,7 +168,8 @@ public class TelegramApprovals implements TelegramNotifier {
         long chat = msg.path("chat").path("id").asLong(0);
         if (chat != 0 && text.startsWith("/start")) {
             String code = text.substring("/start".length()).strip();
-            bot.send(chat, link(chat, msg.path("from").path("username").asString(""), code), null);
+            String reply = tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), code));
+            bot.send(chat, reply, null);
         }
     }
 
@@ -228,13 +235,15 @@ public class TelegramApprovals implements TelegramNotifier {
         SecurityContextHolder.setContext(context);
         String result;
         try {
-            if (approve) {
-                actions.approve(orderId);
-            } else {
-                actions.reject(orderId, STANDARD_REJECT);
-            }
-            audit.record(AuditEntry.of(approve ? "order.approve.telegram" : "order.reject.telegram", "sales_order", orderId)
-                    .change(null, Map.of("channel", "telegram")));
+            tx.executeWithoutResult(s -> {
+                if (approve) {
+                    actions.approve(orderId);
+                } else {
+                    actions.reject(orderId, STANDARD_REJECT);
+                }
+                audit.record(AuditEntry.of(approve ? "order.approve.telegram" : "order.reject.telegram", "sales_order", orderId)
+                        .change(null, Map.of("channel", "telegram")));
+            });
             String when = HM.format(clock.instant().atZone(TASHKENT));
             result = (approve ? "✓ Tasdiqlandi — " : "✕ Rad etildi — ") + principal.fullName() + ", " + when;
             String number = actions.number(orderId);

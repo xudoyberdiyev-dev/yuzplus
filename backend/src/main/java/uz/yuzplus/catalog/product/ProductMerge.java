@@ -40,7 +40,7 @@ class ProductMerge {
 
     public record MergeResult(long mainId, List<Long> mergedIds, @Schema(description = "Jadval → koʻchirilgan qatorlar") Map<String, Integer> moved) {}
 
-    private record Fk(String table, String column) {}
+    record Fk(String table, String column) {}
 
     private final JdbcClient jdbc;
     private final AuditLog audit;
