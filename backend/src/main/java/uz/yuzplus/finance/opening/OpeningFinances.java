@@ -122,6 +122,7 @@ class OpeningFinances {
     @Transactional
     long create(OpeningFinanceRequest r, Actor actor) {
         String code = branchCode(actor, r.branchId());
+        requireUnlocked(r.branchId());
         checkCutoff(r.cutoffDate());
         validate(r.kind(), r.branchId(), r.lines());
         String number = numbers.next(DocumentPrefix.BQ, code).toString();
@@ -230,7 +231,18 @@ class OpeningFinances {
                         Status.valueOf(rs.getString("status")), rs.getDate("cutoff_date").toLocalDate()))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
+                .map(h -> {
+                    requireUnlocked(h.branchId());
+                    return h;
+                })
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+    }
+
+    /** V5-3 (K2): yakunlangan filial boshlangʻich qoldigʻi oʻzgarmaydi (bazada trigger ham bor). */
+    private void requireUnlocked(long branchId) {
+        if (jdbc.sql("SELECT EXISTS (SELECT 1 FROM opening_lock WHERE branch_id = :b)").param("b", branchId).query(Boolean.class).single()) {
+            throw YuzplusException.conflict("opening.locked");
+        }
     }
 
     private static void requireDraft(Head h) {

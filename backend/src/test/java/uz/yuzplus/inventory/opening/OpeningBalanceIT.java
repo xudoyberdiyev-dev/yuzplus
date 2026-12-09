@@ -233,6 +233,65 @@ class OpeningBalanceIT {
                 .andExpect(jsonPath("$.items[0].totalQty").value(118));
     }
 
+    /** V5-3 (K2): «Yakunlash» — faqat Direktor; qoralama boʻlsa yoʻq; keyin API (409) va bazada (trigger) oʻzgartirish taqiqlanadi. */
+    @Test
+    void lockFreezesOpeningBalancePerBranch() throws Exception {
+        Place p = place();
+        Place other = place();
+        Product a = product("BQ Sitramon", false);
+        Cookie director = loginAs("DIRECTOR", p.branchId());
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+
+        long draft = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "S-1", "2028-05-31", "100", false, 10)))
+                .andExpect(status().isCreated()).andReturn());
+        mvc.perform(get("/api/opening-lock").param("branchId", "" + p.branchId()).cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locked").value(false))
+                .andExpect(jsonPath("$.drafts").value(1));
+        // Faqat Direktor (opening.lock); qoralama bor — yakunlanmaydi
+        send(post("/api/opening-lock"), admin, "{\"branchId\":" + p.branchId() + "}").andExpect(status().isForbidden());
+        send(post("/api/opening-lock"), manager, "{\"branchId\":" + p.branchId() + "}").andExpect(status().isForbidden());
+        send(post("/api/opening-lock"), director, "{\"branchId\":" + p.branchId() + "}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.lockHasDrafts"));
+        send(post("/api/opening-balances/" + draft + "/post"), admin, "").andExpect(status().isOk());
+        send(post("/api/opening-lock"), director, "{\"branchId\":" + p.branchId() + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locked").value(true))
+                .andExpect(jsonPath("$.lockedBy").value("Sinov"))
+                .andExpect(jsonPath("$.lockedAt").isNotEmpty());
+        send(post("/api/opening-lock"), director, "{\"branchId\":" + p.branchId() + "}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.locked"));
+
+        // API: yangi hujjat ham, oʻtkazilganni bekor qilish ham — 409
+        send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "S-2", "2028-05-31", "100", false, 1)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.locked"));
+        send(post("/api/opening-balances/" + draft + "/cancel"), director, "{\"reason\":\"Xato\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.locked"));
+        // Baza: trigger (qatorlar, hujjat, qulfni oʻchirish)
+        assertThatThrownBy(() -> jdbc.sql("UPDATE opening_balance SET note = 'x' WHERE id = :d").param("d", draft).update())
+                .hasMessageContaining("yakunlangan");
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO opening_balance (number, branch_id, warehouse_id, cutoff_date, created_by)
+                SELECT 'BQ-T-' || :n, :b, :w, current_date, id FROM employee LIMIT 1""")
+                .param("n", UUID.randomUUID().toString().substring(0, 6)).param("b", p.branchId()).param("w", p.warehouseId()).update())
+                .hasMessageContaining("yakunlangan");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM opening_lock WHERE branch_id = :b").param("b", p.branchId()).update())
+                .hasMessageContaining("oʻzgartirilmaydi");
+        assertThat(stock(p.main(), a.id())).isEqualTo(10);
+        // Boshqa filial — qulflanmagan
+        send(post("/api/opening-balances"), admin, doc(other, line(a.id(), other.main(), "S-3", "2028-05-31", "100", false, 1)))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/opening-lock").param("branchId", "" + other.branchId()).cookie(manager))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/opening-lock").param("branchId", "" + other.branchId()).cookie(admin))
+                .andExpect(jsonPath("$.locked").value(false));
+    }
+
     @Test
     void rulesAreCheckedPerLine() throws Exception {
         Place p = place();
