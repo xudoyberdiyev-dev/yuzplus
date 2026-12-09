@@ -56,7 +56,7 @@ class SecurityConfig {
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         // Mobil ilova: cookie yoʻq, token sarlavhada — CSRF xavfi yoʻq (brauzer bu sarlavhani oʻzi qoʻshmaydi)
                         .ignoringRequestMatchers(req -> MobileTokens.bearer(req.getHeader("Authorization")) != null)
-                        .ignoringRequestMatchers(MOBILE_LOGIN, MOBILE_PASSWORD))
+                        .ignoringRequestMatchers(MOBILE_LOGIN, MOBILE_PASSWORD, "/api/telegram/webhook"))
                 // P3: standart sarlavhalar (nosniff, X-Frame-Options DENY, HSTS, Cache-Control) + Referrer-Policy
                 .headers(h -> h.referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
                 .httpBasic(b -> b.disable())
@@ -67,6 +67,9 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/csrf", "/api/auth/login-info", MOBILE_LOGIN, MOBILE_PASSWORD)
                         .permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info")
+                        .permitAll()
+                        // V5-5: Telegram bot webhook — sir sarlavhasi bilan tekshiriladi (TelegramController)
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/telegram/webhook")
                         .permitAll()
                         // S1: qolgan actuator (indeks, metrikalar) — faqat tizim xavfsizligi ruxsati bilan
                         .requestMatchers("/actuator/**")

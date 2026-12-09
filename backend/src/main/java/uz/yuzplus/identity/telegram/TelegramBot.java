@@ -1,0 +1,81 @@
+package uz.yuzplus.identity.telegram;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** V5-5: Telegram Bot API mijoz (sendMessage, editMessageText, answerCallbackQuery). Token berilmagan boʻlsa — hech narsa yuborilmaydi. */
+@Component
+class TelegramBot {
+
+    private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
+
+    private final String token;
+    private final JsonMapper json;
+
+    TelegramBot(@Value("${yuzplus.telegram.bot-token:}") String token, JsonMapper json) {
+        this.token = token == null ? "" : token.strip();
+        this.json = json;
+    }
+
+    boolean enabled() {
+        return !token.isEmpty();
+    }
+
+    /** Xabar yuboradi; muvaffaqiyatli boʻlsa — message_id. */
+    Optional<Long> send(long chatId, String text, Object replyMarkup) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("chat_id", chatId);
+        body.put("text", text);
+        if (replyMarkup != null) {
+            body.put("reply_markup", replyMarkup);
+        }
+        return call("sendMessage", body).map(r -> r.path("result").path("message_id").asLong());
+    }
+
+    void edit(long chatId, long messageId, String text) {
+        call("editMessageText", Map.of("chat_id", chatId, "message_id", messageId, "text", text));
+    }
+
+    void answer(String callbackId, String text) {
+        call("answerCallbackQuery", Map.of("callback_query_id", callbackId, "text", text));
+    }
+
+    private Optional<JsonNode> call(String method, Map<String, Object> body) {
+        if (!enabled()) {
+            return Optional.empty();
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot" + token + "/" + method))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
+                    .build();
+            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+                HttpResponse<String> r = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (r.statusCode() != 200) {
+                    log.warn("Telegram {}: HTTP {}", method, r.statusCode());
+                    return Optional.empty();
+                }
+                return Optional.of(json.readTree(r.body()));
+            }
+        } catch (IOException e) {
+            log.warn("Telegram {}: {}", method, e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return Optional.empty();
+    }
+}
