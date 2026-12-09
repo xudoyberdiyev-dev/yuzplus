@@ -101,7 +101,7 @@ export function ProductView(props: {
   const costVisible = d.suppliers.some((s) => s.lastPrice != null);
   const seriesTotal = d.series.reduce((a, s) => a + s.qty, 0);
   const seriesReserved = d.series.reduce((a, s) => a + s.reserved, 0);
-  const th = "px-3 py-2 text-sm font-semibold text-text-secondary";
+  const th = "px-3 py-2 text-sm font-semibold whitespace-nowrap text-text-secondary";
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-5" data-testid="avg-product-view">
@@ -199,7 +199,7 @@ export function ProductView(props: {
                       <td className="px-3 py-2.5">
                         <span className="font-semibold">{s.name}</span>
                         {s.cheapest ? (
-                          <span className="ml-2 rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold text-success">
+                          <span className="ml-2 rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-success">
                             {tv("cheapest")}
                           </span>
                         ) : null}
