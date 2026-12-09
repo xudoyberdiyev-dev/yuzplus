@@ -273,7 +273,10 @@ class OpeningBalanceIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("opening.locked"));
         // Baza: trigger (qatorlar, hujjat, qulfni oʻchirish)
-        assertThatThrownBy(() -> jdbc.sql("UPDATE opening_balance SET note = 'x' WHERE id = :d").param("d", draft).update())
+        // Oʻtkazilganni SQL bilan bekor qilish (oddiy qulf ruxsat beradi) — yakunlash triggeri taqiqlaydi
+        assertThatThrownBy(() -> jdbc.sql("""
+                UPDATE opening_balance SET status = 'CANCELLED', cancelled_by = created_by, cancelled_at = now(), cancel_reason = 'x'
+                WHERE id = :d""").param("d", draft).update())
                 .hasMessageContaining("yakunlangan");
         assertThatThrownBy(() -> jdbc.sql("""
                 INSERT INTO opening_balance (number, branch_id, warehouse_id, cutoff_date, created_by)

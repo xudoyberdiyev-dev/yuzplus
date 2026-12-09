@@ -100,5 +100,78 @@
   "pickBranch": {
     "title": "Filialni tanlang",
     "description": "Oʻrtacha sotuv filial boʻyicha hisoblanadi — yuqoridagi filial tanlovidan filialni tanlang."
+  },
+  "v2": {
+    "search": {
+      "label": "Dorini qidirish",
+      "placeholder": "dori nomi, xalqaro nomi yoki shtrix-kod",
+      "hint": "↵ — bitta dorini ochish · ☑ — bir nechtasini belgilab solishtirish",
+      "empty": "«{q}» boʻyicha dori topilmadi",
+      "loading": "Qidirilmoqda…",
+      "error": "Qidiruv ishlamadi. Qayta urinib koʻring.",
+      "stock": "Omborda {n}",
+      "out": "Tugagan",
+      "select": "{name} — solishtirishga belgilash",
+      "compare": "Solishtirish · {n} ta"
+    },
+    "filters": "Qoʻshimcha filtrlar",
+    "manufacturer": "Ishlab chiqaruvchi",
+    "allManufacturers": "Barcha ishlab chiqaruvchilar",
+    "one": {
+      "card": "Dori kartasi",
+      "addOrder": "Buyurtma roʻyxatiga · {qty}",
+      "perBox": "qutida {n} ta",
+      "back": "Barcha dorilar",
+      "kpiDaily": "Kuniga oʻrtacha",
+      "kpiWeekly": "Haftasiga",
+      "kpiMonthly": "Oyiga",
+      "lastYear": "oʻtgan yil: {n}",
+      "kpiUsable": "Omborda (ishlatsa boʻladigan)",
+      "kpiCover": "Necha kunga yetadi",
+      "coverDays": "{n} kun",
+      "until": "{date} gacha",
+      "noSales": "Sotuv yoʻq",
+      "kpiAdvice": "Buyurtma tavsiyasi",
+      "adviceNow": "Hozir {qty}",
+      "notNow": "Hozir shart emas",
+      "nextOrder": "{date} da {qty}",
+      "suppliers": "Taʼminotchilar — bu dori kimdan kelgan",
+      "supplier": "Taʼminotchi",
+      "lastReceipt": "Oxirgi kirim",
+      "price": "Narxi (1 dona)",
+      "qty": "Soni",
+      "total": "Jami {n} oyda",
+      "lead": "Yetkazish",
+      "leadDays": "{n} kun",
+      "cheapest": "Eng arzon",
+      "noSuppliers": "Oxirgi {n} oyda bu dori kirim qilinmagan.",
+      "suppliersNote": "Narx — faqat tannarxni koʻrish ruxsati borlarga. Qatorni bossangiz — shu taʼminotchidan kelgan kirimlar roʻyxati.",
+      "suppliersNoteNoCost": "Qatorni bossangiz — shu taʼminotchidan kelgan kirimlar roʻyxati.",
+      "series": "Qoldiq seriyalar boʻyicha",
+      "batch": "Seriya",
+      "expiry": "Yaroqlilik muddati",
+      "onHand": "Qoldiq",
+      "reserved": "Zahirada",
+      "sum": "Jami",
+      "months": "{date} · {n} oy",
+      "noSeries": "Omborda bu dorining qoldigʻi yoʻq.",
+      "fefo": "Muddati yaqin seriya birinchi sotilishi kerak (FEFO) — qizil.",
+      "error": "Dori maʼlumotini yuklab boʻlmadi"
+    },
+    "multi": {
+      "title": "Oʻrtacha sotuv · {n} ta dori tanlangan",
+      "remove": "{name} — olib tashlash",
+      "clear": "Tanlovni tozalash",
+      "cheapest": "Eng arzon taʼminotchi",
+      "noSupplier": "—"
+    },
+    "tab": {
+      "title": "Oʻrtacha sotuv",
+      "line1": "Kuniga <b>{daily}</b> · haftasiga <b>{weekly}</b> · oyiga <b>{monthly}</b>",
+      "stock": "Omborda <b>{n}</b>",
+      "cheapest": "Eng arzon: <b>{name}</b>",
+      "cheapestPrice": "Eng arzon: <b>{name}</b> — {price}",
+      "open": "Toʻliq koʻrinishni ochish"
+    }
   }
 }

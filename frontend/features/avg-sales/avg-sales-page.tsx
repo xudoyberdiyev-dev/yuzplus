@@ -2,10 +2,10 @@
 
 import { FileDown, Minus, PackageSearch, Plus, Printer, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Drawer } from "@/components/ui/drawer";
 import { Icon } from "@/components/ui/icon";
 import { usePhone } from "@/components/ui/mobile-action-bar";
 import { Select, type SelectOption } from "@/components/ui/select";
@@ -15,7 +15,6 @@ import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe, useScopeBranchId } from "@/features/auth/session";
 import { useDictionary } from "@/features/dictionaries/api";
-import { searchProducts } from "@/features/prices/api";
 import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -24,10 +23,12 @@ import {
   downloadOrderList,
   PERIODS,
   useAvgSales,
-  useAvgSalesDetail,
   type AvgFilter,
+  type AvgCheapest,
   type AvgPeriod,
+  type AvgSalesDetail,
   type AvgSalesRow,
+  type AvgSearchHit,
 } from "./api";
 import {
   addToOrder,
@@ -37,10 +38,13 @@ import {
   levelTone,
   orderStorageKey,
   parseOrder,
+  parseSelection,
   removeFromOrder,
   setOrderQty,
   type OrderItem,
 } from "./logic";
+import { ProductView } from "./product-view";
+import { AvgSearchBox } from "./search-box";
 
 const q = formatQuantity;
 
@@ -115,11 +119,17 @@ export function AvgSalesPage() {
     manufacturerIds: [],
     supplierId: null,
   });
-  const f: AvgFilter = { ...base, branchId: scope };
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  // T9: ?product=ID — bitta dori, ?products=1,2 — solishtirish (URL da saqlanadi)
+  const sel = parseSelection(params.get("product"), params.get("products"));
+  const [names, setNames] = useState<Record<number, string>>({});
+  const f: AvgFilter = { ...base, branchId: scope, productIds: sel.multi };
   const [picked, setPicked] = useState<string[]>([]);
+  const [today] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tashkent" }));
   const [supplier, setSupplier] = useState<string | null>(null);
   const [reserveText, setReserveText] = useState("30");
-  const [openId, setOpenId] = useState<number | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [order, updateOrder] = useOrder(scope);
   const [exporting, setExporting] = useState(false);
@@ -127,7 +137,7 @@ export function AvgSalesPage() {
 
   // Hisob filial boʻyicha: barcha filiallar koʻrinishida (oʻz filiali yoʻq xodim) — avval filial tanlanadi
   const needBranch = scope == null && !!me.data && me.data.branchId == null;
-  const list = useAvgSales(f, !!me.data && !needBranch);
+  const list = useAvgSales(f, !!me.data && !needBranch && sel.single == null);
   if (me.data && !can(me.data, AVGSALES_VIEW)) return <ForbiddenState />;
 
   function add(row: AvgSalesRow, qty?: number) {
@@ -136,11 +146,22 @@ export function AvgSalesPage() {
   }
   function pick(values: string[]) {
     setPicked(values);
-    setF((x) => ({
-      ...x,
-      productIds: values.filter((v) => v.startsWith("p:")).map((v) => Number(v.slice(2))),
-      manufacturerIds: values.filter((v) => v.startsWith("m:")).map((v) => Number(v.slice(2))),
-    }));
+    setF((x) => ({ ...x, manufacturerIds: values.map((v) => Number(v)) }));
+  }
+  function go(next: { product?: number | null; products?: number[] }) {
+    const u = new URLSearchParams();
+    if (next.product) u.set("product", String(next.product));
+    else if (next.products && next.products.length > 0) u.set("products", next.products.join(","));
+    const qs = u.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+  function openOne(id: number) {
+    go({ product: id });
+  }
+  function toggle(hit: AvgSearchHit) {
+    setNames((n) => ({ ...n, [hit.productId]: hit.name }));
+    const cur = sel.single ? [sel.single] : sel.multi;
+    go({ products: cur.includes(hit.productId) ? cur.filter((x) => x !== hit.productId) : [...cur, hit.productId] });
   }
   function reserve(text: string) {
     const digits = text.replace(/\D/g, "").slice(0, 3);
@@ -164,12 +185,10 @@ export function AvgSalesPage() {
 
   const loadPicks = async (text: string): Promise<SelectOption[]> => {
     const needle = text.trim().toLowerCase();
-    const ms = (makers.data ?? [])
+    return (makers.data ?? [])
       .filter((m) => m.active && (needle === "" || m.name.toLowerCase().includes(needle)))
-      .slice(0, 8)
-      .map((m) => ({ value: `m:${m.id}`, label: m.name, group: t("filter.manufacturerGroup") }));
-    const ps = needle.length >= 2 ? await searchProducts(text) : [];
-    return [...ms, ...ps.map((p) => ({ ...p, value: `p:${p.value}`, group: t("filter.productGroup") }))];
+      .slice(0, 20)
+      .map((m) => ({ value: String(m.id), label: m.name }));
   };
 
   const d = list.data;
@@ -182,12 +201,12 @@ export function AvgSalesPage() {
     <div className="grid gap-3 border-b border-border px-5 py-4 sm:grid-cols-[minmax(220px,2fr)_minmax(160px,1fr)_minmax(150px,1fr)_190px_auto] sm:items-end">
       <Select
         multiple
-        label={t("filter.products")}
+        label={t("v2.manufacturer")}
         value={picked}
         onChange={pick}
         options={[]}
         loadOptions={loadPicks}
-        placeholder={t("filter.productsPlaceholder")}
+        placeholder={t("v2.allManufacturers")}
       />
       <Select
         label={t("filter.supplier")}
@@ -220,15 +239,57 @@ export function AvgSalesPage() {
           <h1 className="text-base font-semibold">{t("header")}</h1>
           <span className="text-sm font-semibold">{d?.branchName ?? ""}</span>
         </div>
-        {phone ? (
+        <div className="border-b border-border px-4 py-4 sm:px-5">
+          <AvgSearchBox
+            branchId={f.branchId}
+            enabled={!!me.data && !needBranch}
+            picked={sel.single ? [sel.single] : sel.multi}
+            onOpen={(h) => openOne(h.productId)}
+            onToggle={toggle}
+          />
+        </div>
+        {sel.single != null && !needBranch ? (
+          <ProductView productId={sel.single} filter={f} today={today} onAdd={(row, n) => add(row, n)}>
+            {(detail) => <DetailBody detail={detail} filter={f} onAdd={(row, n) => add(row, n)} />}
+          </ProductView>
+        ) : null}
+        {sel.multi.length > 0 ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 bg-brand-900 px-5 py-2.5 text-white"
+            data-testid="avg-multi-bar"
+          >
+            <span className="font-semibold">{t("v2.multi.title", { n: sel.multi.length })}</span>
+            <span className="flex flex-wrap gap-2">
+              {sel.multi.map((id) => {
+                const name = rows.find((r) => r.productId === id)?.name ?? names[id] ?? `#${id}`;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold hover:bg-white/20"
+                    aria-label={t("v2.multi.remove", { name })}
+                    onClick={() => go({ products: sel.multi.filter((x) => x !== id) })}
+                  >
+                    {name}
+                    <X size={14} strokeWidth={1.5} aria-hidden />
+                  </button>
+                );
+              })}
+              <button type="button" className="text-sm underline" onClick={() => go({})}>
+                {t("v2.multi.clear")}
+              </button>
+            </span>
+          </div>
+        ) : null}
+        {sel.single != null ? null : phone ? (
           <div className="border-b border-border px-4 py-2">
             <Button variant="tertiary" onClick={() => setShowFilters((s) => !s)}>
               {showFilters ? t("filter.hide") : t("filter.show")}
             </Button>
           </div>
         ) : null}
-        {!phone || showFilters ? filters : null}
-        {needBranch ? (
+        {sel.single != null ? null : !phone || showFilters ? filters : null}
+        {sel.single != null ? null : needBranch ? (
           <EmptyState icon={PackageSearch} title={t("pickBranch.title")} description={t("pickBranch.description")} />
         ) : list.isPending ? (
           <div className="flex flex-col gap-2 p-5">
@@ -247,22 +308,22 @@ export function AvgSalesPage() {
                 key={r.productId}
                 row={r}
                 inList={inOrder.has(r.productId)}
-                onOpen={() => setOpenId(r.productId)}
+                onOpen={() => openOne(r.productId)}
                 onAdd={() => add(r)}
               />
             ))}
           </ul>
         ) : (
-          <DesktopTable rows={rows} onOpen={(id) => setOpenId(id)} />
+          <DesktopTable rows={rows} onOpen={openOne} cheapest={sel.multi.length > 0 ? (d?.cheapest ?? []) : null} />
         )}
-        {d?.truncated ? (
+        {sel.single == null && d?.truncated ? (
           <div className="px-5 pt-3">
             <Alert tone="info" title={t("truncatedTitle")}>
               {t("truncated")}
             </Alert>
           </div>
         ) : null}
-        <p className="px-5 py-3 text-sm text-text-secondary">{t("legend")}</p>
+        {sel.single == null ? <p className="px-5 py-3 text-sm text-text-secondary">{t("legend")}</p> : null}
       </section>
 
       <OrderList
@@ -274,8 +335,6 @@ export function AvgSalesPage() {
         onClear={() => updateOrder([])}
         onExcel={() => void exportExcel()}
       />
-
-      <DetailDrawer productId={openId} filter={f} onClose={() => setOpenId(null)} onAdd={(row, qty) => add(row, qty)} />
     </div>
   );
 }
@@ -351,8 +410,9 @@ function ProductCell({ row }: { row: AvgSalesRow }) {
   );
 }
 
-function DesktopTable({ rows, onOpen }: { rows: AvgSalesRow[]; onOpen: (id: number) => void }) {
+function DesktopTable({ rows, onOpen, cheapest }: { rows: AvgSalesRow[]; onOpen: (id: number) => void; cheapest: AvgCheapest[] | null }) {
   const t = useTranslations("avgSales");
+  const best = new Map((cheapest ?? []).map((c) => [c.productId, c]));
   const th = "px-3 py-2 text-sm font-semibold text-text-secondary";
   return (
     <div className="overflow-x-auto">
@@ -367,6 +427,7 @@ function DesktopTable({ rows, onOpen }: { rows: AvgSalesRow[]; onOpen: (id: numb
             <th className={`${th} text-right`}>{t("col.onHand")}</th>
             <th className={`${th} text-right`}>{t("col.inTransit")}</th>
             <th className={`${th} text-left`}>{t("col.cover")}</th>
+            {cheapest ? <th className={`${th} text-left`}>{t("v2.multi.cheapest")}</th> : null}
             <th className={`${th} text-right`}>{t("col.order")}</th>
           </tr>
         </thead>
@@ -392,6 +453,18 @@ function DesktopTable({ rows, onOpen }: { rows: AvgSalesRow[]; onOpen: (id: numb
               <td className="px-3 py-2.5">
                 <CoverPill row={r} />
               </td>
+              {cheapest ? (
+                <td className="px-3 py-2.5 whitespace-nowrap">
+                  {best.get(r.productId)
+                    ? [
+                        best.get(r.productId)?.supplier,
+                        best.get(r.productId)?.price ? formatMoney(best.get(r.productId)?.price ?? "0") : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : t("v2.multi.noSupplier")}
+                </td>
+              ) : null}
               <td className="px-3 py-2.5">
                 <OrderCell row={r} />
               </td>
@@ -517,81 +590,29 @@ function OrderList(props: {
   );
 }
 
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-3">
-      <div className="text-sm text-text-secondary">{label}</div>
-      <div className="text-2xl font-bold tabular-nums">{value}</div>
-      {sub}
-    </div>
-  );
-}
-
 type DetailProps = {
-  productId: number | null;
   filter: AvgFilter;
-  onClose: () => void;
   onAdd: (row: AvgSalesRow, qty?: number) => void;
 };
 
-function DetailDrawer(props: DetailProps) {
-  const detail = useAvgSalesDetail(props.productId, props.filter);
-  const row = detail.data?.row;
-  return (
-    <Drawer
-      open={props.productId !== null}
-      onClose={props.onClose}
-      size="lg"
-      title={row?.name ?? ""}
-      subtitle={row?.supplier ?? row?.manufacturer ?? undefined}
-    >
-      <DetailBody key={props.productId ?? 0} {...props} detail={detail} />
-    </Drawer>
-  );
-}
-
-function DetailBody(props: DetailProps & { detail: ReturnType<typeof useAvgSalesDetail> }) {
+/** Pastki qism: 12 haftalik grafik, kim koʻp oladi, «Nega shuncha?» (T8-4, oʻzgarishsiz). */
+function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
   const t = useTranslations("avgSales");
-  const { detail } = props;
+  const d = props.detail;
   const [editing, setEditing] = useState(false);
   const [qtyText, setQtyText] = useState("");
-  const d = detail.data;
-  const row = d?.row;
-  const heights = useMemo(() => barHeights(row?.weeks ?? []), [row]);
+  const row = d.row;
+  const heights = useMemo(() => barHeights(row.weeks), [row]);
   const b = (chunks: ReactNode) => <b>{chunks}</b>;
 
-  const total = row ? row.leadDays + props.filter.reserveDays : 0;
-  const have = row ? row.usable + row.inTransit : 0;
-  const stockoutIdx = row ? row.stockoutWeeks.findIndex(Boolean) : -1;
+  const total = row.leadDays + props.filter.reserveDays;
+  const have = row.usable + row.inTransit;
+  const stockoutIdx = row.stockoutWeeks.findIndex(Boolean);
 
   return (
     <>
-      {detail.isPending ? (
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-48 w-full" />
-        </div>
-      ) : detail.isError || !d || !row ? (
-        <ErrorState title={t("error")} onRetry={() => void detail.refetch()} />
-      ) : (
+      {
         <div className="flex flex-col gap-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Kpi label={t("detail.daily")} value={formatDaily(row.daily)} />
-            <Kpi label={t("detail.weekly")} value={q(row.weekly)} />
-            <Kpi label={t("detail.monthly")} value={q(row.monthly)} />
-            <Kpi
-              label={t("detail.lastYear")}
-              value={q(d.lastYearMonth)}
-              sub={
-                d.lastYearPct != null ? (
-                  <div className={`text-sm font-semibold ${d.lastYearPct >= 0 ? "text-success" : "text-danger"}`}>
-                    {t("detail.lastYearPct", { pct: `${d.lastYearPct > 0 ? "+" : ""}${d.lastYearPct}` })}
-                  </div>
-                ) : null
-              }
-            />
-          </div>
-
           <div>
             <div className="mb-2 text-sm text-text-secondary">{t("detail.chart")}</div>
             <div className="flex h-40 items-end gap-1.5" role="img" aria-label={t("detail.chart")}>
@@ -718,7 +739,7 @@ function DetailBody(props: DetailProps & { detail: ReturnType<typeof useAvgSales
             <p className="px-4 pb-4 text-xs text-text-secondary">{t("detail.hint")}</p>
           </section>
         </div>
-      )}
+      }
     </>
   );
 }

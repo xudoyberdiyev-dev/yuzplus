@@ -125,7 +125,8 @@
       "stock": "Qoldiqlar",
       "prices": "Narxlar",
       "moves": "Harakatlar",
-      "history": "Tarix"
+      "history": "Tarix",
+      "avgSales": "Oʻrtacha sotuv"
     },
     "stMark": "Markirovkali",
     "no": "Yoʻq",

@@ -341,6 +341,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avg-sales/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["avgSalesSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avg-sales/{productId}": {
         parameters: {
             query?: never;
@@ -3552,6 +3568,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myTelegram"];
+        put?: never;
+        post?: never;
+        delete: operations["unlinkTelegram"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/telegram/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["linkTelegram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/messages/files": {
         parameters: {
             query?: never;
@@ -4323,6 +4371,22 @@ export interface paths {
         get: operations["template"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/opening-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["openingLockStatus"];
+        put?: never;
+        post: operations["lockOpening"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6339,6 +6403,38 @@ export interface paths {
         };
         /** O13: «Hudud» uchun omborlar (yangi mahsulot shakli) — xodim doirasidagi faol omborlar */
         get: operations["locationWarehouses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mergeProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mergePreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11013,6 +11109,14 @@ export interface components {
             /** @enum {string} */
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
         };
+        AvgCheapest: {
+            price?: string;
+            /** Format: int64 */
+            productId: number;
+            supplier: string;
+            /** Format: int64 */
+            supplierId: number;
+        };
         AvgOrderLine: {
             /** Format: int64 */
             productId: number;
@@ -11025,8 +11129,13 @@ export interface components {
             lines: components["schemas"]["AvgOrderLine"][];
         };
         AvgSalesDetail: {
+            country?: string;
+            dosageForm?: string;
+            dose?: string;
             /** @description Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost) */
             estimate?: string;
+            /** Format: int32 */
+            expiryWarnDays: number;
             /** @description Oxirgi kirim narxi (faqat prices.cost) */
             lastPrice?: string;
             /**
@@ -11040,8 +11149,18 @@ export interface components {
              */
             lastYearPct?: number;
             /** Format: int32 */
+            nextOrderBoxes?: number;
+            /** Format: date */
+            nextOrderDate?: string;
+            /** Format: int32 */
+            nextOrderQty?: number;
+            /** Format: int32 */
             otherCustomers: number;
             row: components["schemas"]["AvgSalesRow"];
+            series: components["schemas"]["AvgSeries"][];
+            /** Format: int32 */
+            supplierMonths: number;
+            suppliers: components["schemas"]["AvgSupplier"][];
             topCustomers: components["schemas"]["AvgTopCustomer"][];
             weekStarts: string[];
         };
@@ -11104,6 +11223,7 @@ export interface components {
             /** Format: int64 */
             branchId: number;
             branchName: string;
+            cheapest: components["schemas"]["AvgCheapest"][];
             costVisible: boolean;
             /** Format: date */
             from: string;
@@ -11115,6 +11235,45 @@ export interface components {
             /** Format: date */
             to: string;
             truncated: boolean;
+        };
+        AvgSearchHit: {
+            country?: string;
+            dosageForm?: string;
+            dose?: string;
+            /** @enum {string} */
+            level: "RED" | "YELLOW" | "GREEN" | "NONE";
+            manufacturer?: string;
+            name: string;
+            /** Format: int64 */
+            productId: number;
+            /** Format: int32 */
+            usable: number;
+        };
+        AvgSeries: {
+            /** Format: int64 */
+            batchId: number;
+            /** Format: date */
+            expiryDate: string;
+            number: string;
+            /** Format: int32 */
+            qty: number;
+            /** Format: int32 */
+            reserved: number;
+        };
+        AvgSupplier: {
+            cheapest: boolean;
+            /** Format: date */
+            lastDate: string;
+            lastPrice?: string;
+            /** Format: int32 */
+            lastQty: number;
+            /** Format: int32 */
+            leadDays: number;
+            name: string;
+            /** Format: int64 */
+            supplierId: number;
+            /** Format: int32 */
+            totalQty: number;
         };
         AvgTopCustomer: {
             /** Format: int64 */
@@ -15050,6 +15209,53 @@ export interface components {
             id: number;
             name: string;
         };
+        MergeCard: {
+            active: boolean;
+            barcodes: string[];
+            code: string;
+            /** Format: int64 */
+            id: number;
+            manufacturer?: string;
+            /** Format: int64 */
+            monthlySales: number;
+            name: string;
+            /** Format: int64 */
+            receiptLines: number;
+            /** Format: int64 */
+            saleLines: number;
+            /** Format: int64 */
+            stock: number;
+        };
+        MergeConflict: {
+            document: string;
+            table: string;
+        };
+        MergePreview: {
+            conflicts: components["schemas"]["MergeConflict"][];
+            main: components["schemas"]["MergeCard"];
+            merged: components["schemas"]["MergeCard"][];
+            /** Format: int64 */
+            monthlySales: number;
+            /** Format: int64 */
+            receiptLines: number;
+            /** Format: int64 */
+            saleLines: number;
+            /** Format: int64 */
+            stock: number;
+        };
+        MergeRequest: {
+            /** Format: int64 */
+            mainId: number;
+            mergedIds: number[];
+        };
+        MergeResult: {
+            /** Format: int64 */
+            mainId: number;
+            mergedIds: number[];
+            moved: {
+                [key: string]: number;
+            };
+        };
         MessageFile: {
             contentType: string;
             fileName: string;
@@ -15658,6 +15864,20 @@ export interface components {
             qty: number;
             /** Format: int64 */
             zoneId: number;
+        };
+        OpeningLockRequest: {
+            /** Format: int64 */
+            branchId: number;
+        };
+        OpeningLockStatus: {
+            /** Format: int64 */
+            branchId: number;
+            /** Format: int32 */
+            drafts: number;
+            locked: boolean;
+            /** Format: date-time */
+            lockedAt?: string;
+            lockedBy?: string;
         };
         OpeningPage: {
             items: components["schemas"]["OpeningSummary"][];
@@ -19575,6 +19795,15 @@ export interface components {
             threadId: number;
             title: string;
         };
+        TelegramLink: {
+            available: boolean;
+            code?: string;
+            linked: boolean;
+            /** Format: date-time */
+            linkedAt?: string;
+            url?: string;
+            username?: string;
+        };
         TempRequest: {
             /** Format: int64 */
             employeeId: number;
@@ -21343,6 +21572,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    avgSalesSearch: {
+        parameters: {
+            query: {
+                branchId?: number;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvgSearchHit"][];
+                };
             };
         };
     };
@@ -25901,6 +26153,64 @@ export interface operations {
             };
         };
     };
+    myTelegram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLink"];
+                };
+            };
+        };
+    };
+    unlinkTelegram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    linkTelegram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLink"];
+                };
+            };
+        };
+    };
     upload: {
         parameters: {
             query?: never;
@@ -27035,6 +27345,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    openingLockStatus: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningLockStatus"];
+                };
+            };
+        };
+    };
+    lockOpening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningLockRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningLockStatus"];
+                };
             };
         };
     };
@@ -29903,6 +30259,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Location"][];
+                };
+            };
+        };
+    };
+    mergeProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+        };
+    };
+    mergePreview: {
+        parameters: {
+            query: {
+                mainId: number;
+                mergedIds: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePreview"];
                 };
             };
         };
