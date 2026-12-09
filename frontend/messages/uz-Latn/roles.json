@@ -338,6 +338,7 @@
     "clients_zoneOnly": "Mijozlar: faqat oʻziga biriktirilgan savdo zonalari (operator cheklovi)",
     "kpi_view": "Operatorlar KPI: koʻrish va eksport",
     "kpi_plan": "Savdo rejalari: yaratish va tahrirlash",
-    "opening_lock": "Boshlangʻich qoldiqni yakunlash (qulflash)"
+    "opening_lock": "Boshlangʻich qoldiqni yakunlash (qulflash)",
+    "products_merge": "Mahsulotlar: dublikat kartalarni birlashtirish"
   }
 }

@@ -29,7 +29,7 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(169);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(170);
         // XV-1 (08.12): roles.edit — roles.view bor rollarga; XV-3: tannarx — bitta kalit prices.cost (special.cost, invoices.costPrint oʻchirildi)
         assertThat(of("DIRECTOR")).contains("roles.edit", "roles.view", "prices.cost");
         assertThat(of("ADMIN")).contains("roles.edit", "prices.cost");
@@ -47,6 +47,10 @@ class PermissionMatrixIT {
         // V5-3 (K2): boshlangʻich qoldiqni yakunlash — faqat Direktor
         assertThat(of("DIRECTOR")).contains("opening.lock");
         assertThat(of("ADMIN")).doesNotContain("opening.lock");
+        // V5-1 (DP2): dublikat kartalarni birlashtirish — Direktor, Bosh admin
+        assertThat(of("DIRECTOR")).contains("products.merge");
+        assertThat(of("ADMIN")).contains("products.merge");
+        assertThat(of("BRANCH_MANAGER")).doesNotContain("products.merge");
         assertThat(of("DIRECTOR")).contains("prices.below", "approvals.director", "staff.edit").doesNotContain("marking.scan");
         assertThat(of("ADMIN")).contains("staff.edit", "roles.view").doesNotContain("prices.below", "approvals.director");
         assertThat(of("BRANCH_MANAGER")).contains("staff.view", "clients.terms", "approvals.branch").doesNotContain("staff.edit", "warehouses.view");
