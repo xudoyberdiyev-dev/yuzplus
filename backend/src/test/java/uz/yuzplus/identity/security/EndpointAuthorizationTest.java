@@ -25,7 +25,7 @@ class EndpointAuthorizationTest {
 
     /** Tizimga kirmasdan ochiq: CSRF token, kirish, kirish sahifasi ma'lumoti. */
     private static final Set<String> PUBLIC = Set.of("AuthController#csrf", "AuthController#login", "LoginInfoController#get", "MobileAuthController#login",
-            "MobileAuthController#password");
+            "MobileAuthController#password", "TelegramController#telegramWebhook");
 
     @Test
     void everyEndpointDeclaresPreAuthorize() throws Exception {

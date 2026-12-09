@@ -108,10 +108,14 @@ class Orders {
     private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
     private final OrderQueue orderQueue;
 
+    private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram;
+
     Orders(JdbcClient jdbc, PriceBook prices, StockAvailability availability, PartyLedger parties, AuditLog audit,
             DocumentSequenceService numbers, Clock clock, StockReservations reservations, StockLedger stock,
             org.springframework.context.ApplicationEventPublisher events, Notifications notifications, Texts texts,
-            SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope, OrderQueue orderQueue) {
+            SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope, OrderQueue orderQueue,
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram) {
+        this.telegram = telegram;
         this.orderQueue = orderQueue;
         this.zoneScope = zoneScope;
         this.settings = settings;
@@ -1191,6 +1195,10 @@ class Orders {
             if (ev.level() != ApprovalLevel.DIRECTOR) {
                 notifications.notify("approvals.director", h.branchId(), List.of(), m);
             }
+            // V5-5: Telegram bogʻlagan tasdiqlovchilarga — inline «Tasdiqlash / Rad etish» (tranzaksiya yakunlangach)
+            telegram.ifAvailable(tg -> tg.approvalRequest(id, h.branchId(),
+                    ev.level() == ApprovalLevel.DIRECTOR ? List.of("approvals.director") : List.of("approvals.branch", "approvals.director"),
+                    telegramText(id, ev.approvalReasons())));
         }
         return next;
     }
@@ -1239,6 +1247,27 @@ class Orders {
         audit.record(AuditEntry.of("order.reject", "sales_order", id).withReason(reason.strip()));
         notifyAuthor(h, actor, notifications.message("order.rejected", "order.rejected", "/orders?open=" + id,
                 "order.rejected:" + id + ":" + clock.millis(), h.number(), reason.strip()));
+    }
+
+    /** V5-5 Telegram xabari: buyurtma, mijoz, summa, sabab(lar) — raqamlar bilan (tasdiq sabablari matni). */
+    private String telegramText(long id, List<String> reasons) {
+        record T(String number, String customer, java.math.BigDecimal total) {}
+        T t = jdbc.sql("""
+                SELECT o.number, c.name AS customer, o.total FROM sales_order o JOIN counterparty c ON c.id = o.customer_id WHERE o.id = :id""")
+                .param("id", id).query(T.class).single();
+        return "⚠️ Tasdiq kerak\n" + t.number() + " · " + t.customer() + " · " + new uz.yuzplus.shared.money.Money(t.total()).format() + " soʻm"
+                + "\nSabab: " + String.join("; ", reasons);
+    }
+
+    /** V5-5: Telegram tugmasidan — joriy xodim (SecurityContext) ruxsatlari bilan, API bilan bir xil yoʻl. */
+    @Transactional
+    void approveFromTelegram(Actor actor, long id, java.util.Set<String> permissions) {
+        approve(actor, id, permissions.contains("approvals.branch"), permissions.contains("approvals.director"));
+    }
+
+    @Transactional
+    void rejectFromTelegram(Actor actor, long id, String reason, java.util.Set<String> permissions) {
+        reject(actor, id, reason, permissions.contains("approvals.branch"), permissions.contains("approvals.director"));
     }
 
     /** Muallifga (o'zi qaror qilmagan bo'lsa) — bildirishnoma; ruxsat kaliti yo'q, faqat aniq xodim. */

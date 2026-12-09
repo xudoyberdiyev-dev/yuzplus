@@ -79,3 +79,39 @@ export function parseOrder(raw: string | null): OrderItem[] {
     return [];
   }
 }
+
+/* ── T9 «Oʻrtacha sotuv» v2 ── */
+
+/** Qidiruv chipi: tugagan / kam (qizil-sariq daraja) / yetarli. */
+export function stockChipTone(usable: number, level: AvgLevel): "danger" | "warning" | "success" {
+  if (usable <= 0) return "danger";
+  return level === "RED" || level === "YELLOW" ? "warning" : "success";
+}
+
+/** Seriya muddati rangi: ≤ chegara — qizil, ≤ 2 × chegara — sariq, aks holda yashil (muddat nazorati sozlamasi). */
+export function expiryTone(expiryIso: string, todayIso: string, warnDays: number): "danger" | "warning" | "success" {
+  const days = daysBetween(todayIso, expiryIso);
+  if (days <= warnDays) return "danger";
+  return days <= warnDays * 2 ? "warning" : "success";
+}
+
+/** Muddatgacha toʻliq oylar (≥ 0). */
+export function monthsLeft(expiryIso: string, todayIso: string): number {
+  return Math.max(0, Math.floor(daysBetween(todayIso, expiryIso) / 30));
+}
+
+function daysBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000);
+}
+
+/** URL: ?product=ID — bitta dori; ?products=1,2,3 — solishtirish. */
+export function parseSelection(product: string | null, products: string | null): { single: number | null; multi: number[] } {
+  const id = Number(product);
+  const single = product && Number.isInteger(id) && id > 0 ? id : null;
+  const multi = (products ?? "")
+    .split(",")
+    .map((x) => Number(x))
+    .filter((x, i, a) => Number.isInteger(x) && x > 0 && a.indexOf(x) === i)
+    .slice(0, 50);
+  return { single, multi: single ? [] : multi };
+}

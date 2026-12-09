@@ -24,6 +24,9 @@
     "description" : "Hisobdan chiqarish (HC)",
     "name" : "write-off"
   }, {
+    "description" : "Boshlangʻich qoldiq",
+    "name" : "opening"
+  }, {
     "description" : "Sozlash ustasi",
     "name" : "setup"
   }, {
@@ -144,11 +147,11 @@
     "description" : "Bosh sahifalar",
     "name" : "home"
   }, {
-    "description" : "Kassir paneli",
-    "name" : "cash-panel"
-  }, {
     "description" : "Profil",
     "name" : "profile"
+  }, {
+    "description" : "Kassir paneli",
+    "name" : "cash-panel"
   }, {
     "description" : "Savdo zonalari",
     "name" : "sales-zones"
@@ -970,6 +973,46 @@
           }
         },
         "summary" : "Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/avg-sales/search" : {
+      "get" : {
+        "operationId" : "avgSalesSearch",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AvgSearchHit"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "T9-1 dori qidiruvi (≤ 20): nomi, shartnoma/klassifikator nomi, ishlab chiqaruvchi, kod, shtrix-kod; filial qoldigʻi",
         "tags" : [ "reports" ]
       }
     },
@@ -7938,6 +7981,54 @@
         "tags" : [ "marking" ]
       }
     },
+    "/api/me/telegram" : {
+      "delete" : {
+        "operationId" : "unlinkTelegram",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Telegramni uzish",
+        "tags" : [ "profile" ]
+      },
+      "get" : {
+        "operationId" : "myTelegram",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TelegramLink"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Telegram ulanganmi (tasdiq xabarlari uchun)",
+        "tags" : [ "profile" ]
+      }
+    },
+    "/api/me/telegram/link" : {
+      "post" : {
+        "operationId" : "linkTelegram",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TelegramLink"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Telegramni ulash: bir martalik havola (15 daqiqa) — botda /start <kod>",
+        "tags" : [ "profile" ]
+      }
+    },
     "/api/messages/files" : {
       "post" : {
         "description" : "Istalgan fayl (rasm, PDF, Excel, Word …) ≤ 20 MB; yuborishda fileIds bilan biriktiriladi.",
@@ -9449,6 +9540,62 @@
         },
         "summary" : "Shablon (.xlsx, 4 varaq)",
         "tags" : [ "opening-import" ]
+      }
+    },
+    "/api/opening-lock" : {
+      "get" : {
+        "operationId" : "openingLockStatus",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningLockStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Boshlangʻich qoldiq yakunlanganmi (filial boʻyicha)",
+        "tags" : [ "opening" ]
+      },
+      "post" : {
+        "description" : "Faqat Direktor. Qoralamalar boʻlsa — 409 opening.lockHasDrafts; allaqachon yakunlangan — 409 opening.locked.",
+        "operationId" : "lockOpening",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpeningLockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpeningLockStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Boshlangʻich qoldiqni yakunlash (qulflash)",
+        "tags" : [ "opening" ]
       }
     },
     "/api/orders" : {
@@ -14284,6 +14431,74 @@
           }
         },
         "summary" : "O13: «Hudud» uchun omborlar (yangi mahsulot shakli) — xodim doirasidagi faol omborlar",
+        "tags" : [ "products" ]
+      }
+    },
+    "/api/products/merge" : {
+      "post" : {
+        "operationId" : "mergeProducts",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MergeResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Birlashtirish (bitta tranzaksiya): bogʻliq yozuvlar asosiy kartaga, qoʻshilgan karta arxivlanadi; audit",
+        "tags" : [ "products" ]
+      }
+    },
+    "/api/products/merge/preview" : {
+      "get" : {
+        "operationId" : "mergePreview",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "mainId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "mergedIds",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MergePreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Birlashtirish — oldindan koʻrish: kartalar, natija (qoldiq, oylik sotuv, kirim/sotuv qatorlari), ziddiyatlar",
         "tags" : [ "products" ]
       }
     },
@@ -24623,6 +24838,27 @@
         },
         "required" : [ "count", "view" ]
       },
+      "AvgCheapest" : {
+        "type" : "object",
+        "properties" : {
+          "price" : {
+            "type" : "string",
+            "description" : "1 dona narxi (faqat prices.cost)"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "supplier" : {
+            "type" : "string"
+          },
+          "supplierId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "productId", "supplier", "supplierId" ]
+      },
       "AvgOrderLine" : {
         "type" : "object",
         "properties" : {
@@ -24660,9 +24896,23 @@
       "AvgSalesDetail" : {
         "type" : "object",
         "properties" : {
+          "country" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string"
+          },
+          "dose" : {
+            "type" : "string"
+          },
           "estimate" : {
             "type" : "string",
             "description" : "Taxminiy summa: tavsiya × oxirgi kirim narxi (faqat prices.cost)"
+          },
+          "expiryWarnDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Muddat nazorati chegarasi (expiryWarnDays)"
           },
           "lastPrice" : {
             "type" : "string",
@@ -24678,12 +24928,42 @@
             "format" : "int32",
             "description" : "Bu yil oylik oʻrtacha oʻtgan yil shu oyga nisbatan, %"
           },
+          "nextOrderBoxes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextOrderDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Hozir shart boʻlmasa — qachon buyurtma kerak"
+          },
+          "nextOrderQty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "otherCustomers" : {
             "type" : "integer",
             "format" : "int32"
           },
           "row" : {
             "$ref" : "#/components/schemas/AvgSalesRow"
+          },
+          "series" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AvgSeries"
+            }
+          },
+          "supplierMonths" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Taʼminotchilar davri, oy"
+          },
+          "suppliers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AvgSupplier"
+            }
           },
           "topCustomers" : {
             "type" : "array",
@@ -24699,7 +24979,7 @@
             }
           }
         },
-        "required" : [ "lastYearMonth", "otherCustomers", "row", "topCustomers", "weekStarts" ]
+        "required" : [ "expiryWarnDays", "lastYearMonth", "otherCustomers", "row", "series", "supplierMonths", "suppliers", "topCustomers", "weekStarts" ]
       },
       "AvgSalesRow" : {
         "type" : "object",
@@ -24823,6 +25103,13 @@
           "branchName" : {
             "type" : "string"
           },
+          "cheapest" : {
+            "type" : "array",
+            "description" : "T9-3: har dori uchun eng arzon taʼminotchi (oxirgi 6 oy kirimlari; narx — faqat prices.cost)",
+            "items" : {
+              "$ref" : "#/components/schemas/AvgCheapest"
+            }
+          },
           "costVisible" : {
             "type" : "boolean"
           },
@@ -24852,7 +25139,102 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "branchId", "branchName", "costVisible", "from", "period", "reserveDays", "rows", "to", "truncated" ]
+        "required" : [ "branchId", "branchName", "cheapest", "costVisible", "from", "period", "reserveDays", "rows", "to", "truncated" ]
+      },
+      "AvgSearchHit" : {
+        "type" : "object",
+        "properties" : {
+          "country" : {
+            "type" : "string"
+          },
+          "dosageForm" : {
+            "type" : "string"
+          },
+          "dose" : {
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string",
+            "enum" : [ "RED", "YELLOW", "GREEN", "NONE" ]
+          },
+          "manufacturer" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usable" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "level", "name", "productId", "usable" ]
+      },
+      "AvgSeries" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "batchId", "expiryDate", "number", "qty", "reserved" ]
+      },
+      "AvgSupplier" : {
+        "type" : "object",
+        "properties" : {
+          "cheapest" : {
+            "type" : "boolean",
+            "description" : "Eng arzon (oxirgi narx boʻyicha)"
+          },
+          "lastDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "lastPrice" : {
+            "type" : "string",
+            "description" : "Oxirgi kirim 1 dona narxi (faqat prices.cost)"
+          },
+          "lastQty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "leadDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "supplierId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalQty" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cheapest", "lastDate", "lastQty", "leadDays", "name", "supplierId", "totalQty" ]
       },
       "AvgTopCustomer" : {
         "type" : "object",
@@ -34766,6 +35148,147 @@
         },
         "required" : [ "id", "name" ]
       },
+      "MergeCard" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "barcodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "manufacturer" : {
+            "type" : "string"
+          },
+          "monthlySales" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Oxirgi 30 kun sof sotuvi"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "receiptLines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saleLines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "active", "barcodes", "code", "id", "monthlySales", "name", "receiptLines", "saleLines", "stock" ]
+      },
+      "MergeConflict" : {
+        "type" : "object",
+        "properties" : {
+          "document" : {
+            "type" : "string"
+          },
+          "table" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "document", "table" ]
+      },
+      "MergePreview" : {
+        "type" : "object",
+        "properties" : {
+          "conflicts" : {
+            "type" : "array",
+            "description" : "Bitta hujjatda ikkala karta — birlashtirib boʻlmaydi",
+            "items" : {
+              "$ref" : "#/components/schemas/MergeConflict"
+            }
+          },
+          "main" : {
+            "$ref" : "#/components/schemas/MergeCard"
+          },
+          "merged" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MergeCard"
+            }
+          },
+          "monthlySales" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Natija: oxirgi 30 kun sotuvi"
+          },
+          "receiptLines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saleLines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Natija: qoldiq"
+          }
+        },
+        "required" : [ "conflicts", "main", "merged", "monthlySales", "receiptLines", "saleLines", "stock" ]
+      },
+      "MergeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "mainId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mergedIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 10,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "mainId", "mergedIds" ]
+      },
+      "MergeResult" : {
+        "type" : "object",
+        "properties" : {
+          "mainId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mergedIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "moved" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "description" : "Jadval → koʻchirilgan qatorlar"
+          }
+        },
+        "required" : [ "mainId", "mergedIds", "moved" ]
+      },
       "MessageFile" : {
         "type" : "object",
         "properties" : {
@@ -36210,6 +36733,41 @@
           }
         },
         "required" : [ "batchNumber", "bonus", "cost", "expiryDate", "productId", "qty", "zoneId" ]
+      },
+      "OpeningLockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "branchId" ]
+      },
+      "OpeningLockStatus" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "drafts" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Yakunlanmagan qoralamalar (tovar + pul)"
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "lockedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lockedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "drafts", "locked" ]
       },
       "OpeningPage" : {
         "type" : "object",
@@ -45709,6 +46267,32 @@
           }
         },
         "required" : [ "assignees", "createdAt", "messageId", "overdue", "senderId", "senderName", "status", "threadId", "title" ]
+      },
+      "TelegramLink" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "linked" : {
+            "type" : "boolean"
+          },
+          "linkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "Bir martalik havola (15 daqiqa)"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "available", "linked" ]
       },
       "TempRequest" : {
         "type" : "object",

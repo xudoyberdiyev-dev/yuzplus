@@ -74,5 +74,12 @@
   "truncated": "Har turdan oxirgi 200 ta hujjat koʻrsatildi. Eskilarini koʻrish uchun tur sahifasini oching.",
   "emptyTitle": "Koʻchirish hali yoʻq",
   "emptyText": "Zonalar, omborlar yoki filiallar oʻrtasida tovar koʻchirish uchun «Yangi» tugmasini bosing.",
-  "forbidden": "Koʻchirishlarni koʻrish uchun ruxsat yoʻq. Filial rahbari yoki administratorga murojaat qiling."
+  "forbidden": "Koʻchirishlarni koʻrish uchun ruxsat yoʻq. Filial rahbari yoki administratorga murojaat qiling.",
+  "kindChips": "Turi boʻyicha",
+  "kindAll": "Hammasi",
+  "kindChip": {
+    "OK": "Ombor",
+    "ZK": "Zona",
+    "FS": "Filial"
+  }
 }

@@ -10,6 +10,10 @@ import {
   parseOrder,
   removeFromOrder,
   setOrderQty,
+  stockChipTone,
+  expiryTone,
+  monthsLeft,
+  parseSelection,
 } from "./logic";
 
 const row = (over: Partial<AvgSalesRow> = {}): AvgSalesRow => ({
@@ -90,5 +94,28 @@ describe("T8-4 oʻrtacha sotuv", () => {
     ]);
     expect(orderStorageKey(null)).toBe("yuzplus.avgSales.order.own");
     expect(orderStorageKey(4)).toBe("yuzplus.avgSales.order.4");
+  });
+});
+
+describe("T9 oʻrtacha sotuv v2", () => {
+  it("qidiruv chipi: tugagan, kam, yetarli", () => {
+    expect(stockChipTone(0, "GREEN")).toBe("danger");
+    expect(stockChipTone(85, "YELLOW")).toBe("warning");
+    expect(stockChipTone(85, "RED")).toBe("warning");
+    expect(stockChipTone(1240, "GREEN")).toBe("success");
+    expect(stockChipTone(5, "NONE")).toBe("success");
+  });
+  it("seriya muddati rangi va oylar", () => {
+    expect(expiryTone("2027-02-15", "2026-12-09", 90)).toBe("danger");
+    expect(expiryTone("2027-06-30", "2026-12-09", 90)).toBe("success");
+    expect(expiryTone("2027-05-30", "2026-12-09", 90)).toBe("warning");
+    expect(expiryTone("2028-12-31", "2026-12-09", 90)).toBe("success");
+    expect(monthsLeft("2027-02-15", "2026-12-09")).toBe(2);
+    expect(monthsLeft("2026-01-01", "2026-12-09")).toBe(0);
+  });
+  it("URL tanlovi", () => {
+    expect(parseSelection("42", "1,2")).toEqual({ single: 42, multi: [] });
+    expect(parseSelection(null, "3,1,3,x,0")).toEqual({ single: null, multi: [3, 1] });
+    expect(parseSelection("abc", null)).toEqual({ single: null, multi: [] });
   });
 });

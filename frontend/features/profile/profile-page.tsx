@@ -26,6 +26,7 @@ import { useTheme, type ThemePref } from "@/lib/theme";
 import { formatIsoDate, todayTashkent } from "@/features/counterparties/api";
 import { cleanLogin } from "@/features/employees/staff";
 import { PhoneField } from "@/components/ui/numeric-fields";
+import { TelegramCard } from "./telegram-card";
 import { formatPhone } from "@/lib/numeric-format";
 import {
   checkProfile,
@@ -73,6 +74,7 @@ export function ProfilePage() {
           <FefoInvoiceCard />
           <PasswordCard profile={p} />
           <PinCard profile={p} />
+          <TelegramCard />
         </div>
         <div className="flex flex-col gap-4">
           <SessionsCard />

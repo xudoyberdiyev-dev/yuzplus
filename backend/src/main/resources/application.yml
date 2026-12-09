@@ -61,6 +61,10 @@ yuzplus:
   telegram:
     bot-token: ${YUZPLUS_TELEGRAM_BOT_TOKEN:}
     chat-id: ${YUZPLUS_TELEGRAM_CHAT_ID:}
+    # V5-5: tasdiq tugmalari — bot nomi (havola t.me/<nom>), webhook sir kaliti (setWebhook secret_token), dastur manzili («Dasturda ochish»)
+    bot-username: ${YUZPLUS_TELEGRAM_BOT_USERNAME:}
+    webhook-secret: ${YUZPLUS_TELEGRAM_WEBHOOK_SECRET:}
+    app-url: ${YUZPLUS_PUBLIC_URL:}
   # HD1: Expo push (mobil haydovchi ilovasi); oʻchirish — YUZPLUS_PUSH_ENABLED=false
   push:
     enabled: ${YUZPLUS_PUSH_ENABLED:true}
@@ -82,10 +86,10 @@ springdoc:
   default-produces-media-type: application/json
   writer-with-default-pretty-printer: true
   writer-with-order-by-keys: true
-  # S1 xavfsizlik: production'da API tavsifi va Swagger UI ochiq boʻlmasin (YUZPLUS_API_DOCS=false; CI/e2e uchun standart yoqilgan)
+  # HQ5 (V5-4): standart OʻCHIQ — production’da /api/openapi, /api/docs, /v3/api-docs, /swagger-ui → 404. Yoqish: YUZPLUS_API_DOCS=true (testlarda test application.properties yoqadi — CI «OpenAPI frontend bilan mosmi» qadami uchun)
   api-docs:
     path: /api/openapi
-    enabled: ${YUZPLUS_API_DOCS:true}
+    enabled: ${YUZPLUS_API_DOCS:false}
   swagger-ui:
     path: /api/docs
-    enabled: ${YUZPLUS_API_DOCS:true}
+    enabled: ${YUZPLUS_API_DOCS:false}

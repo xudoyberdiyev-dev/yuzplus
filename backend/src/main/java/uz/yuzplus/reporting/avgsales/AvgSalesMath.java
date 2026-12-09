@@ -146,4 +146,23 @@ final class AvgSalesMath {
         }
         return new Recommendation(need, usable, inTransit, diff, null, 0);
     }
+
+    record NextOrder(java.time.LocalDate date, int qty, Integer boxes) {}
+
+    /**
+     * T9-2 «Hozir shart emas · DD.MM da N quti»: ortiqcha zaxira (surplus) kunlik sotuv bilan tugaydigan kun — buyurtma sanasi; oʻsha kuni
+     * zaxira kunlari uchun kerak boʻladigan miqdor (qutiga yuqoriga yaxlitlab). Sotuv yoʻq boʻlsa — null.
+     */
+    static NextOrder nextOrder(BigDecimal daily, int surplus, int reserveDays, Integer boxQty, java.time.LocalDate today) {
+        if (daily.signum() <= 0) {
+            return null;
+        }
+        int days = BigDecimal.valueOf(Math.max(0, surplus)).divide(daily, 0, RoundingMode.FLOOR).intValueExact();
+        int qty = daily.multiply(BigDecimal.valueOf(Math.max(1, reserveDays))).setScale(0, RoundingMode.CEILING).intValueExact();
+        if (boxQty != null && boxQty > 1) {
+            int boxes = (qty + boxQty - 1) / boxQty;
+            return new NextOrder(today.plusDays(days), boxes * boxQty, boxes);
+        }
+        return new NextOrder(today.plusDays(days), qty, null);
+    }
 }

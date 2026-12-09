@@ -63,6 +63,14 @@ class AvgSalesController {
         return service.list(actor(), branchId, period, reserveDays, productIds, manufacturerIds, supplierId, has(auth, "prices.cost"));
     }
 
+    @GetMapping("/api/avg-sales/search")
+    @PreAuthorize("hasAuthority('avgsales.view')")
+    @Operation(summary = "T9-1 dori qidiruvi (≤ 20): nomi, shartnoma/klassifikator nomi, ishlab chiqaruvchi, kod, shtrix-kod; filial qoldigʻi")
+    List<AvgSales.AvgSearchHit> avgSalesSearch(@RequestParam(required = false) Long branchId,
+            @RequestParam @Size(max = 100) String q) {
+        return service.search(actor(), branchId, q);
+    }
+
     @GetMapping("/api/avg-sales/{productId}")
     @PreAuthorize("hasAuthority('avgsales.view')")
     @Operation(summary = "Dori batafsil: KPI, oʻtgan yil shu oy, haftalik grafik, eng koʻp oluvchi mijozlar, «Nega shuncha?», taxminiy summa "

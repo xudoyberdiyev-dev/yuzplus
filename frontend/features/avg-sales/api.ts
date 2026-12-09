@@ -77,3 +77,21 @@ export async function downloadOrderList(branchId: number | null, lines: { produc
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/* ── T9 «Oʻrtacha sotuv» v2 ── */
+export type AvgSearchHit = components["schemas"]["AvgSearchHit"];
+export type AvgSupplier = components["schemas"]["AvgSupplier"];
+export type AvgSeries = components["schemas"]["AvgSeries"];
+export type AvgCheapest = components["schemas"]["AvgCheapest"];
+
+/** Dori qidiruvi (faqat dorilar, server — trigram indeks). */
+export function useAvgSearch(text: string, branchId: number | null, enabled: boolean) {
+  const q = text.trim();
+  return useQuery({
+    queryKey: ["avg-sales", "search", q, branchId],
+    queryFn: () => unwrap(api.GET("/api/avg-sales/search", { params: { query: { q, branchId: branchId ?? undefined } } })),
+    enabled: enabled && q.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}

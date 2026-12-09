@@ -701,7 +701,7 @@ public class Products {
                 .list();
     }
 
-    private void refreshSearchText(long id) {
+    void refreshSearchText(long id) {
         record Texts(String code, String name, String contractName, String classifierName, String manufacturer) {}
         Texts t = jdbc.sql("""
                 SELECT p.code, p.name, p.contract_name, p.classifier_name, m.name AS manufacturer
@@ -777,7 +777,7 @@ public class Products {
                 WITH pairs AS (
                     SELECT a.id AS a_id, b.id AS b_id, similarity(a.norm_name, b.norm_name) AS sim, a.norm_name = b.norm_name AS exact
                     FROM product a JOIN product b ON b.id > a.id AND coalesce(b.manufacturer_id, 0) = coalesce(a.manufacturer_id, 0)
-                         AND b.norm_name % a.norm_name
+                         AND b.norm_name % a.norm_name AND a.merged_into IS NULL AND b.merged_into IS NULL
                     ORDER BY exact DESC, sim DESC LIMIT 300)
                 SELECT pr.sim, pr.exact,
                        a.id, a.code, a.name, ma.name AS a_maker, a.active,

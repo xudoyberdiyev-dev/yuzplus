@@ -29,6 +29,7 @@ import { DocumentHeader } from "@/components/ui/document-header";
 import { RowMenu } from "@/components/ui/row-menu";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
+import { AvgSalesProductTab } from "@/features/avg-sales/product-tab";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
@@ -53,7 +54,7 @@ import {
 } from "./api";
 import { historyChanges, historyKind, type HistoryKind } from "./history";
 
-const TABS = ["general", "stock", "prices", "moves", "history"] as const;
+const TABS = ["general", "stock", "prices", "moves", "avgSales", "history"] as const;
 type Tab = (typeof TABS)[number];
 const SOON_DAYS = 90;
 const ZONE_ICON: Record<string, [LucideIcon, string]> = {
@@ -240,7 +241,9 @@ function Card({
       />
       <Tabs
         aria-label={t("tabsLabel")}
-        items={TABS.filter((k) => k !== "prices" || can(me.data, "prices.view")).map((k) => ({ key: k, label: t(`tab.${k}`) }))}
+        items={TABS.filter(
+          (k) => (k !== "prices" || can(me.data, "prices.view")) && (k !== "avgSales" || can(me.data, "avgsales.view")),
+        ).map((k) => ({ key: k, label: t(`tab.${k}`) }))}
         value={tab}
         onChange={(k) => setTab(k as Tab)}
       />
@@ -351,6 +354,7 @@ function Card({
       {tab === "stock" ? <StockTab t={t} card={stock} unit={unit} productCode={p.code} /> : null}
       {tab === "prices" ? <PricesTab t={t} productId={p.id} branchId={branchId} /> : null}
       {tab === "moves" ? <MovesTab t={t} card={stock} /> : null}
+      {tab === "avgSales" ? <AvgSalesProductTab productId={p.id} /> : null}
       {tab === "history" ? <HistoryTab t={t} id={p.id} /> : null}
       {deact ? (
         <DeactivateDialog

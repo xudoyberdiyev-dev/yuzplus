@@ -1,0 +1,266 @@
+package uz.yuzplus.identity.telegram;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import uz.yuzplus.identity.security.AuthService;
+import uz.yuzplus.identity.security.YuzplusPrincipal;
+import uz.yuzplus.shared.audit.AuditEntry;
+import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.telegram.TelegramNotifier;
+import uz.yuzplus.shared.telegram.TelegramOrderActions;
+
+/**
+ * V5-5 (egasi 09.12.2026): muammoli buyurtma — Telegram orqali tasdiq. Bogʻlash: profil → bir martalik kod → bot /start &lt;kod&gt;.
+ * Tasdiq soʻrovi tasdiqlash ruxsati bor (filial doirasida), Telegram bogʻlagan xodimlarga inline tugmalar bilan ketadi; tugma
+ * bosilganda — chat bogʻlamasi, xodim faolligi va JORIY ruxsatlari serverda tekshiriladi, amal oddiy API bilan bir xil yoʻldan
+ * (holat «tasdiqda» boʻlishi shart — ikkinchi bosish / ikkinchi direktor — «allaqachon hal qilingan»). Audit — kanal Telegram.
+ */
+@Service
+public class TelegramApprovals implements TelegramNotifier {
+
+    private static final Logger log = LoggerFactory.getLogger(TelegramApprovals.class);
+    private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
+    static final String STANDARD_REJECT = "Telegram orqali rad etildi";
+
+    private final JdbcClient jdbc;
+    private final TelegramBot bot;
+    private final AuthService auth;
+    private final AuditLog audit;
+    private final List<TelegramOrderActions> orders;
+    private final Clock clock;
+    private final String botUsername;
+    private final String appUrl;
+    private final SecureRandom random = new SecureRandom();
+    private final TransactionTemplate tx;
+
+    TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders, Clock clock,
+            @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
+            TransactionTemplate tx) {
+        this.tx = tx;
+        this.jdbc = jdbc;
+        this.bot = bot;
+        this.auth = auth;
+        this.audit = audit;
+        this.orders = orders;
+        this.clock = clock;
+        this.botUsername = botUsername == null ? "" : botUsername.strip().replaceFirst("^@", "");
+        this.appUrl = appUrl == null ? "" : appUrl.strip().replaceAll("/+$", "");
+    }
+
+    // ===== Bogʻlash =====
+
+    public record TelegramLink(boolean linked, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String username,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant linkedAt, boolean available,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true, description = "Bir martalik havola (15 daqiqa)") String url,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String code) {}
+
+    TelegramLink status(long employeeId) {
+        record Row(String username, Instant linkedAt) {}
+        Optional<Row> r = jdbc.sql("SELECT username, linked_at FROM employee_telegram WHERE employee_id = :e").param("e", employeeId)
+                .query((rs, n) -> new Row(rs.getString(1), rs.getTimestamp(2).toInstant())).optional();
+        return new TelegramLink(r.isPresent(), r.map(Row::username).orElse(null), r.map(Row::linkedAt).orElse(null), bot.enabled(), null,
+                null);
+    }
+
+    TelegramLink newCode(long employeeId) {
+        if (!bot.enabled()) {
+            throw YuzplusException.conflict("telegram.notConfigured");
+        }
+        byte[] b = new byte[12];
+        random.nextBytes(b);
+        String code = HexFormat.of().formatHex(b);
+        jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
+        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", code)
+                .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
+        TelegramLink s = status(employeeId);
+        String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;
+        return new TelegramLink(s.linked(), s.username(), s.linkedAt(), true, url, code);
+    }
+
+    void unlink(long employeeId) {
+        tx.executeWithoutResult(s -> {
+            jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :e").param("e", employeeId).update();
+            audit.record(AuditEntry.of("telegram.unlink", "employee", employeeId));
+        });
+    }
+
+    // ===== Tasdiq soʻrovi =====
+
+    @Override
+    public void approvalRequest(long orderId, long branchId, List<String> permissions, String text) {
+        if (!bot.enabled()) {
+            return;
+        }
+        Runnable send = () -> CompletableFuture.runAsync(() -> sendRequest(orderId, branchId, permissions, text));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
+    }
+
+    void sendRequest(long orderId, long branchId, List<String> permissions, String text) {
+        try {
+            List<Long> chats = jdbc.sql("""
+                    SELECT DISTINCT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id JOIN role r ON r.id = e.role_id
+                    WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches OR r.scope = 'all')
+                      AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key IN (:p))""")
+                    .param("b", branchId).param("p", permissions).query(Long.class).list();
+            Object markup = keyboard(orderId);
+            for (long chat : chats) {
+                bot.send(chat, text, markup).ifPresent(mid -> jdbc.sql("""
+                        INSERT INTO telegram_approval_message (order_id, chat_id, message_id) VALUES (:o, :c, :m)
+                        ON CONFLICT (order_id, chat_id) DO UPDATE SET message_id = EXCLUDED.message_id, created_at = now()""")
+                        .param("o", orderId).param("c", chat).param("m", mid).update());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Telegram tasdiq soʻrovi yuborilmadi (buyurtma {}): {}", orderId, e.getMessage());
+        }
+    }
+
+    private Object keyboard(long orderId) {
+        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "oa:" + orderId),
+                Map.of("text", "✕ Rad etish", "callback_data", "or:" + orderId));
+        List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
+        rows.add(row1);
+        if (!appUrl.isEmpty()) {
+            rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + "/orders?open=" + orderId)));
+        }
+        return Map.of("inline_keyboard", rows);
+    }
+
+    // ===== Webhook =====
+
+    /** Telegram yangilanishi (update): /start &lt;kod&gt; yoki tugma bosilishi. */
+    void handle(JsonNode update) {
+        JsonNode cb = update.path("callback_query");
+        if (!cb.isMissingNode() && !cb.isNull()) {
+            callback(cb);
+            return;
+        }
+        JsonNode msg = update.path("message");
+        String text = msg.path("text").asString("");
+        long chat = msg.path("chat").path("id").asLong(0);
+        if (chat != 0 && text.startsWith("/start")) {
+            String code = text.substring("/start".length()).strip();
+            String reply = tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), code));
+            bot.send(chat, reply, null);
+        }
+    }
+
+    private String link(long chat, String username, String code) {
+        if (code.isEmpty()) {
+            return "100+: Telegramni ulash uchun dasturda Profil → «Telegramni ulash» tugmasini bosing.";
+        }
+        Optional<Long> employee = jdbc.sql("DELETE FROM telegram_link_code WHERE code = :c AND expires_at > now() RETURNING employee_id")
+                .param("c", code).query(Long.class).optional();
+        if (employee.isEmpty()) {
+            return "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling.";
+        }
+        jdbc.sql("DELETE FROM employee_telegram WHERE chat_id = :c AND employee_id <> :e").param("c", chat).param("e", employee.get()).update();
+        jdbc.sql("""
+                INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, :u)
+                ON CONFLICT (employee_id) DO UPDATE SET chat_id = EXCLUDED.chat_id, username = EXCLUDED.username, linked_at = now()""")
+                .param("e", employee.get()).param("c", chat).param("u", username.isEmpty() ? null : username).update();
+        audit.record(AuditEntry.of("telegram.link", "employee", employee.get()),
+                new uz.yuzplus.shared.security.Actor(employee.get(), null, false));
+        return "✓ 100+: Telegram ulandi. Endi tasdiq kerak boʻlgan buyurtmalar shu yerga keladi.";
+    }
+
+    private void callback(JsonNode cb) {
+        String id = cb.path("id").asString("");
+        String data = cb.path("data").asString("");
+        long chat = cb.path("from").path("id").asLong(0);
+        String answer;
+        try {
+            answer = decide(chat, data);
+        } catch (YuzplusException e) {
+            answer = switch (e.code()) {
+                case "order.badStatus", "order.notPending" -> "Bu buyurtma allaqachon hal qilingan.";
+                case "order.directorOnly", "order.approveForbidden", "auth.blocked", "telegram.forbidden" -> "Sizda tasdiqlash huquqi yoʻq.";
+                case "telegram.notLinked" -> "Telegram dasturdagi foydalanuvchiga ulanmagan.";
+                default -> "Bajarilmadi: dasturda oching.";
+            };
+        } catch (RuntimeException e) {
+            log.warn("Telegram callback xatosi: {}", e.getMessage());
+            answer = "Bajarilmadi: dasturda oching.";
+        }
+        if (!id.isEmpty()) {
+            bot.answer(id, answer);
+        }
+    }
+
+    String decide(long chat, String data) {
+        if (!data.matches("o[ar]:\\d{1,18}")) {
+            throw YuzplusException.badRequest("telegram.badData");
+        }
+        long orderId = Long.parseLong(data.substring(3));
+        boolean approve = data.charAt(1) == 'a';
+        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
+                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
+        var authentication = auth.reload(employeeId);
+        var principal = (YuzplusPrincipal) authentication.getPrincipal();
+        if (!principal.permissions().contains("approvals.director") && !principal.permissions().contains("approvals.branch")) {
+            throw YuzplusException.forbidden("telegram.forbidden");
+        }
+        TelegramOrderActions actions = orders.stream().findFirst().orElseThrow();
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        String result;
+        try {
+            tx.executeWithoutResult(s -> {
+                if (approve) {
+                    actions.approve(orderId);
+                } else {
+                    actions.reject(orderId, STANDARD_REJECT);
+                }
+                audit.record(AuditEntry.of(approve ? "order.approve.telegram" : "order.reject.telegram", "sales_order", orderId)
+                        .change(null, Map.of("channel", "telegram")));
+            });
+            String when = HM.format(clock.instant().atZone(TASHKENT));
+            result = (approve ? "✓ Tasdiqlandi — " : "✕ Rad etildi — ") + principal.fullName() + ", " + when;
+            String number = actions.number(orderId);
+            finish(orderId, number + "\n" + result);
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+        return result;
+    }
+
+    /** Natija — shu buyurtma soʻrovi ketgan barcha chatlarda xabar tahrirlanadi (tugmalar olib tashlanadi). */
+    private void finish(long orderId, String text) {
+        record Msg(long chat, long message) {}
+        List<Msg> msgs = jdbc.sql("SELECT chat_id, message_id FROM telegram_approval_message WHERE order_id = :o").param("o", orderId)
+                .query((rs, n) -> new Msg(rs.getLong(1), rs.getLong(2))).list();
+        for (Msg m : msgs) {
+            bot.edit(m.chat(), m.message(), text);
+        }
+    }
+}

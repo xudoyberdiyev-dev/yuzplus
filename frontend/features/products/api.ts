@@ -165,3 +165,25 @@ export function usePossibleDuplicates(enabled: boolean) {
     queryFn: () => unwrap(api.GET("/api/products/possible-duplicates")),
   });
 }
+
+/* ── V5-1 (DP2): dublikat kartalarni birlashtirish ── */
+export const PRODUCTS_MERGE = "products.merge";
+
+export function useMergePreview(mainId: number | null, mergedIds: number[]) {
+  return useQuery({
+    queryKey: ["products", "merge-preview", mainId, mergedIds],
+    enabled: mainId != null && mergedIds.length > 0,
+    queryFn: () => unwrap(api.GET("/api/products/merge/preview", { params: { query: { mainId: mainId ?? 0, mergedIds } } })),
+  });
+}
+
+export function useMergeProducts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { mainId: number; mergedIds: number[] }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/products/merge", { body }));
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["products"] }),
+  });
+}

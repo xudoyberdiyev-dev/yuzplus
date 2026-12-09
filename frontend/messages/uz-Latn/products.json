@@ -125,7 +125,8 @@
       "stock": "Qoldiqlar",
       "prices": "Narxlar",
       "moves": "Harakatlar",
-      "history": "Tarix"
+      "history": "Tarix",
+      "avgSales": "Oʻrtacha sotuv"
     },
     "stMark": "Markirovkali",
     "no": "Yoʻq",
@@ -509,7 +510,7 @@
   "unlimited": "Cheksiz",
   "duplicates": {
     "title": "Ehtimoliy dublikatlar",
-    "sub": "Bir xil ishlab chiqaruvchi, nomi bir xil yoki oʻxshash mahsulotlar. Faqat koʻrish — birlashtirish keyingi bosqichda (egasi tasdigʻi bilan).",
+    "sub": "Bir xil ishlab chiqaruvchi, nomi bir xil yoki oʻxshash mahsulotlar. «Birlashtirish» — Direktor va Bosh administrator.",
     "forbidden": "Bu roʻyxatni faqat Direktor va Bosh administrator koʻradi.",
     "a": "Mahsulot",
     "b": "Ehtimoliy dublikati",
@@ -523,5 +524,18 @@
     "inactive": "faol emas",
     "emptyT": "Dublikat topilmadi",
     "emptyD": "Bir xil yoki oʻxshash nomli mahsulotlar yoʻq."
+  },
+  "merge": {
+    "open": "Birlashtirish",
+    "title": "Dublikat kartalarni birlashtirish",
+    "pickMain": "Asosiy karta (qoladi)",
+    "main": "Asosiy karta: <b>{name}</b> ({codes})",
+    "merged": "Qoʻshiladigan:",
+    "result": "Natija: qoldiq <b>{stock}</b> · oyiga sotuv <b>{monthly}</b> · kirim qatorlari {receipts}, sotuv qatorlari {sales} — hammasi bitta kartada",
+    "conflict": "Birlashtirib boʻlmaydi: ikkala karta bitta hujjatda bor. Avval shu hujjatlarni tuzating:",
+    "note": "Eski hujjatlar oʻchmaydi — ular asosiy kartaga bogʻlanadi. Qoʻshiladigan karta arxivlanadi. Amal jurnalga yoziladi va qaytarib boʻlmaydi.",
+    "action": "Birlashtirish",
+    "done": "Kartalar birlashtirildi",
+    "failed": "Birlashtirib boʻlmadi"
   }
 }

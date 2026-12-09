@@ -34,7 +34,8 @@ import { toLatin } from "@/features/transfers/model";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { OPENING_CREATE, OPENING_GOODS, useAllOpenings, type OpeningStatus } from "./api";
+import { OPENING_CREATE, OPENING_GOODS, useAllOpenings, useOpeningLock, type OpeningStatus } from "./api";
+import { OpeningLockPanel } from "./opening-lock";
 import { FinanceDrawer } from "./finance-drawer";
 import { SmartUpImport } from "./smartup-import";
 import { useFinOpenings, type FinKind } from "./finance-api";
@@ -139,6 +140,7 @@ export function OpeningPage() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [smartup, setSmartup] = useState(false);
   const router = useRouter();
+  const lockState = useOpeningLock(allowed ? (branchId ?? (me.data?.allBranches ? null : (me.data?.branchId ?? null))) : null);
 
   if (me.data && !allowed) return <ForbiddenState description={t("forbidden")} />;
 
@@ -185,7 +187,9 @@ export function OpeningPage() {
     docs,
   );
   const legend = legendOf(rows);
-  const creatable = BQ_TYPES.filter((k) => canCreate && (k !== "GOODS" || can(me.data, OPENING_GOODS)));
+  // V5-3 (K2): yakunlangan filialda yangi boshlangʻich qoldiq yaratilmaydi
+  const locked = lockState.data?.locked === true;
+  const creatable = BQ_TYPES.filter((k) => !locked && canCreate && (k !== "GOODS" || can(me.data, OPENING_GOODS)));
 
   // Tovar BQ — toʻliq sahifa (prototip OpeningDoc); pul BQ — drawer
   const openDoc = (d: BqDoc) =>
@@ -267,6 +271,7 @@ export function OpeningPage() {
           </div>
         ) : null}
       </div>
+      {canList ? <OpeningLockPanel branchId={scopeBranch} /> : null}
       {error ? (
         <ErrorState onRetry={() => (goods.refetch(), fin.refetch(), branches.refetch(), warehouses.refetch())} />
       ) : (
