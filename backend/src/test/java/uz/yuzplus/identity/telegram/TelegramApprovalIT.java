@@ -195,12 +195,12 @@ class TelegramApprovalIT {
         when(bot.enabled()).thenReturn(true);
         when(bot.send(anyLong(), any(), any())).thenReturn(Optional.of(55L));
         Place p = place();
-        long c = customer(p.branchId());
-        long a = product(p);
         Cookie operator = loginAs("OPERATOR", p.branchId()).cookie();
         Session director = loginAs("DIRECTOR", null);
         Session manager = loginAs("BRANCH_MANAGER", p.branchId());
         Session op2 = loginAs("OPERATOR", p.branchId());
+        long c = customer(p.branchId());
+        long a = product(p);
         long dChat = 7_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
         long mChat = dChat + 1;
         long oChat = dChat + 2;
