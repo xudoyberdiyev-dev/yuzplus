@@ -756,7 +756,11 @@
     "doneCaption": "Topshirilgan sotuvlar",
     "deliverCaption": "{area} — yetkazish",
     "goDocs": "Hujjatlashtirishga oʻtish",
-    "doneEmptyD": "Mijoz olib ketgan yoki reys bilan yetkazilgan sotuvlar shu yerda koʻrinadi."
+    "doneEmptyD": "Mijoz olib ketgan yoki reys bilan yetkazilgan sotuvlar shu yerda koʻrinadi.",
+    "planNeed": "Reysni rejalashtirish uchun tanlang: {items}",
+    "needOrders": "buyurtma",
+    "needVehicle": "mashina",
+    "needDriver": "haydovchi"
   },
   "tripEdit": {
     "added": "{number}: {count} ta buyurtma qoʻshildi",

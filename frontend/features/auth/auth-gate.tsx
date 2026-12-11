@@ -22,8 +22,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     else if (me.data?.mustChangePassword) router.replace("/password");
   }, [unauthorized, me.data, pathname, router]);
 
-  if (me.data && !me.data.mustChangePassword) return <>{children}</>;
-  if (me.error && !unauthorized) {
+  const ready = Boolean(me.data && !me.data.mustChangePassword);
+  if (me.error && !unauthorized && !me.data) {
     return (
       <div className="flex h-dvh items-center justify-center p-6">
         <div className="w-full max-w-md">
@@ -32,13 +32,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
+  // Audit 04.12 (tezlik №2): sahifa soʻrovlari `me` ni kutmasdan parallel boshlanadi — bola komponentlar yashirin
+  // holda darhol yuklanadi (bir xil daraxt: `me` kelganda qayta oʻrnatilmaydi), foydalanuvchiga esa skelet koʻrinadi.
+  const prefetch = !unauthorized && !me.data?.mustChangePassword;
   return (
-    <div className="flex h-dvh overflow-hidden" aria-busy="true">
-      <div className="w-sidebar shrink-0 bg-brand-900" />
-      <div className="flex flex-1 flex-col gap-4 p-6">
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="w-96" />
-      </div>
-    </div>
+    <>
+      {ready ? null : (
+        <div className="flex h-dvh overflow-hidden" aria-busy="true">
+          <div className="w-sidebar shrink-0 bg-brand-900" />
+          <div className="flex flex-1 flex-col gap-4 p-6">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="w-96" />
+          </div>
+        </div>
+      )}
+      {ready || prefetch ? (
+        <div className={ready ? "contents" : "hidden"} aria-hidden={ready ? undefined : true}>
+          {children}
+        </div>
+      ) : null}
+    </>
   );
 }

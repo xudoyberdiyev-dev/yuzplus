@@ -16,7 +16,7 @@ import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { useQuery } from "@tanstack/react-query";
-import { can } from "@/features/auth/can";
+import { can, canOpen } from "@/features/auth/can";
 import { BONUS_VIEW } from "@/features/bonuses/bonus-page";
 import { api, unwrap } from "@/lib/api/client";
 import { useMe } from "@/features/auth/session";
@@ -419,7 +419,13 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
                   <Tile
                     label={customers ? t("lastSale") : t("lastIn")}
                     value={sel.lastDoc ? formatIsoDate(sel.lastDoc.date) : "—"}
-                    href={sel.lastDoc?.id ? (customers ? `/orders/${sel.lastDoc.id}` : `/receipts/${sel.lastDoc.id}`) : undefined}
+                    href={
+                      sel.lastDoc?.id && canOpen(me.data, customers ? "/orders/1" : "/receipts/1")
+                        ? customers
+                          ? `/orders/${sel.lastDoc.id}`
+                          : `/receipts/${sel.lastDoc.id}`
+                        : undefined
+                    }
                     sub={sel.lastDoc ? `${formatMoney(sel.lastDoc.amount)} · ${sel.lastDoc.number}` : undefined}
                   />
                   <Tile

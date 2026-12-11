@@ -246,10 +246,16 @@ export function ExpiryControl() {
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-page-title">{t("titleExpiry")}</h1>
         <span className="text-[13px] text-text-secondary">
-          {t("ex.threshold", { days: EXPIRY_WARN_DAYS })} ·{" "}
-          <Link href="/settings" className="text-primary hover:underline">
-            {t("ex.settings")}
-          </Link>
+          {t("ex.threshold", { days: EXPIRY_WARN_DAYS })}
+          {/* Audit 04.12 №1: sozlamalar havolasi — faqat koʻrish ruxsati borlarga */}
+          {can(me.data, "settings.view") ? (
+            <>
+              {" · "}
+              <Link href="/settings" className="text-primary hover:underline">
+                {t("ex.settings")}
+              </Link>
+            </>
+          ) : null}
         </span>
       </div>
 

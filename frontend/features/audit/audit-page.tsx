@@ -154,6 +154,12 @@ export function AuditPage() {
   const clearAll = () => (setQ(""), setWho([]), setBranches([]), setCats([]), setTypes([]), setFrom(null), setTo(null), setPage(1));
   const typeLabel = (type: string) => (isObjectType(type) ? t(`ot.${type}`) : type);
   const catLabel = (c: AuditCategory) => t(`act.${c}`);
+  // Audit 04.12: nomaʼlum amal kodi (order.submit …) koʻrsatilmaydi — «Boʻlim · feʼl»
+  const actionTitle = (r: AuditRow): string => {
+    if (isKnownAction(r.action)) return t(`actions.${r.action}`);
+    const verb = r.action.split(".").pop() ?? "";
+    return t.has(`verbs.${verb}` as never) ? `${catLabel(r.category)} · ${t(`verbs.${verb}` as never)}` : catLabel(r.category);
+  };
 
   async function runExport() {
     setBigExport(false);
@@ -204,7 +210,7 @@ export function AuditPage() {
       key: "action",
       title: t("action"),
       render: (r) => (
-        <span className="flex items-center gap-2" title={isKnownAction(r.action) ? t(`actions.${r.action}`) : r.action}>
+        <span className="flex items-center gap-2" title={actionTitle(r)}>
           <Icon icon={ACT[r.category].icon} size="sm" className={ACT[r.category].className} />
           {catLabel(r.category)}
         </span>

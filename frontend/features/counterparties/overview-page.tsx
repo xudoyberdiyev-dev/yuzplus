@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { canOpen } from "@/features/auth/can";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -351,7 +352,11 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
       case "price":
         return r.priceTypes.length ? <span className="text-text-secondary">{r.priceTypes.join(", ")}</span> : <Dash />;
       case "lastSale":
-        return r.lastSaleDate && r.lastSaleOrderId ? (
+        return r.lastSaleDate && r.lastSaleOrderId && !canOpen(me.data, "/orders/1") ? (
+          <span className="tabular-nums">
+            {formatIsoDate(r.lastSaleDate)} · {r.lastSaleNumber}
+          </span>
+        ) : r.lastSaleDate && r.lastSaleOrderId ? (
           <Link href={`/orders/${r.lastSaleOrderId}`} onClick={(e) => e.stopPropagation()} className="text-link hover:underline">
             {formatIsoDate(r.lastSaleDate)} · {r.lastSaleNumber}
           </Link>
