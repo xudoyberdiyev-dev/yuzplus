@@ -34,7 +34,20 @@ export function mentionQuery(text: string, caret: number): { start: number; quer
 
 export function filterPeople(people: readonly Person[], query: string): Person[] {
   const q = query.toLocaleLowerCase();
-  return people.filter((p) => p.fullName.toLocaleLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || p.fullName.toLocaleLowerCase().includes(q)).slice(0, 6);
+  return people
+    .filter(
+      (p) =>
+        p.fullName
+          .toLocaleLowerCase()
+          .split(/\s+/)
+          .some((w) => w.startsWith(q)) || p.fullName.toLocaleLowerCase().includes(q),
+    )
+    .slice(0, 6);
+}
+
+/** Vaqt oʻtib ketganmi (hozirgi vaqtga nisbatan). */
+function isPast(iso: string): boolean {
+  return Date.parse(iso) < Date.now();
 }
 
 /** Muddat maydoni (`datetime-local`) → ISO; boʻsh — null. */
@@ -118,7 +131,7 @@ export function Composer({
     }
     if (!asTask && !text.trim() && files.length === 0) return;
     const dueAt = asTask ? dueToIso(due) : null;
-    if (asTask && dueAt && Date.parse(dueAt) < Date.now()) {
+    if (asTask && dueAt && isPast(dueAt)) {
       setError(t("duePast"));
       return;
     }
@@ -270,19 +283,19 @@ export function Composer({
         <input ref={fileRef} type="file" multiple hidden onChange={(e) => void pick(e.target.files)} data-testid="message-file" />
         <Button variant="icon" aria-label={t("attach")} title={t("attach")} icon={Paperclip} onClick={() => fileRef.current?.click()} />
         {allowTask ? (
-        <button
-          type="button"
-          aria-pressed={asTask}
-          title={t("asTask")}
-          onClick={() => setAsTask((v) => !v)}
-          className={cn(
-            "flex h-control-md shrink-0 items-center gap-1 rounded-control px-2 text-table",
-            asTask ? "bg-primary-soft text-link" : "text-text-secondary hover:bg-background",
-          )}
-        >
-          <ClipboardList size={18} strokeWidth={1.5} aria-hidden />
-          <span className="max-md:hidden">{t("asTask")}</span>
-        </button>
+          <button
+            type="button"
+            aria-pressed={asTask}
+            title={t("asTask")}
+            onClick={() => setAsTask((v) => !v)}
+            className={cn(
+              "flex h-control-md shrink-0 items-center gap-1 rounded-control px-2 text-table",
+              asTask ? "bg-primary-soft text-link" : "text-text-secondary hover:bg-background",
+            )}
+          >
+            <ClipboardList size={18} strokeWidth={1.5} aria-hidden />
+            <span className="max-md:hidden">{t("asTask")}</span>
+          </button>
         ) : null}
         <label htmlFor={`${id}-text`} className="sr-only">
           {asTask ? t("taskBody") : (placeholder ?? t("messagePlaceholder"))}
@@ -304,9 +317,7 @@ export function Composer({
         {!asTask && !text.trim() && files.length === 0 ? (
           <VoiceButton
             disabled={pending}
-            onRecorded={(f) =>
-              onSend({ kind: "MESSAGE", fileIds: [f.id], replyToId: replyTo?.id }).then(() => onCancelReply?.())
-            }
+            onRecorded={(f) => onSend({ kind: "MESSAGE", fileIds: [f.id], replyToId: replyTo?.id }).then(() => onCancelReply?.())}
           />
         ) : null}
         <Button icon={Send} loading={pending} disabled={uploading > 0} onClick={() => void submit().catch(() => undefined)}>

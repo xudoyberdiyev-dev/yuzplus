@@ -9,6 +9,7 @@ import { I18nProvider } from "../i18n";
 import { setOnSessionExpired } from "../lib/api";
 import { clearPin } from "../lib/pin-store";
 import { flush } from "../lib/queue";
+import { flushChat } from "../lib/chat";
 import { color } from "../ui/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -25,9 +26,9 @@ export default function RootLayout() {
   }, [loaded, error]);
   // Oflayn navbat: har 30 soniyada va ilova ochilganda yuboriladi
   useEffect(() => {
-    const timer = setInterval(() => void flush(), 30_000);
+    const timer = setInterval(() => (void flush(), void flushChat()), 30_000);
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void flush();
+      if (s === "active") (void flush(), void flushChat());
     });
     return () => {
       clearInterval(timer);

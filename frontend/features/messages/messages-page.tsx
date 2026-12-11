@@ -89,11 +89,7 @@ export function MessagesPage() {
           />
         </div>
         {view === "chats" ? (
-          <ThreadList
-            activeId={threadId}
-            onOpen={(id, message) => go({ thread: id, message })}
-            onCompose={() => setComposing(true)}
-          />
+          <ThreadList activeId={threadId} onOpen={(id, message) => go({ thread: id, message })} onCompose={() => setComposing(true)} />
         ) : (
           <TaskList activeThread={threadId} onOpen={(id) => go({ thread: id })} />
         )}

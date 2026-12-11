@@ -15,10 +15,7 @@ function escapeRe(s: string): string {
 }
 
 /** Matnni boʻlaklarga ajratish: @belgilash, hujjat raqami yoki oddiy matn. */
-export function tokenize(
-  text: string,
-  mentions: readonly Mention[],
-): { kind: "text" | "mention" | "doc"; value: string; id?: number }[] {
+export function tokenize(text: string, mentions: readonly Mention[]): { kind: "text" | "mention" | "doc"; value: string; id?: number }[] {
   const names = [...mentions].sort((a, b) => b.fullName.length - a.fullName.length);
   const parts = [...names.map((m) => `@${escapeRe(m.fullName)}`), DOC_NUMBER_RE.source];
   const re = new RegExp(parts.join("|"), "g");
@@ -100,7 +97,12 @@ export function DocCardView({ card }: { card: DocCard }) {
     : null;
   const [now] = useState(() => Date.now());
   const days = daysSince(card.statusSince, now);
-  const head: ReactNode[] = [<span key="n" className="font-medium">{card.number}</span>, card.title];
+  const head: ReactNode[] = [
+    <span key="n" className="font-medium">
+      {card.number}
+    </span>,
+    card.title,
+  ];
   if (card.amount) head.push(formatMoney(card.amount));
   return (
     <Link

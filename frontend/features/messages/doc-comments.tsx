@@ -57,7 +57,11 @@ export function DocComments({ type, id }: { type: DocType; id: number }) {
   const myId = me.data?.id;
 
   return (
-    <section aria-label={t("commentsTab")} className="flex flex-col rounded-card border border-border bg-surface" data-testid="doc-comments">
+    <section
+      aria-label={t("commentsTab")}
+      className="flex flex-col rounded-card border border-border bg-surface"
+      data-testid="doc-comments"
+    >
       <div className="flex max-h-[60vh] min-h-40 flex-col overflow-y-auto bg-background px-3 py-4">
         {messages.length === 0 ? (
           <EmptyState icon={MessageSquareText} title={t("commentsEmpty")} description={t("commentsEmptyHint")} />

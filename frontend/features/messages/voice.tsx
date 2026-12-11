@@ -124,7 +124,6 @@ export function VoiceButton({ onRecorded, disabled }: { onRecorded: (file: Messa
 /** Ovozli xabarni tinglash. */
 export function VoicePlayer({ src, label }: { src: string; label: string }) {
   return (
-    // eslint-disable-next-line jsx-a11y/media-has-caption -- ovozli xabar, matnli yozuv yoʻq
     <audio controls preload="metadata" src={src} aria-label={label} className="h-10 w-64 max-w-full" data-testid="voice-player" />
   );
 }

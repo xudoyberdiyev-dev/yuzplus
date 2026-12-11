@@ -287,16 +287,16 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
             k === "comments"
               ? commentsLabel
               : k === "history"
-              ? td("hist.tab")
-              : k === "recon"
-                ? td("tab.RECON")
-                : k === "products"
-                  ? td("tab.PRODUCTS")
-                  : k === "codes"
-                    ? t("tab.codes")
-                    : k === "general" || k === "licenses" || k === "terms" || k === "contracts"
-                      ? t(`tab.${k}`)
-                      : td(`tab.${k}`),
+                ? td("hist.tab")
+                : k === "recon"
+                  ? td("tab.RECON")
+                  : k === "products"
+                    ? td("tab.PRODUCTS")
+                    : k === "codes"
+                      ? t("tab.codes")
+                      : k === "general" || k === "licenses" || k === "terms" || k === "contracts"
+                        ? t(`tab.${k}`)
+                        : td(`tab.${k}`),
           count: counts[k],
         }))}
         value={tab}
