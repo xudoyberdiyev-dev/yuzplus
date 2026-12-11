@@ -10,4 +10,14 @@ public interface TelegramNotifier {
      * @param text        xabar matni (oddiy matn)
      */
     void approvalRequest(long orderId, long branchId, List<String> permissions, String text);
+
+    /**
+     * CHT-5: bitta xodimga shaxsiy eslatma (chat). Telegram bogʻlanmagan yoki bot sozlanmagan boʻlsa — {@code false}.
+     *
+     * @param path       dasturdagi manzil («Dasturda ochish» tugmasi), masalan {@code /messages?thread=5}
+     * @param taskId     topshiriq boʻlsa — «✓ Bajarildi» tugmasi; aks holda {@code null}
+     */
+    default boolean personal(long employeeId, String text, String path, Long taskId) {
+        return false;
+    }
 }

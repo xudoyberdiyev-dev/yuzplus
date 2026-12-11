@@ -23,6 +23,8 @@ public enum SettingKey {
     returnDays(Section.SALES, Kind.RDAY, Scope.DIRECTOR),
     /** Referent narx bilan solishtirishda ruxsat etilgan farq, % (O14, egasi 17.11.2026): shu oraliqda — «Mos». */
     refPriceTolPct(Section.SALES, Kind.PCT, Scope.DIRECTOR),
+    /** CHT-5 (egasi 11.12.2026): oʻqilmagan chat xabari shuncha daqiqadan keyin Telegramga eslatiladi (standart 30). */
+    chatRemindMin(Section.SALES, Kind.MIN, Scope.DIRECTOR),
     cashBranchApprove(Section.MONEY, Kind.SUM, Scope.DIRECTOR),
     hcDirApprove(Section.MONEY, Kind.SUM, Scope.DIRECTOR),
     ivDirApprove(Section.MONEY, Kind.SUM, Scope.DIRECTOR),

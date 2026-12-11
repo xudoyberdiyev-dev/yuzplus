@@ -25,6 +25,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import uz.yuzplus.notification.MessageModels.Created;
+import uz.yuzplus.notification.MessageModels.DocCard;
+import uz.yuzplus.notification.MessageModels.DocComments;
+import uz.yuzplus.notification.MessageModels.Person;
+import uz.yuzplus.notification.MessageModels.SearchResult;
+import uz.yuzplus.shared.docs.DocType;
 import uz.yuzplus.notification.MessageModels.EditRequest;
 import uz.yuzplus.notification.MessageModels.FileData;
 import uz.yuzplus.notification.MessageModels.NewThreadRequest;
@@ -157,6 +162,54 @@ class MessageController {
         return messages.tasks(actor(), scope, status, overdue);
     }
 
+    // ---------------------------------------------------------------- CHT-1…4
+
+    record CommentCount(long count) {}
+
+    @GetMapping("/docs/{type}/{id}/comments")
+    @PreAuthorize("hasAuthority('messages.use')")
+    @Operation(summary = "Hujjat izohlari", description = "Buyurtma, kirim, KK, mijoz kartasidagi «Izohlar». Hujjatni ko'rish huquqi bo'lmasa — 404.")
+    DocComments docComments(@PathVariable DocType type, @PathVariable long id, @RequestParam(required = false) Long before) {
+        return messages.docComments(actor(), type, id, before);
+    }
+
+    @GetMapping("/docs/{type}/{id}/count")
+    @PreAuthorize("hasAuthority('messages.use')")
+    @Operation(summary = "Hujjat izohlari soni")
+    CommentCount docCount(@PathVariable DocType type, @PathVariable long id) {
+        return new CommentCount(messages.docCount(actor(), type, id));
+    }
+
+    @PostMapping("/docs/{type}/{id}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('messages.use')")
+    @Operation(summary = "Hujjatga izoh yozish", description = "Hujjat egalari va izoh qatnashchilariga bildirishnoma; @belgilanganlarga — alohida.")
+    Created comment(@PathVariable DocType type, @PathVariable long id, @Valid @RequestBody SendRequest r) {
+        return messages.comment(actor(), type, id, r);
+    }
+
+    @GetMapping("/mentionables")
+    @PreAuthorize("hasAuthority('messages.use')")
+    @Operation(summary = "@ bilan belgilash mumkin bo'lganlar", description = "Suhbatda — qatnashchilar; hujjat izohida — ko'rinadigan xodimlar.")
+    List<Person> mentionables(@RequestParam(required = false) Long threadId, @RequestParam(required = false) DocType docType,
+            @RequestParam(required = false) Long docId) {
+        return messages.mentionables(actor(), threadId, docType, docId);
+    }
+
+    @GetMapping("/doc-cards")
+    @PreAuthorize("hasAuthority('messages.use')")
+    @Operation(summary = "Hujjat havolasi kartochkalari", description = "Matndagi BY-/KR-/KK- raqamlari; faqat ko'rish huquqi bor hujjatlar qaytadi.")
+    List<DocCard> docCards(@RequestParam List<String> numbers) {
+        return messages.cards(actor(), numbers);
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAuthority('messages.use')")
+    @Operation(summary = "Xabarlarda qidirish", description = "Matn, xodim yoki hujjat raqami; faqat a'zo suhbatlar va ko'ra oladigan hujjat izohlari (≤ 50).")
+    SearchResult search(@RequestParam String q) {
+        return messages.search(actor(), q);
+    }
+
     @PostMapping(value = "/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('messages.use')")
@@ -174,7 +227,7 @@ class MessageController {
     ResponseEntity<byte[]> file(@PathVariable long fileId, @RequestParam(defaultValue = "false") boolean inline) {
         FileData f = messages.file(actor(), fileId);
         String encoded = URLEncoder.encode(f.fileName(), StandardCharsets.UTF_8).replace("+", "%20");
-        boolean showInline = inline && Messages.isImage(f.contentType());
+        boolean showInline = inline && (Messages.isImage(f.contentType()) || Messages.isAudio(f.contentType()));
         MediaType type = showInline ? MediaType.parseMediaType(f.contentType()) : safeType(f.contentType());
         return ResponseEntity.ok()
                 .contentType(type)
