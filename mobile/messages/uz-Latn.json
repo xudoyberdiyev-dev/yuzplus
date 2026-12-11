@@ -56,7 +56,8 @@
     "trip": "Reys",
     "history": "Tarix",
     "profile": "Profil",
-    "expenses": "Xarajatlar"
+    "expenses": "Xarajatlar",
+    "chat": "Chat"
   },
   "common": {
     "retry": "Qayta urinish",
@@ -335,5 +336,32 @@
     "nextMonth": "Keyingi oy",
     "rejected": "Rad etildi: {reason}",
     "kindLabel": "Turi"
+  },
+  "chat": {
+    "title": "Chat",
+    "new": "Yangi xabar",
+    "emptyTitle": "Hali xabar yoʻq",
+    "emptyHint": "Ombor mudiri, operator yoki filial rahbariga yozing.",
+    "attachment": "📎 Fayl",
+    "unread": "{n} ta oʻqilmagan",
+    "group": "Guruh",
+    "back": "Orqaga",
+    "whoHint": "Kimga yozasiz? Oʻz filialingizdagi ombor mudiri, operator yoki filial rahbari.",
+    "noRecipients": "Yozish mumkin boʻlgan xodim topilmadi. Filial rahbariga murojaat qiling.",
+    "placeholder": "Xabar yozing…",
+    "send": "Yuborish",
+    "sendFailed": "Xabar yuborilmadi. Internetni tekshirib, qayta urinib koʻring.",
+    "camera": "Suratga olish",
+    "gallery": "Galereyadan tanlash",
+    "voiceHold": "Bosib turing — ovozli xabar",
+    "micDenied": "Mikrofonga ruxsat berilmadi. Telefon sozlamalaridan ruxsat bering.",
+    "voice": "🎤 Ovozli xabar",
+    "photo": "🖼 Rasm",
+    "queued": "Navbatda — internet boʻlganda yuboriladi",
+    "deleted": "Xabar oʻchirilgan",
+    "markDone": "Bajarildi",
+    "done": "Bajarildi",
+    "play": "Tinglash",
+    "pause": "Toʻxtatish"
   }
 }

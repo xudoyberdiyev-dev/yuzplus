@@ -14,6 +14,7 @@ import {
   FileText,
   Loader,
   Pencil,
+  Reply,
   RotateCcw,
   Trash2,
   Users,
@@ -47,7 +48,9 @@ import {
   type MessageItem,
   type TaskStatus,
 } from "./api";
-import { Composer } from "./composer";
+import { Composer, type ReplyTarget } from "./composer";
+import { RichText } from "./rich-text";
+import { VoicePlayer } from "./voice";
 import { threadAvatarName, threadTitle } from "./labels";
 
 export const STATUS_META: Record<TaskStatus, { tone: Tone; icon: LucideIcon }> = {
@@ -72,8 +75,24 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 /** Suhbat: sarlavha, xabarlar (pufakchalar, fayllar, topshiriq kartasi), yozish maydoni. Ochilganda — oʻqildi. */
-export function Conversation({ threadId, onBack }: { threadId: number; onBack: () => void }) {
+/** Xabarga oʻtish (iqtibos, qidiruv natijasi): koʻrinadigan joyga skroll va qisqa yoritish. */
+export function flashMessage(id: number): boolean {
+  const el = document.getElementById(`msg-${id}`);
+  if (!el) return false;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  el.dataset.flash = "1";
+  window.setTimeout(() => delete el.dataset.flash, 1600);
+  return true;
+}
+
+export function replyTarget(m: MessageItem): ReplyTarget {
+  return { id: m.id, senderName: m.senderName, text: m.kind === "TASK" ? (m.taskTitle ?? null) : (m.body ?? null) };
+}
+
+export function Conversation({ threadId, onBack, focusId }: { threadId: number; onBack: () => void; focusId?: number | null }) {
   const t = useTranslations("chat");
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const focused = useRef<number | null>(null);
   const me = useMe();
   const q = useThread(threadId);
   const send = useSend(threadId);
@@ -98,8 +117,36 @@ export function Conversation({ threadId, onBack }: { threadId: number; onBack: (
   }, [threadId, lastId, unread]);
 
   useEffect(() => {
+    if (focusId != null && focused.current !== focusId) return;
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [lastId, threadId]);
+  }, [lastId, threadId, focusId]);
+
+  async function jumpTo(id: number) {
+    if (flashMessage(id)) return;
+    let first = messages[0]?.id;
+    let more = hasOlder ?? q.data?.hasMore ?? false;
+    let acc: MessageItem[] = [];
+    for (let i = 0; i < 20 && more && first != null && first > id; i++) {
+      const page = await olderMessages(threadId, first);
+      acc = [...page.messages, ...acc];
+      more = page.hasMore;
+      first = page.messages[0]?.id;
+    }
+    if (acc.length > 0) {
+      setOlder((prev) => [...acc, ...prev]);
+      setHasOlder(more);
+    }
+    requestAnimationFrame(() => {
+      if (!flashMessage(id)) toast({ tone: "info", title: t("messageGone") });
+    });
+  }
+
+  useEffect(() => {
+    if (focusId == null || !q.data || focused.current === focusId) return;
+    focused.current = focusId;
+    void jumpTo(focusId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faqat bir marta, maʼlumot kelganda
+  }, [focusId, q.data]);
 
   async function loadOlder() {
     const first = messages[0]?.id;
@@ -126,7 +173,8 @@ export function Conversation({ threadId, onBack }: { threadId: number; onBack: (
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const th = q.data.thread;
   const title = threadTitle(th, t);
-  const group = th.kind === "GROUP";
+  const group = th.kind !== "DIRECT";
+  const doc = th.kind === "DOC";
   const more = hasOlder ?? q.data.hasMore;
 
   return (
@@ -136,7 +184,9 @@ export function Conversation({ threadId, onBack }: { threadId: number; onBack: (
         <Avatar name={threadAvatarName(th, t)} decorative />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-subtitle">{title}</h2>
-          {group ? (
+          {doc && th.doc ? (
+            <p className="text-caption text-text-secondary">{t("docCommentsHint")}</p>
+          ) : group ? (
             <p className="flex items-center gap-1 text-caption text-text-secondary">
               <Users size={14} strokeWidth={1.5} aria-hidden />
               {t("participants", { n: th.participantCount })}
@@ -176,6 +226,8 @@ export function Conversation({ threadId, onBack }: { threadId: number; onBack: (
                   myId={myId}
                   onPreview={setPreview}
                   onReads={setReadsOf}
+                  onReply={(x) => setReplyTo(replyTarget(x))}
+                  onJump={(id) => void jumpTo(id)}
                 />
               </li>
             );
@@ -186,6 +238,10 @@ export function Conversation({ threadId, onBack }: { threadId: number; onBack: (
       <Composer
         key={threadId}
         pending={send.isPending}
+        allowTask={!doc}
+        mentionScope={{ threadId }}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
         onSend={(body) =>
           send.mutateAsync(body).catch((e: unknown) => {
             toast({ tone: "danger", title: errorText(e, t("sendFailed")) });
@@ -199,7 +255,7 @@ export function Conversation({ threadId, onBack }: { threadId: number; onBack: (
   );
 }
 
-function Bubble({
+export function Bubble({
   m,
   mine,
   showSender,
@@ -207,6 +263,8 @@ function Bubble({
   myId,
   onPreview,
   onReads,
+  onReply,
+  onJump,
 }: {
   m: MessageItem;
   mine: boolean;
@@ -214,7 +272,9 @@ function Bubble({
   group: boolean;
   myId: number | undefined;
   onPreview: (f: FileInfo) => void;
-  onReads: (id: number) => void;
+  onReads?: (id: number) => void;
+  onReply?: (m: MessageItem) => void;
+  onJump?: (id: number) => void;
 }) {
   const t = useTranslations("chat");
   const edit = useEditMessage();
@@ -226,7 +286,13 @@ function Bubble({
   const allRead = m.recipientCount > 0 && m.readCount >= m.recipientCount;
 
   return (
-    <div className={cn("flex max-w-[min(36rem,88%)] flex-col gap-1", mine ? "self-end items-end" : "self-start items-start")}>
+    <div
+      id={`msg-${m.id}`}
+      className={cn(
+        "flex max-w-[min(36rem,88%)] scroll-mt-24 flex-col gap-1 rounded-card transition-shadow data-[flash]:ring-2 data-[flash]:ring-primary",
+        mine ? "self-end items-end" : "self-start items-start",
+      )}
+    >
       {showSender ? <span className="px-1 text-caption text-text-secondary">{m.senderName}</span> : null}
       <div
         className={cn(
@@ -242,6 +308,17 @@ function Bubble({
           </span>
         ) : (
           <>
+            {m.replyTo ? (
+              <button
+                type="button"
+                onClick={() => onJump?.(m.replyTo!.id)}
+                className="flex max-w-full flex-col border-l-2 border-primary bg-background/60 py-0.5 pr-2 pl-2 text-left text-table hover:bg-background"
+                data-testid="reply-quote"
+              >
+                <span className="font-medium text-text-secondary">{m.replyTo.senderName}</span>
+                <span className="line-clamp-2 text-text-secondary">{m.replyTo.deleted ? t("replyDeleted") : m.replyTo.text}</span>
+              </button>
+            ) : null}
             {m.kind === "TASK" ? <TaskCard m={m} mine={mine} myId={myId} /> : null}
             {editing ? (
               <div className="flex flex-col gap-2">
@@ -277,7 +354,11 @@ function Bubble({
                 </div>
               </div>
             ) : m.body ? (
-              <p className={cn("break-words whitespace-pre-wrap", m.kind === "TASK" && "text-text-secondary")}>{m.body}</p>
+              <RichText
+                text={m.body}
+                mentions={m.mentions}
+                className={cn("break-words whitespace-pre-wrap", m.kind === "TASK" && "text-text-secondary")}
+              />
             ) : null}
             {m.files.length > 0 ? <Files files={m.files} onPreview={onPreview} /> : null}
           </>
@@ -287,7 +368,7 @@ function Bubble({
           <time dateTime={m.createdAt} title={formatDateTime(new Date(m.createdAt))}>
             {formatTime(new Date(m.createdAt))}
           </time>
-          {mine && !deleted ? (
+          {mine && !deleted && onReads ? (
             group ? (
               <button
                 type="button"
@@ -305,16 +386,19 @@ function Bubble({
             )
           ) : null}
         </span>
-        {m.editable && !editing ? (
-          <div className="absolute -top-3 right-2 hidden gap-1 rounded-control border border-border bg-surface p-0.5 shadow-overlay group-focus-within:flex group-hover:flex">
-            <Button
-              variant="icon"
-              size="sm"
-              icon={Pencil}
-              aria-label={t("edit")}
-              onClick={() => (setDraft(m.body ?? ""), setEditing(true))}
-            />
-            {m.kind === "MESSAGE" ? (
+        {!editing && !deleted && (m.editable || onReply) ? (
+          <div className="absolute -top-3 right-2 flex gap-1 rounded-control border border-border bg-surface p-0.5 opacity-0 shadow-overlay group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+            {onReply ? <Button variant="icon" size="sm" icon={Reply} aria-label={t("reply")} onClick={() => onReply(m)} /> : null}
+            {m.editable ? (
+              <Button
+                variant="icon"
+                size="sm"
+                icon={Pencil}
+                aria-label={t("edit")}
+                onClick={() => (setDraft(m.body ?? ""), setEditing(true))}
+              />
+            ) : null}
+            {m.editable && m.kind === "MESSAGE" ? (
               <Button variant="icon" size="sm" icon={Trash2} aria-label={t("delete")} onClick={() => setConfirmDelete(true)} />
             ) : null}
           </div>
@@ -343,12 +427,16 @@ function Bubble({
   );
 }
 
-function Files({ files, onPreview }: { files: FileInfo[]; onPreview: (f: FileInfo) => void }) {
+export function Files({ files, onPreview }: { files: FileInfo[]; onPreview: (f: FileInfo) => void }) {
   const t = useTranslations("chat");
   const images = files.filter((f) => f.image);
-  const docs = files.filter((f) => !f.image);
+  const audios = files.filter((f) => f.audio);
+  const docs = files.filter((f) => !f.image && !f.audio);
   return (
     <div className="flex flex-col gap-2">
+      {audios.map((f) => (
+        <VoicePlayer key={f.id} src={fileUrl(f.id, true)} label={t("voiceMessage")} />
+      ))}
       {images.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {images.map((f) => (
@@ -448,7 +536,7 @@ function TaskCard({ m, mine, myId }: { m: MessageItem; mine: boolean; myId: numb
   );
 }
 
-function ImagePreview({ file, onClose }: { file: FileInfo | null; onClose: () => void }) {
+export function ImagePreview({ file, onClose }: { file: FileInfo | null; onClose: () => void }) {
   const t = useTranslations("chat");
   return (
     <Modal

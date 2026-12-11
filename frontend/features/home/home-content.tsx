@@ -2,19 +2,31 @@
 
 import { Construction } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { EmptyState } from "@/components/ui/system-states";
+import dynamic from "next/dynamic";
+import { EmptyState, Skeleton } from "@/components/ui/system-states";
 import { useMe } from "@/features/auth/session";
-import { CashierPanel } from "@/features/cash/cashier-panel";
-import { AccountantHome } from "@/features/home/accountant-home";
-import { BranchHome } from "@/features/home/branch-home";
-import { DirectorHome } from "@/features/home/director-home";
-import { OperatorHome } from "@/features/home/operator-home";
-import { PurchaserHome } from "@/features/home/purchaser-home";
-import { DriverPage } from "@/features/orders/driver-page";
-import { MarkingPage } from "@/features/orders/marking-page";
-import { MonitorPage } from "@/features/orders/monitor-page";
-import { PickingPage } from "@/features/orders/picking-page";
 import { SetupBanner } from "@/features/setup/setup-banner";
+
+// Audit 04.12 (tezlik №1): har rol faqat oʻz panelini yuklaydi — bosh sahifa JS ~425 KB → ~230 KB.
+function Loading() {
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true">
+      <Skeleton className="h-8 w-1/3" />
+      <Skeleton className="h-28 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
+const CashierPanel = dynamic(() => import("@/features/cash/cashier-panel").then((m) => m.CashierPanel), { loading: Loading });
+const AccountantHome = dynamic(() => import("@/features/home/accountant-home").then((m) => m.AccountantHome), { loading: Loading });
+const BranchHome = dynamic(() => import("@/features/home/branch-home").then((m) => m.BranchHome), { loading: Loading });
+const DirectorHome = dynamic(() => import("@/features/home/director-home").then((m) => m.DirectorHome), { loading: Loading });
+const OperatorHome = dynamic(() => import("@/features/home/operator-home").then((m) => m.OperatorHome), { loading: Loading });
+const PurchaserHome = dynamic(() => import("@/features/home/purchaser-home").then((m) => m.PurchaserHome), { loading: Loading });
+const DriverPage = dynamic(() => import("@/features/orders/driver-page").then((m) => m.DriverPage), { loading: Loading });
+const MarkingPage = dynamic(() => import("@/features/orders/marking-page").then((m) => m.MarkingPage), { loading: Loading });
+const MonitorPage = dynamic(() => import("@/features/orders/monitor-page").then((m) => m.MonitorPage), { loading: Loading });
+const PickingPage = dynamic(() => import("@/features/orders/picking-page").then((m) => m.PickingPage), { loading: Loading });
 
 /** Bosh sahifa rolga qarab (SPEC 8): Kassir — Kassir paneli; Direktor/Admin/Buxgalter/Filial rahbari — koʻrsatkichlar bosh sahifasi; Operator — oʻz savdosi; Xarid — kirimlar, YB qarzi, bonus; boshqa rollar sahifalari 10-bosqichda qoʻshiladi. */
 export function HomeContent() {

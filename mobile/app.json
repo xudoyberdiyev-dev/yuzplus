@@ -20,7 +20,8 @@
       "permissions": [
         "CAMERA",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "RECORD_AUDIO"
       ]
     },
     "ios": {
@@ -64,6 +65,13 @@
         "expo-notifications",
         {
           "color": "#123C3A"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "100+ Haydovchi ombor va operatorga ovozli xabar yuborish uchun mikrofondan foydalanadi.",
+          "recordAudioAndroid": true
         }
       ]
     ],

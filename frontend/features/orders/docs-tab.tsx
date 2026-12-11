@@ -224,6 +224,19 @@ export function DocsTab({ branchId }: { branchId: number | null }) {
               >
                 {tr("shipments.plan")}
               </Button>
+              {picked.length === 0 || !vehicle || !driver ? (
+                <p className="text-table text-text-secondary" data-testid="plan-hint">
+                  {tr("shipments.planNeed", {
+                    items: [
+                      picked.length === 0 ? tr("shipments.needOrders") : null,
+                      !vehicle ? tr("shipments.needVehicle") : null,
+                      !driver ? tr("shipments.needDriver") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                  })}
+                </p>
+              ) : null}
             </div>
           </Card>
         </section>

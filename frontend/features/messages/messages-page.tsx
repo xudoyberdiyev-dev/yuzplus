@@ -14,7 +14,17 @@ import { TextField } from "@/components/ui/text-field";
 import { useMe } from "@/features/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
-import { MESSAGES_USE, useTasks, useThreads, useUnread, type TaskScope, type TaskStatus, type ThreadSummary } from "./api";
+import {
+  MESSAGES_USE,
+  useMessageSearch,
+  useTasks,
+  useThreads,
+  useUnread,
+  type SearchResult,
+  type TaskScope,
+  type TaskStatus,
+  type ThreadSummary,
+} from "./api";
 import { Conversation, TaskBadge } from "./conversation";
 import { threadAvatarName, threadTitle } from "./labels";
 import { NewMessage } from "./new-message";
@@ -29,13 +39,16 @@ export function MessagesPage() {
   const pathname = usePathname();
   const params = useSearchParams();
   const threadId = params.get("thread") ? Number(params.get("thread")) : null;
+  const focusId = params.get("m") ? Number(params.get("m")) : null;
   const view: View = params.get("view") === "tasks" ? "tasks" : "chats";
   const [composing, setComposing] = useState(false);
   const allowed = me.data?.permissions.includes(MESSAGES_USE) ?? false;
   const unread = useUnread(allowed);
 
-  function go(next: { thread?: number | null; view?: View }) {
+  function go(next: { thread?: number | null; view?: View; message?: number | null }) {
     const sp = new URLSearchParams(params.toString());
+    if (next.message != null) sp.set("m", String(next.message));
+    else sp.delete("m");
     if (next.thread !== undefined) {
       if (next.thread == null) sp.delete("thread");
       else sp.set("thread", String(next.thread));
@@ -76,14 +89,14 @@ export function MessagesPage() {
           />
         </div>
         {view === "chats" ? (
-          <ThreadList activeId={threadId} onOpen={(id) => go({ thread: id })} onCompose={() => setComposing(true)} />
+          <ThreadList activeId={threadId} onOpen={(id, message) => go({ thread: id, message })} onCompose={() => setComposing(true)} />
         ) : (
           <TaskList activeThread={threadId} onOpen={(id) => go({ thread: id })} />
         )}
       </aside>
       <div className={cn("flex min-w-0 flex-1 flex-col", threadId == null && "max-md:hidden")}>
         {threadId != null ? (
-          <Conversation key={threadId} threadId={threadId} onBack={() => go({ thread: null })} />
+          <Conversation key={`${threadId}-${focusId ?? ""}`} threadId={threadId} focusId={focusId} onBack={() => go({ thread: null })} />
         ) : (
           <div className="flex flex-1 items-center justify-center bg-background">
             <EmptyState icon={MessagesSquare} title={t("pickThread")} description={t("pickThreadHint")} />
@@ -107,11 +120,22 @@ function when(iso: string): string {
   return formatDate(d) === formatDate(new Date()) ? formatTime(d) : formatDate(d);
 }
 
-function ThreadList({ activeId, onOpen, onCompose }: { activeId: number | null; onOpen: (id: number) => void; onCompose: () => void }) {
+function ThreadList({
+  activeId,
+  onOpen,
+  onCompose,
+}: {
+  activeId: number | null;
+  onOpen: (id: number, message?: number) => void;
+  onCompose: () => void;
+}) {
   const t = useTranslations("chat");
   const [q, setQ] = useState("");
   const list = useThreads(q);
+  const found = useMessageSearch(q);
+  const searching = q.trim().length >= 2;
   const items = list.data?.items ?? [];
+  const hits = searching ? (found.data?.hits ?? []) : [];
   return (
     <>
       <div className="px-4 py-3">
@@ -126,7 +150,7 @@ function ThreadList({ activeId, onOpen, onCompose }: { activeId: number | null; 
           </div>
         ) : list.error ? (
           <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && hits.length === 0 ? (
           q.trim() ? (
             <NoResultsState onClearFilters={() => setQ("")} />
           ) : (
@@ -142,14 +166,67 @@ function ThreadList({ activeId, onOpen, onCompose }: { activeId: number | null; 
             />
           )
         ) : (
-          <ul>
-            {items.map((th) => (
-              <ThreadRow key={th.id} th={th} active={th.id === activeId} onOpen={() => onOpen(th.id)} />
-            ))}
-          </ul>
+          <>
+            {searching && items.length > 0 ? <h2 className="px-4 pt-2 pb-1 text-caption text-text-secondary">{t("searchChats")}</h2> : null}
+            <ul>
+              {items.map((th) => (
+                <ThreadRow key={th.id} th={th} active={th.id === activeId} onOpen={() => onOpen(th.id)} />
+              ))}
+            </ul>
+            {hits.length > 0 && found.data ? <SearchHits result={found.data} term={q.trim()} onOpen={onOpen} /> : null}
+          </>
         )}
       </div>
     </>
+  );
+}
+
+/** Topilgan soʻzni ajratib koʻrsatish. */
+function Highlight({ text, term }: { text: string; term: string }) {
+  const i = text.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());
+  if (i < 0 || !term) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="rounded-sm bg-warning-bg px-0.5 text-text-primary">{text.slice(i, i + term.length)}</mark>
+      {text.slice(i + term.length)}
+    </>
+  );
+}
+
+/** CHT-4: xabarlar ichidan topilganlar — qaysi suhbatda, kim, qachon; bosilsa — oʻsha joyga oʻtadi. */
+function SearchHits({ result, term, onOpen }: { result: SearchResult; term: string; onOpen: (id: number, message?: number) => void }) {
+  const t = useTranslations("chat");
+  const threads = new Map(result.threads.map((th) => [th.id, th]));
+  return (
+    <section aria-label={t("searchMessages")} data-testid="search-hits">
+      <h2 className="px-4 pt-3 pb-1 text-caption text-text-secondary">{t("searchMessages")}</h2>
+      <ul>
+        {result.hits.map((h) => {
+          const th = threads.get(h.threadId);
+          return (
+            <li key={h.messageId}>
+              <button
+                type="button"
+                onClick={() => onOpen(h.threadId, h.messageId)}
+                className="flex w-full flex-col gap-0.5 border-b border-border px-4 py-2 text-left hover:bg-background"
+              >
+                <span className="truncate text-table">
+                  <span className="font-medium">{th ? threadTitle(th, t) : ""}</span>
+                  <span className="text-text-secondary">
+                    {" "}
+                    · {formatDate(new Date(h.createdAt)).slice(0, 5)} · {h.senderName}
+                  </span>
+                </span>
+                <span className="line-clamp-2 text-table text-text-secondary">
+                  <Highlight text={h.snippet} term={term} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -1,9 +1,11 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { DocComments, useCommentsTabLabel } from "@/features/messages/doc-comments";
 import { Check, CheckCheck, Download, FilePenLine, FileText, PackageCheck, Paperclip, Truck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DocumentHeader } from "@/components/ui/document-header";
@@ -312,6 +314,7 @@ function View({ doc }: { doc: KkDetail }) {
               </ul>
             </section>
           ) : null}
+          <KkComments id={doc.id} />
         </div>
         <aside className="flex min-w-0 flex-col gap-3">
           <SideCard label={td("sProgress")} value={`${formatQuantity(doc.receivedQty)} / ${formatQuantity(doc.qty)}`} />
@@ -458,5 +461,22 @@ function View({ doc }: { doc: KkDetail }) {
         </div>
       </Modal>
     </div>
+  );
+}
+
+/** CHT-1: KK izohlari (havola `?tab=comments` bilan ochilsa — shu boʻlimga skroll). */
+function KkComments({ id }: { id: number }) {
+  const label = useCommentsTabLabel("EXPECTED_RECEIPT", id);
+  const ref = useRef<HTMLElement>(null);
+  const params = useSearchParams();
+  const focus = params.get("tab") === "comments";
+  useEffect(() => {
+    if (focus) ref.current?.scrollIntoView({ block: "start" });
+  }, [focus]);
+  return (
+    <section ref={ref} id="comments" className="flex flex-col gap-2">
+      <h2 className="text-subtitle">{label}</h2>
+      <DocComments type="EXPECTED_RECEIPT" id={id} />
+    </section>
   );
 }

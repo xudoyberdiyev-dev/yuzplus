@@ -47,13 +47,15 @@ public class TelegramApprovals implements TelegramNotifier {
     private final AuthService auth;
     private final AuditLog audit;
     private final List<TelegramOrderActions> orders;
+    private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks;
     private final Clock clock;
     private final String botUsername;
     private final String appUrl;
     private final SecureRandom random = new SecureRandom();
     private final TransactionTemplate tx;
 
-    TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders, Clock clock,
+    TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders,
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks, Clock clock,
             @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
             TransactionTemplate tx) {
         this.tx = tx;
@@ -62,6 +64,7 @@ public class TelegramApprovals implements TelegramNotifier {
         this.auth = auth;
         this.audit = audit;
         this.orders = orders;
+        this.tasks = tasks;
         this.clock = clock;
         this.botUsername = botUsername == null ? "" : botUsername.strip().replaceFirst("^@", "");
         this.appUrl = appUrl == null ? "" : appUrl.strip().replaceAll("/+$", "");
@@ -143,6 +146,29 @@ public class TelegramApprovals implements TelegramNotifier {
         }
     }
 
+    // ===== CHT-5: shaxsiy eslatma =====
+
+    @Override
+    public boolean personal(long employeeId, String text, String path, Long taskId) {
+        if (!bot.enabled()) {
+            return false;
+        }
+        Optional<Long> chat = jdbc.sql("""
+                SELECT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
+                WHERE t.employee_id = :e AND e.status = 'ACTIVE'""").param("e", employeeId).query(Long.class).optional();
+        if (chat.isEmpty()) {
+            return false;
+        }
+        List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
+        if (taskId != null) {
+            rows.add(List.of(Map.of("text", "✓ Bajarildi", "callback_data", "td:" + taskId)));
+        }
+        if (!appUrl.isEmpty() && path != null) {
+            rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + path)));
+        }
+        return bot.send(chat.get(), text, rows.isEmpty() ? null : Map.of("inline_keyboard", rows)).isPresent();
+    }
+
     private Object keyboard(long orderId) {
         List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "oa:" + orderId),
                 Map.of("text", "✕ Rad etish", "callback_data", "or:" + orderId));
@@ -204,6 +230,8 @@ public class TelegramApprovals implements TelegramNotifier {
                 case "order.badStatus", "order.notPending" -> "Bu buyurtma allaqachon hal qilingan.";
                 case "order.directorOnly", "order.approveForbidden", "auth.blocked", "telegram.forbidden" -> "Sizda tasdiqlash huquqi yoʻq.";
                 case "telegram.notLinked" -> "Telegram dasturdagi foydalanuvchiga ulanmagan.";
+                case "messages.taskStatus" -> "Topshiriq holati allaqachon oʻzgargan.";
+                case "error.notFound" -> "Topilmadi yoki ruxsat yoʻq.";
                 default -> "Bajarilmadi: dasturda oching.";
             };
         } catch (RuntimeException e) {
@@ -216,6 +244,9 @@ public class TelegramApprovals implements TelegramNotifier {
     }
 
     String decide(long chat, String data) {
+        if (data.matches("td:\\d{1,18}")) {
+            return taskDone(chat, Long.parseLong(data.substring(3)));
+        }
         if (!data.matches("o[ar]:\\d{1,18}")) {
             throw YuzplusException.badRequest("telegram.badData");
         }
@@ -252,6 +283,27 @@ public class TelegramApprovals implements TelegramNotifier {
             SecurityContextHolder.setContext(previous);
         }
         return result;
+    }
+
+    /** CHT-5: «✓ Bajarildi» — xodim nomidan, joriy ruxsatlari bilan. */
+    String taskDone(long chat, long messageId) {
+        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
+                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
+        var authentication = auth.reload(employeeId);
+        var principal = (YuzplusPrincipal) authentication.getPrincipal();
+        if (!principal.permissions().contains("messages.use")) {
+            throw YuzplusException.forbidden("telegram.forbidden");
+        }
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        try {
+            String title = tasks.getObject().done(messageId);
+            return "✓ Bajarildi: " + title;
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     /** Natija — shu buyurtma soʻrovi ketgan barcha chatlarda xabar tahrirlanadi (tugmalar olib tashlanadi). */

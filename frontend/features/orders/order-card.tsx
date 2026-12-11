@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { DocComments, useCommentsTabLabel } from "@/features/messages/doc-comments";
 import { Check, ChevronDown, ChevronRight, ScanLine, TriangleAlert, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -401,7 +403,9 @@ const DOCS_STATUSES = new Set<OrderDetail["status"]>(["LOADING", "IN_TRANSIT", "
 
 export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: ReactNode }) {
   const t = useTranslations("orders");
-  const [tab, setTab] = useState("order");
+  const params = useSearchParams();
+  const [tab, setTab] = useState(() => (params.get("tab") === "comments" ? "comments" : "order"));
+  const commentsLabel = useCommentsTabLabel("ORDER", doc.id);
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const totalQty = doc.lines.reduce((n, l) => n + l.qty, 0);
   const pay = t(`paymentType.${doc.paymentType}`);
@@ -418,9 +422,12 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
           { key: "pay", label: t("card.tPay") },
           ...(DOCS_STATUSES.has(doc.status) ? [{ key: "docs", label: t("card.tDocs") }] : []),
           { key: "history", label: t("card.tHistory") },
+          { key: "comments", label: commentsLabel },
         ]}
       />
-      {tab === "history" ? (
+      {tab === "comments" ? (
+        <DocComments type="ORDER" id={doc.id} />
+      ) : tab === "history" ? (
         <OrderHistory id={doc.id} />
       ) : tab === "pay" ? (
         <OrderPayment doc={doc} />

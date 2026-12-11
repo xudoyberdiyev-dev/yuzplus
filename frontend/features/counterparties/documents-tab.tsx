@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { canOpen } from "@/features/auth/can";
+import { useMe } from "@/features/auth/session";
 import { formatMoney } from "@/lib/format";
 import { formatIsoDate, type CounterpartyRole } from "./api";
 import { useCounterpartyDocuments } from "./api";
@@ -27,6 +29,7 @@ export function DocumentsTab({
 }) {
   const t = useTranslations("counterparties.docs");
   const customers = role === "CUSTOMER";
+  const me = useMe();
   const q = useCounterpartyDocuments(id, role, section, allowed);
   if (!allowed) return <ForbiddenState description={t("forbidden")} />;
   const today = todayIso();
@@ -88,7 +91,8 @@ export function DocumentsTab({
           <EmptyState icon={FileX} title={t("emptyTitle")} description={t("emptyDescription")} />
         ) : (
           q.data.items.map((r) => {
-            const href = docHref(section, customers, r);
+            const raw = docHref(section, customers, r);
+            const href = canOpen(me.data, raw) ? raw : null;
             const st = state(r);
             const no = r.extraNumber && section === "SALES" ? `${r.number} · ${r.extraNumber}` : r.number;
             return (

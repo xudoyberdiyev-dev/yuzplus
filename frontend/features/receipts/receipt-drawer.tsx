@@ -14,7 +14,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { DocComments, useCommentsTabLabel } from "@/features/messages/doc-comments";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -331,7 +332,9 @@ function Editor({
   const [adding, setAdding] = useState(emptyAdd);
   const [local, setLocal] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"accept" | "post" | "cancel" | null>(null);
-  const [tab, setTab] = useState<"doc" | "history">("doc");
+  const params = useSearchParams();
+  const [tab, setTab] = useState<"doc" | "history" | "comments">(() => (params.get("tab") === "comments" ? "comments" : "doc"));
+  const commentsLabel = useCommentsTabLabel("RECEIPT", doc?.id);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const seen = useRef(new Map<string, { code: string; name: string }>());
   const err = describeError(save.error ?? post.error ?? confirmBonus.error);
@@ -947,12 +950,14 @@ function Editor({
           <Tabs
             aria-label={t("pageTitle")}
             value={tab}
-            onChange={(k) => setTab(k === "history" ? "history" : "doc")}
+            onChange={(k) => setTab(k === "history" || k === "comments" ? k : "doc")}
             items={[
               { key: "doc", label: t("tabDoc") },
               { key: "history", label: t("tabHistory") },
+              ...(doc ? [{ key: "comments", label: commentsLabel }] : []),
             ]}
           />
+          {tab === "comments" && doc ? <DocComments type="RECEIPT" id={doc.id} /> : null}
           {tab === "history" ? (
             doc ? (
               <ReceiptHistory id={doc.id} />
@@ -961,7 +966,7 @@ function Editor({
             )
           ) : null}
           {/* Yangi hujjat shakli «Tarix»da ham saqlanib turadi (yashiriladi, oʻchirilmaydi). */}
-          <div className={tab === "history" ? "hidden" : "contents"}>
+          <div className={tab !== "doc" ? "hidden" : "contents"}>
             {doc && (doc.status === "ACCEPTED" || doc.status === "POSTED") ? <ReceiptCards doc={doc} /> : null}
             {doc ? <ReceiptPayment doc={doc} /> : null}
             {doc && doc.pricesVisible && doc.status !== "CANCELLED" ? <ReceiptRefNote doc={doc} /> : null}

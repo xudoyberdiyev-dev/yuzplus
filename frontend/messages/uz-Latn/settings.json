@@ -23,6 +23,10 @@
       "name": "Inventarizatsiya eslatmasi",
       "desc": "Ombor shuncha kun sanalmasa, inventarizatsiya oʻtkazish eslatiladi."
     },
+    "chatRemindMin": {
+      "name": "Chat eslatmasi (Telegram)",
+      "desc": "Xabar shuncha daqiqa oʻqilmasa, Telegramga eslatma ketadi (22:00–08:00 da — ertalab)."
+    },
     "orderLateDays": {
       "name": "Buyurtma kechikishi",
       "desc": "Buyurtma shuncha kundan ortiq yetkazilmasa, kechikkan deb belgilanadi."
