@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { ApiError } from "@/lib/api/client";
 import { useMe } from "./session";
@@ -10,8 +10,16 @@ import { useMe } from "./session";
  * Ilova sahifalari faqat sessiya bilan. Yakuniy tekshiruv serverda (har API 401 qaytaradi);
  * bu yerda faqat foydalanuvchini toʻgʻri sahifaga yoʻnaltiramiz.
  */
+const noop = () => () => {};
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useMe();
+  // Serverda va gidratsiyada — false (HTML mos kelsin), brauzerda keyin — true
+  const client = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
   const router = useRouter();
   const pathname = usePathname();
   const unauthorized = me.error instanceof ApiError && me.error.isUnauthorized;
@@ -34,7 +42,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
   // Audit 04.12 (tezlik №2): sahifa soʻrovlari `me` ni kutmasdan parallel boshlanadi — bola komponentlar yashirin
   // holda darhol yuklanadi (bir xil daraxt: `me` kelganda qayta oʻrnatilmaydi), foydalanuvchiga esa skelet koʻrinadi.
-  const prefetch = !unauthorized && !me.data?.mustChangePassword;
+  const prefetch = client && !unauthorized && !me.data?.mustChangePassword;
   return (
     <>
       {ready ? null : (

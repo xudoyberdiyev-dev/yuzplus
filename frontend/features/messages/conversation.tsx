@@ -387,7 +387,7 @@ export function Bubble({
           ) : null}
         </span>
         {!editing && !deleted && (m.editable || onReply) ? (
-          <div className="absolute -top-3 right-2 hidden gap-1 rounded-control border border-border bg-surface p-0.5 shadow-overlay group-focus-within:flex group-hover:flex">
+          <div className="absolute -top-3 right-2 flex gap-1 rounded-control border border-border bg-surface p-0.5 opacity-0 shadow-overlay group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
             {onReply ? <Button variant="icon" size="sm" icon={Reply} aria-label={t("reply")} onClick={() => onReply(m)} /> : null}
             {m.editable ? (
               <Button
