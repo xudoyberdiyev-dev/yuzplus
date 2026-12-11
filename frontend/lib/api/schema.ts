@@ -3604,6 +3604,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messages/doc-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hujjat havolasi kartochkalari
+         * @description Matndagi BY-/KR-/KK- raqamlari; faqat ko'rish huquqi bor hujjatlar qaytadi.
+         */
+        get: operations["docCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/docs/{type}/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hujjat izohlari
+         * @description Buyurtma, kirim, KK, mijoz kartasidagi «Izohlar». Hujjatni ko'rish huquqi bo'lmasa — 404.
+         */
+        get: operations["docComments"];
+        put?: never;
+        /**
+         * Hujjatga izoh yozish
+         * @description Hujjat egalari va izoh qatnashchilariga bildirishnoma; @belgilanganlarga — alohida.
+         */
+        post: operations["comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/docs/{type}/{id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hujjat izohlari soni */
+        get: operations["docCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/messages/files": {
         parameters: {
             query?: never;
@@ -3644,6 +3705,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messages/mentionables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @ bilan belgilash mumkin bo'lganlar
+         * @description Suhbatda — qatnashchilar; hujjat izohida — ko'rinadigan xodimlar.
+         */
+        get: operations["mentionables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/messages/recipients": {
         parameters: {
             query?: never;
@@ -3656,6 +3737,26 @@ export interface paths {
          * @description Xodimlar (filial doirasida), rol va filiallar (faqat messages.broadcast bilan).
          */
         get: operations["recipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xabarlarda qidirish
+         * @description Matn, xodim yoki hujjat raqami; faqat a'zo suhbatlar va ko'ra oladigan hujjat izohlari (≤ 50).
+         */
+        get: operations["search_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12399,6 +12500,10 @@ export interface components {
             /** @enum {string} */
             owner: "CUSTOMER" | "RESERVE";
         };
+        CommentCount: {
+            /** Format: int64 */
+            count: number;
+        };
         Company: {
             defaultLocale: string;
             /** Format: int64 */
@@ -13241,6 +13346,36 @@ export interface components {
             /** Format: date */
             today: string;
         };
+        DocCard: {
+            /** @description Summa (satr); tannarx ruxsatisiz — null */
+            amount?: string;
+            /** Format: int64 */
+            id: number;
+            link: string;
+            number: string;
+            status?: string;
+            /** Format: date-time */
+            statusSince?: string;
+            title: string;
+            /** @enum {string} */
+            type: "ORDER" | "RECEIPT" | "EXPECTED_RECEIPT" | "CUSTOMER";
+        };
+        DocComments: {
+            /** Format: int64 */
+            count: number;
+            doc: components["schemas"]["DocLink"];
+            hasMore: boolean;
+            messages: components["schemas"]["MessageItem"][];
+            /** Format: int64 */
+            threadId?: number;
+        };
+        DocLink: {
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** @enum {string} */
+            type: "ORDER" | "RECEIPT" | "EXPECTED_RECEIPT" | "CUSTOMER";
+        };
         DocPayment: {
             /** Format: date */
             dueDate?: string;
@@ -13801,6 +13936,8 @@ export interface components {
             size: number;
         };
         FileInfo: {
+            /** @description CHT-6: ovozli xabar */
+            audio: boolean;
             contentType: string;
             fileName: string;
             /** Format: int64 */
@@ -15233,6 +15370,11 @@ export interface components {
             id: number;
             name: string;
         };
+        Mention: {
+            fullName: string;
+            /** Format: int64 */
+            id: number;
+        };
         MergeCard: {
             active: boolean;
             barcodes: string[];
@@ -15292,6 +15434,7 @@ export interface components {
             };
         };
         MessageFile: {
+            audio: boolean;
             contentType: string;
             fileName: string;
             /** Format: int64 */
@@ -15320,6 +15463,8 @@ export interface components {
             id: number;
             /** @enum {string} */
             kind: "MESSAGE" | "TASK";
+            /** @description CHT-2: belgilangan xodimlar */
+            mentions: components["schemas"]["Mention"][];
             /**
              * Format: int32
              * @description O'qigan qatnashchilar soni (yuboruvchidan tashqari)
@@ -15330,6 +15475,8 @@ export interface components {
              * @description Qabul qiluvchilar soni (yuboruvchidan tashqari)
              */
             recipientCount: number;
+            /** @description CHT-3: qaysi xabarga javob */
+            replyTo?: components["schemas"]["ReplyPreview"];
             /** Format: int64 */
             senderId: number;
             senderName: string;
@@ -15486,7 +15633,7 @@ export interface components {
         };
         NewThreadRequest: {
             /** @enum {string} */
-            audience: "PERSON" | "PEOPLE" | "ROLE" | "BRANCH";
+            audience: "PERSON" | "PEOPLE" | "ROLE" | "BRANCH" | "DOC";
             /**
              * Format: int64
              * @description ROLE/BRANCH — filial; ROLE da null — barcha filiallar (faqat barcha filiallar doirasi)
@@ -18310,6 +18457,14 @@ export interface components {
         RenameZoneRequest: {
             name: string;
         };
+        ReplyPreview: {
+            deleted: boolean;
+            /** Format: int64 */
+            id: number;
+            senderName: string;
+            /** @description O'chirilgan xabarda null */
+            text?: string;
+        };
         ReportCode: {
             batch?: string;
             branch: string;
@@ -18907,10 +19062,27 @@ export interface components {
             /** @enum {string} */
             type: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
         };
+        SearchHit: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            messageId: number;
+            /** Format: int64 */
+            senderId: number;
+            senderName: string;
+            snippet: string;
+            /** Format: int64 */
+            threadId: number;
+        };
         SearchMatch: {
             /** @description Maydon kodi: BARCODE, CONTRACT_NAME, CLASSIFIER_NAME, TIN, PHONE, ADDRESS … */
             field: string;
             value: string;
+        };
+        SearchResult: {
+            hits: components["schemas"]["SearchHit"][];
+            /** @description Natijalardagi suhbatlar */
+            threads: components["schemas"]["ThreadSummary"][];
         };
         Seats: {
             /**
@@ -18937,6 +19109,13 @@ export interface components {
             fileIds?: number[];
             /** @enum {string} */
             kind: "MESSAGE" | "TASK";
+            /** @description CHT-2: belgilangan xodimlar (@) */
+            mentionIds?: number[];
+            /**
+             * Format: int64
+             * @description CHT-3: javob berilayotgan xabar (shu suhbatdan)
+             */
+            replyToId?: number;
             taskTitle?: string;
         };
         SessionInfo: {
@@ -18983,7 +19162,7 @@ export interface components {
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
             kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT";
             /** Format: int64 */
@@ -19922,17 +20101,19 @@ export interface components {
         };
         ThreadSummary: {
             /** @enum {string} */
-            audience: "PERSON" | "PEOPLE" | "ROLE" | "BRANCH";
+            audience: "PERSON" | "PEOPLE" | "ROLE" | "BRANCH" | "DOC";
             /** @description ROLE/BRANCH — filial (ROLE da null — barcha filiallar) */
             audienceBranchName?: string;
             /** @description ROLE — rol kodi */
             audienceRole?: string;
             /** @description ROLE — rol nomi */
             audienceRoleName?: string;
+            /** @description CHT-1: hujjat izohlari suhbati */
+            doc?: components["schemas"]["DocLink"];
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "DIRECT" | "GROUP";
+            kind: "DIRECT" | "GROUP" | "DOC";
             /** @enum {string} */
             lastKind?: "MESSAGE" | "TASK";
             /** Format: date-time */
@@ -26250,6 +26431,103 @@ export interface operations {
             };
         };
     };
+    docCards: {
+        parameters: {
+            query: {
+                numbers: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocCard"][];
+                };
+            };
+        };
+    };
+    docComments: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                type: "ORDER" | "RECEIPT" | "EXPECTED_RECEIPT" | "CUSTOMER";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocComments"];
+                };
+            };
+        };
+    };
+    comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: "ORDER" | "RECEIPT" | "EXPECTED_RECEIPT" | "CUSTOMER";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+        };
+    };
+    docCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: "ORDER" | "RECEIPT" | "EXPECTED_RECEIPT" | "CUSTOMER";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentCount"];
+                };
+            };
+        };
+    };
     upload: {
         parameters: {
             query?: never;
@@ -26301,6 +26579,30 @@ export interface operations {
             };
         };
     };
+    mentionables: {
+        parameters: {
+            query?: {
+                threadId?: number;
+                docType?: "ORDER" | "RECEIPT" | "EXPECTED_RECEIPT" | "CUSTOMER";
+                docId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"][];
+                };
+            };
+        };
+    };
     recipients: {
         parameters: {
             query?: never;
@@ -26317,6 +26619,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Recipients"];
+                };
+            };
+        };
+    };
+    search_1: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
                 };
             };
         };

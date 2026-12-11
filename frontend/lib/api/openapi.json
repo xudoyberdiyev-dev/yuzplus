@@ -8029,6 +8029,166 @@
         "tags" : [ "profile" ]
       }
     },
+    "/api/messages/doc-cards" : {
+      "get" : {
+        "description" : "Matndagi BY-/KR-/KK- raqamlari; faqat ko'rish huquqi bor hujjatlar qaytadi.",
+        "operationId" : "docCards",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "numbers",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DocCard"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hujjat havolasi kartochkalari",
+        "tags" : [ "messages" ]
+      }
+    },
+    "/api/messages/docs/{type}/{id}/comments" : {
+      "get" : {
+        "description" : "Buyurtma, kirim, KK, mijoz kartasidagi «Izohlar». Hujjatni ko'rish huquqi bo'lmasa — 404.",
+        "operationId" : "docComments",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "RECEIPT", "EXPECTED_RECEIPT", "CUSTOMER" ]
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocComments"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hujjat izohlari",
+        "tags" : [ "messages" ]
+      },
+      "post" : {
+        "description" : "Hujjat egalari va izoh qatnashchilariga bildirishnoma; @belgilanganlarga — alohida.",
+        "operationId" : "comment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "RECEIPT", "EXPECTED_RECEIPT", "CUSTOMER" ]
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Created"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Hujjatga izoh yozish",
+        "tags" : [ "messages" ]
+      }
+    },
+    "/api/messages/docs/{type}/{id}/count" : {
+      "get" : {
+        "operationId" : "docCount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "RECEIPT", "EXPECTED_RECEIPT", "CUSTOMER" ]
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommentCount"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hujjat izohlari soni",
+        "tags" : [ "messages" ]
+      }
+    },
     "/api/messages/files" : {
       "post" : {
         "description" : "Istalgan fayl (rasm, PDF, Excel, Word …) ≤ 20 MB; yuborishda fileIds bilan biriktiriladi.",
@@ -8103,6 +8263,54 @@
         "tags" : [ "messages" ]
       }
     },
+    "/api/messages/mentionables" : {
+      "get" : {
+        "description" : "Suhbatda — qatnashchilar; hujjat izohida — ko'rinadigan xodimlar.",
+        "operationId" : "mentionables",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "threadId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "docType",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "RECEIPT", "EXPECTED_RECEIPT", "CUSTOMER" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "docId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Person"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "@ bilan belgilash mumkin bo'lganlar",
+        "tags" : [ "messages" ]
+      }
+    },
     "/api/messages/recipients" : {
       "get" : {
         "description" : "Xodimlar (filial doirasida), rol va filiallar (faqat messages.broadcast bilan).",
@@ -8120,6 +8328,34 @@
           }
         },
         "summary" : "Kimga yozish mumkin",
+        "tags" : [ "messages" ]
+      }
+    },
+    "/api/messages/search" : {
+      "get" : {
+        "description" : "Matn, xodim yoki hujjat raqami; faqat a'zo suhbatlar va ko'ra oladigan hujjat izohlari (≤ 50).",
+        "operationId" : "search_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SearchResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xabarlarda qidirish",
         "tags" : [ "messages" ]
       }
     },
@@ -27949,6 +28185,16 @@
         },
         "required" : [ "owner" ]
       },
+      "CommentCount" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "count" ]
+      },
       "Company" : {
         "type" : "object",
         "properties" : {
@@ -30190,6 +30436,83 @@
         },
         "required" : [ "collected", "collectedPrev", "month", "today" ]
       },
+      "DocCard" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Summa (satr); tannarx ruxsatisiz — null"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "statusSince" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "RECEIPT", "EXPECTED_RECEIPT", "CUSTOMER" ]
+          }
+        },
+        "required" : [ "id", "link", "number", "title", "type" ]
+      },
+      "DocComments" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "doc" : {
+            "$ref" : "#/components/schemas/DocLink"
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageItem"
+            }
+          },
+          "threadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "count", "doc", "hasMore", "messages" ]
+      },
+      "DocLink" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "ORDER", "RECEIPT", "EXPECTED_RECEIPT", "CUSTOMER" ]
+          }
+        },
+        "required" : [ "id", "number", "type" ]
+      },
       "DocPayment" : {
         "type" : "object",
         "properties" : {
@@ -31629,6 +31952,10 @@
       "FileInfo" : {
         "type" : "object",
         "properties" : {
+          "audio" : {
+            "type" : "boolean",
+            "description" : "CHT-6: ovozli xabar"
+          },
           "contentType" : {
             "type" : "string"
           },
@@ -31647,7 +31974,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "contentType", "fileName", "id", "image", "sizeBytes" ]
+        "required" : [ "audio", "contentType", "fileName", "id", "image", "sizeBytes" ]
       },
       "FilterOption" : {
         "type" : "object",
@@ -35148,6 +35475,19 @@
         },
         "required" : [ "id", "name" ]
       },
+      "Mention" : {
+        "type" : "object",
+        "properties" : {
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "fullName", "id" ]
+      },
       "MergeCard" : {
         "type" : "object",
         "properties" : {
@@ -35292,6 +35632,9 @@
       "MessageFile" : {
         "type" : "object",
         "properties" : {
+          "audio" : {
+            "type" : "boolean"
+          },
           "contentType" : {
             "type" : "string"
           },
@@ -35310,7 +35653,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "contentType", "fileName", "id", "image", "sizeBytes" ]
+        "required" : [ "audio", "contentType", "fileName", "id", "image", "sizeBytes" ]
       },
       "MessageItem" : {
         "type" : "object",
@@ -35360,6 +35703,13 @@
             "type" : "string",
             "enum" : [ "MESSAGE", "TASK" ]
           },
+          "mentions" : {
+            "type" : "array",
+            "description" : "CHT-2: belgilangan xodimlar",
+            "items" : {
+              "$ref" : "#/components/schemas/Mention"
+            }
+          },
           "readCount" : {
             "type" : "integer",
             "format" : "int32",
@@ -35369,6 +35719,10 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Qabul qiluvchilar soni (yuboruvchidan tashqari)"
+          },
+          "replyTo" : {
+            "$ref" : "#/components/schemas/ReplyPreview",
+            "description" : "CHT-3: qaysi xabarga javob"
           },
           "senderId" : {
             "type" : "integer",
@@ -35385,7 +35739,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "assignees", "createdAt", "editable", "files", "id", "kind", "readCount", "recipientCount", "senderId", "senderName", "threadId" ]
+        "required" : [ "assignees", "createdAt", "editable", "files", "id", "kind", "mentions", "readCount", "recipientCount", "senderId", "senderName", "threadId" ]
       },
       "MobileLoginRequest" : {
         "type" : "object",
@@ -35713,7 +36067,7 @@
         "properties" : {
           "audience" : {
             "type" : "string",
-            "enum" : [ "PERSON", "PEOPLE", "ROLE", "BRANCH" ]
+            "enum" : [ "PERSON", "PEOPLE", "ROLE", "BRANCH", "DOC" ]
           },
           "branchId" : {
             "type" : "integer",
@@ -42561,6 +42915,26 @@
         },
         "required" : [ "name" ]
       },
+      "ReplyPreview" : {
+        "type" : "object",
+        "properties" : {
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderName" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string",
+            "description" : "O'chirilgan xabarda null"
+          }
+        },
+        "required" : [ "deleted", "id", "senderName" ]
+      },
       "ReportCode" : {
         "type" : "object",
         "properties" : {
@@ -43974,6 +44348,34 @@
         },
         "required" : [ "batches", "id", "name", "type" ]
       },
+      "SearchHit" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "messageId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderName" : {
+            "type" : "string"
+          },
+          "snippet" : {
+            "type" : "string"
+          },
+          "threadId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "createdAt", "messageId", "senderId", "senderName", "snippet", "threadId" ]
+      },
       "SearchMatch" : {
         "type" : "object",
         "properties" : {
@@ -43986,6 +44388,25 @@
           }
         },
         "required" : [ "field", "value" ]
+      },
+      "SearchResult" : {
+        "type" : "object",
+        "properties" : {
+          "hits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SearchHit"
+            }
+          },
+          "threads" : {
+            "type" : "array",
+            "description" : "Natijalardagi suhbatlar",
+            "items" : {
+              "$ref" : "#/components/schemas/ThreadSummary"
+            }
+          }
+        },
+        "required" : [ "hits", "threads" ]
       },
       "Seats" : {
         "type" : "object",
@@ -44031,6 +44452,19 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "MESSAGE", "TASK" ]
+          },
+          "mentionIds" : {
+            "type" : "array",
+            "description" : "CHT-2: belgilangan xodimlar (@)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "replyToId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "CHT-3: javob berilayotgan xabar (shu suhbatdan)"
           },
           "taskTitle" : {
             "type" : "string",
@@ -44174,7 +44608,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "receiptDupDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "receiptMinShelfDays", "receiptDupDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
@@ -46487,7 +46921,7 @@
         "properties" : {
           "audience" : {
             "type" : "string",
-            "enum" : [ "PERSON", "PEOPLE", "ROLE", "BRANCH" ]
+            "enum" : [ "PERSON", "PEOPLE", "ROLE", "BRANCH", "DOC" ]
           },
           "audienceBranchName" : {
             "type" : "string",
@@ -46501,13 +46935,17 @@
             "type" : "string",
             "description" : "ROLE — rol nomi"
           },
+          "doc" : {
+            "$ref" : "#/components/schemas/DocLink",
+            "description" : "CHT-1: hujjat izohlari suhbati"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int64"
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "DIRECT", "GROUP" ]
+            "enum" : [ "DIRECT", "GROUP", "DOC" ]
           },
           "lastKind" : {
             "type" : "string",

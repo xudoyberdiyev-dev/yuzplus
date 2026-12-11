@@ -17,17 +17,16 @@ function Loading() {
     </div>
   );
 }
-const loading = { loading: Loading };
-const CashierPanel = dynamic(() => import("@/features/cash/cashier-panel").then((m) => m.CashierPanel), loading);
-const AccountantHome = dynamic(() => import("@/features/home/accountant-home").then((m) => m.AccountantHome), loading);
-const BranchHome = dynamic(() => import("@/features/home/branch-home").then((m) => m.BranchHome), loading);
-const DirectorHome = dynamic(() => import("@/features/home/director-home").then((m) => m.DirectorHome), loading);
-const OperatorHome = dynamic(() => import("@/features/home/operator-home").then((m) => m.OperatorHome), loading);
-const PurchaserHome = dynamic(() => import("@/features/home/purchaser-home").then((m) => m.PurchaserHome), loading);
-const DriverPage = dynamic(() => import("@/features/orders/driver-page").then((m) => m.DriverPage), loading);
-const MarkingPage = dynamic(() => import("@/features/orders/marking-page").then((m) => m.MarkingPage), loading);
-const MonitorPage = dynamic(() => import("@/features/orders/monitor-page").then((m) => m.MonitorPage), loading);
-const PickingPage = dynamic(() => import("@/features/orders/picking-page").then((m) => m.PickingPage), loading);
+const CashierPanel = dynamic(() => import("@/features/cash/cashier-panel").then((m) => m.CashierPanel), { loading: Loading });
+const AccountantHome = dynamic(() => import("@/features/home/accountant-home").then((m) => m.AccountantHome), { loading: Loading });
+const BranchHome = dynamic(() => import("@/features/home/branch-home").then((m) => m.BranchHome), { loading: Loading });
+const DirectorHome = dynamic(() => import("@/features/home/director-home").then((m) => m.DirectorHome), { loading: Loading });
+const OperatorHome = dynamic(() => import("@/features/home/operator-home").then((m) => m.OperatorHome), { loading: Loading });
+const PurchaserHome = dynamic(() => import("@/features/home/purchaser-home").then((m) => m.PurchaserHome), { loading: Loading });
+const DriverPage = dynamic(() => import("@/features/orders/driver-page").then((m) => m.DriverPage), { loading: Loading });
+const MarkingPage = dynamic(() => import("@/features/orders/marking-page").then((m) => m.MarkingPage), { loading: Loading });
+const MonitorPage = dynamic(() => import("@/features/orders/monitor-page").then((m) => m.MonitorPage), { loading: Loading });
+const PickingPage = dynamic(() => import("@/features/orders/picking-page").then((m) => m.PickingPage), { loading: Loading });
 
 /** Bosh sahifa rolga qarab (SPEC 8): Kassir — Kassir paneli; Direktor/Admin/Buxgalter/Filial rahbari — koʻrsatkichlar bosh sahifasi; Operator — oʻz savdosi; Xarid — kirimlar, YB qarzi, bonus; boshqa rollar sahifalari 10-bosqichda qoʻshiladi. */
 export function HomeContent() {

@@ -4,7 +4,7 @@ import { filterPeople, mentionQuery } from "./composer";
 import { tokenize } from "./rich-text";
 import { formatDuration, voiceMime } from "./voice";
 
-const person = (id: number, fullName: string) => ({ id, fullName, roleCode: null, roleName: null, branchId: null, branchName: null });
+const person = (id: number, fullName: string) => ({ id, fullName });
 
 describe("CHT-2: @belgilash va hujjat raqami", () => {
   it("kursor oldidagi @soʻrovni topadi", () => {

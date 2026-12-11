@@ -482,7 +482,8 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
       tab !== "history" &&
       tab !== "recon" &&
       tab !== "products" &&
-      tab !== "codes" ? (
+      tab !== "codes" &&
+      tab !== "comments" ? (
         <DocumentsTab
           key={tab}
           id={c.id}
