@@ -21,6 +21,11 @@ export type Audience = ThreadSummary["audience"];
 export type TaskScope = "MINE" | "GIVEN";
 export type SendBody = components["schemas"]["SendRequest"];
 export type NewThreadBody = components["schemas"]["NewThreadRequest"];
+export type DocType = components["schemas"]["DocLink"]["type"];
+export type DocComments = components["schemas"]["DocComments"];
+export type DocCard = components["schemas"]["DocCard"];
+export type SearchResult = components["schemas"]["SearchResult"];
+export type ReplyPreview = components["schemas"]["ReplyPreview"];
 
 export const MESSAGES_USE = "messages.use";
 export const MESSAGES_BROADCAST = "messages.broadcast";
@@ -126,6 +131,87 @@ export function useSend(threadId: number) {
   });
 }
 
+// ---------------------------------------------------------------- CHT-1…4
+
+/** CHT-1: hujjat izohlari (buyurtma, kirim, KK, mijoz). */
+export function useDocComments(type: DocType, id: number, enabled = true) {
+  const interval = useMessagesLive(enabled);
+  return useQuery({
+    queryKey: [...KEY, "doc", type, id],
+    queryFn: () => unwrap(api.GET("/api/messages/docs/{type}/{id}/comments", { params: { path: { type, id } } })),
+    enabled,
+    refetchInterval: interval,
+  });
+}
+
+/** Karta tabi «Izohlar · N». */
+export function useDocCommentCount(type: DocType, id: number, enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, "doc-count", type, id],
+    queryFn: () => unwrap(api.GET("/api/messages/docs/{type}/{id}/count", { params: { path: { type, id } } })),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+export function useComment(type: DocType, id: number) {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: SendBody) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/messages/docs/{type}/{id}/comments", { params: { path: { type, id } }, body }));
+    },
+    onSuccess: done,
+  });
+}
+
+export type MentionScope = { threadId: number } | { docType: DocType; docId: number };
+
+/** CHT-2: @ bilan belgilash mumkin boʻlganlar. */
+export function useMentionables(scope: MentionScope | null) {
+  return useQuery({
+    queryKey: [...KEY, "mentionables", scope],
+    queryFn: () => unwrap(api.GET("/api/messages/mentionables", { params: { query: scope ?? {} } })),
+    enabled: scope != null,
+    staleTime: 60_000,
+  });
+}
+
+/** Matndagi hujjat raqamlari: BY-TSH-001290, KR-…, KK-…. */
+export const DOC_NUMBER_RE = /\b(?:BY|KR|KK)-[A-Z]{2,6}-\d{3,12}\b/g;
+
+export function docNumbers(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return Array.from(new Set(text.match(DOC_NUMBER_RE) ?? []));
+}
+
+/** CHT-2: hujjat kartochkalari (faqat koʻra oladiganlari qaytadi). */
+export function useDocCards(numbers: string[]) {
+  const sorted = [...numbers].sort();
+  return useQuery({
+    queryKey: [...KEY, "doc-cards", sorted.join(",")],
+    queryFn: () => unwrap(api.GET("/api/messages/doc-cards", { params: { query: { numbers: sorted } } })),
+    enabled: sorted.length > 0,
+    staleTime: 60_000,
+  });
+}
+
+/** CHT-4: xabarlarda qidirish (≥ 2 belgi). */
+export function useMessageSearch(q: string) {
+  const term = q.trim();
+  return useQuery({
+    queryKey: [...KEY, "search", term],
+    queryFn: () => unwrap(api.GET("/api/messages/search", { params: { query: { q: term } } })),
+    enabled: term.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Matndagi @belgilashlar: «@Ism Familiya» koʻrinishida (faqat yuborilgan roʻyxatdagilar). */
+export function mentionedIds(text: string, chosen: readonly { id: number; fullName: string }[]): number[] {
+  return Array.from(new Set(chosen.filter((p) => text.includes(`@${p.fullName}`)).map((p) => p.id)));
+}
+
 export async function markRead(threadId: number, upToMessageId: number) {
   await ensureCsrf();
   await api.POST("/api/messages/threads/{id}/read", { params: { path: { id: threadId } }, body: { upToMessageId } });
@@ -167,10 +253,14 @@ export function useTaskStatus() {
   });
 }
 
-/** Faylni tekshirish (serverdagi bilan bir xil): boʻsh emas, ≤ 20 MB. */
-export function fileProblem(file: { size: number }): "empty" | "size" | null {
+export const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
+export const MAX_VOICE_MS = 2 * 60_000;
+
+/** Faylni tekshirish (serverdagi bilan bir xil): boʻsh emas, ≤ 20 MB; ovozli xabar ≤ 5 MB. */
+export function fileProblem(file: { size: number; type?: string }): "empty" | "size" | null {
   if (file.size === 0) return "empty";
   if (file.size > MAX_FILE_BYTES) return "size";
+  if (file.type?.startsWith("audio/") && file.size > MAX_AUDIO_BYTES) return "size";
   return null;
 }
 

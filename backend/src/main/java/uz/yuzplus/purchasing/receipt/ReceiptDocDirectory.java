@@ -49,11 +49,11 @@ class ReceiptDocDirectory implements DocumentDirectory {
                 ? """
                   SELECT d.id, d.number, c.name, d.status, d.updated_at AS since, d.branch_id, d.created_by, d.owner_id,
                          (SELECT sum(l.qty * l.price) FROM receipt_line l WHERE l.receipt_id = d.id) AS amount
-                  FROM receipt d JOIN counterparty c ON c.id = d.supplier_id WHERE """
+                  FROM receipt d JOIN counterparty c ON c.id = d.supplier_id WHERE"""
                 : """
                   SELECT d.id, d.number, c.name, d.status, d.updated_at AS since, d.branch_id, d.created_by, NULL::bigint AS owner_id,
                          d.total_amount AS amount
-                  FROM expected_receipt d JOIN counterparty c ON c.id = d.supplier_id WHERE """;
+                  FROM expected_receipt d JOIN counterparty c ON c.id = d.supplier_id WHERE""";
         return jdbc.sql(sql + " " + where)
                 .param("k", key)
                 .query((rs, n) -> row(type, rs, cost))

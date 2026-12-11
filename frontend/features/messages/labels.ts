@@ -1,6 +1,6 @@
 import type { ThreadSummary } from "./api";
 
-type T = (key: "allBranches" | "wholeBranch" | "deletedUser") => string;
+type T = (key: "allBranches" | "wholeBranch" | "deletedUser" | "docComments", values?: { number: string }) => string;
 
 /** Suhbat nomi: shaxsiy — suhbatdosh; tanlangan xodimlar — ismlar; rol — «Yigʻuvchilar · Filial»; filial — «Butun filial · Filial». */
 export function threadTitle(th: ThreadSummary, t: T): string {
@@ -9,6 +9,8 @@ export function threadTitle(th: ThreadSummary, t: T): string {
       return th.others[0]?.fullName ?? t("deletedUser");
     case "ROLE":
       return `${th.audienceRoleName ?? th.audienceRole ?? ""} · ${th.audienceBranchName ?? t("allBranches")}`;
+    case "DOC":
+      return t("docComments", { number: th.doc?.number ?? "" });
     case "BRANCH":
       return `${t("wholeBranch")} · ${th.audienceBranchName ?? ""}`;
     default: {

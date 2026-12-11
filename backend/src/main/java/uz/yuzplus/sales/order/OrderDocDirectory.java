@@ -50,7 +50,7 @@ class OrderDocDirectory implements DocumentDirectory {
         }
         return jdbc.sql("""
                 SELECT o.id, o.number, c.name, o.total, o.status, o.status_changed_at, o.branch_id, o.customer_id, o.created_by, o.picker_id
-                FROM sales_order o JOIN counterparty c ON c.id = o.customer_id WHERE """ + " " + where)
+                FROM sales_order o JOIN counterparty c ON c.id = o.customer_id WHERE""" + " " + where)
                 .param("k", key)
                 .query(OrderDocDirectory::row)
                 .optional()

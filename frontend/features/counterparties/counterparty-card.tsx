@@ -1,5 +1,6 @@
 "use client";
 
+import { DocComments, useCommentsTabLabel } from "@/features/messages/doc-comments";
 import { formatPhone } from "@/lib/numeric-format";
 import { ArrowUpRight, Ban, Building2, CircleCheck, CirclePause, Lock, Pencil } from "lucide-react";
 import Link from "next/link";
@@ -46,7 +47,7 @@ import { cents } from "./overview-model";
 const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(new Date());
 
 const BASE_TABS = ["general", "licenses", "terms", "contracts"] as const;
-type Tab = (typeof BASE_TABS)[number] | DocSection | "recon" | "products" | "codes" | "history";
+type Tab = (typeof BASE_TABS)[number] | DocSection | "recon" | "products" | "codes" | "history" | "comments";
 /** Prototip tartibi: Umumiy, Litsenziyalar, Shartlar, Buyurtmalar/Kirimlar, … hujjat yorliqlari, Akt sverka, (YB) Mahsulotlar, Shartnomalar, Tarix. */
 const tabsFor = (customers: boolean): Tab[] => [
   ...BASE_TABS.slice(0, 3),
@@ -55,6 +56,7 @@ const tabsFor = (customers: boolean): Tab[] => [
   ...(customers ? (["codes"] as const) : (["products"] as const)),
   "contracts",
   "history",
+  "comments",
 ];
 
 function InfoList({ title, rows }: { title: string; rows: [string, ReactNode, boolean?][] }) {
@@ -220,6 +222,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
       : []),
   ];
 
+  const commentsLabel = useCommentsTabLabel("CUSTOMER", c.id);
   const counts: Partial<Record<Tab, number>> = {
     licenses: c.licenses.length,
     terms: c.terms.length,
@@ -281,7 +284,9 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
         items={tabsFor(customers).map((k) => ({
           key: k,
           label:
-            k === "history"
+            k === "comments"
+              ? commentsLabel
+              : k === "history"
               ? td("hist.tab")
               : k === "recon"
                 ? td("tab.RECON")
@@ -452,6 +457,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
       {tab === "terms" ? <TermsTab cp={c} /> : null}
       {tab === "contracts" ? <ContractsTab cp={c} canEdit={canEdit} /> : null}
       {tab === "history" ? <CardHistory id={c.id} role={role} /> : null}
+      {tab === "comments" ? <DocComments type="CUSTOMER" id={c.id} /> : null}
       {tab === "recon" ? (
         <ReconTab
           id={c.id}
