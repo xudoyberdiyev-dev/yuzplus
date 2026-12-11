@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.1.1"
+    id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -18,7 +18,7 @@ repositories {
 }
 
 extra["springModulithVersion"] = "2.1.1"
-val springdocVersion = "3.0.2"
+val springdocVersion = "3.2.1"
 
 dependencyManagement {
     imports {
@@ -40,7 +40,7 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.4.1")
     // Chop etish shakllari: Thymeleaf shablon → OpenHTMLtoPDF (SPEC 10). Shrift — DejaVu Sans (lotin/kirill, ʻ ʼ).
     implementation("org.thymeleaf:thymeleaf")
-    implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.22")
+    implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.4")
     implementation("org.postgresql:postgresql") // LISTEN/NOTIFY (notification.LiveSignalListener)
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
