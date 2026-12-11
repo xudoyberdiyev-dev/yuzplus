@@ -276,6 +276,15 @@ Eslatma: oldingi «Omborchi» va «Ombor nazoratchisi» («Ombor menejeri») rol
 
 ---
 
+### 5.6 Xabarlar va hujjat izohlari (O12 17.11.2026, CHT 11.12.2026)
+- **Suhbatlar:** shaxsiy (ikki xodim, yagona), guruh (tanlangan xodimlar, rol yoki butun filial — `messages.broadcast`). Har xodim oʻz filialidagilarga va barcha filiallar doirasidagi rahbarlarga yozadi. Topshiriq — sarlavha, muddat, har ijrochi holati (Yangi → Bajarilmoqda → Bajarildi / Bekor). Fayl ≤ 20 MB, oʻz xabarini 15 daqiqa ichida tahrirlash/oʻchirish.
+- **Hujjat izohlari (CHT-1):** buyurtma, kirim (KR), kutilayotgan kirim (KK) va kontragent kartasida «Izohlar · N». Har hujjatga bitta `DOC` suhbat; hujjatni koʻrish huquqi bor har kim (ruxsat + filial + operator zonasi — hujjat moduli qoidasi bilan bir xil) oʻqiydi va yozadi, aks holda 404. Yangi izoh — hujjat egalariga (yaratuvchi, masʼul/yigʻuvchi) va izoh qatnashchilariga bildirishnoma. Izohda topshiriq berilmaydi.
+- **@belgilash (CHT-2):** suhbatda — faqat qatnashchilar, izohda — koʻrinadigan xodimlar; belgilanganga alohida bildirishnoma («… sizni belgiladi») va Telegram. Matndagi BY-/KR-/KK- raqami — havola va kartochka (mijoz/taʼminotchi, summa, holat · N kun) faqat koʻrish huquqi boʻlsa; kirim/KK summasi — faqat `prices.cost` bilan.
+- **Javob (CHT-3):** xabarga javob — iqtibos (muallif, matn); bosilsa asl xabarga oʻtadi; oʻchirilgan xabar — «Xabar oʻchirilgan».
+- **Qidiruv (CHT-4):** «Xabarlar» sahifasida matn, xodim ismi yoki hujjat raqami boʻyicha (≥ 2 belgi, ≤ 50 natija) — faqat aʼzo suhbatlar va koʻra oladigan hujjat izohlari; trigram indeks. Natija bosilsa — suhbatdagi joy.
+- **Telegram eslatma (CHT-5):** oʻqilmagan xabar `chatRemindMin` daqiqadan keyin (standart 30; Sozlamalar → Savdo, kompaniya boʻyicha), @belgilash — darhol, topshiriq muddati 1 soat qolganda va oʻtganda. Har xabar/topshiriq uchun bir xodimga bir marta; 22:00–08:00 — navbatda, ertalab. Telegram’da «✓ Bajarildi» (topshiriq) va «Dasturda ochish». Faqat Telegram bogʻlagan xodimlarga (Profil → «Telegramni ulash»).
+- **Haydovchi ilovasi (CHT-6):** «Chat» tabi — suhbatlar, yangi xabar (faqat oʻz filialidagi Ombor mudiri, Operator, Filial rahbari — serverda cheklangan), rasm (kamera/galereya), ovozli xabar (bosib turib, ≤ 2 daqiqa, m4a/aac), push (bosilsa suhbat ochiladi), internet yoʻqda — navbat. Veb: ovozli xabar yozish (webm/opus yoki mp4) va tinglash. Ovozli fayl ≤ 5 MB.
+
 ## 6. Biznes qoidalari
 
 **O'zgarmas tizim qoidalari:**
