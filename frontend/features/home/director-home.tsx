@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Banknote,
   Building2,
+  CalendarCheck,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -31,7 +32,6 @@ import {
   Truck,
   Undo2,
   Users,
-  Vault,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -50,16 +50,7 @@ import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatMoneyOrDash } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import {
-  axisLabel,
-  firstName,
-  greetKey,
-  maxCents,
-  mergeSuppliers,
-  share,
-  sumMoney,
-  tashkentHour,
-} from "./director-view";
+import { axisLabel, firstName, greetKey, maxCents, mergeSuppliers, share, sumMoney, tashkentHour } from "./director-view";
 import { Delta } from "./branch-home";
 import { SetupChecklistCard } from "./setup-checklist";
 import {
@@ -318,7 +309,7 @@ function DirectorBody({ home: h }: { home: Home }) {
       <ApprovalsCard rows={h.approvals} />
       {/* DB2-2 / DB2-6: telefonda 2×2 — Savdo, Kassada hozir, Mijozlar qarzi, Taʼminotchiga qarz; xarajat — keyin */}
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
-        <KpiTile className="order-1" label={`${t("sales")} · ${per}`} value={h.sales.total} href="/shipping">
+        <KpiTile className="order-1" label={t("sales")} value={h.sales.total} href="/shipping">
           <Delta cur={h.sales.total} prev={h.salesPrev} />
         </KpiTile>
         <KpiTile className="order-3 xl:order-2" label={t("customerDebt")} value={h.customerDebt.debt} href="/debts/customers">
@@ -330,7 +321,7 @@ function DirectorBody({ home: h }: { home: Home }) {
         <KpiTile className="order-4 xl:order-3" label={t("supplierDebt")} value={h.supplierDebt.debt} href="/debts/suppliers">
           <span className="text-text-secondary">{t2("due3Note")}</span> <span className="tabular-nums">{formatMoney(due3)}</span>
         </KpiTile>
-        <KpiTile className="order-5 xl:order-4" label={`${t("expenses")} · ${per}`} value={h.expenses.total} href="/cash">
+        <KpiTile className="order-5 xl:order-4" label={t("expenses")} value={h.expenses.total} href="/cash">
           <Delta cur={h.expenses.total} prev={h.expensesPrev} invert />
         </KpiTile>
         <KpiTile className="order-2 xl:order-5" label={t2("cashNow")} value={h.cashNow.total} href="/cash" accent>
@@ -382,7 +373,7 @@ function DirectorBody({ home: h }: { home: Home }) {
 const APPROVAL_ICON: Record<ApprovalKind, LucideIcon> = {
   CASH_OUT: Banknote,
   YT: HandCoins,
-  DAY_CLOSE: Vault,
+  DAY_CLOSE: CalendarCheck,
   WRITE_OFF: FileX,
   INVENTORY: ClipboardCheck,
   ORDER: Stamp,
@@ -463,7 +454,6 @@ function KpiTile({
   className?: string;
   children?: ReactNode;
 }) {
-  const t = useTranslations("home.dir");
   return (
     <Link
       href={href}
@@ -476,7 +466,6 @@ function KpiTile({
       <div className="truncate text-caption text-text-secondary md:text-body">{label}</div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-subtitle whitespace-nowrap tabular-nums md:text-section-title xl:text-[22px]">{formatMoney(value)}</span>
-        <span className="hidden text-caption text-text-secondary md:inline">{t("soum")}</span>
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption">{children}</div>
     </Link>
