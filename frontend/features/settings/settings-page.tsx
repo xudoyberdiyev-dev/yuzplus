@@ -220,13 +220,13 @@ export function SettingsPage() {
                   if (v.key === "pinLockMin") return null;
                   if (v.key === "pinTries") {
                     const lock = rows.find((x) => x.key === "pinLockMin");
-                    const field = (x: SettingValue) => {
+                    const field = (x: SettingValue, label: string) => {
                       const has = draft[x.key] !== undefined;
                       const raw = draft[x.key] ?? displaySetting(x.kind as SettingKind, x.value);
                       const err = has ? errText(x, raw) : null;
                       return {
                         key: x.key,
-                        label: t(`cfg.${x.key}.name` as "cfg.pwMin.name"),
+                        label,
                         value: raw,
                         unit: unit(x.kind),
                         wide: false,
@@ -235,7 +235,7 @@ export function SettingsPage() {
                         onChange: (raw2: string) => setVal(x, raw2),
                       };
                     };
-                    const fields = lock ? [field(v), field(lock)] : [field(v)];
+                    const fields = lock ? [field(v, t("pinRow.tries")), field(lock, t("pinRow.lock"))] : [field(v, t("pinRow.tries"))];
                     const last = [v, lock]
                       .filter((x): x is SettingValue => !!x && !!x.updatedAt)
                       .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];

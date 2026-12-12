@@ -280,7 +280,9 @@
   },
   "pinRow": {
     "name": "PIN himoyasi",
-    "desc": "Tasdiqlash PIN kodi {n} marta notoʻgʻri kiritilsa, tasdiqlash {m} daqiqaga bloklanadi."
+    "desc": "Tasdiqlash PIN kodi {n} marta notoʻgʻri kiritilsa, tasdiqlash {m} daqiqaga bloklanadi.",
+    "tries": "Notoʻgʻri urinishlar",
+    "lock": "Bloklash vaqti"
   },
   "req": {
     "title": "Kompaniya rekvizitlari",
