@@ -1010,6 +1010,94 @@ class OrderIT {
         return o;
     }
 
+    /**
+     * Q12-1 (egasi 12.12.2026): markirovkachida qatʼiy navbat (sozlama, standart yoqilgan) — oʻzi tanlab boshlay olmaydi, «Keyingisi»
+     * eng eskini beradi; Ombor mudiri navbatsiz beradi (sabab bilan); parallel «Keyingisi» bir buyurtmani ikki marta bermaydi;
+     * sozlama oʻchirilsa — avvalgi roʻyxatdan tanlash.
+     */
+    @Test
+    void markerStrictQueueNextAssignAndParallel() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie markerA = loginAs("MARKER", p.branchId());
+        Cookie markerB = loginAs("MARKER", p.branchId());
+        Cookie markerC = loginAs("MARKER", p.branchId());
+        long markerBId = jdbc.sql("""
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'MARKER' AND e.branch_id = :b ORDER BY e.id OFFSET 1 LIMIT 1""")
+                .param("b", p.branchId()).query(Long.class).single();
+        long prod = product(p, "Q12 Markirovka", "1000", 0, null, null);
+        jdbc.sql("UPDATE product SET marked = true WHERE id = :p").param("p", prod).update();
+        tx.executeWithoutResult(s -> {
+            long b = ledger.createBatch(prod, "LOT-Q12", null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", prod, "BQ-Q12"), List.of(Move.in(p.main(), b, 50)));
+        });
+        long o1 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        long o2 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        jdbc.sql("UPDATE sales_order SET status_changed_at = now() - interval '1 hour' WHERE id = :o").param("o", o1).update();
+
+        mvc.perform(get("/api/marking/mode").cookie(markerA))
+                .andExpect(jsonPath("$.strict").value(true))
+                .andExpect(jsonPath("$.waiting").value(2));
+        send(post("/api/marking/orders/" + o2 + "/start"), markerA, "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("queue.notNext"));
+        // Navbatsiz berish — faqat orders.outOfQueue (Ombor mudiri), sabab majburiy
+        send(post("/api/marking/orders/" + o2 + "/assign"), markerA, "{\"markerId\":" + markerBId + ",\"reason\":\"Tez\"}")
+                .andExpect(status().isForbidden());
+        send(post("/api/marking/orders/" + o2 + "/assign"), keeper, "{\"markerId\":" + markerBId + ",\"reason\":\" \"}")
+                .andExpect(status().isBadRequest());
+        send(post("/api/marking/orders/" + o2 + "/assign"), keeper, "{\"markerId\":" + markerBId + ",\"reason\":\"Kasalxona\"}")
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/marking/markers").param("branchId", "" + p.branchId()).cookie(keeper))
+                .andExpect(jsonPath("$[?(@.id == " + markerBId + ")].assigned").value(hasItem(1)));
+        send(post("/api/marking/orders/" + o2 + "/start"), markerA, "").andExpect(jsonPath("$.code").value("queue.assignedOtherMarker"));
+        mvc.perform(get("/api/marking/mode").cookie(markerB)).andExpect(jsonPath("$.assignedToMe").value(1));
+        send(post("/api/marking/next"), markerB, "").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(o2));
+
+        // Parallel «Keyingisi»: o1 va yangi o3 — har biri bitta markirovkachiga
+        long o3 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
+        for (Cookie m : new Cookie[] {markerA, markerC, loginAs("MARKER", p.branchId())}) {
+            futures.add(pool.submit(() -> {
+                go.await();
+                return send(post("/api/marking/next"), m, "").andReturn();
+            }));
+        }
+        go.countDown();
+        List<Long> taken = new java.util.ArrayList<>();
+        int empty = 0;
+        for (var f : futures) {
+            MvcResult r = f.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            if (r.getResponse().getStatus() == 200) {
+                taken.add(((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue());
+            } else {
+                assertThat(r.getResponse().getStatus()).isEqualTo(409);
+                empty++;
+            }
+        }
+        pool.shutdown();
+        assertThat(taken).containsExactlyInAnyOrder(o1, o3);
+        assertThat(empty).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(DISTINCT marker_id) FROM sales_order WHERE id IN (:a, :b, :c)").param("a", o1).param("b", o2).param("c", o3)
+                .query(Integer.class).single()).isEqualTo(3);
+
+        // Sozlama oʻchirilsa — avvalgi roʻyxat: istalgan boshlanmagan buyurtma
+        long o4 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        long o5 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'markerStrictQueue'").update();
+        try {
+            mvc.perform(get("/api/marking/mode").cookie(markerB)).andExpect(jsonPath("$.strict").value(false));
+            send(post("/api/marking/orders/" + o5 + "/start"), loginAs("MARKER", p.branchId()), "").andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 1 WHERE key = 'markerStrictQueue'").update();
+        }
+        assertThat(o4).isPositive();
+    }
+
     @Test
     void markingScanRulesFinishReleaseAndParallelDuplicate() throws Exception {
         Place p = place();

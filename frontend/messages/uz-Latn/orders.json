@@ -1433,6 +1433,10 @@
     "slaSaved": "{branch}: chegaralar saqlandi",
     "slaDefault": "Standart",
     "slaCustom": "Oʻzgartirilgan",
-    "slaInvalid": "Sariq 1 soatdan katta, qizil esa sariqdan katta va 720 dan oshmasin."
+    "slaInvalid": "Sariq 1 soatdan katta, qizil esa sariqdan katta va 720 dan oshmasin.",
+    "assignMarker": "Markirovkachiga navbatsiz berish",
+    "assignMarkerTitle": "Markirovkachiga navbatsiz berish",
+    "assignMarkerHint": "Tanlangan markirovkachi «Keyingisini olish»ni bosganda bu buyurtma birinchi chiqadi. Sabab jurnalga yoziladi.",
+    "marker": "Markirovkachi"
   }
 }

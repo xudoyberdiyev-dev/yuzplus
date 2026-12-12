@@ -81,12 +81,14 @@ export function QueuePanel({ doc }: { doc: components["schemas"]["OrderDetail"] 
   const t = useTranslations("orders");
   const me = useMe();
   const qc = useQueryClient();
-  const [dialog, setDialog] = useState<"urgent" | "assign" | "hold" | null>(null);
+  const [dialog, setDialog] = useState<"urgent" | "assign" | "assignMarker" | "hold" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   if (!doc || !doc.queue) return null;
   const q = doc.queue;
   const open = doc.status === "PENDING_APPROVAL" || doc.status === "QUEUED";
+  // Q12-1: «Markirovkada» (boshlanmagan) buyurtmani markirovkachiga navbatsiz berish
+  const marking = doc.status === "MARKING";
   const perms = {
     urgent: can(me.data, "orders.urgent"),
     assign: can(me.data, "orders.outOfQueue"),
@@ -127,6 +129,11 @@ export function QueuePanel({ doc }: { doc: components["schemas"]["OrderDetail"] 
           <QueueBadges q={q} />
           <span className="text-table text-text-secondary">{t("queue.limits", { warn: q.warnHours, alert: q.alertHours })}</span>
         </div>
+        {marking && perms.assign ? (
+          <Button variant="secondary" icon={UserCheck} onClick={() => setDialog("assignMarker")}>
+            {t("queue.assignMarker")}
+          </Button>
+        ) : null}
         {open ? (
           <div className="flex flex-wrap gap-2">
             {perms.urgent ? (
@@ -212,6 +219,21 @@ export function QueuePanel({ doc }: { doc: components["schemas"]["OrderDetail"] 
           }
         />
       ) : null}
+      {dialog === "assignMarker" ? (
+        <AssignDialog
+          branchId={doc.branchId}
+          marker
+          pending={pending}
+          error={err.message ?? undefined}
+          onClose={() => setDialog(null)}
+          onSubmit={(markerId, reason) =>
+            void run(
+              () => unwrap(api.POST("/api/marking/orders/{id}/assign", { params: { path: { id: doc.id } }, body: { markerId, reason } })),
+              t("queue.assigned"),
+            )
+          }
+        />
+      ) : null}
       {dialog === "hold" ? (
         <HoldDialog
           reasons={reasons}
@@ -256,6 +278,8 @@ function UrgentDialog(props: { on: boolean; pending: boolean; error?: string; on
 
 function AssignDialog(props: {
   branchId: number;
+  /** Q12-1: markirovkachiga (aks holda — yigʻuvchiga). */
+  marker?: boolean;
   pending: boolean;
   error?: string;
   onClose: () => void;
@@ -265,8 +289,11 @@ function AssignDialog(props: {
   const [picker, setPicker] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const pickers = useQuery({
-    queryKey: ["orders", "pickers", props.branchId],
-    queryFn: () => unwrap(api.GET("/api/orders/pickers", { params: { query: { branchId: props.branchId } } })),
+    queryKey: ["orders", props.marker ? "markers" : "pickers", props.branchId],
+    queryFn: () =>
+      props.marker
+        ? unwrap(api.GET("/api/marking/markers", { params: { query: { branchId: props.branchId } } }))
+        : unwrap(api.GET("/api/orders/pickers", { params: { query: { branchId: props.branchId } } })),
   });
   const options = (pickers.data ?? []).map((p) => ({
     value: String(p.id),
@@ -278,7 +305,7 @@ function AssignDialog(props: {
     <Modal
       open
       onClose={props.onClose}
-      title={t("queue.assignTitle")}
+      title={props.marker ? t("queue.assignMarkerTitle") : t("queue.assignTitle")}
       size="sm"
       primaryAction={{
         label: t("queue.assign"),
@@ -287,9 +314,16 @@ function AssignDialog(props: {
         disabled: !picker || reason.trim() === "",
       }}
     >
-      <p className="mb-3 text-text-secondary">{t("queue.assignHint")}</p>
+      <p className="mb-3 text-text-secondary">{props.marker ? t("queue.assignMarkerHint") : t("queue.assignHint")}</p>
       <div className="flex flex-col gap-3">
-        <Select label={t("queue.picker")} options={options} value={picker} onChange={setPicker} loading={pickers.isPending} required />
+        <Select
+          label={props.marker ? t("queue.marker") : t("queue.picker")}
+          options={options}
+          value={picker}
+          onChange={setPicker}
+          loading={pickers.isPending}
+          required
+        />
         <TextField label={t("queue.reasonLabel")} value={reason} onChange={setReason} maxLength={300} required />
       </div>
       {props.error ? <Alert tone="danger" title={props.error} className="mt-3" /> : null}
