@@ -8,6 +8,7 @@ import {
   Banknote,
   Building2,
   CalendarClock,
+  ChevronDown,
   ChevronRight,
   CircleCheck,
   CircleX,
@@ -18,6 +19,7 @@ import {
   FileX,
   Gift,
   HandCoins,
+  Hourglass,
   House,
   ListOrdered,
   type LucideIcon,
@@ -29,11 +31,13 @@ import {
   Truck,
   Undo2,
   Users,
+  Vault,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
@@ -52,14 +56,23 @@ import {
   greetKey,
   maxCents,
   mergeSuppliers,
-  minusMoney,
   share,
   sumMoney,
   tashkentHour,
-  toCents,
 } from "./director-view";
 import { Delta } from "./branch-home";
 import { SetupChecklistCard } from "./setup-checklist";
+import {
+  ATTENTION_LIMIT,
+  type ApprovalKind,
+  approvalsTotal,
+  directorAttention,
+  type FoldId,
+  readFold,
+  splitAttention,
+  visibleApprovals,
+  writeFold,
+} from "./director-db2";
 import { PeriodPicker, usePeriodState } from "./period-picker";
 
 type Home = components["schemas"]["Home"];
@@ -290,46 +303,229 @@ export function DirectorHome() {
 
 function DirectorBody({ home: h }: { home: Home }) {
   const t = useTranslations("home.dir");
+  const t2 = useTranslations("home.db2");
   const per = h.from === h.to ? formatIsoDate(h.from) : `${formatIsoDate(h.from)} – ${formatIsoDate(h.to)}`;
-  const branchTotals: Record<PtTab, ByPayment> = {
-    sales: h.sales,
-    customerDebt: h.customerDebtBy,
-    supplierDebt: h.supplierDebtBy,
-    expenses: h.expenses,
-  };
+  const me = useMe();
+  const kinds = h.approvals.map((a) => a.kind);
+  const due3 = sumMoney([h.attention.supplierToday, h.attention.supplierNext3Days]);
+  const stale = h.orderStatuses.reduce((s, c) => s + (c.status === "DELIVERED" ? 0 : c.staleCount), 0);
+  const active = h.orderStatuses.filter((c) => c.count > 0).length;
+  const branchFold = h.branchId == null ? null : (h.branches.find((b) => b.id === h.branchId)?.name ?? null);
   return (
     <div className="flex flex-col gap-4">
       <SetupChecklistCard />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <PtCard label={t("sales")} value={h.sales} note={per} href="/shipping" prev={h.salesPrev} />
-        <PtCard label={t("customerDebt")} value={h.customerDebtBy} note={t("today")} href="/debts/customers" />
-        <PtCard label={t("supplierDebt")} value={h.supplierDebtBy} note={t("today")} href="/debts/suppliers" />
-        <PtCard label={t("expenses")} value={h.expenses} note={per} href="/cash" prev={h.expensesPrev} invert />
+      {/* DB2-1: direktorning oʻz ishi — eng tepada */}
+      <ApprovalsCard rows={h.approvals} />
+      {/* DB2-2 / DB2-6: telefonda 2×2 — Savdo, Kassada hozir, Mijozlar qarzi, Taʼminotchiga qarz; xarajat — keyin */}
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
+        <KpiTile className="order-1" label={`${t("sales")} · ${per}`} value={h.sales.total} href="/shipping">
+          <Delta cur={h.sales.total} prev={h.salesPrev} />
+        </KpiTile>
+        <KpiTile className="order-3 xl:order-2" label={t("customerDebt")} value={h.customerDebt.debt} href="/debts/customers">
+          <span className="text-text-secondary">{t2("overdueNote")}</span>{" "}
+          <span className={cn("tabular-nums", nonZero(h.customerDebt.overdue) ? "font-semibold text-danger" : "text-text-secondary")}>
+            {formatMoney(h.customerDebt.overdue)}
+          </span>
+        </KpiTile>
+        <KpiTile className="order-4 xl:order-3" label={t("supplierDebt")} value={h.supplierDebt.debt} href="/debts/suppliers">
+          <span className="text-text-secondary">{t2("due3Note")}</span> <span className="tabular-nums">{formatMoney(due3)}</span>
+        </KpiTile>
+        <KpiTile className="order-5 xl:order-4" label={`${t("expenses")} · ${per}`} value={h.expenses.total} href="/cash">
+          <Delta cur={h.expenses.total} prev={h.expensesPrev} invert />
+        </KpiTile>
+        <KpiTile className="order-2 xl:order-5" label={t2("cashNow")} value={h.cashNow.total} href="/cash" accent>
+          <span className="text-text-secondary">
+            {t2("cashNowNote", { cash: formatMoney(h.cashNow.cash), bank: formatMoney(h.cashNow.bank) })}
+          </span>
+        </KpiTile>
       </div>
-      <PtTable rows={h.branches} totals={branchTotals} />
+      {/* DB2-6: telefonda «Eʼtibor» grafikdan oldin */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-7">
+        <div className="order-2 min-w-0 xl:order-1 xl:col-span-7">
           <SalesChart home={h} />
         </div>
-        <div className="min-w-0 xl:col-span-5">
-          <Attention home={h} />
+        <div className="order-1 min-w-0 xl:order-2 xl:col-span-5">
+          <Attention home={h} approvalKinds={kinds} />
         </div>
       </div>
-      <OrderStatuses cells={h.orderStatuses} staleDays={h.staleDays} />
-      <KkHomeCard branchId={null} />
-      <Branches home={h} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <TopDebtors rows={h.topDebtors} />
-        <Operators rows={h.operators} per={per} />
-      </div>
+      <BranchesTable home={h} />
+      {/* DB2-5: yopiq boʻlimlar (holati eslab qolinadi) */}
+      <Fold
+        id="orders"
+        userId={me.data?.id}
+        title={t2("fold.orders")}
+        summary={t2("fold.ordersSummary", { n: active, d: h.staleDays, s: stale })}
+      >
+        <OrderStatuses cells={h.orderStatuses} staleDays={h.staleDays} />
+      </Fold>
+      <Fold id="debtorsOps" userId={me.data?.id} title={t2("fold.debtorsOps")}>
+        <div className="grid grid-cols-1 xl:grid-cols-2 xl:divide-x divide-border">
+          <TopDebtors rows={h.topDebtors} />
+          <Operators rows={h.operators} per={per} />
+        </div>
+      </Fold>
       {h.supplierStaff && h.supplierCompanies ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <Suppliers title={t("supplierStaff")} party={t("employee")} block={h.supplierStaff} href="/reports/supplier-goods" />
-          <Suppliers title={t("supplierCompany")} party={t("supplier")} block={h.supplierCompanies} href="/reports/supplier-goods" />
+        <Fold id="suppliers" userId={me.data?.id} title={t2("fold.suppliers")}>
+          <div className="grid grid-cols-1 xl:grid-cols-2 xl:divide-x divide-border">
+            <Suppliers title={t("supplierStaff")} party={t("employee")} block={h.supplierStaff} href="/reports/supplier-goods" />
+            <Suppliers title={t("supplierCompany")} party={t("supplier")} block={h.supplierCompanies} href="/reports/supplier-goods" />
+          </div>
+        </Fold>
+      ) : null}
+      <Fold id="kk" userId={me.data?.id} title={t2("fold.kk")} summary={branchFold ?? undefined}>
+        <KkHomeCard branchId={null} />
+      </Fold>
+    </div>
+  );
+}
+
+const APPROVAL_ICON: Record<ApprovalKind, LucideIcon> = {
+  CASH_OUT: Banknote,
+  YT: HandCoins,
+  DAY_CLOSE: Vault,
+  WRITE_OFF: FileX,
+  INVENTORY: ClipboardCheck,
+  ORDER: Stamp,
+};
+
+/** DB2-1 «Tasdigʻingizni kutmoqda»: faqat foydalanuvchi tasdiqlay oladigan turlar; tasdiq huquqi boʻlmasa — blok chiqmaydi. */
+function ApprovalsCard({ rows }: { rows: Home["approvals"] }) {
+  const t = useTranslations("home.db2");
+  if (rows.length === 0) return null;
+  const shown = visibleApprovals(rows);
+  const total = approvalsTotal(rows);
+  return (
+    <section
+      aria-labelledby="db2-approvals"
+      data-testid="director-approvals"
+      className={cn("min-w-0 overflow-hidden rounded-card border bg-surface", total > 0 ? "border-warning" : "border-border")}
+    >
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-4 pb-3">
+        <h2 id="db2-approvals" className="flex items-center gap-2 text-subtitle">
+          <Hourglass size={18} strokeWidth={1.5} aria-hidden className={total > 0 ? "text-warning" : "text-text-secondary"} />
+          {t("approvals")}
+          {total > 0 ? <Badge tone="warning">{t("countN", { n: total })}</Badge> : null}
+        </h2>
+        {total > 0 ? <span className="hidden text-caption text-text-secondary sm:inline">{t("telegram")}</span> : null}
+      </header>
+      {total === 0 ? (
+        <p className="flex items-center gap-2 border-t border-border px-4 py-3 text-body text-success">
+          <CircleCheck size={16} strokeWidth={1.5} aria-hidden /> {t("allApproved")}
+        </p>
+      ) : (
+        <ul className="mx-4 mb-2 divide-y divide-border border-t border-border">
+          {shown.map((r) => {
+            const kind = r.kind as ApprovalKind;
+            const Icon = APPROVAL_ICON[kind];
+            const detail =
+              kind === "DAY_CLOSE" && r.diff != null
+                ? r.branchName
+                  ? t("dayCloseOne", { branch: r.branchName, diff: formatMoney(r.diff) })
+                  : t("dayCloseMany", { diff: formatMoney(r.diff) })
+                : null;
+            return (
+              <li key={r.kind}>
+                <Link href={r.href} className="flex min-h-11 items-center gap-3 py-2 text-body hover:bg-background">
+                  <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-warning" />
+                  <span className="min-w-0 flex-1">
+                    {t(`kind.${kind}`)}
+                    {detail ? <span className="hidden text-text-secondary md:inline"> — {detail}</span> : null}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-warning">{t("countN", { n: r.count })}</span>
+                  <span className="hidden w-44 shrink-0 text-right font-semibold tabular-nums sm:block">
+                    {r.amount != null ? formatMoney(r.amount) : ""}
+                  </span>
+                  <span className="hidden shrink-0 items-center gap-1 text-link sm:inline-flex">{t("open")}</span>
+                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-text-secondary" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** DB2-2 karta: sarlavha, summa, bir qator izoh (oʻzgarish / muddati oʻtgan / naqd + bank). */
+function KpiTile({
+  label,
+  value,
+  href,
+  accent,
+  className,
+  children,
+}: {
+  label: string;
+  value: string;
+  href: string;
+  accent?: boolean;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const t = useTranslations("home.dir");
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "block min-w-0 rounded-card border bg-surface p-3 transition-colors hover:border-primary md:p-4",
+        accent ? "border-primary" : "border-border",
+        className,
+      )}
+    >
+      <div className="truncate text-caption text-text-secondary md:text-body">{label}</div>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+        <span className="text-subtitle whitespace-nowrap tabular-nums md:text-section-title xl:text-[22px]">{formatMoney(value)}</span>
+        <span className="hidden text-caption text-text-secondary md:inline">{t("soum")}</span>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption">{children}</div>
+    </Link>
+  );
+}
+
+/** DB2-5: yopiq boʻlim — sarlavhani bosganda ochiladi, holati foydalanuvchi boʻyicha eslab qolinadi. */
+function Fold({
+  id,
+  userId,
+  title,
+  summary,
+  children,
+}: {
+  id: FoldId;
+  userId: number | undefined;
+  title: string;
+  summary?: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations("home.db2");
+  const [open, setOpen] = useState(() => (typeof window === "undefined" ? false : readFold(userId, id)));
+  const toggle = () => {
+    setOpen(!open);
+    writeFold(userId, id, !open);
+  };
+  const bodyId = `fold-${id}`;
+  return (
+    <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface" data-testid={`fold-${id}`}>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        className="flex min-h-12 w-full items-center gap-2 px-4 py-2 text-left hover:bg-background"
+      >
+        <ChevronRight size={16} strokeWidth={1.5} aria-hidden className={cn("shrink-0 transition-transform", open && "rotate-90")} />
+        <span className="min-w-0 flex-1">
+          <span className="text-subtitle">{title}</span>
+          {summary ? <span className="text-body text-text-secondary"> — {summary}</span> : null}
+        </span>
+        <span className="shrink-0 text-caption text-text-secondary">{open ? t("close") : t("open")}</span>
+      </button>
+      {open ? (
+        <div id={bodyId} className="border-t border-border [&_section]:rounded-none [&_section]:border-0">
+          {children}
         </div>
       ) : null}
-      <Aging card={h.customerDebt} attention={h.attention} />
-    </div>
+    </section>
   );
 }
 
@@ -471,162 +667,6 @@ export function MiniTable<T>({
 
 const mny = (v: string) => <span className={nonZero(v) ? "" : "text-text-secondary"}>{formatMoneyOrDash(v)}</span>;
 
-function PtCard({
-  label,
-  value,
-  note,
-  href,
-  prev,
-  invert,
-}: {
-  label: string;
-  value: ByPayment;
-  note: string;
-  href: string;
-  /** U9: oldingi teng davr jami — ↑/↓ % (xarajatda oʻsish — qizil) */
-  prev?: string;
-  invert?: boolean;
-}) {
-  const t = useTranslations("home");
-  return (
-    <Link href={href} className="block min-w-0 rounded-card border border-border bg-surface p-4 transition-colors hover:border-primary">
-      <div className="text-body text-text-secondary">{label}</div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-section-title whitespace-nowrap tabular-nums xl:text-[22px]">{formatMoney(value.total)}</span>
-        <span className="text-caption text-text-secondary">{t("dir.soum")}</span>
-      </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-caption text-text-secondary">
-        {note}
-        {prev !== undefined ? <Delta cur={value.total} prev={prev} invert={invert} /> : null}
-      </div>
-      {/* U8: hammasi nol boʻlgan boʻlinma koʻrsatilmaydi */}
-      {nonZero(value.cash) || nonZero(value.transfer) || nonZero(value.online) ? (
-        <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 border-t border-border pt-3 text-body">
-          <dt className="text-text-secondary">{t("card.cash")}</dt>
-          <dd className="text-right tabular-nums">{mny(value.cash)}</dd>
-          <dt className="text-text-secondary">{t("card.transfer")}</dt>
-          <dd className="text-right tabular-nums">{mny(value.transfer)}</dd>
-          <dt className="text-text-secondary">{t("card.online")}</dt>
-          <dd className="text-right tabular-nums">{mny(value.online)}</dd>
-        </dl>
-      ) : null}
-    </Link>
-  );
-}
-
-const PT_FIELD: Record<PtTab, "salesBy" | "customerDebtBy" | "supplierDebtBy" | "expensesBy"> = {
-  sales: "salesBy",
-  customerDebt: "customerDebtBy",
-  supplierDebt: "supplierDebtBy",
-  expenses: "expensesBy",
-};
-
-function PtTable({ rows, totals }: { rows: BranchRow[]; totals: Record<PtTab, ByPayment> }) {
-  const t = useTranslations("home");
-  const setBranch = useBranchStore((s) => s.setBranchId);
-  const [tab, setTab] = useState<PtTab>("sales");
-  const f = PT_FIELD[tab];
-  const tot = totals[tab];
-  const cols: MiniCol<BranchRow>[] = [
-    { key: "name", title: t("director.branch"), render: (b) => b.name },
-    { key: "cash", title: t("card.cash"), right: true, render: (b) => mny(b[f].cash) },
-    { key: "transfer", title: t("card.transfer"), right: true, render: (b) => mny(b[f].transfer) },
-    { key: "online", title: t("card.online"), right: true, render: (b) => mny(b[f].online) },
-    { key: "total", title: t("dir.total"), right: true, render: (b) => <span className="font-semibold">{formatMoney(b[f].total)}</span> },
-  ];
-  return (
-    <Panel title={t("dir.byPayment")}>
-      <div className="px-4">
-        <Tabs
-          aria-label={t("dir.byPayment")}
-          items={PT_TABS.map((k) => ({ key: k, label: t(`dir.${k}`) }))}
-          value={tab}
-          onChange={(k) => setTab(k as PtTab)}
-        />
-      </div>
-      <div className="mt-3">
-        <BranchClickTable
-          caption={t("dir.byPayment")}
-          cols={cols}
-          rows={rows}
-          onPick={setBranch}
-          foot={[t("dir.total"), formatMoney(tot.cash), formatMoney(tot.transfer), formatMoney(tot.online), formatMoney(tot.total)]}
-          minWidth="640px"
-        />
-      </div>
-    </Panel>
-  );
-}
-
-/** Filial qatorini bosish — shu filialga oʻtish (prototip onBranch). */
-function BranchClickTable({
-  caption,
-  cols,
-  rows,
-  onPick,
-  foot,
-  minWidth,
-}: {
-  caption: string;
-  cols: MiniCol<BranchRow>[];
-  rows: BranchRow[];
-  onPick: (id: number) => void;
-  foot: ReactNode[];
-  minWidth: string;
-}) {
-  const t = useTranslations("home.director");
-  if (rows.length === 0) return <EmptyState icon={Building2} title={t("noBranches")} description={t("noBranchesHint")} />;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-table" style={{ minWidth }}>
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="bg-table-header text-text-secondary">
-            {cols.map((c) => (
-              <th
-                key={c.key}
-                scope="col"
-                className={cn("h-10 px-3 font-medium whitespace-nowrap first:pl-4 last:pr-4", c.right ? "text-right" : "text-left")}
-              >
-                {c.title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((b) => (
-            <tr
-              key={b.id}
-              className="h-11 cursor-pointer border-t border-border hover:bg-background"
-              onClick={() => onPick(b.id)}
-              onKeyDown={(e) => e.key === "Enter" && onPick(b.id)}
-              tabIndex={0}
-            >
-              {cols.map((c) => (
-                <td key={c.key} className={cn("px-3 first:pl-4 last:pr-4", c.right ? "text-right tabular-nums" : "text-left")}>
-                  {c.render(b)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="h-11 border-t border-border bg-table-header font-semibold">
-            {foot.map((v, i) => (
-              <td
-                key={cols[i]?.key ?? i}
-                className={cn("px-3 first:pl-4 last:pr-4", cols[i]?.right ? "text-right tabular-nums" : "text-left")}
-              >
-                {v}
-              </td>
-            ))}
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
 function SalesChart({ home: h }: { home: Home }) {
   const t = useTranslations("home.dir");
   const [tip, setTip] = useState<number | null>(null);
@@ -710,13 +750,37 @@ function SalesChart({ home: h }: { home: Home }) {
   );
 }
 
-export function Attention({ home }: { home: Home }) {
+/**
+ * «Diqqat talab qiladi». approvalKinds berilsa — direktor rejimi (DB2-3): DB2-1 ga oʻtgan tasdiq qatorlari va Filial rahbari tasdigʻi
+ * chiqmaydi, xavf boʻyicha tartib, koʻpi bilan 6 ta + «Yana N ta». Filial rahbari bosh sahifasi — avvalgidek.
+ */
+export function Attention({ home, approvalKinds }: { home: Home; approvalKinds?: readonly string[] }) {
   const t = useTranslations("home.attention");
   const td = useTranslations("home.dir");
+  const t2 = useTranslations("home.db2");
   const me = useMe();
-  const rows = attentionRows(home.attention, { director: can(me.data, "approvals.director"), branch: can(me.data, "approvals.branch") });
+  const [expanded, setExpanded] = useState(false);
+  const all = attentionRows(home.attention, { director: can(me.data, "approvals.director"), branch: can(me.data, "approvals.branch") });
+  const director = approvalKinds !== undefined;
+  const sorted = director ? directorAttention(all, approvalKinds) : all;
+  const { shown: rows, more } = director ? splitAttention(sorted, expanded) : { shown: sorted, more: 0 };
   return (
-    <Panel title={td("attention")}>
+    <Panel
+      title={td("attention")}
+      footer={
+        director && (more > 0 || expanded) && sorted.length > ATTENTION_LIMIT ? (
+          <button
+            type="button"
+            onClick={() => setExpanded(!expanded)}
+            aria-expanded={expanded}
+            className="inline-flex items-center gap-1 text-body font-medium text-link hover:underline"
+          >
+            {expanded ? t2("less") : t2("more", { n: more })}
+            <ChevronDown size={16} strokeWidth={1.5} aria-hidden className={cn("transition-transform", expanded && "rotate-180")} />
+          </button>
+        ) : undefined
+      }
+    >
       {rows.length === 0 ? (
         <EmptyState icon={CircleCheck} title={t("allGood")} description={t("directorEmpty")} />
       ) : (
@@ -831,37 +895,225 @@ export function OrderStatuses({ cells, staleDays, hrefSuffix = "" }: { cells: St
   );
 }
 
-function Branches({ home: h }: { home: Home }) {
+/** Bosilgan qator ostida — toʻlov turlari boʻyicha (avvalgi «Toʻlov turlari boʻyicha» jadvali) va qoʻshimcha koʻrsatkichlar. */
+function PaymentBreakdown({
+  by,
+  overdue,
+  stock,
+  onPick,
+}: {
+  by: Record<PtTab, ByPayment>;
+  overdue: string;
+  stock?: string | null;
+  onPick?: () => void;
+}) {
+  const t = useTranslations("home");
+  return (
+    <div className="flex flex-col gap-3 bg-background px-4 py-3">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-table" style={{ minWidth: "560px" }}>
+          <caption className="sr-only">{t("dir.byPayment")}</caption>
+          <thead>
+            <tr className="text-text-secondary">
+              <th scope="col" className="h-9 pr-3 text-left font-medium">
+                {t("dir.byPayment")}
+              </th>
+              <th scope="col" className="h-9 px-3 text-right font-medium">
+                {t("card.cash")}
+              </th>
+              <th scope="col" className="h-9 px-3 text-right font-medium">
+                {t("card.transfer")}
+              </th>
+              <th scope="col" className="h-9 px-3 text-right font-medium">
+                {t("card.online")}
+              </th>
+              <th scope="col" className="h-9 pl-3 text-right font-medium">
+                {t("dir.total")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {PT_TABS.map((k) => (
+              <tr key={k} className="h-9 border-t border-border">
+                <th scope="row" className="pr-3 text-left font-normal">
+                  {t(`dir.${k}`)}
+                </th>
+                <td className="px-3 text-right tabular-nums">{mny(by[k].cash)}</td>
+                <td className="px-3 text-right tabular-nums">{mny(by[k].transfer)}</td>
+                <td className="px-3 text-right tabular-nums">{mny(by[k].online)}</td>
+                <td className="pl-3 text-right font-semibold tabular-nums">{formatMoney(by[k].total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-caption text-text-secondary">
+        <span>
+          {t("dir.overdue")}:{" "}
+          <span className={cn("tabular-nums", nonZero(overdue) ? "text-danger" : "")}>{formatMoneyOrDash(overdue)}</span>
+        </span>
+        {stock != null ? (
+          <span>
+            {t("dir.stock")}: <span className="tabular-nums">{formatMoneyOrDash(stock)}</span>
+          </span>
+        ) : null}
+        {onPick ? (
+          <button type="button" onClick={onPick} className="inline-flex items-center gap-1 text-link hover:underline">
+            {t("db2.pickBranch")} <ArrowRight size={14} strokeWidth={1.5} aria-hidden />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * DB2-4: filiallar — bitta jadval (savdo, mijozlar qarzi, xarajat, kassada hozir, tasdiq kutmoqda + Jami); qatorga bosilganda
+ * toʻlov turlari boʻyicha ochiladi (Jami qatorida — barcha filiallar boʻyicha).
+ */
+function BranchesTable({ home: h }: { home: Home }) {
   const t = useTranslations("home");
   const setBranch = useBranchStore((s) => s.setBranchId);
+  const [openId, setOpenId] = useState<number | "total" | null>(null);
   const cost = h.branches.some((b) => b.stockValue != null);
-  const sum = (pick: (b: BranchRow) => string) => formatMoney(sumMoney(h.branches.map(pick)));
-  const cols: MiniCol<BranchRow>[] = [
-    { key: "name", title: t("director.branch"), render: (b) => b.name },
-    { key: "sales", title: t("dir.sales"), right: true, render: (b) => formatMoneyOrDash(b.sales) },
-    { key: "debt", title: t("dir.customerDebt"), right: true, render: (b) => formatMoneyOrDash(b.customerDebt) },
-    {
-      key: "over",
-      title: t("dir.overdue"),
-      right: true,
-      render: (b) => <span className={nonZero(b.overdue) ? "text-danger" : ""}>{formatMoneyOrDash(b.overdue)}</span>,
-    },
-    ...(cost
-      ? [{ key: "stock", title: t("dir.stock"), right: true, render: (b: BranchRow) => formatMoneyOrDash(b.stockValue ?? "0") }]
-      : []),
-    { key: "money", title: t("dir.money"), right: true, render: (b) => formatMoneyOrDash(b.money) },
+  const sum = (pick: (b: BranchRow) => string) => sumMoney(h.branches.map(pick));
+  const approvals = h.branches.reduce((s, b) => s + b.approvals, 0);
+  const totals: Record<PtTab, ByPayment> = {
+    sales: h.sales,
+    customerDebt: h.customerDebtBy,
+    supplierDebt: h.supplierDebtBy,
+    expenses: h.expenses,
+  };
+  const toggle = (id: number | "total") => setOpenId(openId === id ? null : id);
+  const COLS = 7;
+  const head = [
+    { k: "name", title: t("director.branch"), right: false },
+    { k: "sales", title: t("dir.sales"), right: true },
+    { k: "debt", title: t("dir.customerDebt"), right: true },
+    { k: "exp", title: t("dir.expenses"), right: true },
+    { k: "money", title: t("db2.cashNow"), right: true },
+    { k: "appr", title: t("db2.approvalsCol"), right: true },
   ];
-  const foot: ReactNode[] = [
-    t("dir.total"),
-    sum((b) => b.sales),
-    sum((b) => b.customerDebt),
-    sum((b) => b.overdue),
-    ...(cost ? [sum((b) => b.stockValue ?? "0")] : []),
-    sum((b) => b.money),
+  const cells = (b: { sales: string; debt: string; exp: string; money: string; appr: number }) => [
+    formatMoneyOrDash(b.sales),
+    formatMoneyOrDash(b.debt),
+    formatMoneyOrDash(b.exp),
+    formatMoneyOrDash(b.money),
+    b.appr > 0 ? (
+      <span className="font-semibold text-warning">{t("db2.countN", { n: b.appr })}</span>
+    ) : (
+      <span className="text-text-secondary">—</span>
+    ),
   ];
   return (
-    <Panel title={t("director.branches")} footer={t("dir.grpDebt", { v: formatMoney(h.groupDebt) })}>
-      <BranchClickTable caption={t("director.branches")} cols={cols} rows={h.branches} onPick={setBranch} foot={foot} minWidth="860px" />
+    <Panel title={t("director.branches")} footer={`${t("db2.branchHint")} ${t("dir.grpDebt", { v: formatMoney(h.groupDebt) })}`}>
+      {h.branches.length === 0 ? (
+        <EmptyState icon={Building2} title={t("director.noBranches")} description={t("director.noBranchesHint")} />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-table" style={{ minWidth: "760px" }} data-testid="director-branches">
+            <caption className="sr-only">{t("director.branches")}</caption>
+            <thead>
+              <tr className="bg-table-header text-text-secondary">
+                <th scope="col" className="w-8 pl-4" aria-hidden />
+                {head.map((c) => (
+                  <th
+                    key={c.k}
+                    scope="col"
+                    className={cn("h-10 px-3 font-medium whitespace-nowrap last:pr-4", c.right ? "text-right" : "text-left")}
+                  >
+                    {c.title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {h.branches.map((b) => {
+                const open = openId === b.id;
+                return (
+                  <Fragment key={b.id}>
+                    <tr
+                      className="h-11 cursor-pointer border-t border-border hover:bg-background"
+                      onClick={() => toggle(b.id)}
+                      onKeyDown={(e) => e.key === "Enter" && toggle(b.id)}
+                      tabIndex={0}
+                      aria-expanded={open}
+                    >
+                      <td className="pl-4 text-text-secondary">
+                        <ChevronRight size={16} strokeWidth={1.5} aria-hidden className={cn("transition-transform", open && "rotate-90")} />
+                      </td>
+                      <td className="px-3 text-left">{b.name}</td>
+                      {cells({ sales: b.sales, debt: b.customerDebt, exp: b.expenses, money: b.money, appr: b.approvals }).map((v, i) => (
+                        <td key={i} className="px-3 text-right tabular-nums last:pr-4">
+                          {v}
+                        </td>
+                      ))}
+                    </tr>
+                    {open ? (
+                      <tr className="border-t border-border">
+                        <td colSpan={COLS} className="p-0">
+                          <PaymentBreakdown
+                            by={{
+                              sales: b.salesBy,
+                              customerDebt: b.customerDebtBy,
+                              supplierDebt: b.supplierDebtBy,
+                              expenses: b.expensesBy,
+                            }}
+                            overdue={b.overdue}
+                            stock={cost ? (b.stockValue ?? "0.00") : null}
+                            onPick={h.branchId == null ? () => setBranch(b.id) : undefined}
+                          />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr
+                className="h-11 cursor-pointer border-t border-border bg-table-header font-semibold"
+                onClick={() => toggle("total")}
+                onKeyDown={(e) => e.key === "Enter" && toggle("total")}
+                tabIndex={0}
+                aria-expanded={openId === "total"}
+              >
+                <td className="pl-4 text-text-secondary">
+                  <ChevronRight
+                    size={16}
+                    strokeWidth={1.5}
+                    aria-hidden
+                    className={cn("transition-transform", openId === "total" && "rotate-90")}
+                  />
+                </td>
+                <td className="px-3 text-left">{t("dir.total")}</td>
+                {cells({
+                  sales: sum((b) => b.sales),
+                  debt: sum((b) => b.customerDebt),
+                  exp: sum((b) => b.expenses),
+                  money: sum((b) => b.money),
+                  appr: approvals,
+                }).map((v, i) => (
+                  <td key={i} className="px-3 text-right tabular-nums last:pr-4">
+                    {v}
+                  </td>
+                ))}
+              </tr>
+              {openId === "total" ? (
+                <tr className="border-t border-border">
+                  <td colSpan={COLS} className="p-0 font-normal">
+                    <PaymentBreakdown
+                      by={totals}
+                      overdue={sum((b) => b.overdue)}
+                      stock={cost ? sum((b) => b.stockValue ?? "0.00") : null}
+                    />
+                  </td>
+                </tr>
+              ) : null}
+            </tfoot>
+          </table>
+        </div>
+      )}
     </Panel>
   );
 }
@@ -946,41 +1198,6 @@ function Suppliers({ title, party, block, href }: { title: string; party: string
         minWidth="470px"
         empty={<EmptyState icon={Users} title={t("noIncome")} description={t("noIncomeHint")} />}
       />
-    </Panel>
-  );
-}
-
-function Aging({ card, attention: a }: { card: Home["customerDebt"]; attention: Home["attention"] }) {
-  const t = useTranslations("home.dir");
-  const segs = [
-    { key: "ag0", value: minusMoney(card.debt, card.overdue), color: "bg-border", href: "/debts/customers" },
-    { key: "ag1", value: a.overdue1to30, color: "bg-warning/50", href: "/debts/customers" },
-    { key: "ag2", value: a.overdue31to60, color: "bg-warning", href: "/debts/customers" },
-    { key: "ag3", value: a.overdue61to90, color: "bg-danger/70", href: "/debts/customers" },
-    { key: "ag4", value: a.overdue90plus, color: "bg-danger", href: "/debts/customers" },
-  ] as const;
-  const total = segs.reduce((s, x) => s + (toCents(x.value) > 0n ? toCents(x.value) : 0n), 0n);
-  return (
-    <Panel title={t("aging")}>
-      <div className="px-4 pb-4">
-        <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-background" aria-hidden>
-          {segs.map((s) => {
-            const w = share(s.value, total);
-            return w > 0 ? <span key={s.key} className={cn("h-full min-w-1.5", s.color)} style={{ flexGrow: w, flexBasis: 0 }} /> : null;
-          })}
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
-          {segs.map((s) => (
-            <Link key={s.key} href={s.href} className="block rounded-control hover:bg-background">
-              <div className="flex items-center gap-1.5 text-caption text-text-secondary">
-                <span className={cn("size-2 rounded-xs", s.color)} aria-hidden />
-                {t(s.key)}
-              </div>
-              <div className="mt-1 font-semibold tabular-nums">{formatMoneyOrDash(s.value)}</div>
-            </Link>
-          ))}
-        </div>
-      </div>
     </Panel>
   );
 }
