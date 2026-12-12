@@ -15,6 +15,12 @@ public enum SettingKey {
     receiptMinShelfDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     /** KR1.2 (egasi 01.12.2026): shu taʼminotchidan shu mahsulot+partiya shuncha kun ichida kiritilgan boʻlsa — ogohlantirish (standart 30). */
     receiptDupDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
+    /** Q12-5: Oʻrtacha sotuv — standart davr, oy (1 — 4 hafta, 3, 6; standart 3). */
+    avgSalesPeriod(Section.WH, Kind.AVGP, Scope.DIRECTOR),
+    /** Q12-5: Oʻrtacha sotuv — zaxira kunlari (standart 30). */
+    avgSalesReserveDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
+    /** Q12-5: Oʻrtacha sotuv — taʼminotchi muddati boʻlmasa standart yetkazish muddati, kun (standart 5). */
+    avgSalesLeadDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     orderLateDays(Section.SALES, Kind.DAY, Scope.DIRECTOR),
     /** OK3 (egasi 01.12.2026): savdo rejasida KPI foizining standarti, % (7,5) — Direktor har reja uchun oʻzgartiradi. */
     kpiDefaultPct(Section.SALES, Kind.DPCT, Scope.DIRECTOR),
@@ -34,6 +40,14 @@ public enum SettingKey {
     tripExpenseLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     /** Q12-3/Q12-5 (egasi 12.12.2026): kunni yopishda izohsiz ruxsat etilgan kassa farqi, soʻm (0 — har qanday farqqa izoh; standart 0). */
     cashCloseTolerance(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
+    /** Q12-5: ishga kelish vaqti, kun boshidan daqiqa (08:00 = 480) — xodimlar hisoboti uchun. */
+    workStart(Section.STAFF, Kind.TIME, Scope.DIRECTOR),
+    /** Q12-5: kechikish ruxsati, daqiqa (standart 10). */
+    lateGraceMin(Section.STAFF, Kind.GRACE, Scope.DIRECTOR),
+    /** Q12-5: xato uchun jarima summasi, soʻm (0 — oʻchiq). */
+    errorFine(Section.STAFF, Kind.RSUM, Scope.DIRECTOR),
+    /** Q12-5: Telegram kunlik hisobot vaqti, kun boshidan daqiqa (18:30 = 1110). */
+    telegramReportTime(Section.TG, Kind.TIME, Scope.DIRECTOR),
     pwMin(Section.SEC, Kind.LEN, Scope.SECURITY),
     sessionMin(Section.SEC, Kind.MIN, Scope.SECURITY),
     /** XV-4 (egasi 08.12.2026): sessiyaning mutlaq muddati, soat (faollikdan qatʼi nazar; standart 12). */
@@ -41,7 +55,7 @@ public enum SettingKey {
     pinTries(Section.SEC, Kind.TRIES, Scope.SECURITY),
     pinLockMin(Section.SEC, Kind.LOCK, Scope.SECURITY);
 
-    public enum Section { WH, SALES, MONEY, SEC }
+    public enum Section { WH, SALES, MONEY, STAFF, TG, SEC }
 
     public enum Scope { DIRECTOR, SECURITY }
 
@@ -57,7 +71,13 @@ public enum SettingKey {
         /** Foiz, ikki xonagacha kasr (masalan 7,5). */
         DPCT(0, 100),
         /** Yoqilgan / oʻchirilgan: 1 yoki 0 (Q12-1). */
-        BOOL(0, 1);
+        BOOL(0, 1),
+        /** Kun vaqti — kun boshidan daqiqa (00:00–23:59). */
+        TIME(0, 1439),
+        /** Daqiqa, 0 ruxsat (kechikish ruxsati). */
+        GRACE(0, 120),
+        /** Oʻrtacha sotuv davri, oy: faqat 1 (4 hafta), 3 yoki 6. */
+        AVGP(1, 6);
 
         private final long min;
         private final long max;
@@ -83,6 +103,9 @@ public enum SettingKey {
             if (this == SUM || this == RSUM) {
                 return (this == RSUM ? v.signum() >= 0 : v.signum() > 0) && v.stripTrailingZeros().scale() <= 2
                         && v.compareTo(new BigDecimal("1000000000000")) <= 0;
+            }
+            if (this == AVGP) {
+                return v.stripTrailingZeros().scale() <= 0 && (v.intValue() == 1 || v.intValue() == 3 || v.intValue() == 6);
             }
             if (this == DPCT) {
                 return v.stripTrailingZeros().scale() <= 2 && v.compareTo(BigDecimal.ZERO) >= 0 && v.compareTo(BigDecimal.valueOf(max)) <= 0;

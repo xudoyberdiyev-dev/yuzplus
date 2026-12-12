@@ -72,6 +72,11 @@ public class TelegramApprovals implements TelegramNotifier {
         this.appUrl = appUrl == null ? "" : appUrl.strip().replaceAll("/+$", "");
     }
 
+    /** Q12-5: Sozlamalar → Telegram — bot ulanganmi (token koʻrsatilmaydi). */
+    public boolean botEnabled() {
+        return bot.enabled();
+    }
+
     // ===== Bogʻlash =====
 
     public record TelegramLink(boolean linked, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String username,

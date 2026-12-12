@@ -10,7 +10,9 @@
     "PRINT": "Chop etish",
     "DOCS": "Hujjatlar",
     "BQ": "Boshlangʻich qoldiq",
-    "SEC": "Xavfsizlik"
+    "SEC": "Xavfsizlik",
+    "STAFF": "Ish vaqti va jarima",
+    "TG": "Telegram"
   },
   "roDir": "Faqat Direktor oʻzgartira oladi",
   "roSec": "Faqat Direktor va Bosh administrator oʻzgartira oladi",
@@ -114,6 +116,34 @@
     "markerStrictQueue": {
       "name": "Markirovkachida qatʼiy navbat",
       "desc": "Yoqilgan boʻlsa markirovkachi buyurtma tanlamaydi — «Keyingisini olish» eng eski boshlanmagan buyurtmani beradi (Ombor mudiri navbatsiz bera oladi). Oʻchirilsa — avvalgi roʻyxat koʻrinishi."
+    },
+    "avgSalesPeriod": {
+      "name": "Oʻrtacha sotuv — standart davr",
+      "desc": "«Oʻrtacha sotuv» sahifasi shu davr bilan ochiladi: 1 — 4 hafta, 3 yoki 6 oy."
+    },
+    "avgSalesReserveDays": {
+      "name": "Oʻrtacha sotuv — zaxira kunlari",
+      "desc": "Buyurtma tavsiyasi shuncha kunlik zaxira bilan hisoblanadi (sahifada oʻzgartirish mumkin)."
+    },
+    "avgSalesLeadDays": {
+      "name": "Standart yetkazish muddati",
+      "desc": "Taʼminotchining yetkazish muddati maʼlum boʻlmasa, buyurtma tavsiyasida shu kun olinadi."
+    },
+    "workStart": {
+      "name": "Ishga kelish vaqti",
+      "desc": "Xodimlar hisobotida kechikish shu vaqtdan sanaladi (hisobot mijoz javobidan keyin ulanadi)."
+    },
+    "lateGraceMin": {
+      "name": "Kechikish ruxsati",
+      "desc": "Ishga kelish vaqtidan shuncha daqiqagacha kechikish hisobga olinmaydi."
+    },
+    "errorFine": {
+      "name": "Xato uchun jarima",
+      "desc": "Xodim xatosi (notoʻgʻri yigʻish, skaner xatosi) uchun jarima summasi — xodimlar hisobotida. 0 — oʻchiq."
+    },
+    "telegramReportTime": {
+      "name": "Kunlik hisobot vaqti",
+      "desc": "Telegramga kunlik hisobot shu vaqtda yuboriladi (hisobot yoqilganda)."
     }
   },
   "unit": {
@@ -129,7 +159,10 @@
     "RDAY": "kun",
     "RSUM": "soʻm",
     "DPCT": "%",
-    "BOOL": "1 — yoqilgan, 0 — oʻchiq"
+    "BOOL": "1 — yoqilgan, 0 — oʻchiq",
+    "TIME": "soat:daqiqa",
+    "GRACE": "daqiqa",
+    "AVGP": "oy (1 — 4 hafta, 3, 6)"
   },
   "lastChange": "Oxirgi oʻzgarish: {t}, {n}",
   "defaultVal": "Standart qiymat",
@@ -238,5 +271,11 @@
   "vatBulkAudit": "Amal audit jurnaliga yoziladi.",
   "vatBulkNone": "Barcha mahsulotlar allaqachon {r}% stavkada — oʻzgartiradigan narsa yoʻq.",
   "vatBulkDone": "{n, plural, other {# ta mahsulot}} QQS stavkasi {r}% boʻldi",
-  "vatBulkFail": "QQS stavkasini qoʻllab boʻlmadi. Sahifani yangilang va qaytadan urinib koʻring."
+  "vatBulkFail": "QQS stavkasini qoʻllab boʻlmadi. Sahifani yangilang va qaytadan urinib koʻring.",
+  "tgBot": {
+    "name": "Telegram bot",
+    "desc": "Tasdiq soʻrovlari va eslatmalar shu bot orqali keladi. Telegramni bogʻlagan xodimlar: {n} ta (Profil → «Telegramni ulash»).",
+    "on": "Ulangan",
+    "off": "Ulanmagan"
+  }
 }

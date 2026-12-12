@@ -75,7 +75,9 @@ class SettingsController {
 
     record SettingsView(List<SettingValue> values, boolean canEdit, boolean canSecurity, String vatRate, List<VatRow> vatHistory,
             PrintSettings print, List<DocPrefixRow> docs, OpeningCut opening,
-            @Schema(description = "Hozir tasdiqlashda turgan buyurtmalar") int pendingOrders) {}
+            @Schema(description = "Hozir tasdiqlashda turgan buyurtmalar") int pendingOrders,
+            @Schema(description = "Q12-5: Telegram bot ulangan (token koʻrsatilmaydi)") boolean telegramBot,
+            @Schema(description = "Q12-5: Telegramni bogʻlagan faol xodimlar soni") int telegramLinked) {}
 
     record SettingsUpdate(@NotNull Map<SettingKey, String> values) {}
 
@@ -94,7 +96,11 @@ class SettingsController {
     private final CurrentActor actor;
     private final Clock clock;
 
-    SettingsController(JdbcClient jdbc, SystemSettings settings, AuditLog audit, CurrentActor actor, Clock clock) {
+    private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.identity.telegram.TelegramApprovals> telegram;
+
+    SettingsController(JdbcClient jdbc, SystemSettings settings, AuditLog audit, CurrentActor actor, Clock clock,
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.identity.telegram.TelegramApprovals> telegram) {
+        this.telegram = telegram;
         this.jdbc = jdbc;
         this.settings = settings;
         this.audit = audit;
@@ -149,7 +155,10 @@ class SettingsController {
 
         int pending = jdbc.sql("SELECT count(*) FROM sales_order WHERE status = 'PENDING_APPROVAL'").query(Integer.class).single();
         return new SettingsView(values, Authorities.has("settings.edit"), Authorities.has("settings.security"),
-                settings.vatRate(today).stripTrailingZeros().toPlainString(), vatRows, print(), docs(), opening(), pending);
+                settings.vatRate(today).stripTrailingZeros().toPlainString(), vatRows, print(), docs(), opening(), pending,
+                java.util.Optional.ofNullable(telegram.getIfAvailable()).map(uz.yuzplus.identity.telegram.TelegramApprovals::botEnabled).orElse(false),
+                jdbc.sql("SELECT count(*) FROM employee_telegram t JOIN employee e ON e.id = t.employee_id WHERE e.status = 'ACTIVE'")
+                        .query(Integer.class).single());
     }
 
     private PrintSettings print() {

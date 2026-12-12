@@ -1,6 +1,7 @@
 import { formatMoney } from "@/lib/format";
 
-export type SettingKind = "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM" | "DPCT" | "HOUR" | "BOOL";
+export type SettingKind =
+  "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "RDAY" | "RSUM" | "DPCT" | "HOUR" | "BOOL" | "TIME" | "GRACE" | "AVGP";
 
 /**
  * Kiritilgan qiymatni serverga yuboriladigan koʻrinishga keltirish (prototip `num`): SUM — «2.000.000,00» yoki «2000000» →
@@ -13,6 +14,15 @@ export function canonicalSetting(kind: SettingKind, raw: string): string | null 
     if (!/^\d+(\.\d{1,2})?$/.test(c)) return null;
     const [int, frac = ""] = c.split(".");
     return `${BigInt(int ?? "0").toString()}.${frac.padEnd(2, "0")}`;
+  }
+  if (kind === "TIME") {
+    // Q12-5: «08:00» → kun boshidan daqiqa («480»)
+    const m = /^(\d{1,2})[:.](\d{2})$/.exec(t);
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h > 23 || min > 59) return null;
+    return String(h * 60 + min);
   }
   if (kind === "DPCT") {
     // OK3: kasrli foiz — «7,5» yoki «7.5» → «7.5»
@@ -32,12 +42,17 @@ export function settingError(kind: SettingKind, min: number, max: number, raw: s
   if (c === null) return { code: "num" };
   if (kind === "SUM") return /^0+\.00$/.test(c) ? { code: "sum" } : null;
   if (kind === "RSUM") return null;
+  if (kind === "AVGP") return ["1", "3", "6"].includes(c) ? null : { code: "range", min: 1, max: 6 };
   const n = Number(c);
   return n < min || n > max ? { code: "range", min, max } : null;
 }
 
 /** Koʻrsatish: SUM — «2.000.000,00», qolganlari — oʻzi. */
 export function displaySetting(kind: SettingKind, value: string): string {
+  if (kind === "TIME" && /^\d+$/.test(value)) {
+    const n = Number(value);
+    return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  }
   if (kind === "DPCT") return String(Number(value)).replace(".", ",");
   return kind === "SUM" || kind === "RSUM" ? formatMoney(value) : value;
 }

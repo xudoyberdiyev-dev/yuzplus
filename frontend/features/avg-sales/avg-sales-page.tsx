@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { FileDown, Minus, PackageSearch, Plus, Printer, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -17,6 +18,7 @@ import { useMe, useScopeBranchId } from "@/features/auth/session";
 import { useDictionary } from "@/features/dictionaries/api";
 import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
+import { api, unwrap } from "@/lib/api/client";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import {
   AVGSALES_VIEW,
@@ -135,9 +137,25 @@ export function AvgSalesPage() {
   const [exporting, setExporting] = useState(false);
   const makers = useDictionary("MANUFACTURER");
 
+  // Q12-5: standart davr va zaxira kunlari — Sozlamalar → Ombor (bir marta olinadi, keyin foydalanuvchi oʻzgartiradi)
+  const defaults = useQuery({
+    queryKey: ["avg-sales", "defaults"],
+    queryFn: () => unwrap(api.GET("/api/avg-sales/defaults")),
+    staleTime: Infinity,
+    enabled: can(me.data, AVGSALES_VIEW),
+  });
+  const [adopted, setAdopted] = useState(false);
+  if (defaults.data && !adopted) {
+    const d = defaults.data;
+    setAdopted(true);
+    setF((x) => ({ ...x, period: d.period, reserveDays: d.reserveDays }));
+    setReserveText(String(d.reserveDays));
+  }
+  const ready = adopted || defaults.isError;
+
   // Hisob filial boʻyicha: barcha filiallar koʻrinishida (oʻz filiali yoʻq xodim) — avval filial tanlanadi
   const needBranch = scope == null && !!me.data && me.data.branchId == null;
-  const list = useAvgSales(f, !!me.data && !needBranch && sel.single == null);
+  const list = useAvgSales(f, !!me.data && !needBranch && sel.single == null && ready);
   if (me.data && !can(me.data, AVGSALES_VIEW)) return <ForbiddenState />;
 
   function add(row: AvgSalesRow, qty?: number) {

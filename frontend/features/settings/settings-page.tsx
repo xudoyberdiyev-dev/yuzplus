@@ -5,6 +5,8 @@ import {
   Archive,
   CalendarClock,
   CircleCheck,
+  CircleX,
+  Clock,
   Eye,
   FileText,
   History,
@@ -12,6 +14,7 @@ import {
   Percent,
   Plus,
   Printer,
+  Send,
   Shield,
   ShoppingCart,
   Wallet,
@@ -42,12 +45,15 @@ import { QueueSlaCard } from "@/features/orders/queue-sla";
 type View = components["schemas"]["SettingsView"];
 type SettingValue = components["schemas"]["SettingValue"];
 type SettingKeyName = SettingValue["key"];
-type SectionKey = "WH" | "SALES" | "MONEY" | "VAT" | "PRINT" | "DOCS" | "BQ" | "SEC";
+type SectionKey = "WH" | "SALES" | "MONEY" | "STAFF" | "TG" | "VAT" | "PRINT" | "DOCS" | "BQ" | "SEC";
 
 const SECTIONS: { key: SectionKey; icon: LucideIcon; scope: "dir" | "sec" | "none" }[] = [
   { key: "WH", icon: Warehouse, scope: "dir" },
   { key: "SALES", icon: ShoppingCart, scope: "dir" },
   { key: "MONEY", icon: Wallet, scope: "dir" },
+  // Q12-5 (egasi 12.12.2026): ish vaqti va jarima, Telegram
+  { key: "STAFF", icon: Clock, scope: "dir" },
+  { key: "TG", icon: Send, scope: "dir" },
   { key: "VAT", icon: Percent, scope: "dir" },
   { key: "PRINT", icon: Printer, scope: "dir" },
   { key: "DOCS", icon: FileText, scope: "none" },
@@ -214,6 +220,23 @@ export function SettingsPage() {
                   );
                 })}
                 {sec === "SALES" ? <QueueSlaCard /> : null}
+                {sec === "TG" ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-4">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="text-[14px] font-medium">{t("tgBot.name")}</span>
+                      <span className="text-[13px] text-text-secondary">{t("tgBot.desc", { n: d.telegramLinked })}</span>
+                    </div>
+                    {d.telegramBot ? (
+                      <Badge tone="success" icon={CircleCheck}>
+                        {t("tgBot.on")}
+                      </Badge>
+                    ) : (
+                      <Badge tone="neutral" icon={CircleX}>
+                        {t("tgBot.off")}
+                      </Badge>
+                    )}
+                  </div>
+                ) : null}
                 {sec === "VAT" ? <VatSection view={d} onSaved={onSaved} onFail={onFail} /> : null}
                 {sec === "PRINT" ? <PrintSection view={d} onSaved={onSaved} onFail={onFail} onRo={() => showRo("print")} /> : null}
                 {sec === "DOCS" ? <DocsSection view={d} /> : null}
