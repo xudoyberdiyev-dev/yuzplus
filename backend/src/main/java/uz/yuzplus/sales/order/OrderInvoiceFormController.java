@@ -29,8 +29,11 @@ class OrderInvoiceFormController {
     private final OrderInvoiceForms forms;
     private final OrderInvoiceFormPdf pdf;
     private final CurrentActor currentActor;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
-    OrderInvoiceFormController(OrderInvoiceForms forms, OrderInvoiceFormPdf pdf, CurrentActor currentActor) {
+    OrderInvoiceFormController(OrderInvoiceForms forms, OrderInvoiceFormPdf pdf, CurrentActor currentActor,
+            org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.forms = forms;
         this.pdf = pdf;
         this.currentActor = currentActor;
@@ -42,6 +45,21 @@ class OrderInvoiceFormController {
 
     private static boolean has(Authentication auth, String key) {
         return auth.getAuthorities().stream().anyMatch(a -> key.equals(a.getAuthority()));
+    }
+
+    /**
+     * Q12-2: Yigʻuvchi (roʻyxat ruxsatisiz, picking.do) — faqat ombor fakturasi (WAREHOUSE / WAREHOUSE2) va faqat ombor bosqichidagi
+     * buyurtma (oʻz paneli «Chop etish»); aks holda 404.
+     */
+    private void requirePickerScope(long id, OrderInvoiceForms.FormType type, Authentication auth) {
+        if (has(auth, "orders.view")) {
+            return;
+        }
+        boolean warehouseForm = type == OrderInvoiceForms.FormType.WAREHOUSE || type == OrderInvoiceForms.FormType.WAREHOUSE2;
+        String status = jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", id).query(String.class).optional().orElse("");
+        if (!warehouseForm || OrderController.WAREHOUSE_STAGES.stream().noneMatch(st -> st.name().equals(status))) {
+            throw YuzplusException.notFound("error.notFound");
+        }
     }
 
     @GetMapping("/api/orders/{id}/invoice-forms")
@@ -90,11 +108,12 @@ class OrderInvoiceFormController {
     }
 
     @GetMapping("/api/orders/{id}/invoice-forms/{type}/xlsx")
-    @PreAuthorize("hasAuthority('orders.view')")
+    @PreAuthorize("hasAnyAuthority('orders.view', 'picking.do')")
     @Operation(summary = "Faktura .xlsx (5 tur)", description = "WAREHOUSE — «Фактура для склада», WAREHOUSE2 — narxsiz, CLIENT_SEND, CLIENT1, CLIENT2. "
             + "Narxli turlar — prices.view.")
     ResponseEntity<byte[]> xlsx(@PathVariable long id, @PathVariable OrderInvoiceForms.FormType type,
             @RequestParam(defaultValue = "false") boolean fefo, Authentication auth) {
+        requirePickerScope(id, type, auth);
         byte[] body = forms.xlsx(actor(), id, type, has(auth, "prices.view"), fefo);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

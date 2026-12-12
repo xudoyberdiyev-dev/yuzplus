@@ -507,7 +507,10 @@
     "tabTodayShort": "Bugun",
     "tabCodesShort": "Kodlar",
     "offlineQueued": "Internet yoʻq — kod navbatda",
-    "offlineQueuedHint": "Navbatda {n} ta kod. Ulanish tiklangach avtomatik yuboriladi."
+    "offlineQueuedHint": "Navbatda {n} ta kod. Ulanish tiklangach avtomatik yuboriladi.",
+    "nextHint": "Navbat qatʼiy: eng eski boshlanmagan buyurtma (shoshilinchlar va sizga berilganlar oldinda) sizga beriladi.",
+    "busyFirst": "Avval joriy markirovkani yakunlang.",
+    "taken": "{number} sizga berildi — skanerlashni boshlang"
   },
   "monitor": {
     "forbidden": "Monitor Ombor mudiri, Filial rahbari va Direktor uchun.",

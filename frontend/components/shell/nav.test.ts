@@ -44,6 +44,16 @@ describe("ruxsatga qarab menyu", () => {
     expect(keys(["orders.queue"])).toContain("warehouse");
   });
 
+  it("Q12-2: Filial rahbari — Monitor; Yigʻuvchi / Markirovkachi — Buyurtmalarsiz; Operator — Muddat nazorati", () => {
+    expect(keys(["orders.queue", "orders.manage", "qy.view"], "branch")).toEqual(
+      expect.arrayContaining(["warehouse", "orders", "returns"]),
+    );
+    expect(keys(["picking.do", "orders.hold"], "picker")).toEqual(["home", "picking"]);
+    expect(keys(["marking.scan", "marking.view"], "marker")).not.toContain("orders");
+    expect(keys(["orders.create", "expiry.view"], "operator")).toContain("expiry");
+    expect(hubTabsFor("returns", ["qy.view", "hc.view"]).map((t) => t.href)).toContain("/supplier-returns");
+  });
+
   it("kalitga qarab: Qoldiqlar — stock.view, Sozlamalar — settings.view", () => {
     expect(keys(["receipt.view", "products.view"], "")).toEqual(["home", "receipts", "products"]);
     expect(keys(["staff.view"], "")).toEqual(["home", "staff"]);

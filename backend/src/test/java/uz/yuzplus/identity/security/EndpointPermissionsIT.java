@@ -121,7 +121,17 @@ class EndpointPermissionsIT {
     @Test
     void cashierSeesBothSidesAndOperatorListsCustomers() throws Exception {
         long b = branch();
-        mvc.perform(get("/api/counterparties").param("role", "ALL").cookie(loginAs("CASHIER", b))).andExpect(status().isOk());
+        Cookie cashier = loginAs("CASHIER", b);
+        mvc.perform(get("/api/counterparties").param("role", "ALL").cookie(cashier)).andExpect(status().isOk());
+        // Q12-2: Kassirga mahsulotlar roʻyxati yopiq; Yigʻuvchi / Markirovkachiga buyurtmalar roʻyxati yopiq, oʻz navbati ochiq
+        mvc.perform(get("/api/products").cookie(cashier)).andExpect(status().isForbidden());
+        Cookie picker = loginAs("PICKER", b);
+        Cookie marker = loginAs("MARKER", b);
+        mvc.perform(get("/api/orders").cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/orders").cookie(marker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/orders/pick-queue").cookie(picker)).andExpect(status().isOk());
+        mvc.perform(get("/api/marking/queue").cookie(marker)).andExpect(status().isOk());
+        mvc.perform(get("/api/stock/expiry-groups").cookie(loginAs("OPERATOR", b))).andExpect(status().isOk());
         Cookie operator = loginAs("OPERATOR", b);
         mvc.perform(get("/api/counterparties").param("role", "CUSTOMER").cookie(operator)).andExpect(status().isOk());
         mvc.perform(get("/api/products").cookie(operator)).andExpect(status().isOk());

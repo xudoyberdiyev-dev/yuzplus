@@ -110,6 +110,10 @@
     "kpiDefaultPct": {
       "name": "KPI foizi (standart)",
       "desc": "Savdo rejasida KPI foizi shu qiymat bilan oldindan toʻldiriladi; Direktor har reja uchun oʻzgartiradi. Masalan 7,5."
+    },
+    "markerStrictQueue": {
+      "name": "Markirovkachida qatʼiy navbat",
+      "desc": "Yoqilgan boʻlsa markirovkachi buyurtma tanlamaydi — «Keyingisini olish» eng eski boshlanmagan buyurtmani beradi (Ombor mudiri navbatsiz bera oladi). Oʻchirilsa — avvalgi roʻyxat koʻrinishi."
     }
   },
   "unit": {
@@ -124,7 +128,8 @@
     "DATE": "sana",
     "RDAY": "kun",
     "RSUM": "soʻm",
-    "DPCT": "%"
+    "DPCT": "%",
+    "BOOL": "1 — yoqilgan, 0 — oʻchiq"
   },
   "lastChange": "Oxirgi oʻzgarish: {t}, {n}",
   "defaultVal": "Standart qiymat",

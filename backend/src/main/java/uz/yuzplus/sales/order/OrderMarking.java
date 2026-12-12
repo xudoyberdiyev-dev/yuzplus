@@ -24,6 +24,8 @@ import uz.yuzplus.sales.order.MarkingModels.MarkCode;
 import uz.yuzplus.sales.order.MarkingModels.MarkCodePage;
 import uz.yuzplus.sales.order.MarkingModels.MarkKind;
 import uz.yuzplus.sales.order.MarkingModels.MarkLine;
+import uz.yuzplus.sales.order.MarkingModels.MarkMode;
+import uz.yuzplus.sales.order.MarkingModels.MarkerOption;
 import uz.yuzplus.sales.order.MarkingModels.MarkQueueItem;
 import uz.yuzplus.sales.order.MarkingModels.MarkStatus;
 import uz.yuzplus.sales.order.MarkingModels.MarkWork;
@@ -53,9 +55,14 @@ class OrderMarking {
     private final AuditLog audit;
 
     private final OrderQueue orderQueue;
+    private final uz.yuzplus.shared.settings.SystemSettings settings;
+    private final uz.yuzplus.notification.Notifications notifications;
 
-    OrderMarking(JdbcClient jdbc, AuditLog audit, OrderQueue orderQueue) {
+    OrderMarking(JdbcClient jdbc, AuditLog audit, OrderQueue orderQueue, uz.yuzplus.shared.settings.SystemSettings settings,
+            uz.yuzplus.notification.Notifications notifications) {
         this.orderQueue = orderQueue;
+        this.settings = settings;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.audit = audit;
     }
@@ -103,6 +110,7 @@ class OrderMarking {
     List<MarkQueueItem> queue(Actor actor) {
         List<MarkQueueItem> items = jdbc.sql("""
                 SELECT o.id, o.number, c.name AS customer, o.branch_id, o.mark_minutes, mk.full_name AS marker, o.marker_id, o.mark_started_at,
+                       o.assigned_marker_id, am.full_name AS assigned_marker,
                        o.status_changed_at, o.delivery_type, o.delivery_date, o.note, pk.full_name AS picker,
                        (SELECT s.invoice_number FROM sale s WHERE s.order_id = o.id ORDER BY s.id DESC LIMIT 1) AS invoice,
                        (SELECT coalesce(sum(l.qty) FILTER (WHERE lower(u.short_name) <> 'dona'), 0) FROM sales_order_line l
@@ -118,9 +126,9 @@ class OrderMarking {
                        (SELECT coalesce(sum(l.qty), 0) FROM sales_order_line l JOIN product p ON p.id = l.product_id
                         WHERE l.order_id = o.id AND p.marked AND (o.repick_line_ids IS NULL OR l.id = ANY (o.repick_line_ids))) AS total_qty
                 FROM sales_order o JOIN counterparty c ON c.id = o.customer_id LEFT JOIN employee mk ON mk.id = o.marker_id
-                LEFT JOIN employee pk ON pk.id = o.picker_id
+                LEFT JOIN employee pk ON pk.id = o.picker_id LEFT JOIN employee am ON am.id = o.assigned_marker_id
                 WHERE o.status = 'MARKING'
-                ORDER BY o.mark_started_at NULLS LAST, o.status_changed_at, o.id""")
+                ORDER BY o.mark_started_at NULLS LAST, (o.assigned_marker_id IS NOT NULL) DESC, o.urgent DESC, o.status_changed_at, o.id""")
                 .query((rs, n) -> {
                     if (!actor.canAccessBranch(rs.getLong("branch_id"))) {
                         return null;
@@ -131,7 +139,8 @@ class OrderMarking {
                             rs.getLong("total_qty"), rs.getInt("unmarked"), minutes, rs.getString("marker"), (Long) rs.getObject("marker_id"), started,
                             deadline(started, minutes), rs.getTimestamp("status_changed_at").toInstant(), rs.getLong("boxes"), rs.getLong("units"),
                             rs.getString("picker"), rs.getString("invoice"), OrderModels.DeliveryType.valueOf(rs.getString("delivery_type")),
-                            rs.getObject("delivery_date", LocalDate.class), rs.getString("note"), null);
+                            rs.getObject("delivery_date", LocalDate.class), rs.getString("note"), null, (Long) rs.getObject("assigned_marker_id"),
+                            rs.getString("assigned_marker"));
                 })
                 .list()
                 .stream()
@@ -157,9 +166,164 @@ class OrderMarking {
         return work(id, actor);
     }
 
-    /** «Markirovkani boshlash»: bitta faol ish (SPEC 5.2). */
+    // ---------- Q12-1: qatʼiy navbat ----------
+
+    /** Sozlama: markirovkachida qatʼiy navbat (standart — yoqilgan). */
+    boolean strict() {
+        return settings.value(uz.yuzplus.shared.settings.SettingKey.markerStrictQueue).signum() > 0;
+    }
+
+    private static final String HEAD_WHERE = """
+            WHERE o.status = 'MARKING' AND o.marker_id IS NULL
+              AND (o.assigned_marker_id IS NULL OR o.assigned_marker_id = :me)
+              AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)""";
+
+    /**
+     * Markirovkachi uchun navbat boshi: avval unga navbatsiz berilgani, keyin shoshilinch, keyin eng eski («Markirovkada»ga oʻtgan
+     * vaqti); boshqa markirovkachiga berilgani oʻtkaziladi. {@code lock} — parallel «Keyingisi»da ikki markirovkachi bir buyurtmani
+     * olmasin ({@code FOR UPDATE SKIP LOCKED}).
+     */
+    Optional<Long> head(Actor actor, boolean lock) {
+        if (!actor.allBranches() && actor.branchId() == null) {
+            return Optional.empty();
+        }
+        return jdbc.sql("SELECT o.id FROM sales_order o " + HEAD_WHERE
+                        + " ORDER BY (o.assigned_marker_id IS NOT NULL) DESC, o.urgent DESC, o.status_changed_at, o.id LIMIT 1"
+                        + (lock ? " FOR UPDATE OF o SKIP LOCKED" : ""))
+                .param("me", actor.employeeId())
+                .param("b", actor.allBranches() ? null : actor.branchId())
+                .query(Long.class)
+                .optional();
+    }
+
+    @Transactional(readOnly = true)
+    MarkMode mode(Actor actor) {
+        if (!actor.allBranches() && actor.branchId() == null) {
+            return new MarkMode(strict(), 0, 0, 0);
+        }
+        return jdbc.sql("""
+                SELECT count(*) AS w, count(*) FILTER (WHERE o.urgent) AS u, count(*) FILTER (WHERE o.assigned_marker_id = :me) AS a
+                FROM sales_order o\s""" + HEAD_WHERE)
+                .param("me", actor.employeeId())
+                .param("b", actor.allBranches() ? null : actor.branchId())
+                .query((rs, n) -> new MarkMode(strict(), rs.getInt("w"), rs.getInt("u"), rs.getInt("a")))
+                .single();
+    }
+
+    /** «Keyingisini olish»: navbat boshini qulflab oladi va markirovkani boshlaydi. Faol ish bor — 409; navbat boʻsh — 409. */
+    @Transactional
+    MarkWork next(Actor actor) {
+        String busy = jdbc.sql("SELECT number FROM sales_order WHERE marker_id = :m AND status = 'MARKING' LIMIT 1")
+                .param("m", actor.employeeId())
+                .query(String.class)
+                .optional()
+                .orElse(null);
+        if (busy != null) {
+            throw YuzplusException.conflict("marking.markerBusy", busy);
+        }
+        long id = head(actor, true).orElseThrow(() -> YuzplusException.conflict("marking.queueEmpty"));
+        MarkWork w = doStart(actor, id);
+        audit.record(AuditEntry.of("order.markNext", "sales_order", id));
+        return w;
+    }
+
+    /** Qatʼiy navbatda markirovkachi oʻzi tanlab boshlashi mumkinmi: faqat unga berilgani yoki navbat boshi. */
+    private void checkMayStart(Actor actor, long id) {
+        Long assigned = jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
+                .query((rs, n) -> (Long) rs.getObject(1)).single();
+        if (assigned != null) {
+            if (assigned != actor.employeeId()) {
+                throw YuzplusException.conflict("queue.assignedOtherMarker");
+            }
+            return;
+        }
+        if (head(actor, false).filter(h -> h == id).isEmpty()) {
+            throw YuzplusException.conflict("queue.notNext");
+        }
+    }
+
+    /** Navbatsiz berish (Ombor mudiri, orders.outOfQueue): boshlanmagan «Markirovkada» buyurtma tanlangan markirovkachiga; sabab majburiy. */
+    @Transactional
+    void assignMarker(Actor actor, long id, long markerId, String why) {
+        Head h = lock(id, actor);
+        if (h.status() != OrderStatus.MARKING) {
+            throw YuzplusException.conflict("order.badStatus", h.status().name());
+        }
+        if (h.markerId() != null) {
+            throw YuzplusException.conflict("marking.taken");
+        }
+        String r = why == null ? "" : why.strip();
+        if (r.isEmpty()) {
+            throw YuzplusException.badRequest("queue.reasonRequired");
+        }
+        boolean marker = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'marking.scan'
+                               WHERE e.id = :p AND e.status = 'ACTIVE' AND (e.branch_id = :b OR e.all_branches))""")
+                .param("p", markerId)
+                .param("b", h.branchId())
+                .query(Boolean.class)
+                .single();
+        if (!marker) {
+            throw YuzplusException.badRequest("queue.notMarker");
+        }
+        Long before = jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
+                .query((rs, n) -> (Long) rs.getObject(1)).single();
+        jdbc.sql("""
+                UPDATE sales_order SET assigned_marker_id = :p, assigned_marker_by = :by, assigned_marker_at = now(), assigned_marker_reason = :r,
+                       updated_at = now(), version = version + 1 WHERE id = :id""")
+                .param("p", markerId).param("by", actor.employeeId()).param("r", r).param("id", id).update();
+        audit.record(AuditEntry.of("order.outOfQueueMarker", "sales_order", id)
+                .change(before == null ? null : Map.of("marker", before), Map.of("marker", markerId))
+                .withReason(r));
+        notifications.notifyEmployees(List.of(markerId), notifications.message("ORDER_ASSIGNED", "queue.assignedMarker", "/marking",
+                "order-assigned-marker-" + id + "-" + markerId + "-" + System.currentTimeMillis(), h.number()));
+    }
+
+    @Transactional
+    void unassignMarker(Actor actor, long id) {
+        Head h = lock(id, actor);
+        Long before = jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
+                .query((rs, n) -> (Long) rs.getObject(1)).single();
+        if (before == null) {
+            return;
+        }
+        if (h.status() != OrderStatus.MARKING || h.markerId() != null) {
+            throw YuzplusException.conflict("order.badStatus", h.status().name());
+        }
+        jdbc.sql("""
+                UPDATE sales_order SET assigned_marker_id = NULL, assigned_marker_by = NULL, assigned_marker_at = NULL, assigned_marker_reason = NULL,
+                       updated_at = now(), version = version + 1 WHERE id = :id""").param("id", id).update();
+        audit.record(AuditEntry.of("order.outOfQueueMarkerOff", "sales_order", id).change(Map.of("marker", before), null));
+    }
+
+    /** Navbatsiz berish oynasi: filialdagi faol markirovkachilar, hozirgi ishi va unga berilganlar soni. */
+    @Transactional(readOnly = true)
+    List<MarkerOption> markers(Actor actor, long branchId) {
+        if (!actor.canAccessBranch(branchId)) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT e.id, e.full_name,
+                       (SELECT o.number FROM sales_order o WHERE o.marker_id = e.id AND o.status = 'MARKING' LIMIT 1) AS busy,
+                       (SELECT count(*) FROM sales_order o WHERE o.assigned_marker_id = e.id AND o.status = 'MARKING' AND o.marker_id IS NULL) AS assigned
+                FROM employee e JOIN role_permission rp ON rp.role_id = e.role_id AND rp.permission_key = 'marking.scan'
+                WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR e.all_branches) ORDER BY e.full_name""")
+                .param("b", branchId)
+                .query((rs, n) -> new MarkerOption(rs.getLong("id"), rs.getString("full_name"), rs.getString("busy"), rs.getInt("assigned")))
+                .list();
+    }
+
+    /** «Markirovkani boshlash»: bitta faol ish (SPEC 5.2). Q12-1: qatʼiy navbat yoqilgan boʻlsa — faqat navbat boshi yoki unga berilgani. */
     @Transactional
     MarkWork start(Actor actor, long id) {
+        return doStart(actor, id, true);
+    }
+
+    private MarkWork doStart(Actor actor, long id) {
+        return doStart(actor, id, false);
+    }
+
+    private MarkWork doStart(Actor actor, long id, boolean checkQueue) {
         Head h = lock(id, actor);
         if (h.status() != OrderStatus.MARKING) {
             throw YuzplusException.conflict("order.badStatus", h.status().name());
@@ -177,6 +341,9 @@ class OrderMarking {
                 .orElse(null);
         if (busy != null) {
             throw YuzplusException.conflict("marking.markerBusy", busy);
+        }
+        if (checkQueue && strict()) {
+            checkMayStart(actor, id);
         }
         jdbc.sql("UPDATE sales_order SET marker_id = :m, mark_started_at = now(), updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("m", actor.employeeId())

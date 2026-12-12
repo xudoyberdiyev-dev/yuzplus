@@ -91,8 +91,11 @@ class PermissionMatrixIT {
         assertThat(of("BRANCH_MANAGER")).contains("cash.close").doesNotContain("cash.closeApprove");
         assertThat(jdbc.sql("SELECT count(*) FROM permission WHERE key = 'cash.closeDiff'").query(Long.class).single()).isZero();
         assertThat(of("ACCOUNTANT")).contains("receipt.post", "lookups.items", "invoices.view", "invoices.send").doesNotContain("stock.view");
-        assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "orders.view", "messages.use");
-        assertThat(of("PICKER")).containsExactlyInAnyOrder("orders.view", "picking.do", "messages.use", "orders.hold");
+        // Q12-2 (egasi 12.12.2026): Yigʻuvchi va Markirovkachida buyurtmalar roʻyxati yoʻq; Operatorda «Muddat nazorati»
+        assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "messages.use");
+        assertThat(of("PICKER")).containsExactlyInAnyOrder("picking.do", "messages.use", "orders.hold");
+        assertThat(of("OPERATOR")).contains("expiry.view");
+        assertThat(of("CASHIER")).doesNotContain("products.view");
         assertThat(of("DRIVER")).containsExactlyInAnyOrder("trip.driver", "messages.use");
         // O12: rol/filialga yuborish — Direktor, Admin, Filial rahbari, Ombor mudiri
         assertThat(of("WAREHOUSE_MANAGER")).contains("messages.use", "messages.broadcast");

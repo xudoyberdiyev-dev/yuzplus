@@ -9,6 +9,8 @@ import java.math.BigDecimal;
 public enum SettingKey {
     expiryWarnDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     invRemindDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
+    /** Q12-1 (egasi 12.12.2026): markirovkachida qatʼiy navbat — 1 yoqilgan (standart), 0 — avvalgi roʻyxat koʻrinishi. */
+    markerStrictQueue(Section.WH, Kind.BOOL, Scope.DIRECTOR),
     /** Kirimda yaroqlilik muddati shuncha kundan kam qolsa — ogohlantirish (HQ3, egasi 01.12.2026; standart 90). */
     receiptMinShelfDays(Section.WH, Kind.DAY, Scope.DIRECTOR),
     /** KR1.2 (egasi 01.12.2026): shu taʼminotchidan shu mahsulot+partiya shuncha kun ichida kiritilgan boʻlsa — ogohlantirish (standart 30). */
@@ -53,7 +55,9 @@ public enum SettingKey {
         /** So'm, 0 — o'chiq (limit). */
         RSUM(0, 0),
         /** Foiz, ikki xonagacha kasr (masalan 7,5). */
-        DPCT(0, 100);
+        DPCT(0, 100),
+        /** Yoqilgan / oʻchirilgan: 1 yoki 0 (Q12-1). */
+        BOOL(0, 1);
 
         private final long min;
         private final long max;

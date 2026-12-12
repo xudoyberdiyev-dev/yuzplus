@@ -81,6 +81,45 @@ class MarkingController {
         return marking.queue(actor());
     }
 
+    @GetMapping("/mode")
+    @PreAuthorize("hasAnyAuthority('marking.scan', 'orders.queue')")
+    @Operation(summary = "Q12-1: markirovkachi paneli rejimi", description = "Qatʼiy navbat yoqilganmi (sozlama) va «Keyingisi» uchun sonlar.")
+    MarkingModels.MarkMode mode() {
+        return marking.mode(actor());
+    }
+
+    @PostMapping("/next")
+    @PreAuthorize("hasAuthority('marking.scan')")
+    @Operation(summary = "Q12-1: keyingisini olish", description = "Qatʼiy navbat: avval shu markirovkachiga navbatsiz berilgani, keyin shoshilinch, "
+            + "keyin eng eski boshlanmagan; markirovka darhol boshlanadi. Parallel chaqiruvda ikki markirovkachi bir buyurtmani olmaydi. Navbat boʻsh — 409.")
+    MarkWork next() {
+        return marking.next(actor());
+    }
+
+    @PostMapping("/orders/{id}/assign")
+    @PreAuthorize("hasAuthority('orders.outOfQueue')")
+    @Operation(summary = "Q12-1: navbatsiz berish (markirovkachiga)", description = "Boshlanmagan «Markirovkada» buyurtma tanlangan markirovkachiga — "
+            + "uning «Keyingisi»da birinchi chiqadi; sabab majburiy, audit, bildirishnoma.")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void assign(@PathVariable long id, @jakarta.validation.Valid @RequestBody MarkingModels.AssignMarkerRequest r) {
+        marking.assignMarker(actor(), id, r.markerId(), r.reason());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/orders/{id}/assign")
+    @PreAuthorize("hasAuthority('orders.outOfQueue')")
+    @Operation(summary = "Q12-1: navbatsiz berishni bekor qilish")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void unassign(@PathVariable long id) {
+        marking.unassignMarker(actor(), id);
+    }
+
+    @GetMapping("/markers")
+    @PreAuthorize("hasAuthority('orders.outOfQueue')")
+    @Operation(summary = "Q12-1: markirovkachilar (navbatsiz berish oynasi)")
+    List<MarkingModels.MarkerOption> markers(@org.springframework.web.bind.annotation.RequestParam long branchId) {
+        return marking.markers(actor(), branchId);
+    }
+
     @GetMapping("/mine")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Mening markirovkam", description = "Faol ish bo'lmasa — 204.")

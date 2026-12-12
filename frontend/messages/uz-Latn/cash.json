@@ -453,9 +453,6 @@
     "sysNote": "{d} kun oxiri",
     "diff": "Farq",
     "diffNote": "Farq sababi (izoh)",
-    "pinWho": "Tasdiqlovchi",
-    "pin": "Filial rahbari PIN kodi",
-    "noApprovers": "Farqni tasdiqlay oladigan xodim yoʻq. Direktor «Rollar» sahifasida «Kassa: farqni imzolash» ruxsatini bersin.",
     "closeBtn": "Kunni yopish",
     "back": "Orqaga",
     "match": "Mos keldi — sanoq tizim qoldigʻiga teng",
@@ -463,29 +460,41 @@
     "over": "Ortiqcha: {s} soʻm",
     "closedB": "{d} kassa kuni yopilgan",
     "closedBy": "Yopdi: {who}, {at}",
-    "pinBy": "PIN bilan tasdiqladi: {who}",
     "corr": "Farq {n} kassa operatsiyasi bilan tizim qoldigʻiga kiritildi — qoldiq sanoqqa tenglashdi.",
     "lastClosed": "Oxirgi yopilgan kun: {d}",
-    "pending": "Tasdiqlashni kutayotgan chiqim bor ({n} ta). Avval Filial rahbari tasdiqlasin yoki rad etsin.",
+    "pending": "Tasdiqlashni kutayotgan chiqim bor ({n} ta). Avval Direktor yoki Bosh administrator tasdiqlasin yoki rad etsin.",
     "e": {
       "closeFirst": "Avval {d} kunini yoping",
       "count": "Sanoq kiritilmagan",
       "pending": "Tasdiqlashni kutayotgan chiqim bor — avval tasdiqlansin yoki rad etilsin",
-      "diffNote": "Farq bor — izoh majburiy",
-      "pinPick": "Avval tasdiqlovchini tanlang",
-      "pin": "Farq bor — tasdiqlovchining PIN kodi kerak"
+      "diffNote": "Farq bor — izoh majburiy"
     },
     "vsTitle": "Kunni yopib boʻlmaydi: {n} ta muammo",
     "vsSub": "Muammoni bosing — tegishli joyga oʻtasiz.",
     "close": "Yopish",
     "dCloseT": "{a} · {d} kunini yopasizmi?",
     "dClose1": "Tizim qoldigʻi {a}, sanoq {b}.",
-    "dClose2": "Farq kassa operatsiyasi (KO) bilan avtomatik rasmiylashtiriladi — tizim qoldigʻi sanoqqa tenglashadi.",
+    "dClose2": "Farq tasdiqdan keyin kassa operatsiyasi (KO) bilan avtomatik rasmiylashtiriladi — tizim qoldigʻi sanoqqa tenglashadi.",
     "dClose3": "{d} sanasiga yangi kassa hujjati kiritilmaydi.",
     "tClosed": "{d} kassa kuni yopildi",
-    "forbidden": "Kunni Kassir yoki Filial rahbari yopadi",
+    "forbidden": "Kunni Kassir yoki Filial rahbari yopadi, Direktor yoki Bosh administrator tasdiqlaydi",
     "noCash": "Kassa topilmadi. Kassa sahifasidan kassani tanlang.",
-    "openClose": "Yopilgan kunni ochish"
+    "openClose": "Yopilgan kunni ochish",
+    "dayClosing": "Kun yopilmoqda",
+    "waitingB": "{d} kassa kuni yopilmoqda — tasdiq kutmoqda",
+    "waitingMe": "Sanoqni tekshirib, tasdiqlang yoki sabab bilan rad eting",
+    "waitingDir": "Direktor yoki Bosh administrator tasdiqlaydi (dasturda yoki Telegramda). Shu kunga kassa yozuvi kiritilmaydi.",
+    "approvedBy": "Tasdiqladi: {who}",
+    "rejectedB": "Oldingi sanoq rad etildi — {who}",
+    "rejectedT": "Sabab: {r}. Qayta sanab, yana yuboring.",
+    "approveBtn": "Tasdiqlash",
+    "rejectBtn": "Rad etish",
+    "rejectT": "{a} · {d} kunini yopishni rad etasizmi?",
+    "rejectReason": "Rad etish sababi (kassir qayta sanaydi)",
+    "tSent": "{d} kuni tasdiqqa yuborildi — Direktor yoki Bosh administrator tasdiqlaydi",
+    "tRejected": "{d} kunini yopish rad etildi — kassirga xabar ketdi",
+    "dClose4": "Kun «Yopilmoqda» boʻladi — Direktor yoki Bosh administrator tasdiqlagach yopiladi.",
+    "dClose4Self": "Siz tasdiqlovchisiz — kun darhol yopiladi."
   },
   "shortages": {
     "title": "Xodim kamomadlari",
@@ -665,5 +674,10 @@
     "rejectedDesc": "{s} soʻm — {c} qarzida qoldi",
     "emptyTitle": "Tasdiqlanmagan online toʻlov yoʻq",
     "emptyDescription": "Haydovchi online toʻlov olganda shu yerda paydo boʻladi."
+  },
+  "closeStatus": {
+    "PENDING": "Yopilmoqda",
+    "CLOSED": "Yopilgan",
+    "REJECTED": "Rad etilgan"
   }
 }

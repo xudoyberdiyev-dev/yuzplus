@@ -395,12 +395,28 @@ export function TransfersTab(props: { branchId: number }) {
 
 // ===== Yopilgan kunlar =====
 
+/** Q12-3: Yopilmoqda (tasdiq kutmoqda) / Yopilgan / Rad etilgan — ikonka + soʻz + rang. */
+export function CloseStatusBadge({ status }: { status: DayClose["status"] }) {
+  const tc = useTranslations("cash.closeStatus");
+  const map = {
+    PENDING: { tone: "warning", icon: Hourglass },
+    CLOSED: { tone: "success", icon: LockKeyhole },
+    REJECTED: { tone: "danger", icon: CircleX },
+  } as const;
+  return (
+    <Badge tone={map[status].tone} icon={map[status].icon}>
+      {tc(status)}
+    </Badge>
+  );
+}
+
 export function ClosesTab(props: { branchId: number }) {
   const tc = useTranslations("cash");
   const router = useRouter();
   const list = useDayCloses(props.branchId, true);
   const columns: TableColumn<DayClose>[] = [
     { key: "closeDate", title: tc("col.day"), render: (c) => formatIsoDate(c.closeDate) },
+    { key: "status", title: tc("col.status"), render: (c) => <CloseStatusBadge status={c.status} /> },
     { key: "account", title: tc("col.cash") },
     { key: "expected", title: tc("col.expected"), align: "right", render: (c) => money(c.expected) },
     { key: "counted", title: tc("col.counted"), align: "right", render: (c) => money(c.counted) },

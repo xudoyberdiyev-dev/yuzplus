@@ -125,6 +125,10 @@ jobs:
           done
           cat ../backend.log
           exit 1
+      - name: E2E sozlamalari (Q12-1 — markirovkachi qatʼiy navbati roʻyxat oqimidagi eski e2e uchun oʻchiriladi; yangi rejim mock bilan sinaladi)
+        env:
+          PGPASSWORD: yuzplus
+        run: psql -h localhost -U yuzplus -d yuzplus -c "UPDATE app_setting SET value = 0 WHERE key = 'markerStrictQueue'"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           package_json_file: frontend/package.json

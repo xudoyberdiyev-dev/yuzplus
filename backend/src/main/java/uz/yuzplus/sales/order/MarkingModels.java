@@ -62,13 +62,27 @@ final class MarkingModels {
             OrderModels.DeliveryType deliveryType,
             @Schema(nullable = true) LocalDate deliveryDate,
             @Schema(nullable = true, description = "Buyurtma izohi") String note,
-            @Schema(nullable = true, description = "NQ: kutish holati") OrderQueue.QueueInfo queue) {
+            @Schema(nullable = true, description = "NQ: kutish holati") OrderQueue.QueueInfo queue,
+            @Schema(nullable = true, description = "Q12-1: navbatsiz berilgan markirovkachi") Long assignedMarkerId,
+            @Schema(nullable = true) String assignedMarker) {
 
         MarkQueueItem withQueue(OrderQueue.QueueInfo q) {
             return new MarkQueueItem(id, number, customer, lines, totalQty, unmarkedLines, markMinutes, marker, markerId, markStartedAt, deadline,
-                    statusChangedAt, boxesNeeded, unitsNeeded, picker, invoice, deliveryType, deliveryDate, note, q);
+                    statusChangedAt, boxesNeeded, unitsNeeded, picker, invoice, deliveryType, deliveryDate, note, q, assignedMarkerId,
+                    assignedMarker);
         }
     }
+
+    /** Q12-1: markirovkachi paneli rejimi — qatʼiy navbat yoqilganmi va sonlar. */
+    record MarkMode(@Schema(description = "Qatʼiy navbat (sozlama markerStrictQueue)") boolean strict,
+            @Schema(description = "Shu markirovkachi olishi mumkin boʻlgan boshlanmagan buyurtmalar") int waiting,
+            @Schema(description = "Shulardan shoshilinch") int urgent,
+            @Schema(description = "Shulardan unga navbatsiz berilgan") int assignedToMe) {}
+
+    record AssignMarkerRequest(@jakarta.validation.constraints.NotNull(message = "{validation.required}") Long markerId,
+            @jakarta.validation.constraints.Size(max = 300) String reason) {}
+
+    record MarkerOption(long id, String name, @Schema(nullable = true) String busyWith, int assigned) {}
 
     record MarkBatch(long batchId, String batch, LocalDate expiryDate, int qty, int scanned) {}
 

@@ -16,7 +16,8 @@ export const CASH_APPROVE = "cash.approve";
 export const CASH_SUPERVISE = "cash.supervise";
 export const CASH_CANCEL = "cash.cancel";
 export const CASH_CLOSE = "cash.close";
-export const CASH_CLOSE_DIFF = "cash.closeDiff";
+/** Q12-3: kunni yopishni tasdiqlash — faqat Direktor va Bosh administrator. */
+export const CASH_CLOSE_APPROVE = "cash.closeApprove";
 
 /** Kassadan shu summadan katta chiqim Filial rahbari tasdigʻini talab qiladi (SPEC 5.5). */
 export const APPROVAL_LIMIT = "2000000.00";

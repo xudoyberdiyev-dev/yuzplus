@@ -4207,6 +4207,11 @@ class OrderIT {
                 .andExpect(jsonPath("$.queue.urgentReason").value("Kasalxona buyurtmasi"))
                 .andExpect(jsonPath("$.queue.level").value("NORMAL"));
         assertThat(nextId(picker)).isEqualTo(o3);
+        // Q12-2: Yigʻuvchida buyurtmalar roʻyxati yoʻq, lekin oʻz panelidagi (ombor bosqichidagi) buyurtma kartasi va ombor fakturasi ochiladi
+        mvc.perform(get("/api/orders").cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/orders/" + o3).cookie(picker)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(o3));
+        mvc.perform(get("/api/orders/" + o3 + "/invoice-forms/WAREHOUSE2/xlsx").cookie(picker)).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + o3 + "/invoice-forms/CLIENT1/xlsx").cookie(picker)).andExpect(status().isNotFound());
 
         // Toʻxtatish: Ombor mudiri «Tovar yoʻq»; Operator «Tovar yoʻq» — yoʻq, «Boshqa» — izohsiz yoʻq
         send(post("/api/orders/" + o1 + "/hold"), operator, "{\"reason\":\"NO_STOCK\"}").andExpect(status().isForbidden());

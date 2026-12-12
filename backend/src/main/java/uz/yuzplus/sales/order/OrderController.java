@@ -177,11 +177,20 @@ class OrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('orders.view', 'approvals.view')")
-    @Operation(summary = "Buyurtma", description = "Qoralamada — joriy narxlar, qoldiq va «N ta muammo» paneli.")
-    OrderDetail get(@PathVariable long id) {
-        return detail(id);
+    @PreAuthorize("hasAnyAuthority('orders.view', 'approvals.view', 'picking.do', 'marking.scan')")
+    @Operation(summary = "Buyurtma", description = "Qoralamada — joriy narxlar, qoldiq va «N ta muammo» paneli. Q12-2: Yigʻuvchi / Markirovkachi "
+            + "(roʻyxat ruxsatisiz) — faqat ombor bosqichidagi buyurtma (oʻz paneli uchun).")
+    OrderDetail get(@PathVariable long id, Authentication auth) {
+        OrderDetail d = detail(id);
+        if (!has(auth, "orders.view") && !has(auth, "approvals.view") && !WAREHOUSE_STAGES.contains(d.status())) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        return d;
     }
+
+    /** Q12-2: Yigʻuvchi va Markirovkachi koʻradigan bosqichlar (navbat → hujjatlash). */
+    static final java.util.Set<OrderStatus> WAREHOUSE_STAGES = java.util.EnumSet.of(OrderStatus.QUEUED, OrderStatus.PICKING,
+            OrderStatus.MARKING, OrderStatus.CHECKING, OrderStatus.DOCUMENTING);
 
     @GetMapping(value = "/{id}/invoice/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")

@@ -1,9 +1,8 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Calculator,
-  Check,
   CircleAlert,
   CircleCheck,
   CircleMinus,
@@ -13,9 +12,11 @@ import {
   Lock,
   LockKeyhole,
   LockOpen,
+  Hourglass,
   Sigma,
+  ThumbsDown,
+  ThumbsUp,
   TriangleAlert,
-  User,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -39,7 +40,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { CASH_CLOSE, toCents, useClosePreview, useDayCloses } from "./api";
+import { CASH_CLOSE, CASH_CLOSE_APPROVE, toCents, useClosePreview, useDayCloses } from "./api";
 import {
   BANKNOTES,
   checkClose,
@@ -48,6 +49,7 @@ import {
   diffOf,
   diffTone,
   hasDiff,
+  needsNote,
   type CloseError,
   type CountMode,
   type DiffTone,
@@ -57,18 +59,11 @@ import { refreshMoney } from "./op-dialogs";
 const TONE_TEXT: Record<DiffTone, string> = { success: "text-success", danger: "text-danger", warning: "text-warning" };
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-function useApprovers(accountId: number | null, enabled: boolean) {
-  return useQuery({
-    queryKey: ["cash-close", "approvers", accountId],
-    queryFn: () => unwrap(api.GET("/api/cash-close/approvers", { params: { query: { accountId: accountId as number } } })),
-    enabled: enabled && accountId != null,
-  });
-}
-
 /**
  * Kassa kunini yopish — toʻliq sahifa (prototip `CashClose`): `/cash/close?acct=…&date=YYYY-MM-DD`.
- * Sanoq kupyuralar boʻyicha yoki jami summa; farq boʻlsa — izoh, tasdiqlovchi (cash.closeDiff) va uning PIN kodi.
- * Farq tuzatuvchi KO bilan avtomatik yoziladi (backend). Yopilgan kun — faqat koʻrish.
+ * Q12-3 (egasi 12.12.2026): kassir sanaydi (farq chegaradan katta boʻlsa — izoh) → «Yopilmoqda» → tasdiq faqat Direktor yoki
+ * Bosh administrator (cash.closeApprove; Telegram tugmasi ham) → farq tuzatuvchi KO bilan, kun «Yopilgan». Rad etilsa — sabab
+ * bilan, kassir qayta sanaydi. Yopilmoqda / yopilgan kun — faqat koʻrish.
  */
 export function CashClosePage() {
   const t = useTranslations("cash.closePage");
@@ -77,7 +72,8 @@ export function CashClosePage() {
   const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
-  const allowed = can(me.data, CASH_CLOSE);
+  const approver = can(me.data, CASH_CLOSE_APPROVE);
+  const allowed = can(me.data, CASH_CLOSE) || approver;
   const acctId = Number(params.get("acct")) || null;
   const dateParam = params.get("date");
   const date = dateParam && ISO.test(dateParam) ? dateParam : null;
@@ -87,15 +83,18 @@ export function CashClosePage() {
   const preview = useClosePreview(account ? account.id : null, date);
   const closes = useDayCloses(account?.branchId ?? null, account != null);
   const closeDate = preview.data?.closeDate ?? null;
-  const rec = closes.data?.find((c) => c.accountId === acctId && c.closeDate === closeDate) ?? null;
+  const forDay = (closes.data ?? []).filter((c) => c.accountId === acctId && c.closeDate === closeDate);
+  const rec = forDay.find((c) => c.status !== "REJECTED") ?? null;
+  const rejected = rec ? null : (forDay.find((c) => c.status === "REJECTED") ?? null);
   const closed = rec != null;
+  const waiting = rec?.status === "PENDING";
 
   const [mode, setMode] = useState<CountMode>("den");
   const [counts, setCounts] = useState<Record<number, string>>({});
   const [total, setTotal] = useState("");
   const [note, setNote] = useState("");
-  const [approverId, setApproverId] = useState<number | null>(null);
-  const [pin, setPin] = useState("");
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
   const [vs, setVs] = useState<CloseError[] | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -107,7 +106,8 @@ export function CashClosePage() {
   const diff = rec ? rec.diff : diffOf(counted, system);
   const tone = diffTone(diff);
   const withDiff = hasDiff(diff);
-  const approvers = useApprovers(account?.id ?? null, withDiff && !closed);
+  const tolerance = preview.data?.tolerance ?? "0.00";
+  const noteRequired = needsNote(diff, tolerance);
   const errors = preview.data
     ? checkClose({
         date: preview.data.closeDate,
@@ -116,8 +116,7 @@ export function CashClosePage() {
         counted,
         diff,
         note,
-        approverId,
-        pin,
+        tolerance,
       })
     : [];
   const fieldErr = (f: CloseError["field"]) => tried && errors.some((e) => e.field === f);
@@ -149,19 +148,40 @@ export function CashClosePage() {
             closeDate,
             ...closeBody(mode, counts, total),
             note: note.trim() || undefined,
-            pin: withDiff ? pin : undefined,
-            approverId: withDiff ? (approverId ?? undefined) : undefined,
           },
         }),
       );
       await refreshMoney(qc);
       await qc.invalidateQueries({ queryKey: ["cash-close"] });
       setConfirm(false);
-      setPin("");
-      toast({ tone: "success", title: t("tClosed", { d }) });
+      toast({ tone: "success", title: approver ? t("tClosed", { d }) : t("tSent", { d }) });
     } catch (e) {
       setConfirm(false);
-      setPin("");
+      setError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function decide(approve: boolean) {
+    if (!rec) return;
+    if (!approve && !reason.trim()) return;
+    setPending(true);
+    setError(null);
+    try {
+      await ensureCsrf();
+      await unwrap(
+        approve
+          ? api.POST("/api/cash-close/{id}/approve", { params: { path: { id: rec.id } } })
+          : api.POST("/api/cash-close/{id}/reject", { params: { path: { id: rec.id } }, body: { reason: reason.trim() } }),
+      );
+      await refreshMoney(qc);
+      await qc.invalidateQueries({ queryKey: ["cash-close"] });
+      setRejecting(false);
+      setReason("");
+      toast({ tone: "success", title: approve ? t("tClosed", { d }) : t("tRejected", { d }) });
+    } catch (e) {
+      setRejecting(false);
       setError(e);
     } finally {
       setPending(false);
@@ -169,14 +189,29 @@ export function CashClosePage() {
   }
 
   const banners: { tone: "success" | "danger" | "warning"; icon: LucideIcon; title?: string; text: string }[] = [];
-  if (rec) {
+  if (rec && waiting) {
+    banners.push({
+      tone: "warning",
+      icon: Hourglass,
+      title: t("waitingB", { d }),
+      text:
+        t("closedBy", { who: rec.closedBy, at: formatDateTime(new Date(rec.closedAt)) }) + " · " + t(approver ? "waitingMe" : "waitingDir"),
+    });
+  } else if (rec) {
     banners.push({
       tone: "success",
       icon: Lock,
       title: t("closedB", { d }),
       text:
         t("closedBy", { who: rec.closedBy, at: formatDateTime(new Date(rec.closedAt)) }) +
-        (rec.approvedBy ? ` · ${t("pinBy", { who: rec.approvedBy })}` : ""),
+        (rec.approvedBy ? ` · ${t("approvedBy", { who: rec.approvedBy })}` : ""),
+    });
+  } else if (rejected) {
+    banners.push({
+      tone: "danger",
+      icon: ThumbsDown,
+      title: t("rejectedB", { who: rejected.rejectedBy ?? "—" }),
+      text: t("rejectedT", { r: rejected.rejectReason ?? "" }),
     });
   }
   if (counted != null && tone) {
@@ -209,7 +244,11 @@ export function CashClosePage() {
         title={t("title")}
         number={d}
         status={
-          closed ? (
+          waiting ? (
+            <Badge tone="warning" icon={Hourglass}>
+              {t("dayClosing")}
+            </Badge>
+          ) : closed ? (
             <Badge tone="success" icon={Lock}>
               {t("dayClosed")}
             </Badge>
@@ -224,12 +263,22 @@ export function CashClosePage() {
           <Steps
             steps={[
               { label: t("dayOpen"), state: closed ? "done" : "cur" },
-              { label: t("dayClosed"), state: closed ? "cur" : "next" },
+              { label: t("dayClosing"), state: waiting ? "cur" : closed ? "done" : "next" },
+              { label: t("dayClosed"), state: closed && !waiting ? "cur" : "next" },
             ]}
           />
         }
         actions={
-          closed ? null : (
+          waiting && approver ? (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" icon={ThumbsDown} disabled={pending} onClick={() => setRejecting(true)}>
+                {t("rejectBtn")}
+              </Button>
+              <Button icon={ThumbsUp} loading={pending} onClick={() => void decide(true)}>
+                {t("approveBtn")}
+              </Button>
+            </div>
+          ) : closed ? null : (
             <Button icon={LockKeyhole} loading={pending} onClick={submit}>
               {t("closeBtn")}
             </Button>
@@ -362,7 +411,7 @@ export function CashClosePage() {
             <section data-f="note" className="flex flex-col gap-3 rounded-card border border-border bg-surface px-4 py-3.5">
               <label className="flex flex-col gap-1.5">
                 <span className="text-caption font-medium">
-                  {t("diffNote")} <span className="text-danger">*</span>
+                  {t("diffNote")} {noteRequired ? <span className="text-danger">*</span> : null}
                 </span>
                 <textarea
                   value={rec ? (rec.note ?? "") : note}
@@ -376,61 +425,6 @@ export function CashClosePage() {
                   )}
                 />
               </label>
-              {!closed ? (
-                <div data-f="pin" className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-caption font-medium">
-                      {t("pinWho")} <span className="text-danger">*</span>
-                    </span>
-                    {approvers.isPending ? (
-                      <Skeleton className="h-8 w-40" />
-                    ) : (approvers.data ?? []).length === 0 ? (
-                      <span className="text-caption text-warning">{t("noApprovers")}</span>
-                    ) : (
-                      <div className="flex flex-wrap gap-1.5">
-                        {(approvers.data ?? []).map((a) => {
-                          const on = approverId === a.id;
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              aria-pressed={on}
-                              title={a.role}
-                              onClick={() => setApproverId(a.id)}
-                              className={cn(
-                                "flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]",
-                                on ? "border-primary bg-primary-soft" : "border-border bg-surface",
-                              )}
-                            >
-                              {on ? <Check size={14} strokeWidth={1.5} aria-hidden /> : <User size={14} strokeWidth={1.5} aria-hidden />}
-                              {a.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-caption font-medium">
-                      {t("pin")} <span className="text-danger">*</span>
-                    </span>
-                    <input
-                      type="password"
-                      value={pin}
-                      onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      maxLength={6}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="••••"
-                      aria-label={t("pin")}
-                      className={cn(
-                        "h-[34px] w-[120px] rounded-control border px-3 font-mono text-[16px] tracking-[0.3em] outline-none focus:border-primary",
-                        fieldErr("pin") ? "border-danger" : "border-border",
-                      )}
-                    />
-                  </label>
-                </div>
-              ) : null}
             </section>
           ) : null}
         </aside>
@@ -509,8 +503,31 @@ export function CashClosePage() {
               <ConfirmItem icon={Info} text={t("dClose2")} />
             </>
           ) : null}
+          <ConfirmItem icon={Hourglass} text={t(approver ? "dClose4Self" : "dClose4")} />
           <ConfirmItem icon={Lock} text={t("dClose3", { d })} />
         </ul>
+      </Modal>
+
+      <Modal
+        open={rejecting}
+        onClose={() => setRejecting(false)}
+        title={t("rejectT", { a: account.name, d })}
+        tone="danger"
+        primaryAction={{ label: t("rejectBtn"), onClick: () => void decide(false), loading: pending, disabled: !reason.trim() }}
+        secondaryAction={{ label: t("back"), onClick: () => setRejecting(false) }}
+      >
+        <label className="flex flex-col gap-1.5">
+          <span className="text-caption font-medium">
+            {t("rejectReason")} <span className="text-danger">*</span>
+          </span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            maxLength={300}
+            className="resize-y rounded-control border border-border bg-surface px-3 py-[7px] text-body outline-none focus:border-primary"
+          />
+        </label>
       </Modal>
     </div>
   );
