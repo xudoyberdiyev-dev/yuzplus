@@ -435,7 +435,7 @@ function ProductCell({ row }: { row: AvgSalesRow }) {
   return (
     <>
       <div className="font-semibold text-text-primary">{row.name}</div>
-      {sub ? <div className="text-body text-text-secondary">{sub}</div> : null}
+      {sub ? <div className="text-caption text-text-secondary">{sub}</div> : null}
     </>
   );
 }
