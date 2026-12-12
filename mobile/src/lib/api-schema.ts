@@ -8582,6 +8582,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sozlamalarning hozirgi taʼsiri
+         * @description Oxirgi 30 kunda joriy qiymat bilan qoida necha marta ishlagani (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi).
+         */
+        get: operations["effects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/print": {
         parameters: {
             query?: never;
@@ -8632,6 +8652,30 @@ export interface paths {
         /** Tizim holati: server xatolari (24 soat, 7 kun), eng koʻp uchraganlari va oxirgi 20 tasi */
         get: operations["status_3"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/telegram-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram kunlik hisobot qabul qiluvchilari
+         * @description Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.
+         */
+        get: operations["telegramReportRecipients"];
+        /**
+         * Kunlik hisobot qabul qiluvchilarini saqlash
+         * @description Faqat Telegram bogʻlagan faol xodimlar. Audit: settings.telegramReport.
+         */
+        put: operations["saveTelegramReportRecipients"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18648,6 +18692,14 @@ export interface components {
             /** @description O'chirilgan xabarda null */
             text?: string;
         };
+        /** @description Kunlik hisobot qabul qiluvchisi boʻlishi mumkin boʻlgan xodim (Telegram bogʻlagan, faol) */
+        ReportCandidate: {
+            /** Format: int64 */
+            employeeId: number;
+            name: string;
+            role: string;
+            selected: boolean;
+        };
         ReportCode: {
             batch?: string;
             branch: string;
@@ -18706,6 +18758,19 @@ export interface components {
             to: string;
             /** Format: int64 */
             total: number;
+        };
+        ReportRecipients: {
+            botEnabled: boolean;
+            candidates: components["schemas"]["ReportCandidate"][];
+            /**
+             * Format: date
+             * @description Oxirgi yuborilgan kun
+             */
+            lastSent?: string;
+            reportTime: string;
+        };
+        ReportRecipientsUpdate: {
+            employeeIds: number[];
         };
         ReserveBulkRequest: {
             groups: components["schemas"]["ReserveGroupKey"][];
@@ -19342,6 +19407,13 @@ export interface components {
         SetPinRequest: {
             currentPassword: string;
             pin: string;
+        };
+        /** @description Q12-5: sozlamaning «Hozirgi taʼsiri» — joriy qiymat bilan oxirgi 30 kunda qoida necha marta ishlagan */
+        SettingEffect: {
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
         };
         SettingValue: {
             /** @enum {string} */
@@ -33670,6 +33742,26 @@ export interface operations {
             };
         };
     };
+    effects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingEffect"][];
+                };
+            };
+        };
+    };
     updatePrint: {
         parameters: {
             query?: never;
@@ -33736,6 +33828,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemErrorStatus"];
+                };
+            };
+        };
+    };
+    telegramReportRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRecipients"];
+                };
+            };
+        };
+    };
+    saveTelegramReportRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRecipientsUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRecipients"];
                 };
             };
         };
