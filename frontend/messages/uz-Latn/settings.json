@@ -277,5 +277,34 @@
     "desc": "Tasdiq soʻrovlari va eslatmalar shu bot orqali keladi. Telegramni bogʻlagan xodimlar: {n} ta (Profil → «Telegramni ulash»).",
     "on": "Ulangan",
     "off": "Ulanmagan"
+  },
+  "pinRow": {
+    "name": "PIN himoyasi",
+    "desc": "Tasdiqlash PIN kodi {n} marta notoʻgʻri kiritilsa, tasdiqlash {m} daqiqaga bloklanadi."
+  },
+  "req": {
+    "title": "Kompaniya rekvizitlari",
+    "desc": "Faktura, akt sverka, nakladnoy, TTN va etiketkalar shu rekvizitlar bilan chop etiladi. Har filial — alohida yuridik shaxs.",
+    "edit": "Filiallarda tahrirlash",
+    "empty": "Faol filial yoʻq.",
+    "full": "Toʻliq",
+    "gaps": "{n, plural, other {# ta maydon boʻsh}}",
+    "missing": "Hujjatlarda boʻsh qoladi: {f}. Filial kartasida toʻldiring.",
+    "f": {
+      "tin": "STIR",
+      "address": "Manzil",
+      "bank": "Bank",
+      "account": "H/r",
+      "director": "Rahbar",
+      "accountant": "Bosh buxgalter"
+    },
+    "g": {
+      "legalName": "yuridik nomi",
+      "tin": "STIR",
+      "address": "manzil",
+      "bank": "bank hisobi",
+      "director": "rahbar",
+      "accountant": "bosh buxgalter"
+    }
   }
 }
