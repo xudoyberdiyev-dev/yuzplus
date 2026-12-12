@@ -612,8 +612,13 @@ test("Kassir: oʻz kassasiga kirim va katta chiqim — tasdiqqa", async ({ page 
   await expect(page.getByRole("button", { name: "Tasdiqlash", exact: true })).toHaveCount(0);
 });
 
-test("Filial rahbari: kassirning katta chiqimini tasdiqlaydi", async ({ page }) => {
+test("Q12-4: kassirning katta chiqimini Filial rahbari tasdiqlay olmaydi, Direktor tasdiqlaydi", async ({ page }) => {
   await login(page, "manager.1", PASSWORD);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/cash");
+  await expect(page.getByRole("button", { name: /Kassa 2/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tasdiqlash", exact: true })).toHaveCount(0);
+  await login(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash");
   await expect(page.getByRole("heading", { name: /Tasdiqlashni kutmoqda/ })).toBeVisible();
