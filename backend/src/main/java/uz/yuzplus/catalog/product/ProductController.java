@@ -55,7 +55,7 @@ class ProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('products.view', 'prices.view')")
+    @PreAuthorize("hasAuthority('products.view')")
     @Operation(summary = "Mahsulotlar ro'yxati", description = "Qidiruv lotin/kirill farqsiz: nom, kod, shtrix-kod, IKPU, Farm ID, "
             + "ishlab chiqaruvchi. Yorliqlar soni va filtr variantlari (soni bilan) bilan.")
     ProductPage list(

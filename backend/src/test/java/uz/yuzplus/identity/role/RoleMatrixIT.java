@@ -73,7 +73,7 @@ class RoleMatrixIT {
         Cookie admin = login(employee("ADMIN"));
         mvc.perform(get("/api/roles/matrix").cookie(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.permissions", hasSize(170)))
+                .andExpect(jsonPath("$.permissions", hasSize(171)))
                 .andExpect(jsonPath("$.grants.DRIVER", hasSize(2)));
 
         String name = "Katta operator " + UUID.randomUUID().toString().substring(0, 4);
@@ -112,6 +112,35 @@ class RoleMatrixIT {
 
         Cookie manager = login(employee("BRANCH_MANAGER"));
         mvc.perform(get("/api/roles/matrix").cookie(manager)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void q12MoneyApprovalsOnlyDirectorAndAdmin() throws Exception {
+        Cookie admin = login(employee("ADMIN"));
+        mvc.perform(get("/api/roles/matrix").cookie(admin))
+                .andExpect(jsonPath("$.permissions[?(@.key == 'cash.approve')].lock", hasItem("top")))
+                .andExpect(jsonPath("$.grants.BRANCH_MANAGER", not(hasItem("cash.approve"))))
+                .andExpect(jsonPath("$.grants.BRANCH_MANAGER", hasItem("cash.supervise")));
+        // Filial rahbariga (va nusxa rolga) pul tasdigʻi berilmaydi
+        mvc.perform(put("/api/roles/BRANCH_MANAGER/permissions").with(csrf()).cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[\"cash.view\",\"cash.approve\"]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("role.topOnly"));
+        mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(draft(null, "Gʻaznachi " + UUID.randomUUID().toString().substring(0, 4), "own", "operator", true,
+                                "\"cash.view\",\"payments.ytApprove\"")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("role.topOnly"));
+        // Bosh administrator nusxasi — pul tasdiqlarisiz
+        String name = "Admin nusxa " + UUID.randomUUID().toString().substring(0, 4);
+        MvcResult copy = mvc.perform(post("/api/roles/ADMIN/copy").with(csrf()).cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String code = copy.getResponse().getContentAsString().replaceAll(".*\"code\":\"([A-Z0-9_]+)\".*", "$1");
+        mvc.perform(get("/api/roles/matrix").cookie(admin))
+                .andExpect(jsonPath("$.grants." + code, not(hasItem("cash.approve"))))
+                .andExpect(jsonPath("$.grants." + code, hasItem("cash.supervise")));
     }
 
     private String draft(String code, String name, String scope, String home, boolean active, String perms) {

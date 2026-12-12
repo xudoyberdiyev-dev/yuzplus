@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, checkClose, closeBody, countedOf, diffOf, diffTone, hasDiff } from "./close-model";
+import { addDays, checkClose, closeBody, countedOf, diffOf, diffTone, hasDiff, needsNote } from "./close-model";
 
 describe("kunni yopish modeli", () => {
   it("kupyuralar boʻyicha sanoq", () => {
@@ -36,16 +36,19 @@ describe("kunni yopish modeli", () => {
       counted: "5.00",
       diff: "0.00",
       note: "",
-      approverId: null,
-      pin: "",
+      tolerance: "0.00",
     };
     expect(checkClose(base)).toEqual([]);
     expect(checkClose({ ...base, lastClosed: "2026-11-07" })[0]).toEqual({ key: "closeFirst", field: null, date: "2026-11-08" });
     expect(checkClose({ ...base, counted: null, diff: null }).map((e) => e.key)).toEqual(["count"]);
     expect(checkClose({ ...base, pendingOps: 2 }).map((e) => e.key)).toEqual(["pending"]);
-    expect(checkClose({ ...base, diff: "-1.00" }).map((e) => e.key)).toEqual(["diffNote", "pinPick"]);
-    expect(checkClose({ ...base, diff: "-1.00", note: "x", approverId: 3, pin: "12" }).map((e) => e.key)).toEqual(["pin"]);
-    expect(checkClose({ ...base, diff: "-1.00", note: "x", approverId: 3, pin: "1234" })).toEqual([]);
+    expect(checkClose({ ...base, diff: "-1.00" }).map((e) => e.key)).toEqual(["diffNote"]);
+    expect(checkClose({ ...base, diff: "-1.00", note: "x" })).toEqual([]);
+    // Q12-3: chegaradan kichik farq — izohsiz
+    expect(checkClose({ ...base, diff: "-1.00", tolerance: "500.00" })).toEqual([]);
+    expect(needsNote("500.01", "500")).toBe(true);
+    expect(needsNote("-500.00", "500")).toBe(false);
+    expect(needsNote(null, "0")).toBe(false);
   });
 
   it("serverga yuboriladigan sanoq", () => {

@@ -10,7 +10,9 @@
     "PRINT": "Chop etish",
     "DOCS": "Hujjatlar",
     "BQ": "Boshlangʻich qoldiq",
-    "SEC": "Xavfsizlik"
+    "SEC": "Xavfsizlik",
+    "STAFF": "Ish vaqti va jarima",
+    "TG": "Telegram"
   },
   "roDir": "Faqat Direktor oʻzgartira oladi",
   "roSec": "Faqat Direktor va Bosh administrator oʻzgartira oladi",
@@ -44,8 +46,8 @@
       "desc": "Narx oʻzgarishi hujjatida yangi narx shuncha foizdan koʻp farq qilsa, qator ajratib koʻrsatiladi."
     },
     "cashBranchApprove": {
-      "name": "Kassa chiqimi — Filial rahbari tasdigʻi",
-      "desc": "Shu summadan katta kassa va bank chiqimlari Filial rahbari tasdigʻidan oʻtadi."
+      "name": "Kassa chiqimi — Direktor tasdigʻi",
+      "desc": "Shu summadan katta kassa va bank chiqimlari Direktor yoki Bosh administrator tasdigʻidan oʻtadi (Filial rahbari koʻradi, tasdiqlamaydi)."
     },
     "hcDirApprove": {
       "name": "Hisobdan chiqarish — Direktor tasdigʻi",
@@ -93,7 +95,11 @@
     },
     "tripExpenseLimit": {
       "name": "Yoʻl xarajati limiti",
-      "desc": "Haydovchining bitta xarajati shu summadan oshsa, kassir qabulida «Limitdan oshgan» belgisi chiqadi. 0 — oʻchiq."
+      "desc": "Haydovchining bitta xarajati shu summadan oshsa, «Limitdan oshgan» belgisi chiqadi va uni faqat Direktor yoki Bosh administrator tasdiqlaydi. 0 — oʻchiq."
+    },
+    "cashCloseTolerance": {
+      "name": "Kunni yopish — izohsiz ruxsat etilgan farq",
+      "desc": "Kassa kunini yopishda sanoq farqi shu summadan katta boʻlsa, kassir izoh yozishi shart. 0 — har qanday farqqa izoh."
     },
     "receiptMinShelfDays": {
       "name": "Kirimda qisqa muddat chegarasi",
@@ -106,6 +112,38 @@
     "kpiDefaultPct": {
       "name": "KPI foizi (standart)",
       "desc": "Savdo rejasida KPI foizi shu qiymat bilan oldindan toʻldiriladi; Direktor har reja uchun oʻzgartiradi. Masalan 7,5."
+    },
+    "markerStrictQueue": {
+      "name": "Markirovkachida qatʼiy navbat",
+      "desc": "Yoqilgan boʻlsa markirovkachi buyurtma tanlamaydi — «Keyingisini olish» eng eski boshlanmagan buyurtmani beradi (Ombor mudiri navbatsiz bera oladi). Oʻchirilsa — avvalgi roʻyxat koʻrinishi."
+    },
+    "avgSalesPeriod": {
+      "name": "Oʻrtacha sotuv — standart davr",
+      "desc": "«Oʻrtacha sotuv» sahifasi shu davr bilan ochiladi: 1 — 4 hafta, 3 yoki 6 oy."
+    },
+    "avgSalesReserveDays": {
+      "name": "Oʻrtacha sotuv — zaxira kunlari",
+      "desc": "Buyurtma tavsiyasi shuncha kunlik zaxira bilan hisoblanadi (sahifada oʻzgartirish mumkin)."
+    },
+    "avgSalesLeadDays": {
+      "name": "Standart yetkazish muddati",
+      "desc": "Taʼminotchining yetkazish muddati maʼlum boʻlmasa, buyurtma tavsiyasida shu kun olinadi."
+    },
+    "workStart": {
+      "name": "Ishga kelish vaqti",
+      "desc": "Xodimlar hisobotida kechikish shu vaqtdan sanaladi (hisobot mijoz javobidan keyin ulanadi)."
+    },
+    "lateGraceMin": {
+      "name": "Kechikish ruxsati",
+      "desc": "Ishga kelish vaqtidan shuncha daqiqagacha kechikish hisobga olinmaydi."
+    },
+    "errorFine": {
+      "name": "Xato uchun jarima",
+      "desc": "Xodim xatosi (notoʻgʻri yigʻish, skaner xatosi) uchun jarima summasi — xodimlar hisobotida. 0 — oʻchiq."
+    },
+    "telegramReportTime": {
+      "name": "Kunlik hisobot vaqti",
+      "desc": "Telegramga kunlik hisobot shu vaqtda yuboriladi (hisobot yoqilganda)."
     }
   },
   "unit": {
@@ -120,7 +158,11 @@
     "DATE": "sana",
     "RDAY": "kun",
     "RSUM": "soʻm",
-    "DPCT": "%"
+    "DPCT": "%",
+    "BOOL": "1 — yoqilgan, 0 — oʻchiq",
+    "TIME": "soat:daqiqa",
+    "GRACE": "daqiqa",
+    "AVGP": "oy (1 — 4 hafta, 3, 6)"
   },
   "lastChange": "Oxirgi oʻzgarish: {t}, {n}",
   "defaultVal": "Standart qiymat",
@@ -229,5 +271,57 @@
   "vatBulkAudit": "Amal audit jurnaliga yoziladi.",
   "vatBulkNone": "Barcha mahsulotlar allaqachon {r}% stavkada — oʻzgartiradigan narsa yoʻq.",
   "vatBulkDone": "{n, plural, other {# ta mahsulot}} QQS stavkasi {r}% boʻldi",
-  "vatBulkFail": "QQS stavkasini qoʻllab boʻlmadi. Sahifani yangilang va qaytadan urinib koʻring."
+  "vatBulkFail": "QQS stavkasini qoʻllab boʻlmadi. Sahifani yangilang va qaytadan urinib koʻring.",
+  "tgBot": {
+    "name": "Telegram bot",
+    "desc": "Tasdiq soʻrovlari va eslatmalar shu bot orqali keladi. Telegramni bogʻlagan xodimlar: {n} ta (Profil → «Telegramni ulash»).",
+    "on": "Ulangan",
+    "off": "Ulanmagan"
+  },
+  "pinRow": {
+    "name": "PIN himoyasi",
+    "desc": "Tasdiqlash PIN kodi {n} marta notoʻgʻri kiritilsa, tasdiqlash {m} daqiqaga bloklanadi.",
+    "tries": "Notoʻgʻri urinishlar",
+    "lock": "Bloklash vaqti"
+  },
+  "req": {
+    "title": "Kompaniya rekvizitlari",
+    "desc": "Faktura, akt sverka, nakladnoy, TTN va etiketkalar shu rekvizitlar bilan chop etiladi. Har filial — alohida yuridik shaxs.",
+    "edit": "Filiallarda tahrirlash",
+    "empty": "Faol filial yoʻq.",
+    "full": "Toʻliq",
+    "gaps": "{n, plural, other {# ta maydon boʻsh}}",
+    "missing": "Hujjatlarda boʻsh qoladi: {f}. Filial kartasida toʻldiring.",
+    "f": {
+      "tin": "STIR",
+      "address": "Manzil",
+      "bank": "Bank",
+      "account": "H/r",
+      "director": "Rahbar",
+      "accountant": "Bosh buxgalter"
+    },
+    "g": {
+      "legalName": "yuridik nomi",
+      "tin": "STIR",
+      "address": "manzil",
+      "bank": "bank hisobi",
+      "director": "rahbar",
+      "accountant": "bosh buxgalter"
+    }
+  },
+  "fx": {
+    "cashBranchApprove": "Hozirgi taʼsir: oxirgi 30 kunda {n, plural, other {# ta kassa chiqimi}} shu chegaradan katta boʻldi — tasdiqqa tushadi.",
+    "cashCloseTolerance": "Hozirgi taʼsir: oxirgi 30 kunda {n, plural, other {# ta kun yopishda}} farq shu chegaradan katta boʻldi — izoh soʻraladi.",
+    "pinTries": "Hozirgi taʼsir: oxirgi 30 kunda PIN {n, plural, other {# marta}} bloklandi."
+  },
+  "tgRep": {
+    "name": "Kunlik hisobot",
+    "desc": "Har kuni {t} da tanlangan xodimlarga Telegram orqali kunlik jamlanma yuboriladi: sotuv, mijoz toʻlovlari, kassa chiqimlari va tasdiq kutayotganlar.",
+    "descShort": "Har kuni tanlangan xodimlarga Telegram orqali kunlik jamlanma yuboriladi.",
+    "last": "Oxirgi yuborilgan: {d}.",
+    "none": "Telegramni bogʻlagan xodim yoʻq. Xodim Profil → «Telegramni ulash» orqali bogʻlaydi.",
+    "noBot": "Bot ulanmagan — hisobot yuborilmaydi. Administratorga murojaat qiling.",
+    "save": "Qabul qiluvchilarni saqlash",
+    "saved": "Kunlik hisobot qabul qiluvchilari saqlandi"
+  }
 }

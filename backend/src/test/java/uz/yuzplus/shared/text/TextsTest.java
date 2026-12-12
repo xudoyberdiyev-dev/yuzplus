@@ -46,7 +46,7 @@ class TextsTest {
     void allKeysUsedInCodeExist() {
         Texts t = texts();
         List<String> notifications = List.of("order.approval", "order.approved", "order.rejected", "order.issue", "order.issueNote",
-                "trip.returnGoods", "trip.returnCash", "cash.approval", "cash.approved", "cash.rejected", "ytpayment.approval",
+                "trip.returnGoods", "trip.returnCash", "cash.approval", "cash.approved", "cash.rejected", "cashClose.approval", "cashClose.approved", "cashClose.rejected", "ytpayment.approval",
                 "ytpayment.returned", "priceChange.approval", "priceChange.approved", "priceChange.rejected", "receipt.dueSoon",
                 "receipt.dueToday", "receipt.dueLate", "receipt.bonus", "receipt.bonusNoDate", "receipt.accepted");
         for (String n : notifications) {

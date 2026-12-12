@@ -1,6 +1,7 @@
 package uz.yuzplus.identity.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,6 +109,20 @@ class SettingsIT {
                     .content(json("{\"values\":{\"cashBranchApprove\":\"0\"}}"))).andExpect(status().isBadRequest());
             mvc.perform(put("/api/settings").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
                     .content(json("{\"values\":{\"expiryWarnDays\":\"60\"}}"))).andExpect(status().isForbidden());
+            // Q12-5: yangi sozlamalar — standart qiymatlar va chegaralar (davr faqat 1/3/6 oy, vaqt 00:00–23:59, BOOL 0/1)
+            mvc.perform(get("/api/settings").cookie(director))
+                    .andExpect(jsonPath("$.values[?(@.key == 'avgSalesPeriod')].value").value(hasItem("3")))
+                    .andExpect(jsonPath("$.values[?(@.key == 'workStart')].value").value(hasItem("480")))
+                    .andExpect(jsonPath("$.values[?(@.key == 'workStart')].section").value(hasItem("STAFF")))
+                    .andExpect(jsonPath("$.values[?(@.key == 'telegramReportTime')].section").value(hasItem("TG")))
+                    .andExpect(jsonPath("$.values[?(@.key == 'markerStrictQueue')].value").value(hasItem("1")))
+                    .andExpect(jsonPath("$.values[?(@.key == 'cashCloseTolerance')].value").value(hasItem("0.00")))
+                    .andExpect(jsonPath("$.telegramBot").isBoolean());
+            for (String bad : List.of("{\"avgSalesPeriod\":\"2\"}", "{\"workStart\":\"1440\"}", "{\"markerStrictQueue\":\"2\"}",
+                    "{\"lateGraceMin\":\"121\"}")) {
+                mvc.perform(put("/api/settings").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("{\"values\":" + bad + "}"))).andExpect(status().isBadRequest());
+            }
 
             mvc.perform(put("/api/settings").with(csrf()).cookie(director).contentType(MediaType.APPLICATION_JSON)
                             .content(json("{\"values\":{\"expiryWarnDays\":\"60\"}}")))
@@ -214,5 +230,35 @@ class SettingsIT {
                 .isGreaterThanOrEqualTo(2);
         jdbc.sql("UPDATE print_setting SET invoice_variant = 'PRICE'").update();
         jdbc.sql("UPDATE branch SET director_employee_id = NULL, accountant_employee_id = NULL WHERE id = :b").param("b", branch).update();
+    }
+    /** Q12-5 «Hozirgi taʼsir»: oxirgi 30 kun hisoblagichlari (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi). */
+    @Test
+    void effectsCountLast30Days() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        Cookie picker = loginAs("PICKER");
+        mvc.perform(get("/api/settings/effects").cookie(picker)).andExpect(status().isForbidden());
+        String body = mvc.perform(get("/api/settings/effects").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].key", hasItem("cashBranchApprove")))
+                .andExpect(jsonPath("$[*].key", hasItem("cashCloseTolerance")))
+                .andExpect(jsonPath("$[*].key", hasItem("pinTries")))
+                .andReturn().getResponse().getContentAsString();
+        long before = pinCount(body);
+        long emp = jdbc.sql("SELECT id FROM employee ORDER BY id DESC LIMIT 1").query(Long.class).single();
+        jdbc.sql("INSERT INTO audit_log (action, entity_type, entity_id) VALUES ('pin.locked', 'employee', :e)")
+                .param("e", String.valueOf(emp)).update();
+        jdbc.sql("INSERT INTO audit_log (action, entity_type, entity_id, occurred_at) VALUES ('pin.locked', 'employee', :e, now() - interval '40 days')")
+                .param("e", String.valueOf(emp)).update();
+        String after = mvc.perform(get("/api/settings/effects").cookie(director)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(pinCount(after)).isEqualTo(before + 1);
+    }
+
+    private static long pinCount(String json) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{\"key\":\"pinTries\",\"count\":(\\d+)\\}").matcher(json);
+        if (!m.find()) {
+            throw new AssertionError("pinTries yoʻq: " + json);
+        }
+        return Long.parseLong(m.group(1));
     }
 }

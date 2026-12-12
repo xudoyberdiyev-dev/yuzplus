@@ -50,13 +50,16 @@ export interface MatrixState {
 }
 
 export const DIRECTOR = "DIRECTOR";
+export const ADMIN = "ADMIN";
 export const isNewRole = (code: string) => code.startsWith("new:");
 
 /** Katakcha qulfi: Direktor ustuni oʻzgarmaydi; «faqat Direktor» kaliti boshqa rolga berilmaydi. */
-export function lockOf(roleCode: string, p: MatrixPermission): "dir" | "only" | null {
+export function lockOf(roleCode: string, p: MatrixPermission): "dir" | "only" | "top" | null {
   if (roleCode === DIRECTOR) return "dir";
   if (p.lock === "excl") return null;
   if (p.lock === "dir") return "only";
+  // Q12-4: pul tasdiqlari — faqat Direktor va Bosh administrator.
+  if (p.lock === "top" && roleCode !== ADMIN) return "top";
   return null;
 }
 

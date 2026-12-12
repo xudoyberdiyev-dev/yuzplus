@@ -36,7 +36,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { APPROVAL_LIMIT, CASH_APPROVE, CASH_IO, usableAccount } from "./api";
+import { APPROVAL_LIMIT, CASH_IO, CASH_SUPERVISE, usableAccount } from "./api";
 import { sumMoney } from "./list-model";
 import {
   balanceAfter,
@@ -82,7 +82,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
   const allowed = can(me.data, "cash.view") && (kind !== "io" || can(me.data, CASH_IO));
   const accounts = useAccounts(allowed ? branchId : null);
   const items = useExpenseItems();
-  const supervisor = can(me.data, CASH_APPROVE);
+  const supervisor = can(me.data, CASH_SUPERVISE);
   const all = accounts.data ?? [];
   const usable = all.filter((a) => a.active && usableAccount(a, all, me.data?.id, supervisor));
 
