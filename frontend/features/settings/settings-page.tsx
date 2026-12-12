@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   Archive,
   CalendarClock,
   CircleCheck,
@@ -81,6 +82,17 @@ export function SettingsPage() {
   const qc = useQueryClient();
   const allowed = can(me.data, "settings.view");
   const q = useQuery({ queryKey: KEY, queryFn: () => unwrap(api.GET("/api/settings")), enabled: allowed });
+  // Q12-5 «Hozirgi taʼsir»: oxirgi 30 kun hisoblagichlari (xato boʻlsa — izoh shunchaki chiqmaydi)
+  const fx = useQuery({
+    queryKey: [...KEY, "effects"],
+    queryFn: () => unwrap(api.GET("/api/settings/effects")),
+    enabled: allowed,
+    staleTime: 5 * 60_000,
+  });
+  const effect = (k: SettingKeyName) => {
+    const n = fx.data?.find((e) => e.key === k)?.count;
+    return n === undefined ? undefined : t(`fx.${k}` as "fx.pinTries", { n });
+  };
   const [sec, setSec] = useState<SectionKey>("WH");
   const [draft, setDraft] = useState<Partial<Record<SettingKeyName, string>>>({});
   const [confirm, setConfirm] = useState(false);
@@ -236,6 +248,7 @@ export function SettingsPage() {
                         readOnly={!editable}
                         roMsg={roMsg === "pin" ? (cur.scope === "sec" ? t("roSec") : t("roDir")) : null}
                         onRoClick={() => showRo("pin")}
+                        effect={effect("pinTries")}
                       />
                     );
                   }
@@ -264,6 +277,7 @@ export function SettingsPage() {
                       readOnly={!editable}
                       roMsg={roMsg === v.key ? (cur.scope === "sec" ? t("roSec") : t("roDir")) : null}
                       onRoClick={() => showRo(v.key)}
+                      effect={effect(v.key)}
                     />
                   );
                 })}
@@ -383,6 +397,7 @@ function SettingRow({
   readOnly,
   roMsg,
   onRoClick,
+  effect,
 }: {
   name: string;
   desc: string;
@@ -391,6 +406,7 @@ function SettingRow({
   readOnly: boolean;
   roMsg: string | null;
   onRoClick: () => void;
+  effect?: string;
 }) {
   const multi = fields.length > 1;
   return (
@@ -403,6 +419,12 @@ function SettingRow({
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
         <span className="text-body font-medium">{name}</span>
         <span className="text-[13px] leading-[18px] text-pretty text-text-secondary">{desc}</span>
+        {effect ? (
+          <span className="mt-1 flex items-center gap-1.5 text-[12px] leading-4 text-text-primary">
+            <Activity size={13} strokeWidth={1.5} aria-hidden className="flex-none text-primary" />
+            {effect}
+          </span>
+        ) : null}
         <span className="mt-1 text-[12px] leading-4 text-text-secondary">{meta}</span>
       </div>
       <div className="flex flex-none flex-col items-end gap-2">

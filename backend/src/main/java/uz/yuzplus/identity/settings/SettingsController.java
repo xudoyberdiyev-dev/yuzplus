@@ -224,6 +224,42 @@ class SettingsController {
                 .single();
     }
 
+    @Schema(description = "Q12-5: sozlamaning «Hozirgi taʼsiri» — joriy qiymat bilan oxirgi 30 kunda qoida necha marta ishlagan")
+    record SettingEffect(SettingKey key, long count) {}
+
+    /**
+     * Q12-5 «Hozirgi taʼsir» (egasi 12.12.2026): arzon hisoblagichlar, oxirgi 30 kun, joriy qiymat bilan; filial filtri — xodim
+     * filiali (barcha filiallar huquqi boʻlsa — hammasi). cashBranchApprove — qoʻlda kiritilgan kassa chiqimlaridan chegaradan
+     * kattalari (tasdiqqa tushadi); cashCloseTolerance — farqi chegaradan katta kun yopishlar (izoh majburiy boʻlgan); pinTries —
+     * PIN bloklanishlari (audit {@code pin.locked}).
+     */
+    @GetMapping("/effects")
+    @PreAuthorize("hasAuthority('settings.view')")
+    @Transactional(readOnly = true)
+    @Operation(summary = "Sozlamalarning hozirgi taʼsiri", description = "Oxirgi 30 kunda joriy qiymat bilan qoida necha marta ishlagani (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi).")
+    List<SettingEffect> effects() {
+        Long branch = actor.current().filter(a -> !a.allBranches()).map(a -> a.branchId()).orElse(null);
+        LocalDate from = today().minusDays(30);
+        long cashOut = jdbc.sql("""
+                SELECT count(*) FROM cash_op o JOIN money_account a ON a.id = o.account_id
+                WHERE a.kind = 'CASH' AND o.direction = 'OUT' AND o.source = 'MANUAL' AND o.status <> 'CANCELLED'
+                  AND o.op_date >= :from AND o.amount > :t AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)""")
+                .param("from", from).param("t", settings.value(SettingKey.cashBranchApprove)).param("b", branch)
+                .query(Long.class).single();
+        long closeDiff = jdbc.sql("""
+                SELECT count(*) FROM cash_day_close c JOIN money_account a ON a.id = c.account_id
+                WHERE c.close_date >= :from AND abs(c.diff) > :t AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)""")
+                .param("from", from).param("t", settings.value(SettingKey.cashCloseTolerance)).param("b", branch)
+                .query(Long.class).single();
+        long pinLocks = jdbc.sql("""
+                SELECT count(*) FROM audit_log l LEFT JOIN employee e ON l.entity_type = 'employee' AND e.id::text = l.entity_id
+                WHERE l.action = 'pin.locked' AND l.occurred_at >= :since AND (CAST(:b AS BIGINT) IS NULL OR e.branch_id = :b)""")
+                .param("since", java.sql.Timestamp.from(clock.instant().minus(java.time.Duration.ofDays(30)))).param("b", branch)
+                .query(Long.class).single();
+        return List.of(new SettingEffect(SettingKey.cashBranchApprove, cashOut), new SettingEffect(SettingKey.cashCloseTolerance, closeDiff),
+                new SettingEffect(SettingKey.pinTries, pinLocks));
+    }
+
     @Schema(description = "Interfeys uchun chegaralar (barcha kirgan xodimlarga)")
     record UiThresholds(int expiryWarnDays, String priceWarnPct, String limitBranchPct, int overdueDirDays,
             @Schema(description = "Amaldagi QQS stavkasi (%) — yangi mahsulot standarti") String vatRate,

@@ -19243,6 +19243,29 @@
         "tags" : [ "settings" ]
       }
     },
+    "/api/settings/effects" : {
+      "get" : {
+        "description" : "Oxirgi 30 kunda joriy qiymat bilan qoida necha marta ishlagani (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi).",
+        "operationId" : "effects",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SettingEffect"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sozlamalarning hozirgi taʼsiri",
+        "tags" : [ "settings" ]
+      }
+    },
     "/api/settings/print" : {
       "put" : {
         "description" : "Takroriy nusxa belgisi va yuk xati standart varianti.",
@@ -44891,6 +44914,21 @@
           }
         },
         "required" : [ "currentPassword", "pin" ]
+      },
+      "SettingEffect" : {
+        "type" : "object",
+        "description" : "Q12-5: sozlamaning «Hozirgi taʼsiri» — joriy qiymat bilan oxirgi 30 kunda qoida necha marta ishlagan",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "key" : {
+            "type" : "string",
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+          }
+        },
+        "required" : [ "count", "key" ]
       },
       "SettingValue" : {
         "type" : "object",

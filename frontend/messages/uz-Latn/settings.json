@@ -306,5 +306,10 @@
       "director": "rahbar",
       "accountant": "bosh buxgalter"
     }
+  },
+  "fx": {
+    "cashBranchApprove": "Hozirgi taʼsir: oxirgi 30 kunda {n, plural, other {# ta kassa chiqimi}} shu chegaradan katta boʻldi — tasdiqqa tushadi.",
+    "cashCloseTolerance": "Hozirgi taʼsir: oxirgi 30 kunda {n, plural, other {# ta kun yopishda}} farq shu chegaradan katta boʻldi — izoh soʻraladi.",
+    "pinTries": "Hozirgi taʼsir: oxirgi 30 kunda PIN {n, plural, other {# marta}} bloklandi."
   }
 }

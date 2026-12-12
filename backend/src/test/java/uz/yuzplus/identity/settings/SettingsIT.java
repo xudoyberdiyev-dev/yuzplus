@@ -231,4 +231,34 @@ class SettingsIT {
         jdbc.sql("UPDATE print_setting SET invoice_variant = 'PRICE'").update();
         jdbc.sql("UPDATE branch SET director_employee_id = NULL, accountant_employee_id = NULL WHERE id = :b").param("b", branch).update();
     }
+    /** Q12-5 «Hozirgi taʼsir»: oxirgi 30 kun hisoblagichlari (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi). */
+    @Test
+    void effectsCountLast30Days() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        Cookie picker = loginAs("PICKER");
+        mvc.perform(get("/api/settings/effects").cookie(picker)).andExpect(status().isForbidden());
+        String body = mvc.perform(get("/api/settings/effects").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].key", hasItem("cashBranchApprove")))
+                .andExpect(jsonPath("$[*].key", hasItem("cashCloseTolerance")))
+                .andExpect(jsonPath("$[*].key", hasItem("pinTries")))
+                .andReturn().getResponse().getContentAsString();
+        long before = pinCount(body);
+        long emp = jdbc.sql("SELECT id FROM employee ORDER BY id DESC LIMIT 1").query(Long.class).single();
+        jdbc.sql("INSERT INTO audit_log (action, entity_type, entity_id) VALUES ('pin.locked', 'employee', :e)")
+                .param("e", String.valueOf(emp)).update();
+        jdbc.sql("INSERT INTO audit_log (action, entity_type, entity_id, occurred_at) VALUES ('pin.locked', 'employee', :e, now() - interval '40 days')")
+                .param("e", String.valueOf(emp)).update();
+        String after = mvc.perform(get("/api/settings/effects").cookie(director)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(pinCount(after)).isEqualTo(before + 1);
+    }
+
+    private static long pinCount(String json) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{\"key\":\"pinTries\",\"count\":(\\d+)\\}").matcher(json);
+        if (!m.find()) {
+            throw new AssertionError("pinTries yoʻq: " + json);
+        }
+        return Long.parseLong(m.group(1));
+    }
 }

@@ -8582,6 +8582,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sozlamalarning hozirgi taʼsiri
+         * @description Oxirgi 30 kunda joriy qiymat bilan qoida necha marta ishlagani (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi).
+         */
+        get: operations["effects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/print": {
         parameters: {
             query?: never;
@@ -19342,6 +19362,13 @@ export interface components {
         SetPinRequest: {
             currentPassword: string;
             pin: string;
+        };
+        /** @description Q12-5: sozlamaning «Hozirgi taʼsiri» — joriy qiymat bilan oxirgi 30 kunda qoida necha marta ishlagan */
+        SettingEffect: {
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
         };
         SettingValue: {
             /** @enum {string} */
@@ -33666,6 +33693,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+        };
+    };
+    effects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingEffect"][];
                 };
             };
         };
