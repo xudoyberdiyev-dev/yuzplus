@@ -311,11 +311,12 @@ class CashIT {
     }
 
     @Test
-    void dayCloseWithCountDiffPinAndClosedDayLock() throws Exception {
+    void dayCloseApprovalByDirectorOrAdminAndDayLock() throws Exception {
         long b = branch();
         Cookie cashier = loginAs("CASHIER", b).cookie();
-        Session manager = loginAs("BRANCH_MANAGER", b);
-        jdbc.sql("UPDATE employee SET pin_hash = :h WHERE id = :id").param("h", encoder.encode("4826")).param("id", manager.id()).update();
+        Cookie manager = loginAs("BRANCH_MANAGER", b).cookie();
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        Cookie admin = loginAs("ADMIN", b).cookie();
         long k = account(cashier, b, 0);
         long t = account(cashier, b, 1);
         LocalDate yesterday = today().minusDays(1);
@@ -324,20 +325,58 @@ class CashIT {
         mvc.perform(get("/api/cash-close/preview").param("accountId", "" + k).param("date", yesterday.toString()).cookie(cashier))
                 .andExpect(jsonPath("$.expected").value("1250350.50"))
                 .andExpect(jsonPath("$.income").value("1250350.50"))
+                .andExpect(jsonPath("$.tolerance").value("0.00"))
+                .andExpect(jsonPath("$.pendingCloseId").doesNotExist())
                 .andExpect(jsonPath("$.nominals[0]").value(200000));
         mvc.perform(get("/api/cash-close/preview").param("accountId", "" + t).cookie(cashier))
                 .andExpect(jsonPath("$.code").value("cashClose.onlyCash"));
 
+        // Q12-3: kassir sanaydi → «Yopilmoqda» (farqsiz ham — tasdiq kerak)
         String exact = "{\"accountId\":" + k + ",\"closeDate\":\"" + yesterday
                 + "\",\"denominations\":[{\"nominal\":200000,\"count\":6},{\"nominal\":50000,\"count\":1},{\"nominal\":1000,\"count\":0}],\"coins\":\"350.50\"}";
         send(post("/api/cash-close"), cashier, exact.replace("50000,", "3000,")).andExpect(jsonPath("$.code").value("cashClose.nominalInvalid"));
-        send(post("/api/cash-close"), cashier, exact)
+        long first = id(send(post("/api/cash-close"), cashier, exact)
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.diff").value("0.00"))
                 .andExpect(jsonPath("$.counted").value("1250350.50"))
-                .andExpect(jsonPath("$.denominations.length()").value(2));
+                .andExpect(jsonPath("$.denominations.length()").value(2))
+                .andReturn());
+        send(post("/api/cash-close"), cashier, exact).andExpect(jsonPath("$.code").value("cashClose.pendingExists"));
+        // Yopilmoqda kunga harakat yozilmaydi (Java va baza triggeri)
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "1", yesterday))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("money.dayClosing"));
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO money_move (account_id, move_date, amount, doc_type, doc_id, doc_number)
+                VALUES (:a, :d, 1, 'KO', 1, 'KO-X')""").param("a", k).param("d", java.sql.Date.valueOf(yesterday)).update())
+                .hasMessageContaining("yopilmoqda");
+        // Tasdiq — faqat Direktor / Bosh admin (Filial rahbari va kassir — 403); bildirishnoma ham ularga
+        send(post("/api/cash-close/" + first + "/approve"), cashier, "").andExpect(status().isForbidden());
+        send(post("/api/cash-close/" + first + "/approve"), manager, "").andExpect(status().isForbidden());
+        mvc.perform(get("/api/cash-close/pending").cookie(manager)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/cash-close/pending").param("branchId", "" + b).cookie(admin))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(first));
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM notification n JOIN employee e ON e.id = n.employee_id JOIN role r ON r.id = e.role_id
+                WHERE n.dedup_key = :d AND r.code = 'BRANCH_MANAGER'""").param("d", "cashClose.approval:" + first).query(Integer.class).single())
+                .isZero();
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM notification n JOIN employee e ON e.id = n.employee_id JOIN role r ON r.id = e.role_id
+                WHERE n.dedup_key = :d AND r.code IN ('DIRECTOR', 'ADMIN')""").param("d", "cashClose.approval:" + first).query(Integer.class)
+                .single()).isPositive();
+        // Rad etish — sabab majburiy; kassir qayta sanaydi
+        send(post("/api/cash-close/" + first + "/reject"), director, "{\"reason\":\" \"}").andExpect(status().isBadRequest());
+        send(post("/api/cash-close/" + first + "/reject"), director, "{\"reason\":\"Qayta sanang\"}")
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.rejectReason").value("Qayta sanang"));
+        send(post("/api/cash-close/" + first + "/approve"), admin, "").andExpect(jsonPath("$.code").value("cashClose.notPending"));
+        long second = id(send(post("/api/cash-close"), cashier, exact).andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        send(post("/api/cash-close/" + second + "/approve"), admin, "")
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.approvedBy").value("Sinov ADMIN"));
         send(post("/api/cash-close"), cashier, exact).andExpect(jsonPath("$.code").value("cashClose.alreadyClosed"));
-        // Yopilgan kunga yangi harakat yo'q
         send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "1", yesterday))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("money.dayClosed"));
@@ -347,51 +386,104 @@ class CashIT {
         long pending = id(send(post("/api/cash-ops"), cashier, op(b, k, "OUT", "Ish haqi", "2100000", null)).andReturn());
         String counted = "{\"accountId\":" + k + ",\"denominations\":[{\"nominal\":200000,\"count\":6},{\"nominal\":50000,\"count\":3}]%s}";
         send(post("/api/cash-close"), cashier, counted.formatted("")).andExpect(jsonPath("$.code").value("cashClose.pending"));
-        send(post("/api/cash-ops/" + pending + "/reject"), manager.cookie(), "{\"reason\":\"Ertaga\"}").andExpect(status().isOk());
+        send(post("/api/cash-ops/" + pending + "/reject"), admin, "{\"reason\":\"Ertaga\"}").andExpect(status().isOk());
 
-        // Kutilgan 1 350 350,50; sanaldi 1 350 000 → farq −350,50: kassir yopolmaydi, rahbar — izoh va PIN bilan
-        send(post("/api/cash-close"), cashier, counted.formatted("")).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("cashClose.diffForbidden"));
-        send(post("/api/cash-close"), manager.cookie(), counted.formatted("")).andExpect(jsonPath("$.code").value("cashClose.noteRequired"));
-        send(post("/api/cash-close"), manager.cookie(), counted.formatted(",\"note\":\"Mayda pul yoʻq\""))
-                .andExpect(jsonPath("$.code").value("cashClose.pinRequired"));
-        send(post("/api/cash-close"), manager.cookie(), counted.formatted(",\"note\":\"Mayda pul yoʻq\",\"pin\":\"1111\""))
-                .andExpect(jsonPath("$.code").value("pin.wrong"));
-        // Prototip CashClose: kassir tasdiqlovchini tanlaydi, tasdiqlovchi o'z PIN kodini kiritadi
-        Session operator = loginAs("OPERATOR", b);
-        mvc.perform(get("/api/cash-close/approvers").param("accountId", "" + k).cookie(cashier))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == " + manager.id() + ")].ownBranch").value(true))
-                .andExpect(jsonPath("$[?(@.id == " + operator.id() + ")]").isEmpty());
-        send(post("/api/cash-close"), cashier, counted.formatted(",\"note\":\"Mayda pul yoʻq\",\"pin\":\"4826\",\"approverId\":" + operator.id()))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("cashClose.approverInvalid"));
-        send(post("/api/cash-close"), cashier, counted.formatted(",\"note\":\"Mayda pul yoʻq\",\"pin\":\"1111\",\"approverId\":" + manager.id()))
-                .andExpect(jsonPath("$.code").value("pin.wrong"));
-        send(post("/api/cash-close"), cashier, counted.formatted(",\"note\":\"Mayda pul yoʻq\",\"pin\":\"4826\",\"approverId\":" + manager.id()))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.approvedBy").isNotEmpty())
-                .andExpect(jsonPath("$.expected").value("1350350.50"))
-                .andExpect(jsonPath("$.diff").value("-350.50"))
+        // Kutilgan 1 350 350,50; sanaldi 1 350 000 → farq −350,50: izoh majburiy (chegara 0); chegara 500 boʻlsa — izohsiz ham
+        send(post("/api/cash-close"), cashier, counted.formatted("")).andExpect(jsonPath("$.code").value("cashClose.noteRequired"));
+        jdbc.sql("UPDATE app_setting SET value = 500 WHERE key = 'cashCloseTolerance'").update();
+        long withDiff;
+        try {
+            withDiff = id(send(post("/api/cash-close"), cashier, counted.formatted(""))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("PENDING"))
+                    .andExpect(jsonPath("$.expected").value("1350350.50"))
+                    .andExpect(jsonPath("$.diff").value("-350.50"))
+                    .andExpect(jsonPath("$.correctionNumber").doesNotExist())
+                    .andReturn());
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'cashCloseTolerance'").update();
+        }
+        assertThat(balance(k)).isEqualTo("1350350.50");
+        // Tasdiq: farq tuzatuvchi KO bilan (yopilmoqda kunga — faqat shu tranzaksiyada)
+        send(post("/api/cash-close/" + withDiff + "/approve"), director, "")
+                .andExpect(jsonPath("$.status").value("CLOSED"))
                 .andExpect(jsonPath("$.correctionNumber", matchesPattern("KO-[A-Z]{3}-\\d{6}")));
         assertThat(balance(k)).isEqualTo("1350000.00");
+        assertThat(jdbc.sql("SELECT current_setting('yuzplus.day_close_account', true)").query(String.class).optional().orElse(""))
+                .isNullOrEmpty();
         mvc.perform(get("/api/cash-close").param("branchId", "" + b).cookie(cashier))
-                .andDo(r -> {
-                    if (r.getResponse().getStatus() >= 500) {
-                        throw new AssertionError("500: " + r.getResolvedException(), r.getResolvedException());
-                    }
-                })
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].diff").value("-350.50"))
-                .andExpect(jsonPath("$[1].denominations[0].nominal").value(200000));
+                .andExpect(jsonPath("$[0].status").value("CLOSED"))
+                .andExpect(jsonPath("$[*].status", hasItem("REJECTED")));
         // Tuzatuvchi KO bekor qilinmaydi; bugungi kunga ham endi harakat yo'q (Terminal esa ochiq)
         long corr = jdbc.sql("SELECT correction_op_id FROM cash_day_close WHERE account_id = :a AND correction_op_id IS NOT NULL")
                 .param("a", k).query(Long.class).single();
-        send(post("/api/cash-ops/" + corr + "/cancel"), manager.cookie(), "{\"reason\":\"x\"}").andExpect(jsonPath("$.code").value("cash.closeCorrection"));
+        send(post("/api/cash-ops/" + corr + "/cancel"), manager, "{\"reason\":\"x\"}").andExpect(jsonPath("$.code").value("cash.closeCorrection"));
         send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "1", null)).andExpect(jsonPath("$.code").value("money.dayClosed"));
         send(post("/api/cash-ops"), cashier, op(b, t, "IN", "Boshqa kirim", "5", null)).andExpect(status().isCreated());
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM cash_day_close WHERE account_id = :a").param("a", k).update()).isNotNull();
+        assertThatThrownBy(() -> jdbc.sql("UPDATE cash_day_close SET status = 'PENDING' WHERE id = :i").param("i", withDiff).update()).isNotNull();
+    }
+
+    /** Q12-3: ikki tasdiqlovchi bir vaqtda — faqat bittasi oʻtadi, tuzatuvchi KO bitta; Direktor oʻzi yopsa — darhol tasdiqlanadi. */
+    @Test
+    void dayCloseParallelApprovalsPostOnce() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        long k = account(cashier, b, 0);
+        LocalDate yesterday = today().minusDays(1);
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "200100", yesterday)).andExpect(status().isCreated());
+        long id = id(send(post("/api/cash-close"), cashier, "{\"accountId\":" + k + ",\"closeDate\":\"" + yesterday
+                        + "\",\"denominations\":[{\"nominal\":200000,\"count\":1}],\"note\":\"100 kam\"}")
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        int n = 6;
+        List<Cookie> who = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            who.add(loginAs(i % 2 == 0 ? "DIRECTOR" : "ADMIN", b).cookie());
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Cookie session = who.get(i);
+            boolean approve = i != 1;
+            Callable<Integer> task = () -> {
+                go.await();
+                return send(post("/api/cash-close/" + id + (approve ? "/approve" : "/reject")), session, approve ? "" : "{\"reason\":\"Yoʻq\"}")
+                        .andReturn().getResponse().getStatus();
+            };
+            results.add(pool.submit(task));
+        }
+        go.countDown();
+        int ok = 0;
+        int conflict = 0;
+        for (Future<Integer> f : results) {
+            int s = f.get();
+            if (s == 200) {
+                ok++;
+            } else if (s == 409) {
+                conflict++;
+            }
+        }
+        pool.shutdown();
+        assertThat(ok).isEqualTo(1);
+        assertThat(conflict).isEqualTo(n - 1);
+        String status = jdbc.sql("SELECT status FROM cash_day_close WHERE id = :i").param("i", id).query(String.class).single();
+        assertThat(balance(k)).isEqualTo("CLOSED".equals(status) ? "200000.00" : "200100.00");
+        assertThat(jdbc.sql("SELECT count(*) FROM cash_op WHERE account_id = :a AND source = 'CLOSE'").param("a", k).query(Integer.class).single())
+                .isEqualTo("CLOSED".equals(status) ? 1 : 0);
+
+        // Direktor oʻzi sanab yopsa — darhol «Yopilgan»
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        long k2 = id(send(post("/api/money-accounts"), director, "{\"branchId\":" + b + ",\"kind\":\"CASH\",\"name\":\"Kassa D\"}")
+                .andExpect(status().isCreated()).andReturn());
+        send(post("/api/cash-ops"), director, op(b, k2, "IN", "Boshqa kirim", "200000", yesterday)).andExpect(status().isCreated());
+        send(post("/api/cash-close"), director, "{\"accountId\":" + k2 + ",\"closeDate\":\"" + yesterday
+                        + "\",\"denominations\":[{\"nominal\":200000,\"count\":1}]}")
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.approvedBy").value("Sinov DIRECTOR"));
     }
 
     /** Kassa sahifasi filial tanlanmaganda (prototip Cash): barcha ochiq filiallar hisoblari; boshqa filial — koʻrinmaydi. */

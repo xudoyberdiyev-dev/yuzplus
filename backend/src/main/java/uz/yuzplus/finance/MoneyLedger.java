@@ -44,15 +44,21 @@ public class MoneyLedger {
                 .query((rs, n) -> new A(rs.getBigDecimal("balance"), rs.getBoolean("active"), rs.getString("name")))
                 .optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        // Yopilgan kunga (va undan oldingi kunlarga) yangi harakat yozilmaydi (SPEC 5.5)
-        jdbc.sql("SELECT close_date FROM cash_day_close WHERE account_id = :id ORDER BY close_date DESC LIMIT 1")
+        // Yopilgan yoki yopilmoqda (Q12-3: tasdiq kutmoqda) kunga va undan oldingi kunlarga yangi harakat yozilmaydi (SPEC 5.5).
+        // Istisno — tasdiqdagi tuzatuvchi KO (tranzaksiya sozlamasi yuzplus.day_close_account; bazadagi trigger ham shuni tekshiradi).
+        record Closed(LocalDate date, String status) {}
+        jdbc.sql("""
+                SELECT close_date, status FROM cash_day_close
+                WHERE account_id = :id AND status IN ('PENDING', 'CLOSED')
+                  AND coalesce(current_setting('yuzplus.day_close_account', true), '') <> CAST(account_id AS TEXT)
+                ORDER BY close_date DESC LIMIT 1""")
                 .param("id", accountId)
-                .query(Date.class)
+                .query((rs, n) -> new Closed(rs.getDate(1).toLocalDate(), rs.getString(2)))
                 .optional()
-                .map(Date::toLocalDate)
-                .filter(closed -> !date.isAfter(closed))
+                .filter(closed -> !date.isAfter(closed.date()))
                 .ifPresent(closed -> {
-                    throw YuzplusException.conflict("money.dayClosed", a.name(), closed.format(DAY));
+                    throw YuzplusException.conflict("PENDING".equals(closed.status()) ? "money.dayClosing" : "money.dayClosed", a.name(),
+                            closed.date().format(DAY));
                 });
         Money next = new Money(a.balance()).plus(amount);
         if (next.isNegative()) {

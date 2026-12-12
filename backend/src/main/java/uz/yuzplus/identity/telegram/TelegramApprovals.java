@@ -48,6 +48,7 @@ public class TelegramApprovals implements TelegramNotifier {
     private final AuditLog audit;
     private final List<TelegramOrderActions> orders;
     private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks;
+    private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses;
     private final Clock clock;
     private final String botUsername;
     private final String appUrl;
@@ -57,8 +58,9 @@ public class TelegramApprovals implements TelegramNotifier {
     TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders,
             org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks, Clock clock,
             @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
-            TransactionTemplate tx) {
+            TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses) {
         this.tx = tx;
+        this.cashCloses = cashCloses;
         this.jdbc = jdbc;
         this.bot = bot;
         this.auth = auth;
@@ -146,6 +148,89 @@ public class TelegramApprovals implements TelegramNotifier {
         }
     }
 
+    // ===== Q12-3: kassa kunini yopish =====
+
+    @Override
+    public void cashCloseRequest(long closeId, long branchId, String text) {
+        if (!bot.enabled()) {
+            return;
+        }
+        Runnable send = () -> CompletableFuture.runAsync(() -> sendCashCloseRequest(closeId, branchId, text));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
+    }
+
+    void sendCashCloseRequest(long closeId, long branchId, String text) {
+        try {
+            List<Long> chats = jdbc.sql("""
+                    SELECT DISTINCT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id JOIN role r ON r.id = e.role_id
+                    WHERE e.status = 'ACTIVE' AND (e.branch_id = :b OR r.code IN ('DIRECTOR', 'ADMIN') OR e.all_branches OR r.scope = 'all')
+                      AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key = 'cash.closeApprove')""")
+                    .param("b", branchId).query(Long.class).list();
+            List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
+            rows.add(List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "ka:" + closeId),
+                    Map.of("text", "✕ Rad etish", "callback_data", "kr:" + closeId)));
+            if (!appUrl.isEmpty()) {
+                rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + "/cash?tab=close")));
+            }
+            Object markup = Map.of("inline_keyboard", rows);
+            for (long chat : chats) {
+                bot.send(chat, text, markup).ifPresent(mid -> jdbc.sql("""
+                        INSERT INTO telegram_cash_close_message (close_id, chat_id, message_id) VALUES (:o, :c, :m)
+                        ON CONFLICT (close_id, chat_id) DO UPDATE SET message_id = EXCLUDED.message_id, created_at = now()""")
+                        .param("o", closeId).param("c", chat).param("m", mid).update());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Telegram kunni yopish tasdiq soʻrovi yuborilmadi ({}): {}", closeId, e.getMessage());
+        }
+    }
+
+    /** «✓ Tasdiqlash / ✕ Rad etish» — kassa kunini yopish, xodim nomidan va joriy ruxsatlari bilan. */
+    String cashCloseDecide(long chat, long closeId, boolean approve) {
+        long employeeId = jdbc.sql("SELECT employee_id FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class)
+                .optional().orElseThrow(() -> YuzplusException.forbidden("telegram.notLinked"));
+        var authentication = auth.reload(employeeId);
+        var principal = (YuzplusPrincipal) authentication.getPrincipal();
+        if (!principal.permissions().contains("cash.closeApprove")) {
+            throw YuzplusException.forbidden("telegram.forbidden");
+        }
+        var actions = cashCloses.getObject();
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        try {
+            tx.executeWithoutResult(s -> {
+                if (approve) {
+                    actions.approve(closeId);
+                } else {
+                    actions.reject(closeId, STANDARD_REJECT);
+                }
+                audit.record(AuditEntry.of(approve ? "cash.close.approve.telegram" : "cash.close.reject.telegram", "cash_day_close", closeId)
+                        .change(null, Map.of("channel", "telegram")));
+            });
+            String when = HM.format(clock.instant().atZone(TASHKENT));
+            String result = (approve ? "✓ Tasdiqlandi — " : "✕ Rad etildi — ") + principal.fullName() + ", " + when;
+            String text = "Kassa kunini yopish: " + actions.label(closeId) + "\n" + result;
+            record Msg(long chat, long message) {}
+            for (Msg m : jdbc.sql("SELECT chat_id, message_id FROM telegram_cash_close_message WHERE close_id = :o").param("o", closeId)
+                    .query((rs, n) -> new Msg(rs.getLong(1), rs.getLong(2))).list()) {
+                bot.edit(m.chat(), m.message(), text);
+            }
+            return result;
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+    }
+
     // ===== CHT-5: shaxsiy eslatma =====
 
     @Override
@@ -228,6 +313,8 @@ public class TelegramApprovals implements TelegramNotifier {
         } catch (YuzplusException e) {
             answer = switch (e.code()) {
                 case "order.badStatus", "order.notPending" -> "Bu buyurtma allaqachon hal qilingan.";
+                case "cashClose.notPending" -> "Bu kunni yopish allaqachon hal qilingan.";
+                case "cashClose.changed" -> "Kassada oʻzgarish bor — dasturda oching.";
                 case "order.directorOnly", "order.approveForbidden", "auth.blocked", "telegram.forbidden" -> "Sizda tasdiqlash huquqi yoʻq.";
                 case "telegram.notLinked" -> "Telegram dasturdagi foydalanuvchiga ulanmagan.";
                 case "messages.taskStatus" -> "Topshiriq holati allaqachon oʻzgargan.";
@@ -246,6 +333,9 @@ public class TelegramApprovals implements TelegramNotifier {
     String decide(long chat, String data) {
         if (data.matches("td:\\d{1,18}")) {
             return taskDone(chat, Long.parseLong(data.substring(3)));
+        }
+        if (data.matches("k[ar]:\\d{1,18}")) {
+            return cashCloseDecide(chat, Long.parseLong(data.substring(3)), data.charAt(1) == 'a');
         }
         if (!data.matches("o[ar]:\\d{1,18}")) {
             throw YuzplusException.badRequest("telegram.badData");

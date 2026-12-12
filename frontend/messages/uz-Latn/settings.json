@@ -93,7 +93,11 @@
     },
     "tripExpenseLimit": {
       "name": "Yoʻl xarajati limiti",
-      "desc": "Haydovchining bitta xarajati shu summadan oshsa, kassir qabulida «Limitdan oshgan» belgisi chiqadi. 0 — oʻchiq."
+      "desc": "Haydovchining bitta xarajati shu summadan oshsa, «Limitdan oshgan» belgisi chiqadi va uni faqat Direktor yoki Bosh administrator tasdiqlaydi. 0 — oʻchiq."
+    },
+    "cashCloseTolerance": {
+      "name": "Kunni yopish — izohsiz ruxsat etilgan farq",
+      "desc": "Kassa kunini yopishda sanoq farqi shu summadan katta boʻlsa, kassir izoh yozishi shart. 0 — har qanday farqqa izoh."
     },
     "receiptMinShelfDays": {
       "name": "Kirimda qisqa muddat chegarasi",

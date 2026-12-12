@@ -32,7 +32,7 @@ class PermissionMatrixIT {
         assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(171);
         // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
         assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
-                .containsExactly("cash.approve", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
+                .containsExactly("cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
         assertThat(of("DIRECTOR")).contains("cash.approve", "payments.ytApprove", "cash.supervise");
         assertThat(of("ADMIN")).contains("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
         assertThat(of("BRANCH_MANAGER")).contains("cash.view", "payments.view", "cash.supervise")
@@ -84,7 +84,12 @@ class PermissionMatrixIT {
         assertThat(jdbc.sql("""
                 SELECT r.code FROM role_permission_default d JOIN role r ON r.id = d.role_id
                 WHERE d.permission_key = 'clients.zoneOnly' ORDER BY r.code""").query(String.class).list()).containsExactly("OPERATOR");
-        assertThat(of("CASHIER")).contains("cash.create", "special.till").doesNotContain("cash.closeDiff");
+        assertThat(of("CASHIER")).contains("cash.create", "special.till", "cash.close").doesNotContain("cash.closeApprove");
+        // Q12-3: kunni yopish tasdigʻi — faqat Direktor va Bosh admin; eski «farqni PIN bilan imzolash» kaliti oʻchirildi
+        assertThat(of("DIRECTOR")).contains("cash.closeApprove");
+        assertThat(of("ADMIN")).contains("cash.closeApprove");
+        assertThat(of("BRANCH_MANAGER")).contains("cash.close").doesNotContain("cash.closeApprove");
+        assertThat(jdbc.sql("SELECT count(*) FROM permission WHERE key = 'cash.closeDiff'").query(Long.class).single()).isZero();
         assertThat(of("ACCOUNTANT")).contains("receipt.post", "lookups.items", "invoices.view", "invoices.send").doesNotContain("stock.view");
         assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "orders.view", "messages.use");
         assertThat(of("PICKER")).containsExactlyInAnyOrder("orders.view", "picking.do", "messages.use", "orders.hold");

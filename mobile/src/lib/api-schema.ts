@@ -16922,10 +16922,10 @@ export interface components {
             /** @enum {string} */
             kind: "view" | "create" | "cancel" | "approve" | "special";
             /**
-             * @description dir — faqat Direktorda; excl — Direktorga avtomatik berilmaydi
+             * @description dir — faqat Direktorda; excl — Direktorga avtomatik berilmaydi; top — faqat Direktor va Bosh administratorda (Q12-4: pul tasdiqlari)
              * @enum {string}
              */
-            lock?: "dir" | "excl";
+            lock?: "dir" | "excl" | "top";
             module: string;
             /** @description Bog'liq sahifa: amal uchun <page>.view kerak */
             page?: string;

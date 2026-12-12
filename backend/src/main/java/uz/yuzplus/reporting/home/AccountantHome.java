@@ -101,7 +101,7 @@ class AccountantHome {
         int cashOpen = jdbc.sql("""
                 SELECT count(*) FROM (SELECT DISTINCT m.account_id, m.move_date FROM money_move m JOIN money_account a ON a.id = m.account_id
                                       WHERE a.kind = 'CASH' AND a.active AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b) AND m.move_date < :d) x
-                WHERE NOT EXISTS (SELECT 1 FROM cash_day_close c WHERE c.account_id = x.account_id AND c.close_date = x.move_date)""")
+                WHERE NOT EXISTS (SELECT 1 FROM cash_day_close c WHERE c.account_id = x.account_id AND c.close_date = x.move_date AND c.status = 'CLOSED')""")
                 .param("b", branchId).param("d", Date.valueOf(today)).query(Integer.class).single();
 
         List<BranchMoney> money = jdbc.sql("""

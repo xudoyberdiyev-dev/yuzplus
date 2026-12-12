@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.finance.cash.CashModels.CashOp;
 import uz.yuzplus.finance.cash.CashModels.CashOpRequest;
-import uz.yuzplus.finance.cash.CashModels.CloseApprover;
 import uz.yuzplus.finance.cash.CashModels.CloseRequest;
 import uz.yuzplus.finance.cash.CashModels.ClosePreview;
 import uz.yuzplus.finance.cash.CashModels.DayClose;
@@ -35,7 +34,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 
 /**
  * Kassa va bank (SPEC 5.5). Ruxsatlar (T12): ko'rish — cash.view yoki bank.view; KO/BO va IO — cash.io; 2 000 000 dan katta kassa
- * chiqimini tasdiqlash / rad etish — cash.approve; bekor qilish — cash.cancel; kunni yopish — cash.close, farq bilan — cash.closeDiff.
+ * chiqimini tasdiqlash / rad etish — cash.approve; bekor qilish — cash.cancel; kunni yopish — cash.close, tasdiq — cash.closeApprove (Q12-3).
  */
 @RestController
 @Tag(name = "cash", description = "Kassa/bank operatsiyalari (KO/BO), o'tkazmalar (IO), ko'chirma, kunni yopish")
@@ -177,13 +176,6 @@ class CashController {
         return closes.preview(actor(), accountId, date);
     }
 
-    @GetMapping("/api/cash-close/approvers")
-    @PreAuthorize("hasAuthority('cash.close')")
-    @Operation(summary = "Farqni PIN bilan tasdiqlay oladigan xodimlar (kassa filiali doirasida)")
-    List<CloseApprover> closeApprovers(@RequestParam long accountId) {
-        return closes.approvers(actor(), accountId);
-    }
-
     @GetMapping("/api/cash-close")
     @PreAuthorize("hasAuthority('cash.view')")
     @Operation(summary = "Yopilgan kunlar")
@@ -194,10 +186,36 @@ class CashController {
     @PostMapping("/api/cash-close")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('cash.close')")
-    @Operation(summary = "Kunni yopish", description = "Kupyuralar sanog'i. Farq bo'lsa — cash.closeDiff ruxsati, izoh va PIN; farq tuzatuvchi KO bilan yoziladi.")
+    @Operation(summary = "Kunni yopish (tasdiqqa yuborish)", description = "Q12-3: kupyuralar sanogʻi → «Yopilmoqda»; tasdiq — faqat Direktor / "
+            + "Bosh administrator (cash.closeApprove; oʻzi yopsa — darhol). Farq chegaradan katta boʻlsa — izoh majburiy.")
     DayClose close(@Valid @RequestBody CloseRequest r, Authentication auth) {
         Actor a = actor();
-        boolean mayDiff = auth.getAuthorities().stream().anyMatch(g -> "cash.closeDiff".equals(g.getAuthority()));
-        return closes.find(a, closes.close(a, r, mayDiff));
+        boolean approver = auth.getAuthorities().stream().anyMatch(g -> DayCloses.APPROVE.equals(g.getAuthority()));
+        return closes.find(a, closes.close(a, r, approver));
+    }
+
+    @GetMapping("/api/cash-close/pending")
+    @PreAuthorize("hasAuthority('cash.closeApprove')")
+    @Operation(summary = "Tasdiq kutayotgan kunni yopishlar (Q12-3)")
+    List<DayClose> pendingCloses(@RequestParam(required = false) Long branchId) {
+        return closes.pending(actor(), branchId);
+    }
+
+    @PostMapping("/api/cash-close/{id}/approve")
+    @PreAuthorize("hasAuthority('cash.closeApprove')")
+    @Operation(summary = "Kunni yopishni tasdiqlash (Q12-3)", description = "Farq tuzatuvchi KO bilan yoziladi, kun «Yopilgan».")
+    DayClose approveClose(@PathVariable long id) {
+        Actor a = actor();
+        closes.approve(a, id);
+        return closes.find(a, id);
+    }
+
+    @PostMapping("/api/cash-close/{id}/reject")
+    @PreAuthorize("hasAuthority('cash.closeApprove')")
+    @Operation(summary = "Kunni yopishni rad etish (Q12-3)", description = "Sabab majburiy; kassir qayta sanaydi.")
+    DayClose rejectClose(@PathVariable long id, @Valid @RequestBody ReasonRequest r) {
+        Actor a = actor();
+        closes.reject(a, id, r.reason());
+        return closes.find(a, id);
     }
 }

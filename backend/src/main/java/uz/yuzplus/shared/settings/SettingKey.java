@@ -30,6 +30,8 @@ public enum SettingKey {
     ivDirApprove(Section.MONEY, Kind.SUM, Scope.DIRECTOR),
     /** Bitta yoʻl xarajati limiti, soʻm (HD2, egasi 23.11.2026): oshsa kassirga «Limitdan oshgan» belgisi; 0 — oʻchiq (standart). */
     tripExpenseLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
+    /** Q12-3/Q12-5 (egasi 12.12.2026): kunni yopishda izohsiz ruxsat etilgan kassa farqi, soʻm (0 — har qanday farqqa izoh; standart 0). */
+    cashCloseTolerance(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     pwMin(Section.SEC, Kind.LEN, Scope.SECURITY),
     sessionMin(Section.SEC, Kind.MIN, Scope.SECURITY),
     /** XV-4 (egasi 08.12.2026): sessiyaning mutlaq muddati, soat (faollikdan qatʼi nazar; standart 12). */
