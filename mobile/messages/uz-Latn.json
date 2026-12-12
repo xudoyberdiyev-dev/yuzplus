@@ -135,6 +135,7 @@
     "noAddress": "Manzil koʻrsatilmagan",
     "offline": "Oflayn",
     "offlineQueue": "Oflayn · {count} navbatda",
+    "sendingQueue": "Yuborilmoqda · {count} ta",
     "queueFailed": "{count} ta amal server tomonidan qabul qilinmadi: {detail} Ombor mudiriga ayting. (Yopish uchun bosing)"
   },
   "history": {

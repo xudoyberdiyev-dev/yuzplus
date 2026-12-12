@@ -135,6 +135,7 @@
     "noAddress": "Адрес не указан",
     "offline": "Офлайн",
     "offlineQueue": "Офлайн · {count} в очереди",
+    "sendingQueue": "Отправляется · {count}",
     "queueFailed": "Сервер не принял действий: {count}. {detail} Сообщите заведующему складом. (Нажмите, чтобы закрыть)"
   },
   "history": {
