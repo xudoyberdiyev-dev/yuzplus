@@ -8659,6 +8659,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/telegram-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram kunlik hisobot qabul qiluvchilari
+         * @description Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.
+         */
+        get: operations["telegramReportRecipients"];
+        /**
+         * Kunlik hisobot qabul qiluvchilarini saqlash
+         * @description Faqat Telegram bogʻlagan faol xodimlar. Audit: settings.telegramReport.
+         */
+        put: operations["saveTelegramReportRecipients"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/thresholds": {
         parameters: {
             query?: never;
@@ -18668,6 +18692,14 @@ export interface components {
             /** @description O'chirilgan xabarda null */
             text?: string;
         };
+        /** @description Kunlik hisobot qabul qiluvchisi boʻlishi mumkin boʻlgan xodim (Telegram bogʻlagan, faol) */
+        ReportCandidate: {
+            /** Format: int64 */
+            employeeId: number;
+            name: string;
+            role: string;
+            selected: boolean;
+        };
         ReportCode: {
             batch?: string;
             branch: string;
@@ -18726,6 +18758,19 @@ export interface components {
             to: string;
             /** Format: int64 */
             total: number;
+        };
+        ReportRecipients: {
+            botEnabled: boolean;
+            candidates: components["schemas"]["ReportCandidate"][];
+            /**
+             * Format: date
+             * @description Oxirgi yuborilgan kun
+             */
+            lastSent?: string;
+            reportTime: string;
+        };
+        ReportRecipientsUpdate: {
+            employeeIds: number[];
         };
         ReserveBulkRequest: {
             groups: components["schemas"]["ReserveGroupKey"][];
@@ -33783,6 +33828,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemErrorStatus"];
+                };
+            };
+        };
+    };
+    telegramReportRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRecipients"];
+                };
+            };
+        };
+    };
+    saveTelegramReportRecipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRecipientsUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRecipients"];
                 };
             };
         };

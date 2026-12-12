@@ -31,6 +31,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Consequences, Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/selection-controls";
 import { ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
@@ -299,6 +300,7 @@ export function SettingsPage() {
                     )}
                   </div>
                 ) : null}
+                {sec === "TG" ? <TelegramReportCard canEdit={d.canEdit} onFail={onFail} /> : null}
                 {sec === "VAT" ? <VatSection view={d} onSaved={onSaved} onFail={onFail} /> : null}
                 {sec === "PRINT" ? <PrintSection view={d} onSaved={onSaved} onFail={onFail} onRo={() => showRo("print")} /> : null}
                 {sec === "DOCS" ? <DocsSection view={d} /> : null}
@@ -777,6 +779,73 @@ function PrintSection({
           onPick={(k) => (can ? cfg.mutate({ invoiceVariant: k }) : onRo())}
         />
       </div>
+    </div>
+  );
+}
+
+/** Q12-5 (5): Telegram kunlik hisobot — qabul qiluvchilar (Telegram bogʻlagan faol xodimlar), vaqt — yuqoridagi sozlama. */
+function TelegramReportCard({ canEdit, onFail }: { canEdit: boolean; onFail: (e: unknown) => void }) {
+  const t = useTranslations("settings");
+  const qc = useQueryClient();
+  const key = [...KEY, "telegram-report"];
+  const q = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/settings/telegram-report")) });
+  const [picked, setPicked] = useState<number[] | null>(null);
+  const save = useMutation({
+    mutationFn: async (employeeIds: number[]) => {
+      await ensureCsrf();
+      return unwrap(api.PUT("/api/settings/telegram-report", { body: { employeeIds } }));
+    },
+    onSuccess: (d) => {
+      qc.setQueryData(key, d);
+      setPicked(null);
+      toast({ tone: "success", title: t("tgRep.saved") });
+    },
+    onError: onFail,
+  });
+  const d = q.data;
+  const server = d ? d.candidates.filter((c) => c.selected).map((c) => c.employeeId) : [];
+  const cur = picked ?? server;
+  const dirty = picked !== null && (picked.length !== server.length || picked.some((x) => !server.includes(x)));
+  return (
+    <div className="flex flex-col gap-3 border-b border-border px-6 py-4">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[14px] font-medium">{t("tgRep.name")}</span>
+        <span className="text-[13px] text-text-secondary">
+          {d ? t("tgRep.desc", { t: d.reportTime }) : t("tgRep.descShort")}
+          {d?.lastSent ? ` ${t("tgRep.last", { d: formatIsoDate(d.lastSent) })}` : ""}
+        </span>
+      </div>
+      {q.error ? (
+        <ErrorState onRetry={() => q.refetch()} />
+      ) : !d ? (
+        <Skeleton className="h-16 w-full" />
+      ) : d.candidates.length === 0 ? (
+        <span className="text-[13px] text-text-secondary">{t("tgRep.none")}</span>
+      ) : (
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {d.candidates.map((c) => (
+            <Checkbox
+              key={c.employeeId}
+              label={c.name}
+              description={c.role}
+              checked={cur.includes(c.employeeId)}
+              disabled={!canEdit || save.isPending}
+              onChange={(on) => setPicked(on ? [...cur, c.employeeId] : cur.filter((x) => x !== c.employeeId))}
+            />
+          ))}
+        </div>
+      )}
+      {d && !d.botEnabled ? <span className="text-[12px] leading-4 text-warning">{t("tgRep.noBot")}</span> : null}
+      {canEdit && dirty ? (
+        <div className="flex justify-end gap-2">
+          <Button variant="tertiary" onClick={() => setPicked(null)}>
+            {t("cancel")}
+          </Button>
+          <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate(cur)}>
+            {t("tgRep.save")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

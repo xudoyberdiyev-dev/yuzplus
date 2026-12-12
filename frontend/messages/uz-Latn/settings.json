@@ -311,5 +311,15 @@
     "cashBranchApprove": "Hozirgi taʼsir: oxirgi 30 kunda {n, plural, other {# ta kassa chiqimi}} shu chegaradan katta boʻldi — tasdiqqa tushadi.",
     "cashCloseTolerance": "Hozirgi taʼsir: oxirgi 30 kunda {n, plural, other {# ta kun yopishda}} farq shu chegaradan katta boʻldi — izoh soʻraladi.",
     "pinTries": "Hozirgi taʼsir: oxirgi 30 kunda PIN {n, plural, other {# marta}} bloklandi."
+  },
+  "tgRep": {
+    "name": "Kunlik hisobot",
+    "desc": "Har kuni {t} da tanlangan xodimlarga Telegram orqali kunlik jamlanma yuboriladi: sotuv, mijoz toʻlovlari, kassa chiqimlari va tasdiq kutayotganlar.",
+    "descShort": "Har kuni tanlangan xodimlarga Telegram orqali kunlik jamlanma yuboriladi.",
+    "last": "Oxirgi yuborilgan: {d}.",
+    "none": "Telegramni bogʻlagan xodim yoʻq. Xodim Profil → «Telegramni ulash» orqali bogʻlaydi.",
+    "noBot": "Bot ulanmagan — hisobot yuborilmaydi. Administratorga murojaat qiling.",
+    "save": "Qabul qiluvchilarni saqlash",
+    "saved": "Kunlik hisobot qabul qiluvchilari saqlandi"
   }
 }

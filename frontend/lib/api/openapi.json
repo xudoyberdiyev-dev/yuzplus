@@ -19354,6 +19354,54 @@
         "tags" : [ "settings" ]
       }
     },
+    "/api/settings/telegram-report" : {
+      "get" : {
+        "description" : "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.",
+        "operationId" : "telegramReportRecipients",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportRecipients"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Telegram kunlik hisobot qabul qiluvchilari",
+        "tags" : [ "settings" ]
+      },
+      "put" : {
+        "description" : "Faqat Telegram bogʻlagan faol xodimlar. Audit: settings.telegramReport.",
+        "operationId" : "saveTelegramReportRecipients",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRecipientsUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportRecipients"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kunlik hisobot qabul qiluvchilarini saqlash",
+        "tags" : [ "settings" ]
+      }
+    },
     "/api/settings/thresholds" : {
       "get" : {
         "description" : "Muddat ogohlantirishi (kun), narx o'zgarishi ogohlantirishi (%), limit oshishi — Filial rahbari (%), muddati o'tgan qarz — Direktor (kun).",
@@ -43247,6 +43295,26 @@
         },
         "required" : [ "deleted", "id", "senderName" ]
       },
+      "ReportCandidate" : {
+        "type" : "object",
+        "description" : "Kunlik hisobot qabul qiluvchisi boʻlishi mumkin boʻlgan xodim (Telegram bogʻlagan, faol)",
+        "properties" : {
+          "employeeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "selected" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "employeeId", "name", "role", "selected" ]
+      },
       "ReportCode" : {
         "type" : "object",
         "properties" : {
@@ -43364,6 +43432,42 @@
           }
         },
         "required" : [ "customerOwned", "from", "items", "page", "reserveOwned", "size", "sold", "to", "total" ]
+      },
+      "ReportRecipients" : {
+        "type" : "object",
+        "properties" : {
+          "botEnabled" : {
+            "type" : "boolean"
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportCandidate"
+            }
+          },
+          "lastSent" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Oxirgi yuborilgan kun"
+          },
+          "reportTime" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "botEnabled", "candidates", "reportTime" ]
+      },
+      "ReportRecipientsUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "employeeIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "employeeIds" ]
       },
       "ReserveBulkRequest" : {
         "type" : "object",
