@@ -209,7 +209,22 @@ class DirectorHomeIT {
                 .andExpect(jsonPath("$.orderStatuses[0].count").value(0))
                 .andExpect(jsonPath("$.operators.length()").value(0))
                 .andExpect(jsonPath("$.supplierStaff.active.length()").value(0))
-                .andExpect(jsonPath("$.supplierCompanies.passive.length()").value(0));
+                .andExpect(jsonPath("$.supplierCompanies.passive.length()").value(0))
+                // DB2-1: tasdigʻingizni kutmoqda — Direktor tasdiqlay oladigan turlar (soni 0 boʻlsa ham), katta kassa chiqimi
+                .andExpect(jsonPath("$.approvals[0].kind").value("CASH_OUT"))
+                .andExpect(jsonPath("$.approvals[0].count").value(1))
+                .andExpect(jsonPath("$.approvals[0].amount").value("2500000.00"))
+                .andExpect(jsonPath("$.approvals[0].href").value("/cash?tab=ops"))
+                .andExpect(jsonPath("$.approvals[?(@.kind == 'YT')].count").value(0))
+                .andExpect(jsonPath("$.approvals[?(@.kind == 'ORDER')].count").value(0))
+                .andExpect(jsonPath("$.approvals[?(@.kind == 'DAY_CLOSE')].diff").value("0.00"))
+                .andExpect(jsonPath("$.branches[0].approvals").value(1))
+                // DB2-2: kassada hozir (tasdiq kutayotgan chiqim qoldiqqa taʼsir qilmaydi)
+                .andExpect(jsonPath("$.cashNow.total").value("2500000.00"));
+        // Boshqa filial tanlanganda — tasdiq 0
+        mvc.perform(get("/api/home/director").param("branchId", "" + other).cookie(director))
+                .andExpect(jsonPath("$.approvals[0].count").value(0))
+                .andExpect(jsonPath("$.cashNow.total").value("0.00"));
 
         // Boshqa filialda hech narsa yo'q
         mvc.perform(get("/api/home/director").param("branchId", "" + other).cookie(director))
@@ -224,7 +239,12 @@ class DirectorHomeIT {
         mvc.perform(get("/api/home/director").param("branchId", "" + b).cookie(manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.expenses.total").value("500000.00"))
-                .andExpect(jsonPath("$.attention.branchOrders.count").value(0));
+                .andExpect(jsonPath("$.attention.branchOrders.count").value(0))
+                // Q12-4: Filial rahbari pul hujjatlarini tasdiqlamaydi — DB2-1 da kassa chiqimi, YT, kun yopish yoʻq
+                .andExpect(jsonPath("$.approvals[?(@.kind == 'CASH_OUT')]").isEmpty())
+                .andExpect(jsonPath("$.approvals[?(@.kind == 'YT')]").isEmpty())
+                .andExpect(jsonPath("$.approvals[?(@.kind == 'DAY_CLOSE')]").isEmpty())
+                .andExpect(jsonPath("$.branches[0].approvals").value(0));
         mvc.perform(get("/api/home/director").param("branchId", "" + other).cookie(manager)).andExpect(status().isNotFound());
         mvc.perform(get("/api/home/director").cookie(manager)).andExpect(status().isNotFound());
         // Davr noto'g'ri
