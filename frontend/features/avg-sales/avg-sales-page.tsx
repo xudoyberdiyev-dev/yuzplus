@@ -1,11 +1,25 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { FileDown, Minus, PackageSearch, Plus, Printer, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  FileDown,
+  Minus,
+  PackageSearch,
+  Plus,
+  Printer,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { usePhone } from "@/components/ui/mobile-action-bar";
@@ -36,6 +50,7 @@ import {
   addToOrder,
   barHeights,
   boxesOf,
+  coverOverYear,
   formatDaily,
   levelTone,
   orderStorageKey,
@@ -57,13 +72,6 @@ function dayMonth(iso: string): string {
 }
 
 const TONE_ROW = { danger: "bg-danger-bg", warning: "bg-warning-bg", success: "", neutral: "" } as const;
-const TONE_PILL = {
-  danger: "bg-danger-bg text-danger",
-  warning: "bg-warning-bg text-warning",
-  success: "bg-success-bg text-success",
-  neutral: "bg-background text-text-secondary",
-} as const;
-const TONE_DOT = { danger: "bg-danger", warning: "bg-warning", success: "bg-success", neutral: "bg-text-disabled" } as const;
 
 const ORDER_EVENT = "yuzplus:avg-sales-order";
 
@@ -251,12 +259,12 @@ export function AvgSalesPage() {
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-        <div className="flex items-center justify-between gap-3 bg-brand-900 px-5 py-3 text-white">
-          <h1 className="text-base font-semibold">{t("header")}</h1>
-          <span className="text-sm font-semibold">{d?.branchName ?? ""}</span>
-        </div>
+    <div className="flex flex-col gap-4" data-testid="avg-sales-page">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="text-page-title">{t("header")}</h1>
+        {d?.branchName ? <span className="text-body text-text-secondary">{d.branchName}</span> : null}
+      </div>
+      <section className="overflow-hidden rounded-card border border-border bg-surface">
         <div className="border-b border-border px-4 py-4 sm:px-5">
           <AvgSearchBox
             branchId={f.branchId}
@@ -273,10 +281,10 @@ export function AvgSalesPage() {
         ) : null}
         {sel.multi.length > 0 ? (
           <div
-            className="flex flex-wrap items-center justify-between gap-2 bg-brand-900 px-5 py-2.5 text-white"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-5 py-2.5"
             data-testid="avg-multi-bar"
           >
-            <span className="font-semibold">{t("v2.multi.title", { n: sel.multi.length })}</span>
+            <span className="text-body font-medium">{t("v2.multi.title", { n: sel.multi.length })}</span>
             <span className="flex flex-wrap gap-2">
               {sel.multi.map((id) => {
                 const name = rows.find((r) => r.productId === id)?.name ?? names[id] ?? `#${id}`;
@@ -284,7 +292,7 @@ export function AvgSalesPage() {
                   <button
                     key={id}
                     type="button"
-                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-semibold hover:bg-white/20"
+                    className="inline-flex h-7 items-center gap-1 rounded-control border border-border bg-surface px-2 text-caption font-medium hover:bg-primary-soft"
                     aria-label={t("v2.multi.remove", { name })}
                     onClick={() => go({ products: sel.multi.filter((x) => x !== id) })}
                   >
@@ -293,7 +301,7 @@ export function AvgSalesPage() {
                   </button>
                 );
               })}
-              <button type="button" className="text-sm underline" onClick={() => go({})}>
+              <button type="button" className="text-body text-link hover:underline" onClick={() => go({})}>
                 {t("v2.multi.clear")}
               </button>
             </span>
@@ -341,7 +349,7 @@ export function AvgSalesPage() {
             </Alert>
           </div>
         ) : null}
-        {sel.single == null ? <p className="px-5 py-3 text-sm text-text-secondary">{t("legend")}</p> : null}
+        {sel.single == null ? <p className="px-5 py-3 text-body text-text-secondary">{t("legend")}</p> : null}
       </section>
 
       <OrderList
@@ -357,16 +365,20 @@ export function AvgSalesPage() {
   );
 }
 
+const TONE_ICON = { danger: CircleAlert, warning: TriangleAlert, success: CircleCheck, neutral: Minus } as const;
+
+/** «Necha kunga yetadi»: holat = ikonka + soʻz + rang (Badge); 365 kundan oshsa — «1 yildan ortiq» (OS3). */
 function CoverPill({ row }: { row: AvgSalesRow }) {
   const t = useTranslations("avgSales");
   const tone = levelTone(row.level);
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap ${TONE_PILL[tone]}`}
-    >
-      <span aria-hidden className={`size-2 rounded-full ${TONE_DOT[tone]}`} />
-      {row.coverDays != null && row.coverUntil ? t("cover", { days: q(row.coverDays), date: dayMonth(row.coverUntil) }) : t("noSales")}
-    </span>
+    <Badge tone={tone} icon={TONE_ICON[tone]}>
+      {coverOverYear(row.coverDays)
+        ? t("coverYear")
+        : row.coverDays != null && row.coverUntil
+          ? t("cover", { days: q(row.coverDays), date: dayMonth(row.coverUntil) })
+          : t("noSales")}
+    </Badge>
   );
 }
 
@@ -376,7 +388,7 @@ function Trend({ pct }: { pct: number | null | undefined }) {
   const icon = pct > 0 ? TrendingUp : pct < 0 ? TrendingDown : Minus;
   const tone = pct > 0 ? "text-success" : pct < 0 ? "text-danger" : "text-text-secondary";
   return (
-    <span className={`inline-flex items-center gap-1 text-sm font-semibold ${tone}`} aria-label={t("trend", { pct })}>
+    <span className={`inline-flex items-center gap-1 text-body font-semibold ${tone}`} aria-label={t("trend", { pct })}>
       <Icon icon={icon} />
       {Math.abs(pct)}%
     </span>
@@ -404,13 +416,13 @@ function OrderCell({ row }: { row: AvgSalesRow }) {
     return (
       <div className="text-right text-text-secondary">
         <div>{t("notNeeded")}</div>
-        <div className="text-xs">{t("surplus", { n: q(row.surplus) })}</div>
+        <div className="text-caption">{t("surplus", { n: q(row.surplus) })}</div>
       </div>
     );
   return (
     <div className="text-right">
-      <div className="text-lg font-bold text-text-primary">{q(row.orderQty)}</div>
-      {row.orderBoxes != null ? <div className="text-xs text-text-secondary">{t("boxes", { n: q(row.orderBoxes) })}</div> : null}
+      <div className="text-subtitle tabular-nums text-text-primary">{q(row.orderQty)}</div>
+      {row.orderBoxes != null ? <div className="text-caption text-text-secondary">{t("boxes", { n: q(row.orderBoxes) })}</div> : null}
     </div>
   );
 }
@@ -423,7 +435,7 @@ function ProductCell({ row }: { row: AvgSalesRow }) {
   return (
     <>
       <div className="font-semibold text-text-primary">{row.name}</div>
-      {sub ? <div className="text-sm text-text-secondary">{sub}</div> : null}
+      {sub ? <div className="text-caption text-text-secondary">{sub}</div> : null}
     </>
   );
 }
@@ -431,10 +443,10 @@ function ProductCell({ row }: { row: AvgSalesRow }) {
 function DesktopTable({ rows, onOpen, cheapest }: { rows: AvgSalesRow[]; onOpen: (id: number) => void; cheapest: AvgCheapest[] | null }) {
   const t = useTranslations("avgSales");
   const best = new Map((cheapest ?? []).map((c) => [c.productId, c]));
-  const th = "px-3 py-2 text-sm font-semibold text-text-secondary";
+  const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1000px] border-collapse">
+      <table className="w-full min-w-[1000px] border-collapse text-table">
         <thead className="bg-table-header">
           <tr className="border-b border-border">
             <th className={`${th} text-left`}>{t("col.product")}</th>
@@ -499,10 +511,10 @@ function PhoneCard({ row, inList, onOpen, onAdd }: { row: AvgSalesRow; inList: b
   const qty =
     row.orderQty > 0 ? (row.orderBoxes != null ? t("boxes", { n: q(row.orderBoxes) }) : t("pieces", { n: q(row.orderQty) })) : null;
   return (
-    <li className={`rounded-lg border border-border p-3 ${TONE_ROW[levelTone(row.level)] || "bg-surface"}`}>
+    <li className={`rounded-card border border-border p-3 ${TONE_ROW[levelTone(row.level)] || "bg-surface"}`}>
       <button type="button" className="w-full text-left" onClick={onOpen}>
         <ProductCell row={row} />
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-body">
           <span className="text-text-secondary">{t("perDay", { n: formatDaily(row.daily) })}</span>
           <CoverPill row={row} />
         </div>
@@ -555,12 +567,12 @@ function OrderList(props: {
   }
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+    <section className="rounded-card border border-border bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">
+        <h2 className="text-subtitle">
           {t("order.title")}
           {items.length > 0 ? (
-            <span className="ml-2 text-sm font-normal text-text-secondary">{t("order.count", { n: items.length })}</span>
+            <span className="ml-2 text-body font-normal text-text-secondary">{t("order.count", { n: items.length })}</span>
           ) : null}
         </h2>
         {items.length > 0 ? (
@@ -578,7 +590,7 @@ function OrderList(props: {
         ) : null}
       </div>
       {items.length === 0 ? (
-        <p className="mt-3 text-sm text-text-secondary">{t("order.empty")}</p>
+        <p className="mt-3 text-body text-text-secondary">{t("order.empty")}</p>
       ) : (
         <ul className="mt-3 divide-y divide-border">
           {items.map((x) => {
@@ -587,7 +599,7 @@ function OrderList(props: {
               <li key={x.productId} className="flex flex-wrap items-center gap-3 py-2">
                 <div className="min-w-48 flex-1">
                   <div className="font-medium">{x.name}</div>
-                  {x.supplier ? <div className="text-sm text-text-secondary">{x.supplier}</div> : null}
+                  {x.supplier ? <div className="text-body text-text-secondary">{x.supplier}</div> : null}
                 </div>
                 <div className="w-32">
                   <TextField
@@ -597,7 +609,7 @@ function OrderList(props: {
                     size="sm"
                   />
                 </div>
-                <span className="w-20 text-sm text-text-secondary">{b != null ? t("boxes", { n: q(b) }) : ""}</span>
+                <span className="w-20 text-body text-text-secondary">{b != null ? t("boxes", { n: q(b) }) : ""}</span>
                 <Button variant="icon" icon={X} aria-label={t("order.remove")} onClick={() => props.onRemove(x.productId)} />
               </li>
             );
@@ -632,7 +644,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
       {
         <div className="flex flex-col gap-5">
           <div>
-            <div className="mb-2 text-sm text-text-secondary">{t("detail.chart")}</div>
+            <div className="mb-2 text-body text-text-secondary">{t("detail.chart")}</div>
             <div className="flex h-40 items-end gap-1.5" role="img" aria-label={t("detail.chart")}>
               {heights.map((h, i) => (
                 <div
@@ -649,7 +661,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                 />
               ))}
             </div>
-            <div className="mt-1 flex justify-between gap-2 text-xs text-text-secondary">
+            <div className="mt-1 flex justify-between gap-2 text-caption text-text-secondary">
               <span>{dayMonth(d.weekStarts[0] ?? "")}</span>
               {stockoutIdx >= 0 ? (
                 <span>{t.rich("detail.stockoutWeek", { date: dayMonth(d.weekStarts[stockoutIdx] ?? ""), b })}</span>
@@ -658,7 +670,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
             </div>
           </div>
 
-          <p className="text-sm">
+          <p className="text-body">
             <b>{t("detail.customers")}</b>{" "}
             {d.topCustomers.length === 0
               ? t("detail.noCustomers")
@@ -667,11 +679,11 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                   .join(" · ")}
           </p>
 
-          <section className="rounded-lg border border-border">
-            <h3 className="rounded-t-lg bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white">
+          <section className="rounded-card border border-border">
+            <h3 className="border-b border-border px-4 py-3 text-subtitle">
               {row.orderQty > 0 ? t("detail.why", { qty: q(row.orderQty) }) : t("detail.whyNone")}
             </h3>
-            <ol className="flex flex-col gap-3 p-4 text-sm">
+            <ol className="flex flex-col gap-3 p-4 text-body">
               <Step n={1}>
                 {t.rich("detail.step1", { daily: formatDaily(row.daily), period: t(`periodLower.${props.filter.period}`), b })}
               </Step>
@@ -709,10 +721,10 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                     : t.rich("detail.step4NoBox", { need: q(row.need), have: q(have), diff: q(row.need - have), b })}
               </Step>
             </ol>
-            <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary bg-primary-soft p-4">
+            <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary bg-primary-soft p-4">
               <div>
-                <div className="text-sm text-text-secondary">{t("detail.recommendation")}</div>
-                <div className="text-2xl font-bold">
+                <div className="text-body text-text-secondary">{t("detail.recommendation")}</div>
+                <div className="text-section-title tabular-nums">
                   {row.orderQty > 0
                     ? row.orderBoxes != null
                       ? `${t("boxes", { n: q(row.orderBoxes) })} · ${t("pieces", { n: q(row.orderQty) })}`
@@ -720,7 +732,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                     : t("notNeeded")}
                 </div>
                 {d.estimate ? (
-                  <div className="text-sm text-text-secondary">{t("detail.estimate", { sum: formatMoney(d.estimate) })}</div>
+                  <div className="text-body text-text-secondary">{t("detail.estimate", { sum: formatMoney(d.estimate) })}</div>
                 ) : null}
               </div>
               <div className="flex flex-col gap-2">
@@ -754,7 +766,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                 ) : null}
               </div>
             </div>
-            <p className="px-4 pb-4 text-xs text-text-secondary">{t("detail.hint")}</p>
+            <p className="px-4 pb-4 text-caption text-text-secondary">{t("detail.hint")}</p>
           </section>
         </div>
       }
@@ -765,7 +777,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-button text-sm font-semibold text-white">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-body font-semibold text-link">
         {n}
       </span>
       <span className="pt-0.5">{children}</span>

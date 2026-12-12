@@ -6384,7 +6384,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Direktor bosh sahifasi: 4 karta, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar",
+        "summary" : "Direktor bosh sahifasi: tasdigʻingizni kutmoqda (DB2-1), kartalar, kassada hozir, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar",
         "tags" : [ "home" ]
       }
     },
@@ -25033,6 +25033,34 @@
         },
         "required" : [ "amount", "docId", "docType" ]
       },
+      "Approval" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Summa; hisobdan chiqarishda — tannarx (faqat prices.cost bilan), inventarizatsiyada — yoʻq"
+          },
+          "branchName" : {
+            "type" : "string",
+            "description" : "Faqat DAY_CLOSE: bitta kassa boʻlsa — filial nomi"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "diff" : {
+            "type" : "string",
+            "description" : "Faqat DAY_CLOSE: sanalgan va kutilgan naqd farqi (jami)"
+          },
+          "href" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "href", "kind" ]
+      },
       "ApprovalPayment" : {
         "type" : "object",
         "properties" : {
@@ -27005,6 +27033,11 @@
       "BranchRow" : {
         "type" : "object",
         "properties" : {
+          "approvals" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "DB2-4: shu filialda foydalanuvchi tasdigʻini kutayotgan hujjatlar soni"
+          },
           "customerDebt" : {
             "type" : "string"
           },
@@ -27047,7 +27080,7 @@
             "$ref" : "#/components/schemas/ByPayment"
           }
         },
-        "required" : [ "customerDebt", "customerDebtBy", "expenses", "expensesBy", "id", "money", "name", "overdue", "sales", "salesBy", "supplierDebt", "supplierDebtBy" ]
+        "required" : [ "approvals", "customerDebt", "customerDebtBy", "expenses", "expensesBy", "id", "money", "name", "overdue", "sales", "salesBy", "supplierDebt", "supplierDebtBy" ]
       },
       "BranchSaleDetail" : {
         "type" : "object",
@@ -27759,6 +27792,21 @@
           }
         },
         "required" : [ "bank", "bigFrom", "cash", "days", "endHigh", "endLow", "endMid", "events", "inflow", "inflowHigh", "inflowLow", "lowest", "lowestDate", "money", "outOther", "outSalary", "outSuppliers", "outflow", "points", "terminal", "today" ]
+      },
+      "CashNow" : {
+        "type" : "object",
+        "properties" : {
+          "bank" : {
+            "type" : "string"
+          },
+          "cash" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bank", "cash", "total" ]
       },
       "CashOp" : {
         "type" : "object",
@@ -32734,6 +32782,12 @@
       "Home" : {
         "type" : "object",
         "properties" : {
+          "approvals" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Approval"
+            }
+          },
           "attention" : {
             "$ref" : "#/components/schemas/Attention"
           },
@@ -32749,6 +32803,9 @@
             "items" : {
               "$ref" : "#/components/schemas/BranchRow"
             }
+          },
+          "cashNow" : {
+            "$ref" : "#/components/schemas/CashNow"
           },
           "customerDebt" : {
             "$ref" : "#/components/schemas/DebtCard"
@@ -32833,7 +32890,7 @@
             }
           }
         },
-        "required" : [ "attention", "avgSale", "branches", "customerDebt", "customerDebtBy", "daily", "expenses", "expensesPrev", "from", "groupDebt", "operators", "orderStatuses", "sales", "salesDocs", "salesPrev", "staleDays", "supplierDebt", "supplierDebtBy", "to", "today", "topDebtors" ]
+        "required" : [ "approvals", "attention", "avgSale", "branches", "cashNow", "customerDebt", "customerDebtBy", "daily", "expenses", "expensesPrev", "from", "groupDebt", "operators", "orderStatuses", "sales", "salesDocs", "salesPrev", "staleDays", "supplierDebt", "supplierDebtBy", "to", "today", "topDebtors" ]
       },
       "HomeAccount" : {
         "type" : "object",

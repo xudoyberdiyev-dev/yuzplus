@@ -62,7 +62,7 @@ export function AvgSalesProductTab({ productId }: { productId: number }) {
       </p>
       <p className="flex flex-wrap items-center gap-2">
         <span>{t.rich("stock", { n: formatQuantity(row.usable), b })}</span>
-        <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${PILL[tone]}`}>
+        <span className={`rounded-control px-2.5 py-0.5 text-body font-semibold ${PILL[tone]}`}>
           {row.coverDays != null ? ta("v2.one.coverDays", { n: formatQuantity(row.coverDays) }) : ta("noSales")}
         </span>
       </p>
