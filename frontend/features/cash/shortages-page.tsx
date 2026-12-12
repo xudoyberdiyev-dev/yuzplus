@@ -171,7 +171,7 @@ function RepayDialog(props: { balance: Balance; onClose: () => void }) {
   const b = props.balance;
   const accounts = useAccounts(b.branchId);
   const all = accounts.data ?? [];
-  const supervisor = can(me.data, "cash.approve");
+  const supervisor = can(me.data, "cash.supervise");
   const kassas = all.filter((a) => a.kind === "CASH" && a.active && usableAccount(a, all, me.data?.id, supervisor));
   const [amount, setAmount] = useState(b.balance);
   const [kassa, setKassa] = useState<string | null>(null);

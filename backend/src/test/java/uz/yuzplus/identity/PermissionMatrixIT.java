@@ -29,7 +29,17 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(170);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(171);
+        // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
+        assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
+                .containsExactly("cash.approve", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
+        assertThat(of("DIRECTOR")).contains("cash.approve", "payments.ytApprove", "cash.supervise");
+        assertThat(of("ADMIN")).contains("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
+        assertThat(of("BRANCH_MANAGER")).contains("cash.view", "payments.view", "cash.supervise")
+                .doesNotContain("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id JOIN permission p ON p.key = rp.permission_key
+                WHERE p.lock_kind = 'top' AND r.code NOT IN ('DIRECTOR', 'ADMIN')""").query(Long.class).single()).isZero();
         // XV-1 (08.12): roles.edit — roles.view bor rollarga; XV-3: tannarx — bitta kalit prices.cost (special.cost, invoices.costPrint oʻchirildi)
         assertThat(of("DIRECTOR")).contains("roles.edit", "roles.view", "prices.cost");
         assertThat(of("ADMIN")).contains("roles.edit", "prices.cost");

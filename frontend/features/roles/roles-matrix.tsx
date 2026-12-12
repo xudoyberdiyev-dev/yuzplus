@@ -173,7 +173,7 @@ function MatrixEditor({ data, mode, onSaved }: { data: Matrix; mode: "wizard" | 
       setTip({
         x: r.left + r.width / 2,
         y: r.top - 6,
-        text: lock === "dir" ? t("matrix.lockDir") : t("matrix.lockOnly"),
+        text: lock === "dir" ? t("matrix.lockDir") : lock === "top" ? t("matrix.lockTop") : t("matrix.lockOnly"),
         cell: `${role}|${p.key}`,
       });
       tipTimer.current = setTimeout(() => setTip(null), 1800);

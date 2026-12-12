@@ -12,6 +12,8 @@ export type DayClose = components["schemas"]["DayClose"];
 
 export const CASH_IO = "cash.io";
 export const CASH_APPROVE = "cash.approve";
+/** Q12-4: kassa nazoratchisi (barcha kassalarda ishlash) — tasdiqdan alohida. */
+export const CASH_SUPERVISE = "cash.supervise";
 export const CASH_CANCEL = "cash.cancel";
 export const CASH_CLOSE = "cash.close";
 export const CASH_CLOSE_DIFF = "cash.closeDiff";
@@ -161,7 +163,7 @@ type AccountLike = { id: number; kind: "CASH" | "TERMINAL" | "BANK"; active: boo
 
 /**
  * Kassir faqat oʻz kassasida (SPEC 3, 13; backend `CashierGuard` bilan bir xil): biriktirilgan kassa — faqat oʻz kassiriga;
- * filialda kassasi bor xodim biriktirilmagan kassani ham ishlatmaydi; nazoratchi (cash.approve) — hammasini. Terminal va bank — cheklanmaydi.
+ * filialda kassasi bor xodim biriktirilmagan kassani ham ishlatmaydi; nazoratchi (cash.supervise) — hammasini. Terminal va bank — cheklanmaydi.
  */
 export function usableAccount(account: AccountLike, all: AccountLike[], meId: number | undefined, supervisor: boolean): boolean {
   if (account.kind !== "CASH" || supervisor) return true;

@@ -44,8 +44,8 @@
       "desc": "Narx oʻzgarishi hujjatida yangi narx shuncha foizdan koʻp farq qilsa, qator ajratib koʻrsatiladi."
     },
     "cashBranchApprove": {
-      "name": "Kassa chiqimi — Filial rahbari tasdigʻi",
-      "desc": "Shu summadan katta kassa va bank chiqimlari Filial rahbari tasdigʻidan oʻtadi."
+      "name": "Kassa chiqimi — Direktor tasdigʻi",
+      "desc": "Shu summadan katta kassa va bank chiqimlari Direktor yoki Bosh administrator tasdigʻidan oʻtadi (Filial rahbari koʻradi, tasdiqlamaydi)."
     },
     "hcDirApprove": {
       "name": "Hisobdan chiqarish — Direktor tasdigʻi",

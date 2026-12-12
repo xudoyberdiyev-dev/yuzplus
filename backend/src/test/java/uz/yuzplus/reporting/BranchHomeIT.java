@@ -148,20 +148,23 @@ class BranchHomeIT {
         LocalDate t = today();
 
         send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "3000000.00", t)).andExpect(status().isCreated());
-        // Tasdiq kutayotgan katta chiqim — Filial rahbarining «tasdiqlarim» ro'yxatida (cash.approve)
+        // Tasdiq kutayotgan katta chiqim — Q12-4: faqat Direktor/Bosh admin tasdiqlaydi (cash.approve), Filial rahbari roʻyxatida emas
         send(post("/api/cash-ops"), cashier, op(b, k, "OUT", "Ijara", "2500000.00", t)).andExpect(status().isCreated());
         long c = party(false);
         entry(b, c, "CUSTOMER", "SV", 9_800_001L, "1000000.00", t.minusDays(40), null, null);
 
         mvc.perform(get("/api/home/branch").cookie(operator)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/home/branch").cookie(manager))
+        mvc.perform(get("/api/home/branch").param("branchId", String.valueOf(b)).cookie(loginAs("ADMIN", b).cookie()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.branchId").value(b))
                 .andExpect(jsonPath("$.approvals.length()").value(1))
                 .andExpect(jsonPath("$.approvals[0].type").value("KO"))
                 .andExpect(jsonPath("$.approvals[0].amount").value("2500000.00"))
                 .andExpect(jsonPath("$.approvals[0].page").value(false))
-                .andExpect(jsonPath("$.approvals[0].href").value("/cash?tab=ops"))
+                .andExpect(jsonPath("$.approvals[0].href").value("/cash?tab=ops"));
+        mvc.perform(get("/api/home/branch").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.branchId").value(b))
+                .andExpect(jsonPath("$.approvals.length()").value(0))
                 .andExpect(jsonPath("$.kpi.sales").value("0.00"))
                 .andExpect(jsonPath("$.kpi.salesDocs").value(0))
                 .andExpect(jsonPath("$.kpi.profit").value("0.00"))

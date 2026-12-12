@@ -2,6 +2,7 @@ package uz.yuzplus.identity.role;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,8 +49,8 @@ public class Roles {
             @Schema(description = "Matritsa guruhi", allowableValues = {"sales", "wh", "money", "ref", "rep", "admin", "special"}) String group,
             @Schema(allowableValues = {"view", "create", "cancel", "approve", "special"}) String kind,
             @Schema(nullable = true, description = "Bog'liq sahifa: amal uchun <page>.view kerak") String page,
-            @Schema(nullable = true, description = "dir — faqat Direktorda; excl — Direktorga avtomatik berilmaydi",
-                    allowableValues = {"dir", "excl"}) String lock) {}
+            @Schema(nullable = true, description = "dir — faqat Direktorda; excl — Direktorga avtomatik berilmaydi; top — faqat Direktor va Bosh administratorda (Q12-4: pul tasdiqlari)",
+                    allowableValues = {"dir", "excl", "top"}) String lock) {}
 
     public record LastChange(java.time.Instant at, @Schema(nullable = true) String by) {}
 
@@ -173,6 +174,7 @@ public class Roles {
             Set<String> before = r == null ? Set.of() : new HashSet<>(jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r")
                     .param("r", r.id()).query(String.class).list());
             Set<String> keys = normalize(d.permissions() == null ? Set.of() : d.permissions(), before, meta);
+            requireTopOnly(r == null ? null : r.code(), keys, k -> meta.containsKey(k) ? meta.get(k)[2] : null);
             if (!director) {
                 requireOwned(keys, before, grantorPermissions);
             }
@@ -223,6 +225,26 @@ public class Roles {
                 throw YuzplusException.forbidden("role.grantNotOwned", k);
             }
         }
+    }
+
+    /** Q12-4: «top» kalitlar (pul tasdiqlari) — faqat DIRECTOR va ADMIN rollarida. */
+    static final Set<String> TOP_ROLES = Set.of("DIRECTOR", "ADMIN");
+
+    static void requireTopOnly(String roleCode, Set<String> keys, java.util.function.Function<String, String> lockOf) {
+        if (roleCode != null && TOP_ROLES.contains(roleCode)) {
+            return;
+        }
+        for (String k : new TreeSet<>(keys)) {
+            if ("top".equals(lockOf.apply(k))) {
+                throw YuzplusException.conflict("role.topOnly", k);
+            }
+        }
+    }
+
+    private Map<String, String> topLocks() {
+        Map<String, String> m = new HashMap<>();
+        jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top'").query(String.class).list().forEach(k -> m.put(k, "top"));
+        return m;
     }
 
     /** XV-4: ruxsatlar oʻzgardi — shu rolli xodimlarning ochiq sessiyalari keyingi soʻrovda yangilanadi. */
@@ -337,6 +359,8 @@ public class Roles {
         if ("ADMIN".equals(role.code()) && !(keys.contains("roles.view") && keys.contains("roles.edit"))) {
             throw YuzplusException.conflict("role.adminNeedsRoles");
         }
+        Map<String, String> locks = topLocks();
+        requireTopOnly(role.code(), keys, locks::get);
         List<String> before = jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r ORDER BY permission_key")
                 .param("r", role.id())
                 .query(String.class)
@@ -387,7 +411,11 @@ public class Roles {
                 .param("src", source.id())
                 .query(Long.class)
                 .single();
-        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) SELECT :id, permission_key FROM role_permission WHERE role_id = :src")
+        // Q12-4: pul tasdiqlari («top») nusxa rolga oʻtmaydi — faqat Direktor va Bosh administratorda.
+        jdbc.sql("""
+                INSERT INTO role_permission (role_id, permission_key)
+                SELECT :id, rp.permission_key FROM role_permission rp JOIN permission p ON p.key = rp.permission_key
+                WHERE rp.role_id = :src AND p.lock_kind IS DISTINCT FROM 'top'""")
                 .param("id", id)
                 .param("src", source.id())
                 .update();

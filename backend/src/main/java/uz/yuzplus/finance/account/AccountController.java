@@ -63,14 +63,14 @@ class AccountController {
     }
 
     @GetMapping("/cashier-options")
-    @PreAuthorize("hasAnyAuthority('settings.view', 'cash.approve')")
+    @PreAuthorize("hasAnyAuthority('settings.view', 'cash.approve', 'cash.supervise')")
     @Operation(summary = "Kassaga biriktirish mumkin boʻlgan xodimlar (cash.io ruxsatli)")
     List<Accounts.CashierOption> cashierOptions(@RequestParam long branchId) {
         return accounts.cashierOptions(actor(), branchId);
     }
 
     @PutMapping("/{id}/cashier")
-    @PreAuthorize("hasAnyAuthority('settings.view', 'cash.approve')")
+    @PreAuthorize("hasAnyAuthority('settings.view', 'cash.approve', 'cash.supervise')")
     @Operation(summary = "Kassaga kassir biriktirish (null — olib tashlash). Kassir amallarni faqat oʻz kassasida bajaradi")
     Accounts.Account assignCashier(@PathVariable long id, @RequestBody Accounts.CashierRequest r) {
         accounts.assignCashier(actor(), id, r.cashierId());

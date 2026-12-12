@@ -39156,8 +39156,8 @@
           },
           "lock" : {
             "type" : "string",
-            "description" : "dir — faqat Direktorda; excl — Direktorga avtomatik berilmaydi",
-            "enum" : [ "dir", "excl" ]
+            "description" : "dir — faqat Direktorda; excl — Direktorga avtomatik berilmaydi; top — faqat Direktor va Bosh administratorda (Q12-4: pul tasdiqlari)",
+            "enum" : [ "dir", "excl", "top" ]
           },
           "module" : {
             "type" : "string"

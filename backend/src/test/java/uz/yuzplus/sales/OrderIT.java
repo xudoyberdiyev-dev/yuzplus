@@ -3753,6 +3753,17 @@ class OrderIT {
         send(post("/api/trips/cash/" + ct.stops()[0] + "/accept"), cashier, "{\"accountId\":" + k + "}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.cashUseTrip"));
         assertThat(balanceOf(k)).isEqualTo("7000.00");
+        // Q12-4 (egasi 12.12.2026): limitdan oshgan xarajatni kassir tasdiqlay olmaydi — faqat Direktor / Bosh administrator
+        jdbc.sql("UPDATE app_setting SET value = 1000 WHERE key = 'tripExpenseLimit'").update();
+        try {
+            send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other
+                            + ",\"approve\":false,\"reason\":\"Chek yoʻq\"}]}")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("trip.expenseOverLimit"));
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'tripExpenseLimit'").update();
+        }
+        assertThat(balanceOf(k)).isEqualTo("7000.00");
 
         // Kutilgan = 4 000 naqd + 3 000 avans − 1 500 tasdiqlangan = 5 500; topshirildi 5 000 — rad etilgan 500 haydovchi kamomadi
         send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other

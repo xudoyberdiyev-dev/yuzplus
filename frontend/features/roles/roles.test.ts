@@ -36,6 +36,14 @@ describe("rollar matritsasi", () => {
     expect(lockOf("OPERATOR", perms[1])).toBeNull();
   });
 
+  it("Q12-4: pul tasdigʻi («top») — faqat Direktor va Bosh administrator", () => {
+    const cash = P("cash.approve", "approve", "money", "top");
+    expect(lockOf("BRANCH_MANAGER", cash)).toBe("top");
+    expect(lockOf("CUSTOM_1", cash)).toBe("top");
+    expect(lockOf("ADMIN", cash)).toBeNull();
+    expect(lockOf("DIRECTOR", cash)).toBe("dir");
+  });
+
   it("oʻzgarishlar soni, olib tashlanganlar va xodimlar", () => {
     const role = { name: "Operator", scope: "own", home: "operator", active: true, system: true, employeeCount: 3 };
     const base: MatrixState = { roles: [{ code: "OPERATOR", ...role }], grants: { OPERATOR: ["orders.view", "orders.create"] } };

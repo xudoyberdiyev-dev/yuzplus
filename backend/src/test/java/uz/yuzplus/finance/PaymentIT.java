@@ -299,6 +299,7 @@ class PaymentIT {
         Cookie cashier = loginAs("CASHIER", b);
         Cookie manager = loginAs("BRANCH_MANAGER", b);
         Cookie director = loginAs("DIRECTOR", b);
+        Cookie admin = loginAs("ADMIN", b);
         long k = kassa(cashier, b);
         for (long[] kr : new long[][] {{9_300_001L, 8000, -10}, {9_300_002L, 3000, 5}}) {
             jdbc.sql("""
@@ -315,18 +316,24 @@ class PaymentIT {
                 .andExpect(jsonPath("$.number", matchesPattern("YT-[A-Z]{3}-\\d{6}")))
                 .andReturn());
         send(post("/api/payments/supplier/" + y1 + "/send"), cashier, "").andExpect(jsonPath("$.status").value("PENDING"));
-        // Bildirishnoma: YT tasdig'i kutmoqda — payments.ytApprove egalariga (Filial rahbari)
+        // Bildirishnoma: YT tasdig'i kutmoqda — payments.ytApprove egalariga (Q12-4: Direktor va Bosh admin; Filial rahbariga emas)
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM notification n JOIN employee e ON e.id = n.employee_id JOIN role r ON r.id = e.role_id
                 WHERE n.kind = 'ytpayment.approval' AND n.title LIKE :t AND r.code = 'BRANCH_MANAGER'""")
                 .param("t", "%" + jdbc.sql("SELECT number FROM supplier_payment WHERE id = :id").param("id", y1).query(String.class).single())
+                .query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM notification n JOIN employee e ON e.id = n.employee_id JOIN role r ON r.id = e.role_id
+                WHERE n.kind = 'ytpayment.approval' AND n.title LIKE :t AND r.code = 'ADMIN'""")
+                .param("t", "%" + jdbc.sql("SELECT number FROM supplier_payment WHERE id = :id").param("id", y1).query(String.class).single())
                 .query(Integer.class).single()).isPositive();
         send(post("/api/payments/supplier/" + y1 + "/approve"), cashier, "{}").andExpect(status().isForbidden());
+        send(post("/api/payments/supplier/" + y1 + "/approve"), manager, "{}").andExpect(status().isForbidden());
         // Kassada pul yo'q — o'tkazilmaydi
-        send(post("/api/payments/supplier/" + y1 + "/approve"), manager, "{}").andExpect(jsonPath("$.code").value("money.insufficient"));
+        send(post("/api/payments/supplier/" + y1 + "/approve"), admin, "{}").andExpect(jsonPath("$.code").value("money.insufficient"));
         long mt = id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "20000")).andReturn());
         send(post("/api/payments/customer/" + mt + "/post"), cashier, "{}").andExpect(jsonPath("$.status").value("POSTED"));
-        send(post("/api/payments/supplier/" + y1 + "/approve"), manager, "{}")
+        send(post("/api/payments/supplier/" + y1 + "/approve"), admin, "{}")
                 .andExpect(jsonPath("$.status").value("POSTED"))
                 .andExpect(jsonPath("$.allocations[0].docNumber").value("KR-TST-9300001"))
                 .andExpect(jsonPath("$.allocations[0].amount").value("5000.00"));
@@ -347,7 +354,8 @@ class PaymentIT {
         // Qaytarish (sabab bilan) va bekor qilish (teskari)
         long y3 = id(send(post("/api/payments/supplier"), cashier, body.formatted("100")).andReturn());
         send(post("/api/payments/supplier/" + y3 + "/send"), cashier, "").andExpect(status().isOk());
-        send(post("/api/payments/supplier/" + y3 + "/return"), manager, "{\"reason\":\"Hisob raqami xato\"}")
+        send(post("/api/payments/supplier/" + y3 + "/return"), manager, "{\"reason\":\"x\"}").andExpect(status().isForbidden());
+        send(post("/api/payments/supplier/" + y3 + "/return"), director, "{\"reason\":\"Hisob raqami xato\"}")
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.returnedReason").value("Hisob raqami xato"));
         send(post("/api/payments/supplier/" + y2 + "/cancel"), manager, "{\"reason\":\"Ikki marta toʻlandi\"}")

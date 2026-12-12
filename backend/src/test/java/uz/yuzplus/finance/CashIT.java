@@ -157,6 +157,8 @@ class CashIT {
         long b = branch();
         Cookie cashier = loginAs("CASHIER", b).cookie();
         Cookie manager = loginAs("BRANCH_MANAGER", b).cookie();
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        Cookie admin = loginAs("ADMIN", b).cookie();
         Cookie picker = loginAs("PICKER", b).cookie();
         long k = account(cashier, b, 0);
         long t = account(cashier, b, 1);
@@ -176,14 +178,22 @@ class CashIT {
         assertThat(balance(k)).isEqualTo("5000000.00");
         send(post("/api/cash-ops/" + big1 + "/approve"), cashier, "").andExpect(status().isForbidden());
         send(post("/api/cash-ops/" + big1 + "/cancel"), manager, "{\"reason\":\"x\"}").andExpect(jsonPath("$.code").value("cash.pendingUseReject"));
-        send(post("/api/cash-ops/" + big1 + "/reject"), manager, "{\"reason\":\"Shartnoma yoʻq\"}")
+        // Q12-4 (egasi 12.12.2026): pul tasdigʻi — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, tasdiqlamaydi
+        send(post("/api/cash-ops/" + big1 + "/approve"), manager, "").andExpect(status().isForbidden());
+        send(post("/api/cash-ops/" + big1 + "/reject"), manager, "{\"reason\":\"x\"}").andExpect(status().isForbidden());
+        mvc.perform(get("/api/cash-ops/" + big1 + "/history").cookie(manager)).andExpect(status().isOk());
+        send(post("/api/cash-ops/" + big1 + "/reject"), director, "{\"reason\":\"Shartnoma yoʻq\"}")
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.cancelReason").value("Shartnoma yoʻq"));
-        send(post("/api/cash-ops/" + big1 + "/approve"), manager, "").andExpect(jsonPath("$.code").value("cash.notPending"));
-        // Bildirishnomalar: tasdiq kutmoqda — cash.approve egalariga (Filial rahbari), rad etildi — muallifga (kassir) sabab bilan
+        send(post("/api/cash-ops/" + big1 + "/approve"), admin, "").andExpect(jsonPath("$.code").value("cash.notPending"));
+        // Bildirishnomalar: tasdiq kutmoqda — cash.approve egalariga (Direktor, Bosh admin; Filial rahbariga emas), rad etildi — muallifga (kassir) sabab bilan
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM notification n JOIN employee e ON e.id = n.employee_id JOIN role r ON r.id = e.role_id
                 WHERE n.dedup_key = :d AND r.code = 'BRANCH_MANAGER'""").param("d", "cash.approval:" + big1).query(Integer.class).single())
+                .isZero();
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM notification n JOIN employee e ON e.id = n.employee_id JOIN role r ON r.id = e.role_id
+                WHERE n.dedup_key = :d AND r.code IN ('DIRECTOR', 'ADMIN')""").param("d", "cash.approval:" + big1).query(Integer.class).single())
                 .isPositive();
         assertThat(jdbc.sql("""
                 SELECT n.body FROM notification n JOIN cash_op o ON o.created_by = n.employee_id
@@ -191,9 +201,9 @@ class CashIT {
                 .isEqualTo("Shartnoma yoʻq");
 
         long big2 = id(send(post("/api/cash-ops"), cashier, op(b, k, "OUT", "Ijara", "2500000", null)).andReturn());
-        send(post("/api/cash-ops/" + big2 + "/approve"), manager, "")
+        send(post("/api/cash-ops/" + big2 + "/approve"), admin, "")
                 .andExpect(jsonPath("$.status").value("POSTED"))
-                .andExpect(jsonPath("$.approvedBy").value("Sinov BRANCH_MANAGER"));
+                .andExpect(jsonPath("$.approvedBy").value("Sinov ADMIN"));
         assertThat(balance(k)).isEqualTo("2500000.00");
 
         // Kichik chiqim darhol; bekor qilish — faqat ruxsat bilan, teskari
