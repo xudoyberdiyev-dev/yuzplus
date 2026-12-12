@@ -369,5 +369,39 @@
     }
   },
   "stuck": "Uzoq kutayotgan buyurtmalar: {n} ta — qizil chegaradan oshgan",
-  "stuckOpen": "Koʻrish"
+  "stuckOpen": "Koʻrish",
+  "db2": {
+    "approvals": "Tasdigʻingizni kutmoqda",
+    "telegram": "Telegram orqali ham tasdiqlash mumkin",
+    "allApproved": "Hammasi tasdiqlangan — hozir tasdigʻingizni kutayotgan hujjat yoʻq",
+    "countN": "{n} ta",
+    "open": "Koʻrish",
+    "close": "Yopish",
+    "kind": {
+      "CASH_OUT": "Kassa / bank chiqimi",
+      "YT": "Taʼminotchiga toʻlov (YT)",
+      "DAY_CLOSE": "Kassa kunini yopish",
+      "WRITE_OFF": "Hisobdan chiqarish",
+      "INVENTORY": "Inventarizatsiya kamomadi",
+      "ORDER": "Limitdan oshgan buyurtma"
+    },
+    "dayCloseOne": "{branch}, farq {diff}",
+    "dayCloseMany": "jami farq {diff}",
+    "cashNow": "Kassada hozir",
+    "cashNowNote": "naqd {cash} · bank {bank}",
+    "overdueNote": "muddati oʻtgan:",
+    "due3Note": "3 kun ichida:",
+    "more": "Yana {n} ta",
+    "less": "Yigʻish",
+    "approvalsCol": "Tasdiq kutmoqda",
+    "branchHint": "Filial qatoriga bossangiz — toʻlov turlari boʻyicha (naqd, perechisleniye, online) ochiladi.",
+    "pickBranch": "Shu filialga oʻtish",
+    "fold": {
+      "orders": "Buyurtma holatlari",
+      "ordersSummary": "{n} ta holat, {d} kundan oshganlari {s} ta",
+      "debtorsOps": "Eng katta qarzdorlar va operatorlar",
+      "suppliers": "Taʼminotchilar: xodim va korxona",
+      "kk": "Kreditorlik / qarz kartasi"
+    }
+  }
 }

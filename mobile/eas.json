@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://medix-sage-delta.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://app.100plus.uz"
       }
     },
     "production": {
@@ -18,7 +18,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://medix-sage-delta.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://app.100plus.uz"
       }
     }
   }

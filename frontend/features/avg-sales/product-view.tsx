@@ -10,7 +10,7 @@ import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { useAvgSalesDetail, type AvgFilter, type AvgSalesDetail, type AvgSalesRow } from "./api";
-import { expiryTone, formatDaily, levelTone, monthsLeft } from "./logic";
+import { coverOverYear, expiryTone, formatDaily, levelTone, monthsLeft } from "./logic";
 
 const q = formatQuantity;
 
@@ -48,10 +48,10 @@ function Kpi({
   valueClass?: string;
 }) {
   return (
-    <div className={cn("min-w-0 rounded-lg border p-3", className ?? "border-border bg-surface")}>
-      <div className="text-sm text-text-secondary">{label}</div>
-      <div className={cn("text-2xl leading-tight font-bold tabular-nums sm:text-[28px]", valueClass)}>{value}</div>
-      {sub ? <div className="mt-0.5 text-sm text-text-secondary">{sub}</div> : null}
+    <div className={cn("min-w-0 rounded-card border p-3", className ?? "border-border bg-surface")}>
+      <div className="text-body text-text-secondary">{label}</div>
+      <div className={cn("text-section-title tabular-nums", valueClass)}>{value}</div>
+      {sub ? <div className="mt-0.5 text-body text-text-secondary">{sub}</div> : null}
     </div>
   );
 }
@@ -101,13 +101,13 @@ export function ProductView(props: {
   const costVisible = d.suppliers.some((s) => s.lastPrice != null);
   const seriesTotal = d.series.reduce((a, s) => a + s.qty, 0);
   const seriesReserved = d.series.reduce((a, s) => a + s.reserved, 0);
-  const th = "px-3 py-2 text-sm font-semibold whitespace-nowrap text-text-secondary";
+  const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-5" data-testid="avg-product-view">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-2xl font-bold text-text-primary">{row.name}</h2>
+          <h2 className="text-section-title text-text-primary">{row.name}</h2>
           {sub ? <p className="mt-0.5 text-text-secondary">{sub}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -151,8 +151,14 @@ export function ProductView(props: {
           label={tv("kpiCover")}
           className={TONE_CARD[tone]}
           valueClass={TONE_TEXT[tone]}
-          value={row.coverDays != null ? tv("coverDays", { n: q(row.coverDays) }) : tv("noSales")}
-          sub={row.coverUntil ? tv("until", { date: dmy(row.coverUntil) }) : null}
+          value={
+            coverOverYear(row.coverDays)
+              ? tv("coverYear")
+              : row.coverDays != null
+                ? tv("coverDays", { n: q(row.coverDays) })
+                : tv("noSales")
+          }
+          sub={row.coverUntil && !coverOverYear(row.coverDays) ? tv("until", { date: dmy(row.coverUntil) }) : null}
         />
         <Kpi
           label={tv("kpiAdvice")}
@@ -172,13 +178,13 @@ export function ProductView(props: {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_1fr]">
-        <section className="min-w-0 rounded-lg border border-border bg-surface">
-          <h3 className="px-4 pt-3 pb-2 text-base font-semibold">{tv("suppliers")}</h3>
+        <section className="min-w-0 rounded-card border border-border bg-surface">
+          <h3 className="px-4 pt-3 pb-2 text-subtitle">{tv("suppliers")}</h3>
           {d.suppliers.length === 0 ? (
-            <p className="px-4 pb-4 text-sm text-text-secondary">{tv("noSuppliers", { n: d.supplierMonths })}</p>
+            <p className="px-4 pb-4 text-body text-text-secondary">{tv("noSuppliers", { n: d.supplierMonths })}</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse">
+              <table className="w-full min-w-[560px] border-collapse text-table">
                 <thead className="bg-table-header">
                   <tr className="border-y border-border">
                     <th className={`${th} text-left`}>{tv("supplier")}</th>
@@ -199,7 +205,7 @@ export function ProductView(props: {
                       <td className="px-3 py-2.5">
                         <span className="font-semibold">{s.name}</span>
                         {s.cheapest ? (
-                          <span className="ml-2 rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-success">
+                          <span className="ml-2 rounded-control bg-success-bg px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-success">
                             {tv("cheapest")}
                           </span>
                         ) : null}
@@ -219,16 +225,16 @@ export function ProductView(props: {
               </table>
             </div>
           )}
-          <p className="px-4 py-3 text-xs text-text-secondary">{costVisible ? tv("suppliersNote") : tv("suppliersNoteNoCost")}</p>
+          <p className="px-4 py-3 text-caption text-text-secondary">{costVisible ? tv("suppliersNote") : tv("suppliersNoteNoCost")}</p>
         </section>
 
-        <section className="min-w-0 rounded-lg border border-border bg-surface">
-          <h3 className="px-4 pt-3 pb-2 text-base font-semibold">{tv("series")}</h3>
+        <section className="min-w-0 rounded-card border border-border bg-surface">
+          <h3 className="px-4 pt-3 pb-2 text-subtitle">{tv("series")}</h3>
           {d.series.length === 0 ? (
-            <p className="px-4 pb-4 text-sm text-text-secondary">{tv("noSeries")}</p>
+            <p className="px-4 pb-4 text-body text-text-secondary">{tv("noSeries")}</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] border-collapse">
+              <table className="w-full min-w-[420px] border-collapse text-table">
                 <thead className="bg-table-header">
                   <tr className="border-y border-border">
                     <th className={`${th} text-left`}>{tv("batch")}</th>
@@ -246,7 +252,7 @@ export function ProductView(props: {
                         <td className="px-3 py-2.5">
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap",
+                              "inline-flex items-center gap-1.5 rounded-control px-2.5 py-0.5 text-body font-semibold whitespace-nowrap",
                               TONE_PILL[et],
                             )}
                           >
@@ -262,17 +268,17 @@ export function ProductView(props: {
                     );
                   })}
                   <tr>
-                    <td className="px-3 py-2.5 font-bold" colSpan={2}>
+                    <td className="px-3 py-2.5 font-semibold" colSpan={2}>
                       {tv("sum")}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-bold tabular-nums">{q(seriesTotal)}</td>
-                    <td className="px-3 py-2.5 text-right font-bold tabular-nums">{q(seriesReserved)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{q(seriesTotal)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{q(seriesReserved)}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           )}
-          <p className="px-4 py-3 text-xs text-text-secondary">{tv("fefo")}</p>
+          <p className="px-4 py-3 text-caption text-text-secondary">{tv("fefo")}</p>
         </section>
       </div>
 

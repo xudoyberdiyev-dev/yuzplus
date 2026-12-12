@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MapPin, Navigation, Phone, Truck, Wallet, WifiOff, X } from "lucide-react-native";
+import { MapPin, Navigation, Phone, RefreshCw, Truck, Wallet, WifiOff, X } from "lucide-react-native";
 import { useT, type MessageKey } from "../../i18n";
 import { formatDate, formatTiyin, weekday } from "../../lib/format";
 import { getMe, type Me } from "../../lib/session";
@@ -121,9 +121,17 @@ function RouteView({
           <Text style={[mono, { color: color.textOnDarkMuted }]}>{trip.number}</Text>
           {queueInfo.count > 0 || isOffline() ? (
             <View style={styles.offline}>
-              <WifiOff size={14} strokeWidth={1.5} color={color.warningBorder} />
+              {isOffline() ? (
+                <WifiOff size={14} strokeWidth={1.5} color={color.warningBorder} />
+              ) : (
+                <RefreshCw size={14} strokeWidth={1.5} color={color.warningBorder} />
+              )}
               <Text style={styles.offlineText}>
-                {queueInfo.count > 0 ? t("route.offlineQueue", { count: queueInfo.count }) : t("route.offline")}
+                {isOffline()
+                  ? queueInfo.count > 0
+                    ? t("route.offlineQueue", { count: queueInfo.count })
+                    : t("route.offline")
+                  : t("route.sendingQueue", { count: queueInfo.count })}
               </Text>
             </View>
           ) : null}

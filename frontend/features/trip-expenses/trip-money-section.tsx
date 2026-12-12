@@ -14,7 +14,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { ensureCsrf, useMe } from "@/features/auth/session";
-import { CASH_APPROVE, toCents, usableAccount } from "@/features/cash/api";
+import { CASH_SUPERVISE, toCents, usableAccount } from "@/features/cash/api";
 import { ExpenseLabel } from "@/features/cash/cash-list";
 import { PAYMENT_MT, useAccounts } from "@/features/payments/api";
 import { describeError } from "@/features/setup/form-error";
@@ -86,7 +86,7 @@ function AdvanceDialog(props: { tripId: number; branchId: number; onClose: () =>
   const me = useMe();
   const accounts = useAccounts(props.branchId);
   const all = accounts.data ?? [];
-  const supervisor = can(me.data, CASH_APPROVE);
+  const supervisor = can(me.data, CASH_SUPERVISE);
   const kassas = all.filter((a) => a.kind === "CASH" && a.active && usableAccount(a, all, me.data?.id, supervisor));
   const [kassa, setKassa] = useState<string | null>(null);
   const [amount, setAmount] = useState("");

@@ -156,7 +156,8 @@
       "months": "{date} · {n} oy",
       "noSeries": "Omborda bu dorining qoldigʻi yoʻq.",
       "fefo": "Muddati yaqin seriya birinchi sotilishi kerak (FEFO) — qizil.",
-      "error": "Dori maʼlumotini yuklab boʻlmadi"
+      "error": "Dori maʼlumotini yuklab boʻlmadi",
+      "coverYear": "1 yildan ortiq"
     },
     "multi": {
       "title": "Oʻrtacha sotuv · {n} ta dori tanlangan",
@@ -173,5 +174,6 @@
       "cheapestPrice": "Eng arzon: <b>{name}</b> — {price}",
       "open": "Toʻliq koʻrinishni ochish"
     }
-  }
+  },
+  "coverYear": "1 yildan ortiq"
 }

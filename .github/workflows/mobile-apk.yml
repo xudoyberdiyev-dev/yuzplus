@@ -23,7 +23,7 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       # 100+ veb-sayt domeni (u /api/* ni backendga uzatadi) — Settings → Variables → MOBILE_API_URL
-      EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://medix-sage-delta.vercel.app' }}
+      EXPO_PUBLIC_API_URL: ${{ vars.MOBILE_API_URL || 'https://app.100plus.uz' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

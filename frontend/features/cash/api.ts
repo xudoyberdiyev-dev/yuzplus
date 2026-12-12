@@ -12,9 +12,12 @@ export type DayClose = components["schemas"]["DayClose"];
 
 export const CASH_IO = "cash.io";
 export const CASH_APPROVE = "cash.approve";
+/** Q12-4: kassa nazoratchisi (barcha kassalarda ishlash) — tasdiqdan alohida. */
+export const CASH_SUPERVISE = "cash.supervise";
 export const CASH_CANCEL = "cash.cancel";
 export const CASH_CLOSE = "cash.close";
-export const CASH_CLOSE_DIFF = "cash.closeDiff";
+/** Q12-3: kunni yopishni tasdiqlash — faqat Direktor va Bosh administrator. */
+export const CASH_CLOSE_APPROVE = "cash.closeApprove";
 
 /** Kassadan shu summadan katta chiqim Filial rahbari tasdigʻini talab qiladi (SPEC 5.5). */
 export const APPROVAL_LIMIT = "2000000.00";
@@ -67,15 +70,15 @@ export function opsFilterHref(f: OpsFilter): string {
   return `/cash?${p.toString()}`;
 }
 
-export function useCashOps(branchId: number | null, status: CashOpStatus | null, filter: OpsFilter | null = null) {
+export function useCashOps(branchId: number | null, status: CashOpStatus | null, filter: OpsFilter | null = null, anyBranch = false) {
   return useQuery({
-    queryKey: ["cash-ops", branchId, status, filter?.expenseItemId ?? null, filter?.from ?? null, filter?.to ?? null],
+    queryKey: ["cash-ops", branchId, anyBranch, status, filter?.expenseItemId ?? null, filter?.from ?? null, filter?.to ?? null],
     queryFn: () =>
       unwrap(
         api.GET("/api/cash-ops", {
           params: {
             query: {
-              branchId: branchId as number,
+              branchId: branchId ?? undefined,
               status: status ?? undefined,
               expenseItemId: filter?.expenseItemId,
               from: filter?.from ?? undefined,
@@ -84,7 +87,7 @@ export function useCashOps(branchId: number | null, status: CashOpStatus | null,
           },
         }),
       ),
-    enabled: branchId != null,
+    enabled: branchId != null || anyBranch,
   });
 }
 
@@ -161,7 +164,7 @@ type AccountLike = { id: number; kind: "CASH" | "TERMINAL" | "BANK"; active: boo
 
 /**
  * Kassir faqat oʻz kassasida (SPEC 3, 13; backend `CashierGuard` bilan bir xil): biriktirilgan kassa — faqat oʻz kassiriga;
- * filialda kassasi bor xodim biriktirilmagan kassani ham ishlatmaydi; nazoratchi (cash.approve) — hammasini. Terminal va bank — cheklanmaydi.
+ * filialda kassasi bor xodim biriktirilmagan kassani ham ishlatmaydi; nazoratchi (cash.supervise) — hammasini. Terminal va bank — cheklanmaydi.
  */
 export function usableAccount(account: AccountLike, all: AccountLike[], meId: number | undefined, supervisor: boolean): boolean {
   if (account.kind !== "CASH" || supervisor) return true;

@@ -12,9 +12,11 @@ import {
   Info,
   List,
   ListChecks,
+  ListOrdered,
   Lock,
   MessageSquareText,
   Package,
+  Play,
   ReceiptText,
   ScanBarcode,
   ScanLine,
@@ -24,7 +26,9 @@ import {
   Trash2,
   Truck,
   User,
+  UserCheck,
   X,
+  Zap,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -191,8 +195,31 @@ function Queue({ busy, onStarted }: { busy: boolean; onStarted: () => void }) {
     queryFn: () => unwrap(api.GET("/api/marking/queue")),
     refetchInterval: queuePoll,
   });
+  // Q12-1 (egasi 12.12.2026): qatʼiy navbat (sozlama) — tanlov roʻyxati yoʻq, «Keyingisini olish»
+  const mode = useQuery({
+    queryKey: ["marking", "mode"],
+    queryFn: () => unwrap(api.GET("/api/marking/mode")),
+    refetchInterval: queuePoll,
+  });
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
+
+  async function takeNext() {
+    setPending(-1);
+    setError(null);
+    try {
+      await ensureCsrf();
+      const w = await unwrap(api.POST("/api/marking/next"));
+      qc.setQueryData(["marking", "mine"], w);
+      await qc.invalidateQueries({ queryKey: ["marking"] });
+      toast({ tone: "success", title: t("marking.taken", { number: w.number }) });
+      onStarted();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setPending(null);
+    }
+  }
 
   async function start(id: number) {
     setPending(id);
@@ -211,9 +238,55 @@ function Queue({ busy, onStarted }: { busy: boolean; onStarted: () => void }) {
   }
 
   const err = describeError(error);
-  if (queue.error) return <ErrorState error={queue.error} onRetry={() => queue.refetch()} />;
-  if (queue.isPending) return <Skeleton className="h-40 w-full" />;
+  if (queue.error || mode.error)
+    return <ErrorState error={queue.error ?? mode.error} onRetry={() => void (queue.refetch(), mode.refetch())} />;
+  if (queue.isPending || mode.isPending) return <Skeleton className="h-40 w-full" />;
   const items = queue.data;
+  if (mode.data.strict) {
+    const m = mode.data;
+    return (
+      <>
+        {err.message ? <Alert tone="danger" title={err.message} className="mb-4" /> : null}
+        {m.waiting === 0 ? (
+          <Card>
+            <EmptyState icon={Tag} title={t("marking.queueEmpty")} description={t("marking.queueEmptyHint")} />
+          </Card>
+        ) : (
+          <Card>
+            <div className="flex flex-col items-center gap-4 px-4 py-8 text-center">
+              <h2 className="text-section-title">{t("queue.nextTitle")}</h2>
+              <p className="max-w-md text-text-secondary">{t("marking.nextHint")}</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Badge tone="info" icon={ListOrdered}>
+                  {t("queue.inQueue", { n: m.waiting })}
+                </Badge>
+                {m.urgent > 0 ? (
+                  <Badge tone="danger" icon={Zap}>
+                    {t("queue.urgentCount", { n: m.urgent })}
+                  </Badge>
+                ) : null}
+                {m.assignedToMe > 0 ? (
+                  <Badge tone="primary" icon={UserCheck}>
+                    {t("queue.assignedToMe", { n: m.assignedToMe })}
+                  </Badge>
+                ) : null}
+              </div>
+              {busy ? (
+                <span className="inline-flex items-center gap-1.5 text-table text-text-secondary">
+                  <Icon icon={Info} size="sm" />
+                  {t("marking.busyFirst")}
+                </span>
+              ) : (
+                <Button size="lg" icon={Play} loading={pending === -1} onClick={() => void takeNext()}>
+                  {t("queue.next")}
+                </Button>
+              )}
+            </div>
+          </Card>
+        )}
+      </>
+    );
+  }
   return (
     <>
       {err.message ? <Alert tone="danger" title={err.message} className="mb-4" /> : null}

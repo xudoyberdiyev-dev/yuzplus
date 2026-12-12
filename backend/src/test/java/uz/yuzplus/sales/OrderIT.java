@@ -1010,6 +1010,94 @@ class OrderIT {
         return o;
     }
 
+    /**
+     * Q12-1 (egasi 12.12.2026): markirovkachida qatʼiy navbat (sozlama, standart yoqilgan) — oʻzi tanlab boshlay olmaydi, «Keyingisi»
+     * eng eskini beradi; Ombor mudiri navbatsiz beradi (sabab bilan); parallel «Keyingisi» bir buyurtmani ikki marta bermaydi;
+     * sozlama oʻchirilsa — avvalgi roʻyxatdan tanlash.
+     */
+    @Test
+    void markerStrictQueueNextAssignAndParallel() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie markerA = loginAs("MARKER", p.branchId());
+        Cookie markerB = loginAs("MARKER", p.branchId());
+        Cookie markerC = loginAs("MARKER", p.branchId());
+        long markerBId = jdbc.sql("""
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'MARKER' AND e.branch_id = :b ORDER BY e.id OFFSET 1 LIMIT 1""")
+                .param("b", p.branchId()).query(Long.class).single();
+        long prod = product(p, "Q12 Markirovka", "1000", 0, null, null);
+        jdbc.sql("UPDATE product SET marked = true WHERE id = :p").param("p", prod).update();
+        tx.executeWithoutResult(s -> {
+            long b = ledger.createBatch(prod, "LOT-Q12", null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", prod, "BQ-Q12"), List.of(Move.in(p.main(), b, 50)));
+        });
+        long o1 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        long o2 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        jdbc.sql("UPDATE sales_order SET status_changed_at = now() - interval '1 hour' WHERE id = :o").param("o", o1).update();
+
+        mvc.perform(get("/api/marking/mode").cookie(markerA))
+                .andExpect(jsonPath("$.strict").value(true))
+                .andExpect(jsonPath("$.waiting").value(2));
+        send(post("/api/marking/orders/" + o2 + "/start"), markerA, "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("queue.notNext"));
+        // Navbatsiz berish — faqat orders.outOfQueue (Ombor mudiri), sabab majburiy
+        send(post("/api/marking/orders/" + o2 + "/assign"), markerA, "{\"markerId\":" + markerBId + ",\"reason\":\"Tez\"}")
+                .andExpect(status().isForbidden());
+        send(post("/api/marking/orders/" + o2 + "/assign"), keeper, "{\"markerId\":" + markerBId + ",\"reason\":\" \"}")
+                .andExpect(status().isBadRequest());
+        send(post("/api/marking/orders/" + o2 + "/assign"), keeper, "{\"markerId\":" + markerBId + ",\"reason\":\"Kasalxona\"}")
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/marking/markers").param("branchId", "" + p.branchId()).cookie(keeper))
+                .andExpect(jsonPath("$[?(@.id == " + markerBId + ")].assigned").value(hasItem(1)));
+        send(post("/api/marking/orders/" + o2 + "/start"), markerA, "").andExpect(jsonPath("$.code").value("queue.assignedOtherMarker"));
+        mvc.perform(get("/api/marking/mode").cookie(markerB)).andExpect(jsonPath("$.assignedToMe").value(1));
+        send(post("/api/marking/next"), markerB, "").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(o2));
+
+        // Parallel «Keyingisi»: o1 va yangi o3 — har biri bitta markirovkachiga
+        long o3 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
+        for (Cookie m : new Cookie[] {markerA, markerC, loginAs("MARKER", p.branchId())}) {
+            futures.add(pool.submit(() -> {
+                go.await();
+                return send(post("/api/marking/next"), m, "").andReturn();
+            }));
+        }
+        go.countDown();
+        List<Long> taken = new java.util.ArrayList<>();
+        int empty = 0;
+        for (var f : futures) {
+            MvcResult r = f.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            if (r.getResponse().getStatus() == 200) {
+                taken.add(((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue());
+            } else {
+                assertThat(r.getResponse().getStatus()).isEqualTo(409);
+                empty++;
+            }
+        }
+        pool.shutdown();
+        assertThat(taken).containsExactlyInAnyOrder(o1, o3);
+        assertThat(empty).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(DISTINCT marker_id) FROM sales_order WHERE id IN (:a, :b, :c)").param("a", o1).param("b", o2).param("c", o3)
+                .query(Integer.class).single()).isEqualTo(3);
+
+        // Sozlama oʻchirilsa — avvalgi roʻyxat: istalgan boshlanmagan buyurtma
+        long o4 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        long o5 = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'markerStrictQueue'").update();
+        try {
+            mvc.perform(get("/api/marking/mode").cookie(markerB)).andExpect(jsonPath("$.strict").value(false));
+            send(post("/api/marking/orders/" + o5 + "/start"), loginAs("MARKER", p.branchId()), "").andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 1 WHERE key = 'markerStrictQueue'").update();
+        }
+        assertThat(o4).isPositive();
+    }
+
     @Test
     void markingScanRulesFinishReleaseAndParallelDuplicate() throws Exception {
         Place p = place();
@@ -1352,12 +1440,14 @@ class OrderIT {
         // Yig'uvchi: narxli faktura — yo'q; narxsiz — bor, narx maydonlari bo'sh
         mvc.perform(get("/api/orders/" + o + "/invoice-forms/WAREHOUSE/xlsx").cookie(picker)).andExpect(status().isForbidden());
         mvc.perform(get("/api/orders/" + o + "/invoice-forms/WAREHOUSE2/xlsx").cookie(picker)).andExpect(status().isOk());
-        mvc.perform(get("/api/orders/" + o + "/invoice-forms").cookie(picker))
-                .andExpect(jsonPath("$.canEdit").value(false))
-                .andExpect(jsonPath("$.canSeePrices").value(false))
-                .andExpect(jsonPath("$.rows[0].price").doesNotExist());
+        // Q12-2: Yigʻuvchida buyurtmalar roʻyxati ruxsati yoʻq — faktura oldindan koʻrish ham yopiq (faqat ombor fakturasi fayli)
+        mvc.perform(get("/api/orders/" + o + "/invoice-forms").cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/orders/" + o + "/invoice-forms").cookie(loginAs("CASHIER", p.branchId())))
+                .andExpect(status().isForbidden());
         // Ommaviy (reys / ro'yxat): har buyurtma alohida varaqda; o'lcham chegarasi; narxli tur — yig'uvchiga yo'q
-        MvcResult bulk = mvc.perform(get("/api/orders/invoice-forms/WAREHOUSE2/xlsx").param("ids", o + "," + o).cookie(picker))
+        // Q12-2: ommaviy fayl — roʻyxat ruxsati bilan (Yigʻuvchiga — yoʻq)
+        mvc.perform(get("/api/orders/invoice-forms/WAREHOUSE2/xlsx").param("ids", String.valueOf(o)).cookie(picker)).andExpect(status().isForbidden());
+        MvcResult bulk = mvc.perform(get("/api/orders/invoice-forms/WAREHOUSE2/xlsx").param("ids", o + "," + o).cookie(operator))
                 .andExpect(status().isOk()).andReturn();
         try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bulk.getResponse().getContentAsByteArray()))) {
             assertThat(wb.getNumberOfSheets()).isEqualTo(1);
@@ -1369,7 +1459,7 @@ class OrderIT {
         // PDF varianti — tuzatilgan qatorlar bilan; ommaviy PDF; yig'uvchiga narxli PDF yo'q
         assertThat(pdfText("/api/orders/" + o + "/invoice-forms/CLIENT1/pdf", operator)).contains("Фактура Для клиента №1", "Tuzatilgan nom",
                 "Жами");
-        assertThat(pdfText("/api/orders/invoice-forms/WAREHOUSE2/pdf?ids=" + o, picker)).contains("Фактура для склада №2", "Худуд");
+        assertThat(pdfText("/api/orders/invoice-forms/WAREHOUSE2/pdf?ids=" + o, operator)).contains("Фактура для склада №2", "Худуд");
         mvc.perform(get("/api/orders/" + o + "/invoice-forms/WAREHOUSE/pdf").cookie(picker)).andExpect(status().isForbidden());
         // Asl holatiga qaytarish
         send(delete("/api/orders/" + o + "/invoice-forms"), operator, "")
@@ -1840,6 +1930,11 @@ class OrderIT {
     /** E1: markirovkasiz qatorlarni yangi Markirovkachi tasdiqlaydi va yakunlaydi → «Hisobdan o'tkazilmoqda». */
     private void passMarking(long branchId, long o) throws Exception {
         Cookie m = loginAs("MARKER", branchId);
+        // Q12-1: qatʼiy navbatda boshqa (eskiroq) buyurtma navbat boshida boʻlishi mumkin — bu yordamchi «navbatsiz berish»ni taqlid qiladi
+        jdbc.sql("""
+                UPDATE sales_order SET assigned_marker_id = (SELECT max(e.id) FROM employee e JOIN role r ON r.id = e.role_id
+                                                             WHERE r.code = 'MARKER' AND e.branch_id = :b)
+                WHERE id = :o""").param("b", branchId).param("o", o).update();
         send(post("/api/marking/orders/" + o + "/start"), m, "").andExpect(status().isOk());
         List<Long> lines = jdbc.sql("""
                 SELECT l.id FROM sales_order_line l JOIN product p ON p.id = l.product_id JOIN sales_order so ON so.id = l.order_id
@@ -3753,6 +3848,17 @@ class OrderIT {
         send(post("/api/trips/cash/" + ct.stops()[0] + "/accept"), cashier, "{\"accountId\":" + k + "}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.cashUseTrip"));
         assertThat(balanceOf(k)).isEqualTo("7000.00");
+        // Q12-4 (egasi 12.12.2026): limitdan oshgan xarajatni kassir tasdiqlay olmaydi — faqat Direktor / Bosh administrator
+        jdbc.sql("UPDATE app_setting SET value = 1000 WHERE key = 'tripExpenseLimit'").update();
+        try {
+            send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other
+                            + ",\"approve\":false,\"reason\":\"Chek yoʻq\"}]}")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("trip.expenseOverLimit"));
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'tripExpenseLimit'").update();
+        }
+        assertThat(balanceOf(k)).isEqualTo("7000.00");
 
         // Kutilgan = 4 000 naqd + 3 000 avans − 1 500 tasdiqlangan = 5 500; topshirildi 5 000 — rad etilgan 500 haydovchi kamomadi
         send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other
@@ -4196,6 +4302,11 @@ class OrderIT {
                 .andExpect(jsonPath("$.queue.urgentReason").value("Kasalxona buyurtmasi"))
                 .andExpect(jsonPath("$.queue.level").value("NORMAL"));
         assertThat(nextId(picker)).isEqualTo(o3);
+        // Q12-2: Yigʻuvchida buyurtmalar roʻyxati yoʻq, lekin oʻz panelidagi (ombor bosqichidagi) buyurtma kartasi va ombor fakturasi ochiladi
+        mvc.perform(get("/api/orders").cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/orders/" + o3).cookie(picker)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(o3));
+        mvc.perform(get("/api/orders/" + o3 + "/invoice-forms/WAREHOUSE2/xlsx").cookie(picker)).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + o3 + "/invoice-forms/CLIENT1/xlsx").cookie(picker)).andExpect(status().isNotFound());
 
         // Toʻxtatish: Ombor mudiri «Tovar yoʻq»; Operator «Tovar yoʻq» — yoʻq, «Boshqa» — izohsiz yoʻq
         send(post("/api/orders/" + o1 + "/hold"), operator, "{\"reason\":\"NO_STOCK\"}").andExpect(status().isForbidden());

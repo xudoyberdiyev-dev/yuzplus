@@ -6,6 +6,12 @@ export function levelTone(level: AvgLevel): "danger" | "warning" | "success" | "
   return level === "RED" ? "danger" : level === "YELLOW" ? "warning" : level === "GREEN" ? "success" : "neutral";
 }
 
+/** OS3: «Necha kunga yetadi» 365 kundan oshsa — «1 yildan ortiq» (sana koʻrsatilmaydi). */
+export const COVER_YEAR_DAYS = 365;
+export function coverOverYear(days: number | null | undefined): boolean {
+  return days != null && days > COVER_YEAR_DAYS;
+}
+
 /** Kunlik oʻrtacha: 10 dan katta — butun («42»), kichigi — bir xona («0,4», «4,5»). */
 export function formatDaily(daily: string): string {
   const n = Number(daily);

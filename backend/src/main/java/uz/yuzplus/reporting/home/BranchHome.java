@@ -148,6 +148,14 @@ class BranchHome {
                     FROM inventory_count i JOIN employee e ON e.id = i.created_by
                     WHERE i.status = 'CHECK' AND i.branch_id = :b""", branchId, br, dir));
         }
+        if (perms.contains("cash.closeApprove")) {
+            // Q12-3: kassa kunini yopish — tasdiq kutmoqda (raqam oʻrnida — kassa nomi va sana)
+            raw.addAll(query("""
+                    SELECT 'KY' AS type, c.id, a.name || ' · ' || to_char(c.close_date, 'DD.MM.YYYY') AS number, e.full_name AS created_by,
+                           c.diff AS amount, c.closed_at AS since
+                    FROM cash_day_close c JOIN money_account a ON a.id = c.account_id JOIN employee e ON e.id = c.closed_by
+                    WHERE c.status = 'PENDING' AND a.branch_id = :b""", branchId, br, dir));
+        }
         Instant now = clock.instant();
         return raw.stream()
                 .sorted(Comparator.comparing(Raw::since))
@@ -170,6 +178,7 @@ class BranchHome {
             case "HC" -> "/write-offs?open=" + id;
             case "QY" -> "/supplier-returns?open=" + id;
             case "IN" -> "/inventory-counts?open=" + id;
+            case "KY" -> "/cash?tab=close";
             default -> "/cash?tab=ops";
         };
     }
@@ -235,7 +244,7 @@ class BranchHome {
     private List<HomeAccount> accounts(long branchId, LocalDate today) {
         return jdbc.sql("""
                 SELECT a.id, a.name, a.kind, a.balance, c.closed_at
-                FROM money_account a LEFT JOIN cash_day_close c ON c.account_id = a.id AND c.close_date = :d
+                FROM money_account a LEFT JOIN cash_day_close c ON c.account_id = a.id AND c.close_date = :d AND c.status = 'CLOSED'
                 WHERE a.active AND a.branch_id = :b
                 ORDER BY CASE a.kind WHEN 'CASH' THEN 0 WHEN 'BANK' THEN 1 ELSE 2 END, a.name""")
                 .param("b", branchId).param("d", Date.valueOf(today))
