@@ -3,6 +3,7 @@ import type { AvgSalesRow } from "./api";
 import {
   addToOrder,
   barHeights,
+  coverOverYear,
   boxesOf,
   formatDaily,
   levelTone,
@@ -117,5 +118,15 @@ describe("T9 oʻrtacha sotuv v2", () => {
     expect(parseSelection("42", "1,2")).toEqual({ single: 42, multi: [] });
     expect(parseSelection(null, "3,1,3,x,0")).toEqual({ single: null, multi: [3, 1] });
     expect(parseSelection("abc", null)).toEqual({ single: null, multi: [] });
+  });
+});
+
+describe("OS3: necha kunga yetadi — 1 yildan ortiq", () => {
+  it("365 kundan oshsa — «1 yildan ortiq», sana yoʻq", () => {
+    expect(coverOverYear(212748)).toBe(true);
+    expect(coverOverYear(366)).toBe(true);
+    expect(coverOverYear(365)).toBe(false);
+    expect(coverOverYear(12)).toBe(false);
+    expect(coverOverYear(null)).toBe(false);
   });
 });

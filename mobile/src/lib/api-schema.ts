@@ -2750,7 +2750,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Direktor bosh sahifasi: 4 karta, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar */
+        /** Direktor bosh sahifasi: tasdigʻingizni kutmoqda (DB2-1), kartalar, kassada hozir, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar */
         get: operations["get_25"];
         put?: never;
         post?: never;
@@ -11280,6 +11280,18 @@ export interface components {
             docId: number;
             docType: string;
         };
+        Approval: {
+            /** @description Summa; hisobdan chiqarishda — tannarx (faqat prices.cost bilan), inventarizatsiyada — yoʻq */
+            amount?: string;
+            /** @description Faqat DAY_CLOSE: bitta kassa boʻlsa — filial nomi */
+            branchName?: string;
+            /** Format: int32 */
+            count: number;
+            /** @description Faqat DAY_CLOSE: sanalgan va kutilgan naqd farqi (jami) */
+            diff?: string;
+            href: string;
+            kind: string;
+        };
         ApprovalPayment: {
             amount: string;
             /** Format: date */
@@ -12086,6 +12098,11 @@ export interface components {
             vatPayer?: boolean;
         };
         BranchRow: {
+            /**
+             * Format: int32
+             * @description DB2-4: shu filialda foydalanuvchi tasdigʻini kutayotgan hujjatlar soni
+             */
+            approvals: number;
             customerDebt: string;
             customerDebtBy: components["schemas"]["ByPayment"];
             expenses: string;
@@ -12388,6 +12405,11 @@ export interface components {
             terminal: string;
             /** Format: date */
             today: string;
+        };
+        CashNow: {
+            bank: string;
+            cash: string;
+            total: string;
         };
         CashOp: {
             account: string;
@@ -14321,11 +14343,13 @@ export interface components {
             reason: "NO_STOCK" | "CUSTOMER_ASKED" | "OTHER";
         };
         Home: {
+            approvals: components["schemas"]["Approval"][];
             attention: components["schemas"]["Attention"];
             avgSale: string;
             /** Format: int64 */
             branchId?: number;
             branches: components["schemas"]["BranchRow"][];
+            cashNow: components["schemas"]["CashNow"];
             customerDebt: components["schemas"]["DebtCard"];
             customerDebtBy: components["schemas"]["ByPayment"];
             daily: components["schemas"]["SalesDay"][];

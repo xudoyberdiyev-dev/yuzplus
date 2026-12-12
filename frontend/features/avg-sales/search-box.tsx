@@ -67,7 +67,7 @@ export function AvgSearchBox(props: {
       <label htmlFor={`${listId}-input`} className="sr-only">
         {t("label")}
       </label>
-      <div className="flex h-14 items-center gap-3 rounded-lg border-2 border-primary bg-surface px-4 focus-within:ring-2 focus-within:ring-primary-soft">
+      <div className="flex h-14 items-center gap-3 rounded-card border-2 border-primary bg-surface px-4 focus-within:ring-2 focus-within:ring-primary-soft">
         <Search size={22} strokeWidth={1.5} aria-hidden className="shrink-0 text-text-secondary" />
         <input
           id={`${listId}-input`}
@@ -102,16 +102,16 @@ export function AvgSearchBox(props: {
               setOpen(false);
             }
           }}
-          className="h-full min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none placeholder:font-normal placeholder:text-text-disabled"
+          className="h-full min-w-0 flex-1 bg-transparent text-subtitle outline-none placeholder:font-normal placeholder:text-text-disabled"
         />
       </div>
       {show ? (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-border bg-surface shadow-lg sm:right-auto sm:w-[min(100%,720px)]">
+        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-card border border-border bg-surface shadow-lg sm:right-auto sm:w-[min(100%,720px)]">
           <ul id={listId} role="listbox" aria-label={t("label")} className="max-h-[420px] overflow-y-auto">
             {q.isError ? (
-              <li className="px-4 py-3 text-sm text-danger">{t("error")}</li>
+              <li className="px-4 py-3 text-body text-danger">{t("error")}</li>
             ) : hits.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-text-secondary">
+              <li className="px-4 py-3 text-body text-text-secondary">
                 {q.isFetching || debounced !== text ? t("loading") : t("empty", { q: text.trim() })}
               </li>
             ) : (
@@ -141,7 +141,7 @@ export function AvgSearchBox(props: {
                         <b className="text-text-primary">{h.name}</b>
                         {describe(h) ? <span className="text-text-secondary"> · {describe(h)}</span> : null}
                       </span>
-                      <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap", CHIP[tone])}>
+                      <span className={cn("shrink-0 rounded-control px-2.5 py-0.5 text-body font-semibold whitespace-nowrap", CHIP[tone])}>
                         {h.usable > 0 ? t("stock", { n: formatQuantity(h.usable) }) : t("out")}
                       </span>
                     </button>
@@ -150,7 +150,7 @@ export function AvgSearchBox(props: {
               })
             )}
           </ul>
-          <div className="border-t border-border bg-background px-4 py-2 text-xs text-text-secondary">{t("hint")}</div>
+          <div className="border-t border-border bg-background px-4 py-2 text-caption text-text-secondary">{t("hint")}</div>
         </div>
       ) : null}
     </div>
