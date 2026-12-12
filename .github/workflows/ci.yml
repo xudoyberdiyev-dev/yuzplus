@@ -40,6 +40,8 @@ jobs:
           path: backend/build/openapi/openapi.json
           if-no-files-found: ignore
       - name: OpenAPI frontend bilan mosmi
+        # testlar yiqilsa ham tavsif chiqsin (frontend tiplarini bir CI aylanishida yangilash uchun)
+        if: ${{ !cancelled() && hashFiles('backend/build/openapi/openapi.json') != '' }}
         run: |
           if ! diff -u ../frontend/lib/api/openapi.json build/openapi/openapi.json; then
             echo "::error::API o'zgardi. Quyidagi tavsifni (yoki 'openapi' artifactini) frontend/lib/api/openapi.json ga ko'chiring va 'pnpm api:gen' ni ishga tushiring."

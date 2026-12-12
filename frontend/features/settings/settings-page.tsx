@@ -160,7 +160,8 @@ export function SettingsPage() {
             aria-label={t("title")}
             className="flex gap-1 overflow-x-auto rounded-card border border-border bg-surface p-2 lg:sticky lg:top-0 lg:flex-col lg:gap-0.5"
           >
-            {SECTIONS.map(({ key, icon: Icon }) => {
+            {/* Q12-5: «Boshlangʻich qoldiq» (SMARTUP kesish sanasi) — koʻchirish yakunlangach (qulflangach) yashirinadi */}
+            {SECTIONS.filter((x) => x.key !== "BQ" || !d?.opening.locked).map(({ key, icon: Icon }) => {
               const on = key === sec;
               return (
                 <button

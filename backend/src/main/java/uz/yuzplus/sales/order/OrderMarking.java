@@ -227,10 +227,14 @@ class OrderMarking {
         return w;
     }
 
+    private Long assignedMarker(long id) {
+        return jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
+                .query((rs, n) -> Optional.ofNullable((Long) rs.getObject(1))).single().orElse(null);
+    }
+
     /** Qatʼiy navbatda markirovkachi oʻzi tanlab boshlashi mumkinmi: faqat unga berilgani yoki navbat boshi. */
     private void checkMayStart(Actor actor, long id) {
-        Long assigned = jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
-                .query((rs, n) -> (Long) rs.getObject(1)).single();
+        Long assigned = assignedMarker(id);
         if (assigned != null) {
             if (assigned != actor.employeeId()) {
                 throw YuzplusException.conflict("queue.assignedOtherMarker");
@@ -266,8 +270,7 @@ class OrderMarking {
         if (!marker) {
             throw YuzplusException.badRequest("queue.notMarker");
         }
-        Long before = jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
-                .query((rs, n) -> (Long) rs.getObject(1)).single();
+        Long before = assignedMarker(id);
         jdbc.sql("""
                 UPDATE sales_order SET assigned_marker_id = :p, assigned_marker_by = :by, assigned_marker_at = now(), assigned_marker_reason = :r,
                        updated_at = now(), version = version + 1 WHERE id = :id""")
@@ -282,8 +285,7 @@ class OrderMarking {
     @Transactional
     void unassignMarker(Actor actor, long id) {
         Head h = lock(id, actor);
-        Long before = jdbc.sql("SELECT assigned_marker_id FROM sales_order WHERE id = :id").param("id", id)
-                .query((rs, n) -> (Long) rs.getObject(1)).single();
+        Long before = assignedMarker(id);
         if (before == null) {
             return;
         }
