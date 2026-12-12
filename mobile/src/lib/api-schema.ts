@@ -324,6 +324,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avg-sales/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Q12-5: standart davr, zaxira kunlari va yetkazish muddati (Sozlamalar → Ombor) */
+        get: operations["defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avg-sales/order-list.xlsx": {
         parameters: {
             query?: never;
@@ -923,8 +940,8 @@ export interface paths {
         get: operations["listCloses"];
         put?: never;
         /**
-         * Kunni yopish
-         * @description Kupyuralar sanog'i. Farq bo'lsa — cash.closeDiff ruxsati, izoh va PIN; farq tuzatuvchi KO bilan yoziladi.
+         * Kunni yopish (tasdiqqa yuborish)
+         * @description Q12-3: kupyuralar sanogʻi → «Yopilmoqda»; tasdiq — faqat Direktor / Bosh administrator (cash.closeApprove; oʻzi yopsa — darhol). Farq chegaradan katta boʻlsa — izoh majburiy.
          */
         post: operations["close_1"];
         delete?: never;
@@ -933,15 +950,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cash-close/approvers": {
+    "/api/cash-close/pending": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Farqni PIN bilan tasdiqlay oladigan xodimlar (kassa filiali doirasida) */
-        get: operations["closeApprovers"];
+        /** Tasdiq kutayotgan kunni yopishlar (Q12-3) */
+        get: operations["pendingCloses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -961,6 +978,46 @@ export interface paths {
         get: operations["preview_1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cash-close/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kunni yopishni tasdiqlash (Q12-3)
+         * @description Farq tuzatuvchi KO bilan yoziladi, kun «Yopilgan».
+         */
+        post: operations["approveClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cash-close/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kunni yopishni rad etish (Q12-3)
+         * @description Sabab majburiy; kassir qayta sanaydi.
+         */
+        post: operations["rejectClose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3352,6 +3409,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marking/markers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Q12-1: markirovkachilar (navbatsiz berish oynasi) */
+        get: operations["markers_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/mine": {
         parameters: {
             query?: never;
@@ -3366,6 +3440,46 @@ export interface paths {
         get: operations["mine_1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Q12-1: markirovkachi paneli rejimi
+         * @description Qatʼiy navbat yoqilganmi (sozlama) va «Keyingisi» uchun sonlar.
+         */
+        get: operations["mode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Q12-1: keyingisini olish
+         * @description Qatʼiy navbat: avval shu markirovkachiga navbatsiz berilgani, keyin shoshilinch, keyin eng eski boshlanmagan; markirovka darhol boshlanadi. Parallel chaqiruvda ikki markirovkachi bir buyurtmani olmaydi. Navbat boʻsh — 409.
+         */
+        post: operations["next"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3387,6 +3501,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/orders/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Q12-1: navbatsiz berish (markirovkachiga)
+         * @description Boshlanmagan «Markirovkada» buyurtma tanlangan markirovkachiga — uning «Keyingisi»da birinchi chiqadi; sabab majburiy, audit, bildirishnoma.
+         */
+        post: operations["assign"];
+        /** Q12-1: navbatsiz berishni bekor qilish */
+        delete: operations["unassign"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4970,7 +5105,7 @@ export interface paths {
         };
         /**
          * Buyurtma
-         * @description Qoralamada — joriy narxlar, qoldiq va «N ta muammo» paneli.
+         * @description Qoralamada — joriy narxlar, qoldiq va «N ta muammo» paneli. Q12-2: Yigʻuvchi / Markirovkachi (roʻyxat ruxsatisiz) — faqat ombor bosqichidagi buyurtma (oʻz paneli uchun).
          */
         get: operations["get_9"];
         /** Qoralamani tahrirlash */
@@ -11112,6 +11247,11 @@ export interface components {
             prices: components["schemas"]["PriceApproval"][];
             resolvedToday: components["schemas"]["ResolvedApproval"][];
         };
+        AssignMarkerRequest: {
+            /** Format: int64 */
+            markerId: number;
+            reason: string;
+        };
         AssignPickerRequest: {
             /** Format: int64 */
             pickerId: number;
@@ -11229,6 +11369,14 @@ export interface components {
             supplier: string;
             /** Format: int64 */
             supplierId: number;
+        };
+        AvgDefaults: {
+            /** Format: int32 */
+            leadDays: number;
+            /** @enum {string} */
+            period: "W4" | "M3" | "M6";
+            /** Format: int32 */
+            reserveDays: number;
         };
         AvgOrderLine: {
             /** Format: int64 */
@@ -12440,13 +12588,6 @@ export interface components {
              */
             suggestedContractId?: number;
         };
-        CloseApprover: {
-            /** Format: int64 */
-            id: number;
-            name: string;
-            ownBranch: boolean;
-            role: string;
-        };
         ClosePreview: {
             account: string;
             /** Format: int64 */
@@ -12459,17 +12600,19 @@ export interface components {
             /** Format: date */
             lastClosed?: string;
             nominals: number[];
+            /**
+             * Format: int64
+             * @description Shu kassada «Yopilmoqda» (tasdiq kutayotgan) yozuv
+             */
+            pendingCloseId?: number;
             /** Format: int32 */
             pendingOps: number;
+            /** @description Izohsiz ruxsat etilgan farq, soʻm (Q12-3) */
+            tolerance: string;
         };
         CloseRequest: {
             /** Format: int64 */
             accountId: number;
-            /**
-             * Format: int64
-             * @description Farqni tasdiqlovchi (cash.closeDiff); bo'sh bo'lsa — yopayotgan xodimning o'zi
-             */
-            approverId?: number;
             /**
              * Format: date
              * @description Bo'sh bo'lsa — bugun
@@ -12478,10 +12621,8 @@ export interface components {
             /** @description Tiyin va mayda pul summasi, masalan «350.50» */
             coins?: string;
             denominations: components["schemas"]["Denomination"][];
-            /** @description Farq bo'lsa majburiy */
+            /** @description Farq ruxsat etilgan chegaradan (sozlama cashCloseTolerance) katta boʻlsa majburiy */
             note?: string;
-            /** @description Farq bo'lsa majburiy */
-            pin?: string;
         };
         CodeChange: {
             /** Format: date-time */
@@ -13084,12 +13225,21 @@ export interface components {
             closedBy: string;
             correctionNumber?: string;
             counted: string;
+            /** Format: date-time */
+            decidedAt?: string;
             denominations: components["schemas"]["Denomination"][];
             diff: string;
             expected: string;
             /** Format: int64 */
             id: number;
             note?: string;
+            rejectReason?: string;
+            rejectedBy?: string;
+            /**
+             * @description Q12-3: PENDING — yopilmoqda (Direktor / Bosh admin tasdigʻi kutmoqda), CLOSED — yopilgan, REJECTED — rad etilgan
+             * @enum {string}
+             */
+            status: "PENDING" | "CLOSED" | "REJECTED";
         };
         DayPoint: {
             /** Format: date */
@@ -15187,7 +15337,32 @@ export interface components {
             /** Format: int32 */
             scanned: number;
         };
+        MarkMode: {
+            /**
+             * Format: int32
+             * @description Shulardan unga navbatsiz berilgan
+             */
+            assignedToMe: number;
+            /** @description Qatʼiy navbat (sozlama markerStrictQueue) */
+            strict: boolean;
+            /**
+             * Format: int32
+             * @description Shulardan shoshilinch
+             */
+            urgent: number;
+            /**
+             * Format: int32
+             * @description Shu markirovkachi olishi mumkin boʻlgan boshlanmagan buyurtmalar
+             */
+            waiting: number;
+        };
         MarkQueueItem: {
+            assignedMarker?: string;
+            /**
+             * Format: int64
+             * @description Q12-1: navbatsiz berilgan markirovkachi
+             */
+            assignedMarkerId?: number;
             /**
              * Format: int64
              * @description Skanerlanadigan qutilar (o'lchov birligi «dona» emas)
@@ -15308,6 +15483,14 @@ export interface components {
             unmarkedLines: components["schemas"]["UnmarkedLine"][];
             /** @description Buyurtmada markirovkali qator yo'q — «Markirovkasiz — tasdiqlash» */
             unmarkedOnly: boolean;
+        };
+        MarkerOption: {
+            /** Format: int32 */
+            assigned: number;
+            busyWith?: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         MarkupLine: {
             /** @description Kirim narxi asosida — faqat prices.cost bilan */
@@ -19162,9 +19345,9 @@ export interface components {
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "receiptMinShelfDays" | "receiptDupDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
-            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT";
+            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP";
             /** Format: int64 */
             max: number;
             /** Format: int64 */
@@ -19172,7 +19355,7 @@ export interface components {
             /** @enum {string} */
             scope: "DIRECTOR" | "SECURITY";
             /** @enum {string} */
-            section: "WH" | "SALES" | "MONEY" | "SEC";
+            section: "WH" | "SALES" | "MONEY" | "STAFF" | "TG" | "SEC";
             /** Format: date-time */
             updatedAt?: string;
             updatedBy?: string;
@@ -19195,6 +19378,13 @@ export interface components {
              */
             pendingOrders: number;
             print: components["schemas"]["PrintSettings"];
+            /** @description Q12-5: Telegram bot ulangan (token koʻrsatilmaydi) */
+            telegramBot: boolean;
+            /**
+             * Format: int32
+             * @description Q12-5: Telegramni bogʻlagan faol xodimlar soni
+             */
+            telegramLinked: number;
             values: components["schemas"]["SettingValue"][];
             vatHistory: components["schemas"]["VatRow"][];
             vatRate: string;
@@ -21773,6 +21963,26 @@ export interface operations {
             };
         };
     };
+    defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvgDefaults"];
+                };
+            };
+        };
+    };
     avgSalesOrderList: {
         parameters: {
             query?: never;
@@ -22665,10 +22875,10 @@ export interface operations {
             };
         };
     };
-    closeApprovers: {
+    pendingCloses: {
         parameters: {
-            query: {
-                accountId: number;
+            query?: {
+                branchId?: number;
             };
             header?: never;
             path?: never;
@@ -22682,7 +22892,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CloseApprover"][];
+                    "application/json": components["schemas"]["DayClose"][];
                 };
             };
         };
@@ -22706,6 +22916,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClosePreview"];
+                };
+            };
+        };
+    };
+    approveClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayClose"];
+                };
+            };
+        };
+    };
+    rejectClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayClose"];
                 };
             };
         };
@@ -26106,7 +26364,69 @@ export interface operations {
             };
         };
     };
+    markers_1: {
+        parameters: {
+            query: {
+                branchId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkerOption"][];
+                };
+            };
+        };
+    };
     mine_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkWork"];
+                };
+            };
+        };
+    };
+    mode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkMode"];
+                };
+            };
+        };
+    };
+    next: {
         parameters: {
             query?: never;
             header?: never;
@@ -26145,6 +26465,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MarkWork"];
                 };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignMarkerRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unassign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

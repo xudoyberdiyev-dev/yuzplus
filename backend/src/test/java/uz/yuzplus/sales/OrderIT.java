@@ -1930,6 +1930,11 @@ class OrderIT {
     /** E1: markirovkasiz qatorlarni yangi Markirovkachi tasdiqlaydi va yakunlaydi → «Hisobdan o'tkazilmoqda». */
     private void passMarking(long branchId, long o) throws Exception {
         Cookie m = loginAs("MARKER", branchId);
+        // Q12-1: qatʼiy navbatda boshqa (eskiroq) buyurtma navbat boshida boʻlishi mumkin — bu yordamchi «navbatsiz berish»ni taqlid qiladi
+        jdbc.sql("""
+                UPDATE sales_order SET assigned_marker_id = (SELECT max(e.id) FROM employee e JOIN role r ON r.id = e.role_id
+                                                             WHERE r.code = 'MARKER' AND e.branch_id = :b)
+                WHERE id = :o""").param("b", branchId).param("o", o).update();
         send(post("/api/marking/orders/" + o + "/start"), m, "").andExpect(status().isOk());
         List<Long> lines = jdbc.sql("""
                 SELECT l.id FROM sales_order_line l JOIN product p ON p.id = l.product_id JOIN sales_order so ON so.id = l.order_id
