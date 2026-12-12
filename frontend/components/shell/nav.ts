@@ -63,7 +63,7 @@ export interface NavItem {
   /** Shu band ostidagi boshqa sahifalar (yorliqlar): ularda ham band faol koʻrinadi. */
   also?: string[];
   /** Panel bandi — faqat bosh sahifasi shu panel boʻlgan rolga koʻrinadi (prototip: Monitor/Yigʻish/Markirovka/Reysim — oʻz rollari uchun). */
-  panel?: string;
+  panel?: string | readonly string[];
   /** Yorliqli band: manzil — foydalanuvchiga ruxsatli birinchi yorliq (masalan, Xarid uchun «Qaytarish» → YB ga qaytarish). */
   hub?: HubKey;
   /** Faqat aynan shu manzilda faol (ichki sahifalarning oʻz bandi bor — masalan, Sozlamalar va Boshqaruv bandlari). */
@@ -153,7 +153,8 @@ export const navigation: NavGroup[] = [
   {
     // Panel rollari (Ombor mudiri, Yigʻuvchi, Markirovkachi, Haydovchi) — faqat oʻz paneli
     items: [
-      { key: "warehouse", label: "Monitor", href: "/warehouse", icon: MonitorDot, anyOf: ["orders.queue"], panel: "keeper" },
+      // Q12-2 (egasi 12.12.2026): Ombor monitori — Filial rahbariga ham
+      { key: "warehouse", label: "Monitor", href: "/warehouse", icon: MonitorDot, anyOf: ["orders.queue"], panel: ["keeper", "branch"] },
       { key: "picking", label: "Yigʻish", href: "/picking", icon: ClipboardCheck, anyOf: ["picking.do"], panel: "picker" },
       { key: "marking", label: "Markirovka", href: "/marking", icon: ScanLine, anyOf: ["marking.scan"], panel: "marker" },
       { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
@@ -313,13 +314,18 @@ export function isNavActive(pathname: string, item: Pick<NavItem, "href" | "also
 }
 
 /** Ruxsatga qarab menyu (`home` — rolning bosh sahifasi; berilmasa panel bandlari ham qoladi — buyruqlar oynasi uchun): frontend faqat koʻrinishni boshqaradi, yakuniy ruxsat serverda. */
+const panelOf = (i: NavItem): readonly string[] => (typeof i.panel === "string" ? [i.panel] : (i.panel ?? []));
+
 export function navigationFor(permissions: string[] | undefined, home?: string): NavGroup[] {
   if (!permissions) return [];
   return navigation
     .map((g) => ({
       ...g,
       items: g.items
-        .filter((i) => (!i.panel || home === undefined || i.panel === home) && (!i.anyOf || i.anyOf.some((k) => permissions.includes(k))))
+        .filter(
+          (i) =>
+            (!i.panel || home === undefined || panelOf(i).includes(home)) && (!i.anyOf || i.anyOf.some((k) => permissions.includes(k))),
+        )
         .map((i) => (i.hub ? { ...i, href: hubTabsFor(i.hub, permissions)[0]?.href ?? i.href } : i)),
     }))
     .filter((g) => g.items.length > 0);

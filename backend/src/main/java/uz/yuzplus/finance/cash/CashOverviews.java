@@ -75,7 +75,7 @@ class CashOverviews {
                 SELECT a.id, a.branch_id, b.name AS branch_name, a.code, a.name, e.full_name AS cashier, a.balance,
                        coalesce((SELECT sum(m.amount) FROM money_move m WHERE m.account_id = a.id AND m.move_date = :today AND m.amount > 0), 0) AS t_in,
                        coalesce((SELECT -sum(m.amount) FROM money_move m WHERE m.account_id = a.id AND m.move_date = :today AND m.amount < 0), 0) AS t_out,
-                       (SELECT max(c.close_date) FROM cash_day_close c WHERE c.account_id = a.id) AS last_closed
+                       (SELECT max(c.close_date) FROM cash_day_close c WHERE c.account_id = a.id AND c.status = 'CLOSED') AS last_closed
                 FROM money_account a JOIN branch b ON b.id = a.branch_id LEFT JOIN employee e ON e.id = a.cashier_id
                 WHERE a.kind = 'CASH' AND a.active AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)
                 ORDER BY b.id, a.id""")

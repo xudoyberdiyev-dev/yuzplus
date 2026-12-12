@@ -464,6 +464,7 @@ public class TripExpenses {
                 if ("FUEL".equals(x.kind()) && !x.photo()) {
                     throw YuzplusException.conflict("trip.expensePhotoRequired");
                 }
+                requireOverLimitApprover(x.amount());
                 approved = approved.plus(new Money(x.amount()));
                 ok.add(x.id());
             } else {
@@ -598,6 +599,17 @@ public class TripExpenses {
         return expenses(where.toString(), p, 500);
     }
 
+    /**
+     * Q12-4 (egasi 12.12.2026): limitdan ({@code tripExpenseLimit}, 0 — oʻchiq) oshgan xarajatni faqat Direktor yoki Bosh administrator
+     * ({@code cash.approve}) tasdiqlaydi; kassir rad etishi yoki ularga qoldirishi mumkin.
+     */
+    private void requireOverLimitApprover(BigDecimal amount) {
+        BigDecimal cap = settings.value(uz.yuzplus.shared.settings.SettingKey.tripExpenseLimit);
+        if (cap.signum() > 0 && amount.compareTo(cap) > 0 && !uz.yuzplus.shared.security.Authorities.has("cash.approve")) {
+            throw YuzplusException.forbidden("trip.expenseOverLimit", new Money(cap).format());
+        }
+    }
+
     /** Kassir reyssiz xarajatni tasdiqlaydi (KO chiqim haydovchiga — o'z pulini qaytarish) yoki rad etadi (sabab bilan). */
     @Transactional
     TripExpense decideNoTrip(Actor actor, long expenseId, boolean approve, String reason, Long accountId) {
@@ -625,6 +637,7 @@ public class TripExpenses {
             if ("FUEL".equals(x.kind()) && !x.photo()) {
                 throw YuzplusException.conflict("trip.expensePhotoRequired");
             }
+            requireOverLimitApprover(x.amount());
             TripMoney.Posted ko = money.expense(actor, x.branchId(), accountId, x.driverId(), "Reyssiz", Kind.valueOf(x.kind()), new Money(x.amount()),
                     x.note());
             jdbc.sql("UPDATE trip_expense SET status = 'APPROVED', decided_by = :by, decided_at = now(), cash_op_id = :c WHERE id = :id")

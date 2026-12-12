@@ -3,9 +3,12 @@ package uz.yuzplus.reporting.home;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,11 +33,11 @@ class DirectorHomeController {
 
     @GetMapping("/api/home/director")
     @PreAuthorize("hasAnyAuthority('reports.all', 'reports.view')")
-    @Operation(summary = "Direktor bosh sahifasi: 4 karta, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar")
+    @Operation(summary = "Direktor bosh sahifasi: tasdigʻingizni kutmoqda (DB2-1), kartalar, kassada hozir, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar")
     DirectorHome.Home get(@RequestParam(required = false) Long branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, Authentication auth) {
-        boolean cost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
-        return home.home(currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized")), branchId, from, to, cost);
+        Set<String> perms = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
+        return home.home(currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized")), perms, branchId, from, to);
     }
 }

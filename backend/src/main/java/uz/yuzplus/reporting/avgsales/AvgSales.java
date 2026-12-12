@@ -125,8 +125,27 @@ class AvgSales {
         return b;
     }
 
+    static final int DEFAULT_RESERVE = 30;
+
+    /** Q12-5: sozlamadagi standart davr (1 — 4 hafta, 3, 6 oy). */
+    Period defaultPeriod() {
+        int m = settings.value(SettingKey.avgSalesPeriod).intValue();
+        return m == 1 ? Period.W4 : m == 6 ? Period.M6 : Period.M3;
+    }
+
+    /** Q12-5: taʼminotchi muddati boʻlmasa — sozlamadagi standart yetkazish muddati. */
+    int leadDefault() {
+        return settings.value(SettingKey.avgSalesLeadDays).intValue();
+    }
+
+    public record AvgDefaults(Period period, int reserveDays, int leadDays) {}
+
+    public AvgDefaults defaults() {
+        return new AvgDefaults(defaultPeriod(), settings.value(SettingKey.avgSalesReserveDays).intValue(), leadDefault());
+    }
+
     static int reserveDays(Integer reserveDays) {
-        int r = reserveDays == null ? 30 : reserveDays;
+        int r = reserveDays == null ? DEFAULT_RESERVE : reserveDays;
         if (r < 0 || r > 365) {
             throw YuzplusException.badRequest("avgSales.reserveDaysInvalid");
         }
@@ -137,8 +156,8 @@ class AvgSales {
     public AvgSalesView list(Actor actor, Long requestedBranch, Period period, Integer reserve, List<Long> productIds,
             List<Long> manufacturerIds, Long supplierId, boolean canSeeCost) {
         long b = resolveBranch(actor, requestedBranch);
-        Period p = period == null ? Period.M3 : period;
-        int reserveDays = reserveDays(reserve);
+        Period p = period == null ? defaultPeriod() : period;
+        int reserveDays = reserveDays(reserve == null ? settings.value(SettingKey.avgSalesReserveDays).intValue() : reserve);
         LocalDate today = today();
         LocalDate to = today.minusDays(1);
         LocalDate from = today.minusDays(p.days);
@@ -202,8 +221,8 @@ class AvgSales {
     @Transactional(readOnly = true)
     public AvgSalesDetail detail(Actor actor, Long requestedBranch, long productId, Period period, Integer reserve, boolean canSeeCost) {
         long b = resolveBranch(actor, requestedBranch);
-        Period p = period == null ? Period.M3 : period;
-        int reserveDays = reserveDays(reserve);
+        Period p = period == null ? defaultPeriod() : period;
+        int reserveDays = reserveDays(reserve == null ? settings.value(SettingKey.avgSalesReserveDays).intValue() : reserve);
         LocalDate today = today();
         LocalDate to = today.minusDays(1);
         LocalDate from = today.minusDays(p.days);
@@ -363,7 +382,7 @@ class AvgSales {
                     Integer lead = (Integer) rs.getObject("lead");
                     return new Raw(rs.getLong("product_id"), rs.getLong("supplier_id"), rs.getString("name"),
                             rs.getDate("receipt_date").toLocalDate(), rs.getBigDecimal("price"), rs.getInt("last_qty"), rs.getInt("total"),
-                            lead == null ? AvgSalesMath.DEFAULT_LEAD_DAYS : lead);
+                            lead == null ? leadDefault() : lead);
                 })
                 .list();
         Map<Long, List<Raw>> byProduct = new HashMap<>();
@@ -468,7 +487,7 @@ class AvgSales {
             Stock st = stock.getOrDefault(id, new Stock(0, 0, 0));
             int usable = Math.max(0, st.onHand() - st.reserved());
             Supply sup = supplies.get(id);
-            int lead = sup == null ? AvgSalesMath.DEFAULT_LEAD_DAYS : sup.leadDays();
+            int lead = sup == null ? leadDefault() : sup.leadDays();
             AvgSalesMath.Recommendation r = AvgSalesMath.recommend(daily, lead, reserveDays, usable, st.inTransit(), info.boxQty());
             Integer cover = AvgSalesMath.coverDays(daily, usable, st.inTransit());
             out.add(new AvgSalesRow(id, info.name(), info.manufacturer(), sup == null ? null : sup.supplierId(),
@@ -493,7 +512,7 @@ class AvgSales {
                 .query((RowCallbackHandler) rs -> {
                     Integer lead = (Integer) rs.getObject("supplier_delivery_days");
                     m.put(rs.getLong("product_id"), new Supply(rs.getLong("supplier_id"), rs.getString("name"),
-                            lead == null ? AvgSalesMath.DEFAULT_LEAD_DAYS : lead, rs.getBigDecimal("price")));
+                            lead == null ? leadDefault() : lead, rs.getBigDecimal("price")));
                 });
         return m;
     }

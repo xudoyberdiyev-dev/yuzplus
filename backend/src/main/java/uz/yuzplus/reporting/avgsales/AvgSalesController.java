@@ -63,6 +63,13 @@ class AvgSalesController {
         return service.list(actor(), branchId, period, reserveDays, productIds, manufacturerIds, supplierId, has(auth, "prices.cost"));
     }
 
+    @GetMapping("/api/avg-sales/defaults")
+    @PreAuthorize("hasAuthority('avgsales.view')")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Q12-5: standart davr, zaxira kunlari va yetkazish muddati (Sozlamalar → Ombor)")
+    AvgSales.AvgDefaults defaults() {
+        return service.defaults();
+    }
+
     @GetMapping("/api/avg-sales/search")
     @PreAuthorize("hasAuthority('avgsales.view')")
     @Operation(summary = "T9-1 dori qidiruvi (≤ 20): nomi, shartnoma/klassifikator nomi, ishlab chiqaruvchi, kod, shtrix-kod; filial qoldigʻi")

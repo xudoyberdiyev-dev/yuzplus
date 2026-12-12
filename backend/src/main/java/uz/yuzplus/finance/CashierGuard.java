@@ -10,13 +10,13 @@ import uz.yuzplus.shared.security.CurrentActor;
 
 /**
  * Kassir faqat o'z kassasida (SPEC 3, 13): kassaga kassir biriktirilgan bo'lsa, undagi pul harakatini faqat shu kassir yoki
- * nazoratchi ({@code cash.approve} — Direktor, Admin, Filial rahbari) bajaradi. Filialda kassaga biriktirilgan xodim boshqa
+ * nazoratchi ({@code cash.supervise} — Direktor, Admin, Filial rahbari; Q12-4) bajaradi. Filialda kassaga biriktirilgan xodim boshqa
  * (biriktirilmagan yoki o'zgalarning) kassasidan foydalanmaydi. Terminal va bank hisoblari — faqat ruxsat kalitlari bo'yicha.
  */
 @Component
 public class CashierGuard {
 
-    public static final String SUPERVISOR = "cash.approve";
+    public static final String SUPERVISOR = "cash.supervise";
 
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;

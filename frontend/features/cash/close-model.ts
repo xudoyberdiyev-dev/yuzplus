@@ -6,8 +6,8 @@ export type CountMode = "den" | "total";
 /** Prototipdagi kupyuralar (tangalar «Jami summa» rejimida kiritiladi). */
 export const BANKNOTES = [200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000] as const;
 
-export type CloseField = "count" | "note" | "pin";
-export type CloseErrorKey = "closeFirst" | "count" | "pending" | "diffNote" | "pinPick" | "pin";
+export type CloseField = "count" | "note";
+export type CloseErrorKey = "closeFirst" | "count" | "pending" | "diffNote";
 
 export interface CloseError {
   key: CloseErrorKey;
@@ -58,6 +58,13 @@ export function hasDiff(diff: string | null): boolean {
   return diff != null && toCents(diff) !== 0n;
 }
 
+/** Q12-3: farq ruxsat etilgan chegaradan (sozlama, soʻm) katta — izoh majburiy. */
+export function needsNote(diff: string | null, tolerance: string): boolean {
+  if (diff == null) return false;
+  const c = toCents(diff);
+  return (c < 0n ? -c : c) > toCents(tolerance || "0");
+}
+
 /** Yuborishdan oldingi tekshiruv (prototip `check`): server ham xuddi shuni tekshiradi. */
 export function checkClose(input: {
   date: string;
@@ -66,8 +73,7 @@ export function checkClose(input: {
   counted: string | null;
   diff: string | null;
   note: string;
-  approverId: number | null;
-  pin: string;
+  tolerance: string;
 }): CloseError[] {
   const errs: CloseError[] = [];
   if (input.lastClosed && input.lastClosed < addDays(input.date, -1)) {
@@ -75,11 +81,7 @@ export function checkClose(input: {
   }
   if (input.pendingOps > 0) errs.push({ key: "pending", field: null });
   if (input.counted == null) errs.push({ key: "count", field: "count" });
-  if (hasDiff(input.diff)) {
-    if (!input.note.trim()) errs.push({ key: "diffNote", field: "note" });
-    if (input.approverId == null) errs.push({ key: "pinPick", field: "pin" });
-    else if (!/^\d{4,6}$/.test(input.pin)) errs.push({ key: "pin", field: "pin" });
-  }
+  if (needsNote(input.diff, input.tolerance) && !input.note.trim()) errs.push({ key: "diffNote", field: "note" });
   return errs;
 }
 

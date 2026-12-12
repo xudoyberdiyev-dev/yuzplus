@@ -196,7 +196,7 @@ export function CashPage() {
         />
       ) : null}
       {canAccept ? <NoTripExpensesSection branchId={branchId} kassas={kassas} /> : null}
-      {branchId != null ? <PendingOps branchId={branchId} /> : null}
+      {branchId != null || overall ? <PendingOps branchId={branchId} /> : null}
       {branchId != null ? (
         <>
           <Tabs

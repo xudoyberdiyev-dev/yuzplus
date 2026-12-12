@@ -55,11 +55,12 @@ const money = (v: string) => <span className="tabular-nums">{formatMoney(v)}</sp
 
 // ===== Tasdiqlashni kutayotganlar =====
 
-export function PendingOps(props: { branchId: number }) {
+/** Q12-4: Direktor «Barcha filiallar» rejimida ham tasdiq kutayotganlarni koʻradi (branchId = null). */
+export function PendingOps(props: { branchId: number | null }) {
   const tc = useTranslations("cash");
   const me = useMe();
   const qc = useQueryClient();
-  const list = useCashOps(props.branchId, "PENDING");
+  const list = useCashOps(props.branchId, "PENDING", null, props.branchId == null);
   const [busy, setBusy] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState<CashOp | null>(null);
   const mayApprove = can(me.data, CASH_APPROVE);
@@ -395,12 +396,28 @@ export function TransfersTab(props: { branchId: number }) {
 
 // ===== Yopilgan kunlar =====
 
+/** Q12-3: Yopilmoqda (tasdiq kutmoqda) / Yopilgan / Rad etilgan — ikonka + soʻz + rang. */
+export function CloseStatusBadge({ status }: { status: DayClose["status"] }) {
+  const tc = useTranslations("cash.closeStatus");
+  const map = {
+    PENDING: { tone: "warning", icon: Hourglass },
+    CLOSED: { tone: "success", icon: LockKeyhole },
+    REJECTED: { tone: "danger", icon: CircleX },
+  } as const;
+  return (
+    <Badge tone={map[status].tone} icon={map[status].icon}>
+      {tc(status)}
+    </Badge>
+  );
+}
+
 export function ClosesTab(props: { branchId: number }) {
   const tc = useTranslations("cash");
   const router = useRouter();
   const list = useDayCloses(props.branchId, true);
   const columns: TableColumn<DayClose>[] = [
     { key: "closeDate", title: tc("col.day"), render: (c) => formatIsoDate(c.closeDate) },
+    { key: "status", title: tc("col.status"), render: (c) => <CloseStatusBadge status={c.status} /> },
     { key: "account", title: tc("col.cash") },
     { key: "expected", title: tc("col.expected"), align: "right", render: (c) => money(c.expected) },
     { key: "counted", title: tc("col.counted"), align: "right", render: (c) => money(c.counted) },

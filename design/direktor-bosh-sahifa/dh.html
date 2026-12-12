@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><title>Direktor bosh sahifasi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f2;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#172b2a}
+.sec{width:1440px;padding:30px 40px 34px;background:#f5f7f8}
+.h{font-size:25px;font-weight:700;margin:0 0 6px}
+.lead{font-size:15px;color:#5b6b6a;margin:0 0 18px;line-height:23px}
+.tag{display:inline-block;font-weight:700;font-size:14px;padding:5px 13px;border-radius:20px;margin-bottom:10px}
+.old{background:#fef2f2;color:#b91c1c}.new{background:#dcfce7;color:#15803d}
+.scr{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.bar{background:#0f3d3a;color:#fff;padding:10px 16px;font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.pad{padding:16px 18px}
+.note{font-size:14px;line-height:22px;padding:11px 14px;border-radius:10px}
+.note.bad{background:#fff7ed;border:1px solid #fed7aa}.note.good{background:#f0fdf4;border:1px solid #bbf7d0}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{background:#f8fafa;color:#5b6b6a;text-align:left;padding:8px 10px;font-weight:600;font-size:12.5px}
+td{padding:9px 10px;border-top:1px solid #e2e8f0}
+.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:#5b6b6a}.b{font-weight:700}
+.btn{display:inline-block;background:#0f766e;color:#fff;font-weight:700;border-radius:8px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.btn2{display:inline-block;border:1px solid #cbd5e1;border-radius:8px;padding:6px 11px;font-size:13px;background:#fff;color:#334155;white-space:nowrap}
+.row{display:flex;gap:16px}
+.card{border:1px solid #e2e8f0;border-radius:12px;background:#fff;padding:13px 15px}
+.kl{font-size:13px;color:#5b6b6a;font-weight:600}
+.kv{font-size:21px;font-weight:700;margin:4px 0 3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ks{font-size:12.5px;color:#5b6b6a}
+.up{color:#15803d;font-weight:700}.dn{color:#b91c1c;font-weight:700}
+.panel-h{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.badge{background:#b45309;color:#fff;border-radius:12px;font-size:12.5px;padding:2px 9px;font-weight:700}
+.ap{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid #f1e3c8;font-size:14px}
+.ap .t{flex:1}.ap .c{width:60px;text-align:right;color:#92400e;font-weight:700}
+.att{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid #e2e8f0;font-size:13.5px}
+.dot{width:9px;height:9px;border-radius:5px;flex:none}.red{background:#dc2626}.yel{background:#d97706}
+.att .t{flex:1}
+.col{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;font-size:14px;font-weight:600;margin-top:8px}
+/* sxema */
+.thumb{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px}
+.blk{border-radius:7px;padding:7px 10px;font-size:12.5px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;border:1px solid #e2e8f0;background:#f8fafa}
+.blk .no{font-weight:700;color:#5b6b6a;margin-right:6px}
+.hl{background:#fef3c7;border-color:#f59e0b}
+.hn{background:#ecfdf5;border-color:#34d399}
+.dup{background:#fee2e2;border-color:#fca5a5}
+.fold{height:0;border-top:2px dashed #94a3b8;margin:8px 0 8px;position:relative}
+.fold span{position:absolute;right:0;top:-11px;background:#fff;font-size:11.5px;color:#64748b;padding:0 6px}
+/* telefon */
+.phone{width:390px;border:10px solid #1f2937;border-radius:36px;overflow:hidden;background:#f5f7f8}
+.ph{padding:12px 14px}
+</style></head><body>
+
+<!-- 1. UMUMIY: OLDIN va KEYIN -->
+<div class="sec" id="s1">
+  <div class="h">Direktor bosh sahifasi — oldin va keyin (umumiy koʻrinish)</div>
+  <div class="lead">Hech qanday hisob yoki raqam olib tashlanmaydi. Faqat <b>tartib</b> oʻzgaradi: eng muhimi tepaga chiqadi, takrorlar birlashadi, kam kerak boʻladiganlar yopiq turadi.</div>
+  <div class="row">
+    <div style="flex:1">
+      <span class="tag old">✕ HOZIR — 10 ta blok</span>
+      <div class="thumb">
+        <div class="blk"><span><span class="no">1</span>Sozlash roʻyxati</span></div>
+        <div class="blk"><span><span class="no">2</span>4 ta karta: Savdo · Mijoz qarzi · Taʼminotchi qarzi · Xarajat</span></div>
+        <div class="blk"><span><span class="no">3</span>Filiallar jadvali (toʻlov turlari boʻyicha)</span></div>
+        <div class="blk hl" style="height:96px;align-items:flex-start"><span><span class="no">4</span>Savdo grafigi + «Eʼtibor talab qiladi» — <b>19 qatorgacha</b><br><span style="font-size:12px">qarz muddati, dorilar muddati, kirim, bonus, zona…<br><b>Kassa chiqimi tasdigʻi — shu yerda, 7-qatorda yashiringan</b><br>«Filial rahbari tasdigʻini kutmoqda» — direktorga keraksiz</span></span></div>
+        <div class="fold"><span>monitor ekrani shu yerda tugaydi</span></div>
+        <div class="blk"><span><span class="no">5</span>13 ta buyurtma holati</span></div>
+        <div class="blk"><span><span class="no">6</span>Kreditorlik / qarz kartasi</span></div>
+        <div class="blk dup"><span><span class="no">7</span>Filiallar kesimi (ikkinchi marta)</span><span style="font-size:11.5px;color:#b91c1c;font-weight:700">takror</span></div>
+        <div class="blk"><span><span class="no">8</span>Eng katta qarzdorlar + Operatorlar</span></div>
+        <div class="blk"><span><span class="no">9</span>Taʼminotchilar: xodim va korxona</span></div>
+        <div class="blk dup"><span><span class="no">10</span>Qarz muddatlari jadvali</span><span style="font-size:11.5px;color:#b91c1c;font-weight:700">«Eʼtibor» bilan takror</span></div>
+      </div>
+      <div class="note bad" style="margin-top:12px">Taʼminotchiga toʻlov (YT), kassa kunini yopish, hisobdan chiqarish tasdiqlari bosh sahifada <b>umuman koʻrinmaydi</b> — direktor ularni boʻlimma-boʻlim izlashi kerak. Bugundan bu tasdiqlarni <b>faqat Direktor va Bosh administrator</b> beradi.</div>
+    </div>
+    <div style="font-size:40px;color:#0f766e;align-self:center">→</div>
+    <div style="flex:1">
+      <span class="tag new">✓ KEYIN — 5 ta blok</span>
+      <div class="thumb">
+        <div class="blk hn" style="height:62px"><span><span class="no">1</span><b>Tasdigʻingizni kutmoqda · 9 ta</b><br><span style="font-size:12px">kassa chiqimi · YT · kun yopish · hisobdan chiqarish · limitdan oshgan buyurtma</span></span></div>
+        <div class="blk hn"><span><span class="no">2</span>5 ta karta: Savdo · Mijoz qarzi · Taʼminotchi qarzi · Xarajat · <b>Kassada hozir</b></span></div>
+        <div class="blk"><span><span class="no">3</span>Savdo grafigi + «Eʼtibor talab qiladi» — <b>faqat 6 ta muhim</b>, qolgani «Yana 7 ta»</span></div>
+        <div class="blk"><span><span class="no">4</span>Filiallar — <b>bitta</b> jadval (savdo, qarz, xarajat, kassa, tasdiq)</span></div>
+        <div class="fold"><span>monitor ekrani shu yerda tugaydi</span></div>
+        <div class="blk"><span><span class="no">5</span>Batafsil — <b>yopiq</b>, bosganda ochiladi:</span></div>
+        <div style="padding-left:24px;font-size:12.5px;color:#5b6b6a;line-height:21px">▸ Buyurtma holatlari (13)<br>▸ Eng katta qarzdorlar va operatorlar<br>▸ Taʼminotchilar: xodim va korxona<br>▸ Kreditorlik / qarz kartasi</div>
+      </div>
+      <div class="note good" style="margin-top:12px">Direktor sahifani ochganda <b>5 soniyada</b> ikki narsani biladi: <b>nimani tasdiqlashi kerak</b> va <b>bugun pul qayerda</b>. Takrorlangan 2 ta blok birlashtirildi. Sozlash roʻyxati faqat sozlash tugamaguncha chiqadi (hozirgidek).</div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. KEYIN — kompyuter -->
+<div class="sec" id="s2">
+  <div class="h">Keyin — kompyuterda (birinchi ekran)</div>
+  <div class="lead">Tepada — direktorning oʻz ishi (tasdiqlar), keyin raqamlar, keyin muammolar. Hamma qator bosiladi va kerakli roʻyxatga olib boradi.</div>
+  <div class="scr">
+    <div class="bar"><span>100+ · Bosh sahifa</span><span>Barcha filiallar</span></div>
+    <div class="pad">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+        <div><div style="font-size:22px;font-weight:700">Xayrli kech, Azizbek</div><div class="muted" style="font-size:14px">12.12.2026 · Barcha filiallar</div></div>
+        <span class="btn2">Davr: Shu oy ▾</span>
+      </div>
+
+      <div class="card" style="border:2px solid #f59e0b;background:#fffbeb;margin-bottom:14px">
+        <div class="panel-h">⏳ Tasdigʻingizni kutmoqda <span class="badge">9 ta</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px;font-weight:400">Telegram orqali ham tasdiqlash mumkin</span></div>
+        <div class="ap"><span class="t">Kassa / bank chiqimi</span><span class="c">3 ta</span><span class="n b" style="width:150px;text-align:right">7 450 000,00</span><span class="btn">Koʻrish</span></div>
+        <div class="ap"><span class="t">Taʼminotchiga toʻlov (YT)</span><span class="c">2 ta</span><span class="n b" style="width:150px;text-align:right">48 600 000,00</span><span class="btn">Koʻrish</span></div>
+        <div class="ap"><span class="t">Kassa kunini yopish <span class="muted">— Toshkent, farq −15 000,00 (izohi bor)</span></span><span class="c">1 ta</span><span class="n b" style="width:150px;text-align:right">28 140 000,00</span><span class="btn">Koʻrish</span></div>
+        <div class="ap"><span class="t">Hisobdan chiqarish</span><span class="c">1 ta</span><span class="n b" style="width:150px;text-align:right">2 340 000,00</span><span class="btn">Koʻrish</span></div>
+        <div class="ap"><span class="t">Limitdan oshgan buyurtma</span><span class="c">2 ta</span><span class="n b" style="width:150px;text-align:right">31 200 000,00</span><span class="btn">Koʻrish</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px">
+        <div class="card"><div class="kl">Savdo · shu oy</div><div class="kv">1 284 650 000,00</div><div class="ks"><span class="up">▲ 8%</span> oʻtgan oyga nisbatan</div></div>
+        <div class="card"><div class="kl">Mijozlar qarzi</div><div class="kv">412 300 000,00</div><div class="ks">muddati oʻtgan: <span class="dn">96 400 000,00</span></div></div>
+        <div class="card"><div class="kl">Taʼminotchilarga qarz</div><div class="kv">538 900 000,00</div><div class="ks">3 kun ichida: 64 000 000,00</div></div>
+        <div class="card"><div class="kl">Xarajatlar · shu oy</div><div class="kv">38 750 000,00</div><div class="ks"><span class="up">▼ 4%</span> oʻtgan oyga nisbatan</div></div>
+        <div class="card" style="border-color:#5eead4;background:#f0fdfa"><div class="kl">Kassada hozir</div><div class="kv">57 320 000,00</div><div class="ks" style="font-size:11.5px;white-space:nowrap">naqd 21 870 000,00 · bank 35 450 000,00</div></div>
+      </div>
+
+      <div class="row" style="margin-bottom:14px">
+        <div class="card" style="flex:7">
+          <div class="panel-h">Savdo — kunlar boʻyicha</div>
+          <svg width="100%" height="190" viewBox="0 0 700 190">
+            <line x1="0" y1="170" x2="700" y2="170" stroke="#e2e8f0"/>
+            <g fill="#0f766e">
+              <rect x="10" y="80" width="40" height="90" rx="4"/><rect x="66" y="60" width="40" height="110" rx="4"/><rect x="122" y="95" width="40" height="75" rx="4"/>
+              <rect x="178" y="50" width="40" height="120" rx="4"/><rect x="234" y="70" width="40" height="100" rx="4"/><rect x="290" y="110" width="40" height="60" rx="4"/>
+              <rect x="346" y="45" width="40" height="125" rx="4"/><rect x="402" y="65" width="40" height="105" rx="4"/><rect x="458" y="55" width="40" height="115" rx="4"/>
+              <rect x="514" y="85" width="40" height="85" rx="4"/><rect x="570" y="40" width="40" height="130" rx="4"/><rect x="626" y="75" width="40" height="95" rx="4" fill="#5eead4"/>
+            </g>
+            <g font-size="11" fill="#64748b" text-anchor="middle"><text x="30" y="186">1</text><text x="198" y="186">4</text><text x="366" y="186">7</text><text x="534" y="186">10</text><text x="646" y="186">12</text></g>
+          </svg>
+        </div>
+        <div class="card" style="flex:5">
+          <div class="panel-h">Eʼtibor talab qiladi</div>
+          <div class="att"><span class="dot red"></span><span class="t">Mijoz qarzi 90 kundan oshgan</span><span class="n b">18 200 000,00</span><span class="muted">›</span></div>
+          <div class="att"><span class="dot red"></span><span class="t">Muddati oʻtgan dorilar</span><span class="n b">4 ta</span><span class="muted">›</span></div>
+          <div class="att"><span class="dot red"></span><span class="t">Taʼminotchiga toʻlov muddati oʻtgan</span><span class="n b">12 500 000,00</span><span class="muted">›</span></div>
+          <div class="att"><span class="dot yel"></span><span class="t">30 kun ichida muddati tugaydi</span><span class="n b">27 ta</span><span class="muted">›</span></div>
+          <div class="att"><span class="dot yel"></span><span class="t">Oʻtkazilmagan kirimlar</span><span class="n b">3 ta</span><span class="muted">›</span></div>
+          <div class="att"><span class="dot yel"></span><span class="t">3 kundan oshgan buyurtmalar</span><span class="n b">5 ta</span><span class="muted">›</span></div>
+          <div style="border-top:1px solid #e2e8f0;padding-top:9px;font-size:13.5px;color:#0f766e;font-weight:700">Yana 7 ta ▾</div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden;margin-bottom:6px">
+        <div class="panel-h" style="padding:12px 15px 4px">Filiallar</div>
+        <table>
+          <tr><th>Filial</th><th class="r">Savdo · shu oy</th><th class="r">Mijozlar qarzi</th><th class="r">Xarajat</th><th class="r">Kassada hozir</th><th class="r">Tasdiq kutmoqda</th></tr>
+          <tr><td>Toshkent</td><td class="r">642 300 000,00</td><td class="r">198 400 000,00</td><td class="r">18 900 000,00</td><td class="r">28 140 000,00</td><td class="r b" style="color:#b45309">5 ta</td></tr>
+          <tr><td>Samarqand</td><td class="r">391 850 000,00</td><td class="r">131 600 000,00</td><td class="r">11 350 000,00</td><td class="r">17 680 000,00</td><td class="r b" style="color:#b45309">3 ta</td></tr>
+          <tr><td>Andijon</td><td class="r">250 500 000,00</td><td class="r">82 300 000,00</td><td class="r">8 500 000,00</td><td class="r">11 500 000,00</td><td class="r b" style="color:#b45309">1 ta</td></tr>
+          <tr style="background:#f8fafa"><td class="b">Jami</td><td class="r b">1 284 650 000,00</td><td class="r b">412 300 000,00</td><td class="r b">38 750 000,00</td><td class="r b">57 320 000,00</td><td class="r b">9 ta</td></tr>
+        </table>
+        <div class="muted" style="font-size:12.5px;padding:8px 15px 11px">Filial qatoriga bossangiz — toʻlov turlari boʻyicha (naqd, bank, karta) ochiladi, hozirgi jadvaldagidek.</div>
+      </div>
+
+      <div class="col"><span>▸ Buyurtma holatlari <span class="muted" style="font-weight:400">— 13 ta holat, 3 kundan oshganlari 5 ta</span></span><span class="muted" style="font-weight:400">ochish</span></div>
+      <div class="col"><span>▸ Eng katta qarzdorlar va operatorlar</span><span class="muted" style="font-weight:400">ochish</span></div>
+      <div class="col"><span>▸ Taʼminotchilar: xodim va korxona</span><span class="muted" style="font-weight:400">ochish</span></div>
+      <div class="col"><span>▸ Kreditorlik / qarz kartasi</span><span class="muted" style="font-weight:400">ochish</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. KEYIN — telefon -->
+<div class="sec" id="s3" style="width:1040px">
+  <div class="h">Keyin — telefonda</div>
+  <div class="lead">Direktor koʻpincha telefondan kiradi. Birinchi ekranda faqat <b>tasdiqlar</b> va <b>asosiy raqamlar</b>.</div>
+  <div class="row" style="align-items:flex-start;gap:34px">
+    <div class="phone">
+      <div class="bar" style="font-size:13px"><span>☰ Bosh sahifa</span><span>Barcha filiallar</span></div>
+      <div class="ph">
+        <div style="font-size:19px;font-weight:700">Xayrli kech, Azizbek</div>
+        <div class="muted" style="font-size:13px;margin-bottom:10px">12.12.2026 · Shu oy ▾</div>
+        <div class="card" style="border:2px solid #f59e0b;background:#fffbeb;padding:11px 12px;margin-bottom:10px">
+          <div class="panel-h" style="font-size:15px">⏳ Tasdigʻingizni kutmoqda <span class="badge">9</span></div>
+          <div class="ap" style="font-size:13.5px;padding:9px 0"><span class="t">Kassa / bank chiqimi</span><span class="b">3</span><span class="muted">›</span></div>
+          <div class="ap" style="font-size:13.5px;padding:9px 0"><span class="t">Taʼminotchiga toʻlov</span><span class="b">2</span><span class="muted">›</span></div>
+          <div class="ap" style="font-size:13.5px;padding:9px 0"><span class="t">Kassa kunini yopish</span><span class="b">1</span><span class="muted">›</span></div>
+          <div class="ap" style="font-size:13.5px;padding:9px 0"><span class="t">Hisobdan chiqarish</span><span class="b">1</span><span class="muted">›</span></div>
+          <div class="ap" style="font-size:13.5px;padding:9px 0"><span class="t">Limitdan oshgan buyurtma</span><span class="b">2</span><span class="muted">›</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <div class="card" style="padding:9px 10px"><div class="kl" style="font-size:12px">Savdo · shu oy</div><div class="kv" style="font-size:15px">1 284 650 000,00</div><div class="ks"><span class="up">▲ 8%</span></div></div>
+          <div class="card" style="padding:9px 10px;border-color:#5eead4;background:#f0fdfa"><div class="kl" style="font-size:12px">Kassada hozir</div><div class="kv" style="font-size:15px">57 320 000,00</div><div class="ks">naqd + bank</div></div>
+          <div class="card" style="padding:9px 10px"><div class="kl" style="font-size:12px">Mijozlar qarzi</div><div class="kv" style="font-size:15px">412 300 000,00</div><div class="ks">oʻtgan: <span class="dn">96,4 mln</span></div></div>
+          <div class="card" style="padding:9px 10px"><div class="kl" style="font-size:12px">Taʼminotchiga qarz</div><div class="kv" style="font-size:15px">538 900 000,00</div><div class="ks">3 kunda: 64 mln</div></div>
+        </div>
+        <div class="card" style="padding:10px 12px">
+          <div class="panel-h" style="font-size:15px">Eʼtibor talab qiladi</div>
+          <div class="att"><span class="dot red"></span><span class="t">Qarz 90 kundan oshgan</span><span class="n b">18 200 000,00</span></div>
+          <div class="att"><span class="dot red"></span><span class="t">Muddati oʻtgan dorilar</span><span class="n b">4 ta</span></div>
+          <div class="att" style="opacity:.45"><span class="dot red"></span><span class="t">Taʼminotchiga toʻlov…</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1;padding-top:10px">
+      <div class="note good" style="margin-bottom:12px"><b>1-ekran:</b> 9 ta tasdiq — bosib, ochib, tasdiqlaydi yoki rad etadi. Telegramdan tasdiqlansa, son shu yerda ham kamayadi.</div>
+      <div class="note good" style="margin-bottom:12px"><b>Raqamlar 2×2:</b> Savdo, Kassada hozir, Mijozlar qarzi, Taʼminotchiga qarz. Xarajat va filiallar — pastda, aylantirib koʻriladi.</div>
+      <div class="note good" style="margin-bottom:12px"><b>Eʼtibor:</b> eng xavflisi (qizil) birinchi. 6 tadan koʻp boʻlsa — «Yana N ta».</div>
+      <div class="note bad"><b>Hozir telefonda:</b> 4 ta karta va 19 qatorli roʻyxatdan keyin ham tasdiqlar alohida koʻrinmaydi; YT va kun yopishni topish uchun menyuga kirish kerak.</div>
+    </div>
+  </div>
+</div>
+</body></html>

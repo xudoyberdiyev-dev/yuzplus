@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +51,22 @@ class DirectorHome {
      */
     record BranchRow(long id, String name, String sales, String customerDebt, String supplierDebt, String expenses, ByPayment salesBy,
             ByPayment customerDebtBy, ByPayment supplierDebtBy, ByPayment expensesBy, String overdue,
-            @Schema(nullable = true, description = "Faqat tannarx ko'rish ruxsati (prices.cost) bilan") String stockValue, String money) {}
+            @Schema(nullable = true, description = "Faqat tannarx ko'rish ruxsati (prices.cost) bilan") String stockValue, String money,
+            @Schema(description = "DB2-4: shu filialda foydalanuvchi tasdigʻini kutayotgan hujjatlar soni") int approvals) {}
+
+    /**
+     * DB2-1 «Tasdigʻingizni kutmoqda» qatori — faqat foydalanuvchi tasdiqlay oladigan tur (ruxsat boʻyicha), soni 0 boʻlsa ham.
+     * kind: CASH_OUT (kassa/bank chiqimi), YT (taʼminotchiga toʻlov), DAY_CLOSE (kassa kunini yopish), WRITE_OFF (hisobdan chiqarish),
+     * INVENTORY (inventarizatsiya tekshiruvi), ORDER (limitdan oshgan buyurtma, Direktor darajasi).
+     */
+    record Approval(String kind, int count,
+            @Schema(nullable = true, description = "Summa; hisobdan chiqarishda — tannarx (faqat prices.cost bilan), inventarizatsiyada — yoʻq") String amount,
+            @Schema(nullable = true, description = "Faqat DAY_CLOSE: sanalgan va kutilgan naqd farqi (jami)") String diff,
+            @Schema(nullable = true, description = "Faqat DAY_CLOSE: bitta kassa boʻlsa — filial nomi") String branchName,
+            String href) {}
+
+    /** DB2-2 «Kassada hozir»: faol hisoblar qoldigʻi — naqd (kassa) va bank (bank + terminal). */
+    record CashNow(String total, String cash, String bank) {}
 
     /** branches — qarzi bor filiallar kodlari (vergul bilan). */
     record Debtor(long id, String name, String debt, String overdue, int maxOverdueDays, String branches) {}
@@ -92,7 +108,7 @@ class DirectorHome {
             @Schema(nullable = true, description = "Faqat tannarx ko'rish ruxsati (prices.cost) bilan") SupplierBlock supplierStaff,
             @Schema(nullable = true, description = "Faqat tannarx ko'rish ruxsati (prices.cost) bilan") SupplierBlock supplierCompanies,
             @Schema(description = "Oldingi teng davr sof savdosi (U9: ↑/↓ %)") String salesPrev,
-            @Schema(description = "Oldingi teng davr xarajatlari") String expensesPrev) {}
+            @Schema(description = "Oldingi teng davr xarajatlari") String expensesPrev, List<Approval> approvals, CashNow cashNow) {}
 
     private final JdbcClient jdbc;
     private final DebtSummaries debts;
@@ -119,7 +135,8 @@ class DirectorHome {
     record Amount(long branchId, String kind, BigDecimal amount) {}
 
     @Transactional(readOnly = true)
-    Home home(Actor actor, Long branchId, LocalDate from, LocalDate to, boolean canSeeCost) {
+    Home home(Actor actor, Set<String> perms, Long branchId, LocalDate from, LocalDate to) {
+        boolean canSeeCost = perms.contains("prices.cost");
         if (branchId == null ? !actor.allBranches() : !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
@@ -163,6 +180,7 @@ class DirectorHome {
                 SELECT id, name FROM branch WHERE (CAST(:b AS BIGINT) IS NULL AND active) OR id = :b ORDER BY name""")
                 .param("b", branchId).query(Branch.class).list();
         List<BranchRow> rows = new ArrayList<>();
+        List<ApprovalRaw> approvalRaw = approvalRaw(perms, branchId, canSeeCost);
         // S1: barcha filiallar — har tomon uchun bitta soʻrov (avval har filialga alohida: 2 × filiallar soni)
         List<Long> ids = branchList.stream().map(Branch::id).toList();
         Map<Long, DebtSummaries.Summary> cBy = branchId == null ? debts.summaryByBranch(actor, Side.CUSTOMER, ids) : Map.of();
@@ -173,7 +191,8 @@ class DirectorHome {
             rows.add(new BranchRow(b.id(), b.name(), sum(sales, b.id()).toString(), c.debt(), s.debt(), sum(expenses, b.id()).toString(),
                     byPayment(only(sales, b.id())), byPayment(only(customerOpen, b.id())), byPayment(only(supplierOpen, b.id())),
                     byPayment(only(expenses, b.id())), c.overdue(), canSeeCost ? m(stock.get(b.id())).toString() : null,
-                    m(money.get(b.id())).toString()));
+                    m(money.get(b.id())).toString(),
+                    approvalRaw.stream().filter(a -> a.branchId() == b.id()).mapToInt(ApprovalRaw::count).sum()));
         }
 
         // Savdo dinamikasi: kun bo'yicha sof savdo (Savdo kartasi bilan bir manba) va sotuv hujjatlari soni
@@ -221,7 +240,127 @@ class DirectorHome {
                 byPayment(supplierOpen), rows, attention, top, daily, salesDocs, avgSale, m(group).toString(),
                 staleDays(), statuses(branchId, null, f, t, today), operators(branchId, f, t, today),
                 canSeeCost ? suppliers(branchId, f, t, "owner_id", "employee", "full_name") : null,
-                canSeeCost ? suppliers(branchId, f, t, "supplier_id", "counterparty", "name") : null, salesPrev, expensesPrev);
+                canSeeCost ? suppliers(branchId, f, t, "supplier_id", "counterparty", "name") : null, salesPrev, expensesPrev,
+                approvals(perms, approvalRaw, canSeeCost), cashNow(branchId));
+    }
+
+    /** (tur, filial) → soni, summasi, farqi; DAY_CLOSE da bitta yozuv boʻlsa — kassa va sana (havola uchun). */
+    record ApprovalRaw(String kind, long branchId, int count, BigDecimal amount, BigDecimal diff, Long accountId, LocalDate closeDate,
+            String branchName) {}
+
+    /** Approval.kind tartibi va ruxsati: tur → kerakli ruxsatlardan biri. */
+    static final List<String> APPROVAL_KINDS = List.of("CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER");
+
+    static boolean canApprove(Set<String> perms, String kind) {
+        return switch (kind) {
+            case "CASH_OUT" -> perms.contains("cash.approve");
+            case "YT" -> perms.contains("payments.ytApprove");
+            case "DAY_CLOSE" -> perms.contains("cash.closeApprove");
+            case "WRITE_OFF" -> perms.contains("hc.approve") || perms.contains("hc.director");
+            case "INVENTORY" -> perms.contains("inventory.approve") || perms.contains("inventory.director");
+            case "ORDER" -> perms.contains("approvals.director");
+            default -> false;
+        };
+    }
+
+    /**
+     * DB2-1: foydalanuvchi tasdigʻini kutayotgan hujjatlar — filial va tur boʻyicha (filial filtri bilan). Hisobdan chiqarish: Direktor
+     * darajasidagisi (needs_director) faqat hc.director bilan, qolgani hc.approve bilan (BranchHome.approvals bilan bir qoida).
+     */
+    private List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
+        List<String> parts = new ArrayList<>();
+        if (canApprove(perms, "CASH_OUT")) {
+            parts.add("""
+                    SELECT 'CASH_OUT' AS kind, branch_id, count(*) AS cnt, sum(amount) AS amount, CAST(NULL AS NUMERIC) AS diff,
+                           CAST(NULL AS BIGINT) AS acct, CAST(NULL AS DATE) AS close_date
+                    FROM cash_op WHERE status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+        }
+        if (canApprove(perms, "YT")) {
+            parts.add("""
+                    SELECT 'YT', branch_id, count(*), sum(amount), NULL, NULL, NULL
+                    FROM supplier_payment WHERE status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+        }
+        if (canApprove(perms, "DAY_CLOSE")) {
+            parts.add("""
+                    SELECT 'DAY_CLOSE', a.branch_id, count(*), sum(c.counted), sum(c.diff), min(c.account_id), min(c.close_date)
+                    FROM cash_day_close c JOIN money_account a ON a.id = c.account_id
+                    WHERE c.status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b) GROUP BY a.branch_id""");
+        }
+        if (canApprove(perms, "WRITE_OFF")) {
+            parts.add("""
+                    SELECT 'WRITE_OFF', branch_id, count(*), %s, NULL, NULL, NULL
+                    FROM write_off WHERE status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
+                      AND ((needs_director AND :hcDir) OR (NOT needs_director AND :hc)) GROUP BY branch_id"""
+                    .formatted(canSeeCost ? "sum(total_cost)" : "CAST(NULL AS NUMERIC)"));
+        }
+        if (canApprove(perms, "INVENTORY")) {
+            parts.add("""
+                    SELECT 'INVENTORY', branch_id, count(*), NULL, NULL, NULL, NULL
+                    FROM inventory_count WHERE status = 'CHECK' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+        }
+        if (canApprove(perms, "ORDER")) {
+            parts.add("""
+                    SELECT 'ORDER', branch_id, count(*), sum(total), NULL, NULL, NULL
+                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND approval_level = 'DIRECTOR'
+                      AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+        }
+        if (parts.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("SELECT x.*, br.name AS branch_name FROM (" + String.join("\nUNION ALL\n", parts) + ") x(kind, branch_id, cnt, amount, diff, acct, close_date) JOIN branch br ON br.id = x.branch_id")
+                .param("b", branchId)
+                .param("hcDir", perms.contains("hc.director"))
+                .param("hc", perms.contains("hc.approve"))
+                .query((rs, n) -> {
+                    Date d = rs.getDate("close_date");
+                    long acct = rs.getLong("acct");
+                    return new ApprovalRaw(rs.getString("kind"), rs.getLong("branch_id"), rs.getInt("cnt"), rs.getBigDecimal("amount"),
+                            rs.getBigDecimal("diff"), rs.wasNull() ? null : acct, d == null ? null : d.toLocalDate(), rs.getString("branch_name"));
+                })
+                .list();
+    }
+
+    static List<Approval> approvals(Set<String> perms, List<ApprovalRaw> raw, boolean canSeeCost) {
+        List<Approval> out = new ArrayList<>();
+        for (String kind : APPROVAL_KINDS) {
+            if (!canApprove(perms, kind)) {
+                continue;
+            }
+            List<ApprovalRaw> of = raw.stream().filter(r -> r.kind().equals(kind)).toList();
+            int count = of.stream().mapToInt(ApprovalRaw::count).sum();
+            boolean money = !"INVENTORY".equals(kind) && (!"WRITE_OFF".equals(kind) || canSeeCost);
+            Money amount = Money.ZERO;
+            Money diff = Money.ZERO;
+            for (ApprovalRaw r : of) {
+                amount = amount.plus(m(r.amount()));
+                diff = diff.plus(m(r.diff()));
+            }
+            boolean single = "DAY_CLOSE".equals(kind) && count == 1;
+            ApprovalRaw one = single ? of.getFirst() : null;
+            String href = switch (kind) {
+                case "CASH_OUT" -> "/cash?tab=ops";
+                case "YT" -> "/payments?tab=yt";
+                case "DAY_CLOSE" -> one != null && one.accountId() != null ? "/cash/close?acct=" + one.accountId() + "&date=" + one.closeDate() : "/cash";
+                case "WRITE_OFF" -> "/write-offs?status=PENDING";
+                case "INVENTORY" -> "/inventory-counts?status=CHECK";
+                default -> "/approvals";
+            };
+            out.add(new Approval(kind, count, money ? amount.toString() : null, "DAY_CLOSE".equals(kind) ? diff.toString() : null,
+                    one != null ? one.branchName() : null, href));
+        }
+        return out;
+    }
+
+    /** DB2-2: faol hisoblar qoldigʻi — naqd (CASH) va bank (BANK + TERMINAL). */
+    private CashNow cashNow(Long branchId) {
+        record Split(BigDecimal cash, BigDecimal bank) {}
+        Split s = jdbc.sql("""
+                SELECT coalesce(sum(balance) FILTER (WHERE kind = 'CASH'), 0) AS cash, coalesce(sum(balance) FILTER (WHERE kind <> 'CASH'), 0) AS bank
+                FROM money_account WHERE active AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                .param("b", branchId).query(Split.class).single();
+        Money cash = m(s.cash());
+        Money bank = m(s.bank());
+        return new CashNow(cash.plus(bank).toString(), cash.toString(), bank.toString());
     }
 
     /** Sof savdo: o'tkazilgan sotuv (bekor qilingan — yetkazilmagan — kirmaydi) − qaytarishlar, davr sanasi bo'yicha. */

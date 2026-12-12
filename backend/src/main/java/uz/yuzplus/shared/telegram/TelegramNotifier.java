@@ -20,4 +20,10 @@ public interface TelegramNotifier {
     default boolean personal(long employeeId, String text, String path, Long taskId) {
         return false;
     }
+
+    /**
+     * Q12-3: kassa kunini yopish tasdigʻi — Telegram bogʻlagan, shu filialda {@code cash.closeApprove} ruxsati bor xodimlarga (Direktor,
+     * Bosh administrator) inline «✓ Tasdiqlash / ✕ Rad etish» tugmalari bilan (tranzaksiya yakunlangach).
+     */
+    default void cashCloseRequest(long closeId, long branchId, String text) {}
 }

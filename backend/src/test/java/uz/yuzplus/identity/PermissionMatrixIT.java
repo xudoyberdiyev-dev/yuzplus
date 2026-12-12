@@ -29,7 +29,17 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(170);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(171);
+        // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
+        assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
+                .containsExactly("cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
+        assertThat(of("DIRECTOR")).contains("cash.approve", "payments.ytApprove", "cash.supervise");
+        assertThat(of("ADMIN")).contains("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
+        assertThat(of("BRANCH_MANAGER")).contains("cash.view", "payments.view", "cash.supervise")
+                .doesNotContain("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id JOIN permission p ON p.key = rp.permission_key
+                WHERE p.lock_kind = 'top' AND r.code NOT IN ('DIRECTOR', 'ADMIN')""").query(Long.class).single()).isZero();
         // XV-1 (08.12): roles.edit — roles.view bor rollarga; XV-3: tannarx — bitta kalit prices.cost (special.cost, invoices.costPrint oʻchirildi)
         assertThat(of("DIRECTOR")).contains("roles.edit", "roles.view", "prices.cost");
         assertThat(of("ADMIN")).contains("roles.edit", "prices.cost");
@@ -74,10 +84,18 @@ class PermissionMatrixIT {
         assertThat(jdbc.sql("""
                 SELECT r.code FROM role_permission_default d JOIN role r ON r.id = d.role_id
                 WHERE d.permission_key = 'clients.zoneOnly' ORDER BY r.code""").query(String.class).list()).containsExactly("OPERATOR");
-        assertThat(of("CASHIER")).contains("cash.create", "special.till").doesNotContain("cash.closeDiff");
+        assertThat(of("CASHIER")).contains("cash.create", "special.till", "cash.close").doesNotContain("cash.closeApprove");
+        // Q12-3: kunni yopish tasdigʻi — faqat Direktor va Bosh admin; eski «farqni PIN bilan imzolash» kaliti oʻchirildi
+        assertThat(of("DIRECTOR")).contains("cash.closeApprove");
+        assertThat(of("ADMIN")).contains("cash.closeApprove");
+        assertThat(of("BRANCH_MANAGER")).contains("cash.close").doesNotContain("cash.closeApprove");
+        assertThat(jdbc.sql("SELECT count(*) FROM permission WHERE key = 'cash.closeDiff'").query(Long.class).single()).isZero();
         assertThat(of("ACCOUNTANT")).contains("receipt.post", "lookups.items", "invoices.view", "invoices.send").doesNotContain("stock.view");
-        assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "orders.view", "messages.use");
-        assertThat(of("PICKER")).containsExactlyInAnyOrder("orders.view", "picking.do", "messages.use", "orders.hold");
+        // Q12-2 (egasi 12.12.2026): Yigʻuvchi va Markirovkachida buyurtmalar roʻyxati yoʻq; Operatorda «Muddat nazorati»
+        assertThat(of("MARKER")).containsExactlyInAnyOrder("marking.export", "marking.scan", "marking.view", "messages.use");
+        assertThat(of("PICKER")).containsExactlyInAnyOrder("picking.do", "messages.use", "orders.hold");
+        assertThat(of("OPERATOR")).contains("expiry.view");
+        assertThat(of("CASHIER")).doesNotContain("products.view");
         assertThat(of("DRIVER")).containsExactlyInAnyOrder("trip.driver", "messages.use");
         // O12: rol/filialga yuborish — Direktor, Admin, Filial rahbari, Ombor mudiri
         assertThat(of("WAREHOUSE_MANAGER")).contains("messages.use", "messages.broadcast");
