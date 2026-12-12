@@ -70,15 +70,15 @@ export function opsFilterHref(f: OpsFilter): string {
   return `/cash?${p.toString()}`;
 }
 
-export function useCashOps(branchId: number | null, status: CashOpStatus | null, filter: OpsFilter | null = null) {
+export function useCashOps(branchId: number | null, status: CashOpStatus | null, filter: OpsFilter | null = null, anyBranch = false) {
   return useQuery({
-    queryKey: ["cash-ops", branchId, status, filter?.expenseItemId ?? null, filter?.from ?? null, filter?.to ?? null],
+    queryKey: ["cash-ops", branchId, anyBranch, status, filter?.expenseItemId ?? null, filter?.from ?? null, filter?.to ?? null],
     queryFn: () =>
       unwrap(
         api.GET("/api/cash-ops", {
           params: {
             query: {
-              branchId: branchId as number,
+              branchId: branchId ?? undefined,
               status: status ?? undefined,
               expenseItemId: filter?.expenseItemId,
               from: filter?.from ?? undefined,
@@ -87,7 +87,7 @@ export function useCashOps(branchId: number | null, status: CashOpStatus | null,
           },
         }),
       ),
-    enabled: branchId != null,
+    enabled: branchId != null || anyBranch,
   });
 }
 

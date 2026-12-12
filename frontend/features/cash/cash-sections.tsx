@@ -55,11 +55,12 @@ const money = (v: string) => <span className="tabular-nums">{formatMoney(v)}</sp
 
 // ===== Tasdiqlashni kutayotganlar =====
 
-export function PendingOps(props: { branchId: number }) {
+/** Q12-4: Direktor «Barcha filiallar» rejimida ham tasdiq kutayotganlarni koʻradi (branchId = null). */
+export function PendingOps(props: { branchId: number | null }) {
   const tc = useTranslations("cash");
   const me = useMe();
   const qc = useQueryClient();
-  const list = useCashOps(props.branchId, "PENDING");
+  const list = useCashOps(props.branchId, "PENDING", null, props.branchId == null);
   const [busy, setBusy] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState<CashOp | null>(null);
   const mayApprove = can(me.data, CASH_APPROVE);

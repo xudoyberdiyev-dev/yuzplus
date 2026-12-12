@@ -303,7 +303,7 @@
     "close": "Yopish",
     "bPosted": "Tasdiqlangan: {at} · {who}. Tasdiqlangan toʻlov tahrirlanmaydi — faqat bekor qilinadi.",
     "bCancelled": "Bekor qilingan: {at} · {who}",
-    "bPending": "Filial rahbari tasdigʻini kutmoqda · yubordi {who}, {at}. Tasdiqlashda turgan hujjat tahrirlanmaydi.",
+    "bPending": "Direktor yoki Bosh administrator tasdigʻini kutmoqda · yubordi {who}, {at}. Tasdiqlashda turgan hujjat tahrirlanmaydi.",
     "bReturned": "Qoralamaga qaytarildi — {r}",
     "dPostMtT": "Toʻlovni tasdiqlaysizmi?",
     "dSendT": "Tasdiqlashga yuborasizmi?",

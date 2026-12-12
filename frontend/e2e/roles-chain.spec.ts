@@ -689,7 +689,7 @@ test("Kassir: YB ga toʻlov (YT) — tasdiqqa", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Tasdiqlashga yuborish" }).click();
   await expect(page.getByText(/tasdiqlashga yuborildi/).first()).toBeVisible();
   await expect(page).toHaveURL(/\/payments\/yt\/\d+$/);
-  await expect(page.getByText(/Filial rahbari tasdigʻini kutmoqda/)).toBeVisible();
+  await expect(page.getByText(/Direktor yoki Bosh administrator tasdigʻini kutmoqda/)).toBeVisible();
 });
 
 test("Q12-4: YT ni Direktor (CEO) tasdiqlaydi va oʻtkazadi", async ({ page }) => {
