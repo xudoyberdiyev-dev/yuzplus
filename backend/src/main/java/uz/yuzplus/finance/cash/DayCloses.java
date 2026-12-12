@@ -233,8 +233,8 @@ class DayCloses {
         String dmy = d.format(DMY);
         notifications.notify(APPROVE, acc.branchId(), List.of(), notifications.message("cashClose.approval", "cashClose.approval",
                 "/cash?tab=close", "cashClose.approval:" + id, acc.name(), dmy, diff.format(), note == null ? "" : note));
-        telegram.ifAvailable(tg -> tg.cashCloseRequest(id, acc.branchId(), telegramText(acc, d, expected, counted, diff, note,
-                actor.employeeId())));
+        String tgText = telegramText(acc, d, expected, counted, diff, note, actor.employeeId());
+        telegram.ifAvailable(tg -> tg.cashCloseRequest(id, acc.branchId(), tgText));
         return id;
     }
 
