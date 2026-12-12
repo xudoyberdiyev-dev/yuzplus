@@ -692,8 +692,8 @@ test("Kassir: YB ga toʻlov (YT) — tasdiqqa", async ({ page }) => {
   await expect(page.getByText(/Filial rahbari tasdigʻini kutmoqda/)).toBeVisible();
 });
 
-test("Filial rahbari: YT ni tasdiqlaydi va oʻtkazadi", async ({ page }) => {
-  await login(page, "manager.1", PASSWORD);
+test("Q12-4: YT ni Direktor (CEO) tasdiqlaydi va oʻtkazadi", async ({ page }) => {
+  await login(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/payments");
   await page.getByRole("tab", { name: /Yetkazib beruvchilarga/ }).click();
