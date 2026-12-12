@@ -259,7 +259,7 @@ export function AvgSalesPage() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-testid="avg-sales-page">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-page-title">{t("header")}</h1>
         {d?.branchName ? <span className="text-body text-text-secondary">{d.branchName}</span> : null}

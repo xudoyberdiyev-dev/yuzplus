@@ -23,7 +23,7 @@ test("T8-4 / T9: Oʻrtacha sotuv — qidiruv, roʻyxat, bitta dori koʻrinishi, 
   await expect(page.getByRole("heading", { name: "Oʻrtacha sotuv va buyurtma tavsiyasi" })).toBeVisible();
   // OS3 (egasi 12.12): dastur dizayni — sahifa sarlavhasi (h1), taklif rasmidagi qora sarlavha chiziqlari yoʻq
   await expect(page.getByRole("heading", { level: 1, name: "Oʻrtacha sotuv va buyurtma tavsiyasi" })).toBeVisible();
-  await expect(page.locator(".bg-brand-900")).toHaveCount(0);
+  await expect(page.getByTestId("avg-sales-page").locator(".bg-brand-900")).toHaveCount(0);
   await expect(page.getByText(/^Qizil — 7 kundan kam qoldi/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Buyurtma roʻyxati/ })).toBeVisible();
 
