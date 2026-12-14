@@ -53,6 +53,15 @@ class TelegramBot {
         call("answerCallbackQuery", Map.of("callback_query_id", callbackId, "text", text));
     }
 
+    /** Webhook manzilini Telegram'ga roʻyxatdan oʻtkazadi (setWebhook); muvaffaqiyatli boʻlsa — true. */
+    boolean setWebhook(String url, String secretToken) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("url", url);
+        body.put("secret_token", secretToken);
+        body.put("allowed_updates", java.util.List.of("message", "callback_query"));
+        return call("setWebhook", body).map(r -> r.path("ok").asBoolean(false)).orElse(false);
+    }
+
     private Optional<JsonNode> call(String method, Map<String, Object> body) {
         if (!enabled()) {
             return Optional.empty();
