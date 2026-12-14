@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
+import { fromShell } from "@/lib/api/shell";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { LIVE_POLL_MS, useLive } from "@/lib/live";
@@ -25,7 +26,7 @@ export function NotificationBell() {
   const live = useLive(["notifications"], () => void qc.invalidateQueries({ queryKey: KEY }), Boolean(me.data));
   const list = useQuery({
     queryKey: KEY,
-    queryFn: () => unwrap(api.GET("/api/notifications")),
+    queryFn: () => fromShell("notifications", () => unwrap(api.GET("/api/notifications"))),
     enabled: Boolean(me.data),
     refetchInterval: live ? LIVE_POLL_MS : 60_000,
   });

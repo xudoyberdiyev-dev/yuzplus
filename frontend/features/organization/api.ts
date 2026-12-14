@@ -4,6 +4,7 @@ import { toCyrillic } from "@/i18n/translit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf, useScopeBranchId } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
+import { fromShell } from "@/lib/api/shell";
 import type { components } from "@/lib/api/schema";
 
 export type Branch = components["schemas"]["Branch"];
@@ -66,7 +67,11 @@ const BRANCHES = ["branches"] as const;
 const WAREHOUSES = ["warehouses"] as const;
 
 export function useBranchList() {
-  return useQuery({ queryKey: BRANCHES, queryFn: () => unwrap(api.GET("/api/branches")) });
+  return useQuery({
+    queryKey: BRANCHES,
+    queryFn: () => fromShell("branches", () => unwrap(api.GET("/api/branches"))),
+    staleTime: 10 * 60_000,
+  });
 }
 
 /** Filiallar roʻyxati ustunlari: rahbar, omborlar, xodimlar, mijozlar qarzi (`/api/branches/stats`). */

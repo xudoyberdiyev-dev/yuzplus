@@ -45,15 +45,32 @@ class ShellIT {
     @Autowired
     PasswordEncoder encoder;
 
+    private Long branchId;
+
+    /** Sinov filiali (bir marta yaratiladi). */
+    private long branch() {
+        if (branchId == null) {
+            jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
+            branchId = jdbc.sql("""
+                    INSERT INTO branch (company_id, code, name, legal_name, tin)
+                    SELECT id, 'QBQ', 'Qobiq sinov', 'MChJ', '309999001' FROM company ON CONFLICT DO NOTHING RETURNING id""")
+                    .query(Long.class)
+                    .optional()
+                    .orElseGet(() -> jdbc.sql("SELECT id FROM branch WHERE code = 'QBQ'").query(Long.class).single());
+        }
+        return branchId;
+    }
+
     private String newEmployee(String role) {
         String login = "s" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, status, must_change_password, branch_id)
-                SELECT :login, 'Qobiq Sinov', r.id, :hash, 'ACTIVE', false, (SELECT min(id) FROM branch)
+                SELECT :login, 'Qobiq Sinov', r.id, :hash, 'ACTIVE', false, :b
                 FROM role r WHERE r.code = :role""")
                 .param("login", login)
                 .param("hash", encoder.encode(PASSWORD))
                 .param("role", role)
+                .param("b", branch())
                 .update();
         return login;
     }
@@ -99,7 +116,7 @@ class ShellIT {
             assertThat(b.get("unread") == null || b.get("unread").isNull()).as(role + " unread null").isTrue();
         }
         // Filial parametri bilan nishonlar ham bir xil
-        long branch = jdbc.sql("SELECT min(id) FROM branch").query(Long.class).single();
+        long branch = branch();
         assertThat(call(s, "/api/shell?branchId=" + branch).body().get("badges")).as(role + " badges(branch)")
                 .isEqualTo(call(s, "/api/nav/badges?branchId=" + branch).body());
     }

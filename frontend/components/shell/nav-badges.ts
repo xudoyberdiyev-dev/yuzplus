@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
+import { fromShell } from "@/lib/api/shell";
 import type { components } from "@/lib/api/schema";
 import { useLivePoll } from "@/lib/live";
 
@@ -17,7 +18,10 @@ export function useNavBadges(branchId: number | null | undefined): {
   const poll = useLivePoll(60_000);
   const q = useQuery({
     queryKey: ["nav-badges", branchId ?? null],
-    queryFn: () => unwrap(api.GET("/api/nav/badges", { params: { query: { branchId: branchId ?? undefined } } })),
+    queryFn: () => {
+      const own = () => unwrap(api.GET("/api/nav/badges", { params: { query: { branchId: branchId ?? undefined } } }));
+      return branchId == null ? fromShell("badges", own) : own();
+    },
     enabled: branchId !== undefined,
     refetchInterval: poll,
   });

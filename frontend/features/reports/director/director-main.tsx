@@ -45,39 +45,21 @@ export function DirectorMainPage() {
   const selectedBranch = useBranchStore((s) => s.branchId);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
   const b = branchId ?? undefined;
-  const by = branchId == null ? "BRANCH" : "OPERATOR";
   const branches = useBranchList();
 
-  const pnl = useQuery({
-    queryKey: ["reports", "director", "profit-loss", branchId, 6],
-    queryFn: () => unwrap(api.GET("/api/reports/director/profit-loss", { params: { query: { branchId: b, months: 6 } } })),
-    enabled: canCost,
-  });
-  const cash = useQuery({
-    queryKey: ["reports", "director", "cash-flow", branchId, 30],
-    queryFn: () => unwrap(api.GET("/api/reports/director/cash-flow", { params: { query: { branchId: b, days: 30 } } })),
-    enabled: canCash,
-  });
-  const plan = useQuery({
-    queryKey: ["reports", "director", "plan-fact", branchId, by],
-    queryFn: () => unwrap(api.GET("/api/reports/director/plan-fact", { params: { query: { branchId: b, by } } })),
+  // TZ5-3: oltita hisobot bitta soʻrovda; ruxsat yoʻq qism server tomonidan null (tannarx — faqat prices.cost bilan)
+  const overview = useQuery({
+    queryKey: ["reports", "director", "overview", branchId],
+    queryFn: () => unwrap(api.GET("/api/reports/director/overview", { params: { query: { branchId: b } } })),
     enabled: allowed,
   });
-  const debt = useQuery({
-    queryKey: ["reports", "director", "debt-collection", branchId],
-    queryFn: () => unwrap(api.GET("/api/reports/director/debt-collection", { params: { query: { branchId: b } } })),
-    enabled: canDebt,
-  });
-  const stock = useQuery({
-    queryKey: ["reports", "director", "stock-health", branchId],
-    queryFn: () => unwrap(api.GET("/api/reports/director/stock-health", { params: { query: { branchId: b } } })),
-    enabled: canCost,
-  });
-  const summary = useQuery({
-    queryKey: ["reports", "director", "summary", branchId],
-    queryFn: () => unwrap(api.GET("/api/reports/director/summary", { params: { query: { branchId: b } } })),
-    enabled: canDebt,
-  });
+  const o = overview.data;
+  const pnl = { data: (canCost && o?.profitLoss) || undefined };
+  const cash = { data: (canCash && o?.cashFlow) || undefined };
+  const plan = { data: o?.planFact, isLoading: overview.isLoading };
+  const debt = { data: (canDebt && o?.debtCollection) || undefined };
+  const stock = { data: (canCost && o?.stockHealth) || undefined };
+  const summary = { data: (canDebt && o?.summary) || undefined };
 
   if (me.data && !allowed) return <ForbiddenState description={t("main.forbidden")} />;
 
