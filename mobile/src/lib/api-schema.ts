@@ -261,7 +261,7 @@ export interface paths {
          * Kirish sahifasi maʼlumoti (ommaviy)
          * @description Yordam telefoni, ish vaqti va faol rollar soni.
          */
-        get: operations["get_31"];
+        get: operations["get_32"];
         put?: never;
         post?: never;
         delete?: never;
@@ -787,7 +787,7 @@ export interface paths {
          * FS kamomadi
          * @description Ochiqmi, summa (prices.cost) va hal qilish tarixi.
          */
-        get: operations["get_30"];
+        get: operations["get_31"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1161,7 +1161,7 @@ export interface paths {
             cookie?: never;
         };
         /** Kassir paneli: qoldiqlar, kirim/chiqim, xarajat moddalari, kutilayotganlar, hisoblar, dinamika, oxirgi operatsiyalar */
-        get: operations["get_29"];
+        get: operations["get_30"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1723,7 +1723,7 @@ export interface paths {
             cookie?: never;
         };
         /** QM hujjati */
-        get: operations["get_28"];
+        get: operations["get_29"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2717,7 +2717,7 @@ export interface paths {
             cookie?: never;
         };
         /** Buxgalter bosh sahifasi: kassa/bank, qarzlar, to'lov taqvimi (14 kun), ish ro'yxati, pul filiallar bo'yicha */
-        get: operations["get_27"];
+        get: operations["get_28"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2734,7 +2734,7 @@ export interface paths {
             cookie?: never;
         };
         /** Filial rahbari bosh sahifasi: tasdiqlarim, ko'rsatkichlar, bugungi reyslar, pul hisoblari */
-        get: operations["get_26"];
+        get: operations["get_27"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2751,7 +2751,7 @@ export interface paths {
             cookie?: never;
         };
         /** Direktor bosh sahifasi: tasdigʻingizni kutmoqda (DB2-1), kartalar, kassada hozir, filiallar kesimi, «Diqqat talab qiladi», eng katta qarzdorlar */
-        get: operations["get_25"];
+        get: operations["get_26"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3141,7 +3141,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faktura vazifasi */
-        get: operations["get_24"];
+        get: operations["get_25"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3497,7 +3497,7 @@ export interface paths {
          * Buyurtma markirovkasi
          * @description Qatorlar, partiyalar, hisoblagichlar va faol kodlar.
          */
-        get: operations["get_23"];
+        get: operations["get_24"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4268,7 +4268,7 @@ export interface paths {
          * Sidebar nishonlari
          * @description Tasdiq kutayotgan buyurtmalar, jo'natishga tayyorlar, muddati 90 kun ichida tugaydigan partiyalar (o'tgan bo'lsa — danger). Ruxsat yo'q bo'lsa — null.
          */
-        get: operations["get_22"];
+        get: operations["get_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7265,7 +7265,7 @@ export interface paths {
             cookie?: never;
         };
         /** Akt sverka varagʻi (sarlavha + qarz jurnalidan qatorlar) */
-        get: operations["get_21"];
+        get: operations["get_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8890,6 +8890,26 @@ export interface paths {
         post?: never;
         /** Ishlatilmagan omborni oʻchirish */
         delete: operations["deleteWarehouse"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dastur qobigʻi bitta soʻrovda
+         * @description Joriy foydalanuvchi, profil, filiallar, sidebar nishonlari, oʻqilmagan xabarlar va bildirishnomalar — har biri oʻz endpointi bilan bir xil ruxsat va filial filtri bilan.
+         */
+        get: operations["get_21"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11038,6 +11058,23 @@ export interface paths {
          * @description Darhol o'tkaziladi. Karantindan sotuvga ochiq zonaga — transfer.quar ruxsati bo'lmasa «Tasdiqda» holatiga o'tadi.
          */
         post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/director/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Direktor analitikasi bosh sahifasi bitta soʻrovda (TZ5-3) */
+        get: operations["directorOverview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19503,6 +19540,15 @@ export interface components {
             name: string;
             rows: string[][];
         };
+        ShellView: {
+            badges: components["schemas"]["NavBadgesView"];
+            branches: components["schemas"]["Branch"][];
+            me: components["schemas"]["MeResponse"];
+            notifications: components["schemas"]["NotificationList"];
+            profile: components["schemas"]["Profile"];
+            /** @description null — messages.use ruxsati yoʻq */
+            unread?: components["schemas"]["UnreadCounts"];
+        };
         ShortageBalance: {
             balance: string;
             branch: string;
@@ -21587,6 +21633,14 @@ export interface components {
             /** Format: int64 */
             warehouseId: number;
         };
+        DirectorOverview: {
+            planFact: components["schemas"]["PlanFactView"];
+            profitLoss?: components["schemas"]["ProfitLossView"];
+            cashFlow?: components["schemas"]["CashFlowView"];
+            debtCollection?: components["schemas"]["DebtCollectionView"];
+            stockHealth?: components["schemas"]["StockHealthView"];
+            summary?: components["schemas"]["DirectorSummaryView"];
+        };
     };
     responses: never;
     parameters: never;
@@ -21970,7 +22024,7 @@ export interface operations {
             };
         };
     };
-    get_31: {
+    get_32: {
         parameters: {
             query?: never;
             header?: never;
@@ -22690,7 +22744,7 @@ export interface operations {
             };
         };
     };
-    get_30: {
+    get_31: {
         parameters: {
             query?: never;
             header?: never;
@@ -23255,7 +23309,7 @@ export interface operations {
             };
         };
     };
-    get_29: {
+    get_30: {
         parameters: {
             query: {
                 branchId: number;
@@ -24118,7 +24172,7 @@ export interface operations {
             };
         };
     };
-    get_28: {
+    get_29: {
         parameters: {
             query?: never;
             header?: never;
@@ -25547,7 +25601,7 @@ export interface operations {
             };
         };
     };
-    get_27: {
+    get_28: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -25569,7 +25623,7 @@ export interface operations {
             };
         };
     };
-    get_26: {
+    get_27: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -25593,7 +25647,7 @@ export interface operations {
             };
         };
     };
-    get_25: {
+    get_26: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -26115,7 +26169,7 @@ export interface operations {
             };
         };
     };
-    get_24: {
+    get_25: {
         parameters: {
             query?: never;
             header?: never;
@@ -26542,7 +26596,7 @@ export interface operations {
             };
         };
     };
-    get_23: {
+    get_24: {
         parameters: {
             query?: never;
             header?: never;
@@ -27636,7 +27690,7 @@ export interface operations {
             };
         };
     };
-    get_22: {
+    get_23: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -31933,7 +31987,7 @@ export interface operations {
             };
         };
     };
-    get_21: {
+    get_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -34216,6 +34270,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_21: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellView"];
+                };
             };
         };
     };
@@ -37147,6 +37223,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
+                };
+            };
+        };
+    };
+    directorOverview: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorOverview"];
                 };
             };
         };
