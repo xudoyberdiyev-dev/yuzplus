@@ -208,7 +208,7 @@ class BranchHomeIT {
 
         JsonNode full = json(get("/api/home/branch/full").param("from", from).param("to", to), manager);
         JsonNode branch = json(get("/api/home/branch").param("from", from).param("to", to), manager);
-        JsonNode director = json(get("/api/home/director").param("from", from).param("to", to), manager);
+        JsonNode director = json(get("/api/home/director").param("branchId", "" + b).param("from", from).param("to", to), manager);
         org.assertj.core.api.Assertions.assertThat(full.get("branch")).isEqualTo(branch);
         org.assertj.core.api.Assertions.assertThat(full.get("director")).isEqualTo(director);
 

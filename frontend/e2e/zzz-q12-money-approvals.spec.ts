@@ -145,6 +145,11 @@ test("Q12-1: qatʼiy navbat yoqilgan — markirovkachi roʻyxatdan tanlamaydi, �
   await login(page, "marker.1");
   await page.route(/\/api\/marking\/mode/, (r) => r.fulfill({ json: { strict: true, waiting: 3, urgent: 1, assignedToMe: 1 } }));
   await page.route(/\/api\/marking\/mine/, (r) => r.fulfill({ status: 204, body: "" }));
+  // TZ5-3: sahifa ochilganda rejim va faol ish yigʻma /api/marking/panel dan keladi — navbat haqiqiy, rejim/faol ish soxta
+  await page.route(/\/api\/marking\/panel/, async (r) => {
+    const real = (await (await r.fetch()).json()) as Record<string, unknown>;
+    await r.fulfill({ json: { ...real, mine: null, mode: { strict: true, waiting: 3, urgent: 1, assignedToMe: 1 } } });
+  });
   let asked = 0;
   await page.route(/\/api\/marking\/next/, async (r) => {
     asked++;

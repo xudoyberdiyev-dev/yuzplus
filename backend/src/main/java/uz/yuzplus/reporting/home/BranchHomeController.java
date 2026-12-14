@@ -52,6 +52,8 @@ class BranchHomeController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, Authentication auth) {
         Set<String> perms = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
         var actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        return new BranchHomeFull(home.home(actor, perms, branchId, from, to), director.home(actor, perms, branchId, from, to));
+        BranchHome.BranchHomeView branch = home.home(actor, perms, branchId, from, to);
+        // Filial koʻrsatkichlari doimo bitta filial boʻyicha (branchId berilmasa — xodimning oʻz filiali, BranchHome hal qiladi)
+        return new BranchHomeFull(branch, director.home(actor, perms, branch.branchId(), from, to));
     }
 }
