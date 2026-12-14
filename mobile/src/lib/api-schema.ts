@@ -7577,6 +7577,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/director/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Direktor analitikasi bosh sahifasi bitta soʻrovda (TZ5-3)
+         * @description Reja-fakt (filial tanlanmasa — filiallar, aks holda operatorlar kesimi), 6 oylik foyda-zarar, 30 kunlik pul oqimi, qarz va undirish, ombor holati, umumiy koʻrsatkichlar. Ruxsat yoʻq qism — null.
+         */
+        get: operations["directorOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/director/plan-fact": {
         parameters: {
             query?: never;
@@ -11064,23 +11084,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/reports/director/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Direktor analitikasi bosh sahifasi bitta soʻrovda (TZ5-3) */
-        get: operations["directorOverview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13586,6 +13589,19 @@ export interface components {
             platform: "ANDROID" | "IOS";
             /** @description ExponentPushToken[…] */
             token: string;
+        };
+        DirectorOverview: {
+            /** @description null — cdebt.view, sdebt.view yoki cash.view yoʻq */
+            cashFlow?: components["schemas"]["CashFlowView"];
+            /** @description null — cdebt.view yoʻq */
+            debtCollection?: components["schemas"]["DebtCollectionView"];
+            planFact: components["schemas"]["PlanFactView"];
+            /** @description null — prices.cost yoʻq */
+            profitLoss?: components["schemas"]["ProfitLossView"];
+            /** @description null — prices.cost yoʻq */
+            stockHealth?: components["schemas"]["StockHealthView"];
+            /** @description null — cdebt.view yoʻq */
+            summary?: components["schemas"]["DirectorSummaryView"];
         };
         DirectorSummaryView: {
             /** Format: int64 */
@@ -21632,14 +21648,6 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
-        };
-        DirectorOverview: {
-            planFact: components["schemas"]["PlanFactView"];
-            profitLoss?: components["schemas"]["ProfitLossView"];
-            cashFlow?: components["schemas"]["CashFlowView"];
-            debtCollection?: components["schemas"]["DebtCollectionView"];
-            stockHealth?: components["schemas"]["StockHealthView"];
-            summary?: components["schemas"]["DirectorSummaryView"];
         };
     };
     responses: never;
@@ -32408,6 +32416,28 @@ export interface operations {
             };
         };
     };
+    directorOverview: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorOverview"];
+                };
+            };
+        };
+    };
     planFact: {
         parameters: {
             query?: {
@@ -37223,28 +37253,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
-                };
-            };
-        };
-    };
-    directorOverview: {
-        parameters: {
-            query?: {
-                branchId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DirectorOverview"];
                 };
             };
         };
