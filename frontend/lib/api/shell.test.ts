@@ -2,7 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fromShell, resetShell, setShellLoaderForTests, SHELL_WINDOW_MS, type Shell } from "./shell";
 
 const SHELL = {
-  me: { id: 1, login: "d", fullName: "D", role: { code: "DIRECTOR", name: "Direktor", home: "director" }, branchId: null, mustChangePassword: false, allBranches: true, permissions: [] },
+  me: {
+    id: 1,
+    login: "d",
+    fullName: "D",
+    role: { code: "DIRECTOR", name: "Direktor", home: "director" },
+    branchId: null,
+    mustChangePassword: false,
+    allBranches: true,
+    permissions: [],
+  },
   profile: { id: 1 },
   branches: [{ id: 7, code: "TSH", name: "Toshkent" }],
   badges: { orders: null, shipments: null, expiry: null, company: "100+", logoVersion: null },

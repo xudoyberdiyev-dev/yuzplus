@@ -71,7 +71,7 @@ class DirectorOverviewController {
     @Operation(summary = "Direktor analitikasi bosh sahifasi bitta soʻrovda (TZ5-3)",
             description = "Reja-fakt (filial tanlanmasa — filiallar, aks holda operatorlar kesimi), 6 oylik foyda-zarar, 30 kunlik pul oqimi, "
                     + "qarz va undirish, ombor holati, umumiy koʻrsatkichlar. Ruxsat yoʻq qism — null.")
-    DirectorOverview overview(@RequestParam(required = false) Long branchId, @Parameter(hidden = true) Authentication auth) {
+    DirectorOverview directorOverview(@RequestParam(required = false) Long branchId, @Parameter(hidden = true) Authentication auth) {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         Set<String> a = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
         boolean cost = a.contains("prices.cost");

@@ -57,7 +57,7 @@ export function DirectorMainPage() {
   const pnl = { data: (canCost && o?.profitLoss) || undefined };
   const cash = { data: (canCash && o?.cashFlow) || undefined };
   const plan = { data: o?.planFact, isLoading: overview.isLoading };
-  const debt = { data: (canDebt && o?.debtCollection) || undefined };
+  const debtData = (canDebt && o?.debtCollection) || undefined;
   const stock = { data: (canCost && o?.stockHealth) || undefined };
   const summary = { data: (canDebt && o?.summary) || undefined };
 
@@ -71,7 +71,7 @@ export function DirectorMainPage() {
     p?.total.fact,
     pnl.data && currentMonth(pnl.data.months)?.sales,
     cash.data?.money,
-    debt.data?.debt,
+    debtData?.debt,
     stock.data?.value,
     summary.data?.collected,
   ].filter((v): v is string => v != null);
@@ -118,18 +118,18 @@ export function DirectorMainPage() {
             {summary.data && p && toCents(p.total.fact) > 0n ? (
               <Line tone="success">{t("main.kpi.collectedPct", { pct: pctOf(summary.data.collected, p.total.fact) })}</Line>
             ) : null}
-            {debt.data ? <Line label={t("main.kpi.expected30")}>{money(debt.data.expected30.mid)}</Line> : null}
+            {debtData ? <Line label={t("main.kpi.expected30")}>{money(debtData.expected30.mid)}</Line> : null}
           </Card>
         ) : null}
         {canCash ? <CashCard c={cash.data} money={money} /> : null}
         {canDebt ? (
-          <Card label={t("main.kpi.debt")} value={debt.data ? money(debt.data.debt) : null}>
-            {debt.data ? (
+          <Card label={t("main.kpi.debt")} value={debtData ? money(debtData.debt) : null}>
+            {debtData ? (
               <>
-                <Line tone={/[1-9]/.test(debt.data.overdue) ? "danger" : "muted"}>
-                  {t("main.kpi.overdue", { amount: money(debt.data.overdue), pct: formatDecimal(debt.data.overduePct) })}
+                <Line tone={/[1-9]/.test(debtData.overdue) ? "danger" : "muted"}>
+                  {t("main.kpi.overdue", { amount: money(debtData.overdue), pct: formatDecimal(debtData.overduePct) })}
                 </Line>
-                {debt.data.dso != null ? <Line label={t("main.kpi.dso")}>{t("main.days", { n: debt.data.dso })}</Line> : null}
+                {debtData.dso != null ? <Line label={t("main.kpi.dso")}>{t("main.days", { n: debtData.dso })}</Line> : null}
               </>
             ) : null}
           </Card>
@@ -163,25 +163,25 @@ export function DirectorMainPage() {
         {canCost ? <PnlTile pnl={pnl.data} money={money} /> : null}
         {canCash ? <CashTile c={cash.data} money={money} /> : null}
         <PlanTile p={p} money={money} u={u} fmt={fmt} />
-        {canDebt && debt.data ? (
+        {canDebt && debtData ? (
           <Tile
             code="R4"
             href="/reports/director/debt-collection"
             title={t("main.r4.title")}
             hint={t("main.r4.hint")}
             badge={(() => {
-              const n = debt.data.rows.filter((r) => r.level === "HIGH").length;
+              const n = debtData.rows.filter((r) => r.level === "HIGH").length;
               return n > 0 ? { tone: "danger" as Tone, text: t("main.r4.badge", { n }) } : null;
             })()}
             label={t("main.r4.label")}
-            value={money(debt.data.overdue)}
+            value={money(debtData.overdue)}
           >
             <div className="flex h-8 items-end gap-1" aria-hidden>
               {AGING_KEYS.map((k, i) => (
                 <span
                   key={k}
                   className={cn("w-4", i < 2 ? "bg-primary" : i === 2 ? "bg-warning" : "bg-danger")}
-                  style={{ height: `${Math.max(8, Math.round(widthOf(debt.data.aging[k], agingMax(debt.data)) * 100))}%` }}
+                  style={{ height: `${Math.max(8, Math.round(widthOf(debtData.aging[k], agingMax(debtData)) * 100))}%` }}
                 />
               ))}
             </div>
@@ -222,7 +222,7 @@ export function DirectorMainPage() {
         </div>
       </section>
 
-      <AttentionList p={p} c={cash.data} debt={debt.data} stock={stock.data} money={money} />
+      <AttentionList p={p} c={cash.data} debt={debtData} stock={stock.data} money={money} />
     </div>
   );
 }
