@@ -79,6 +79,10 @@ final class MarkingModels {
             @Schema(description = "Shulardan shoshilinch") int urgent,
             @Schema(description = "Shulardan unga navbatsiz berilgan") int assignedToMe) {}
 
+    /** TZ5-3: markirovkachi bosh sahifasi bitta soʻrovda — faol ish (yoʻq boʻlsa null), navbat va rejim (avval 3 ta soʻrov). */
+    record MarkPanel(@Schema(nullable = true, description = "Faol ish yoʻq — null") MarkWork mine, List<MarkQueueItem> queue,
+            MarkMode mode) {}
+
     record AssignMarkerRequest(@jakarta.validation.constraints.NotNull(message = "{validation.required}") Long markerId,
             @jakarta.validation.constraints.Size(max = 300) String reason) {}
 

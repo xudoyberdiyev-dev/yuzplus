@@ -294,6 +294,9 @@ final class OrderModels {
             Instant finishedAt, @Schema(nullable = true) Integer minutes, boolean onTime,
             @Schema(description = "Yig'ish bosqichida yuborilgan «Muammo bor» xabarlari soni") int issues) {}
 
+    /** TZ5-3: yigʻuvchi bosh sahifasi bitta soʻrovda — navbat va bugun yakunlanganlar (avval 2 ta soʻrov). */
+    record PickPanel(List<PickQueueItem> queue, List<PickDoneItem> doneToday) {}
+
     /** Yig'uvchi navbati kartasi (SPEC 5.4). */
     record PickQueueItem(
             long id,
