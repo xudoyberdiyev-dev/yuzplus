@@ -1106,4 +1106,4 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 14.12 20:35–22:30 (bir martalik kechki oyna, 1-sessiya): TZ5-0 oʻlchov (e2e), TZ5-1 `/api/shell` (+ShellIT), TZ5-2 kesh + SSE takroriy yangilash yoʻq, TZ5-3 `/api/reports/director/overview` (+DirectorOverviewIT); OpenAPI → frontend/mobil.
 - 14.12 21:57: oyna yopildi — develop va PR #78 CI yashil, PR #78 main’ga merge qilindi (REST).
 - 15.12 00:00–05:00 (tungi oyna): TZ5-3 qoldigʻi (filial rahbari, markirovkachi, yigʻuvchi — yigʻma endpointlar + `makeBundle`), TZ5-4 production loglari koʻrildi; MON-2 ichki monitoring + Railway Observability grafiklari; MON-1 — joyida tiklashdan boshqa xavfsiz yoʻl yoʻq, egasi qarori kerak (`docs/zaxira-tiklash.md`).
-- 15.12 ~01:55: oyna yopildi — develop va PR #80 CI yashil, PR #80 main’ga merge qilindi (REST).
+- 15.12 01:20: oyna yopildi — develop va PR #80 CI yashil, PR #80 main’ga merge qilindi (REST).
