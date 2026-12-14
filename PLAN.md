@@ -1095,3 +1095,4 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 13.12 00:00 (tungi oyna, 1-sessiya): DB2-1…6 (backend approvals/cashNow + IT; frontend tasdiqlar bloki, 5 karta, Eʼtibor xavf tartibi 6+«Yana N ta», filiallar bitta jadval, yopiq boʻlimlar; vitest, e2e, skrinshot 1440/390), OS3 (Oʻrtacha sotuv — dastur dizayni, «1 yildan ortiq»), DEP (katta versiyalar yopildi, kichiklari rebase).
 - 13.12 01:35: oyna yopildi — develop CI va PR #77 CI yashil, PR #77 main’ga merge qilindi (REST); APK haydovchi-v1.0.0-72.
 - 14.12 20:35–22:30 (bir martalik kechki oyna, 1-sessiya): TZ5-0 oʻlchov (e2e), TZ5-1 `/api/shell` (+ShellIT), TZ5-2 kesh + SSE takroriy yangilash yoʻq, TZ5-3 `/api/reports/director/overview` (+DirectorOverviewIT); OpenAPI → frontend/mobil.
+- 14.12 21:57: oyna yopildi — develop va PR #78 CI yashil, PR #78 main’ga merge qilindi (REST).
