@@ -26,6 +26,11 @@ migr="$(check 'SELECT max(installed_rank) FROM flyway_schema_history WHERE succe
 emps="$(check 'SELECT count(*) FROM employee')"
 last="$(check "SELECT to_char(max(occurred_at) AT TIME ZONE 'Asia/Tashkent', 'DD.MM.YYYY HH24:MI') FROM audit_log")"
 echo "Migratsiyalar: $migr · Xodimlar: $emps · Oxirgi audit yozuvi: ${last:-—}"
+# MON-1: solishtirish uchun asosiy raqamlar (asl baza bilan zaxira vaqtidagi holat — docs/zaxira-tiklash.md)
+echo "Jadvallar: $(check "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")"
+for t in product counterparty sales_order stock_move party_ledger money_move; do echo "  $t: $(check "SELECT count(*) FROM $t")"; done
+echo "Pul hisoblari qoldigʻi jami: $(check 'SELECT coalesce(sum(amount), 0) FROM money_move')"
+echo "Mijozlar qarzi jami: $(check "SELECT coalesce(sum(amount), 0) FROM party_ledger WHERE side = 'CUSTOMER'")"
 if [[ -z "$migr" || "$migr" -lt 1 ]]; then
   echo "XATO: tiklangan bazada migratsiyalar yo'q"; exit 1
 fi
