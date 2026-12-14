@@ -50,6 +50,7 @@ import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { makeBundle } from "@/lib/api/bundle";
 import { ApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
@@ -110,6 +111,9 @@ function useNow(): Date {
 /** Qisqa ovoz: to'g'ri kod — qisqa baland, xato — uzun past (SPEC 5.4). Brauzer ruxsat bermasa — jim. */
 type Flash = { ok: true; title: string; detail: string } | { ok: false; title: string; detail: string };
 
+/** TZ5-3: sahifa ochilganda faol ish, navbat va rejim — bitta `GET /api/marking/panel`. */
+const markPanel = makeBundle(() => unwrap(api.GET("/api/marking/panel")));
+
 /** Markirovkachi paneli (SPEC 5.4): Navbat, Mening markirovkam, Bugun yakunlanganlar, Kodlar jurnali. */
 export function MarkingPage() {
   const t = useTranslations("orders");
@@ -119,17 +123,19 @@ export function MarkingPage() {
   const branches = useBranches();
   const mine = useQuery({
     queryKey: ["marking", "mine"],
-    queryFn: async (): Promise<MarkWork | null> => {
-      const r = await api.GET("/api/marking/mine");
-      if (r.response.status === 204) return null;
-      return unwrap(Promise.resolve(r));
-    },
+    queryFn: async (): Promise<MarkWork | null> =>
+      (await markPanel.take("mine", async () => {
+        const r = await api.GET("/api/marking/mine");
+        if (r.response.status === 204) return undefined;
+        return unwrap(Promise.resolve(r));
+      })) ?? null,
     enabled: allowed,
   });
+  useEffect(() => () => markPanel.reset(), []);
   const queuePoll = useLivePoll(15_000);
   const queue = useQuery({
     queryKey: ["marking", "queue"],
-    queryFn: () => unwrap(api.GET("/api/marking/queue")),
+    queryFn: () => markPanel.take("queue", () => unwrap(api.GET("/api/marking/queue"))),
     enabled: allowed,
     refetchInterval: queuePoll,
   });
@@ -192,13 +198,13 @@ function Queue({ busy, onStarted }: { busy: boolean; onStarted: () => void }) {
   const queuePoll = useLivePoll(15_000);
   const queue = useQuery({
     queryKey: ["marking", "queue"],
-    queryFn: () => unwrap(api.GET("/api/marking/queue")),
+    queryFn: () => markPanel.take("queue", () => unwrap(api.GET("/api/marking/queue"))),
     refetchInterval: queuePoll,
   });
   // Q12-1 (egasi 12.12.2026): qatʼiy navbat (sozlama) — tanlov roʻyxati yoʻq, «Keyingisini olish»
   const mode = useQuery({
     queryKey: ["marking", "mode"],
-    queryFn: () => unwrap(api.GET("/api/marking/mode")),
+    queryFn: () => markPanel.take("mode", () => unwrap(api.GET("/api/marking/mode"))),
     refetchInterval: queuePoll,
   });
   const [pending, setPending] = useState<number | null>(null);
