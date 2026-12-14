@@ -122,6 +122,16 @@ describe("live (SSE)", () => {
     expect(FakeEventSource.instances).toHaveLength(1);
   });
 
+  it("TZ5-2: birinchi ulanishda takroriy yangilash yoʻq; qayta ulanishda — hammasi yangilanadi", () => {
+    const cb = vi.fn();
+    const off = subscribeLive("orders", cb);
+    act(() => last()?.emit("ready"));
+    expect(cb).not.toHaveBeenCalled();
+    act(() => last()?.emit("ready"));
+    expect(cb).toHaveBeenCalledTimes(1);
+    off();
+  });
+
   it("ready — ulandi va hammasi yangilanadi; xato — ulanmagan; hodisa — oxirgi callback", () => {
     const first = vi.fn();
     const second = vi.fn();
@@ -132,6 +142,8 @@ describe("live (SSE)", () => {
 
     act(() => last()?.emit("ready"));
     expect(result.current).toBe(true);
+    expect(first).not.toHaveBeenCalled(); // TZ5-2: birinchi ulanish — maʼlumot hozirgina yuklangan
+    act(() => last()?.emit("ready")); // qayta ulanish
     expect(first).toHaveBeenCalled();
 
     rerender({ cb: second });

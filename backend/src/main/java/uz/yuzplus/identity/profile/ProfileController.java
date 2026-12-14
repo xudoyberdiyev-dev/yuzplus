@@ -42,9 +42,9 @@ import uz.yuzplus.shared.security.CurrentActor;
 @RestController
 @RequestMapping("/api/profile")
 @Tag(name = "profile", description = "Profil")
-class ProfileController {
+public class ProfileController {
 
-    record Profile(
+    public record Profile(
             long id,
             String login,
             String fullName,
@@ -110,7 +110,7 @@ class ProfileController {
     @PreAuthorize("isAuthenticated()")
     @Transactional(readOnly = true)
     @Operation(summary = "O'z profilim")
-    Profile get() {
+    public Profile get() {
         return load(me());
     }
 

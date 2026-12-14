@@ -821,7 +821,7 @@
     "/api/auth/login-info" : {
       "get" : {
         "description" : "Yordam telefoni, ish vaqti va faol rollar soni.",
-        "operationId" : "get_31",
+        "operationId" : "get_32",
         "responses" : {
           "200" : {
             "content" : {
@@ -1868,7 +1868,7 @@
     "/api/branch-sales/{id}/shortage" : {
       "get" : {
         "description" : "Ochiqmi, summa (prices.cost) va hal qilish tarixi.",
-        "operationId" : "get_30",
+        "operationId" : "get_31",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2672,7 +2672,7 @@
     },
     "/api/cash-panel" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4069,7 +4069,7 @@
     },
     "/api/customer-returns/{id}" : {
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -6274,7 +6274,7 @@
     },
     "/api/home/accountant" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6302,7 +6302,7 @@
     },
     "/api/home/branch" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6346,7 +6346,7 @@
     },
     "/api/home/director" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7154,7 +7154,7 @@
     },
     "/api/invoice-tasks/{id}" : {
       "get" : {
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7777,7 +7777,7 @@
     "/api/marking/orders/{id}" : {
       "get" : {
         "description" : "Qatorlar, partiyalar, hisoblagichlar va faol kodlar.",
-        "operationId" : "get_23",
+        "operationId" : "get_24",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -9278,7 +9278,7 @@
     "/api/nav/badges" : {
       "get" : {
         "description" : "Tasdiq kutayotgan buyurtmalar, jo'natishga tayyorlar, muddati 90 kun ichida tugaydigan partiyalar (o'tgan bo'lsa — danger). Ruxsat yo'q bo'lsa — null.",
-        "operationId" : "get_22",
+        "operationId" : "get_23",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -16143,7 +16143,7 @@
     },
     "/api/reconciliations/{id}" : {
       "get" : {
-        "operationId" : "get_21",
+        "operationId" : "get_22",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -16759,6 +16759,35 @@
           }
         },
         "summary" : "Eslatma ro'yxati .xlsx: xavfli mijozlar (telefon, qarz, muddati o'tgani, xavf, nima qilish kerak)",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/director/overview" : {
+      "get" : {
+        "description" : "Reja-fakt (filial tanlanmasa — filiallar, aks holda operatorlar kesimi), 6 oylik foyda-zarar, 30 kunlik pul oqimi, qarz va undirish, ombor holati, umumiy koʻrsatkichlar. Ruxsat yoʻq qism — null.",
+        "operationId" : "directorOverview",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DirectorOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Direktor analitikasi bosh sahifasi bitta soʻrovda (TZ5-3)",
         "tags" : [ "reports" ]
       }
     },
@@ -19770,6 +19799,35 @@
         },
         "summary" : "Ombor kartasini saqlash (tur, masʼul, zonalar)",
         "tags" : [ "setup" ]
+      }
+    },
+    "/api/shell" : {
+      "get" : {
+        "description" : "Joriy foydalanuvchi, profil, filiallar, sidebar nishonlari, oʻqilmagan xabarlar va bildirishnomalar — har biri oʻz endpointi bilan bir xil ruxsat va filial filtri bilan.",
+        "operationId" : "get_21",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShellView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Dastur qobigʻi bitta soʻrovda",
+        "tags" : [ "auth" ]
       }
     },
     "/api/shortages" : {
@@ -30764,6 +30822,35 @@
           }
         },
         "required" : [ "platform", "token" ]
+      },
+      "DirectorOverview" : {
+        "type" : "object",
+        "properties" : {
+          "cashFlow" : {
+            "$ref" : "#/components/schemas/CashFlowView",
+            "description" : "null — cdebt.view, sdebt.view yoki cash.view yoʻq"
+          },
+          "debtCollection" : {
+            "$ref" : "#/components/schemas/DebtCollectionView",
+            "description" : "null — cdebt.view yoʻq"
+          },
+          "planFact" : {
+            "$ref" : "#/components/schemas/PlanFactView"
+          },
+          "profitLoss" : {
+            "$ref" : "#/components/schemas/ProfitLossView",
+            "description" : "null — prices.cost yoʻq"
+          },
+          "stockHealth" : {
+            "$ref" : "#/components/schemas/StockHealthView",
+            "description" : "null — prices.cost yoʻq"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/DirectorSummaryView",
+            "description" : "null — cdebt.view yoʻq"
+          }
+        },
+        "required" : [ "planFact" ]
       },
       "DirectorSummaryView" : {
         "type" : "object",
@@ -45267,6 +45354,34 @@
           }
         },
         "required" : [ "name", "rows" ]
+      },
+      "ShellView" : {
+        "type" : "object",
+        "properties" : {
+          "badges" : {
+            "$ref" : "#/components/schemas/NavBadgesView"
+          },
+          "branches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Branch"
+            }
+          },
+          "me" : {
+            "$ref" : "#/components/schemas/MeResponse"
+          },
+          "notifications" : {
+            "$ref" : "#/components/schemas/NotificationList"
+          },
+          "profile" : {
+            "$ref" : "#/components/schemas/Profile"
+          },
+          "unread" : {
+            "$ref" : "#/components/schemas/UnreadCounts",
+            "description" : "null — messages.use ruxsati yoʻq"
+          }
+        },
+        "required" : [ "badges", "branches", "me", "notifications", "profile" ]
       },
       "ShortageBalance" : {
         "type" : "object",

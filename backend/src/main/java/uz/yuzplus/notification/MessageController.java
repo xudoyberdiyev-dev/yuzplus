@@ -52,9 +52,9 @@ import uz.yuzplus.shared.security.CurrentActor;
 @RestController
 @RequestMapping("/api/messages")
 @Tag(name = "messages", description = "Ichki xabarlar va topshiriqlar")
-class MessageController {
+public class MessageController {
 
-    record UnreadCounts(long messages, long openTasks) {}
+    public record UnreadCounts(long messages, long openTasks) {}
 
     record MarkReadRequest(long upToMessageId) {}
 
@@ -84,7 +84,7 @@ class MessageController {
     @GetMapping("/unread")
     @PreAuthorize("hasAuthority('messages.use')")
     @Operation(summary = "O'qilmagan xabarlar va ochiq topshiriqlar soni (topbar)")
-    UnreadCounts unread() {
+    public UnreadCounts unread() {
         long me = actor().employeeId();
         return new UnreadCounts(messages.unreadTotal(me), messages.openTasks(me));
     }

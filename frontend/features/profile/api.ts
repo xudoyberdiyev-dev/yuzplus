@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf, ME_QUERY_KEY } from "@/features/auth/session";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { api, unwrap } from "@/lib/api/client";
+import { fromShell } from "@/lib/api/shell";
 import type { components } from "@/lib/api/schema";
 
 export type Profile = components["schemas"]["Profile"];
@@ -12,7 +13,7 @@ export type Profile = components["schemas"]["Profile"];
 const KEY = ["profile"] as const;
 
 export function useProfile() {
-  return useQuery({ queryKey: KEY, queryFn: () => unwrap(api.GET("/api/profile")) });
+  return useQuery({ queryKey: KEY, queryFn: () => fromShell("profile", () => unwrap(api.GET("/api/profile"))), staleTime: 5 * 60_000 });
 }
 
 export type ProfileForm = {

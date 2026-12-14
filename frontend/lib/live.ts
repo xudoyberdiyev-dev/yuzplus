@@ -23,6 +23,14 @@ let connected = false;
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let retryAttempt = 0;
+/** TZ5-2: sahifa ochilganda birinchi ulanish vaqti va oldin «ready» boʻlganmi. */
+let firstOpenAt: number | null = null;
+let hadReady = false;
+/**
+ * TZ5-2: sahifa ochilishidagi BIRINCHI ulanishda (shu vaqt ichida) hamma soʻrovlar qayta yuklanmaydi — ular hozirgina yuklangan
+ * (avval har sahifada 2–3 ta takroriy soʻrov boʻlardi). Qayta ulanishda (uzilishdan keyin) — avvalgidek hammasi yangilanadi.
+ */
+export const FIRST_READY_GRACE_MS = 5_000;
 /**
  * TZ3: server/proksi xato javob qaytarsa (502/504, sessiya tugagan) `EventSource` CLOSED boʻladi va brauzer oʻzi qayta ulanmaydi —
  * shunda biz qayta ochamiz: 5 s, 10 s, 20 s, 40 s, keyin har 60 s (tasodifiy ±20 %, hamma oyna birdan ulanmasin).
@@ -55,10 +63,13 @@ function open() {
   if (source || typeof EventSource === "undefined") return;
   const es = new EventSource(STREAM_URL, { withCredentials: true });
   source = es;
+  firstOpenAt ??= Date.now();
   es.addEventListener("ready", () => {
     retryAttempt = 0;
     setConnected(true);
-    handlers.forEach((set) => set.forEach((h) => h()));
+    const initial = !hadReady && firstOpenAt != null && Date.now() - firstOpenAt <= FIRST_READY_GRACE_MS;
+    hadReady = true;
+    if (!initial) handlers.forEach((set) => set.forEach((h) => h()));
   });
   for (const ev of ["notifications", "orders", "trips", "receipts", "transfers", "messages"] as const) {
     es.addEventListener(ev, () => fire(ev));
@@ -124,6 +135,8 @@ export function resetLive() {
   source?.close();
   source = null;
   connected = false;
+  firstOpenAt = null;
+  hadReady = false;
 }
 
 function subscribeStatus(l: () => void) {

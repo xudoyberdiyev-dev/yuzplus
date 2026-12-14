@@ -26,12 +26,12 @@ import uz.yuzplus.shared.text.Texts;
 @RestController
 @RequestMapping("/api/notifications")
 @Tag(name = "notifications", description = "Bildirishnomalar")
-class NotificationController {
+public class NotificationController {
 
-    record NotificationItem(long id, String kind, String title, @Schema(nullable = true) String body, @Schema(nullable = true) String link,
+    public record NotificationItem(long id, String kind, String title, @Schema(nullable = true) String body, @Schema(nullable = true) String link,
             Instant createdAt, @Schema(nullable = true) Instant readAt) {}
 
-    record NotificationList(List<NotificationItem> items, long unread) {}
+    public record NotificationList(List<NotificationItem> items, long unread) {}
 
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
@@ -53,7 +53,7 @@ class NotificationController {
     @PreAuthorize("isAuthenticated()")
     @Transactional(readOnly = true)
     @Operation(summary = "Oxirgi 50 ta bildirishnoma va o'qilmaganlar soni")
-    NotificationList list() {
+    public NotificationList list() {
         long e = me();
         Locale locale = Texts.requestLocale();
         List<NotificationItem> items = jdbc.sql("""

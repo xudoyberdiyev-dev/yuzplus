@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
+import { fromShell } from "@/lib/api/shell";
 import type { components } from "@/lib/api/schema";
 import { LIVE_POLL_MS, useLive } from "@/lib/live";
 
@@ -47,7 +48,7 @@ export function useUnread(enabled: boolean) {
   const interval = useMessagesLive(enabled);
   return useQuery({
     queryKey: [...KEY, "unread"],
-    queryFn: () => unwrap(api.GET("/api/messages/unread")),
+    queryFn: () => fromShell("unread", () => unwrap(api.GET("/api/messages/unread"))),
     enabled,
     refetchInterval: interval,
   });

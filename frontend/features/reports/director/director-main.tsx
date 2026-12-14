@@ -45,39 +45,21 @@ export function DirectorMainPage() {
   const selectedBranch = useBranchStore((s) => s.branchId);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
   const b = branchId ?? undefined;
-  const by = branchId == null ? "BRANCH" : "OPERATOR";
   const branches = useBranchList();
 
-  const pnl = useQuery({
-    queryKey: ["reports", "director", "profit-loss", branchId, 6],
-    queryFn: () => unwrap(api.GET("/api/reports/director/profit-loss", { params: { query: { branchId: b, months: 6 } } })),
-    enabled: canCost,
-  });
-  const cash = useQuery({
-    queryKey: ["reports", "director", "cash-flow", branchId, 30],
-    queryFn: () => unwrap(api.GET("/api/reports/director/cash-flow", { params: { query: { branchId: b, days: 30 } } })),
-    enabled: canCash,
-  });
-  const plan = useQuery({
-    queryKey: ["reports", "director", "plan-fact", branchId, by],
-    queryFn: () => unwrap(api.GET("/api/reports/director/plan-fact", { params: { query: { branchId: b, by } } })),
+  // TZ5-3: oltita hisobot bitta soʻrovda; ruxsat yoʻq qism server tomonidan null (tannarx — faqat prices.cost bilan)
+  const overview = useQuery({
+    queryKey: ["reports", "director", "overview", branchId],
+    queryFn: () => unwrap(api.GET("/api/reports/director/overview", { params: { query: { branchId: b } } })),
     enabled: allowed,
   });
-  const debt = useQuery({
-    queryKey: ["reports", "director", "debt-collection", branchId],
-    queryFn: () => unwrap(api.GET("/api/reports/director/debt-collection", { params: { query: { branchId: b } } })),
-    enabled: canDebt,
-  });
-  const stock = useQuery({
-    queryKey: ["reports", "director", "stock-health", branchId],
-    queryFn: () => unwrap(api.GET("/api/reports/director/stock-health", { params: { query: { branchId: b } } })),
-    enabled: canCost,
-  });
-  const summary = useQuery({
-    queryKey: ["reports", "director", "summary", branchId],
-    queryFn: () => unwrap(api.GET("/api/reports/director/summary", { params: { query: { branchId: b } } })),
-    enabled: canDebt,
-  });
+  const o = overview.data;
+  const pnl = { data: (canCost && o?.profitLoss) || undefined };
+  const cash = { data: (canCash && o?.cashFlow) || undefined };
+  const plan = { data: o?.planFact, isLoading: overview.isLoading };
+  const debtData = (canDebt && o?.debtCollection) || undefined;
+  const stock = { data: (canCost && o?.stockHealth) || undefined };
+  const summary = { data: (canDebt && o?.summary) || undefined };
 
   if (me.data && !allowed) return <ForbiddenState description={t("main.forbidden")} />;
 
@@ -89,7 +71,7 @@ export function DirectorMainPage() {
     p?.total.fact,
     pnl.data && currentMonth(pnl.data.months)?.sales,
     cash.data?.money,
-    debt.data?.debt,
+    debtData?.debt,
     stock.data?.value,
     summary.data?.collected,
   ].filter((v): v is string => v != null);
@@ -136,18 +118,18 @@ export function DirectorMainPage() {
             {summary.data && p && toCents(p.total.fact) > 0n ? (
               <Line tone="success">{t("main.kpi.collectedPct", { pct: pctOf(summary.data.collected, p.total.fact) })}</Line>
             ) : null}
-            {debt.data ? <Line label={t("main.kpi.expected30")}>{money(debt.data.expected30.mid)}</Line> : null}
+            {debtData ? <Line label={t("main.kpi.expected30")}>{money(debtData.expected30.mid)}</Line> : null}
           </Card>
         ) : null}
         {canCash ? <CashCard c={cash.data} money={money} /> : null}
         {canDebt ? (
-          <Card label={t("main.kpi.debt")} value={debt.data ? money(debt.data.debt) : null}>
-            {debt.data ? (
+          <Card label={t("main.kpi.debt")} value={debtData ? money(debtData.debt) : null}>
+            {debtData ? (
               <>
-                <Line tone={/[1-9]/.test(debt.data.overdue) ? "danger" : "muted"}>
-                  {t("main.kpi.overdue", { amount: money(debt.data.overdue), pct: formatDecimal(debt.data.overduePct) })}
+                <Line tone={/[1-9]/.test(debtData.overdue) ? "danger" : "muted"}>
+                  {t("main.kpi.overdue", { amount: money(debtData.overdue), pct: formatDecimal(debtData.overduePct) })}
                 </Line>
-                {debt.data.dso != null ? <Line label={t("main.kpi.dso")}>{t("main.days", { n: debt.data.dso })}</Line> : null}
+                {debtData.dso != null ? <Line label={t("main.kpi.dso")}>{t("main.days", { n: debtData.dso })}</Line> : null}
               </>
             ) : null}
           </Card>
@@ -181,25 +163,25 @@ export function DirectorMainPage() {
         {canCost ? <PnlTile pnl={pnl.data} money={money} /> : null}
         {canCash ? <CashTile c={cash.data} money={money} /> : null}
         <PlanTile p={p} money={money} u={u} fmt={fmt} />
-        {canDebt && debt.data ? (
+        {canDebt && debtData ? (
           <Tile
             code="R4"
             href="/reports/director/debt-collection"
             title={t("main.r4.title")}
             hint={t("main.r4.hint")}
             badge={(() => {
-              const n = debt.data.rows.filter((r) => r.level === "HIGH").length;
+              const n = debtData.rows.filter((r) => r.level === "HIGH").length;
               return n > 0 ? { tone: "danger" as Tone, text: t("main.r4.badge", { n }) } : null;
             })()}
             label={t("main.r4.label")}
-            value={money(debt.data.overdue)}
+            value={money(debtData.overdue)}
           >
             <div className="flex h-8 items-end gap-1" aria-hidden>
               {AGING_KEYS.map((k, i) => (
                 <span
                   key={k}
                   className={cn("w-4", i < 2 ? "bg-primary" : i === 2 ? "bg-warning" : "bg-danger")}
-                  style={{ height: `${Math.max(8, Math.round(widthOf(debt.data.aging[k], agingMax(debt.data)) * 100))}%` }}
+                  style={{ height: `${Math.max(8, Math.round(widthOf(debtData.aging[k], agingMax(debtData)) * 100))}%` }}
                 />
               ))}
             </div>
@@ -240,7 +222,7 @@ export function DirectorMainPage() {
         </div>
       </section>
 
-      <AttentionList p={p} c={cash.data} debt={debt.data} stock={stock.data} money={money} />
+      <AttentionList p={p} c={cash.data} debt={debtData} stock={stock.data} money={money} />
     </div>
   );
 }

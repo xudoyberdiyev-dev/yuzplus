@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
+import { fromShell, resetShell } from "@/lib/api/shell";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
@@ -32,7 +33,7 @@ export function useScopeBranchId(): number | null {
 export function useMe() {
   return useQuery({
     queryKey: ME_QUERY_KEY,
-    queryFn: () => unwrap(api.GET("/api/auth/me")),
+    queryFn: () => fromShell("me", () => unwrap(api.GET("/api/auth/me"))),
     staleTime: 5 * 60_000,
   });
 }
@@ -44,7 +45,10 @@ export function useLogin() {
       await ensureCsrf();
       return unwrap(api.POST("/api/auth/login", { body }));
     },
-    onSuccess: (me) => qc.setQueryData(ME_QUERY_KEY, me),
+    onSuccess: (me) => {
+      resetShell();
+      qc.setQueryData(ME_QUERY_KEY, me);
+    },
   });
 }
 
@@ -74,6 +78,7 @@ export function useLogout() {
         headers: csrfHeader(),
       });
       if (!res.ok && res.status !== 401) throw new Error("logout");
+      resetShell();
     },
     onSettled: () => qc.clear(),
   });
