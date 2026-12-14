@@ -407,6 +407,14 @@ class OrderController {
         return picking.queue(actor());
     }
 
+    @GetMapping("/pick-panel")
+    @PreAuthorize("hasAuthority('picking.do')")
+    @Operation(summary = "TZ5-3: yigʻuvchi paneli bitta soʻrovda", description = "Navbat + bugun yakunlanganlar; /pick-queue va /pick-done-today bilan aynan bir xil.")
+    OrderModels.PickPanel pickPanel() {
+        Actor a = actor();
+        return new OrderModels.PickPanel(picking.queue(a), picking.doneToday(a));
+    }
+
     @GetMapping("/pick-done-today")
     @PreAuthorize("hasAuthority('picking.do')")
     @Operation(summary = "Bugun yakunlanganlar (Yig'uvchi)", description = "O'zi bugun yig'ib bo'lgan buyurtmalar, vaqtida / kechikkan.")

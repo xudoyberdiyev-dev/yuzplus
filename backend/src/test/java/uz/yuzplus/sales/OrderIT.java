@@ -722,6 +722,13 @@ class OrderIT {
                 .andExpect(jsonPath("$[0].issues").value(0));
         mvc.perform(get("/api/orders/pick-done-today").cookie(otherPicker)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/orders/pick-done-today").cookie(keeper)).andExpect(status().isForbidden());
+        // TZ5-3: yigʻuvchi paneli bitta soʻrovda — navbat + bugun yakunlanganlar (alohida endpointlar bilan bir xil)
+        mvc.perform(get("/api/orders/pick-panel").cookie(picker))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.doneToday.length()").value(1))
+                .andExpect(jsonPath("$.doneToday[0].id").value(o1))
+                .andExpect(jsonPath("$.queue[*].id", hasItem((int) o2)));
+        mvc.perform(get("/api/orders/pick-panel").cookie(keeper)).andExpect(status().isForbidden());
         assertThat(qtyIn(shipping, prod)).isEqualTo(4);
         assertThat(qtyIn(p.main(), prod)).isEqualTo(16);
         assertThat(jdbc.sql("SELECT string_agg(status, ',') FROM stock_reservation WHERE doc_type = 'BY' AND doc_id = :o").param("o", o1)
@@ -1041,6 +1048,14 @@ class OrderIT {
         mvc.perform(get("/api/marking/mode").cookie(markerA))
                 .andExpect(jsonPath("$.strict").value(true))
                 .andExpect(jsonPath("$.waiting").value(2));
+        // TZ5-3: markirovkachi paneli bitta soʻrovda — faol ish yoʻq (null), navbat va rejim
+        mvc.perform(get("/api/marking/panel").cookie(markerA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mine").doesNotExist())
+                .andExpect(jsonPath("$.mode.strict").value(true))
+                .andExpect(jsonPath("$.mode.waiting").value(2))
+                .andExpect(jsonPath("$.queue[*].id", hasItem((int) o1)));
+        mvc.perform(get("/api/marking/panel").cookie(operator)).andExpect(status().isForbidden());
         send(post("/api/marking/orders/" + o2 + "/start"), markerA, "").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("queue.notNext"));
         // Navbatsiz berish — faqat orders.outOfQueue (Ombor mudiri), sabab majburiy
@@ -1055,6 +1070,7 @@ class OrderIT {
         send(post("/api/marking/orders/" + o2 + "/start"), markerA, "").andExpect(jsonPath("$.code").value("queue.assignedOtherMarker"));
         mvc.perform(get("/api/marking/mode").cookie(markerB)).andExpect(jsonPath("$.assignedToMe").value(1));
         send(post("/api/marking/next"), markerB, "").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(o2));
+        mvc.perform(get("/api/marking/panel").cookie(markerB)).andExpect(jsonPath("$.mine.id").value(o2));
 
         // Parallel «Keyingisi»: o1 va yangi o3 — har biri bitta markirovkachiga
         long o3 = markedOrder(p, c, prod, 1, operator, keeper, picker);

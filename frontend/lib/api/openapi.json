@@ -6344,6 +6344,51 @@
         "tags" : [ "home" ]
       }
     },
+    "/api/home/branch/full" : {
+      "get" : {
+        "description" : "/api/home/branch va /api/home/director javoblari (parametrlar, ruxsat va filial doirasi aynan bir xil).",
+        "operationId" : "full",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BranchHomeFull"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "TZ5-3: filial rahbari bosh sahifasi bitta soʻrovda",
+        "tags" : [ "home" ]
+      }
+    },
     "/api/home/director" : {
       "get" : {
         "operationId" : "get_26",
@@ -8164,6 +8209,26 @@
           }
         },
         "summary" : "Saplayn tekshiruvi uchun kodlar .xlsx",
+        "tags" : [ "marking" ]
+      }
+    },
+    "/api/marking/panel" : {
+      "get" : {
+        "description" : "Mening markirovkam (yoʻq — null) + navbat + rejim; alohida /mine, /queue, /mode bilan aynan bir xil.",
+        "operationId" : "panel",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkPanel"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "TZ5-3: markirovkachi paneli bitta soʻrovda",
         "tags" : [ "marking" ]
       }
     },
@@ -10946,6 +11011,26 @@
           }
         },
         "summary" : "Bugun yakunlanganlar (Yig'uvchi)",
+        "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/pick-panel" : {
+      "get" : {
+        "description" : "Navbat + bugun yakunlanganlar; /pick-queue va /pick-done-today bilan aynan bir xil.",
+        "operationId" : "pickPanel",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PickPanel"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "TZ5-3: yigʻuvchi paneli bitta soʻrovda",
         "tags" : [ "orders" ]
       }
     },
@@ -26744,6 +26829,18 @@
         },
         "required" : [ "amount", "creditor", "debtor" ]
       },
+      "BranchHomeFull" : {
+        "type" : "object",
+        "properties" : {
+          "branch" : {
+            "$ref" : "#/components/schemas/BranchHomeView"
+          },
+          "director" : {
+            "$ref" : "#/components/schemas/Home"
+          }
+        },
+        "required" : [ "branch", "director" ]
+      },
       "BranchHomeView" : {
         "type" : "object",
         "properties" : {
@@ -35586,6 +35683,25 @@
         },
         "required" : [ "assignedToMe", "strict", "urgent", "waiting" ]
       },
+      "MarkPanel" : {
+        "type" : "object",
+        "properties" : {
+          "mine" : {
+            "$ref" : "#/components/schemas/MarkWork",
+            "description" : "Faol ish yoʻq — null"
+          },
+          "mode" : {
+            "$ref" : "#/components/schemas/MarkMode"
+          },
+          "queue" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkQueueItem"
+            }
+          }
+        },
+        "required" : [ "mode", "queue" ]
+      },
       "MarkQueueItem" : {
         "type" : "object",
         "properties" : {
@@ -39822,6 +39938,24 @@
           }
         },
         "required" : [ "lineId" ]
+      },
+      "PickPanel" : {
+        "type" : "object",
+        "properties" : {
+          "doneToday" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PickDoneItem"
+            }
+          },
+          "queue" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PickQueueItem"
+            }
+          }
+        },
+        "required" : [ "doneToday", "queue" ]
       },
       "PickQueueItem" : {
         "type" : "object",

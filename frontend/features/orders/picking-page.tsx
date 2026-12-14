@@ -38,6 +38,7 @@ import { FORM_TYPES } from "@/features/orders/invoice-forms";
 import { useBranches } from "@/features/employees/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { makeBundle } from "@/lib/api/bundle";
 import type { components } from "@/lib/api/schema";
 import { MobileActionBar, usePhone } from "@/components/ui/mobile-action-bar";
 import { cn } from "@/lib/cn";
@@ -74,6 +75,9 @@ type PickTab = "queue" | "mine" | "done";
 type QueueItem = components["schemas"]["PickQueueItem"];
 
 /** Yigʻuvchi paneli (SPEC 5.4, prototip PickerPanel): «Bugungi natijam», yorliqlar Navbat / Mening yigʻishim / Bugun yakunlanganlar. */
+/** TZ5-3: sahifa ochilganda navbat va bugun yakunlanganlar — bitta `GET /api/orders/pick-panel`. */
+const pickPanel = makeBundle(() => unwrap(api.GET("/api/orders/pick-panel")));
+
 export function PickingPage() {
   const t = useTranslations("orders");
   const me = useMe();
@@ -82,15 +86,16 @@ export function PickingPage() {
   const allowed = can(me.data, "picking.do");
   const live = useLiveConnected();
   const branches = useBranches();
+  useEffect(() => () => pickPanel.reset(), []);
   const queue = useQuery({
     queryKey: ["orders", "pick-queue"],
-    queryFn: () => unwrap(api.GET("/api/orders/pick-queue")),
+    queryFn: () => pickPanel.take("queue", () => unwrap(api.GET("/api/orders/pick-queue"))),
     enabled: allowed,
     refetchInterval: live ? 60_000 : 15_000,
   });
   const done = useQuery({
     queryKey: ["orders", "pick-done-today"],
-    queryFn: () => unwrap(api.GET("/api/orders/pick-done-today")),
+    queryFn: () => pickPanel.take("doneToday", () => unwrap(api.GET("/api/orders/pick-done-today"))),
     enabled: allowed,
   });
   const [tab, setTab] = useState<PickTab | null>(null);

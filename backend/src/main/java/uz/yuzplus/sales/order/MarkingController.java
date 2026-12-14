@@ -120,6 +120,15 @@ class MarkingController {
         return marking.markers(actor(), branchId);
     }
 
+    @GetMapping("/panel")
+    @PreAuthorize("hasAuthority('marking.scan')")
+    @Operation(summary = "TZ5-3: markirovkachi paneli bitta soʻrovda", description = "Mening markirovkam (yoʻq — null) + navbat + rejim; "
+            + "alohida /mine, /queue, /mode bilan aynan bir xil.")
+    MarkingModels.MarkPanel panel() {
+        Actor a = actor();
+        return new MarkingModels.MarkPanel(marking.mine(a).orElse(null), marking.queue(a), marking.mode(a));
+    }
+
     @GetMapping("/mine")
     @PreAuthorize("hasAuthority('marking.scan')")
     @Operation(summary = "Mening markirovkam", description = "Faol ish bo'lmasa — 204.")

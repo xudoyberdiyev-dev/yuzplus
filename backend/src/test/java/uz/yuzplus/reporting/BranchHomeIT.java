@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.TestcontainersConfig;
 
 /** Filial rahbari bosh sahifasi (prototip): tasdiqlarim (ruxsat bo'yicha), ko'rsatkichlar, pul hisoblari, filial doirasi. */
@@ -181,5 +183,37 @@ class BranchHomeIT {
         mvc.perform(get("/api/home/branch").param("branchId", "" + other).cookie(manager)).andExpect(status().isNotFound());
         // Kassir hisobot ruxsatisiz
         mvc.perform(get("/api/home/branch").cookie(cashier)).andExpect(status().isForbidden());
+    }
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private JsonNode json(MockHttpServletRequestBuilder b, Cookie who) throws Exception {
+        MvcResult r = mvc.perform(b.cookie(who)).andExpect(status().isOk()).andReturn();
+        return JSON.readTree(r.getResponse().getContentAsString());
+    }
+
+    /** TZ5-3: /api/home/branch/full = /api/home/branch + /api/home/director (aynan bir xil), ruxsat va filial doirasi oʻzgarmaydi. */
+    @Test
+    void fullEqualsSeparateEndpoints() throws Exception {
+        long b = branch();
+        long other = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        Cookie manager = loginAs("BRANCH_MANAGER", b).cookie();
+        long k = account(cashier, b, 0);
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "1200000.00", today())).andExpect(status().isCreated());
+        long c = party(false);
+        entry(b, c, "CUSTOMER", "SV", 9_800_002L, "700000.00", today().minusDays(10), null, null);
+        String from = today().withDayOfMonth(1).toString();
+        String to = today().toString();
+
+        JsonNode full = json(get("/api/home/branch/full").param("from", from).param("to", to), manager);
+        JsonNode branch = json(get("/api/home/branch").param("from", from).param("to", to), manager);
+        JsonNode director = json(get("/api/home/director").param("branchId", "" + b).param("from", from).param("to", to), manager);
+        org.assertj.core.api.Assertions.assertThat(full.get("branch")).isEqualTo(branch);
+        org.assertj.core.api.Assertions.assertThat(full.get("director")).isEqualTo(director);
+
+        mvc.perform(get("/api/home/branch/full").param("branchId", "" + other).cookie(manager)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/home/branch/full").cookie(loginAs("OPERATOR", b).cookie())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/home/branch/full").cookie(cashier)).andExpect(status().isForbidden());
     }
 }

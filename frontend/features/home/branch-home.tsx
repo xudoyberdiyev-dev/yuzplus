@@ -47,21 +47,17 @@ export function BranchHome() {
   const { from, to } = period.range;
   const enabled = allowed && !!from && !!to && branchId != null;
   const params = { query: { branchId: branchId ?? undefined, from: from ?? undefined, to: to ?? undefined } };
-  const view = useQuery({
-    queryKey: ["home", "branch", branchId, from, to],
-    queryFn: () => unwrap(api.GET("/api/home/branch", { params })),
+  // TZ5-3: /api/home/branch + /api/home/director — bitta soʻrovda
+  const full = useQuery({
+    queryKey: ["home", "branch-full", branchId, from, to],
+    queryFn: () => unwrap(api.GET("/api/home/branch/full", { params })),
     enabled,
     refetchInterval: 120_000,
   });
-  const dir = useQuery({
-    queryKey: ["home", "director", branchId, from, to],
-    queryFn: () => unwrap(api.GET("/api/home/director", { params })),
-    enabled,
-    refetchInterval: 120_000,
-  });
+  const dir = full.data?.director;
 
   if (me.data && !allowed) return <ForbiddenState description={t("forbidden")} />;
-  const v = view.data;
+  const v = full.data?.branch;
   const name = firstName(me.data?.fullName);
   const greet = t(`dir.${greetKey(tashkentHour())}`) + (name ? `, ${name}` : "");
 
@@ -77,14 +73,9 @@ export function BranchHome() {
         </div>
         <PeriodPicker state={period} />
       </div>
-      {view.error || dir.error ? (
-        <ErrorState
-          onRetry={() => {
-            void view.refetch();
-            void dir.refetch();
-          }}
-        />
-      ) : !v || !dir.data ? (
+      {full.error ? (
+        <ErrorState onRetry={() => void full.refetch()} />
+      ) : !v || !dir ? (
         <Skeleton className="h-40 w-full" />
       ) : (
         <div className="flex flex-col gap-4">
@@ -102,7 +93,7 @@ export function BranchHome() {
           ) : null}
           <Approvals rows={v.approvals} />
           <Kpis view={v} />
-          <Flow cells={dir.data.orderStatuses} />
+          <Flow cells={dir.orderStatuses} />
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="min-w-0 xl:col-span-7">
               <Trips rows={v.trips} />
@@ -111,7 +102,7 @@ export function BranchHome() {
               <Accounts rows={v.accounts} />
             </div>
           </div>
-          <Attention home={dir.data} />
+          <Attention home={dir} />
         </div>
       )}
     </>

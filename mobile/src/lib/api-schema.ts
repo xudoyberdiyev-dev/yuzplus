@@ -2743,6 +2743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home/branch/full": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TZ5-3: filial rahbari bosh sahifasi bitta soʻrovda
+         * @description /api/home/branch va /api/home/director javoblari (parametrlar, ruxsat va filial doirasi aynan bir xil).
+         */
+        get: operations["full"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/home/director": {
         parameters: {
             query?: never;
@@ -3676,6 +3696,26 @@ export interface paths {
         };
         /** Saplayn tekshiruvi uchun kodlar .xlsx */
         get: operations["verifyExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TZ5-3: markirovkachi paneli bitta soʻrovda
+         * @description Mening markirovkam (yoʻq — null) + navbat + rejim; alohida /mine, /queue, /mode bilan aynan bir xil.
+         */
+        get: operations["panel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4891,6 +4931,26 @@ export interface paths {
          * @description O'zi bugun yig'ib bo'lgan buyurtmalar, vaqtida / kechikkan.
          */
         get: operations["pickDoneToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/pick-panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TZ5-3: yigʻuvchi paneli bitta soʻrovda
+         * @description Navbat + bugun yakunlanganlar; /pick-queue va /pick-done-today bilan aynan bir xil.
+         */
+        get: operations["pickPanel"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12012,6 +12072,10 @@ export interface components {
             creditor: components["schemas"]["BranchRef"];
             debtor: components["schemas"]["BranchRef"];
         };
+        BranchHomeFull: {
+            branch: components["schemas"]["BranchHomeView"];
+            director: components["schemas"]["Home"];
+        };
         BranchHomeView: {
             accounts: components["schemas"]["HomeAccount"][];
             approvals: components["schemas"]["PendingApproval"][];
@@ -15477,6 +15541,12 @@ export interface components {
              */
             waiting: number;
         };
+        MarkPanel: {
+            /** @description Faol ish yoʻq — null */
+            mine?: components["schemas"]["MarkWork"];
+            mode: components["schemas"]["MarkMode"];
+            queue: components["schemas"]["MarkQueueItem"][];
+        };
         MarkQueueItem: {
             assignedMarker?: string;
             /**
@@ -17295,6 +17365,10 @@ export interface components {
             batchId?: number;
             /** Format: int64 */
             lineId: number;
+        };
+        PickPanel: {
+            doneToday: components["schemas"]["PickDoneItem"][];
+            queue: components["schemas"]["PickQueueItem"][];
         };
         PickQueueItem: {
             /** @description Mijozning amaldagi shartnomasi (shu filial; SPEC 213) */
@@ -25655,6 +25729,30 @@ export interface operations {
             };
         };
     };
+    full: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchHomeFull"];
+                };
+            };
+        };
+    };
     get_26: {
         parameters: {
             query?: {
@@ -26872,6 +26970,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    panel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkPanel"];
+                };
             };
         };
     };
@@ -28643,6 +28761,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickDoneItem"][];
+                };
+            };
+        };
+    };
+    pickPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickPanel"];
                 };
             };
         };

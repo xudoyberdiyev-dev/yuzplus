@@ -1,1 +1,1 @@
-▶️ 100+: 20:36 sessiya boshlandi (kechki oyna, 22:30 gacha) — reja: TZ5 tezlik (TZ5-0 oʻlchov → TZ5-1 /api/shell → TZ5-2 kesh → TZ5-3 ogʻir sahifalar)
+▶️ 100+: 00:00 sessiya boshlandi — reja: TZ5 qoldigʻi (filial rahbari bosh sahifasi, markirovkachi/yigʻuvchi panellari, indekslar, production oʻlchovi), soʻng MON (zaxiradan tiklash sinovi + monitoring)

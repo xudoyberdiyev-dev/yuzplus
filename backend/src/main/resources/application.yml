@@ -65,6 +65,16 @@ yuzplus:
     bot-username: ${YUZPLUS_TELEGRAM_BOT_USERNAME:}
     webhook-secret: ${YUZPLUS_TELEGRAM_WEBHOOK_SECRET:}
     app-url: ${YUZPLUS_PUBLIC_URL:}
+  # MON-2: ichki monitoring → tizim Telegram chati (faqat egasi); bot tokeni yoʻq boʻlsa jim. Bitta muammo — bitta xabar + «tuzaldi».
+  monitoring:
+    enabled: ${YUZPLUS_MONITORING_ENABLED:true}
+    interval: PT5M
+    # oxirgi shuncha daqiqada shuncha va undan koʻp 5xx — ogohlantirish
+    window-minutes: 10
+    errors-threshold: ${YUZPLUS_ALERT_ERRORS:10}
+    # Railway Postgres volume hajmi (MB); 0 — tekshiruv oʻchiq. Shu foizdan oshsa — ogohlantirish
+    db-size-limit-mb: ${YUZPLUS_DB_SIZE_LIMIT_MB:0}
+    db-size-percent: 85
   # HD1: Expo push (mobil haydovchi ilovasi); oʻchirish — YUZPLUS_PUSH_ENABLED=false
   push:
     enabled: ${YUZPLUS_PUSH_ENABLED:true}
