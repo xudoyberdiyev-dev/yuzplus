@@ -18,14 +18,14 @@ import uz.yuzplus.shared.settings.SystemSettings;
  * Har bir son faqat tegishli ruxsat bo'lsa hisoblanadi (bo'lmasa null); filial doirasi serverda.
  */
 @Service
-class NavBadges {
+public class NavBadges {
 
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     @Schema(description = "Ko'rsatkich: son va xavfli holat (qizil)")
-    record Badge(int count, boolean danger) {}
+    public record Badge(int count, boolean danger) {}
 
-    record NavBadgesView(@Schema(nullable = true) Badge orders, @Schema(nullable = true) Badge shipments,
+    public record NavBadgesView(@Schema(nullable = true) Badge orders, @Schema(nullable = true) Badge shipments,
             @Schema(nullable = true) Badge expiry,
             @Schema(nullable = true, description = "Tashkilot nomi (sidebar sarlavhasida, 100+ ostida)") String company,
             @Schema(nullable = true, description = "Logotip versiyasi (epoch ms) — /api/company/logo?v=…; null — logotip yoʻq")
@@ -45,7 +45,7 @@ class NavBadges {
 
     /** branchId — tanlangan filial; ruxsat bo'lmasa yoki berilmasa: barcha filiallar (allBranches) yoki o'z filiali. */
     @Transactional(readOnly = true)
-    NavBadgesView get(Actor actor, Set<String> authorities, Long branchId) {
+    public NavBadgesView get(Actor actor, Set<String> authorities, Long branchId) {
         Long b = branchId != null && actor.canAccessBranch(branchId) ? branchId : actor.allBranches() ? null : actor.branchId();
         var head = jdbc.sql("""
                         SELECT name, CASE WHEN logo IS NOT NULL THEN (extract(epoch FROM logo_updated_at) * 1000)::bigint END AS logo_version
