@@ -12,6 +12,15 @@ Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testl
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
+## 🔴 TZ5 — TEZLIK: SOʻROVLARNI BIRLASHTIRISH (egasi «boshla» 14.12.2026 20:24) — V1
+Oʻlchov (Railway `slow-client`, 11–14.12): har sahifa bir vaqtda 8–13 soʻrov, hammasi ~1–1,5 s da birga qaytadi (navbat). Bosh sahifa FCP/LCP 2,9–3,5 s; /reports/director — 13 soʻrov; markirovkachi bosh sahifasi — 8 soʻrov ~1,5 s. Har sahifada takrorlanadigan 6 ta: `/api/auth/me`, `/api/profile`, `/api/branches`, `/api/nav/badges`, `/api/messages/unread`, `/api/notifications`.
+- **TZ5-0 Oʻlchov «oldin»:** mahalliy/CI e2e bilan (Playwright) asosiy sahifalarda soʻrovlar soni va vaqti — jadval `reports/img/` yoki hisobotda; production loglaridagi raqamlar yuqorida.
+- **TZ5-1 Qobiq (shell) bitta soʻrovda:** `GET /api/shell` (yoki `/api/bootstrap`) → me + profil + filiallar + badges + unread + bildirishnomalar soni (har biri oʻz ruxsat tekshiruvi bilan, filial filtri serverda). Frontend qobiq shu bitta soʻrovdan oladi; eski endpointlar qoladi (mobil va boshqa joylar uchun). IT (rollar boʻyicha), vitest.
+- **TZ5-2 Kesh:** kam oʻzgaradigan (profil, filiallar, ruxsatlar, sozlamalar) — TanStack `staleTime` 5–10 daq, mutatsiyadan keyin invalidatsiya; polling (badges/unread) SSE ishlaganda oʻchadi (TZ3 bilan).
+- **TZ5-3 Ogʻir sahifalar:** /reports/director (8 ta `/api/reports/director/*` → bitta yigʻma yoki 2 ta), bosh sahifalar (direktor, filial, markirovkachi, yigʻuvchi), buyurtmalar roʻyxati — soʻrovlar soni kamaytiriladi; sekin SQL boʻlsa indeks (yangi migratsiya, EXPLAIN bilan).
+- **TZ5-4 Oʻlchov «keyin»:** shu sahifalar qayta oʻlchanadi, hisobotda «oldin → keyin» (soʻrovlar soni, ms).
+- Qoidalar: koʻrinish, hisob-kitob, ruxsatlar OʻZGARMAYDI (tannarx ruxsatsizlarga yigʻma soʻrovda ham yuborilmaydi); ModularityTest, RoleMatrixIT, e2e yashil; OpenAPI → frontend/mobil tiplari. Alohida (TZ5 emas): deploy’dan keyingi birinchi kirishda 11–59 s (sovuq start) — hisobotda faqat qayd.
+
 ## ✅ OS3 — «Oʻrtacha sotuv» dastur dizayniga keltiriladi (egasi 12.12.2026 22:54) — BAJARILDI 13.12 00:00 oynasida (sahifa sarlavhasi h1, qora chiziqlar yoʻq, Badge/jadval tokenlari, «1 yildan ortiq»; skrinshot `reports/img/2026-12-13-os3-*`)
 Egasi: «hali ham eski dizaynda — loyiha dizayni bilan boʻlsin». Sabab: `features/avg-sales/avg-sales-page.tsx` taklif rasmidagi (design/takliflar-0912) bezakni koʻchirgan — `bg-brand-900` qora-yashil sarlavha chiziqlari (256, 276, 671-qatorlar), alohida karta uslubi. **Tuzatish:** sahifa boshqa hisobot sahifalari (masalan /reports, /debts) bilan bir xil: TopBar sarlavhasi, oddiy Card/Panel, standart filtr maydonlari va jadval komponenti, faqat tokenlar; qora chiziqlar yoʻq. Funksiya oʻzgarmaydi (qidiruv, bitta dori, solishtirish, Excel). Qoʻshimcha: «Necha kunga yetadi» 365 kundan oshsa — «1 yildan ortiq» (212 748 kun emas), sana koʻrsatilmaydi. Skrinshot 1440/390, e2e yashil.
 
