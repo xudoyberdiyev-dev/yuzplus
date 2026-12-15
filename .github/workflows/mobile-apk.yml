@@ -8,6 +8,11 @@ on:
     branches: [develop, main]
     paths: ["mobile/**", ".github/workflows/mobile-apk.yml"]
   workflow_dispatch:
+    inputs:
+      sinov_kaliti:
+        description: "Release imzo yoʻlini vaqtinchalik (bir martalik) kalit bilan sinash — reliz chiqarilmaydi"
+        type: boolean
+        default: false
 concurrency:
   group: mobile-apk-${{ github.ref }}
   cancel-in-progress: true
@@ -41,12 +46,46 @@ jobs:
       - name: Versiya kodi = ishga tushirish raqami
         run: node -e "const f='app.json',j=require('./'+f);j.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
       - run: CI=1 npx expo prebuild --platform android --no-install
+      - name: Sinov kaliti (bir martalik, faqat qoʻlda ishga tushirishda)
+        if: inputs.sinov_kaliti && env.HAS_KEYSTORE != 'true'
+        # V1Y-7: egasining kaliti qoʻyilishidan oldin release imzo yoʻlini tekshirish uchun.
+        # Kalit runner'da yaratiladi va ish tugashi bilan yoʻqoladi; APK reliz qilinmaydi.
+        run: |
+          PASS=$(openssl rand -hex 16)
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/sinov.keystore" -alias sinov \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Yuzplus Sinov" -storepass "$PASS" -keypass "$PASS"
+          echo "::add-mask::$PASS"
+          {
+            echo "YUZPLUS_KEYSTORE=$RUNNER_TEMP/sinov.keystore"
+            echo "SINOV_PASS=$PASS"
+            echo "SINOV=true"
+          } >> "$GITHUB_ENV"
       - name: Imzolash kaliti (Secrets)
         if: env.HAS_KEYSTORE == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        # V1Y-7: kalit qoʻyilgan boʻlsa — toʻrttala secret va parol/alias toʻgʻriligi tekshiriladi,
+        # xato boʻlsa APK debug kalit bilan «jimgina» chiqmaydi, yigʻish aniq xabar bilan toʻxtaydi.
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          missing=""
+          [ -n "$KS_PASS" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Imzolash kaliti qoʻyilgan, lekin secret yetishmaydi:$missing. Settings → Secrets and variables → Actions da qoʻshing (docs/mobil-apk.md)."
+            exit 1
+          fi
+          if ! printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.keystore" 2>/dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 base64 emas. Faylni qayta kodlang: base64 -w0 yuzplus-upload.keystore (docs/mobil-apk.md, 2-qadam)."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass "$KS_PASS" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Kalit ochilmadi: ANDROID_KEYSTORE_PASSWORD yoki ANDROID_KEY_ALIAS notoʻgʻri (alias odatda «yuzplus»). docs/mobil-apk.md, 2-qadam."
+            exit 1
+          fi
           echo "YUZPLUS_KEYSTORE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
       - name: assembleRelease
         working-directory: mobile/android
@@ -54,12 +93,40 @@ jobs:
           YUZPLUS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           YUZPLUS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           YUZPLUS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: |
+          if [ "$SINOV" = true ]; then
+            export YUZPLUS_KEYSTORE_PASSWORD="$SINOV_PASS" YUZPLUS_KEY_ALIAS=sinov YUZPLUS_KEY_PASSWORD="$SINOV_PASS"
+          fi
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Imzoni tekshirish
+        id: sig
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$SIGNER" verify --print-certs "$APK" > "$RUNNER_TEMP/certs.txt"
+          SHA=$(grep -m1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | awk '{print $NF}')
+          DN=$(grep -m1 'certificate DN' "$RUNNER_TEMP/certs.txt" | sed 's/.*certificate DN: //')
+          [ -n "$SHA" ] || { echo "::error::APK imzosi topilmadi"; exit 1; }
+          if [ "$HAS_KEYSTORE" = true ] && echo "$DN" | grep -q "CN=Android Debug"; then
+            echo "::error::Kalit qoʻyilgan, lekin APK debug kalit bilan imzolangan — with-release-signing plagini ishlamadi."
+            exit 1
+          fi
+          if [ "$SINOV" = true ] && ! echo "$DN" | grep -q "CN=Yuzplus Sinov"; then
+            echo "::error::Sinov kaliti berildi, lekin APK unda imzolanmagan ($DN) — release imzo yoʻli ishlamayapti."
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 100+ Haydovchi APK imzosi"
+            echo "- Kalit: $([ "$HAS_KEYSTORE" = true ] && echo 'egasining release kaliti' || ([ "$SINOV" = true ] && echo 'bir martalik sinov kaliti' || echo 'vaqtinchalik debug kalit'))"
+            echo "- Sertifikat: \`$DN\`"
+            echo "- SHA-256: \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: APK nomi
         id: apk
         run: |
           VER=$(node -p "require('./app.json').expo.version")
-          SIGN=$([ "$HAS_KEYSTORE" = true ] && echo release || echo debugkey)
+          SIGN=$([ "$HAS_KEYSTORE" = true ] && echo release || ([ "$SINOV" = true ] && echo sinovkalit || echo debugkey))
           NAME="100plus-haydovchi-$VER-$GITHUB_RUN_NUMBER-$SIGN.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$NAME"
           echo "path=$RUNNER_TEMP/$NAME" >> "$GITHUB_OUTPUT"
@@ -70,10 +137,11 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           retention-days: 14
       - name: GitHub Releases
+        if: env.SINOV != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTE="100+ Haydovchi — ${GITHUB_SHA::7}. Imzo: $([ "$HAS_KEYSTORE" = true ] && echo 'egasining kaliti' || echo 'vaqtinchalik debug kalit (docs/mobil-apk.md)')."
+          NOTE="100+ Haydovchi — ${GITHUB_SHA::7}. Imzo: $([ "$HAS_KEYSTORE" = true ] && echo 'egasining kaliti' || echo 'vaqtinchalik debug kalit (docs/mobil-apk.md)'). Sertifikat SHA-256: ${{ steps.sig.outputs.sha }}."
           if [ "$GITHUB_REF_NAME" = main ]; then
             TAG="haydovchi-v${{ steps.apk.outputs.ver }}-$GITHUB_RUN_NUMBER"
             gh release create "$TAG" "${{ steps.apk.outputs.path }}" --target "$GITHUB_SHA" \
