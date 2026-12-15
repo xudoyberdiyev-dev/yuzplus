@@ -274,6 +274,13 @@ Har biri uchun egasidan: shartnoma / API kaliti (sir — faqat env). Tartib takl
 - [ ] INT4 1C — katalog/qoldiq/hujjat almashinuvi (qoʻshimcha modul).
 - [ ] INT5 Click / Payme / Uzum — mijoz toʻlovlari.
 
+## ⏸ MK — KIRIMDA MARKIROVKA KODLARI / KOD BOʻYICHA QOLDIQ (mijoz taklifi, egasi 15.12.2026 12:03: «V2 da rejalashtiramiz») — V2, EGASI «BOSHLA» DEMAGUNCHA QILMANG
+Mijoz: «Kirim qilganda markirovka kodlarini ham kiritsak — omborda kodlar boʻyicha kirim, chiqim, qoldiq mavjud boʻladi». Hozir kodlar faqat joʻnatishda (markirovkachi) skanerlanadi; kod kirimdan kelganini dastur bilmaydi.
+- [ ] **MK1 (V2, pilotdan keyin) — kod reyestri, ogohlantirish rejimi:** kirimda «Markirovka majburiy» dorilar uchun kodlarni **ixtiyoriy** kiritish — skaner yoki taʼminotchining kodlar fayli (Excel/CSV); har kod holati: Omborda → Zaxirada → Chiqdi (mijozga / zaxira kodlarga) → Qaytdi (koʻchirish, mijoz qaytarishi, taʼminotchiga qaytarish, hisobdan chiqarish bilan). Markirovkada kirimda yoʻq kod — faqat **ogohlantirish** (buyurtma toʻxtamaydi). Dori boʻyicha «qoldiq soni ↔ kodlar soni» farqi koʻrinadi. Eski (kodsiz) qoldiq — «kodsiz qoldiq» rejimi.
+- [ ] **MK2 — qatʼiy rejim:** sozlama «Kirimda yoʻq kod markirovkadan oʻtmaydi»; kodlar qoldigʻi hisoboti; inventarizatsiya kod boʻyicha.
+- [ ] **MK3 (V3, «Asl belgisi»/Didox bilan):** taʼminotchi e-fakturasidagi kodlar kirimga avtomatik; agregat (blok/pallet) kodlar; «Asl belgisi» bilan solishtirish.
+- Mijozdan javob kerak (boshlashdan oldin): (1) taʼminotchilar kodlarni fayl bilan beradimi yoki faqat qutida; (2) kunlik markirovkali quti/pachka kirimi soni; (3) kirimda kim skanerlaydi; (4) boshida ogohlantirish yoki darhol qatʼiy; (5) hozirgi kodsiz qoldiq — bir marta skanerlab chiqish yoki sotilib tugashini kutish.
+
 ## ⏸ V2 — MIJOZ TALABLARI (25.11.2026, egasi orqali) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 Manba: `docs/notes/v2/mijoz-talablari-25-11.docx`. Egasi qarorlari: 25.11 23:50 soʻrovnoma. Egasi 25.11 23:56: M1–M6 tasdiq kutayotgan rejalarga qoʻshildi; **qaysi versiyada va qachon qilinishi keyin egasi bilan aniqlanadi**. M7 va M5 dagi «5 ta izoh» — mijozdan soʻraladi (javob kelguncha rejaga kiritilmaydi).
 - [ ] **V2-M1 Inventar (korxona mol-mulki)** — oddiy roʻyxat (egasi qarori): nomi, inventar raqami, toifa, qiymati, sotib olingan sana, joyi (filial/xona), mas'ul xodim, holati (ishlayapti/taʼmirda/hisobdan chiqarilgan); xodimga topshirish/qaytarish tarixi (jurnal), xodim ishdan ketsa — undagi buyumlar roʻyxati. Amortizatsiya yoʻq.
