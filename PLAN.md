@@ -1130,3 +1130,4 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 15.12 00:00–05:00 (tungi oyna): TZ5-3 qoldigʻi (filial rahbari, markirovkachi, yigʻuvchi — yigʻma endpointlar + `makeBundle`), TZ5-4 production loglari koʻrildi; MON-2 ichki monitoring + Railway Observability grafiklari; MON-1 — joyida tiklashdan boshqa xavfsiz yoʻl yoʻq, egasi qarori kerak (`docs/zaxira-tiklash.md`).
 - 15.12 01:20: oyna yopildi — develop va PR #80 CI yashil, PR #80 main’ga merge qilindi (REST).
 - 15.12 14:00–18:00 (egasi soʻragan oyna, 1 sessiya, 6 ta parallel agent + birlashtirish): V1Y-1 MNN, V1Y-2 K4, V1Y-3 K3, V1Y-4 XV-7…21, V1Y-5 K6, V1Y-6 DB1 — har biri alohida branch’da CI yashil, develop’ga birlashtirildi (ruxsatlar 173). V1Y-7 (APK imzo) — keyingi oyna.
+- 15.12 17:07: oyna yopildi — develop va PR #81 CI yashil, PR #81 main’ga merge qilindi (REST).
