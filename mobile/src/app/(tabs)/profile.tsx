@@ -57,7 +57,7 @@ export default function Profile() {
           <Item icon={Smartphone} label={t("profile2.queue")} value={t("profile2.queueCount", { count: queue.count })} last />
         </View>
         <View style={styles.group}>
-          <Item icon={Info} label={t("profile.version")} value={Constants.expoConfig?.version ?? "1.0.0"} />
+          <Item icon={Info} label={t("profile.version")} value={appVersion()} />
           <Item
             icon={LogOut}
             label={t("profile.logout")}
@@ -116,3 +116,10 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50 },
   divider: { borderBottomWidth: 1, borderBottomColor: color.divider },
 });
+
+/** «1.0.0 (#79)» — #N = yigʻish raqami (versionCode); imzo almashuvidan keyin haydovchilar shu bilan tekshiriladi. */
+function appVersion(): string {
+  const v = Constants.expoConfig?.version ?? "1.0.0";
+  const code = Constants.expoConfig?.android?.versionCode;
+  return code && code > 1 ? `${v} (#${code})` : v;
+}
