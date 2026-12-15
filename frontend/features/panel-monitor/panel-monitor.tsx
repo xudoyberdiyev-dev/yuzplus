@@ -294,10 +294,6 @@ function WarehouseView(props: {
   ];
   const workCols: TableColumn<WorkRow>[] = [
     { key: "number", title: t("col.order"), mono: true },
-    { key: "customer", title: t("col.customer"), wrap: true },
-    { key: "worker", title: t("col.employee"), render: (w) => w.worker ?? "—" },
-    { key: "started", title: t("col.started"), render: (w) => (w.startedAt ? formatTime(new Date(w.startedAt)) : "—") },
-    { key: "elapsed", title: t("col.since"), render: (w) => <Elapsed iso={w.startedAt} now={now} /> },
     {
       key: "state",
       title: t("col.state"),
@@ -316,16 +312,20 @@ function WarehouseView(props: {
           </Badge>
         ),
     },
+    { key: "worker", title: t("col.employee"), render: (w) => w.worker ?? "—" },
+    { key: "elapsed", title: t("col.since"), render: (w) => <Elapsed iso={w.startedAt} now={now} /> },
+    { key: "customer", title: t("col.customer"), wrap: true },
+    { key: "started", title: t("col.started"), render: (w) => (w.startedAt ? formatTime(new Date(w.startedAt)) : "—") },
     { key: "lines", title: t("col.lines"), align: "right", hideBelow: "xl", render: (w) => formatQuantity(w.lines) },
   ];
   const waitCols: TableColumn<WaitRow>[] = [
     { key: "number", title: t("col.order"), mono: true },
-    { key: "customer", title: t("col.customer"), wrap: true },
     {
       key: "wait",
       title: t("col.wait"),
       render: (w) => (w.queue ? <QueueBadges q={w.queue} compact /> : <Elapsed iso={w.since} now={now} />),
     },
+    { key: "customer", title: t("col.customer"), wrap: true },
     { key: "lines", title: t("col.lines"), align: "right", render: (w) => formatQuantity(w.lines) },
     { key: "qty", title: t("col.qty"), align: "right", hideBelow: "xl", render: (w) => formatQuantity(w.qty) },
   ];
@@ -392,8 +392,6 @@ function DeliveryView() {
 
   const tripCols: TableColumn<PanelTrip>[] = [
     { key: "number", title: t("col.trip"), mono: true },
-    { key: "driver", title: t("col.driver") },
-    { key: "plateNumber", title: t("col.vehicle"), mono: true, hideBelow: "xl" },
     {
       key: "status",
       title: t("col.state"),
@@ -408,6 +406,8 @@ function DeliveryView() {
           </Badge>
         ),
     },
+    { key: "driver", title: t("col.driver") },
+    { key: "plateNumber", title: t("col.vehicle"), mono: true, hideBelow: "xl" },
     {
       key: "stops",
       title: t("col.stops"),
