@@ -7,9 +7,10 @@ spring:
     password: ${YUZPLUS_DB_PASSWORD:${MEDIX_DB_PASSWORD:yuzplus}}
     hikari:
       # S1 (22.11.2026): JIT oʻchiq — hisobot soʻrovlarida 0,5–1,5 s kompilyatsiya qoʻshardi (savdo hisoboti: 2,0 s → 1,2 s)
-      # XV-15: bitta SQL soʻrovi ${YUZPLUS_DB_STATEMENT_TIMEOUT} dan (standart 120 s) uzoq ishlamaydi — kirgan foydalanuvchi
-      # ogʻir hisobot/eksport bilan bazani band qila olmaydi. Flyway migratsiyalari uchun — cheklovsiz (pastda init-sqls).
-      connection-init-sql: SET jit = off; SET statement_timeout = '${YUZPLUS_DB_STATEMENT_TIMEOUT:120s}'
+      # XV-15: bitta SQL soʻrovi YUZPLUS_DB_STATEMENT_TIMEOUT dan (standart 5 daqiqa) uzoq ishlamaydi — «osilib qolgan»
+      # ogʻir soʻrov ulanishni cheksiz band qilmaydi. Tunda yigʻiladigan katta jamlamalar (sotuv tarixi) 2 daqiqadan oshishi
+      # mumkin — shuning uchun chegara keng. Flyway migratsiyalari uchun — cheklovsiz (pastda init-sqls).
+      connection-init-sql: SET jit = off; SET statement_timeout = '${YUZPLUS_DB_STATEMENT_TIMEOUT:5min}'
   jpa:
     open-in-view: false
     hibernate:
