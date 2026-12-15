@@ -143,7 +143,8 @@ export function PriceSetPage() {
   const [pct, setPct] = useState("");
   const [pctErr, setPctErr] = useState<string>();
   const [rnd, setRnd] = useState<RoundStep>(0);
-  const [filter, setFilter] = useState<SetFilter>(EMPTY_SET_FILTER);
+  // K4: Muddat nazorati → «Chegirmaga qoʻyish» — ?q=<mahsulot> bilan shu mahsulot qidiruvda tayyor
+  const [filter, setFilter] = useState<SetFilter>(() => ({ ...EMPTY_SET_FILTER, q: params.get("q") ?? "" }));
   const [view, setView] = useState<SetView>("all");
   const [limit, setLimit] = useState(CHUNK);
   const [confirm, setConfirm] = useState(false);

@@ -58,8 +58,13 @@ export function BonusBadge() {
 export interface ReturnPreset {
   receiptId: number;
   receiptNo: string;
-  supplierId: number;
+  /** Muddat nazoratidan (K4) ochilganda yoʻq boʻlishi mumkin — kirim baribir tanlangan, taʼminotchi nomi koʻrsatiladi. */
+  supplierId: number | null;
   supplierName: string;
+  /** K4: partiya turgan zona, oldindan kiritilgan miqdorlar (partiya → miqdor) va sabab. */
+  zoneId?: number | null;
+  lines?: Record<number, string>;
+  reason?: SupplierReturnReason | null;
 }
 
 export function SupplierReturnDrawer(props: {
@@ -269,13 +274,13 @@ export function CreateForm({
   const selectedBranch = useBranchStore((s) => s.branchId);
   const create = useCreateSupplierReturn();
   const seen = useRef(new Map<string, string>());
-  const [supplier, setSupplier] = useState<string | null>(preset ? String(preset.supplierId) : null);
+  const [supplier, setSupplier] = useState<string | null>(preset?.supplierId ? String(preset.supplierId) : null);
   const [supplierLabel, setSupplierLabel] = useState(preset?.supplierName ?? "");
   const [receiptId, setReceiptId] = useState<string | null>(preset ? String(preset.receiptId) : null);
-  const [zoneId, setZoneId] = useState<string | null>(null);
-  const [reason, setReason] = useState<SupplierReturnReason | null>(null);
+  const [zoneId, setZoneId] = useState<string | null>(preset?.zoneId ? String(preset.zoneId) : null);
+  const [reason, setReason] = useState<SupplierReturnReason | null>(preset?.reason ?? null);
   const [note, setNote] = useState("");
-  const [qty, setQty] = useState<Record<number, string>>({});
+  const [qty, setQty] = useState<Record<number, string>>(preset?.lines ?? {});
   const [error, setError] = useState<string | null>(null);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : null;
   const receipts = useReceipts(branchId, "POSTED", 1, supplier !== null, supplier ? Number(supplier) : null);
@@ -414,8 +419,8 @@ export function CreateForm({
           value={receiptId}
           onChange={(v) => (setReceiptId(v), setZoneId(null), setQty({}))}
           options={receiptOptions}
-          placeholder={supplier ? t("form.receiptPlaceholder") : t("form.receiptFirst")}
-          disabled={!supplier}
+          placeholder={supplier || receiptId ? t("form.receiptPlaceholder") : t("form.receiptFirst")}
+          disabled={!supplier && !receiptId}
           required
         />
         <Select

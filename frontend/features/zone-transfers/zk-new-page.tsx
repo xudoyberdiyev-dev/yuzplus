@@ -2,7 +2,7 @@
 
 import { CalendarClock, Check, Layers, Send, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { KIND_PAGE } from "@/features/transfers/model";
 import { fefo } from "@/features/warehouse-transfers/doc-model";
 import { AutosaveNote } from "@/features/warehouse-transfers/ok-draft-form";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
+import { parseZkPreset } from "@/features/stock/expiry-actions";
 import { formatDate, formatQuantity } from "@/lib/format";
 import {
   linesFrom,
@@ -51,7 +52,15 @@ const now = () => new Date().toLocaleTimeString("uz-UZ", { hour: "2-digit", minu
  * hujjat sahifasiga oʻtiladi; tovar joyida qoladi). «Koʻchirish» (karantindan sotuvga — «Tasdiqqa yuborish») tasdiqlash oynasi bilan;
  * qoralamani bekor qilish — «Yana» menyusida.
  */
-export function NewZoneTransferPage({ doc = null }: { doc?: ZoneTransferDetail | null }) {
+/** Yangi ZK — URL dan oldindan toʻldirish bilan (K4, Muddat nazorati → «Karantinga»: ?wh=&from=&toType=QUARANTINE&batch=&qty=). */
+export function NewZoneTransferFromUrl() {
+  const params = useSearchParams();
+  return <NewZoneTransferPage preset={parseZkPreset(new URLSearchParams(params.toString()))} />;
+}
+
+export type ZkPreset = ReturnType<typeof parseZkPreset>;
+
+export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneTransferDetail | null; preset?: ZkPreset }) {
   const t = useTranslations("zoneTransfers");
   const td = useTranslations("warehouseTransfers.doc");
   const te = useTranslations("warehouseTransfers.edit");
@@ -68,12 +77,14 @@ export function NewZoneTransferPage({ doc = null }: { doc?: ZoneTransferDetail |
   const submitDraft = useSubmitZoneTransfer();
   const cancelDraft = useCancelZoneTransfer();
   const busy = createDraft.isPending || updateDraft.isPending;
-  const [warehouseId, setWarehouseId] = useState<string | null>(doc ? String(doc.warehouseId) : null);
-  const [fromId, setFromId] = useState<string | null>(doc ? String(doc.from.id) : null);
-  const [toId, setToId] = useState<string | null>(doc ? String(doc.to.id) : null);
+  const [warehouseId, setWarehouseId] = useState<string | null>(doc ? String(doc.warehouseId) : preset ? String(preset.warehouseId) : null);
+  const [fromId, setFromId] = useState<string | null>(doc ? String(doc.from.id) : preset?.fromId ? String(preset.fromId) : null);
+  // K4: «Qayerga» — zona turi boʻyicha (masalan, karantin); foydalanuvchi oʻzi tanlaguncha shu ombordagi birinchi mos zona
+  const [toPick, setToPick] = useState<string | null | undefined>(doc ? String(doc.to.id) : preset?.toType ? undefined : null);
+  const setToId = (v: string | null) => setToPick(v);
   const [note, setNote] = useState(doc?.note ?? "");
   const [qty, setQty] = useState<Record<number, string>>(() =>
-    Object.fromEntries((doc?.lines ?? []).map((l) => [l.batchId, String(l.qty)])),
+    doc ? Object.fromEntries(doc.lines.map((l) => [l.batchId, String(l.qty)])) : (preset?.lines ?? {}),
   );
   const [error, setError] = useState<string | null>(null);
   const [dlg, setDlg] = useState<"submit" | "cancel" | null>(null);
@@ -96,6 +107,8 @@ export function NewZoneTransferPage({ doc = null }: { doc?: ZoneTransferDetail |
   const warehouse = active.find((w) => String(w.id) === warehouseId);
   const zones = warehouse?.zones ?? [];
   const from = zones.find((z) => String(z.id) === fromId);
+  const presetTo = toPick === undefined ? zones.find((z) => z.type === preset?.toType && String(z.id) !== fromId) : undefined;
+  const toId = toPick === undefined ? (presetTo ? String(presetTo.id) : null) : toPick;
   const to = zones.find((z) => String(z.id) === toId);
   const approval = needsApproval(from?.type, to?.type);
   const selfApprove = approval && can(me.data, TRANSFER_QUAR);
