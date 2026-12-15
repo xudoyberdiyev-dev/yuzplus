@@ -374,6 +374,7 @@ export function ExpiryControl() {
                       {acts.length ? (
                         // V1Y-2 K4: mavjud hujjat oqimlari — oldindan toʻldirilgan yangi hujjat sahifasi
                         <RowMenu
+                          portal
                           label={t("ex.act.menu")}
                           items={acts.map((a) => {
                             const I = ACTION_ICON[a.key];
