@@ -33139,6 +33139,10 @@
             "type" : "string",
             "description" : "Filiallararo (guruh ichidagi) ochiq qarz — jamilarga kirmaydi"
           },
+          "monthKpi" : {
+            "$ref" : "#/components/schemas/MonthKpi",
+            "description" : "V1Y-6 DB1: oy boshidan KPI"
+          },
           "operators" : {
             "type" : "array",
             "items" : {
@@ -33195,7 +33199,7 @@
             }
           }
         },
-        "required" : [ "approvals", "attention", "avgSale", "branches", "cashNow", "customerDebt", "customerDebtBy", "daily", "expenses", "expensesPrev", "from", "groupDebt", "operators", "orderStatuses", "sales", "salesDocs", "salesPrev", "staleDays", "supplierDebt", "supplierDebtBy", "to", "today", "topDebtors" ]
+        "required" : [ "approvals", "attention", "avgSale", "branches", "cashNow", "customerDebt", "customerDebtBy", "daily", "expenses", "expensesPrev", "from", "groupDebt", "monthKpi", "operators", "orderStatuses", "sales", "salesDocs", "salesPrev", "staleDays", "supplierDebt", "supplierDebtBy", "to", "today", "topDebtors" ]
       },
       "HomeAccount" : {
         "type" : "object",
@@ -36688,6 +36692,76 @@
           }
         },
         "required" : [ "avgDelayDays", "month" ]
+      },
+      "MonthKpi" : {
+        "type" : "object",
+        "properties" : {
+          "avgDailyOut" : {
+            "type" : "string",
+            "description" : "Oxirgi 30 kun oʻrtacha kunlik chiqim (kassa/bank); chiqim yoʻq — null"
+          },
+          "cashDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pul qoldigʻi necha kunga yetadi; 30 kunda chiqim yoʻq — null"
+          },
+          "cashWarnDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "cashDays ≤ shu chegara — ogohlantirish"
+          },
+          "collected" : {
+            "type" : "string",
+            "description" : "Oy boshidan mijozlardan tushgan pul"
+          },
+          "collectionPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Inkassatsiya: tushgan pul ÷ savdo, %; savdo yoʻq — null"
+          },
+          "elapsedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "forecast" : {
+            "type" : "string",
+            "description" : "Oy oxiri prognozi (chiziqli)"
+          },
+          "forecastPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Prognoz ÷ reja, %"
+          },
+          "gross" : {
+            "type" : "string",
+            "description" : "Yalpi foyda (QQSsiz) — faqat tannarx koʻrish ruxsati (prices.cost) bilan"
+          },
+          "marginPct" : {
+            "type" : "string",
+            "description" : "Marja % (1 kasr) — faqat prices.cost bilan; savdo yoʻq — null"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "YYYY-MM"
+          },
+          "monthDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plan" : {
+            "type" : "string",
+            "description" : "Oy rejasi (QQS bilan); reja yoʻq — null"
+          },
+          "planPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Savdo ÷ reja, %"
+          },
+          "sales" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cashWarnDays", "collected", "elapsedDays", "forecast", "month", "monthDays", "sales" ]
       },
       "Move" : {
         "type" : "object",

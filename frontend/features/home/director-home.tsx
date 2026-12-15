@@ -64,6 +64,7 @@ import {
   visibleApprovals,
   writeFold,
 } from "./director-db2";
+import { formatPct, planBar, planTone, type RunwayTone, runwayTone, timeShare } from "./director-db1";
 import { PeriodPicker, usePeriodState } from "./period-picker";
 
 type Home = components["schemas"]["Home"];
@@ -74,6 +75,7 @@ type StatusCell = components["schemas"]["StatusCell"];
 type OperatorRow = components["schemas"]["OperatorRow"];
 type SupplierBlock = components["schemas"]["SupplierBlock"];
 type SupplierStat = components["schemas"]["SupplierStat"];
+type MonthKpi = components["schemas"]["MonthKpi"];
 
 export type StatusFilter = "all" | "today" | "stale";
 
@@ -328,8 +330,11 @@ function DirectorBody({ home: h }: { home: Home }) {
           <span className="text-text-secondary">
             {t2("cashNowNote", { cash: formatMoney(h.cashNow.cash), bank: formatMoney(h.cashNow.bank) })}
           </span>
+          <Runway k={h.monthKpi} />
         </KpiTile>
       </div>
+      {/* V1Y-6 DB1: oy boshidan — reja va prognoz, yalpi foyda, tushgan pul */}
+      <MonthKpis k={h.monthKpi} />
       {/* DB2-6: telefonda «Eʼtibor» grafikdan oldin */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="order-2 min-w-0 xl:order-1 xl:col-span-7">
@@ -469,6 +474,115 @@ function KpiTile({
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption">{children}</div>
     </Link>
+  );
+}
+
+const TONE_TEXT: Record<RunwayTone, string> = { danger: "text-danger", warning: "text-warning", ok: "text-success" };
+const TONE_BG: Record<RunwayTone, string> = { danger: "bg-danger", warning: "bg-warning", ok: "bg-success" };
+
+/** DB1: pul qoldigʻi necha kunga yetadi (oxirgi 30 kun oʻrtacha chiqimi boʻyicha); ≤ 7 kun — ogohlantirish (ikonka + soʻz + rang). */
+function Runway({ k }: { k: MonthKpi }) {
+  const t = useTranslations("home.db1");
+  const tone = runwayTone(k.cashDays, k.cashWarnDays);
+  if (tone == null || k.cashDays == null) return null;
+  const warn = tone !== "ok";
+  const Icon = warn ? AlertTriangle : CalendarClock;
+  return (
+    <span
+      data-testid="db1-runway"
+      title={k.avgDailyOut ? t("avgOut", { sum: formatMoney(k.avgDailyOut) }) : undefined}
+      className={cn("flex basis-full items-center gap-1", warn ? cn("font-semibold", TONE_TEXT[tone]) : "text-text-secondary")}
+    >
+      <Icon size={14} strokeWidth={1.5} aria-hidden className="shrink-0" />
+      {warn ? t("runwayWarn", { n: k.cashDays }) : t("runway", { n: k.cashDays })}
+    </span>
+  );
+}
+
+/** DB1: oy boshidan KPI — Savdo (reja chizigʻi + oy oxiri prognozi), Yalpi foyda + marja (faqat tannarx ruxsati bilan), Tushgan pul + inkassatsiya. */
+function MonthKpis({ k }: { k: MonthKpi }) {
+  const t = useTranslations("home.db1");
+  const tone = planTone(k.forecastPct);
+  const from = `${k.month}-01`;
+  return (
+    <section aria-labelledby="db1-title" data-testid="db1-month" className="min-w-0">
+      <h2 id="db1-title" className="mb-2 flex items-center gap-2 text-subtitle">
+        <CalendarClock size={18} strokeWidth={1.5} aria-hidden className="text-text-secondary" />
+        {t("title")}
+        <span className="text-body font-normal text-text-secondary">
+          {t("days", { from: formatIsoDate(from), n: k.elapsedDays, d: k.monthDays })}
+        </span>
+      </h2>
+      <div className={cn("grid grid-cols-1 gap-3 md:gap-4", k.gross != null ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        <Link
+          href="/reports/director/plan-fact"
+          data-testid="db1-sales"
+          className="block min-w-0 rounded-card border border-border bg-surface p-3 transition-colors hover:border-primary md:p-4"
+        >
+          <div className="text-caption text-text-secondary md:text-body">{t("sales")}</div>
+          <div className="mt-1 text-subtitle whitespace-nowrap tabular-nums md:text-section-title">{formatMoney(k.sales)}</div>
+          {k.plan != null ? (
+            <>
+              <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-border" aria-hidden>
+                <div
+                  className={cn("absolute inset-y-0 left-0 rounded-full", tone ? TONE_BG[tone] : "bg-primary")}
+                  style={{ width: `${planBar(k.planPct) * 100}%` }}
+                />
+                <div
+                  className="absolute inset-y-0 w-0.5 bg-text-primary"
+                  style={{ left: `${timeShare(k.elapsedDays, k.monthDays) * 100}%` }}
+                />
+              </div>
+              <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-caption text-text-secondary">
+                <span>{t("planOf", { pct: formatPct(k.planPct), plan: formatMoney(k.plan) })}</span>
+              </div>
+            </>
+          ) : (
+            <div className="mt-1 text-caption text-text-secondary">{t("noPlan")}</div>
+          )}
+          <div className="mt-1 flex flex-wrap items-center gap-x-1 text-caption">
+            <span className="text-text-secondary">{t("forecast")}</span>
+            <span className="font-semibold tabular-nums">{formatMoney(k.forecast)}</span>
+            {tone && k.forecastPct != null ? (
+              <span className={cn("flex items-center gap-1", TONE_TEXT[tone])}>
+                {tone === "ok" ? (
+                  <CircleCheck size={14} strokeWidth={1.5} aria-hidden />
+                ) : (
+                  <AlertTriangle size={14} strokeWidth={1.5} aria-hidden />
+                )}
+                {t(`planTone.${tone}`, { pct: formatPct(k.forecastPct) })}
+              </span>
+            ) : null}
+          </div>
+        </Link>
+        {k.gross != null ? (
+          <Link
+            href="/reports/director/profit-loss"
+            data-testid="db1-gross"
+            className="block min-w-0 rounded-card border border-border bg-surface p-3 transition-colors hover:border-primary md:p-4"
+          >
+            <div className="text-caption text-text-secondary md:text-body">{t("gross")}</div>
+            <div className="mt-1 text-subtitle whitespace-nowrap tabular-nums md:text-section-title">{formatMoney(k.gross)}</div>
+            <div className="mt-1 text-caption text-text-secondary">
+              {t("margin")} <span className="font-semibold text-text-primary tabular-nums">{formatPct(k.marginPct)}</span>
+            </div>
+            <div className="mt-1 text-caption text-text-secondary">{t("grossNote")}</div>
+          </Link>
+        ) : null}
+        <Link
+          href="/reports/director"
+          data-testid="db1-collected"
+          className="block min-w-0 rounded-card border border-border bg-surface p-3 transition-colors hover:border-primary md:p-4"
+        >
+          <div className="text-caption text-text-secondary md:text-body">{t("collected")}</div>
+          <div className="mt-1 text-subtitle whitespace-nowrap tabular-nums md:text-section-title">{formatMoney(k.collected)}</div>
+          <div className="mt-1 text-caption text-text-secondary">
+            {t("collection")} <span className="font-semibold text-text-primary tabular-nums">{formatPct(k.collectionPct)}</span>
+          </div>
+          <div className="mt-1 text-caption text-text-secondary">{t("collectionNote")}</div>
+        </Link>
+      </div>
+    </section>
   );
 }
 
