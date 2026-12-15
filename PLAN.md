@@ -1132,3 +1132,4 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 15.12 14:00–18:00 (egasi soʻragan oyna, 1 sessiya, 6 ta parallel agent + birlashtirish): V1Y-1 MNN, V1Y-2 K4, V1Y-3 K3, V1Y-4 XV-7…21, V1Y-5 K6, V1Y-6 DB1 — har biri alohida branch’da CI yashil, develop’ga birlashtirildi (ruxsatlar 173). V1Y-7 (APK imzo) — keyingi oyna.
 - 15.12 17:07: oyna yopildi — develop va PR #81 CI yashil, PR #81 main’ga merge qilindi (REST).
 - 15.12 18:15–22:30 (egasi soʻragan kechki oyna, 1 sessiya): V1Y-7 ✅ — mobile-apk release imzo tekshiruvlari, sinov kaliti bilan release yoʻli sinaldi, docs/mobil-apk.md 5 qadam + qayta oʻrnatish. V1Y 7/7 — kod tomoni tugadi; egasidan: imzo secret’lari, MON-1 PITR (22:30 oyna).
+- 15.12 19:05: oyna yopildi — develop va PR #82 CI yashil (backend, frontend, e2e, mobile check), PR #82 main’ga merge qilindi (REST).
