@@ -7,8 +7,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * P4: ushlanmagan server xatolari (5xx) jurnali — «Tizim holati» (Sozlamalar → Xavfsizlik) va kunlik Telegram xulosasi.
- * Faqat texnik maʼlumot: metod, yoʻl (soʻrov parametrlarisiz), istisno turi, qisqa matn. Yozish hech qachon asosiy javobni buzmaydi.
+ * Faqat texnik maʼlumot: metod, yoʻl (soʻrov parametrlarisiz), istisno turi, xavfsiz qisqa tavsif (XV-12 — xom matn emas). Yozish hech qachon asosiy javobni buzmaydi.
  */
 @Component
 public class SystemErrors {
@@ -63,11 +66,51 @@ public class SystemErrors {
                     .param("m", cut(method == null ? "?" : method, 10))
                     .param("p", cut(path == null ? "?" : path, 300))
                     .param("e", cut(e.getClass().getName(), 200))
-                    .param("msg", e.getMessage() == null ? null : cut(e.getMessage().strip(), 500))
+                    .param("msg", cut(safeMessage(e), 500))
                     .update();
         } catch (RuntimeException ex) {
             log.warn("Server xatosini jurnalga yozib bo'lmadi: {}", ex.getMessage());
         }
+    }
+
+    private static final Pattern CONSTRAINT = Pattern.compile("constraint \"([A-Za-z0-9_]{1,63})\"");
+
+    /**
+     * XV-12: xom xato matni saqlanmaydi (baza xatolarida SQL boʻlagi va kalit qiymatlari — STIR, telefon — boʻlishi mumkin).
+     * Faqat texnik belgilar: ildiz istisno turi, SQLState, cheklov nomi va kodimizdagi birinchi joy (klass.metod:qator).
+     */
+    static String safeMessage(Throwable e) {
+        Throwable root = e;
+        String sqlState = null;
+        String constraint = null;
+        Throwable t = e;
+        for (int depth = 0; t != null && depth < 20; depth++, t = t.getCause() == t ? null : t.getCause()) {
+            root = t;
+            if (t instanceof SQLException sql && sqlState == null) {
+                sqlState = sql.getSQLState();
+            }
+            if (constraint == null && t.getMessage() != null) {
+                Matcher m = CONSTRAINT.matcher(t.getMessage());
+                if (m.find()) {
+                    constraint = m.group(1);
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder(root.getClass().getName());
+        if (sqlState != null) {
+            sb.append(" · SQLState ").append(sqlState);
+        }
+        if (constraint != null) {
+            sb.append(" · constraint ").append(constraint);
+        }
+        for (StackTraceElement f : e.getStackTrace()) {
+            if (f.getClassName().startsWith("uz.yuzplus.")) {
+                sb.append(" · at ").append(f.getClassName(), "uz.yuzplus.".length(), f.getClassName().length())
+                        .append('.').append(f.getMethodName()).append(':').append(f.getLineNumber());
+                break;
+            }
+        }
+        return sb.toString();
     }
 
     public SystemErrorStatus status() {

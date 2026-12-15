@@ -17,6 +17,8 @@ import uz.yuzplus.shared.error.YuzplusException;
  * (≤ 20 000 qator) bu chegaradan ancha kichik.
  *
  * <p>Fayl .xlsx (zip) bo'lmasa (.xls, buzilgan fayl) — o'zgartirmay qaytariladi, xatoni POI beradi.
+ * XV-14: eski .xls (OLE2) ataylab qabul qilinadi — SmartUp va yetkazib beruvchilar shu formatda eksport qiladi. U siqilmagan,
+ * shuning uchun «zip bomba» xavfi yoʻq: xotira fayl hajmiga mutanosib va multipart chegarasi (20 MB) bilan cheklangan.
  */
 public final class ExcelUploadGuard {
 

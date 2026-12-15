@@ -49,11 +49,15 @@ function ActivePill({ active }: { active: boolean }) {
 }
 
 /** Boshqaruv → Omborlar va zonalar (prototip AdminOrg): chapda filial → ombor daraxti, oʻngda ombor maʼlumotlari va zonalar. */
+export const WAREHOUSES_EDIT = "warehouses.edit";
+
 export function WarehousesPage() {
   const t = useTranslations("organization.warehouses");
   const me = useMe();
   const overview = useWarehouseOverview();
-  const canEdit = !!me.data && can(me.data, "warehouses.view");
+  const canView = !!me.data && can(me.data, "warehouses.view");
+  // XV-7: yozish — alohida warehouses.edit (server ham tekshiradi); warehouses.view — faqat koʻrish
+  const canEdit = !!me.data && can(me.data, WAREHOUSES_EDIT);
   const [selected, setSelected] = useState<number | null>(null);
   const [panel, setPanel] = useState<{ id: number | null; branchId: number | null } | null>(null);
   const [closing, setClosing] = useState<WarehouseOverviewItem | null>(null);
@@ -64,7 +68,7 @@ export function WarehousesPage() {
   const setZoneActive = useSetZoneActive();
   const setZoneSellable = useSetZoneSellable();
 
-  if (me.data && !canEdit) return <ForbiddenState description={t("forbidden")} />;
+  if (me.data && !canView) return <ForbiddenState description={t("forbidden")} />;
 
   const items = overview.data ?? [];
   const sel = items.find((w) => w.id === selected) ?? items[0];
@@ -108,9 +112,11 @@ export function WarehousesPage() {
           </h1>
           <p className="mt-1 text-body text-text-secondary">{t("subtitle", { z: formatQuantity(activeZoneCount(items)) })}</p>
         </div>
-        <Button icon={Plus} onClick={() => setPanel({ id: null, branchId: sel?.branchId ?? null })}>
-          {t("new")}
-        </Button>
+        {canEdit ? (
+          <Button icon={Plus} onClick={() => setPanel({ id: null, branchId: sel?.branchId ?? null })}>
+            {t("new")}
+          </Button>
+        ) : null}
       </div>
 
       {overview.error ? (
@@ -163,6 +169,7 @@ export function WarehousesPage() {
 
           <WarehouseDetail
             w={sel}
+            canEdit={canEdit}
             onEdit={() => setPanel({ id: sel.id, branchId: sel.branchId })}
             onClose={() => (sel.active ? (deactivate.reset(), setClosing(sel)) : toast({ tone: "info", title: t("alreadyClosed") }))}
             onActivate={() =>
@@ -222,6 +229,7 @@ export function WarehousesPage() {
 
 function WarehouseDetail({
   w,
+  canEdit,
   onEdit,
   onClose,
   onActivate,
@@ -231,6 +239,7 @@ function WarehouseDetail({
   onZoneSellable,
 }: {
   w: WarehouseOverviewItem;
+  canEdit: boolean;
   onEdit: () => void;
   onClose: () => void;
   onActivate: () => void;
@@ -268,20 +277,22 @@ function WarehouseDetail({
           </div>
           <span className="text-table text-text-secondary">{w.branchName}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {w.active ? (
-            <Button variant="secondary" size="sm" icon={ArchiveX} onClick={onClose}>
-              {t("close")}
+        {canEdit ? (
+          <div className="flex flex-wrap gap-2">
+            {w.active ? (
+              <Button variant="secondary" size="sm" icon={ArchiveX} onClick={onClose}>
+                {t("close")}
+              </Button>
+            ) : (
+              <Button variant="secondary" size="sm" icon={Power} onClick={onActivate}>
+                {t("activate")}
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>
+              {t("edit")}
             </Button>
-          ) : (
-            <Button variant="secondary" size="sm" icon={Power} onClick={onActivate}>
-              {t("activate")}
-            </Button>
-          )}
-          <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>
-            {t("edit")}
-          </Button>
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="rounded-lg border border-border bg-surface">
@@ -301,9 +312,11 @@ function WarehouseDetail({
           <h3 className="text-subtitle">
             {t("zonesT")} <span className="font-normal text-text-secondary">{formatQuantity(w.zones.length)}</span>
           </h3>
-          <Button variant="tertiary" size="sm" icon={Plus} onClick={onAddZone}>
-            {t("zAdd")}
-          </Button>
+          {canEdit ? (
+            <Button variant="tertiary" size="sm" icon={Plus} onClick={onAddZone}>
+              {t("zAdd")}
+            </Button>
+          ) : null}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-body">
@@ -345,7 +358,7 @@ function WarehouseDetail({
                     </td>
                     <td className="px-3 py-[6px] font-medium">{z.name}</td>
                     <td className={cn("px-3 py-[6px] text-table", z.sellable ? "text-success" : "text-text-secondary")}>
-                      {STORAGE_ZONES.includes(z.type) && z.active ? (
+                      {canEdit && STORAGE_ZONES.includes(z.type) && z.active ? (
                         <Switch
                           label={z.sellable ? t("saleOpen") : t("saleClosed")}
                           checked={z.sellable}
@@ -367,9 +380,9 @@ function WarehouseDetail({
                       <ActivePill active={z.active} />
                     </td>
                     <td className="px-3 py-[6px] text-right">
-                      {OPTIONAL_ZONES.includes(z.type) ||
-                      !z.active ||
-                      (z.type === "MAIN" && w.zones.filter((x) => x.type === "MAIN" && x.active).length > 1) ? (
+                      {!canEdit ? null : OPTIONAL_ZONES.includes(z.type) ||
+                        !z.active ||
+                        (z.type === "MAIN" && w.zones.filter((x) => x.type === "MAIN" && x.active).length > 1) ? (
                         <RowMenu items={zoneMenu(z)} label={t("rowMenu")} />
                       ) : (
                         <span className="inline-flex size-[30px] items-center justify-center text-text-disabled" title={t("required")}>

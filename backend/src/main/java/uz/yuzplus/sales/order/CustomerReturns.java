@@ -44,6 +44,7 @@ import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.SearchText;
 
 /**
  * QM — mijozdan qaytarish (prototip StockDocs `qm`; ruxsatlar qm.view / qm.create / qm.approve). Yetkazilgan sotuv asosida:
@@ -116,8 +117,9 @@ class CustomerReturns {
             params.put("st", status.name());
         }
         if (q != null && !q.isBlank()) {
-            where.append(" AND (h.number ILIKE :q OR c.name ILIKE :q OR s.number ILIKE :q)");
-            params.put("q", "%" + q.strip() + "%");
+            // XV-13: % va _ — oddiy belgi (LIKE ekranlash)
+            where.append(" AND (h.number ILIKE :q ESCAPE '\\' OR c.name ILIKE :q ESCAPE '\\' OR s.number ILIKE :q ESCAPE '\\')");
+            params.put("q", "%" + SearchText.likeEscape(q.strip()) + "%");
         }
         String from = """
                  FROM customer_return h

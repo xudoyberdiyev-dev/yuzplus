@@ -121,6 +121,16 @@ class SalesZoneIT {
                 .andExpect(jsonPath("$[?(@.id == " + z + ")]").exists())
                 .andExpect(jsonPath("$[?(@.id == " + zOther + ")]").doesNotExist());
         mvc.perform(get("/api/sales-zones/" + zOther + "/customers").cookie(manager)).andExpect(status().isNotFound());
+        // XV-13: qidiruvda % va _ — oddiy belgi (hammasiga mos kelmaydi)
+        mvc.perform(get("/api/sales-zones").param("q", "%").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + z + ")]").doesNotExist());
+        mvc.perform(get("/api/sales-zones").param("q", "Chil_nzor").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + z + ")]").doesNotExist());
+        mvc.perform(get("/api/sales-zones").param("q", "hilon").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + z + ")]").exists());
 
         // Mijoz: filialda faol zona bor — zonasiz saqlab bo'lmaydi; boshqa filial zonasi — xato
         long c = id(mvc.perform(json(post("/api/counterparties"), manager,

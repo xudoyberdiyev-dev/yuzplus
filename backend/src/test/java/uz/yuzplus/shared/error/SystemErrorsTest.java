@@ -49,4 +49,18 @@ class SystemErrorsTest {
                 .contains("• 1 × DataIntegrityViolationException — /api/receipts")
                 .doesNotContain("/15/");
     }
+
+    /** XV-12: xom xato matni (SQL boʻlagi, STIR/telefon) saqlanmaydi — faqat tur, SQLState, cheklov nomi, kod joyi. */
+    @Test
+    void storedMessageHasNoRawText() {
+        var sql = new java.sql.SQLException(
+                "ERROR: duplicate key value violates unique constraint \"counterparty_tin_key\" Detail: Key (tin)=(123456789) already exists.",
+                "23505");
+        var e = new org.springframework.dao.DataIntegrityViolationException("could not execute statement [insert into counterparty ... +998901234567]", sql);
+        String safe = SystemErrors.safeMessage(e);
+        assertThat(safe).contains("java.sql.SQLException", "SQLState 23505", "constraint counterparty_tin_key")
+                .doesNotContain("123456789", "+998901234567", "insert into");
+        assertThat(SystemErrors.safeMessage(new IllegalStateException("mijoz telefoni +998901234567")))
+                .startsWith("java.lang.IllegalStateException").doesNotContain("+998");
+    }
 }

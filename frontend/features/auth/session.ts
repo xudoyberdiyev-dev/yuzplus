@@ -92,5 +92,14 @@ function csrfHeader(): Record<string, string> {
 /** Login sahifasidan keyin qaytish uchun xavfsiz ichki yo'l (ochiq yo'naltirishdan himoya). */
 export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) return "/";
+  // XV-17: teskari slesh (`/\evil.com`) va boshqaruv belgilari — brauzerlar `\` ni `/` deb oʻqiydi (tashqi manzil)
+  if (/[\\\u0000-\u001f\u007f]/.test(next)) return "/";
+  try {
+    const base = "http://yuzplus.invalid";
+    const url = new URL(next, base);
+    if (url.origin !== base) return "/";
+  } catch {
+    return "/";
+  }
   return next;
 }

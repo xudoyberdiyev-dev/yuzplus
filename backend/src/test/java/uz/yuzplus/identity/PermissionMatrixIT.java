@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
 
-/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157; XB6 branches.edit = 158; DP1 products.noBarcode = 159; OK salesZones.assign, clients.zoneOnly, kpi.view, kpi.plan = 163; V1Y-3 panels.monitor) va 11 rolning standart matritsasi (T12-topshirish §7). */
+/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157; XB6 branches.edit = 158; DP1 products.noBarcode = 159; OK salesZones.assign, clients.zoneOnly, kpi.view, kpi.plan = 163; V1Y-3 panels.monitor; XV-7 warehouses.edit = 173) va 11 rolning standart matritsasi (T12-topshirish §7). */
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 class PermissionMatrixIT {
@@ -29,7 +29,7 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(172);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(173);
         // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
         assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
                 .containsExactly("cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
@@ -82,6 +82,9 @@ class PermissionMatrixIT {
         assertThat(of("ADMIN")).contains("branches.view", "branches.edit");
         assertThat(of("WAREHOUSE_MANAGER")).doesNotContain("branches.view", "branches.edit");
         assertThat(of("BRANCH_MANAGER")).doesNotContain("branches.edit");
+        // XV-7 (15.12): ombor yozish — warehouses.edit, warehouses.view bor rollarga (Direktor, Admin)
+        assertThat(of("DIRECTOR")).contains("warehouses.view", "warehouses.edit");
+        assertThat(of("ADMIN")).contains("warehouses.view", "warehouses.edit");
         // OP1 (egasi 01.12): Operatorda «Boshqa maʼlumotnomalar» yoʻq
         assertThat(of("OPERATOR")).doesNotContain("lookups.view").contains("clients.view");
         // DP1: shtrix-kodsiz — Direktor/Admin; OK: zona biriktirish, KPI — Direktor; operator cheklovi — standartda OPERATOR

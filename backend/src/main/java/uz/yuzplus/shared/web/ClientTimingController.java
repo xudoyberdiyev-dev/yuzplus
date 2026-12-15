@@ -38,6 +38,14 @@ class ClientTimingController {
     private static final Pattern NUMBER_SEGMENT = Pattern.compile("/\\d+(?=/|$)");
     private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
     private static final Logger LOG = LoggerFactory.getLogger(ClientTimingController.class);
+    /** XV-15: foydalanuvchiga daqiqasiga yuborishlar chegarasi — oshganlari jimgina tashlanadi (log toʻlmasin). */
+    static final int PER_MINUTE = 30;
+
+    private final RateLimits limits;
+
+    ClientTimingController(RateLimits limits) {
+        this.limits = limits;
+    }
 
     record TimingEntry(
             @Schema(description = "api — sekin soʻrov, vital — Web Vitals", allowableValues = {"api", "vital"}) String kind,
@@ -58,6 +66,9 @@ class ClientTimingController {
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String user = auth == null ? null : auth.getName();
+        if (!limits.tryAcquire("telemetry", String.valueOf(user), PER_MINUTE)) {
+            return;
+        }
         report.entries().stream().limit(MAX_ENTRIES).map(e -> line(e, user)).filter(Objects::nonNull).forEach(LOG::warn);
     }
 

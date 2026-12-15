@@ -255,4 +255,22 @@ class ChatIT {
         mvc.perform(multipart("/api/messages/files").file(new MockMultipartFile("file", "ovoz.m4a", "audio/mp4", new byte[2048])).with(csrf())
                 .cookie(driver.cookie())).andExpect(status().isCreated()).andExpect(jsonPath("$.audio").value(true));
     }
+
+    /** XV-14: biriktirilmagan fayllar kvotasi va xavfsiz tur (boshqaruv belgili tur — application/octet-stream). */
+    @Test
+    void pendingFilesQuotaAndSafeContentType() throws Exception {
+        Session me = login("OPERATOR", branch());
+        mvc.perform(multipart("/api/messages/files").file(new MockMultipartFile("file", "a.txt", "text/html<script>", new byte[16]))
+                        .with(csrf()).cookie(me.cookie()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contentType").value("application/octet-stream"));
+        for (int i = 1; i < Messages.MAX_PENDING_FILES; i++) {
+            mvc.perform(multipart("/api/messages/files").file(new MockMultipartFile("file", "f" + i + ".txt", "text/plain", new byte[16]))
+                    .with(csrf()).cookie(me.cookie())).andExpect(status().isCreated());
+        }
+        mvc.perform(multipart("/api/messages/files").file(new MockMultipartFile("file", "ortiqcha.txt", "text/plain", new byte[16]))
+                        .with(csrf()).cookie(me.cookie()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("messages.fileQuota"));
+    }
 }

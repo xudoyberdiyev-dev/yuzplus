@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.audit.AuditEntry;
+import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.CurrentActor;
 
@@ -36,10 +39,12 @@ class DeviceController {
 
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
+    private final AuditLog audit;
 
-    DeviceController(JdbcClient jdbc, CurrentActor currentActor) {
+    DeviceController(JdbcClient jdbc, CurrentActor currentActor, AuditLog audit) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
+        this.audit = audit;
     }
 
     private long me() {
@@ -49,14 +54,23 @@ class DeviceController {
     @PostMapping("/api/devices")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Qurilma tokenini ro'yxatdan o'tkazish", description = "Token boshqa xodimda bo'lsa — joriy xodimga o'tadi.")
+    @Operation(summary = "Qurilma tokenini ro'yxatdan o'tkazish", description = "Token boshqa xodimda bo'lsa — faqat u faol bo'lmasa (chiqqan yoki 30 kun ishlatilmagan) joriy xodimga o'tadi (XV-10).")
     @Transactional
     void register(@Valid @RequestBody DeviceRequest r) {
-        jdbc.sql("""
+        long me = me();
+        // XV-10: boshqa xodimning FAOL tokeni (chiqmagan, oxirgi 30 kunda ishlatilgan) jimgina oʻtkazilmaydi —
+        // bildirishnomalarni oʻgʻirlash/toʻxtatishga yoʻl qoʻymaslik uchun; urinish auditga yoziladi (javob — bir xil 204).
+        int changed = jdbc.sql("""
                 INSERT INTO device_token (employee_id, token, platform) VALUES (:e, :t, :p)
-                ON CONFLICT (token) DO UPDATE SET employee_id = :e, platform = :p, active = true, last_seen_at = now()""")
-                .param("e", me()).param("t", r.token()).param("p", r.platform().name())
+                ON CONFLICT (token) DO UPDATE SET employee_id = :e, platform = :p, active = true, last_seen_at = now()
+                WHERE device_token.employee_id = :e OR NOT device_token.active
+                   OR device_token.last_seen_at < now() - INTERVAL '30 days'""")
+                .param("e", me).param("t", r.token()).param("p", r.platform().name())
                 .update();
+        if (changed == 0) {
+            audit.record(new AuditEntry("device.tokenConflict", "device_token", null, null, Map.of("platform", r.platform().name()),
+                    null));
+        }
     }
 
     @PostMapping("/api/devices/remove")

@@ -19,13 +19,16 @@ import uz.yuzplus.shared.error.YuzplusException;
 
 /**
  * Haydovchi mobil ilovasi qurilma tokeni (M2). Faqat DRIVER roli; bazada token emas, SHA-256 xeshi saqlanadi.
- * Token {@code Authorization: Bearer …} sarlavhasida keladi ({@link MobileTokenFilter}). 30 kun ishlatilmasa eskiradi.
+ * Token {@code Authorization: Bearer …} sarlavhasida keladi ({@link MobileTokenFilter}). 30 kun ishlatilmasa eskiradi,
+ * yaratilganidan 90 kun oʻtgach — har holda (XV-18).
  */
 @Service
 public class MobileTokens {
 
     public static final String DRIVER_ROLE = "DRIVER";
     static final String IDLE_DAYS = "30";
+    /** XV-18: mutlaq muddat — ishlatib turilsa ham 90 kundan keyin qayta kirish talab qilinadi. */
+    static final String MAX_DAYS = "90";
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -111,9 +114,11 @@ public class MobileTokens {
         var row = jdbc.sql("""
                 SELECT id, employee_id FROM mobile_device_token
                 WHERE token_hash = :h AND revoked_at IS NULL
-                  AND last_used_at > now() - CAST(:idle || ' days' AS interval)""")
+                  AND last_used_at > now() - CAST(:idle || ' days' AS interval)
+                  AND created_at > now() - CAST(:max || ' days' AS interval)""")
                 .param("h", hash(token))
                 .param("idle", IDLE_DAYS)
+                .param("max", MAX_DAYS)
                 .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)})
                 .optional();
         if (row.isEmpty()) {
