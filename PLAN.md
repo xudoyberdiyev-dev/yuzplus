@@ -22,7 +22,8 @@ V1 da qilinadi (tartib bilan, har biri alohida oynada; har birida «oldin/keyin�
 - [ ] **V1Y-6 DB1** — Direktor prognozi (PLAN → «DB»: DB1 qatori — savdo reja chizigʻi + oy oxiri prognozi, yalpi foyda + marja %, tushgan pul + inkassatsiya %, pul qoldigʻi + «N kuni yetmasligi mumkin») — DB2 bosh sahifasiga mos, dastur dizayni bilan.
 - [ ] **V1Y-7 APK haqiqiy imzo** — egasi «ha». `mobile-apk` workflow release kaliti bilan (GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); secret boʻlmasa — hozirgidek debug. Kalit faylini egasi yaratadi va oʻzi qoʻyadi (yoʻriqnoma `docs/mobil-apk.md`) — sessiya kalit yaratmaydi/kiritmaydi. Haydovchilarga bir martalik qayta oʻrnatish yoʻriqnomasi (avval navbat boʻsh boʻlsin).
 - **V2 ga oʻtdi:** U2x-1…4, B (Buxgalter paneli). Xodimlar kunlik hisoboti — **V2** (egasi 15.12 12:11); boshlashdan oldin mijozdan 9 savol javobi kerak (kelish/ketish qayd usuli, ish boshlanishi va kechikish chegarasi, kechikkan faktura jarimasi, xato jarimasi, kechikib kelish jarimasi, jarimani kim tasdiqlaydi, qaysi rollar, kimga/qachon/qayerga, xodim oʻzi koʻradimi + topshiriqlar manbai).
-- **Repo private** — egasi «ha» dedi, lekin GitHub Actions xarajati (oyiga ~$60–90) aniqlandi → egasidan qayta tasdiq kutilmoqda, OʻZGARTIRMANG.
+- **Repo** — egasi 15.12 12:12: **hozircha ochiq qoladi, V2 boshlanganda yopiladi** (GitHub Actions xarajati ~$60–90/oy va APK havolalari sabab). OʻZGARTIRMANG.
+- **Jadval (egasi: «V1 BUGUN tugasin»):** 15.12 14:00–18:00 (V1Y-1…4) → 18:15–22:30 (V1Y-5…7) → 22:30–00:30 (MON-1 PITR); 16.12 06:00 va 14:00 — faqat qolgan boʻlsa (zaxira).
 
 ## 🔴 MON — ZAXIRADAN TIKLASH SINOVI VA MONITORING (egasi «boshla» 14.12.2026 22:34) — V1, pilotdan oldin, TZ5 dan keyin
 
