@@ -236,7 +236,14 @@
     "safeT": "{days} kun ichida muddati tugaydigan partiya yoʻq",
     "safeD": "Hozircha xavf yoʻq. Yangi kirimlar avtomatik tekshiriladi.",
     "noneInGroup": "Bu guruhda partiya yoʻq",
-    "fixBatch": "Tuzatish"
+    "fixBatch": "Tuzatish",
+    "act": {
+      "menu": "Partiya amallari",
+      "qy": "Taʼminotchiga qaytarish",
+      "price": "Chegirmaga qoʻyish",
+      "quarantine": "Karantinga",
+      "writeOff": "Hisobdan chiqarish"
+    }
   },
   "batchEdit": {
     "title": "Partiyalarni tahrirlash",

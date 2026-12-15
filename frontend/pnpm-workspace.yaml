@@ -1,3 +1,7 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# XV-21: faqat ishlab chiqish vositasi (eslint → cross-spawn, Windows'dagi buyruq inyeksiyasi) — tuzatilgan versiyaga majburlash
+overrides:
+  cross-spawn: ^7.1.2

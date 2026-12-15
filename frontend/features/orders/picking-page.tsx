@@ -33,6 +33,7 @@ import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/u
 import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monitor/panel-monitor";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { FORM_TYPES } from "@/features/orders/invoice-forms";
 import { useBranches } from "@/features/employees/api";
@@ -110,7 +111,13 @@ export function PickingPage() {
   );
   const current: PickTab = tab ?? (mine ? "mine" : "queue");
 
-  if (me.data && !allowed) return <ForbiddenState description={t("picking.forbidden")} />;
+  // V1Y-3 (K3): rahbarga «Ruxsat yoʻq» oʻrniga panel kuzatuvi (faqat koʻrish)
+  if (me.data && !allowed)
+    return can(me.data, MONITOR_PERMISSION) ? (
+      <PanelMonitorFallback kind="picking" />
+    ) : (
+      <ForbiddenState description={t("picking.forbidden")} />
+    );
 
   // NQ: qatʼiy navbat — yigʻuvchi buyurtma tanlamaydi, «Keyingisini olish» navbat boshini beradi
   async function takeNext() {

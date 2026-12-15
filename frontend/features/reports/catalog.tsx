@@ -15,6 +15,7 @@ import {
   Scale,
   ScanBarcode,
   ScrollText,
+  Star,
   Timer,
   TrendingUp,
   Target,
@@ -28,6 +29,9 @@ import { useTranslations } from "next-intl";
 import { EmptyState, ForbiddenState } from "@/components/ui/system-states";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { toast } from "@/components/ui/toast";
+import { favoriteEntries } from "@/lib/report-prefs";
+import { useReportPrefs, useToggleFavorite } from "./prefs-api";
 import { MyReports } from "./saved-reports";
 
 export type ReportKey =
@@ -331,12 +335,23 @@ export function groupedReports(perms: string[]): { group: ReportGroup; items: Re
 }
 
 export function ReportsCatalog() {
-  const t = useTranslations("reports.catalog");
   const me = useMe();
   if (!me.data) return null;
-  const groups = groupedReports(me.data.permissions);
-  if (!can(me.data, "reports.all") && !can(me.data, "reports.view") && !can(me.data, "reports.own") && groups.length === 0)
-    return <ForbiddenState description={t("forbidden")} />;
+  return (
+    <Catalog
+      perms={me.data.permissions}
+      forbidden={!can(me.data, "reports.all") && !can(me.data, "reports.view") && !can(me.data, "reports.own")}
+    />
+  );
+}
+
+function Catalog({ perms, forbidden }: { perms: string[]; forbidden: boolean }) {
+  const t = useTranslations("reports.catalog");
+  const prefs = useReportPrefs();
+  const favorites = prefs.data?.favorites ?? [];
+  const groups = groupedReports(perms);
+  const favs = favoriteEntries(visibleReports(perms), favorites);
+  if (forbidden && groups.length === 0) return <ForbiddenState description={t("forbidden")} />;
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -346,6 +361,21 @@ export function ReportsCatalog() {
       <MyReports
         allowed={(href) => groups.some((g) => g.items.some((r) => r.href !== null && href.split("?")[0] === r.href.split("?")[0]))}
       />
+      {favs.length > 0 ? (
+        <section className="flex flex-col gap-3" aria-labelledby="reports-group-favorites">
+          <h2 id="reports-group-favorites" className="flex items-center gap-1.5 text-subtitle">
+            <Star size={18} strokeWidth={1.5} className="fill-current text-warning" aria-hidden />
+            {t("favorites")}
+          </h2>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+            {favs.map((r) => (
+              <li key={r.key}>
+                <ReportCard entry={r} favorite />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {groups.length === 0 ? (
         <EmptyState icon={ChartColumn} title={t("emptyTitle")} description={t("emptyDescription")} />
       ) : (
@@ -357,7 +387,7 @@ export function ReportsCatalog() {
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
               {g.items.map((r) => (
                 <li key={r.key}>
-                  <ReportCard entry={r} />
+                  <ReportCard entry={r} favorite={favorites.includes(r.key)} />
                 </li>
               ))}
             </ul>
@@ -368,20 +398,22 @@ export function ReportsCatalog() {
   );
 }
 
-function ReportCard({ entry: r }: { entry: ReportEntry }) {
+function ReportCard({ entry: r, favorite }: { entry: ReportEntry; favorite: boolean }) {
   const t = useTranslations("reports.catalog");
+  const toggle = useToggleFavorite();
   const Icon = r.icon;
+  const title = t(`items.${r.key}.title`);
   const body = (
     <>
       <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-primary-soft text-primary">
         <Icon size={20} strokeWidth={1.5} aria-hidden />
       </span>
-      <span className={`flex min-w-0 flex-1 flex-col gap-1 ${r.cost ? "pr-[72px]" : ""}`}>
-        <span className="text-body font-semibold">{t(`items.${r.key}.title`)}</span>
+      <span className={`flex min-w-0 flex-1 flex-col gap-1 ${r.cost ? "pr-[104px]" : "pr-8"}`}>
+        <span className="text-body font-semibold">{title}</span>
         <span className="text-caption text-text-secondary">{t(`items.${r.key}.description`)}</span>
       </span>
       {r.cost && (
-        <span className="absolute top-3 right-3 flex h-[22px] items-center gap-1 rounded-md bg-background px-2 text-caption font-medium text-text-secondary">
+        <span className="absolute top-3 right-12 flex h-[22px] items-center gap-1 rounded-md bg-background px-2 text-caption font-medium text-text-secondary">
           <Lock size={12} strokeWidth={1.5} aria-hidden /> {t("costTag")}
         </span>
       )}
@@ -389,11 +421,28 @@ function ReportCard({ entry: r }: { entry: ReportEntry }) {
     </>
   );
   const cls = "relative flex h-full min-h-24 items-start gap-3 rounded-[10px] border border-border bg-surface p-4 text-left";
-  return r.href ? (
-    <Link href={r.href} className={`${cls} hover:bg-background`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
+  return (
+    <div className="relative h-full">
+      {r.href ? (
+        <Link href={r.href} className={`${cls} hover:bg-background`}>
+          {body}
+        </Link>
+      ) : (
+        <div className={cls}>{body}</div>
+      )}
+      <button
+        type="button"
+        aria-pressed={favorite}
+        aria-label={favorite ? t("favoriteRemove", { name: title }) : t("favoriteAdd", { name: title })}
+        title={favorite ? t("favoriteRemove", { name: title }) : t("favoriteAdd", { name: title })}
+        disabled={toggle.isPending}
+        onClick={() =>
+          toggle.mutate({ reportKey: r.key, favorite: !favorite }, { onError: (e) => toast({ tone: "danger", title: e.message }) })
+        }
+        className={`absolute top-2 right-2 flex size-9 items-center justify-center rounded-md hover:bg-background ${favorite ? "text-warning" : "text-text-disabled hover:text-text-secondary"}`}
+      >
+        <Star size={18} strokeWidth={1.5} className={favorite ? "fill-current" : undefined} aria-hidden />
+      </button>
+    </div>
   );
 }

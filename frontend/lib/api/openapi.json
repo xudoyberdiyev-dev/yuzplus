@@ -162,6 +162,9 @@
     "description" : "Mashinalar",
     "name" : "vehicles"
   }, {
+    "description" : "Panellar kuzatuvi (rahbar)",
+    "name" : "panel-monitor"
+  }, {
     "description" : "Qoldiqlar",
     "name" : "stock"
   }, {
@@ -821,7 +824,7 @@
     "/api/auth/login-info" : {
       "get" : {
         "description" : "Yordam telefoni, ish vaqti va faol rollar soni.",
-        "operationId" : "get_32",
+        "operationId" : "get_33",
         "responses" : {
           "200" : {
             "content" : {
@@ -1868,7 +1871,7 @@
     "/api/branch-sales/{id}/shortage" : {
       "get" : {
         "description" : "Ochiqmi, summa (prices.cost) va hal qilish tarixi.",
-        "operationId" : "get_31",
+        "operationId" : "get_32",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2672,7 +2675,7 @@
     },
     "/api/cash-panel" : {
       "get" : {
-        "operationId" : "get_30",
+        "operationId" : "get_31",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4069,7 +4072,7 @@
     },
     "/api/customer-returns/{id}" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4775,7 +4778,7 @@
     },
     "/api/devices" : {
       "post" : {
-        "description" : "Token boshqa xodimda bo'lsa — joriy xodimga o'tadi.",
+        "description" : "Token boshqa xodimda bo'lsa — faqat u faol bo'lmasa (chiqqan yoki 30 kun ishlatilmagan) joriy xodimga o'tadi (XV-10).",
         "operationId" : "register",
         "requestBody" : {
           "content" : {
@@ -6274,7 +6277,7 @@
     },
     "/api/home/accountant" : {
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6302,7 +6305,7 @@
     },
     "/api/home/branch" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6391,7 +6394,7 @@
     },
     "/api/home/director" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7199,7 +7202,7 @@
     },
     "/api/invoice-tasks/{id}" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7799,6 +7802,35 @@
         "tags" : [ "marking" ]
       }
     },
+    "/api/marking/monitor" : {
+      "get" : {
+        "description" : "Markirovkachilar, navbat va jarayondagi buyurtmalar. branchId — tepada tanlangan filial (barcha filiallarni koʻradiganlar uchun); boshqalar faqat oʻz filiali.",
+        "operationId" : "marking",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkingMonitor"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V1Y-3: markirovka paneli kuzatuvi (faqat koʻrish)",
+        "tags" : [ "panel-monitor" ]
+      }
+    },
     "/api/marking/next" : {
       "post" : {
         "description" : "Qatʼiy navbat: avval shu markirovkachiga navbatsiz berilgani, keyin shoshilinch, keyin eng eski boshlanmagan; markirovka darhol boshlanadi. Parallel chaqiruvda ikki markirovkachi bir buyurtmani olmaydi. Navbat boʻsh — 409.",
@@ -7822,7 +7854,7 @@
     "/api/marking/orders/{id}" : {
       "get" : {
         "description" : "Qatorlar, partiyalar, hisoblagichlar va faol kodlar.",
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -9343,7 +9375,7 @@
     "/api/nav/badges" : {
       "get" : {
         "description" : "Tasdiq kutayotgan buyurtmalar, jo'natishga tayyorlar, muddati 90 kun ichida tugaydigan partiyalar (o'tgan bo'lsa — danger). Ruxsat yo'q bo'lsa — null.",
-        "operationId" : "get_23",
+        "operationId" : "get_24",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -10965,7 +10997,7 @@
     "/api/orders/monitor" : {
       "get" : {
         "description" : "Bosqichlar ustunlari, taymerlar, kechikkanlar (Navbatda … Yuklanmoqda).",
-        "operationId" : "monitor",
+        "operationId" : "monitor_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11012,6 +11044,35 @@
         },
         "summary" : "Bugun yakunlanganlar (Yig'uvchi)",
         "tags" : [ "orders" ]
+      }
+    },
+    "/api/orders/pick-monitor" : {
+      "get" : {
+        "description" : "Yigʻuvchilar, navbat va yigʻilayotgan buyurtmalar. branchId — tepada tanlangan filial (barcha filiallarni koʻradiganlar uchun); boshqalar faqat oʻz filiali.",
+        "operationId" : "picking",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PickingMonitor"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V1Y-3: yigʻish paneli kuzatuvi (faqat koʻrish)",
+        "tags" : [ "panel-monitor" ]
       }
     },
     "/api/orders/pick-panel" : {
@@ -16228,7 +16289,7 @@
     },
     "/api/reconciliations/{id}" : {
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_23",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -17558,6 +17619,111 @@
           }
         },
         "summary" : "Bugungi natijam (Yig'uvchi)",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs" : {
+      "get" : {
+        "description" : "Faqat joriy foydalanuvchiniki.",
+        "operationId" : "get_22",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrefsView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hisobotlar: mening sevimlilarim va saqlangan filtrlarim",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs/favorites" : {
+      "put" : {
+        "description" : "Javob — yangilangan sevimlilar roʻyxati.",
+        "operationId" : "favorite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FavoriteBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hisobotni sevimlilarga qoʻshish / olib tashlash",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs/filters" : {
+      "post" : {
+        "description" : "Bir hisobotda bir xil nom — yangilanadi; hisobotga 20 tagacha; parametrlar 4 KB gacha.",
+        "operationId" : "saveFilter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FilterBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedFilter"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Joriy filtrlarni nom bilan saqlash",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs/filters/{id}" : {
+      "delete" : {
+        "description" : "Faqat oʻz filtri.",
+        "operationId" : "deleteFilter",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Saqlangan filtrni oʻchirish",
         "tags" : [ "reports" ]
       }
     },
@@ -21871,6 +22037,35 @@
         },
         "summary" : "Yakunlangan reyslarim (haydovchi)",
         "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/monitor" : {
+      "get" : {
+        "description" : "Haydovchilar, joʻnatishni kutayotganlar va faol reyslar. branchId — tepada tanlangan filial (barcha filiallarni koʻradiganlar uchun); boshqalar faqat oʻz filiali.",
+        "operationId" : "monitor",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryMonitor"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V1Y-3: haydovchi paneli kuzatuvi (faqat koʻrish)",
+        "tags" : [ "panel-monitor" ]
       }
     },
     "/api/trips/online" : {
@@ -30876,6 +31071,37 @@
           }
         }
       },
+      "DeliveryMonitor" : {
+        "type" : "object",
+        "properties" : {
+          "returnWaitHours" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "«Qaytish kutilmoqda» chegarasi, soat"
+          },
+          "staff" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PanelDriver"
+            }
+          },
+          "trips" : {
+            "type" : "array",
+            "description" : "Faol reyslar — eng uzoq davom etayotgani birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/PanelTrip"
+            }
+          },
+          "waiting" : {
+            "type" : "array",
+            "description" : "Joʻnatishni kutayotganlar — eng eskisi birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/PanelReady"
+            }
+          }
+        },
+        "required" : [ "returnWaitHours", "staff", "trips", "waiting" ]
+      },
       "Denomination" : {
         "type" : "object",
         "properties" : {
@@ -32453,6 +32679,18 @@
         },
         "required" : [ "active", "categories", "countries", "inactive", "manufacturers", "supplyEmployees" ]
       },
+      "FavoriteBody" : {
+        "type" : "object",
+        "properties" : {
+          "favorite" : {
+            "type" : "boolean"
+          },
+          "reportKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "favorite", "reportKey" ]
+      },
       "FavoritesRequest" : {
         "type" : "object",
         "properties" : {
@@ -32514,6 +32752,24 @@
           }
         },
         "required" : [ "audio", "contentType", "fileName", "id", "image", "sizeBytes" ]
+      },
+      "FilterBody" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "reportKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "params", "reportKey" ]
       },
       "FilterOption" : {
         "type" : "object",
@@ -33018,6 +33274,10 @@
             "type" : "string",
             "description" : "Filiallararo (guruh ichidagi) ochiq qarz — jamilarga kirmaydi"
           },
+          "monthKpi" : {
+            "$ref" : "#/components/schemas/MonthKpi",
+            "description" : "V1Y-6 DB1: oy boshidan KPI"
+          },
           "operators" : {
             "type" : "array",
             "items" : {
@@ -33074,7 +33334,7 @@
             }
           }
         },
-        "required" : [ "approvals", "attention", "avgSale", "branches", "cashNow", "customerDebt", "customerDebtBy", "daily", "expenses", "expensesPrev", "from", "groupDebt", "operators", "orderStatuses", "sales", "salesDocs", "salesPrev", "staleDays", "supplierDebt", "supplierDebtBy", "to", "today", "topDebtors" ]
+        "required" : [ "approvals", "attention", "avgSale", "branches", "cashNow", "customerDebt", "customerDebtBy", "daily", "expenses", "expensesPrev", "from", "groupDebt", "monthKpi", "operators", "orderStatuses", "sales", "salesDocs", "salesPrev", "staleDays", "supplierDebt", "supplierDebtBy", "to", "today", "topDebtors" ]
       },
       "HomeAccount" : {
         "type" : "object",
@@ -35931,6 +36191,32 @@
         },
         "required" : [ "assigned", "id", "name" ]
       },
+      "MarkingMonitor" : {
+        "type" : "object",
+        "properties" : {
+          "inProgress" : {
+            "type" : "array",
+            "description" : "Jarayonda — eng uzoq davom etayotgani birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkQueueItem"
+            }
+          },
+          "staff" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PanelStaff"
+            }
+          },
+          "waiting" : {
+            "type" : "array",
+            "description" : "Boshlanmagan — eng uzoq kutayotgani birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkQueueItem"
+            }
+          }
+        },
+        "required" : [ "inProgress", "staff", "waiting" ]
+      },
       "MarkupLine" : {
         "type" : "object",
         "properties" : {
@@ -36541,6 +36827,76 @@
           }
         },
         "required" : [ "avgDelayDays", "month" ]
+      },
+      "MonthKpi" : {
+        "type" : "object",
+        "properties" : {
+          "avgDailyOut" : {
+            "type" : "string",
+            "description" : "Oxirgi 30 kun oʻrtacha kunlik chiqim (kassa/bank); chiqim yoʻq — null"
+          },
+          "cashDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pul qoldigʻi necha kunga yetadi; 30 kunda chiqim yoʻq — null"
+          },
+          "cashWarnDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "cashDays ≤ shu chegara — ogohlantirish"
+          },
+          "collected" : {
+            "type" : "string",
+            "description" : "Oy boshidan mijozlardan tushgan pul"
+          },
+          "collectionPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Inkassatsiya: tushgan pul ÷ savdo, %; savdo yoʻq — null"
+          },
+          "elapsedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "forecast" : {
+            "type" : "string",
+            "description" : "Oy oxiri prognozi (chiziqli)"
+          },
+          "forecastPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Prognoz ÷ reja, %"
+          },
+          "gross" : {
+            "type" : "string",
+            "description" : "Yalpi foyda (QQSsiz) — faqat tannarx koʻrish ruxsati (prices.cost) bilan"
+          },
+          "marginPct" : {
+            "type" : "string",
+            "description" : "Marja % (1 kasr) — faqat prices.cost bilan; savdo yoʻq — null"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "YYYY-MM"
+          },
+          "monthDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plan" : {
+            "type" : "string",
+            "description" : "Oy rejasi (QQS bilan); reja yoʻq — null"
+          },
+          "planPct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Savdo ÷ reja, %"
+          },
+          "sales" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cashWarnDays", "collected", "elapsedDays", "forecast", "month", "monthDays", "sales" ]
       },
       "Move" : {
         "type" : "object",
@@ -39188,6 +39544,161 @@
         },
         "required" : [ "accounts", "balances", "customerDueSoon", "customerDueToday", "days", "draftPayments", "draftPaymentsAmount", "expense", "expenses", "expensesTotal", "flows", "from", "income", "pendingOps", "pendingOpsAmount", "recent", "to" ]
       },
+      "PanelDriver" : {
+        "type" : "object",
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "doneToday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bugun yakunlagan reyslari (Toshkent vaqti)"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Faol reys holati boshlangan payt"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Faol reys"
+          },
+          "tripNumber" : {
+            "type" : "string"
+          },
+          "tripStatus" : {
+            "type" : "string",
+            "enum" : [ "PLANNED", "IN_TRANSIT", "RETURN_WAIT", "DONE", "CANCELLED" ]
+          }
+        },
+        "required" : [ "doneToday", "id", "name" ]
+      },
+      "PanelReady" : {
+        "type" : "object",
+        "properties" : {
+          "customer" : {
+            "type" : "string"
+          },
+          "deliveryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "places" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "readyAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "«Hujjatlashtirilmoqda»ga oʻtgan payt"
+          },
+          "region" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "customer", "id", "number", "places", "readyAt" ]
+      },
+      "PanelStaff" : {
+        "type" : "object",
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "doneToday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bugun yakunlaganlari (Toshkent vaqti)"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Hozir ishlayotgan buyurtma"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Faol ish boshlangan payt"
+          }
+        },
+        "required" : [ "doneToday", "id", "name" ]
+      },
+      "PanelTrip" : {
+        "type" : "object",
+        "properties" : {
+          "delivered" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Yetkazilgan (toʻliq yoki qisman)"
+          },
+          "driver" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "late" : {
+            "type" : "boolean",
+            "description" : "Chegaradan oshgan (faqat «Qaytish kutilmoqda»)"
+          },
+          "marked" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Natijasi belgilangan"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "plateNumber" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Shu holat boshlangan payt: Rejalashtirilgan — tuzilgan, Yoʻlda — joʻnagan, Qaytish kutilmoqda — yakunlangan"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PLANNED", "IN_TRANSIT", "RETURN_WAIT", "DONE", "CANCELLED" ]
+          },
+          "stops" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Faol bekatlar"
+          },
+          "tripDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "delivered", "driver", "id", "late", "marked", "number", "plateNumber", "since", "status", "stops", "tripDate" ]
+      },
       "PartialRequest" : {
         "type" : "object",
         "properties" : {
@@ -40059,6 +40570,32 @@
         },
         "required" : [ "assigned", "id", "name" ]
       },
+      "PickingMonitor" : {
+        "type" : "object",
+        "properties" : {
+          "inProgress" : {
+            "type" : "array",
+            "description" : "Yigʻilmoqda — eng uzoq davom etayotgani birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/PickQueueItem"
+            }
+          },
+          "staff" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PanelStaff"
+            }
+          },
+          "waiting" : {
+            "type" : "array",
+            "description" : "Navbatda (vaqt berilgan) — eng uzoq kutayotgani birinchi",
+            "items" : {
+              "$ref" : "#/components/schemas/PickQueueItem"
+            }
+          }
+        },
+        "required" : [ "inProgress", "staff", "waiting" ]
+      },
       "PickupRequest" : {
         "type" : "object",
         "properties" : {
@@ -40494,6 +41031,25 @@
             "enum" : [ "ACTUAL", "DOCUMENT" ]
           }
         }
+      },
+      "PrefsView" : {
+        "type" : "object",
+        "properties" : {
+          "favorites" : {
+            "type" : "array",
+            "description" : "Sevimli hisobotlar kalitlari (qoʻshilgan tartibda)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "filters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedFilter"
+            }
+          }
+        },
+        "required" : [ "favorites", "filters" ]
       },
       "PreviousOrder" : {
         "type" : "object",
@@ -41310,6 +41866,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "mnn" : {
+            "type" : "string",
+            "description" : "V1Y-1: xalqaro nomi (MNN)"
+          },
           "name" : {
             "type" : "string"
           },
@@ -41471,6 +42031,12 @@
             "maximum" : 1000000,
             "minimum" : 1
           },
+          "mnn" : {
+            "type" : "string",
+            "description" : "V1Y-1: xalqaro nomi (MNN), ixtiyoriy; bo'sh — yo'q",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
           "name" : {
             "type" : "string",
             "maxLength" : 300,
@@ -41587,6 +42153,10 @@
           "minQty" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "mnn" : {
+            "type" : "string",
+            "description" : "V1Y-1: xalqaro nomi (MNN)"
           },
           "name" : {
             "type" : "string"
@@ -44944,6 +45514,34 @@
           }
         },
         "required" : [ "roles" ]
+      },
+      "SavedFilter" : {
+        "type" : "object",
+        "description" : "Saqlangan filtr: hisobot URL soʻrov parametrlari nom bilan",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "URL soʻrov parametrlari (kalit → qiymat)"
+          },
+          "reportKey" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "name", "params", "reportKey", "updatedAt" ]
       },
       "ScanRequest" : {
         "type" : "object",

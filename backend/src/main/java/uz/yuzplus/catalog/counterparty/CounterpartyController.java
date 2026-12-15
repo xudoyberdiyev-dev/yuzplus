@@ -232,7 +232,7 @@ class CounterpartyController {
             Authentication auth) {
         require(auth, role != Role.SUPPLIER ? "clients.view" : "suppliers.view");
         detail(id);
-        return documents.history(id);
+        return documents.history(actor(), id);
     }
 
     @GetMapping("/price-type-customers")

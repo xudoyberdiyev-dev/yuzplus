@@ -2,6 +2,7 @@ package uz.yuzplus.identity.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,13 +49,18 @@ class SettingsIT {
     SystemSettings settings;
 
     private Cookie loginAs(String role) throws Exception {
+        return loginAs(role, null);
+    }
+
+    private Cookie loginAs(String role, Long branchId) throws Exception {
         String login = "st" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.sql("""
-                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
-                SELECT :login, 'Sinov ' || :role, id, :hash, false FROM role WHERE code = :role""")
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password, branch_id)
+                SELECT :login, 'Sinov ' || :role, id, :hash, false, :branch FROM role WHERE code = :role""")
                 .param("login", login)
                 .param("hash", encoder.encode(PASSWORD))
                 .param("role", role)
+                .param("branch", branchId)
                 .update();
         MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
@@ -231,6 +237,32 @@ class SettingsIT {
         jdbc.sql("UPDATE print_setting SET invoice_variant = 'PRICE'").update();
         jdbc.sql("UPDATE branch SET director_employee_id = NULL, accountant_employee_id = NULL WHERE id = :b").param("b", branch).update();
     }
+    /** XV-8: settings.edit berilgan, bitta filial bilan cheklangan rol boshqa filial imzochilarini koʻrmaydi va oʻzgartira olmaydi. */
+    @Test
+    void signersAreBranchScoped() throws Exception {
+        long own = jdbc.sql("SELECT id FROM branch WHERE active ORDER BY id LIMIT 1").query(Long.class).single();
+        var rnd = java.util.concurrent.ThreadLocalRandom.current();
+        String code = "X" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        long other = jdbc.sql("""
+                INSERT INTO branch (company_id, code, name, legal_name, tin)
+                SELECT company_id, :c, 'Filial ' || :c, 'MChJ', :t FROM branch WHERE id = :own RETURNING id""")
+                .param("c", code)
+                .param("t", String.valueOf(600_000_000L + rnd.nextLong(99_999_999L)))
+                .param("own", own)
+                .query(Long.class)
+                .single();
+        String role = uz.yuzplus.TestRoles.copy(jdbc, "T_BM_SETTINGS", "BRANCH_MANAGER", "settings.edit");
+        jdbc.sql("UPDATE role SET scope = 'own' WHERE code = :c").param("c", role).update();
+        Cookie limited = loginAs(role, own);
+        mvc.perform(put("/api/settings/print/signers/" + other).with(csrf()).cookie(limited).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"headId\":null,\"accountantId\":null}")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/settings/print/signers/" + own).with(csrf()).cookie(limited).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"headId\":null,\"accountantId\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.print.signers[*].branchId", hasItem((int) own)))
+                .andExpect(jsonPath("$.print.signers[*].branchId", not(hasItem((int) other))));
+    }
+
     /** Q12-5 «Hozirgi taʼsir»: oxirgi 30 kun hisoblagichlari (kassa chiqimi tasdigʻi, kun yopish farqi, PIN bloklanishi). */
     @Test
     void effectsCountLast30Days() throws Exception {

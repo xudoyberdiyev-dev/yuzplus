@@ -56,7 +56,7 @@ class PlanFactReport {
 
     private record Move(LocalDate d, Long branch, Long operator, Long zone, Long maker, BigDecimal amount) {}
 
-    private record Plan(long operatorId, long branchId, Money month) {}
+    record Plan(long operatorId, long branchId, Money month) {}
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -250,7 +250,7 @@ class PlanFactReport {
     }
 
     /** Oyga kesishgan faol rejalar (operator filiali — xodim filiali). */
-    private List<Plan> plans(YearMonth m, Long branchId) {
+    List<Plan> plans(YearMonth m, Long branchId) {
         LocalDate f = m.atDay(1);
         LocalDate t = m.atEndOfMonth();
         return jdbc.sql("""

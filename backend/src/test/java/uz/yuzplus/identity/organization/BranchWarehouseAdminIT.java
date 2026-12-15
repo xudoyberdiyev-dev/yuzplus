@@ -275,6 +275,32 @@ class BranchWarehouseAdminIT {
                 .containsExactly("ADMIN", "DIRECTOR");
     }
 
+    /** XV-7 (15.12): ombor/zonalarni yozish — faqat warehouses.edit; «koʻrish» kaliti bilan faqat koʻriladi. Mavjud egalar saqlangan. */
+    @Test
+    void warehouseWritesNeedWarehousesEditNotView() throws Exception {
+        Cookie director = loginAs("DIRECTOR", null);
+        long id = branch(director);
+        String viewer = uz.yuzplus.TestRoles.copy(jdbc, "T_WHS_VIEW_ONLY", "BRANCH_MANAGER", "warehouses.view");
+        jdbc.sql("DELETE FROM role_permission WHERE permission_key = 'warehouses.edit' AND role_id = (SELECT id FROM role WHERE code = :c)")
+                .param("c", viewer).update();
+        Cookie view = loginAs(viewer, id);
+        mvc.perform(get("/api/warehouses/overview").cookie(view)).andExpect(status().isOk());
+        mvc.perform(json(post("/api/warehouses"), view, "{\"branchId\":" + id + ",\"name\":\"Koʻrish kaliti\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/warehouses/1/zones"), view, "{\"type\":\"COLD\"}")).andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/warehouses/1/deactivate"), view, "{\"reason\":\"Sinov\"}")).andExpect(status().isForbidden());
+        // Migratsiya: warehouses.view bor har bir rolga warehouses.edit ham berilgan (mavjud huquq saqlanadi)
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission v JOIN role r ON r.id = v.role_id
+                WHERE v.permission_key = 'warehouses.view' AND r.system
+                  AND NOT EXISTS (SELECT 1 FROM role_permission e WHERE e.role_id = v.role_id AND e.permission_key = 'warehouses.edit')""")
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("""
+                SELECT r.code FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'warehouses.edit' AND r.code IN ('DIRECTOR', 'ADMIN') ORDER BY r.code""").query(String.class).list())
+                .containsExactly("ADMIN", "DIRECTOR");
+    }
+
     @Test
     void warehouseLifecycleAndPermissions() throws Exception {
         Cookie admin = loginAs("ADMIN", null);

@@ -46,6 +46,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monitor/panel-monitor";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
 import { describeError } from "@/features/setup/form-error";
@@ -140,7 +141,13 @@ export function MarkingPage() {
     refetchInterval: queuePoll,
   });
 
-  if (me.data && !allowed) return <ForbiddenState description={t("marking.forbidden")} />;
+  // V1Y-3 (K3): rahbarga «Ruxsat yoʻq» oʻrniga panel kuzatuvi (faqat koʻrish)
+  if (me.data && !allowed)
+    return can(me.data, MONITOR_PERMISSION) ? (
+      <PanelMonitorFallback kind="marking" />
+    ) : (
+      <ForbiddenState description={t("marking.forbidden")} />
+    );
   const waiting = (queue.data ?? []).filter((o) => !o.markerId).length;
   const current = tab ?? (mine.data ? "mine" : "queue");
   const branchName = branches.data?.find((b) => b.id === me.data?.branchId)?.name;

@@ -15,6 +15,7 @@ import uz.yuzplus.purchasing.receipt.ReceiptModels.DiscountKind;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.SearchText;
 
 /**
  * YB bonus balansi sahifasi (SPEC 5.1, 3 «Pul → YB qarzi va bonus balans»): balans faqat jurnaldan (supplier_bonus_ledger),
@@ -79,7 +80,8 @@ public class BonusBalances {
         if (!actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
-        String q = query == null || query.isBlank() ? null : "%" + query.strip().toLowerCase() + "%";
+        // XV-13: % va _ — oddiy belgi (LIKE ekranlash)
+        String q = query == null || query.isBlank() ? null : "%" + SearchText.likeEscape(query.strip().toLowerCase(java.util.Locale.ROOT)) + "%";
         record Raw(long supplierId, String supplier, String tin, BigDecimal balance, BigDecimal pending, int pendingCount,
                 java.sql.Date nextBonusDate, java.sql.Timestamp lastMoveAt) {}
         List<Raw> raw = jdbc.sql("""
@@ -92,7 +94,7 @@ public class BonusBalances {
                        coalesce(pen.cnt, 0)::int AS pending_count, pen.next_date AS next_bonus_date, led.last_move AS last_move_at
                 FROM counterparty c LEFT JOIN led ON led.supplier_id = c.id LEFT JOIN pen ON pen.supplier_id = c.id
                 WHERE (led.supplier_id IS NOT NULL OR pen.supplier_id IS NOT NULL)
-                  AND (CAST(:q AS text) IS NULL OR lower(c.name) LIKE :q OR c.tin LIKE :q)
+                  AND (CAST(:q AS text) IS NULL OR lower(c.name) LIKE :q ESCAPE '\\' OR c.tin LIKE :q ESCAPE '\\')
                 ORDER BY coalesce(led.balance, 0) DESC, c.name""")
                 .param("b", branchId)
                 .param("q", q)

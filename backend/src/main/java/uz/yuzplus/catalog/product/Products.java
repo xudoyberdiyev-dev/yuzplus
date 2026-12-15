@@ -52,7 +52,7 @@ public class Products {
                    p.ikpu, p.farm_id, e.full_name AS supply_employee, p.controlled, p.marked, p.prescription, p.vat_rate,
                    p.min_qty, p.max_qty, coalesce(st.qty, 0) AS stock, pr.amount AS price, p.note, p.active,
                    (SELECT string_agg(DISTINCT l.location, ', ') FROM product_location l JOIN warehouse lw ON lw.id = l.warehouse_id
-                    WHERE l.product_id = p.id AND (:allStock OR lw.branch_id = :stockBranch)) AS location
+                    WHERE l.product_id = p.id AND (:allStock OR lw.branch_id = :stockBranch)) AS location, p.mnn
             """;
 
     /** Filtrlar uchun asosiy FROM (count va variantlar). */
@@ -254,14 +254,14 @@ public class Products {
                 String manufacturer, Long categoryId, String category, Long countryId, String country, long unitId, String unit,
                 Long supplyEmployeeId, String supplyEmployee, String ikpu, String farmId, boolean controlled, boolean marked,
                 boolean prescription, BigDecimal vatRate, Integer minQty, Integer maxQty, String dosageForm, String dose, Integer packQty,
-                Integer perPack, String note, boolean active, boolean vatExempt, boolean hasMovements) {}
+                Integer perPack, String note, boolean active, boolean vatExempt, boolean hasMovements, String mnn) {}
         Optional<Base> base = jdbc.sql("""
                 SELECT p.id, p.code, p.name, p.contract_name, p.classifier_name, p.manufacturer_id, m.name AS manufacturer,
                        p.category_id, c.name AS category, p.country_id, co.name AS country, p.unit_id, u.name AS unit,
                        p.supply_employee_id, e.full_name AS supply_employee, p.ikpu, p.farm_id, p.controlled, p.marked,
                        p.prescription, p.vat_rate, p.min_qty, p.max_qty, p.dosage_form, p.dose, p.pack_qty, p.per_pack, p.note,
                        p.active, p.vat_exempt,
-                       EXISTS (SELECT 1 FROM stock_move sm WHERE sm.product_id = p.id) AS has_movements
+                       EXISTS (SELECT 1 FROM stock_move sm WHERE sm.product_id = p.id) AS has_movements, p.mnn
                 FROM product p
                 JOIN unit u ON u.id = p.unit_id
                 LEFT JOIN manufacturer m ON m.id = p.manufacturer_id
@@ -289,7 +289,7 @@ public class Products {
                 new Ref(b.unitId(), b.unit()), ref(b.supplyEmployeeId(), b.supplyEmployee()), b.ikpu(), b.farmId(), barcodes(id),
                 b.controlled(), b.marked(), b.prescription(), vat(b.vatRate()), b.minQty(), b.maxQty(),
                 b.dosageForm() == null ? null : DosageForm.valueOf(b.dosageForm()), b.dose(), b.packQty(), b.perPack(), b.note(), b.active(),
-                b.vatExempt(), b.hasMovements(), history, locations(id)));
+                b.vatExempt(), b.hasMovements(), history, locations(id), b.mnn()));
     }
 
     @Transactional(readOnly = true)
@@ -338,9 +338,9 @@ public class Products {
         long id = jdbc.sql("""
                 INSERT INTO product (code, name, contract_name, classifier_name, manufacturer_id, category_id, country_id, unit_id,
                                      supply_employee_id, ikpu, farm_id, controlled, marked, prescription, vat_rate, min_qty, max_qty,
-                                     dosage_form, dose, pack_qty, per_pack, note, vat_exempt)
+                                     dosage_form, dose, pack_qty, per_pack, note, vat_exempt, mnn)
                 VALUES (:code, :name, :contract, :classifier, :manufacturer, :category, :country, :unit, :supply, :ikpu, :farm,
-                        :controlled, :marked, :prescription, :vat, :min, :max, :form, :dose, :pack, :perPack, :note, :vatExempt)
+                        :controlled, :marked, :prescription, :vat, :min, :max, :form, :dose, :pack, :perPack, :note, :vatExempt, :mnn)
                 RETURNING id""")
                 .param("code", code)
                 .params(n.params())
@@ -379,7 +379,7 @@ public class Products {
                        supply_employee_id = :supply, ikpu = :ikpu, farm_id = :farm, controlled = :controlled, marked = :marked,
                        prescription = :prescription, vat_rate = :vat, min_qty = :min, max_qty = :max,
                        dosage_form = :form, dose = :dose, pack_qty = :pack, per_pack = :perPack, note = :note,
-                       vat_exempt = :vatExempt, updated_at = now(), version = version + 1
+                       vat_exempt = :vatExempt, mnn = :mnn, updated_at = now(), version = version + 1
                 WHERE id = :id""")
                 .params(n.params())
                 .param("id", id)
@@ -541,6 +541,7 @@ public class Products {
         p.put("name", r.name().strip());
         p.put("contract", blankToNull(r.contractName()));
         p.put("classifier", blankToNull(r.classifierName()));
+        p.put("mnn", blankToNull(r.mnn()));
         p.put("manufacturer", r.manufacturerId());
         p.put("category", r.categoryId());
         p.put("country", r.countryId());
@@ -688,7 +689,8 @@ public class Products {
                 candidates.add(new SearchMatch("CONTRACT_NAME", h.contractName()));
                 candidates.add(new SearchMatch("CLASSIFIER_NAME", h.classifierName()));
             }
-            SearchMatch m = SearchMatch.hidden(query, Arrays.asList(r.code(), r.name(), r.manufacturer()), candidates).orElse(null);
+            // V1Y-1: MNN roʻyxatda nom ostida koʻrinadi — «topilgan joy» qatori kerak emas
+            SearchMatch m = SearchMatch.hidden(query, Arrays.asList(r.code(), r.name(), r.manufacturer(), r.mnn()), candidates).orElse(null);
             out.add(m == null ? r : r.withMatch(m));
         }
         return out;
@@ -702,9 +704,9 @@ public class Products {
     }
 
     void refreshSearchText(long id) {
-        record Texts(String code, String name, String contractName, String classifierName, String manufacturer) {}
+        record Texts(String code, String name, String contractName, String classifierName, String manufacturer, String mnn) {}
         Texts t = jdbc.sql("""
-                SELECT p.code, p.name, p.contract_name, p.classifier_name, m.name AS manufacturer
+                SELECT p.code, p.name, p.contract_name, p.classifier_name, m.name AS manufacturer, p.mnn
                 FROM product p LEFT JOIN manufacturer m ON m.id = p.manufacturer_id WHERE p.id = :id""")
                 .param("id", id)
                 .query(Texts.class)
@@ -718,6 +720,9 @@ public class Products {
         }
         if (t.manufacturer() != null) {
             fields.add(t.manufacturer());
+        }
+        if (t.mnn() != null) {
+            fields.add(t.mnn());
         }
         fields.addAll(barcodes(id));
         jdbc.sql("UPDATE product SET search_text = :s WHERE id = :id")
@@ -902,7 +907,7 @@ public class Products {
                 rs.getBoolean("controlled"), rs.getBoolean("marked"), rs.getBoolean("prescription"), vat(rs.getBigDecimal("vat_rate")),
                 (Integer) rs.getObject("min_qty"), (Integer) rs.getObject("max_qty"), rs.getLong("stock"),
                 price == null ? null : new uz.yuzplus.shared.money.Money(price).toString(), rs.getString("note"), rs.getBoolean("active"), null,
-                rs.getString("location"));
+                rs.getString("location"), rs.getString("mnn"));
     }
 
     private static String vat(BigDecimal v) {
@@ -923,6 +928,7 @@ public class Products {
         m.put("name", d.name());
         m.put("contractName", d.contractName());
         m.put("classifierName", d.classifierName());
+        m.put("mnn", d.mnn());
         m.put("manufacturerId", d.manufacturer() == null ? null : d.manufacturer().id());
         m.put("categoryId", d.category() == null ? null : d.category().id());
         m.put("countryId", d.country() == null ? null : d.country().id());

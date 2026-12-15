@@ -206,6 +206,32 @@ class CounterpartyOverviewIT {
                 .andExpect(status().isForbidden());
     }
 
+    /** XV-9: kartochka «Tarix» filial doirasida — boshqa filial xodimlarining yozuvlari cheklangan xodimga koʻrinmaydi. */
+    @Test
+    void historyIsBranchScoped() throws Exception {
+        long b1 = branch();
+        long b2 = branch();
+        String tin = tin();
+        long c = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false) RETURNING id")
+                .param("t", tin)
+                .param("n", "Tarix " + tin)
+                .query(Long.class)
+                .single();
+        for (Object[] row : new Object[][] {{b1, "own-branch"}, {b2, "other-branch"}, {null, "no-branch"}}) {
+            jdbc.sql("INSERT INTO audit_log (branch_id, action, entity_type, entity_id, reason) VALUES (:b, 'counterparty.update', 'counterparty', :id, :r)")
+                    .param("b", row[0])
+                    .param("id", String.valueOf(c))
+                    .param("r", row[1])
+                    .update();
+        }
+        mvc.perform(get("/api/counterparties/" + c + "/history").param("role", "CUSTOMER").cookie(loginAs("BRANCH_MANAGER", b1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].reason", org.hamcrest.Matchers.containsInAnyOrder("own-branch", "no-branch")));
+        mvc.perform(get("/api/counterparties/" + c + "/history").param("role", "CUSTOMER").cookie(loginAs("DIRECTOR", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].reason", org.hamcrest.Matchers.containsInAnyOrder("own-branch", "other-branch", "no-branch")));
+    }
+
     @Test
     void cardDocumentTabsAreScopedAndPermissioned() throws Exception {
         long b1 = branch();

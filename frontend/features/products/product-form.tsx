@@ -328,6 +328,16 @@ function FormBody({ product, initial }: { product: ProductDetail | null; initial
                   maxLength={300}
                 />
               </div>
+              <div data-f="mnn" className="col-span-2">
+                <TextField
+                  label={t("fields.mnn")}
+                  value={f.mnn}
+                  onChange={set("mnn")}
+                  hint={t("mnnHint")}
+                  placeholder="Omeprazole"
+                  maxLength={300}
+                />
+              </div>
               <div data-f="classifierName">
                 <TextField
                   label={t("fields.classifierName")}

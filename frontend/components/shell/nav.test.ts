@@ -42,6 +42,9 @@ describe("ruxsatga qarab menyu", () => {
   it("panel bandlari boshqa rollarga koʻrinmaydi (Direktorda Monitor yoʻq), buyruqlar oynasida — bor", () => {
     expect(keys(["orders.queue", "orders.manage"], "director")).toEqual(["home", "orders"]);
     expect(keys(["orders.queue"])).toContain("warehouse");
+    // V1Y-3 (K3): panellar kuzatuvi — faqat panels.monitor bilan (rahbar)
+    expect(keys(["panels.monitor"], "branch")).toEqual(["home", "panelMonitor"]);
+    expect(keys(["marking.scan"], "marker")).not.toContain("panelMonitor");
   });
 
   it("Q12-2: Filial rahbari — Monitor; Yigʻuvchi / Markirovkachi — Buyurtmalarsiz; Operator — Muddat nazorati", () => {

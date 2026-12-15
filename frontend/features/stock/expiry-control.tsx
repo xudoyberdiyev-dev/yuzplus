@@ -1,7 +1,19 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlarmClock, CalendarClock, CircleCheck, CircleX, Download, type LucideIcon, PackageMinus, TriangleAlert } from "lucide-react";
+import {
+  AlarmClock,
+  CalendarClock,
+  CircleCheck,
+  CircleX,
+  Download,
+  type LucideIcon,
+  PackageMinus,
+  Percent,
+  RotateCcw,
+  ShieldAlert,
+  TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,6 +21,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RowMenu } from "@/components/ui/row-menu";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { can, canAny } from "@/features/auth/can";
@@ -19,6 +32,14 @@ import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { BatchPanel } from "./batch-panel";
+import { EXPIRY_ACTION_PERMS, expiryActions, type ExpiryActionKey } from "./expiry-actions";
+
+const ACTION_ICON: Record<ExpiryActionKey, LucideIcon> = {
+  qy: RotateCcw,
+  price: Percent,
+  quarantine: ShieldAlert,
+  writeOff: PackageMinus,
+};
 
 type StockRow = components["schemas"]["StockRow"];
 export type ExpiryGroupKey = "EXPIRED" | "D30" | "D90" | "D180";
@@ -148,6 +169,13 @@ export function ExpiryControl() {
   const expired = g.find((x) => x.group === "EXPIRED")?.batches ?? 0;
   const showCost = g.some((x) => x.value != null);
   const canWriteOff = can(me.data, "hc.create");
+  const canFix = can(me.data, "stock.batchEdit");
+  const perms = {
+    qy: can(me.data, EXPIRY_ACTION_PERMS.qy),
+    price: can(me.data, EXPIRY_ACTION_PERMS.price),
+    zk: can(me.data, EXPIRY_ACTION_PERMS.zk),
+    hc: can(me.data, EXPIRY_ACTION_PERMS.hc),
+  };
   const rows = list.data?.items ?? [];
   const exportQs = new URLSearchParams();
   if (branchId) exportQs.set("branchId", String(branchId));
@@ -327,17 +355,43 @@ export function ExpiryControl() {
           loading={list.isPending}
           onRowClick={(r) => setPanel({ batchId: r.batchId, zoneId: r.zoneId })}
           rowActions={
-            can(me.data, "stock.batchEdit")
-              ? (r) => (
-                  // HQ3: muddat yoki partiya xato kiritilgan boʻlsa — tez tuzatish (partiya tahriri, sabab bilan)
-                  <Link
-                    href={`/stock/batch-edit?q=${encodeURIComponent(r.batchNumber)}`}
-                    className="text-table font-medium text-link hover:underline"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {t("ex.fixBatch")}
-                  </Link>
-                )
+            canFix || Object.values(perms).some(Boolean)
+              ? (r) => {
+                  const acts = expiryActions(r, perms);
+                  if (!canFix && acts.length === 0) return null;
+                  return (
+                    // qator bosilishi (partiya kartasi) amallarga tegmasin
+                    <span className="flex items-center justify-end gap-3" onClick={(e) => e.stopPropagation()}>
+                      {canFix ? (
+                        // HQ3: muddat yoki partiya xato kiritilgan boʻlsa — tez tuzatish (partiya tahriri, sabab bilan)
+                        <Link
+                          href={`/stock/batch-edit?q=${encodeURIComponent(r.batchNumber)}`}
+                          className="text-table font-medium text-link hover:underline"
+                        >
+                          {t("ex.fixBatch")}
+                        </Link>
+                      ) : null}
+                      {acts.length ? (
+                        // V1Y-2 K4: mavjud hujjat oqimlari — oldindan toʻldirilgan yangi hujjat sahifasi
+                        <RowMenu
+                          portal
+                          label={t("ex.act.menu")}
+                          items={acts.map((a) => {
+                            const I = ACTION_ICON[a.key];
+                            return {
+                              key: a.key,
+                              label: t(`ex.act.${a.key}`),
+                              icon: (
+                                <I size={14} strokeWidth={1.5} className={a.key === "writeOff" ? "text-danger" : undefined} aria-hidden />
+                              ),
+                              onSelect: () => router.push(a.href),
+                            };
+                          })}
+                        />
+                      ) : null}
+                    </span>
+                  );
+                }
               : undefined
           }
           sort={{ key: sortKey, dir: f.desc ? "desc" : "asc" }}

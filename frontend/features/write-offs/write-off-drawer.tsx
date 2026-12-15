@@ -214,11 +214,21 @@ function View({ doc, onClose }: { doc: WriteOffDetail; onClose: () => void }) {
   );
 }
 
+/** K4: Muddat nazoratidan ochilganda — ombor, zona, partiya miqdori va sabab oldindan tanlangan. */
+export interface WriteOffPreset {
+  warehouseId: number;
+  zoneId: number | null;
+  lines: Record<number, string>;
+  reason: WriteOffReason | null;
+}
+
 export function CreateForm({
+  preset,
   onClose,
   onCreated,
   page = false,
 }: {
+  preset?: WriteOffPreset;
   onClose: () => void;
   onCreated: (id: number) => void;
   /** Toʻliq sahifa (prototip `StockDocs`, kind = hc, yangi hujjat). */
@@ -229,13 +239,13 @@ export function CreateForm({
   const me = useMe();
   const warehouses = useWarehouses();
   const create = useCreateWriteOff();
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
-  const [zoneId, setZoneId] = useState<string | null>(null);
-  const [reason, setReason] = useState<WriteOffReason | null>(null);
+  const [warehouseId, setWarehouseId] = useState<string | null>(preset ? String(preset.warehouseId) : null);
+  const [zoneId, setZoneId] = useState<string | null>(preset?.zoneId ? String(preset.zoneId) : null);
+  const [reason, setReason] = useState<WriteOffReason | null>(preset?.reason ?? null);
   const [actNo, setActNo] = useState("");
   const [commission, setCommission] = useState("");
   const [note, setNote] = useState("");
-  const [qty, setQty] = useState<Record<number, string>>({});
+  const [qty, setQty] = useState<Record<number, string>>(preset?.lines ?? {});
   const [error, setError] = useState<string | null>(null);
   const stock = useWriteOffStock(zoneId ? Number(zoneId) : null);
 

@@ -197,5 +197,14 @@ class MobileAuthIT {
                 UPDATE mobile_device_token SET last_used_at = now() - interval '31 days'
                 WHERE employee_id = (SELECT id FROM employee WHERE login = :l)""").param("l", idle).update();
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + t3)).andExpect(status().isUnauthorized());
+
+        // XV-18: mutlaq muddat — doim ishlatilsa ham 90 kundan keyin yaroqsiz
+        String old = newEmployee("DRIVER", false);
+        String t4 = token(old);
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + t4)).andExpect(status().isOk());
+        jdbc.sql("""
+                UPDATE mobile_device_token SET created_at = now() - interval '91 days', last_used_at = now()
+                WHERE employee_id = (SELECT id FROM employee WHERE login = :l)""").param("l", old).update();
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + t4)).andExpect(status().isUnauthorized());
     }
 }

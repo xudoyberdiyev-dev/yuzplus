@@ -28,6 +28,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.SearchText;
 
 /**
  * Savdo zonalari (egasi talabi O6, 13.11.2026): filialga tegishli maʼlumotnoma, mijozning filial shartlarida tanlanadi.
@@ -94,10 +95,11 @@ class SalesZoneController {
         if (!a.allBranches() && a.branchId() == null) {
             return List.of();
         }
-        String query = q == null ? "" : q.strip();
+        // XV-13: % va _ — oddiy belgi (LIKE ekranlash)
+        String query = q == null ? "" : SearchText.likeEscape(q.strip());
         return jdbc.sql(SELECT + """
                  WHERE (:all OR z.branch_id = :own) AND (CAST(:b AS BIGINT) IS NULL OR z.branch_id = :b) AND (NOT :ao OR z.active)
-                   AND (:q = '' OR z.name ILIKE '%' || :q || '%')
+                   AND (:q = '' OR z.name ILIKE '%' || :q || '%' ESCAPE '\\')
                 ORDER BY z.active DESC, b.name, z.name LIMIT 1000""")
                 .param("all", a.allBranches())
                 .param("own", a.branchId() == null ? -1L : a.branchId())

@@ -1018,6 +1018,85 @@ class OrderIT {
     }
 
     /**
+     * V1Y-3 (K3): rahbar uchun panellar kuzatuvi — faqat koʻrish (panels.monitor). Filial rahbari oʻz filialini koʻradi, boshqa
+     * filial rahbari — yoʻq; Direktor tanlangan filial boʻyicha; Markirovkachi / Operator / Yigʻuvchi — 403.
+     */
+    @Test
+    void panelMonitorForManagersOnly() throws Exception {
+        Place p = place();
+        Place other = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie marker = loginAs("MARKER", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie otherManager = loginAs("BRANCH_MANAGER", other.branchId());
+        Cookie director = loginAs("DIRECTOR", null);
+        long prod = product(p, "V1Y3 Kuzatuv", "1000", 0, null, null);
+        jdbc.sql("UPDATE product SET marked = true WHERE id = :p").param("p", prod).update();
+        tx.executeWithoutResult(s -> {
+            long b = ledger.createBatch(prod, "LOT-V1Y3", null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", prod, "BQ-V1Y3"), List.of(Move.in(p.main(), b, 50)));
+        });
+        long marking = markedOrder(p, c, prod, 1, operator, keeper, picker);
+        long picking = draft(operator, order(p, c, new long[][] {{prod, 1}}));
+        send(post("/api/orders/" + picking + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + picking + "/time"), keeper, "{\"pickMinutes\":10,\"markMinutes\":5}").andExpect(status().isOk());
+        send(post("/api/orders/" + picking + "/pick/start"), picker, "").andExpect(status().isOk());
+        long waiting = draft(operator, order(p, c, new long[][] {{prod, 1}}));
+        send(post("/api/orders/" + waiting + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + waiting + "/time"), keeper, "{\"pickMinutes\":10,\"markMinutes\":5}").andExpect(status().isOk());
+
+        // Yigʻish: navbat, jarayondagi va xodim (faol ishi bilan)
+        mvc.perform(get("/api/orders/pick-monitor").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.waiting[*].id", hasItem((int) waiting)))
+                .andExpect(jsonPath("$.inProgress[*].id", hasItem((int) picking)))
+                .andExpect(jsonPath("$.inProgress[*].id", not(hasItem((int) waiting))))
+                .andExpect(jsonPath("$.staff[*].orderId", hasItem((int) picking)));
+        // Markirovka: boshlanmagan — navbatda; boshlangach — jarayonda, xodimda faol ish
+        mvc.perform(get("/api/marking/monitor").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.waiting[*].id", hasItem((int) marking)))
+                .andExpect(jsonPath("$.inProgress.length()").value(0))
+                .andExpect(jsonPath("$.staff.length()", org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        send(post("/api/marking/orders/" + marking + "/start"), marker, "").andExpect(status().isOk());
+        mvc.perform(get("/api/marking/monitor").cookie(manager))
+                .andExpect(jsonPath("$.waiting.length()").value(0))
+                .andExpect(jsonPath("$.inProgress[0].id").value(marking))
+                .andExpect(jsonPath("$.staff[0].orderId").value(marking))
+                .andExpect(jsonPath("$.staff[0].since").isNotEmpty());
+        // Haydovchilar: faqat koʻrish, chegara — mavjud sozlama
+        mvc.perform(get("/api/trips/monitor").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.returnWaitHours").value(4))
+                .andExpect(jsonPath("$.trips").isArray());
+
+        // Boshqa filial rahbari — bu filial maʼlumoti koʻrinmaydi (branchId bilan ham)
+        mvc.perform(get("/api/orders/pick-monitor").cookie(otherManager))
+                .andExpect(jsonPath("$.waiting.length()").value(0))
+                .andExpect(jsonPath("$.inProgress.length()").value(0))
+                .andExpect(jsonPath("$.staff[*].orderId", not(hasItem((int) picking))));
+        mvc.perform(get("/api/marking/monitor").param("branchId", String.valueOf(p.branchId())).cookie(otherManager))
+                .andExpect(jsonPath("$.inProgress.length()").value(0))
+                .andExpect(jsonPath("$.staff[*].orderId", not(hasItem((int) marking))));
+        // Direktor — tanlangan filial boʻyicha
+        mvc.perform(get("/api/orders/pick-monitor").param("branchId", String.valueOf(p.branchId())).cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.inProgress[*].id", hasItem((int) picking)));
+        mvc.perform(get("/api/orders/pick-monitor").param("branchId", String.valueOf(other.branchId())).cookie(director))
+                .andExpect(jsonPath("$.inProgress.length()").value(0));
+
+        // Panel xodimlari va operator — ruxsat yoʻq
+        for (Cookie who : List.of(marker, operator, picker)) {
+            mvc.perform(get("/api/marking/monitor").cookie(who)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/orders/pick-monitor").cookie(who)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/trips/monitor").cookie(who)).andExpect(status().isForbidden());
+        }
+    }
+
+    /**
      * Q12-1 (egasi 12.12.2026): markirovkachida qatʼiy navbat (sozlama, standart yoqilgan) — oʻzi tanlab boshlay olmaydi, «Keyingisi»
      * eng eskini beradi; Ombor mudiri navbatsiz beradi (sabab bilan); parallel «Keyingisi» bir buyurtmani ikki marta bermaydi;
      * sozlama oʻchirilsa — avvalgi roʻyxatdan tanlash.
@@ -3666,9 +3745,19 @@ class OrderIT {
         send(post("/api/devices"), ct.driverSession(), "{\"token\":\"abc\",\"platform\":\"ANDROID\"}").andExpect(status().isBadRequest());
         assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
                 .isEqualTo(ct.driver());
+        // XV-10: boshqa xodim faol tokenni oʻziga oʻtkaza olmaydi (javob bir xil, egasi oʻzgarmaydi, audit yoziladi)
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        send(post("/api/devices"), cashier, "{\"token\":\"" + token + "\",\"platform\":\"IOS\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
+                .isEqualTo(ct.driver());
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'device.tokenConflict'").query(Long.class).single()).isPositive();
         send(post("/api/devices/remove"), ct.driverSession(), "{\"token\":\"" + token + "\"}").andExpect(status().isNoContent());
         assertThat(jdbc.sql("SELECT active FROM device_token WHERE token = :t").param("t", token).query(Boolean.class).single()).isFalse();
-        Cookie cashier = loginAs("CASHIER", p.branchId());
+        // Chiqqandan keyin (nofaol) — yangi xodimga oʻtadi (umumiy qurilma)
+        send(post("/api/devices"), cashier, "{\"token\":\"" + token + "\",\"platform\":\"IOS\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
+                .isNotEqualTo(ct.driver());
+        jdbc.sql("UPDATE device_token SET active = false WHERE token = :t").param("t", token).update();
         long k = kassa(p.branchId());
         String accept = "/api/trips/" + ct.trip() + "/cash/accept";
         send(post(accept), cashier, "{\"accountId\":" + k + ",\"received\":\"2300\",\"note\":\"ortiqcha\",\"overageStopId\":999999999}")

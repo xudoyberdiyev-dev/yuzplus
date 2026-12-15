@@ -403,5 +403,27 @@
       "suppliers": "Taʼminotchilar: xodim va korxona",
       "kk": "Kreditorlik / qarz kartasi"
     }
+  },
+  "db1": {
+    "title": "Oy boshidan",
+    "days": "{from} dan · {n}-kun / {d}",
+    "sales": "Savdo",
+    "planOf": "rejaning {pct} — reja {plan}",
+    "noPlan": "Reja kiritilmagan — faqat prognoz",
+    "forecast": "Oy oxiri prognozi:",
+    "planTone": {
+      "ok": "reja bajariladi ({pct})",
+      "warning": "rejaga yaqin ({pct})",
+      "danger": "rejadan ortda ({pct})"
+    },
+    "gross": "Yalpi foyda",
+    "margin": "marja",
+    "grossNote": "QQSsiz, tannarx ayrilgan (Foyda va zarar)",
+    "collected": "Tushgan pul",
+    "collection": "inkassatsiya",
+    "collectionNote": "mijozlardan tushgan pul ÷ savdo",
+    "runway": "≈ {n} kunga yetadi",
+    "runwayWarn": "{n} kundan soʻng yetmasligi mumkin",
+    "avgOut": "Oʻrtacha kunlik chiqim (oxirgi 30 kun): {sum}"
   }
 }

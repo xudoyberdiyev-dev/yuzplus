@@ -6,6 +6,8 @@ export interface PageForm {
   name: string;
   contractName: string;
   classifierName: string;
+  /** V1Y-1: xalqaro nomi (MNN) — ixtiyoriy. */
+  mnn: string;
   manufacturerId: string | null;
   categoryId: string | null;
   supplyEmployeeId: string | null;
@@ -39,6 +41,7 @@ export const EMPTY_PAGE_FORM: PageForm = {
   name: "",
   contractName: "",
   classifierName: "",
+  mnn: "",
   manufacturerId: null,
   categoryId: null,
   supplyEmployeeId: null,
@@ -72,6 +75,7 @@ export function pageFormFromProduct(p: ProductDetail): PageForm {
     name: p.name,
     contractName: p.contractName ?? "",
     classifierName: p.classifierName ?? "",
+    mnn: p.mnn ?? "",
     manufacturerId: id(p.manufacturer),
     categoryId: id(p.category),
     supplyEmployeeId: id(p.supplyEmployee),
@@ -142,6 +146,7 @@ export function toPageRequest(f: PageForm): ProductRequest {
     name: f.name.trim(),
     contractName: text(f.contractName),
     classifierName: text(f.classifierName),
+    mnn: text(f.mnn),
     manufacturerId: id(f.manufacturerId),
     categoryId: id(f.categoryId),
     countryId: id(f.countryId),
