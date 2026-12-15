@@ -12,6 +12,18 @@ Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testl
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
+## 🔴 V1Y — V1 NI YAKUNLASH (egasi soʻrovnoma javoblari 15.12.2026 12:04) — 31.12 gacha
+V1 da qilinadi (tartib bilan, har biri alohida oynada; har birida «oldin/keyin» koʻrinishi va testlar, dastur dizayni bilan):
+- [ ] **V1Y-1 MNN** — mahsulot kartasiga **ixtiyoriy** «Xalqaro nomi (MNN)» maydoni; roʻyxat/qidiruvda (tovar qidiruvi, Oʻrtacha sotuv, buyurtma qatori) MNN boʻyicha topiladi; import/eksportda ustun. Uch tilda, IT, e2e.
+- [ ] **V1Y-2 K4** — Muddat nazoratida amallar (PLAN → «K4»): har partiyada «Taʼminotchiga qaytarish» (QY qoralamasi), «Chegirmaga qoʻyish» (narx — ruxsat bilan), «Karantinga» (ZK), «Hisobdan chiqarish» (Q12-4: pulga oid tasdiq faqat Direktor/Bosh admin). Mavjud hujjat oqimlaridan foydalanish, yangi biznes qoidasi yoʻq.
+- [ ] **V1Y-3 K3** — Rahbar uchun panellar kuzatuvi (PLAN → «K3»): Markirovka / Yigʻish / Haydovchi panellari rahbarga faqat koʻrish rejimida (xodimlar, navbat, jarayondagi, kechikishlar).
+- [ ] **V1Y-4 XV-7…21** — kichik xavfsizlik tuzatishlari (PLAN → XV).
+- [ ] **V1Y-5 K6** — Hisobotlarda «Sevimlilar» (foydalanuvchi boʻyicha) va saqlangan filtrlar.
+- [ ] **V1Y-6 DB1** — Direktor prognozi (PLAN → «DB»: DB1 qatori — savdo reja chizigʻi + oy oxiri prognozi, yalpi foyda + marja %, tushgan pul + inkassatsiya %, pul qoldigʻi + «N kuni yetmasligi mumkin») — DB2 bosh sahifasiga mos, dastur dizayni bilan.
+- [ ] **V1Y-7 APK haqiqiy imzo** — egasi «ha». `mobile-apk` workflow release kaliti bilan (GitHub Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); secret boʻlmasa — hozirgidek debug. Kalit faylini egasi yaratadi va oʻzi qoʻyadi (yoʻriqnoma `docs/mobil-apk.md`) — sessiya kalit yaratmaydi/kiritmaydi. Haydovchilarga bir martalik qayta oʻrnatish yoʻriqnomasi (avval navbat boʻsh boʻlsin).
+- **V2 ga oʻtdi:** U2x-1…4, B (Buxgalter paneli). Xodimlar kunlik hisoboti — egasi 9 savolga javob berib, V1/V2 ni aytadi.
+- **Repo private** — egasi «ha» dedi, lekin GitHub Actions xarajati (oyiga ~$60–90) aniqlandi → egasidan qayta tasdiq kutilmoqda, OʻZGARTIRMANG.
+
 ## 🔴 MON — ZAXIRADAN TIKLASH SINOVI VA MONITORING (egasi «boshla» 14.12.2026 22:34) — V1, pilotdan oldin, TZ5 dan keyin
 
 > **Egasi qarori 15.12.2026 11:57: MON-1 — B varianti (Railway PITR).** Taxminiy xarajat oyiga < $1 (bucket $0.015/GB-oy; baza ~25 MB) — egasi rozi. PITR yoqish Postgres’ni qayta ishga tushiradi → faqat tungi oynada. Tartib: `enable-database-feature` (pitr) → `accept-deploy` → backend qayta ulanganini tekshirish → birinchi nusxa tayyor boʻlgach PITR bilan **yangi alohida xizmatga** tiklash (asl bazaga tegmaydi) → qatorlar soni/summalar solishtirish, vaqt (daq) → vaqtinchalik xizmat va volume’ni oʻchirish → `docs/zaxira-tiklash.md` PITR boʻyicha yangilash. Birinchi nusxa shu oynada tayyor boʻlmasa — PITR yoqilgan holda qoldirib, tiklash sinovini keyingi oynaga yozing. Repo public/private — egasi alohida hal qiladi.
