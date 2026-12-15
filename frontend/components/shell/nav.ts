@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Database,
+  Eye,
   Factory,
   FileCheck2,
   FileText,
@@ -158,6 +159,8 @@ export const navigation: NavGroup[] = [
       { key: "picking", label: "Yigʻish", href: "/picking", icon: ClipboardCheck, anyOf: ["picking.do"], panel: "picker" },
       { key: "marking", label: "Markirovka", href: "/marking", icon: ScanLine, anyOf: ["marking.scan"], panel: "marker" },
       { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
+      // V1Y-3 (K3): rahbarga panellar kuzatuvi (faqat koʻrish) — Direktor, Bosh admin, Filial rahbari
+      { key: "panelMonitor", label: "Panellar kuzatuvi", href: "/panel-monitor", icon: Eye, anyOf: ["panels.monitor"] },
     ],
   },
   {

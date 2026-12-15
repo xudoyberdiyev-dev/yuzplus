@@ -31,6 +31,7 @@ import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/u
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monitor/panel-monitor";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { formatIsoDate } from "@/features/counterparties/api";
 import { useBranches } from "@/features/employees/api";
@@ -69,7 +70,13 @@ export function DriverPage() {
   const [error, setError] = useState<unknown>(null);
   const [tab, setTab] = useState<"trip" | "history">("trip");
 
-  if (me.data && !allowed) return <ForbiddenState description={tr("driver.forbidden")} />;
+  // V1Y-3 (K3): rahbarga «Ruxsat yoʻq» oʻrniga panel kuzatuvi (faqat koʻrish)
+  if (me.data && !allowed)
+    return can(me.data, MONITOR_PERMISSION) ? (
+      <PanelMonitorFallback kind="delivery" />
+    ) : (
+      <ForbiddenState description={tr("driver.forbidden")} />
+    );
 
   async function load(t: TripDetail, stopId: number, places: number | null, reason: string | null) {
     setPending(`load-${stopId}`);

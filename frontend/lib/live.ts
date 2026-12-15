@@ -204,6 +204,7 @@ export const LIVE_INVALIDATES: Record<Exclude<LiveEvent, "notifications">, reado
     ["marking", "queue"],
     ["trips", "ready"],
     ["nav-badges"],
+    ["panel-monitor"],
   ],
   trips: [
     ["trips", "list"],
@@ -212,6 +213,7 @@ export const LIVE_INVALIDATES: Record<Exclude<LiveEvent, "notifications">, reado
     ["trips", "cash"],
     ["trips", "money", "open"],
     ["orders", "monitor"],
+    ["panel-monitor", "delivery"],
   ],
   receipts: [["receipts", "list"]],
   transfers: [

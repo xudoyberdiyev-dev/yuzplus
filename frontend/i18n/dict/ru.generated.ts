@@ -31,6 +31,7 @@ import m_opening from "@/messages/ru/opening.json";
 import m_orders from "@/messages/ru/orders.json";
 import m_organization from "@/messages/ru/organization.json";
 import m_pages from "@/messages/ru/pages.json";
+import m_panelMonitor from "@/messages/ru/panelMonitor.json";
 import m_password from "@/messages/ru/password.json";
 import m_payments from "@/messages/ru/payments.json";
 import m_prices from "@/messages/ru/prices.json";
@@ -90,6 +91,7 @@ export const ru = {
   "orders": m_orders,
   "organization": m_organization,
   "pages": m_pages,
+  "panelMonitor": m_panelMonitor,
   "password": m_password,
   "payments": m_payments,
   "prices": m_prices,

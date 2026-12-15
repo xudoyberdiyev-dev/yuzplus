@@ -1,0 +1,85 @@
+{
+  "title": "Panellar kuzatuvi",
+  "subtitle": "Faqat koʻrish: xodimlar, navbat, jarayondagi ishlar va kechikishlar. Amallarni panel xodimlari bajaradi.",
+  "tabsAria": "Panellar",
+  "tab": {
+    "marking": "Markirovka",
+    "picking": "Yigʻish",
+    "delivery": "Haydovchilar"
+  },
+  "heading": {
+    "marking": "Markirovka paneli",
+    "picking": "Yigʻish paneli",
+    "delivery": "Haydovchilar paneli"
+  },
+  "readOnly": "Faqat koʻrish",
+  "fallbackHint": "Siz bu panelda ishlamaysiz — quyida uning kuzatuvi.",
+  "openAll": "Barcha panellar kuzatuvi",
+  "forbidden": "Panellar kuzatuvi rahbarlar uchun (Direktor, Bosh administrator, Filial rahbari). Ruxsat kerak boʻlsa, administratorga murojaat qiling.",
+  "updated": "Yangilandi: {time}",
+  "kpi": {
+    "staff": "Ishlayotgan xodimlar",
+    "drivers": "Reysdagi haydovchilar",
+    "waiting": "Navbatda",
+    "ready": "Joʻnatishni kutmoqda",
+    "inProgress": "Jarayonda",
+    "trips": "Faol reyslar",
+    "late": "Kechikkan"
+  },
+  "inProgress": "Jarayonda — eng uzoq davom etayotgani tepada",
+  "waiting": "Navbatda — eng uzoq kutayotgani tepada",
+  "staff": "Xodimlar",
+  "trips": "Faol reyslar — eng uzoq davom etayotgani tepada",
+  "ready": "Joʻnatishni kutayotganlar — eng eskisi tepada",
+  "drivers": "Haydovchilar",
+  "col": {
+    "employee": "Xodim",
+    "driver": "Haydovchi",
+    "branch": "Filial",
+    "state": "Holat",
+    "order": "Buyurtma",
+    "trip": "Reys",
+    "vehicle": "Mashina",
+    "customer": "Mijoz",
+    "region": "Hudud",
+    "since": "Qancha vaqtdan beri",
+    "started": "Boshlangan",
+    "wait": "Kutish",
+    "lines": "Qatorlar",
+    "qty": "Miqdor",
+    "places": "Joylar",
+    "stops": "Bekatlar",
+    "doneToday": "Bugun yakunlagan",
+    "doneTrips": "Bugungi reyslar"
+  },
+  "state": {
+    "busy": "Ishlayapti",
+    "free": "Boʻsh"
+  },
+  "noTime": "Vaqt berilmagan",
+  "onTime": "Vaqtida · {time} gacha",
+  "lateBy": "Kechikdi · {time}",
+  "returnLate": "Qaytish kutilmoqda · {h} soatdan oshdi",
+  "tripStatus": {
+    "PLANNED": "Rejalashtirilgan",
+    "IN_TRANSIT": "Yoʻlda",
+    "RETURN_WAIT": "Qaytish kutilmoqda",
+    "DONE": "Yakunlangan",
+    "CANCELLED": "Bekor qilingan"
+  },
+  "stopsValue": "{done} / {total}",
+  "deliveryNote": "Kechikish: reys yakunlanganidan {h} soat oʻtib ham qaytish qabul qilinmagan boʻlsa. Boshqa holatlarda — qancha vaqtdan beri.",
+  "empty": {
+    "inProgress": "Hozir jarayonda buyurtma yoʻq",
+    "inProgressHint": "Xodim buyurtmani boshlaganda shu yerda koʻrinadi.",
+    "waiting": "Navbat boʻsh",
+    "waitingHint": "Yangi buyurtmalar navbatga tushganda shu yerda koʻrinadi.",
+    "staff": "Bu panelda xodim yoʻq",
+    "staffHint": "Rolida shu panel boʻlgan faol xodimlar shu yerda koʻrinadi.",
+    "trips": "Faol reys yoʻq",
+    "tripsHint": "Reys tuzilganda shu yerda koʻrinadi.",
+    "ready": "Joʻnatishni kutayotgan buyurtma yoʻq",
+    "readyHint": "Hujjatlashtirilgan buyurtmalar shu yerda koʻrinadi.",
+    "drivers": "Haydovchi yoʻq"
+  }
+}

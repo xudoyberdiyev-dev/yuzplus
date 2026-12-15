@@ -31,6 +31,7 @@ import m_opening from "@/messages/uz-Cyrl/opening.json";
 import m_orders from "@/messages/uz-Cyrl/orders.json";
 import m_organization from "@/messages/uz-Cyrl/organization.json";
 import m_pages from "@/messages/uz-Cyrl/pages.json";
+import m_panelMonitor from "@/messages/uz-Cyrl/panelMonitor.json";
 import m_password from "@/messages/uz-Cyrl/password.json";
 import m_payments from "@/messages/uz-Cyrl/payments.json";
 import m_prices from "@/messages/uz-Cyrl/prices.json";
@@ -90,6 +91,7 @@ export const uzCyrl = {
   "orders": m_orders,
   "organization": m_organization,
   "pages": m_pages,
+  "panelMonitor": m_panelMonitor,
   "password": m_password,
   "payments": m_payments,
   "prices": m_prices,
