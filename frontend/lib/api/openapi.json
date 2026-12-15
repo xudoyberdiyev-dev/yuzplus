@@ -41310,6 +41310,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "mnn" : {
+            "type" : "string",
+            "description" : "V1Y-1: xalqaro nomi (MNN)"
+          },
           "name" : {
             "type" : "string"
           },
@@ -41471,6 +41475,12 @@
             "maximum" : 1000000,
             "minimum" : 1
           },
+          "mnn" : {
+            "type" : "string",
+            "description" : "V1Y-1: xalqaro nomi (MNN), ixtiyoriy; bo'sh — yo'q",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
           "name" : {
             "type" : "string",
             "maxLength" : 300,
@@ -41587,6 +41597,10 @@
           "minQty" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "mnn" : {
+            "type" : "string",
+            "description" : "V1Y-1: xalqaro nomi (MNN)"
           },
           "name" : {
             "type" : "string"

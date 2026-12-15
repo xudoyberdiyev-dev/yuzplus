@@ -47,12 +47,13 @@ final class ProductModels {
             @Schema(nullable = true) String note,
             boolean active,
             @Schema(nullable = true) uz.yuzplus.shared.text.SearchMatch match,
-            @Schema(nullable = true, description = "Ombordagi joyi (filial doirasidagi omborlar, vergul bilan)") String location) {
+            @Schema(nullable = true, description = "Ombordagi joyi (filial doirasidagi omborlar, vergul bilan)") String location,
+            @Schema(nullable = true, description = "V1Y-1: xalqaro nomi (MNN)") String mnn) {
 
         ProductRow withMatch(uz.yuzplus.shared.text.SearchMatch m) {
             return new ProductRow(id, code, name, contractName, classifierName, manufacturer, category, country, dosageForm, dose, unit,
                     packQty, barcode, ikpu, farmId, supplyEmployee, controlled, marked, prescription, vatRate, minQty, maxQty, stock, price,
-                    note, active, m, location);
+                    note, active, m, location, mnn);
         }
     }
 
@@ -91,7 +92,8 @@ final class ProductModels {
             @Schema(description = "QQSdan ozod (stavka 0)") boolean vatExempt,
             @Schema(description = "Ombor harakati bor — birlik, qadoqdagi soni, nazorat va markirovka qulflanadi") boolean hasMovements,
             List<CodeChange> codeHistory,
-            @Schema(description = "Ombordagi joyi — xodim doirasidagi faol omborlar bo'yicha (joy berilmagan — null)") List<Location> locations) {}
+            @Schema(description = "Ombordagi joyi — xodim doirasidagi faol omborlar bo'yicha (joy berilmagan — null)") List<Location> locations,
+            @Schema(nullable = true, description = "V1Y-1: xalqaro nomi (MNN)") String mnn) {}
 
     /** O13: mahsulotning ombordagi joyi («Hudud»). */
     record Location(long warehouseId, String warehouse, String branch, @Schema(nullable = true) String location) {}
@@ -127,12 +129,13 @@ final class ProductModels {
             @Schema(nullable = true, description = "QQSdan ozod — vatRate 0 bo'lishi shart (berilmasa — yo'q)") Boolean vatExempt,
             @Schema(nullable = true, description = "Ombordagi joylar; null — o'zgartirilmaydi") @Size(max = 50) List<@Valid LocationInput> locations,
             @Schema(nullable = true, description = "DP1.2: shtrix-kodsiz yangi mahsulot — sabab (products.noBarcode ruxsati bilan)")
-                    @Size(max = 300) String noBarcodeReason) {
+                    @Size(max = 300) String noBarcodeReason,
+            @Schema(nullable = true, description = "V1Y-1: xalqaro nomi (MNN), ixtiyoriy; bo'sh — yo'q") @Size(max = 300) String mnn) {
 
         ProductRequest withLocations(List<LocationInput> l) {
             return new ProductRequest(name, contractName, classifierName, manufacturerId, categoryId, countryId, unitId, supplyEmployeeId, ikpu,
                     farmId, barcodes, controlled, marked, prescription, vatRate, minQty, maxQty, dosageForm, dose, packQty, perPack, note, code,
-                    vatExempt, l, noBarcodeReason);
+                    vatExempt, l, noBarcodeReason, mnn);
         }
     }
 

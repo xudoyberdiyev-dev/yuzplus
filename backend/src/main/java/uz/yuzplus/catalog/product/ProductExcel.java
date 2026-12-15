@@ -46,7 +46,7 @@ class ProductExcel {
     /** Import shablonining ustunlari (sarlavha nomi bo'yicha topiladi, tartib muhim emas). */
     static final List<String> TEMPLATE = List.of("Kod", "Nomi", "Shartnomadagi nomi", "Klassifikator nomi", "Ishlab chiqaruvchi",
             "Kategoriya", "Davlat", "Birlik", "Shtrix-kod", "IKPU", "Farm ID", "QQS", "Min", "Max", "Markirovkali", "Nazoratdagi",
-            "Retsept", "Hudud");
+            "Retsept", "Hudud", "MNN");
 
     record ImportRowError(int row, String message) {}
 
@@ -80,7 +80,7 @@ class ProductExcel {
             Sheet sheet = wb.createSheet("Mahsulotlar");
             CellStyle header = headerStyle(wb);
             // Prototip `Products` ustunlari tartibida
-            String[] titles = {"Kod", "Mahsulot nomi", "Shartnomadagi nomi", "Klassifikator nomi", "Ishlab chiqaruvchi", "Davlat",
+            String[] titles = {"Kod", "Mahsulot nomi", "MNN", "Shartnomadagi nomi", "Klassifikator nomi", "Ishlab chiqaruvchi", "Davlat",
                 "Kategoriya", "Dori shakli", "Doza", "Birlik", "Qadoqdagi soni", "Shtrix-kod", "IKPU", "Farm ID", "Taʼminot masʼuli",
                 "Nazoratdagi", "Markirovka", "Retsept", "QQS, %", "Min", "Max", "Qoldiq", "Sotuv narxi", "Hudud", "Izoh", "Holat"};
             Row h = sheet.createRow(0);
@@ -95,6 +95,7 @@ class ProductExcel {
                 int i = 0;
                 row.createCell(i++).setCellValue(p.code());
                 row.createCell(i++).setCellValue(p.name());
+                row.createCell(i++).setCellValue(Optional.ofNullable(p.mnn()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.contractName()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.classifierName()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.manufacturer()).orElse(""));
@@ -120,7 +121,7 @@ class ProductExcel {
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.note()).orElse(""));
                 row.createCell(i).setCellValue(p.active() ? "Faol" : "Nofaol");
             }
-            int[] widths = {12, 44, 30, 30, 26, 14, 20, 14, 10, 8, 10, 16, 20, 14, 22, 11, 11, 9, 8, 8, 8, 10, 14, 30, 10};
+            int[] widths = {12, 44, 30, 30, 30, 26, 14, 20, 14, 10, 8, 10, 16, 20, 14, 22, 11, 11, 9, 8, 8, 8, 10, 14, 30, 10};
             for (int i = 0; i < widths.length; i++) {
                 sheet.setColumnWidth(i, widths[i] * 256);
             }
@@ -220,7 +221,7 @@ class ProductExcel {
                         manufacturer, category, country, unit, null, blank(r.get("IKPU")), blank(r.get("Farm ID")), barcodes,
                         yes(r.get("Nazoratdagi")), yes(r.get("Markirovkali")), yes(r.get("Retsept")), vat.isEmpty() ? "12" : vat,
                         intOrNull(r.get("Min"), "Min"), intOrNull(r.get("Max"), "Max"), null, null, null, null, null, null, false,
-                        products.defaultLocation(blank(r.get("Hudud"))), barcodes.isEmpty() ? "Excel import" : null);
+                        products.defaultLocation(blank(r.get("Hudud"))), barcodes.isEmpty() ? "Excel import" : null, blank(r.get("MNN")));
                 checkFormats(req);
                 products.create(req, code.isEmpty() ? null : code);
                 created++;
@@ -291,6 +292,9 @@ class ProductExcel {
         }
         if (r.name().length() > 300) {
             throw new RowError("Nomi 300 belgidan uzun.");
+        }
+        if (r.mnn() != null && r.mnn().length() > 300) {
+            throw new RowError("MNN 300 belgidan uzun.");
         }
     }
 
