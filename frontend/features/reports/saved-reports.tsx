@@ -2,7 +2,7 @@
 
 import { Bookmark, ChevronRight, FileSpreadsheet, ListFilter, Printer, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -123,7 +123,6 @@ export function SaveReportButton({ href, defaultName }: { href: string; defaultN
 /** Hisobot sarlavhasidagi «Filtrlar» menyusi: shu hisobotning saqlangan filtrlari — tanlab qoʻllash, oʻchirish (V1Y-5 K6). */
 export function SavedFilters({ href }: { href: string }) {
   const t = useTranslations("reports.saved");
-  const router = useRouter();
   const prefs = useReportPrefs();
   const remove = useDeleteFilter();
   const [open, setOpen] = useState(false);
@@ -162,7 +161,8 @@ export function SavedFilters({ href }: { href: string }) {
                       className="flex min-h-9 min-w-0 flex-1 items-center px-2.5 text-left text-body"
                       onClick={() => {
                         setOpen(false);
-                        router.push(target);
+                        // Toʻliq ochish: hisobot holati (davr, guruh) URL'dan faqat birinchi chizishda oʻqiladi.
+                        window.location.assign(target);
                       }}
                     >
                       <span className="truncate">{f.name}</span>
