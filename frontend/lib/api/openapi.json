@@ -824,7 +824,7 @@
     "/api/auth/login-info" : {
       "get" : {
         "description" : "Yordam telefoni, ish vaqti va faol rollar soni.",
-        "operationId" : "get_32",
+        "operationId" : "get_33",
         "responses" : {
           "200" : {
             "content" : {
@@ -1871,7 +1871,7 @@
     "/api/branch-sales/{id}/shortage" : {
       "get" : {
         "description" : "Ochiqmi, summa (prices.cost) va hal qilish tarixi.",
-        "operationId" : "get_31",
+        "operationId" : "get_32",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2675,7 +2675,7 @@
     },
     "/api/cash-panel" : {
       "get" : {
-        "operationId" : "get_30",
+        "operationId" : "get_31",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4072,7 +4072,7 @@
     },
     "/api/customer-returns/{id}" : {
       "get" : {
-        "operationId" : "get_29",
+        "operationId" : "get_30",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -6277,7 +6277,7 @@
     },
     "/api/home/accountant" : {
       "get" : {
-        "operationId" : "get_28",
+        "operationId" : "get_29",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6305,7 +6305,7 @@
     },
     "/api/home/branch" : {
       "get" : {
-        "operationId" : "get_27",
+        "operationId" : "get_28",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6394,7 +6394,7 @@
     },
     "/api/home/director" : {
       "get" : {
-        "operationId" : "get_26",
+        "operationId" : "get_27",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7202,7 +7202,7 @@
     },
     "/api/invoice-tasks/{id}" : {
       "get" : {
-        "operationId" : "get_25",
+        "operationId" : "get_26",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7854,7 +7854,7 @@
     "/api/marking/orders/{id}" : {
       "get" : {
         "description" : "Qatorlar, partiyalar, hisoblagichlar va faol kodlar.",
-        "operationId" : "get_24",
+        "operationId" : "get_25",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -9375,7 +9375,7 @@
     "/api/nav/badges" : {
       "get" : {
         "description" : "Tasdiq kutayotgan buyurtmalar, jo'natishga tayyorlar, muddati 90 kun ichida tugaydigan partiyalar (o'tgan bo'lsa — danger). Ruxsat yo'q bo'lsa — null.",
-        "operationId" : "get_23",
+        "operationId" : "get_24",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -16289,7 +16289,7 @@
     },
     "/api/reconciliations/{id}" : {
       "get" : {
-        "operationId" : "get_22",
+        "operationId" : "get_23",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -17619,6 +17619,111 @@
           }
         },
         "summary" : "Bugungi natijam (Yig'uvchi)",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs" : {
+      "get" : {
+        "description" : "Faqat joriy foydalanuvchiniki.",
+        "operationId" : "get_22",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrefsView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hisobotlar: mening sevimlilarim va saqlangan filtrlarim",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs/favorites" : {
+      "put" : {
+        "description" : "Javob — yangilangan sevimlilar roʻyxati.",
+        "operationId" : "favorite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FavoriteBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hisobotni sevimlilarga qoʻshish / olib tashlash",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs/filters" : {
+      "post" : {
+        "description" : "Bir hisobotda bir xil nom — yangilanadi; hisobotga 20 tagacha; parametrlar 4 KB gacha.",
+        "operationId" : "saveFilter",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FilterBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedFilter"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Joriy filtrlarni nom bilan saqlash",
+        "tags" : [ "reports" ]
+      }
+    },
+    "/api/reports/prefs/filters/{id}" : {
+      "delete" : {
+        "description" : "Faqat oʻz filtri.",
+        "operationId" : "deleteFilter",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Saqlangan filtrni oʻchirish",
         "tags" : [ "reports" ]
       }
     },
@@ -32574,6 +32679,18 @@
         },
         "required" : [ "active", "categories", "countries", "inactive", "manufacturers", "supplyEmployees" ]
       },
+      "FavoriteBody" : {
+        "type" : "object",
+        "properties" : {
+          "favorite" : {
+            "type" : "boolean"
+          },
+          "reportKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "favorite", "reportKey" ]
+      },
       "FavoritesRequest" : {
         "type" : "object",
         "properties" : {
@@ -32635,6 +32752,24 @@
           }
         },
         "required" : [ "audio", "contentType", "fileName", "id", "image", "sizeBytes" ]
+      },
+      "FilterBody" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "reportKey" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "params", "reportKey" ]
       },
       "FilterOption" : {
         "type" : "object",
@@ -40823,6 +40958,25 @@
           }
         }
       },
+      "PrefsView" : {
+        "type" : "object",
+        "properties" : {
+          "favorites" : {
+            "type" : "array",
+            "description" : "Sevimli hisobotlar kalitlari (qoʻshilgan tartibda)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "filters" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedFilter"
+            }
+          }
+        },
+        "required" : [ "favorites", "filters" ]
+      },
       "PreviousOrder" : {
         "type" : "object",
         "properties" : {
@@ -45286,6 +45440,34 @@
           }
         },
         "required" : [ "roles" ]
+      },
+      "SavedFilter" : {
+        "type" : "object",
+        "description" : "Saqlangan filtr: hisobot URL soʻrov parametrlari nom bilan",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "URL soʻrov parametrlari (kalit → qiymat)"
+          },
+          "reportKey" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "name", "params", "reportKey", "updatedAt" ]
       },
       "ScanRequest" : {
         "type" : "object",
