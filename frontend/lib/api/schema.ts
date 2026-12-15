@@ -3486,6 +3486,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marking/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * V1Y-3: markirovka paneli kuzatuvi (faqat koʻrish)
+         * @description Markirovkachilar, navbat va jarayondagi buyurtmalar. branchId — tepada tanlangan filial (barcha filiallarni koʻradiganlar uchun); boshqalar faqat oʻz filiali.
+         */
+        get: operations["marking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/next": {
         parameters: {
             query?: never;
@@ -4910,7 +4930,7 @@ export interface paths {
          * Ombor mudiri monitori
          * @description Bosqichlar ustunlari, taymerlar, kechikkanlar (Navbatda … Yuklanmoqda).
          */
-        get: operations["monitor"];
+        get: operations["monitor_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4931,6 +4951,26 @@ export interface paths {
          * @description O'zi bugun yig'ib bo'lgan buyurtmalar, vaqtida / kechikkan.
          */
         get: operations["pickDoneToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/pick-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * V1Y-3: yigʻish paneli kuzatuvi (faqat koʻrish)
+         * @description Yigʻuvchilar, navbat va yigʻilayotgan buyurtmalar. branchId — tepada tanlangan filial (barcha filiallarni koʻradiganlar uchun); boshqalar faqat oʻz filiali.
+         */
+        get: operations["picking"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9827,6 +9867,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * V1Y-3: haydovchi paneli kuzatuvi (faqat koʻrish)
+         * @description Haydovchilar, joʻnatishni kutayotganlar va faol reyslar. branchId — tepada tanlangan filial (barcha filiallarni koʻradiganlar uchun); boshqalar faqat oʻz filiali.
+         */
+        get: operations["monitor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/online": {
         parameters: {
             query?: never;
@@ -13639,6 +13699,18 @@ export interface components {
              */
             onlineMethod?: "CARD" | "CLICK" | "PAYME" | "BANK";
         };
+        DeliveryMonitor: {
+            /**
+             * Format: int32
+             * @description «Qaytish kutilmoqda» chegarasi, soat
+             */
+            returnWaitHours: number;
+            staff: components["schemas"]["PanelDriver"][];
+            /** @description Faol reyslar — eng uzoq davom etayotgani birinchi */
+            trips: components["schemas"]["PanelTrip"][];
+            /** @description Joʻnatishni kutayotganlar — eng eskisi birinchi */
+            waiting: components["schemas"]["PanelReady"][];
+        };
         Denomination: {
             /** Format: int32 */
             count: number;
@@ -15683,6 +15755,13 @@ export interface components {
             id: number;
             name: string;
         };
+        MarkingMonitor: {
+            /** @description Jarayonda — eng uzoq davom etayotgani birinchi */
+            inProgress: components["schemas"]["MarkQueueItem"][];
+            staff: components["schemas"]["PanelStaff"][];
+            /** @description Boshlanmagan — eng uzoq kutayotgani birinchi */
+            waiting: components["schemas"]["MarkQueueItem"][];
+        };
         MarkupLine: {
             /** @description Kirim narxi asosida — faqat prices.cost bilan */
             basePrice?: string;
@@ -17056,6 +17135,101 @@ export interface components {
             /** Format: date */
             to: string;
         };
+        PanelDriver: {
+            branch?: string;
+            /**
+             * Format: int32
+             * @description Bugun yakunlagan reyslari (Toshkent vaqti)
+             */
+            doneToday: number;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * Format: date-time
+             * @description Faol reys holati boshlangan payt
+             */
+            since?: string;
+            /**
+             * Format: int64
+             * @description Faol reys
+             */
+            tripId?: number;
+            tripNumber?: string;
+            /** @enum {string} */
+            tripStatus?: "PLANNED" | "IN_TRANSIT" | "RETURN_WAIT" | "DONE" | "CANCELLED";
+        };
+        PanelReady: {
+            customer: string;
+            /** Format: date */
+            deliveryDate?: string;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** Format: int32 */
+            places: number;
+            /**
+             * Format: date-time
+             * @description «Hujjatlashtirilmoqda»ga oʻtgan payt
+             */
+            readyAt: string;
+            region?: string;
+        };
+        PanelStaff: {
+            branch?: string;
+            /**
+             * Format: int32
+             * @description Bugun yakunlaganlari (Toshkent vaqti)
+             */
+            doneToday: number;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * Format: int64
+             * @description Hozir ishlayotgan buyurtma
+             */
+            orderId?: number;
+            orderNumber?: string;
+            /**
+             * Format: date-time
+             * @description Faol ish boshlangan payt
+             */
+            since?: string;
+        };
+        PanelTrip: {
+            /**
+             * Format: int32
+             * @description Yetkazilgan (toʻliq yoki qisman)
+             */
+            delivered: number;
+            driver: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Chegaradan oshgan (faqat «Qaytish kutilmoqda») */
+            late: boolean;
+            /**
+             * Format: int32
+             * @description Natijasi belgilangan
+             */
+            marked: number;
+            number: string;
+            plateNumber: string;
+            /**
+             * Format: date-time
+             * @description Shu holat boshlangan payt: Rejalashtirilgan — tuzilgan, Yoʻlda — joʻnagan, Qaytish kutilmoqda — yakunlangan
+             */
+            since: string;
+            /** @enum {string} */
+            status: "PLANNED" | "IN_TRANSIT" | "RETURN_WAIT" | "DONE" | "CANCELLED";
+            /**
+             * Format: int32
+             * @description Faol bekatlar
+             */
+            stops: number;
+            /** Format: date */
+            tripDate: string;
+        };
         PartialRequest: {
             /** @description Naqd olingan summa (qolgan summagacha) */
             cash?: string;
@@ -17421,6 +17595,13 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        PickingMonitor: {
+            /** @description Yigʻilmoqda — eng uzoq davom etayotgani birinchi */
+            inProgress: components["schemas"]["PickQueueItem"][];
+            staff: components["schemas"]["PanelStaff"][];
+            /** @description Navbatda (vaqt berilgan) — eng uzoq kutayotgani birinchi */
+            waiting: components["schemas"]["PickQueueItem"][];
         };
         PickupRequest: {
             /** Format: int64 */
@@ -26682,6 +26863,28 @@ export interface operations {
             };
         };
     };
+    marking: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkingMonitor"];
+                };
+            };
+        };
+    };
     next: {
         parameters: {
             query?: never;
@@ -28723,7 +28926,7 @@ export interface operations {
             };
         };
     };
-    monitor: {
+    monitor_1: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -28761,6 +28964,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickDoneItem"][];
+                };
+            };
+        };
+    };
+    picking: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickingMonitor"];
                 };
             };
         };
@@ -35548,6 +35773,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripSummary"][];
+                };
+            };
+        };
+    };
+    monitor: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryMonitor"];
                 };
             };
         };
