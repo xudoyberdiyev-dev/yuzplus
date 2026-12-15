@@ -65,33 +65,63 @@ HAJM: 2–3 soat (workflow), zaxira — I1 bilan birga 0,5 kun.
 
 **XV-7 🟢 Boshqa «ko'rish» kalitlari bilan yozish.** `inventory/WarehouseController.java:37` (`MANAGE = 'warehouses.view'` — yaratish, zonalar, o'chirish), `identity/organization/BranchController.java:110, 119, 127` (`branches.view` — tahrir/faolsizlantirish), `identity/organization/BranchSignersController.java:85`. Xavf: XV-1 bilan bir xil naqsh, hozir faqat Direktor/Admin'da. Taklif: `warehouses.edit`, `branches.edit` kalitlari. Hajm: 2–3 soat.
 
+✅ 15.12 tuzatildi: ombor/zonalarni yozish — yangi `warehouses.edit` kaliti (V154; `warehouses.view` bor har bir rolga ham berildi — mavjud huquq saqlandi), UI tugmalari shu kalit bilan; filial qismi — XB6 (V128, `branches.edit`). Test: `BranchWarehouseAdminIT.warehouseWritesNeedWarehousesEditNotView`, PermissionMatrixIT.
+
 **XV-8 🟢 Chop etish imzochilari — filial doirasi tekshirilmaydi.** `identity/settings/SettingsController.java:312` (`PUT /print/signers/{branchId}`, faqat `settings.edit`). Xavf: shu kalit berilgan cheklangan rol boshqa filial hujjat imzochilarini o'zgartiradi. Taklif: `actor.canAccessBranch(branchId)`. Hajm: 15 daq.
+
+✅ 15.12 tuzatildi: `PUT /print/signers/{branchId}` — `actor.canAccessBranch` (aks holda 403); sozlamalardagi imzochilar roʻyxati ham filial doirasida. Test: `SettingsIT.signersAreBranchScoped`.
 
 **XV-9 🟢 Kontragent tarixi filiallararo.** `catalog/counterparty/CounterpartyDocuments.java:178-181` (chaqiruv — `CounterpartyController.java:223`): audit yozuvlari (xodim ismi, sabab) filial filtrisiz. Taklif: `a.branch_id` bo'yicha filtr, hammasi — faqat `allBranches()`. Hajm: 1 soat.
 
+✅ 15.12 tuzatildi: «Tarix» — cheklangan xodim faqat oʻz filiali va filialsiz (Direktor/tizim) yozuvlarini koʻradi, hammasi — barcha filiallar doirasida. Test: `CounterpartyOverviewIT.historyIsBranchScoped`.
+
 **XV-10 🟢 Push qurilma tokenini boshqa xodimga o'tkazish.** `notification/DeviceController.java:55-60` — `ON CONFLICT (token) DO UPDATE SET employee_id = …`. Xavf: boshqa qurilmaning push tokenini bilgan foydalanuvchi uning bildirishnomalarini o'ziga oladi/to'xtatadi. Taklif: faol token boshqa xodimniki bo'lsa — o'zgartirmaslik va audit. Hajm: 1 soat.
+
+✅ 15.12 tuzatildi: boshqa xodimning faol tokeni (chiqmagan va 30 kun ichida ishlatilgan) oʻtkazilmaydi, urinish auditga (`device.tokenConflict`) yoziladi; chiqqan/eski token — yangi xodimga oʻtadi (umumiy qurilma). Test: `OrderIT` (haydovchi → kassir).
 
 **XV-11 🟢 SSE ulanishlari soni cheklanmagan.** `notification/NotificationStream.java:33, 50-53`. Xavf: bitta hisob ko'p ulanish ochib server oqim/xotirasini band qiladi (resurs tugashi). Taklif: xodimga ≤5 emitter, eskisini yopish. Hajm: 1 soat.
 
+✅ 15.12 tuzatildi: xodimga ≤ 5 ta SSE ulanish, oshsa eng eskisi yopiladi. Test: `NotificationStreamLimitTest`.
+
 **XV-12 🟢 Xom xato matni saqlanadi va ko'rsatiladi.** `shared/error/SystemErrors.java:48-54` — `e.getMessage()` (500 belgigacha), `settings.security` egalariga ko'rinadi. Xavf: baza xatolarida SQL bo'lagi va kalit qiymatlari (STIR, telefon) bo'lishi mumkin. Taklif: faqat istisno klassi + SQLState/cheklov nomi. Hajm: 30 daq.
+
+✅ 15.12 tuzatildi: `system_error.message` — faqat ildiz istisno turi, SQLState, cheklov nomi va kodimizdagi birinchi joy (xom matn yoʻq). Test: `SystemErrorsTest.storedMessageHasNoRawText`.
 
 **XV-13 🟢 LIKE qidiruvida `%`/`_` ekranlanmaydi (4 joy).** `CustomerReturns.java:120`, `notification/Messages.java:111`, `BonusBalances.java:82`, `SalesZoneController.java:92` (qolganlari — AuditController, InvoiceTasks, ReserveCodes, OrderMarking, MarkingCodeReport, ExpectedReceipts — to'g'ri ekranlaydi; `InventoryCounts.java:293` belgilarni olib tashlaydi). Inyeksiya emas — noto'g'ri natija va og'ir skan. Taklif: `SearchText.likeEscape` + `ESCAPE` (Products/Counterparties'dagidek). Hajm: 30 daq.
 
+✅ 15.12 tuzatildi: 4 joy (`CustomerReturns`, `Messages`, `BonusBalances`, `SalesZoneController`) — `SearchText.likeEscape` + `ESCAPE '\'`. Test: `SalesZoneIT` (`%`, `_`).
+
 **XV-14 🟢 Fayl yuklashdagi mayda bo'shliqlar.** `CompanyLogos.java:17-18` — SVG tekshiruvi «taqiqlar ro'yxati» (javobda `CSP sandbox` + `nosniff` bor, shuning uchun yumshatilgan); `shared/excel/ExcelUploadGuard.java` — faqat `.xlsx` (zip) ni tekshiradi, eski `.xls` to'g'ridan-to'g'ri POI'ga (20 MB chegarasi bor); `Messages.java:670-674` — xabar ilovalarida tur tekshiruvi va kvota yo'q. Taklif: logoni faqat PNG/qayta render; `.xls` ni rad etish; xodimga kvota. Hajm: 2–3 soat.
+
+✅ 15.12 tuzatildi: logo SVG — qoʻshimcha taqiqlar (XML entity, animatsiya, tashqi `href`/`url(http`, `@import`, `&#`, `data:text/html`); xabar fayllari — xodimga kutishdagi fayllar kvotasi (30 ta / 200 MB) va tur faqat `tur/kichik-tur[;…]`. ℹ️ `.xls` ataylab qoldirildi (SmartUp eksporti; OLE2 siqilmagan — bomba xavfi yoʻq, 20 MB chegarasi). Testlar: `CompanyLogosTest`, `ChatIT.pendingFilesQuotaAndSafeContentType`.
 
 **XV-15 🟢 Og'ir so'rovlarga cheklov yo'q.** Bazada `statement_timeout` yo'q (`application.yml`), hisobot/eksport/PDF-ZIP va `shared/web/ClientTimingController.java:30` (`/api/telemetry` — har so'rov 20 tagacha WARN log) uchun foydalanuvchi bo'yicha chastota cheklovi yo'q. Xavf: kirgan foydalanuvchi serverni sekinlashtira oladi, loglarni to'ldiradi. Taklif: `statement_timeout` (masalan, 30 s, hisobotlarga alohida), eksport/telemetriyaga per-user limit. Hajm: 15 daq + 2–3 soat.
 
+✅ 15.12 tuzatildi: `statement_timeout` (standart 5 daqiqa, `YUZPLUS_DB_STATEMENT_TIMEOUT`; Flyway — cheklovsiz) — 120 s sinovda katta jamlamani (1,8 mln qator) uzdi, shuning uchun keng; eksport/Excel/ZIP — foydalanuvchiga 60/daq (429 `error.tooManyRequests`), `/api/telemetry` — 30/daq (ortigʻi jimgina tashlanadi). Test: `RateLimitsTest`.
+
 **XV-16 🟢 CSP `script-src 'unsafe-inline'` va `object-src 'self' blob:`.** `frontend/next.config.ts:17, 23`. Xavf: XSS bo'lsa, CSP uni to'xtatmaydi (hozir React avtomatik ekranlaydi, `dangerouslySetInnerHTML` faqat statik tema skripti va server yaratgan QR SVG — `app/layout.tsx:23`, `features/mobile-app/app-download.tsx:27`). Taklif: nonce/hash (Next 16 `proxy.ts` orqali), `object-src 'none'`. Hajm: 0,5 kun (dinamik render ta'sirini o'lchash bilan).
+
+ℹ️ 15.12: nonce qoʻllanmadi — `cacheComponents` (PPR) nonce-CSP bilan mos emas (Next 16 hujjati). Toraytirildi: `script-src-attr 'none'` (inline `on*=` atributlari). `object-src 'self' blob:` qoldirildi — blob: dan ochiladigan PDF siyosatni meros oladi va Chrome PDF koʻruvchisi `'none'` da bloklanadi.
 
 **XV-17 🟢 `next` parametri tekshiruvida teskari slesh hisobga olinmagan.** `frontend/features/auth/session.ts:88-89` — `/` bilan boshlanib `//` bilan boshlanmasligi tekshiriladi; `/\` bilan boshlanuvchi qiymat ba'zi brauzerlarda tashqi manzil deb talqin qilinishi mumkin (ehtimol — Next router xatti-harakatiga bog'liq, sinab ko'rilmadi). Xavf: login'dan keyin boshqa saytga yo'naltirish (fishing). Taklif: `\` ni rad etish yoki `new URL(next, origin).origin === origin`. Hajm: 15 daq + test.
 
+✅ 15.12 tuzatildi: `safeNext` — `\` va boshqaruv belgilari rad etiladi, `new URL(next, origin).origin` tekshiriladi. Test (vitest): `/\evil`, `/\/evil`, `/\t/evil` → `/`.
+
 **XV-18 🟢 Mobil token — faqat harakatsizlik muddati.** `identity/security/MobileTokens.java:28, 111-114` — 30 kun ishlatilmasa eskiradi, ishlatilsa cheksiz; sertifikat pinning yo'q. (Saqlash to'g'ri: SecureStore — `mobile/src/lib/session.ts:4-12`; bazada SHA-256 xesh; bloklash/parol tiklashda bekor qilinadi.) Taklif: mutlaq muddat (masalan, 90 kun) va qurilmalar ro'yxatidan bekor qilish (bor bo'lsa — haydovchiga ham). Hajm: 1 soat.
+
+✅ 15.12 tuzatildi: mobil token mutlaq muddati 90 kun (ishlatib turilsa ham). Test: `MobileAuthIT`. ℹ️ Pinning — qilinmadi (Expo; sertifikat almashsa ilova ishlamay qolishi xavfi).
 
 **XV-19 🟢 Ishlab chiqish `docker-compose.yml` — portlar barcha interfeyslarda va standart parollar.** `docker-compose.yml:9-11` (Postgres 5432), `:23-24` (MinIO 9000/9001, standart maxfiy qiymat faylda). Mahalliy uchun normal; serverda adashib ishga tushirilsa baza internetga ochiladi. Taklif: `127.0.0.1:` ga bog'lash, fayl boshida «faqat lokal» ogohlantirishi. Hajm: 10 daq.
 
+✅ 15.12 tuzatildi: dev `docker-compose.yml` — barcha portlar `127.0.0.1:` ga bogʻlandi, fayl boshida «faqat lokal» ogohlantirishi.
+
 **XV-20 🟢 pgBackRest asosiy ombori o'sha serverda va shifrlanmagan.** `deploy/postgres/pgbackrest.conf:3-5` (repo1 — `/var/lib/pgbackrest`, cipher yo'q); tashqi shifrlangan repo2 faqat namuna (`deploy/pgbackrest/conf.d/repo2-s3.conf.example:15-16`). Xavf: server yo'qolsa/buzilsa nusxa ham yo'qoladi. Oldingi I1/I2 bilan birga hal qilinadi. Hajm: I1 ichida.
 
+ℹ️ 15.12: konfiguratsiyada izoh — repo1 lokal (tezkor PITR), asosiy himoya — shifrlangan tashqi repo2 (productionda yoqish shart, I1); mavjud repo1 ni shifrlashga oʻtkazib boʻlmaydi (stanza qayta yaratiladi) — yangi oʻrnatishda `repo1-cipher-*` ni `stanza-create` dan oldin conf.d/ ga qoʻshish yoʻli yozildi.
+
 **XV-21 🟢 Bog'liqliklar holati.** `pnpm audit --prod` (frontend) — **0**; to'liq — 1 o'rta (minimatch ReDoS, faqat lint vositasi orqali, `eslint-config-next`, GHSA-g3hv-75wg-m249). Mobil `npm audit --omit=dev` — 3 o'rta (xuddi shu minimatch, `@expo/fingerprint` orqali, yig'ish vaqti). Backend: Spring Boot 4.1.1, springdoc 3.0.2, Spring Modulith 2.1.1, POI 5.4.1, openhtmltopdf 1.1.22 — tarmoq (Maven Central) yopiq bo'lgani uchun CVE bazasi bilan solishtirib bo'lmadi; 2026-06 gacha ma'lum bo'lgan, shu versiyalarga tegishli kritik CVE bilmayman. Ish vaqtida foydalanuvchi ma'lumotiga ta'siri yo'q. Taklif: XV-6 dagi Dependabot + CI'da `pnpm audit --prod` va OWASP dependency-check. Hajm: XV-6 ichida.
+
+✅ 15.12: `pnpm audit --prod` — 0; toʻliq auditdagi `cross-spawn` (faqat eslint, Windows) — `overrides: cross-spawn ^7.1.2` bilan 0. Mobil `npm audit --omit=dev` — 6 oʻrta (yigʻish vositalari, ish vaqtiga taʼsiri yoʻq). Dependabot va CI `pnpm audit --prod --audit-level high` — XV-6 da bor. ℹ️ Backend CVE solishtirish — tarmoq yopiq, Dependabot orqali.
 
 ---
 
