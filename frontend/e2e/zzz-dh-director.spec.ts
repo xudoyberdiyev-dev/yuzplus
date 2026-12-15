@@ -31,7 +31,7 @@ test("DH: Direktor — analitika bosh sahifasi, R1–R5 kartalari va hisobotlar 
   await expect(page.getByRole("heading", { name: "Bu oy nima boʻlyapti" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bugun eʼtibor bering" })).toBeVisible();
   await expect(page.getByText("Savdo (QQS bilan)")).toBeVisible();
-  await expect(page.getByText("Tushgan pul")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Asosiy koʻrsatkichlar" }).getByText("Tushgan pul")).toBeVisible();
 
   const reports: [string, RegExp][] = [
     ["Foyda va zarar", /profit-loss/],
