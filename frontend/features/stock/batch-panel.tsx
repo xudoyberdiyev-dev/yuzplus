@@ -126,7 +126,7 @@ export function BatchPanel({ batchId, zoneId, onClose }: { batchId: number; zone
             <ActionLink href="/write-offs" icon={PackageMinus} label={t("ov.bp.writeOff")} />
             {b.zoneType === "QUARANTINE" && b.receiptId ? (
               <ActionLink
-                href={`/supplier-returns?receipt=${b.receiptId}&receiptNo=${encodeURIComponent(b.receiptNumber ?? "")}`}
+                href={`/supplier-returns/new?receipt=${b.receiptId}&receiptNo=${encodeURIComponent(b.receiptNumber ?? "")}&supplierName=${encodeURIComponent(b.supplier ?? "")}&zone=${b.zoneId}`}
                 icon={RotateCcw}
                 label={t("ov.bp.supReturn")}
               />
