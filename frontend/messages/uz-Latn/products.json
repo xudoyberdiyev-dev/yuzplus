@@ -142,6 +142,7 @@
     "lName": "Mahsulot nomi",
     "lContract": "Shartnomadagi nomi",
     "lClassifier": "Klassifikator nomi",
+    "lMnn": "Xalqaro nomi (MNN)",
     "lCode": "Mahsulot kodi",
     "lSupply": "Taʼminot boʻyicha masʼul",
     "lCountry": "Ishlab chiqargan davlat",
@@ -218,6 +219,7 @@
       "name": "Nomi",
       "contractName": "Shartnomadagi nomi",
       "classifierName": "Klassifikator nomi",
+      "mnn": "Xalqaro nomi (MNN)",
       "manufacturerId": "Ishlab chiqaruvchi",
       "categoryId": "Kategoriya",
       "countryId": "Davlat",
@@ -286,6 +288,7 @@
       "name": "Mahsulot nomi",
       "contractName": "Shartnomadagi nomi",
       "classifierName": "Klassifikator nomi",
+      "mnn": "Xalqaro nomi (MNN)",
       "manufacturerId": "Ishlab chiqaruvchi",
       "categoryId": "Kategoriya",
       "supplyEmployeeId": "Taʼminot boʻyicha masʼul",
@@ -312,6 +315,7 @@
       "locations": "Hudud (ombordagi joyi)"
     },
     "contractHint": "Shartnoma jarayonidagi nomi",
+    "mnnHint": "Ixtiyoriy. Taʼsir etuvchi moddaning xalqaro nomi — qidiruvda shu boʻyicha ham topiladi",
     "mmHelp": "Buyurtmada bundan kam boʻlmaydi; maksimaldan oshsa — buyurtma tasdiqqa ketadi",
     "choose": "Tanlang",
     "newMaker": "Yangi ishlab chiqaruvchi",
@@ -482,7 +486,8 @@
       "marked": "Markirovkali",
       "controlled": "Nazoratdagi",
       "prescription": "Retsept boʻyicha",
-      "location": "Hudud (ombordagi joyi)"
+      "location": "Hudud (ombordagi joyi)",
+      "mnn": "Xalqaro nomi (MNN)"
     },
     "m": {
       "pReq": "{f} kiritilmagan",

@@ -49,6 +49,14 @@ describe("import-model", () => {
     expect(mappingProblems(PRODUCT_FIELDS, m)).toEqual({ missing: [], dup: [] });
   });
 
+  it("V1Y-1: klassifikator ustuni boʻlsa «MNN» alohida maydonga tushadi", () => {
+    const m = autoMap(PRODUCT_FIELDS, ["Nomi", "МНН", "Klassifikator nomi", "Ishlab chiqaruvchi"]);
+    expect(m).toMatchObject({ name: 0, mnn: 1, classifier: 2, maker: 3 });
+    // SmartUp: faqat «МНН» — avvalgidek klassifikatorga
+    expect(autoMap(PRODUCT_FIELDS, ["Наименование", "МНН"])).toEqual({ name: 0, classifier: 1 });
+    expect(autoMap(PRODUCT_FIELDS, ["Xalqaro nomi (MNN)", "Klassifikator"])).toMatchObject({ classifier: 1, mnn: 0 });
+  });
+
   it("majburiy va takror ustunni aniqlaydi", () => {
     const p = mappingProblems(PRODUCT_FIELDS, { name: 0, maker: 0 });
     expect(p.missing).toEqual(["classifier", "cat", "ikpu", "farmId"]);

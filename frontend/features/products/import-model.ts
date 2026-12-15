@@ -22,7 +22,8 @@ export type FieldKey =
   | "marked"
   | "controlled"
   | "prescription"
-  | "location";
+  | "location"
+  | "mnn";
 
 export interface ImportField<K extends string = FieldKey> {
   key: K;
@@ -55,6 +56,9 @@ export const PRODUCT_FIELDS: ImportField[] = [
   { key: "controlled", req: false, syn: ["nazoratdagi", "kontroliruemyy", "narkotik"] },
   { key: "prescription", req: false, syn: ["retsept", "recept", "poreceptu"] },
   { key: "location", req: false, syn: ["hudud", "ombordagijoyi", "joyi", "mestonasklade", "mesto", "yacheyka", "location"] },
+  // V1Y-1: ixtiyoriy MNN ustuni. SmartUp «МНН» ustuni (klassifikator ustuni boʻlmasa) avvalgidek majburiy klassifikatorga
+  // tushadi; faylda klassifikator ustuni ham boʻlsa — u klassifikatorga, «MNN» esa shu maydonga (sinonimlar tartibi ustun).
+  { key: "mnn", req: false, syn: ["mnn", "xalqaronomi", "mezhdunarodnoenazvanie", "mezhdunarodnoe", "inn"] },
 ];
 
 /** Prototip 4-qadam jadvali (turi «products») va tahrirlanadigan kataklar. */
@@ -114,19 +118,23 @@ export function normHeader(s: string): string {
 
 export type Mapping<K extends string = FieldKey> = Partial<Record<K, number>>;
 
-/** Nom boʻyicha avtomatik moslashtirish (prototip `bqAutoMap`): har ustun bitta maydonga. */
+/**
+ * Nom boʻyicha avtomatik moslashtirish (prototip `bqAutoMap`): har ustun bitta maydonga. Bir maydonga bir nechta ustun mos kelsa —
+ * oldingi sinonimga mosi tanlanadi (V1Y-1: «Klassifikator nomi» va «MNN» ikkalasi boʻlsa, klassifikatorga birinchisi).
+ */
 export function autoMap<K extends string>(fields: ImportField<K>[], headers: string[]): Mapping<K> {
   const m: Mapping<K> = {};
   const used = new Set<number>();
+  const norm = headers.map((h) => normHeader(h).replace(/[^a-z]/g, ""));
   for (const f of fields) {
-    headers.forEach((h, i) => {
-      if (m[f.key] != null || used.has(i)) return;
-      const q = normHeader(h).replace(/[^a-z]/g, "");
-      if (q && f.syn.some((s) => q === s || q.startsWith(s))) {
+    for (const s of f.syn) {
+      const i = norm.findIndex((q, j) => !used.has(j) && q !== "" && (q === s || q.startsWith(s)));
+      if (i >= 0) {
         m[f.key] = i;
         used.add(i);
+        break;
       }
-    });
+    }
   }
   return m;
 }

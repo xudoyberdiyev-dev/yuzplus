@@ -206,7 +206,18 @@ export function ProductsPage() {
               </span>
               {p.active ? null : <Badge tone="neutral">{t("inactive")}</Badge>}
             </span>
-            <span className="truncate text-caption text-text-secondary">{sub}</span>
+            <span className="truncate text-caption text-text-secondary">
+              {/* V1Y-1: xalqaro nomi (MNN) nom ostida — qidiruv soʻzi ajratiladi */}
+              {!mk && p.mnn ? (
+                <>
+                  <span data-testid="product-mnn">
+                    <Highlight text={p.mnn} q={q} />
+                  </span>
+                  {" · "}
+                </>
+              ) : null}
+              {sub}
+            </span>
           </span>
         );
       }

@@ -257,6 +257,7 @@ function Card({
                 [t("lName"), p.name],
                 [t("lContract"), p.contractName],
                 [t("lClassifier"), p.classifierName],
+                [t("lMnn"), p.mnn],
                 [t("lMaker"), p.manufacturer?.name],
                 [t("lCountry"), p.country?.name],
                 [t("lCat"), p.category?.name],

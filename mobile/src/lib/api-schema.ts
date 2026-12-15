@@ -17916,6 +17916,8 @@ export interface components {
             maxQty?: number;
             /** Format: int32 */
             minQty?: number;
+            /** @description V1Y-1: xalqaro nomi (MNN) */
+            mnn?: string;
             name: string;
             note?: string;
             /** Format: int32 */
@@ -17971,6 +17973,8 @@ export interface components {
             maxQty?: number;
             /** Format: int32 */
             minQty?: number;
+            /** @description V1Y-1: xalqaro nomi (MNN), ixtiyoriy; bo'sh — yo'q */
+            mnn?: string;
             name: string;
             /** @description DP1.2: shtrix-kodsiz yangi mahsulot — sabab (products.noBarcode ruxsati bilan) */
             noBarcodeReason?: string;
@@ -18014,6 +18018,8 @@ export interface components {
             maxQty?: number;
             /** Format: int32 */
             minQty?: number;
+            /** @description V1Y-1: xalqaro nomi (MNN) */
+            mnn?: string;
             name: string;
             note?: string;
             /** Format: int32 */
