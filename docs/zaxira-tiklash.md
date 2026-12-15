@@ -1,6 +1,6 @@
 # Zaxiradan tiklash — falokatda yoʻriqnoma (MON-1)
 
-> Yozildi: 15.12.2026 tungi oyna. **Tiklash sinovi hali oʻtkazilmagan** — sabab va yechim pastda («Sinov holati»).
+> Yozildi: 15.12.2026 tungi oyna; PITR boʻlimi — 15.12 22:30 oyna. **Tiklash sinovi hali oʻtkazilmagan** — PITR oʻzgarishi Railway’da «staged», egasi «Deploy» ni tasdiqlashi kerak (pastda «PITR»).
 
 ## Zaxiralar qayerda
 
@@ -45,3 +45,28 @@ Egasi topshirigʻi: zaxirani **faqat alohida vaqtinchalik joyga** tiklab sinash,
 **Egasidan bittasi kerak** (keyingi oynada sinov 15–20 daqiqada bajariladi):
 1. Repo’ni **private** qilish va GitHub Secrets: `PROD_DATABASE_URL` (Railway → Postgres → Connect → Public URL), `BACKUP_PASSPHRASE`. Shunda har kuni 02:17 da Railway’dan tashqarida shifrlangan nusxa olinadi **va avtomatik tiklash sinovi** oʻtadi (`scripts/backup/restore-test.sh`: jadvallar soni, product / counterparty / sales_order / stock_move / party_ledger / money_move qatorlari, pul va qarz yigʻindilari, tiklash soniyalari). Tavsiya — shu.
 2. Yoki Railway’da Postgres uchun **PITR**ni yoqish (xarajat) — keyin tiklash yangi vaqtinchalik xizmatga qilinadi, raqamlar solishtiriladi, xizmat oʻchiriladi.
+
+## PITR (point-in-time recovery) — egasi qarori 15.12.2026 11:57 (B varianti)
+
+**Nima:** Postgres har bir WAL segmentini Railway bucket’iga (`Postgres-PITR`, ams) pgBackRest bilan yozadi; haftalik toʻliq + kunlik differensial zaxira, oxirgi 4 toʻliq saqlanadi → **~4 hafta oynasi, istalgan soniyaga** qaytish. Xarajat — faqat bucket saqlash (baza ~25 MB → oyiga < $1).
+
+**Railway hujjati boʻyicha xavfsizlik:** tiklash tanlangan vaqtga **yangi alohida Postgres xizmati** yaratadi («The source service is never touched»); yangi xizmat oddiy (arxivlamaydigan) baza. Oyna yoqilgan paytdagi birinchi base backup’dan boshlanadi — orqaga (yoqishdan oldingi vaqtga) tiklab boʻlmaydi.
+
+**Holat (15.12 22:30 oyna):**
+- PITR yoqish oʻzgarishi yaratildi va Railway’da **STAGED** (buzuvchi emas): Postgres’ga `WAL_ARCHIVE_*` (6 ta) oʻzgaruvchi, `clusterRole=root`, volume zaxira jadvaliga `MONTHLY` qoʻshildi, yangi bucket `Postgres-PITR`. Yoqishdan oldin volume zaxirasi (restore point) ham boshlandi.
+- **Deploy tasdigʻi olinmadi:** Railway tasdiqlashni foydalanuvchidan soʻraydi, rejali sessiyada javob beruvchi yoʻq (180 s kutildi). Production Postgres va backend **oʻzgarmadi**.
+
+**Egasi qiladi (1 daqiqa, tunda yoki tushlikda):** Railway → `upbeat-hope` → `production` → yuqoridagi «Apply / Deploy changes» (10 ta oʻzgarish, «Deploy Postgres PITR») → Deploy. Postgres qisqa qayta ishga tushadi (~1 daq); backend Hikari bilan oʻzi qayta ulanadi. Keyin sessiya: backend loglari/`/actuator/health`, birinchi base backup tayyorligini kutadi va tiklash sinovini qiladi.
+
+### Falokatda PITR bilan tiklash (yoqilgandan keyin)
+1. Buzilish vaqtini aniqlang (audit jurnali, loglar) → maqsad vaqti = buzilishdan **1–2 daqiqa oldin** (UTC, RFC 3339).
+2. Railway → `Postgres` → Backups → Point-in-time → vaqt → **Restore** (yoki sessiya: `restore-database-to-time`). Yangi xizmat `Postgres-restored-YYYYMMDD-HHMM` yaratiladi; asl baza ishlab turadi.
+3. Yangi xizmatda tekshiring (6-banddagi soʻrovlar: flyway, product/counterparty/sales_order/stock_move qatorlari, kassa va qarz yigʻindilari).
+4. Toʻgʻri boʻlsa — `medix-backend` ning `DATABASE_URL`/`PG*` oʻzgaruvchilarini yangi xizmatga (`${{Postgres-restored-….DATABASE_URL}}`) yoʻnaltiring → Deploy. Eski bazani **oʻchirmang** (kamida 1 hafta).
+5. Yangi bazada PITR’ni qayta yoqing (tiklangan nusxa arxivlamaydi).
+
+### Tiklash sinovi tartibi (vaqtinchalik, production’ga tegmaydi)
+1. `describe-database` → PITR yoqilgan, eng erta tiklash vaqti.
+2. `restore-database-to-time` → yangi xizmat `pitr-sinov-YYYYMMDD` (soʻnggi vaqt). Boshlanish/tugash vaqti → RTO.
+3. Asl va tiklangan bazada: jadvallar soni, product / counterparty / sales_order / stock_move / party_ledger / money_move qatorlari, kassa va qarz yigʻindilari.
+4. Vaqtinchalik xizmat va **uning volume’i** oʻchiriladi (faqat sinov yaratgani).
