@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.DebtSummaries;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.reporting.director.DirectorHomeKpis;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -68,6 +70,25 @@ class DirectorHome {
     /** DB2-2 «Kassada hozir»: faol hisoblar qoldigʻi — naqd (kassa) va bank (bank + terminal). */
     record CashNow(String total, String cash, String bank) {}
 
+    /**
+     * V1Y-6 DB1: oy boshidan (1-kundan bugungacha, Asia/Tashkent) KPI — tanlangan davrdan qatʼi nazar. Savdo — Savdo kartasi bilan bir manba
+     * (sof, QQS bilan); reja — operator rejalari yigʻindisi (DH5); prognoz — savdo ÷ oʻtgan kunlar × oydagi kunlar; yalpi foyda va marja —
+     * DH1 (faqat prices.cost); tushgan pul — mijoz toʻlovlari (DH6); inkassatsiya — tushgan pul ÷ savdo; pul necha kunga yetadi — kassa +
+     * bank qoldigʻi (cashNow) ÷ oxirgi 30 kun oʻrtacha kunlik chiqimi (pul jurnali, ichki oʻtkazmasiz).
+     */
+    record MonthKpi(@Schema(description = "YYYY-MM") String month, int elapsedDays, int monthDays, String sales,
+            @Schema(nullable = true, description = "Oy rejasi (QQS bilan); reja yoʻq — null") String plan,
+            @Schema(nullable = true, description = "Savdo ÷ reja, %") Integer planPct,
+            @Schema(description = "Oy oxiri prognozi (chiziqli)") String forecast,
+            @Schema(nullable = true, description = "Prognoz ÷ reja, %") Integer forecastPct,
+            @Schema(nullable = true, description = "Yalpi foyda (QQSsiz) — faqat tannarx koʻrish ruxsati (prices.cost) bilan") String gross,
+            @Schema(nullable = true, description = "Marja % (1 kasr) — faqat prices.cost bilan; savdo yoʻq — null") String marginPct,
+            @Schema(description = "Oy boshidan mijozlardan tushgan pul") String collected,
+            @Schema(nullable = true, description = "Inkassatsiya: tushgan pul ÷ savdo, %; savdo yoʻq — null") Integer collectionPct,
+            @Schema(nullable = true, description = "Oxirgi 30 kun oʻrtacha kunlik chiqim (kassa/bank); chiqim yoʻq — null") String avgDailyOut,
+            @Schema(nullable = true, description = "Pul qoldigʻi necha kunga yetadi; 30 kunda chiqim yoʻq — null") Integer cashDays,
+            @Schema(description = "cashDays ≤ shu chegara — ogohlantirish") int cashWarnDays) {}
+
     /** branches — qarzi bor filiallar kodlari (vergul bilan). */
     record Debtor(long id, String name, String debt, String overdue, int maxOverdueDays, String branches) {}
 
@@ -108,16 +129,19 @@ class DirectorHome {
             @Schema(nullable = true, description = "Faqat tannarx ko'rish ruxsati (prices.cost) bilan") SupplierBlock supplierStaff,
             @Schema(nullable = true, description = "Faqat tannarx ko'rish ruxsati (prices.cost) bilan") SupplierBlock supplierCompanies,
             @Schema(description = "Oldingi teng davr sof savdosi (U9: ↑/↓ %)") String salesPrev,
-            @Schema(description = "Oldingi teng davr xarajatlari") String expensesPrev, List<Approval> approvals, CashNow cashNow) {}
+            @Schema(description = "Oldingi teng davr xarajatlari") String expensesPrev, List<Approval> approvals, CashNow cashNow,
+            @Schema(description = "V1Y-6 DB1: oy boshidan KPI") MonthKpi monthKpi) {}
 
     private final JdbcClient jdbc;
     private final DebtSummaries debts;
     private final Clock clock;
 
     private final SystemSettings settings;
+    private final DirectorHomeKpis kpis;
 
-    DirectorHome(JdbcClient jdbc, DebtSummaries debts, Clock clock, SystemSettings settings) {
+    DirectorHome(JdbcClient jdbc, DebtSummaries debts, Clock clock, SystemSettings settings, DirectorHomeKpis kpis) {
         this.settings = settings;
+        this.kpis = kpis;
         this.jdbc = jdbc;
         this.debts = debts;
         this.clock = clock;
@@ -235,13 +259,38 @@ class DirectorHome {
         List<Debtor> top = customers.top().stream()
                 .map(x -> new Debtor(x.counterpartyId(), x.name(), x.debt(), x.overdue(), x.maxOverdueDays(), debtorBranches(x.counterpartyId(), branchId)))
                 .toList();
+        CashNow cashNow = cashNow(branchId);
         return new Home(f, t, today, branchId, byPayment(sales), new DebtCard(customers.debt(), customers.overdue(), customers.advance()),
                 new DebtCard(suppliers.debt(), suppliers.overdue(), suppliers.advance()), byPayment(expenses), byPayment(customerOpen),
                 byPayment(supplierOpen), rows, attention, top, daily, salesDocs, avgSale, m(group).toString(),
                 staleDays(), statuses(branchId, null, f, t, today), operators(branchId, f, t, today),
                 canSeeCost ? suppliers(branchId, f, t, "owner_id", "employee", "full_name") : null,
                 canSeeCost ? suppliers(branchId, f, t, "supplier_id", "counterparty", "name") : null, salesPrev, expensesPrev,
-                approvals(perms, approvalRaw, canSeeCost), cashNow(branchId));
+                approvals(perms, approvalRaw, canSeeCost), cashNow, monthKpi(actor, branchId, today, canSeeCost, cashNow));
+    }
+
+    /** V1Y-6 DB1: oy boshidan KPI (filial doirasi home() da tekshirilgan). */
+    private MonthKpi monthKpi(Actor actor, Long branchId, LocalDate today, boolean canSeeCost, CashNow cashNow) {
+        YearMonth month = YearMonth.from(today);
+        int elapsed = today.getDayOfMonth();
+        int days = month.lengthOfMonth();
+        Money sales = byPaymentTotal(salesByPayment(month.atDay(1), today, branchId));
+        Money plan = kpis.monthPlan(month, branchId);
+        Money forecast = DirectorKpiMath.forecast(sales, elapsed, days);
+        DirectorHomeKpis.Gross gross = canSeeCost ? kpis.currentMonthGross(actor, branchId) : null;
+        Money collected = kpis.collectedThisMonth(actor, branchId);
+        // Oxirgi 30 kun (bugun bilan) kassa / bank / terminal chiqimlari — pul jurnalidan, hisoblar orasidagi ichki oʻtkazma (IO) kirmaydi
+        Money out = m(jdbc.sql("""
+                SELECT coalesce(-sum(m.amount), 0) FROM money_move m JOIN money_account a ON a.id = m.account_id
+                WHERE m.amount < 0 AND m.doc_type <> 'IO' AND m.move_date BETWEEN :f AND :t
+                  AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)""")
+                .param("f", Date.valueOf(today.minusDays(DirectorKpiMath.OUT_WINDOW_DAYS - 1L))).param("t", Date.valueOf(today))
+                .param("b", branchId).query(BigDecimal.class).single());
+        Money avg = DirectorKpiMath.avgDailyOut(out);
+        return new MonthKpi(month.toString(), elapsed, days, sales.toString(), plan == null ? null : plan.toString(),
+                DirectorKpiMath.pct(sales, plan), forecast.toString(), DirectorKpiMath.pct(forecast, plan), gross == null ? null : gross.gross(),
+                gross == null ? null : gross.marginPct(), collected.toString(), DirectorKpiMath.pct(collected, sales),
+                avg == null ? null : avg.toString(), DirectorKpiMath.runwayDays(Money.of(cashNow.total()), out), DirectorKpiMath.RUNWAY_WARN_DAYS);
     }
 
     /** (tur, filial) → soni, summasi, farqi; DAY_CLOSE da bitta yozuv boʻlsa — kassa va sana (havola uchun). */

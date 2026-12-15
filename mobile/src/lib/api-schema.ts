@@ -14549,6 +14549,8 @@ export interface components {
             from: string;
             /** @description Filiallararo (guruh ichidagi) ochiq qarz — jamilarga kirmaydi */
             groupDebt: string;
+            /** @description V1Y-6 DB1: oy boshidan KPI */
+            monthKpi: components["schemas"]["MonthKpi"];
             operators: components["schemas"]["OperatorRow"][];
             orderStatuses: components["schemas"]["StatusCell"][];
             sales: components["schemas"]["ByPayment"];
@@ -16021,6 +16023,52 @@ export interface components {
             /** Format: int32 */
             avgDelayDays: number;
             month: string;
+        };
+        MonthKpi: {
+            /** @description Oxirgi 30 kun oʻrtacha kunlik chiqim (kassa/bank); chiqim yoʻq — null */
+            avgDailyOut?: string;
+            /**
+             * Format: int32
+             * @description Pul qoldigʻi necha kunga yetadi; 30 kunda chiqim yoʻq — null
+             */
+            cashDays?: number;
+            /**
+             * Format: int32
+             * @description cashDays ≤ shu chegara — ogohlantirish
+             */
+            cashWarnDays: number;
+            /** @description Oy boshidan mijozlardan tushgan pul */
+            collected: string;
+            /**
+             * Format: int32
+             * @description Inkassatsiya: tushgan pul ÷ savdo, %; savdo yoʻq — null
+             */
+            collectionPct?: number;
+            /** Format: int32 */
+            elapsedDays: number;
+            /** @description Oy oxiri prognozi (chiziqli) */
+            forecast: string;
+            /**
+             * Format: int32
+             * @description Prognoz ÷ reja, %
+             */
+            forecastPct?: number;
+            /** @description Yalpi foyda (QQSsiz) — faqat tannarx koʻrish ruxsati (prices.cost) bilan */
+            gross?: string;
+            /** @description Marja % (1 kasr) — faqat prices.cost bilan; savdo yoʻq — null */
+            marginPct?: string;
+            /** @description YYYY-MM */
+            month: string;
+            /** Format: int32 */
+            monthDays: number;
+            /** @description Oy rejasi (QQS bilan); reja yoʻq — null */
+            plan?: string;
+            /**
+             * Format: int32
+             * @description Savdo ÷ reja, %
+             */
+            planPct?: number;
+            sales: string;
         };
         Move: {
             amount: string;
