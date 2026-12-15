@@ -251,6 +251,18 @@ Mobil (`mobile/`) + veb haydovchi paneli + backend. Pul kodi — testlar bilan (
 - [ ] HQ5 Railway: `YUZPLUS_API_DOCS=false`; zaxira (repo private / Railway PITR) qarori.
 - ⚠️ 27.11 13:40: Railway hisobi (25.11, 30,93 $) toʻlanmagan — kartada mablagʻ yetmagan; egasi toʻlaydi. TZ2 (frontend → Railway) toʻlovdan keyin.
 
+## ⏸ KS — KOʻP SOHALILIK (egasi 15.12.2026 23:39: «V2 rejasiga kiritib qoʻy») — V2, EGASI «BOSHLA» DEMAGUNCHA QILMANG
+Gʻoya: alohida dasturlar EMAS — bitta umumiy yadro + sohaga xos modullar. Super admin kompaniya yaratishda **sohani** tanlaydi → modullar, atama va standart sozlamalar avtomatik; xodimlar faqat yoqilgan modullarni koʻradi (menyu, panel, maydon, hisobot). Rasmlar: `design/kop-sohalilik/` (1 — «Yangi kompaniya ustasi»da 2-qadam «Soha»; 2 — uch kompaniya natijasi).
+Hozirgi V1 cheklovlari (15.12 tekshiruv): `expiry_date NOT NULL` (V10/V11/V12 — partiya muddati majburiy), miqdor faqat butun son (SPEC), UI’da ~50 joyda «dori», bitta kompaniya = bitta nusxa (SA0 yoʻq), soha modullari yoʻq (tara, oʻlcham/rang, seriya raqami).
+Tartib (SA0 va SA bilan birga):
+- [ ] **KS1 Modul mexanizmi:** kompaniya darajasida modul kalitlari (`company_module`), backend ruxsat + frontend menyu/marshrut/maydonlar modulga bogʻlanadi; oʻchirilgan modul — maʼlumot oʻchmaydi, yashiriladi; tarixi bor modulni oʻchirishda ogohlantirish (V1T-3 kabi). Tarif cheklovi (markirovka — Biznes/Korporativ).
+- [ ] **KS2 Soha shablonlari:** Farmatsevtika (hammasi), Oziq-ovqat/FMCG, Maishiy kimyo, Qurilish materiallari, Boshqa ulgurji; Ichimliklar — tara moduli tayyor boʻlgach. Super admin ustasiga «Soha» qadami (SA dizayni) + kompaniya kartasida «Modullar» yorligʻi.
+- [ ] **KS3 Atama sozlamasi:** «Dori» / «Tovar» / «Mahsulot» — i18n oʻrinbosar bilan (uch tilda).
+- [ ] **KS4 Muddat ixtiyoriy:** «Partiya va muddat» moduli oʻchiq kompaniyada partiya muddatsiz (yangi migratsiya; FEFO/muddat nazorati faqat modul yoqilganda). Pul/qoldiq — IT bilan.
+- [ ] **KS5 Kasr miqdor:** birlik boʻyicha aniqlik (kg, litr, m², t — masalan 3 xona); qoldiq, jurnal, narx×miqdor, hisobotlar; eng xavfli oʻzgarish — toʻliq IT (parallel holat ham) va bosqichma-bosqich.
+- [ ] **KS6 Keyingi soha modullari — faqat haqiqiy mijoz chiqqanda:** ichimliklar — tara hisobi; kiyim — oʻlcham/rang (variantlar); texnika — seriya raqami.
+Birinchi ikkinchi soha — Oziq-ovqat/FMCG (partiya, muddat, markirovka bilan deyarli tayyor).
+
 ## ⏸ SA — SUPER ADMIN PANELI — **V2 DA** (egasi 27.11 14:00) (dizayn 27.11.2026: `design/superadmin/`, ~250 freym, 16 ekran + planshet) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 Biznes qoidalari: `design/superadmin/Qoidalar.dc.html` (tariflar Start/Biznes/Korporativ, 14 kun → avto-toʻxtatish, sinov 14–30 kun, 4 rol, 2FA, SLA, audit 3 yil).
 - [ ] SA0 Koʻp kompaniyali poydevor (eng katta xavf): hozir `company` — bitta qator (`company_single_row`), filial → company. Barcha filialsiz jadvallar (katalog, mijoz, taʼminotchi, narx turlari, sozlamalar…) ga `company_id`, server filtri, hujjat raqamlari kompaniya boʻyicha, izolyatsiya testlari; mavjud maʼlumot → 1-kompaniya.
