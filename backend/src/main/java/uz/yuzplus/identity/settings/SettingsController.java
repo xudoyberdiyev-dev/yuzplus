@@ -181,6 +181,10 @@ class SettingsController {
                 .list();
         List<SignerRow> signers = new ArrayList<>();
         for (Br b : branches) {
+            // XV-8: filial doirasi — cheklangan rol faqat oʻz filiali imzochilarini koʻradi
+            if (actor.current().map(x -> !x.canAccessBranch(b.id())).orElse(true)) {
+                continue;
+            }
             List<SignerOption> heads = emps.stream()
                     .filter(e -> e.branchId() == null || e.branchId() == b.id())
                     .map(e -> new SignerOption(e.id(), e.name()))
@@ -364,6 +368,10 @@ class SettingsController {
     SettingsView updateSigners(@PathVariable long branchId, @RequestBody SignerUpdate r) {
         if (jdbc.sql("SELECT count(*) FROM branch WHERE id = :b AND active").param("b", branchId).query(Integer.class).single() == 0) {
             throw YuzplusException.notFound("error.notFound");
+        }
+        // XV-8: boshqa filial imzochilarini oʻzgartirib boʻlmaydi (filial doirasi serverda majburiy)
+        if (actor.current().map(x -> !x.canAccessBranch(branchId)).orElse(true)) {
+            throw YuzplusException.forbidden("auth.forbidden");
         }
         checkSigner(r.headId(), branchId);
         checkSigner(r.accountantId(), branchId);

@@ -52,6 +52,7 @@ import uz.yuzplus.shared.docs.DocRef;
 import uz.yuzplus.shared.docs.DocType;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.SearchText;
 
 /**
  * O12: ichki xabarlar va topshiriqlar. Har xodim o'z filialidagi har kimga (va barcha filiallar doirasidagi rahbarlarga)
@@ -65,6 +66,10 @@ class Messages {
     static final Duration EDIT_WINDOW = Duration.ofMinutes(15);
     static final int MAX_FILE_BYTES = 20 * 1024 * 1024;
     static final int MAX_FILES = 10;
+    /** XV-14: biriktirilmagan fayllar kvotasi (xodimga). */
+    static final int MAX_PENDING_FILES = 30;
+    static final long MAX_PENDING_BYTES = 200L * 1024 * 1024;
+    private static final java.util.regex.Pattern MIME = java.util.regex.Pattern.compile("^[a-z]+/[a-z0-9][a-z0-9.+\\-]{0,100}(;[ -~]*)?$");
     private static final int PAGE = 50;
 
     /** Xodim joriy xodimga ko'rinadimi (filial doirasi) — {@code e} va {@code r} taxalluslari bilan. */
@@ -129,7 +134,8 @@ class Messages {
 
     @Transactional(readOnly = true)
     ThreadList threads(Actor a, String q) {
-        String like = q == null || q.isBlank() ? null : "%" + q.strip().toLowerCase(Locale.ROOT) + "%";
+        // XV-13: % va _ — oddiy belgi (PostgreSQL LIKE standart ekranlash belgisi — \\)
+        String like = q == null || q.isBlank() ? null : "%" + SearchText.likeEscape(q.strip().toLowerCase(Locale.ROOT)) + "%";
         List<Long> ids = jdbc.sql("""
                 SELECT t.id FROM msg_thread t JOIN msg_participant p ON p.thread_id = t.id AND p.employee_id = :me
                 WHERE CAST(:q AS text) IS NULL
@@ -726,7 +732,7 @@ class Messages {
         if (needle.length() < 2) {
             return new SearchResult(List.of(), List.of());
         }
-        String like = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        String like = "%" + SearchText.likeEscape(needle) + "%";
         List<Hit> raw = jdbc.sql("""
                 SELECT m.id, m.thread_id, m.sender_id, s.full_name, m.created_at, coalesce(m.task_title || ' — ' || m.body, m.task_title, m.body) AS text,
                        t.kind, t.doc_type, coalesce(t.doc_id, 0) AS doc_id
@@ -960,11 +966,23 @@ class Messages {
         if (isAudio(contentType) && data.length > MAX_AUDIO_BYTES) {
             throw YuzplusException.badRequest("messages.audioSize");
         }
+        // XV-14: xodimga kvota — xabarga biriktirilmagan (kutishdagi) fayllar soni va hajmi cheklangan
+        record Pending(long count, long bytes) {}
+        Pending pending = jdbc.sql("""
+                SELECT count(*), coalesce(sum(size_bytes), 0) FROM msg_file WHERE uploaded_by = :me AND message_id IS NULL""")
+                .param("me", a.employeeId())
+                .query((rs, n) -> new Pending(rs.getLong(1), rs.getLong(2)))
+                .single();
+        if (pending.count() >= MAX_PENDING_FILES || pending.bytes() + data.length > MAX_PENDING_BYTES) {
+            throw YuzplusException.badRequest("messages.fileQuota");
+        }
         String name = fileName == null || fileName.isBlank() ? "fayl" : fileName.replaceAll("[\\\\/\\p{Cntrl}]", "_").strip();
         if (name.length() > 200) {
             name = name.substring(name.length() - 200);
         }
-        String type = contentType == null || contentType.isBlank() || contentType.length() > 120 ? "application/octet-stream" : contentType;
+        // XV-14: tur faqat «tur/kichik-tur[;parametrlar]» koʻrinishida (boshqaruv belgilarisiz, kichik harf) — aks holda application/octet-stream
+        String type = contentType == null || contentType.length() > 120 ? "" : contentType.strip().toLowerCase(Locale.ROOT);
+        type = MIME.matcher(type).matches() ? type : "application/octet-stream";
         long id = jdbc.sql("""
                 INSERT INTO msg_file (uploaded_by, file_name, content_type, size_bytes, data) VALUES (:me, :n, :t, :s, :d) RETURNING id""")
                 .param("me", a.employeeId())

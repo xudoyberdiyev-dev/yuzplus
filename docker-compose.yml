@@ -1,5 +1,8 @@
 # 100+ — lokal muhit (SPEC 15-bo'lim).
 # Ishga tushirish: docker compose up -d   →  http://localhost:3000
+#
+# ⚠️ FAQAT LOKAL ISHLAB CHIQISH UCHUN (XV-19). Standart parollar shu faylda; portlar faqat 127.0.0.1 ga bogʻlangan —
+# serverda adashib ishga tushirilsa ham baza/MinIO internetga ochilmaydi. Production — `deploy/docker-compose.yml`.
 services:
   postgres:
     image: postgres:18-alpine
@@ -8,7 +11,7 @@ services:
       POSTGRES_USER: yuzplus
       POSTGRES_PASSWORD: ${YUZPLUS_DB_PASSWORD:-yuzplus}
       TZ: Asia/Tashkent
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U yuzplus -d yuzplus"]
@@ -21,7 +24,7 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-yuzplus}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-yuzplus-minio-secret}
-    ports: ["9000:9000", "9001:9001"]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     volumes: [miniodata:/data]
 
   backend:
@@ -37,7 +40,7 @@ services:
       YUZPLUS_BOOTSTRAP_PASSWORD: ${YUZPLUS_BOOTSTRAP_PASSWORD:-}
     depends_on:
       postgres: { condition: service_healthy }
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
 
   frontend:
     build:
@@ -46,7 +49,7 @@ services:
     environment:
       BACKEND_URL: http://backend:8080
     depends_on: [backend]
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
 
 volumes:
   pgdata:

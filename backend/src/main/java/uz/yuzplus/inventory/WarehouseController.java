@@ -34,7 +34,8 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Tag(name = "warehouses", description = "Omborlar va zonalar")
 class WarehouseController {
 
-    private static final String MANAGE = "hasAuthority('warehouses.view')";
+    /** XV-7: yozish — alohida warehouses.edit (warehouses.view — faqat koʻrish). */
+    private static final String MANAGE = "hasAuthority('warehouses.edit')";
 
     record CreateWarehouseRequest(
             @NotNull(message = "{validation.required}") Long branchId,

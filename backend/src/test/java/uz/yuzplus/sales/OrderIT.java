@@ -3666,9 +3666,19 @@ class OrderIT {
         send(post("/api/devices"), ct.driverSession(), "{\"token\":\"abc\",\"platform\":\"ANDROID\"}").andExpect(status().isBadRequest());
         assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
                 .isEqualTo(ct.driver());
+        // XV-10: boshqa xodim faol tokenni oʻziga oʻtkaza olmaydi (javob bir xil, egasi oʻzgarmaydi, audit yoziladi)
+        Cookie cashier = loginAs("CASHIER", p.branchId());
+        send(post("/api/devices"), cashier, "{\"token\":\"" + token + "\",\"platform\":\"IOS\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
+                .isEqualTo(ct.driver());
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'device.tokenConflict'").query(Long.class).single()).isPositive();
         send(post("/api/devices/remove"), ct.driverSession(), "{\"token\":\"" + token + "\"}").andExpect(status().isNoContent());
         assertThat(jdbc.sql("SELECT active FROM device_token WHERE token = :t").param("t", token).query(Boolean.class).single()).isFalse();
-        Cookie cashier = loginAs("CASHIER", p.branchId());
+        // Chiqqandan keyin (nofaol) — yangi xodimga oʻtadi (umumiy qurilma)
+        send(post("/api/devices"), cashier, "{\"token\":\"" + token + "\",\"platform\":\"IOS\"}").andExpect(status().isNoContent());
+        assertThat(jdbc.sql("SELECT employee_id FROM device_token WHERE token = :t AND active").param("t", token).query(Long.class).single())
+                .isNotEqualTo(ct.driver());
+        jdbc.sql("UPDATE device_token SET active = false WHERE token = :t").param("t", token).update();
         long k = kassa(p.branchId());
         String accept = "/api/trips/" + ct.trip() + "/cash/accept";
         send(post(accept), cashier, "{\"accountId\":" + k + ",\"received\":\"2300\",\"note\":\"ortiqcha\",\"overageStopId\":999999999}")

@@ -10,6 +10,13 @@ describe("safeNext", () => {
     expect(safeNext("//evil.example")).toBe("/");
     expect(safeNext("/login")).toBe("/");
   });
+  it("XV-17: teskari slesh va boshqaruv belgilari — bosh sahifa", () => {
+    expect(safeNext("/\\evil.example")).toBe("/");
+    expect(safeNext("/\\/evil.example")).toBe("/");
+    expect(safeNext("/\t/evil.example")).toBe("/");
+    expect(safeNext("/%5Cevil.example")).toBe("/%5Cevil.example");
+    expect(safeNext("/settings/warehouses")).toBe("/settings/warehouses");
+  });
 });
 
 describe("parol talablari", () => {

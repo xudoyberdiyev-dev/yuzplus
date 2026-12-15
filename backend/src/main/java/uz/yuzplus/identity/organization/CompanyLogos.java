@@ -13,9 +13,16 @@ public final class CompanyLogos {
     public static final String SVG = "image/svg+xml";
 
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    /** SVG ichida skript, voqea ishlovchilari yoki tashqi havolalar bo'lmasin. */
-    private static final Pattern SVG_UNSAFE =
-            Pattern.compile("<script|<foreignobject|javascript:|\\son[a-z]+\\s*=|<iframe|<embed|<object", Pattern.CASE_INSENSITIVE);
+    /**
+     * SVG ichida skript, voqea ishlovchilari yoki tashqi havolalar bo'lmasin. XV-14: qoʻshimcha — XML entity (XXE, «milliard
+     * kulgi»), animatsiya (havolani almashtirish), tashqi {@code href} (faqat {@code #…} va {@code data:image/…}),
+     * {@code data:text/html}, belgi kodlari ({@code &#…} — {@code javascript:} ni yashirish uchun ishlatiladi), CSS {@code @import}/{@code url(http}.
+     */
+    private static final Pattern SVG_UNSAFE = Pattern.compile(
+            "<script|<foreignobject|javascript:|vbscript:|\\son[a-z]+\\s*=|<iframe|<embed|<object|<!entity|<animate|<set[\\s>/]"
+                    + "|<handler|<listener|data:text/html|&#|@import|url\\(\\s*['\"]?\\s*(?:https?:|//)"
+                    + "|href\\s*=\\s*['\"]\\s*(?!#|data:image/)",
+            Pattern.CASE_INSENSITIVE);
 
     private CompanyLogos() {}
 

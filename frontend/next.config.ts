@@ -11,10 +11,15 @@ const dev = process.env.NODE_ENV !== "production";
  * P3: xavfsizlik sarlavhalari. API shu domenda (proksi) — connect-src 'self'; tashqi manba yoʻq.
  * Next.js gidratatsiya skriptlari inline — 'unsafe-inline' (nonce dinamik renderni talab qiladi).
  * Hujjatlar (PDF/Excel) blob: orqali ochiladi va yuklanadi.
+ * XV-16: nonce bu yerda qoʻllanmaydi — `cacheComponents` (Partial Prerendering) nonce-CSP bilan mos emas
+ * (node_modules/next/dist/docs/app/guides/content-security-policy.md). Oʻrniga toraytirildi: inline hodisa
+ * atributlari (`onclick=` …) taqiqlangan (`script-src-attr 'none'`). `object-src` qoldirildi: blob: dan ochiladigan
+ * hujjat (PDF) shu siyosatni meros oladi va Chrome PDF koʻruvchisi `object-src 'none'` da bloklanadi.
  */
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",

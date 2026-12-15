@@ -2019,7 +2019,7 @@ export interface paths {
         put?: never;
         /**
          * Qurilma tokenini ro'yxatdan o'tkazish
-         * @description Token boshqa xodimda bo'lsa — joriy xodimga o'tadi.
+         * @description Token boshqa xodimda bo'lsa — faqat u faol bo'lmasa (chiqqan yoki 30 kun ishlatilmagan) joriy xodimga o'tadi (XV-10).
          */
         post: operations["register"];
         delete?: never;

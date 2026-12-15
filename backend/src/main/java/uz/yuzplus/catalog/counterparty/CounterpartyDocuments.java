@@ -175,13 +175,18 @@ class CounterpartyDocuments {
 
     /** Kartochka «Tarix» — audit jurnalidan (yaratish, tahrir, shartlar, holat, litsenziya, shartnoma), yangisi birinchi. */
     @Transactional(readOnly = true)
-    List<CounterpartyHistoryEvent> history(long counterpartyId) {
+    List<CounterpartyHistoryEvent> history(Actor actor, long counterpartyId) {
+        // XV-9: filial doirasi — cheklangan xodim faqat oʻz filiali xodimlari (va filialsiz — Direktor/tizim) yozuvlarini koʻradi;
+        // hammasi — faqat barcha filiallar doirasida.
+        Long scope = actor.allBranches() ? null : (actor.branchId() == null ? -1L : actor.branchId());
         return jdbc.sql("""
                 SELECT a.occurred_at, e.full_name AS employee, a.action, a.reason
                 FROM audit_log a LEFT JOIN employee e ON e.id = a.employee_id
                 WHERE a.entity_type = 'counterparty' AND a.entity_id = :id
+                  AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id IS NULL OR a.branch_id = :b)
                 ORDER BY a.occurred_at DESC, a.id DESC LIMIT 500""")
                 .param("id", String.valueOf(counterpartyId))
+                .param("b", scope)
                 .query((rs, n) -> new CounterpartyHistoryEvent(rs.getTimestamp("occurred_at").toInstant(), rs.getString("employee"),
                         rs.getString("action"), rs.getString("reason")))
                 .list();

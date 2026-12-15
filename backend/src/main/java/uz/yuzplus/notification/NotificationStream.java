@@ -3,12 +3,14 @@ package uz.yuzplus.notification;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -33,6 +35,10 @@ class NotificationStream {
     private final Map<Long, Set<SseEmitter>> emitters = new ConcurrentHashMap<>();
     /** Har ulanishning filial doirasi — mavzu signallari faqat shu filialni ko'radiganlarga. */
     private final Map<SseEmitter, Actor> scopes = new ConcurrentHashMap<>();
+    /** XV-11: bitta xodimga ochiq ulanishlar chegarasi — oshsa, eng eskisi yopiladi (resurs tugashidan himoya). */
+    static final int MAX_PER_EMPLOYEE = 5;
+    private final AtomicLong sequence = new AtomicLong();
+    private final Map<SseEmitter, Long> opened = new ConcurrentHashMap<>();
     /** Yuborish alohida oqimda: uzilgan ulanish hujjat o'tkazayotgan so'rovni hech qachon to'xtatmasin va xato qaytarmasin. */
     private final ExecutorService sender = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "notification-sse");
@@ -49,7 +55,9 @@ class NotificationStream {
         long employeeId = actor.employeeId();
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
         scopes.put(emitter, actor);
+        opened.put(emitter, sequence.incrementAndGet());
         emitters.computeIfAbsent(employeeId, k -> ConcurrentHashMap.newKeySet()).add(emitter);
+        evictOldest(employeeId);
         emitter.onCompletion(() -> remove(employeeId, emitter));
         emitter.onTimeout(() -> remove(employeeId, emitter));
         emitter.onError(e -> remove(employeeId, emitter));
@@ -151,8 +159,25 @@ class NotificationStream {
         }
     }
 
+    private void evictOldest(long employeeId) {
+        Set<SseEmitter> set = emitters.get(employeeId);
+        while (set != null && set.size() > MAX_PER_EMPLOYEE) {
+            SseEmitter oldest = set.stream().min(Comparator.comparingLong(e -> opened.getOrDefault(e, Long.MAX_VALUE))).orElse(null);
+            if (oldest == null) {
+                return;
+            }
+            remove(employeeId, oldest);
+            try {
+                oldest.complete();
+            } catch (Exception ignored) {
+                // allaqachon yopilgan
+            }
+        }
+    }
+
     private void remove(long employeeId, SseEmitter emitter) {
         scopes.remove(emitter);
+        opened.remove(emitter);
         emitters.computeIfPresent(employeeId, (k, set) -> {
             set.remove(emitter);
             return set.isEmpty() ? null : set;

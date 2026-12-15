@@ -4775,7 +4775,7 @@
     },
     "/api/devices" : {
       "post" : {
-        "description" : "Token boshqa xodimda bo'lsa — joriy xodimga o'tadi.",
+        "description" : "Token boshqa xodimda bo'lsa — faqat u faol bo'lmasa (chiqqan yoki 30 kun ishlatilmagan) joriy xodimga o'tadi (XV-10).",
         "operationId" : "register",
         "requestBody" : {
           "content" : {
