@@ -122,7 +122,10 @@
         "title": "Reja va fakt",
         "description": "Oy rejasi va fakt, oy oxiri prognozi, kerakli temp; filiallar, operatorlar, zonalar va ishlab chiqaruvchilar kesimida."
       }
-    }
+    },
+    "favorites": "Sevimlilar",
+    "favoriteAdd": "«{name}» ni sevimlilarga qoʻshish",
+    "favoriteRemove": "«{name}» ni sevimlilardan olib tashlash"
   },
   "sales": {
     "title": "Savdo hisoboti",
@@ -296,13 +299,20 @@
     "mine": "Mening hisobotlarim",
     "save": "Saqlash",
     "title": "Hisobotni saqlash",
-    "hint": "Davr nisbiy saqlanadi (masalan, «Shu oy»), aniq sana emas.",
+    "hint": "Joriy filtrlar saqlanadi; davr nisbiy (masalan, «Shu oy»), aniq sana emas. Bir xil nom — yangilanadi.",
     "name": "Nomi",
     "empty": "Nom kiritilmagan. Hisobot nomini yozing.",
     "tooLong": "Nom juda uzun. {max} belgigacha qisqartiring.",
-    "limit": "{max} tadan ortiq hisobot saqlanmaydi. Keraksizini katalogda oʻchiring.",
+    "limit": "Bu hisobotda {max} tadan ortiq filtr saqlanmaydi. Keraksizini «Filtrlar» menyusida oʻchiring.",
     "done": "Hisobot saqlandi — «Mening hisobotlarim»da",
-    "remove": "«{name}» ni oʻchirish"
+    "remove": "«{name}» ni oʻchirish",
+    "filters": "Filtrlar",
+    "filtersTitle": "Saqlangan filtrlar",
+    "filtersEmpty": "Saqlangan filtr yoʻq. Filtrlarni tanlab, «Saqlash» ni bosing.",
+    "loading": "Yuklanmoqda…",
+    "loadError": "Filtrlar yuklanmadi. Sahifani yangilang.",
+    "removed": "Filtr oʻchirildi",
+    "tooLarge": "Filtr juda katta (4 KB dan ortiq). Filtrlarni kamaytiring."
   },
   "print": "Chop etish",
   "crumbs": "Joylashuv",
