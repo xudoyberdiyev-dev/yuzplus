@@ -15,6 +15,15 @@ import {
   expiryTone,
   monthsLeft,
   parseSelection,
+  byRisk,
+  groupCounts,
+  groupOf,
+  isChecked,
+  lineQty,
+  matchesGroup,
+  needsOrder,
+  orderSummary,
+  reserveOptions,
 } from "./logic";
 
 const row = (over: Partial<AvgSalesRow> = {}): AvgSalesRow => ({
@@ -128,5 +137,76 @@ describe("OS3: necha kunga yetadi — 1 yildan ortiq", () => {
     expect(coverOverYear(365)).toBe(false);
     expect(coverOverYear(12)).toBe(false);
     expect(coverOverYear(null)).toBe(false);
+  });
+});
+
+describe("V1Y-8 «Buyurtma berish kerak» (A varianti)", () => {
+  const row = (p: Partial<AvgSalesRow> & { productId: number }): AvgSalesRow =>
+    ({
+      name: `D${p.productId}`,
+      level: "GREEN",
+      orderQty: 0,
+      boxQty: undefined,
+      coverDays: 30,
+      supplier: undefined,
+      ...p,
+    }) as AvgSalesRow;
+  const none = new Set<number>();
+  const noOv = new Map<number, number>();
+
+  it("guruhlar: qizil — shoshilinch, sariq — yaqinda, qolgani — yetarli", () => {
+    expect(groupOf({ level: "RED" })).toBe("URGENT");
+    expect(groupOf({ level: "YELLOW" })).toBe("SOON");
+    expect(groupOf({ level: "GREEN" })).toBe("ENOUGH");
+    expect(groupOf({ level: "NONE" })).toBe("ENOUGH");
+    const rows = [row({ productId: 1, level: "RED" }), row({ productId: 2, level: "YELLOW" }), row({ productId: 3, level: "NONE" })];
+    expect(groupCounts(rows)).toEqual({ URGENT: 1, SOON: 1, ENOUGH: 1 });
+  });
+
+  it("jadvalga: qizil/sariq yoki tavsiya > 0", () => {
+    expect(needsOrder({ level: "GREEN", orderQty: 5 })).toBe(true);
+    expect(needsOrder({ level: "RED", orderQty: 0 })).toBe(true);
+    expect(needsOrder({ level: "GREEN", orderQty: 0 })).toBe(false);
+  });
+
+  it("xavf boʻyicha tartib: kam kun birinchi, sotuvsiz oxirida", () => {
+    const rows = [
+      row({ productId: 1, coverDays: 14, name: "B" }),
+      row({ productId: 2, coverDays: undefined, name: "A" }),
+      row({ productId: 3, coverDays: 4, name: "C" }),
+      row({ productId: 4, coverDays: 14, name: "A" }),
+    ];
+    expect(rows.sort(byRisk).map((r) => r.productId)).toEqual([3, 4, 1, 2]);
+  });
+
+  it("belgilash: standart belgilangan, belgini olib tashlash va soni 0 — belgilanmagan", () => {
+    const r = row({ productId: 1, level: "RED", orderQty: 140, boxQty: 20 });
+    expect(isChecked(r, none, noOv)).toBe(true);
+    expect(isChecked(r, new Set([1]), noOv)).toBe(false);
+    expect(isChecked(row({ productId: 2, level: "RED", orderQty: 0 }), none, noOv)).toBe(false);
+    // yetarli dori — faqat yon paneldan qoʻshilsa
+    const g = row({ productId: 3, orderQty: 0 });
+    expect(isChecked(g, none, noOv)).toBe(false);
+    expect(isChecked(g, none, new Map([[3, 10]]))).toBe(true);
+    expect(lineQty(r, new Map([[1, 60]]))).toBe(60);
+  });
+
+  it("Buyurtma roʻyxati kartasi: dori, quti, dona, taʼminotchilar", () => {
+    const rows = [
+      row({ productId: 1, level: "RED", orderQty: 140, boxQty: 20, supplier: "Grand Pharm" }),
+      row({ productId: 2, level: "RED", orderQty: 200, boxQty: 50, supplier: "Nika Pharm" }),
+      row({ productId: 3, level: "YELLOW", orderQty: 80, boxQty: 20, supplier: "Grand Pharm" }),
+      row({ productId: 4, level: "YELLOW", orderQty: 7 }),
+      row({ productId: 5, level: "GREEN", orderQty: 0 }),
+    ];
+    expect(orderSummary(rows, none, noOv)).toEqual({ products: 4, boxes: 15, pieces: 7, suppliers: 3 });
+    expect(orderSummary(rows, new Set([2, 4]), noOv)).toEqual({ products: 2, boxes: 11, pieces: 0, suppliers: 1 });
+    expect(rows.filter((r) => matchesGroup(r, "ORDER", new Set([2, 4]), noOv)).map((r) => r.productId)).toEqual([1, 3]);
+    expect(rows.filter((r) => matchesGroup(r, "SOON", none, noOv)).map((r) => r.productId)).toEqual([3, 4]);
+  });
+
+  it("zaxira tanlovi sozlamadagi qiymatni ham oʻz ichiga oladi", () => {
+    expect(reserveOptions(30)).toEqual([7, 14, 21, 30, 45, 60, 90]);
+    expect(reserveOptions(35)).toEqual([7, 14, 21, 30, 35, 45, 60, 90]);
   });
 });

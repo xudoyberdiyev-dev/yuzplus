@@ -1,29 +1,17 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import {
-  CircleAlert,
-  CircleCheck,
-  FileDown,
-  Minus,
-  PackageSearch,
-  Plus,
-  Printer,
-  Trash2,
-  TrendingDown,
-  TrendingUp,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, CircleCheck, Clock, FileDown, Minus, PackageSearch, Plus, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
+import { Drawer } from "@/components/ui/drawer";
 import { usePhone } from "@/components/ui/mobile-action-bar";
 import { Select, type SelectOption } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/selection-controls";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
@@ -33,32 +21,36 @@ import { useDictionary } from "@/features/dictionaries/api";
 import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import {
   AVGSALES_VIEW,
   downloadOrderList,
   PERIODS,
   useAvgSales,
-  type AvgFilter,
   type AvgCheapest,
+  type AvgFilter,
   type AvgPeriod,
   type AvgSalesDetail,
   type AvgSalesRow,
   type AvgSearchHit,
 } from "./api";
 import {
-  addToOrder,
   barHeights,
   boxesOf,
+  byRisk,
   coverOverYear,
   formatDaily,
+  groupCounts,
+  isChecked,
   levelTone,
-  orderStorageKey,
-  parseOrder,
+  lineQty,
+  matchesGroup,
+  needsOrder,
+  orderSummary,
   parseSelection,
-  removeFromOrder,
-  setOrderQty,
-  type OrderItem,
+  reserveOptions,
+  type AvgGroup,
 } from "./logic";
 import { ProductView } from "./product-view";
 import { AvgSearchBox } from "./search-box";
@@ -71,56 +63,22 @@ function dayMonth(iso: string): string {
   return `${d}.${m}`;
 }
 
-const TONE_ROW = { danger: "bg-danger-bg", warning: "bg-warning-bg", success: "", neutral: "" } as const;
-
-const ORDER_EVENT = "yuzplus:avg-sales-order";
-
-function subscribeOrder(cb: () => void): () => void {
-  window.addEventListener("storage", cb);
-  window.addEventListener(ORDER_EVENT, cb);
-  return () => {
-    window.removeEventListener("storage", cb);
-    window.removeEventListener(ORDER_EVENT, cb);
-  };
-}
-
-function readRaw(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeOrder(key: string, list: OrderItem[]) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(list));
-  } catch {
-    /* saqlab boʻlmasa ham sahifa ishlayveradi */
-  }
-  window.dispatchEvent(new Event(ORDER_EVENT));
-}
-
-/** Buyurtma roʻyxati — brauzerda (filial boʻyicha), server render'da boʻsh. */
-function useOrder(branchId: number | null): [OrderItem[], (next: OrderItem[]) => void] {
-  const key = orderStorageKey(branchId);
-  const raw = useSyncExternalStore(
-    subscribeOrder,
-    () => readRaw(key),
-    () => null,
-  );
-  const items = useMemo(() => parseOrder(raw), [raw]);
-  return [items, (next) => writeOrder(key, next)];
-}
-
 /**
- * T8-4 «Oʻrtacha sotuv» (Ombor guruhi; design/takliflar-0812/ortacha-sotuv*): har dori boʻyicha kunlik/haftalik/oylik oʻrtacha,
- * 12 haftalik grafik, omborda / yoʻlda, necha kunga yetadi va buyurtma tavsiyasi. Telefonda jadval kartalarga aylanadi.
+ * V1Y-8 «Oʻrtacha sotuv» — A varianti (egasi 15.12.2026; design/ortacha-sotuv-v3/ortacha-sotuv-variant-A.png, dastur dizayn tizimi):
+ * sahifa ochilishi bilan tayyor «Buyurtma berish kerak» roʻyxati — 4 ta karta (guruh filtri), katta qidiruv, 5 ustunli jadval
+ * (belgilanganlar Excel’ga — taʼminotchi boʻyicha varaqlar), «Yetarli» dorilar pastda yigʻilgan. Dori nomi — batafsil yon panelda.
+ * Hisob-kitob (oʻrtacha, tavsiya formulasi) serverda, oʻzgarmagan.
  */
 export function AvgSalesPage() {
-  const t = useTranslations("avgSales");
-  const me = useMe();
   const scope = useScopeBranchId();
+  // Filial almashsa belgilar va qoʻlda oʻzgartirilgan sonlar tozalanadi
+  return <AvgSalesInner key={scope ?? "own"} scope={scope} />;
+}
+
+function AvgSalesInner({ scope }: { scope: number | null }) {
+  const t = useTranslations("avgSales");
+  const ta = useTranslations("avgSales.a");
+  const me = useMe();
   const phone = usePhone();
   const [base, setF] = useState<Omit<AvgFilter, "branchId">>({
     period: "M3",
@@ -132,16 +90,17 @@ export function AvgSalesPage() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  // T9: ?product=ID — bitta dori, ?products=1,2 — solishtirish (URL da saqlanadi)
+  // ?product=ID — yon panelda bitta dori, ?products=1,2 — tanlangan dorilar (URL da saqlanadi)
   const sel = parseSelection(params.get("product"), params.get("products"));
   const [names, setNames] = useState<Record<number, string>>({});
   const f: AvgFilter = { ...base, branchId: scope, productIds: sel.multi };
   const [picked, setPicked] = useState<string[]>([]);
   const [today] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tashkent" }));
   const [supplier, setSupplier] = useState<string | null>(null);
-  const [reserveText, setReserveText] = useState("30");
-  const [showFilters, setShowFilters] = useState(false);
-  const [order, updateOrder] = useOrder(scope);
+  const [group, setGroup] = useState<AvgGroup | null>(null);
+  const [showEnough, setShowEnough] = useState(false);
+  const [unchecked, setUnchecked] = useState<ReadonlySet<number>>(() => new Set());
+  const [overrides, setOverrides] = useState<ReadonlyMap<number, number>>(() => new Map());
   const [exporting, setExporting] = useState(false);
   const makers = useDictionary("MANUFACTURER");
 
@@ -157,23 +116,17 @@ export function AvgSalesPage() {
     const d = defaults.data;
     setAdopted(true);
     setF((x) => ({ ...x, period: d.period, reserveDays: d.reserveDays }));
-    setReserveText(String(d.reserveDays));
   }
   const ready = adopted || defaults.isError;
 
   // Hisob filial boʻyicha: barcha filiallar koʻrinishida (oʻz filiali yoʻq xodim) — avval filial tanlanadi
   const needBranch = scope == null && !!me.data && me.data.branchId == null;
-  const list = useAvgSales(f, !!me.data && !needBranch && sel.single == null && ready);
+  const list = useAvgSales(f, !!me.data && !needBranch && ready);
+
+  const d = list.data;
+  const rows = useMemo(() => (d?.rows ?? []).slice().sort(byRisk), [d]);
   if (me.data && !can(me.data, AVGSALES_VIEW)) return <ForbiddenState />;
 
-  function add(row: AvgSalesRow, qty?: number) {
-    updateOrder(addToOrder(order, row, qty));
-    toast({ tone: "success", title: t("added", { name: row.name }) });
-  }
-  function pick(values: string[]) {
-    setPicked(values);
-    setF((x) => ({ ...x, manufacturerIds: values.map((v) => Number(v)) }));
-  }
   function go(next: { product?: number | null; products?: number[] }) {
     const u = new URLSearchParams();
     if (next.product) u.set("product", String(next.product));
@@ -181,7 +134,8 @@ export function AvgSalesPage() {
     const qs = u.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
-  function openOne(id: number) {
+  function openOne(id: number, name?: string) {
+    if (name) setNames((n) => ({ ...n, [id]: name }));
     go({ product: id });
   }
   function toggle(hit: AvgSearchHit) {
@@ -189,18 +143,32 @@ export function AvgSalesPage() {
     const cur = sel.single ? [sel.single] : sel.multi;
     go({ products: cur.includes(hit.productId) ? cur.filter((x) => x !== hit.productId) : [...cur, hit.productId] });
   }
-  function reserve(text: string) {
-    const digits = text.replace(/\D/g, "").slice(0, 3);
-    setReserveText(digits);
-    const n = Number(digits);
-    if (digits !== "" && n >= 0 && n <= 365) setF((x) => ({ ...x, reserveDays: n }));
+  function check(id: number, on: boolean) {
+    setUnchecked((s) => {
+      const n = new Set(s);
+      if (on) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   }
+  /** Yon paneldan «Roʻyxatga qoʻshish»: belgilanadi, soni (oʻzgartirilgan boʻlsa) saqlanadi. */
+  function add(row: AvgSalesRow, qty?: number) {
+    const n = Math.max(1, Math.round(qty ?? (row.orderQty > 0 ? row.orderQty : (row.boxQty ?? 1))));
+    setOverrides((m) => new Map(m).set(row.productId, n));
+    check(row.productId, true);
+    toast({ tone: "success", title: t("added", { name: row.name }) });
+  }
+  function pick(values: string[]) {
+    setPicked(values);
+    setF((x) => ({ ...x, manufacturerIds: values.map((v) => Number(v)) }));
+  }
+  const checkedRows = rows.filter((r) => isChecked(r, unchecked, overrides));
   async function exportExcel() {
     setExporting(true);
     try {
       await downloadOrderList(
         f.branchId,
-        order.filter((x) => x.qty > 0).map((x) => ({ productId: x.productId, qty: x.qty })),
+        checkedRows.map((r) => ({ productId: r.productId, qty: lineQty(r, overrides) })),
       );
     } catch {
       toast({ tone: "danger", title: t("order.excelError") });
@@ -217,105 +185,186 @@ export function AvgSalesPage() {
       .map((m) => ({ value: String(m.id), label: m.name }));
   };
 
-  const d = list.data;
-  const rows = d?.rows ?? [];
-  const inOrder = new Set(order.map((x) => x.productId));
-  const periodOptions = PERIODS.map((p) => ({ value: p, label: t(`period.${p}`) }));
+  const counts = groupCounts(rows);
+  const summary = orderSummary(rows, unchecked, overrides);
+  const shown = group ? rows.filter((r) => matchesGroup(r, group, unchecked, overrides)) : rows;
+  const toOrder = group ? shown : shown.filter((r) => needsOrder(r) || overrides.has(r.productId));
+  const enough = group ? [] : shown.filter((r) => !needsOrder(r) && !overrides.has(r.productId));
+  const cheapest = sel.multi.length > 0 ? new Map((d?.cheapest ?? []).map((c) => [c.productId, c])) : null;
   const errorMessage = list.error ? describeError(list.error).message : null;
+  const periodOptions = PERIODS.map((p) => ({ value: p, label: t(`period.${p}`) }));
+  const reserveOpts = reserveOptions(f.reserveDays).map((n) => ({ value: String(n), label: ta("reserveOption", { n }) }));
+  const panelName = sel.single != null ? (rows.find((r) => r.productId === sel.single)?.name ?? names[sel.single] ?? "") : "";
+  const groupLabel: Record<AvgGroup, string> = {
+    URGENT: ta("card.urgent"),
+    SOON: ta("card.soon"),
+    ENOUGH: ta("card.enough"),
+    ORDER: ta("card.order"),
+  };
+  const toggleGroup = (g: AvgGroup) => setGroup((cur) => (cur === g ? null : g));
+  const loaded = !needBranch && !list.isPending && !list.isError;
 
-  const filters = (
-    <div className="grid gap-3 border-b border-border px-5 py-4 sm:grid-cols-[minmax(220px,2fr)_minmax(160px,1fr)_minmax(150px,1fr)_190px_auto] sm:items-end">
-      <Select
-        multiple
-        label={t("v2.manufacturer")}
-        value={picked}
-        onChange={pick}
-        options={[]}
-        loadOptions={loadPicks}
-        placeholder={t("v2.allManufacturers")}
-      />
-      <Select
-        label={t("filter.supplier")}
-        value={supplier}
-        onChange={(v) => {
-          setSupplier(v);
-          setF((x) => ({ ...x, supplierId: v ? Number(v) : null }));
-        }}
-        options={[]}
-        loadOptions={searchSuppliers}
-        placeholder={t("filter.allSuppliers")}
-      />
-      <Select
-        label={t("filter.period")}
-        value={f.period}
-        onChange={(v) => setF((x) => ({ ...x, period: (v ?? "M3") as AvgPeriod }))}
-        options={periodOptions}
-      />
-      <TextField label={t("filter.reserve")} value={reserveText} onChange={reserve} suffix={t("days")} />
-      <Button variant="secondary" icon={FileDown} onClick={() => void exportExcel()} loading={exporting} disabled={order.length === 0}>
-        {t("order.excel")}
-      </Button>
-    </div>
-  );
+  const tableProps = {
+    unchecked,
+    overrides,
+    cheapest,
+    onOpen: openOne,
+    onCheck: check,
+  };
 
   return (
     <div className="flex flex-col gap-4" data-testid="avg-sales-page">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="text-page-title">{t("header")}</h1>
-        {d?.branchName ? <span className="text-body text-text-secondary">{d.branchName}</span> : null}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-page-title">{t("header")}</h1>
+          {d?.branchName ? <p className="text-body text-text-secondary">{d.branchName}</p> : null}
+        </div>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Select
+            className="sm:w-52"
+            label={ta("period")}
+            value={f.period}
+            onChange={(v) => setF((x) => ({ ...x, period: (v ?? "M3") as AvgPeriod }))}
+            options={periodOptions}
+          />
+          <Select
+            className="sm:w-40"
+            label={ta("reserve")}
+            value={String(f.reserveDays)}
+            onChange={(v) => setF((x) => ({ ...x, reserveDays: v == null ? x.reserveDays : Number(v) }))}
+            options={reserveOpts}
+          />
+        </div>
       </div>
-      <section className="overflow-hidden rounded-card border border-border bg-surface">
-        <div className="border-b border-border px-4 py-4 sm:px-5">
+
+      {loaded ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="avg-cards">
+          <GroupCard
+            tone="danger"
+            active={group === "URGENT"}
+            label={ta("card.urgent")}
+            value={ta("count", { n: counts.URGENT })}
+            sub={ta("card.urgentSub")}
+            onClick={() => toggleGroup("URGENT")}
+          />
+          <GroupCard
+            tone="warning"
+            active={group === "SOON"}
+            label={ta("card.soon")}
+            value={ta("count", { n: counts.SOON })}
+            sub={ta("card.soonSub")}
+            onClick={() => toggleGroup("SOON")}
+          />
+          <GroupCard
+            tone="neutral"
+            active={group === "ENOUGH"}
+            label={ta("card.enough")}
+            value={ta("count", { n: counts.ENOUGH })}
+            sub={ta("card.enoughSub")}
+            onClick={() => toggleGroup("ENOUGH")}
+          />
+          <GroupCard
+            tone="primary"
+            active={group === "ORDER"}
+            label={ta("card.order")}
+            value={[
+              ta("count", { n: summary.products }),
+              summary.boxes > 0 ? t("boxes", { n: q(summary.boxes) }) : null,
+              summary.pieces > 0 ? t("pieces", { n: q(summary.pieces) }) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            sub={ta("card.orderSub", { n: summary.suppliers })}
+            onClick={() => toggleGroup("ORDER")}
+          />
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px] lg:items-end">
+        <div className="col-span-2 lg:col-span-1">
           <AvgSearchBox
             branchId={f.branchId}
             enabled={!!me.data && !needBranch}
             picked={sel.single ? [sel.single] : sel.multi}
-            onOpen={(h) => openOne(h.productId)}
+            onOpen={(h) => openOne(h.productId, h.name)}
             onToggle={toggle}
           />
         </div>
-        {sel.single != null && !needBranch ? (
-          <ProductView productId={sel.single} filter={f} today={today} onAdd={(row, n) => add(row, n)}>
-            {(detail) => <DetailBody detail={detail} filter={f} onAdd={(row, n) => add(row, n)} />}
-          </ProductView>
-        ) : null}
-        {sel.multi.length > 0 ? (
-          <div
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-5 py-2.5"
-            data-testid="avg-multi-bar"
-          >
-            <span className="text-body font-medium">{t("v2.multi.title", { n: sel.multi.length })}</span>
-            <span className="flex flex-wrap gap-2">
-              {sel.multi.map((id) => {
-                const name = rows.find((r) => r.productId === id)?.name ?? names[id] ?? `#${id}`;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="inline-flex h-7 items-center gap-1 rounded-control border border-border bg-surface px-2 text-caption font-medium hover:bg-primary-soft"
-                    aria-label={t("v2.multi.remove", { name })}
-                    onClick={() => go({ products: sel.multi.filter((x) => x !== id) })}
-                  >
-                    {name}
-                    <X size={14} strokeWidth={1.5} aria-hidden />
-                  </button>
-                );
-              })}
-              <button type="button" className="text-body text-link hover:underline" onClick={() => go({})}>
-                {t("v2.multi.clear")}
+        <Select
+          multiple
+          size="sm"
+          label={t("v2.manufacturer")}
+          value={picked}
+          onChange={pick}
+          options={[]}
+          loadOptions={loadPicks}
+          placeholder={t("v2.allManufacturers")}
+        />
+        <Select
+          size="sm"
+          label={t("filter.supplier")}
+          value={supplier}
+          onChange={(v) => {
+            setSupplier(v);
+            setF((x) => ({ ...x, supplierId: v ? Number(v) : null }));
+          }}
+          options={[]}
+          loadOptions={searchSuppliers}
+          placeholder={t("filter.allSuppliers")}
+        />
+      </div>
+
+      {sel.multi.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface px-4 py-2.5"
+          data-testid="avg-multi-bar"
+        >
+          <span className="text-body font-medium">{t("v2.multi.title", { n: sel.multi.length })}</span>
+          <span className="flex flex-wrap gap-2">
+            {sel.multi.map((id) => {
+              const name = rows.find((r) => r.productId === id)?.name ?? names[id] ?? `#${id}`;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="inline-flex h-7 items-center gap-1 rounded-control border border-border bg-surface px-2 text-caption font-medium hover:bg-primary-soft"
+                  aria-label={t("v2.multi.remove", { name })}
+                  onClick={() => go({ products: sel.multi.filter((x) => x !== id) })}
+                >
+                  {name}
+                  <X size={14} strokeWidth={1.5} aria-hidden />
+                </button>
+              );
+            })}
+            <button type="button" className="text-body text-link hover:underline" onClick={() => go({})}>
+              {t("v2.multi.clear")}
+            </button>
+          </span>
+        </div>
+      ) : null}
+
+      <section className="overflow-hidden rounded-card border border-border bg-surface" data-testid="avg-order-table">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <h2 className="text-subtitle">{group ? groupLabel[group] : ta("table.title")}</h2>
+            <span className="text-body text-text-secondary">{ta("table.hint")}</span>
+            {group ? (
+              <button type="button" className="text-body text-link hover:underline" onClick={() => setGroup(null)}>
+                {ta("clearFilter")}
               </button>
-            </span>
+            ) : null}
           </div>
-        ) : null}
-        {sel.single != null ? null : phone ? (
-          <div className="border-b border-border px-4 py-2">
-            <Button variant="tertiary" onClick={() => setShowFilters((s) => !s)}>
-              {showFilters ? t("filter.hide") : t("filter.show")}
-            </Button>
-          </div>
-        ) : null}
-        {sel.single != null ? null : !phone || showFilters ? filters : null}
-        {sel.single != null ? null : needBranch ? (
+          <Button
+            icon={FileDown}
+            onClick={() => void exportExcel()}
+            loading={exporting}
+            disabled={checkedRows.length === 0}
+            title={checkedRows.length === 0 ? ta("excelNone") : undefined}
+          >
+            {ta("excel")}
+          </Button>
+        </div>
+        {needBranch ? (
           <EmptyState icon={PackageSearch} title={t("pickBranch.title")} description={t("pickBranch.description")} />
         ) : list.isPending ? (
           <div className="flex flex-col gap-2 p-5">
@@ -327,45 +376,249 @@ export function AvgSalesPage() {
           <ErrorState title={t("error")} description={errorMessage ?? undefined} onRetry={() => void list.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState icon={PackageSearch} title={t("empty.title")} description={t("empty.description")} />
-        ) : phone ? (
-          <ul className="flex flex-col gap-3 p-3">
-            {rows.map((r) => (
-              <PhoneCard
-                key={r.productId}
-                row={r}
-                inList={inOrder.has(r.productId)}
-                onOpen={() => openOne(r.productId)}
-                onAdd={() => add(r)}
-              />
-            ))}
-          </ul>
         ) : (
-          <DesktopTable rows={rows} onOpen={openOne} cheapest={sel.multi.length > 0 ? (d?.cheapest ?? []) : null} />
+          <>
+            {toOrder.length === 0 ? (
+              <EmptyState icon={CircleCheck} title={ta("none.title")} description={ta("none.description")} />
+            ) : phone ? (
+              <OrderCards rows={toOrder} {...tableProps} />
+            ) : (
+              <OrderTable rows={toOrder} {...tableProps} />
+            )}
+            {enough.length > 0 ? (
+              <div className="border-t border-border" data-testid="avg-enough">
+                <button
+                  type="button"
+                  aria-expanded={showEnough}
+                  className="flex w-full items-start gap-2 px-4 py-3 text-left text-body hover:bg-background sm:px-5"
+                  onClick={() => setShowEnough((v) => !v)}
+                >
+                  {showEnough ? (
+                    <ChevronDown size={18} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+                  ) : (
+                    <ChevronRight size={18} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+                  )}
+                  <span>
+                    <b>{ta("enough", { n: enough.length })}</b>{" "}
+                    {showEnough ? null : (
+                      <span className="text-text-secondary">
+                        (
+                        {enough
+                          .slice(0, 3)
+                          .map((r) => `${r.name} ${coverShort(r, ta)}`)
+                          .join(", ")}
+                        {enough.length > 3 ? ", …" : ""}) — {ta("enoughHint")}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                {showEnough ? phone ? <OrderCards rows={enough} {...tableProps} /> : <OrderTable rows={enough} {...tableProps} /> : null}
+              </div>
+            ) : null}
+          </>
         )}
-        {sel.single == null && d?.truncated ? (
-          <div className="px-5 pt-3">
+        {d?.truncated ? (
+          <div className="px-5 py-3">
             <Alert tone="info" title={t("truncatedTitle")}>
               {t("truncated")}
             </Alert>
           </div>
         ) : null}
-        {sel.single == null ? <p className="px-5 py-3 text-body text-text-secondary">{t("legend")}</p> : null}
       </section>
 
-      <OrderList
-        items={order}
-        branchName={d?.branchName ?? ""}
-        exporting={exporting}
-        onQty={(id, n) => updateOrder(setOrderQty(order, id, n))}
-        onRemove={(id) => updateOrder(removeFromOrder(order, id))}
-        onClear={() => updateOrder([])}
-        onExcel={() => void exportExcel()}
-      />
+      <Drawer open={sel.single != null && !needBranch} onClose={() => go({})} size="lg" kind={ta("panelKind")} title={panelName}>
+        {sel.single != null ? (
+          <ProductView inPanel productId={sel.single} filter={f} today={today} onAdd={(row, n) => add(row, n)}>
+            {(detail) => <DetailBody detail={detail} filter={f} onAdd={(row, n) => add(row, n)} />}
+          </ProductView>
+        ) : null}
+      </Drawer>
     </div>
   );
 }
 
-const TONE_ICON = { danger: CircleAlert, warning: TriangleAlert, success: CircleCheck, neutral: Minus } as const;
+type Translate = ReturnType<typeof useTranslations<"avgSales.a">>;
+
+function coverShort(r: AvgSalesRow, ta: Translate): string {
+  if (coverOverYear(r.coverDays)) return ta("overYear");
+  return r.coverDays != null ? ta("days", { n: q(r.coverDays) }) : ta("noSales");
+}
+
+const CARD_TONE = {
+  danger: { box: "border-danger bg-danger-bg", value: "text-danger", dot: "bg-danger" },
+  warning: { box: "border-warning bg-warning-bg", value: "text-warning", dot: "bg-warning" },
+  neutral: { box: "border-border bg-surface", value: "text-text-primary", dot: "bg-text-secondary" },
+  primary: { box: "border-primary bg-primary-soft", value: "text-link", dot: "" },
+} as const;
+
+/** Guruh kartasi — bosilsa shu guruh filtrlanadi (yana bosilsa — filtr olib tashlanadi). */
+function GroupCard(props: {
+  tone: keyof typeof CARD_TONE;
+  active: boolean;
+  label: string;
+  value: string;
+  sub: string;
+  onClick: () => void;
+}) {
+  const c = CARD_TONE[props.tone];
+  return (
+    <button
+      type="button"
+      aria-pressed={props.active}
+      onClick={props.onClick}
+      className={cn(
+        "min-w-0 rounded-card border p-3 text-left transition-shadow duration-150 ease-out hover:shadow-overlay sm:p-4",
+        c.box,
+        props.active && "outline-2 outline-offset-2 outline-primary",
+      )}
+    >
+      <span className="flex items-center gap-1.5 text-body font-medium text-text-secondary">
+        {c.dot ? <span aria-hidden className={cn("size-2 rounded-full", c.dot)} /> : null}
+        {props.label}
+      </span>
+      <span className={cn("mt-0.5 block text-section-title tabular-nums", c.value)}>{props.value}</span>
+      <span className="mt-0.5 block text-body text-text-secondary">{props.sub}</span>
+    </button>
+  );
+}
+
+type TableProps = {
+  rows: AvgSalesRow[];
+  unchecked: ReadonlySet<number>;
+  overrides: ReadonlyMap<number, number>;
+  cheapest: Map<number, AvgCheapest> | null;
+  onOpen: (id: number, name?: string) => void;
+  onCheck: (id: number, on: boolean) => void;
+};
+
+function subLine(row: AvgSalesRow, cheapest: TableProps["cheapest"], t: ReturnType<typeof useTranslations<"avgSales">>): string {
+  const best = cheapest?.get(row.productId);
+  const who = best
+    ? [best.supplier, best.price ? formatMoney(best.price) : null].filter(Boolean).join(" · ")
+    : (row.supplier ?? row.manufacturer);
+  return [who, row.boxQty && row.boxQty > 1 ? t("perBox", { n: q(row.boxQty) }) : null].filter(Boolean).join(" · ");
+}
+
+function haveText(row: AvgSalesRow): string {
+  return row.inTransit > 0 ? `${q(row.onHand)} + ${q(row.inTransit)}` : q(row.onHand);
+}
+
+function OrderQty({ row, qty, phone }: { row: AvgSalesRow; qty: number; phone?: boolean }) {
+  const t = useTranslations("avgSales");
+  if (qty <= 0)
+    return (
+      <div className={phone ? "" : "text-right"}>
+        <div className="text-text-secondary">{t("notNeeded")}</div>
+        {row.surplus > 0 ? <div className="text-caption text-text-secondary">{t("surplus", { n: q(row.surplus) })}</div> : null}
+      </div>
+    );
+  const boxes = boxesOf(qty, row.boxQty);
+  return (
+    <div className={phone ? "" : "text-right"}>
+      <div className="text-section-title tabular-nums text-text-primary">
+        {boxes != null ? t("boxes", { n: q(boxes) }) : t("pieces", { n: q(qty) })}
+      </div>
+      {boxes != null ? <div className="text-caption text-text-secondary">{t("pieces", { n: q(qty) })}</div> : null}
+    </div>
+  );
+}
+
+function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: TableProps) {
+  const t = useTranslations("avgSales");
+  const ta = useTranslations("avgSales.a");
+  const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[820px] border-collapse text-table">
+        <thead className="bg-table-header">
+          <tr className="border-b border-border">
+            <th className={`${th} w-12`}>
+              <span className="sr-only">{ta("col.check")}</span>
+            </th>
+            <th className={`${th} text-left`}>{t("col.product")}</th>
+            <th className={`${th} text-right`}>{ta("col.daily")}</th>
+            <th className={`${th} text-right`}>{ta("col.have")}</th>
+            <th className={`${th} text-left`}>{t("col.cover")}</th>
+            <th className={`${th} text-right`}>{ta("col.order")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const qty = lineQty(r, overrides);
+            const sub = subLine(r, cheapest, t);
+            return (
+              <tr key={r.productId} className="border-b border-border last:border-b-0">
+                <td className="px-3 py-3 align-middle">
+                  <Checkbox
+                    aria-label={ta("select", { name: r.name })}
+                    checked={isChecked(r, unchecked, overrides)}
+                    disabled={qty <= 0}
+                    onChange={(on) => onCheck(r.productId, on)}
+                  />
+                </td>
+                <td className="px-3 py-3">
+                  <button type="button" className="text-left hover:underline" onClick={() => onOpen(r.productId, r.name)}>
+                    <span className="block font-semibold text-text-primary">{r.name}</span>
+                    {sub ? <span className="block text-caption text-text-secondary">{sub}</span> : null}
+                  </button>
+                </td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatDaily(r.daily)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{haveText(r)}</td>
+                <td className="px-3 py-3">
+                  <CoverPill row={r} />
+                </td>
+                <td className="px-3 py-3">
+                  <OrderQty row={r} qty={qty} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Telefon (390): jadval → kartochkalar. */
+function OrderCards({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: TableProps) {
+  const t = useTranslations("avgSales");
+  const ta = useTranslations("avgSales.a");
+  return (
+    <ul className="flex flex-col divide-y divide-border">
+      {rows.map((r) => {
+        const qty = lineQty(r, overrides);
+        const sub = subLine(r, cheapest, t);
+        return (
+          <li key={r.productId} className="flex gap-3 px-4 py-3">
+            <Checkbox
+              className="self-start pt-1"
+              aria-label={ta("select", { name: r.name })}
+              checked={isChecked(r, unchecked, overrides)}
+              disabled={qty <= 0}
+              onChange={(on) => onCheck(r.productId, on)}
+            />
+            <div className="min-w-0 flex-1">
+              <button type="button" className="w-full text-left" onClick={() => onOpen(r.productId, r.name)}>
+                <span className="block font-semibold text-text-primary">{r.name}</span>
+                {sub ? <span className="block text-caption text-text-secondary">{sub}</span> : null}
+              </button>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-text-secondary">
+                <span>{t("perDay", { n: formatDaily(r.daily) })}</span>
+                <span>{ta("haveShort", { n: haveText(r) })}</span>
+                <CoverPill row={r} />
+              </div>
+            </div>
+            <div className="shrink-0 text-right">
+              <OrderQty row={r} qty={qty} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const TONE_ICON = { danger: TriangleAlert, warning: Clock, success: CircleCheck, neutral: Minus } as const;
 
 /** «Necha kunga yetadi»: holat = ikonka + soʻz + rang (Badge); 365 kundan oshsa — «1 yildan ortiq» (OS3). */
 function CoverPill({ row }: { row: AvgSalesRow }) {
@@ -379,244 +632,6 @@ function CoverPill({ row }: { row: AvgSalesRow }) {
           ? t("cover", { days: q(row.coverDays), date: dayMonth(row.coverUntil) })
           : t("noSales")}
     </Badge>
-  );
-}
-
-function Trend({ pct }: { pct: number | null | undefined }) {
-  const t = useTranslations("avgSales");
-  if (pct == null) return null;
-  const icon = pct > 0 ? TrendingUp : pct < 0 ? TrendingDown : Minus;
-  const tone = pct > 0 ? "text-success" : pct < 0 ? "text-danger" : "text-text-secondary";
-  return (
-    <span className={`inline-flex items-center gap-1 text-body font-semibold ${tone}`} aria-label={t("trend", { pct })}>
-      <Icon icon={icon} />
-      {Math.abs(pct)}%
-    </span>
-  );
-}
-
-function Spark({ weeks, stockout }: { weeks: number[]; stockout: boolean[] }) {
-  const h = barHeights(weeks);
-  return (
-    <span aria-hidden className="inline-flex h-7 items-end gap-0.5">
-      {h.map((v, i) => (
-        <span
-          key={i}
-          className={`w-1.5 rounded-sm ${stockout[i] ? "border border-dashed border-text-disabled bg-background" : "bg-primary-button"}`}
-          style={{ height: `${Math.max(v, stockout[i] ? 30 : 0)}%` }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function OrderCell({ row }: { row: AvgSalesRow }) {
-  const t = useTranslations("avgSales");
-  if (row.orderQty <= 0)
-    return (
-      <div className="text-right text-text-secondary">
-        <div>{t("notNeeded")}</div>
-        <div className="text-caption">{t("surplus", { n: q(row.surplus) })}</div>
-      </div>
-    );
-  return (
-    <div className="text-right">
-      <div className="text-subtitle tabular-nums text-text-primary">{q(row.orderQty)}</div>
-      {row.orderBoxes != null ? <div className="text-caption text-text-secondary">{t("boxes", { n: q(row.orderBoxes) })}</div> : null}
-    </div>
-  );
-}
-
-function ProductCell({ row }: { row: AvgSalesRow }) {
-  const t = useTranslations("avgSales");
-  const sub = [row.supplier ?? row.manufacturer, row.boxQty && row.boxQty > 1 ? t("perBox", { n: q(row.boxQty) }) : null]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <>
-      <div className="font-semibold text-text-primary">{row.name}</div>
-      {sub ? <div className="text-caption text-text-secondary">{sub}</div> : null}
-    </>
-  );
-}
-
-function DesktopTable({ rows, onOpen, cheapest }: { rows: AvgSalesRow[]; onOpen: (id: number) => void; cheapest: AvgCheapest[] | null }) {
-  const t = useTranslations("avgSales");
-  const best = new Map((cheapest ?? []).map((c) => [c.productId, c]));
-  const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[1000px] border-collapse text-table">
-        <thead className="bg-table-header">
-          <tr className="border-b border-border">
-            <th className={`${th} text-left`}>{t("col.product")}</th>
-            <th className={`${th} text-right`}>{t("col.daily")}</th>
-            <th className={`${th} text-right`}>{t("col.weekly")}</th>
-            <th className={`${th} text-right`}>{t("col.monthly")}</th>
-            <th className={`${th} text-left`}>{t("col.weeks")}</th>
-            <th className={`${th} text-right`}>{t("col.onHand")}</th>
-            <th className={`${th} text-right`}>{t("col.inTransit")}</th>
-            <th className={`${th} text-left`}>{t("col.cover")}</th>
-            {cheapest ? <th className={`${th} text-left`}>{t("v2.multi.cheapest")}</th> : null}
-            <th className={`${th} text-right`}>{t("col.order")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.productId} className={`border-b border-border ${TONE_ROW[levelTone(r.level)]}`}>
-              <td className="px-3 py-2.5">
-                <button type="button" className="text-left hover:underline" onClick={() => onOpen(r.productId)}>
-                  <ProductCell row={r} />
-                </button>
-              </td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{formatDaily(r.daily)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{q(r.weekly)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{q(r.monthly)}</td>
-              <td className="px-3 py-2.5">
-                <span className="inline-flex items-end gap-2">
-                  <Spark weeks={r.weeks} stockout={r.stockoutWeeks} />
-                  <Trend pct={r.trendPct} />
-                </span>
-              </td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{q(r.onHand)}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{q(r.inTransit)}</td>
-              <td className="px-3 py-2.5">
-                <CoverPill row={r} />
-              </td>
-              {cheapest ? (
-                <td className="px-3 py-2.5 whitespace-nowrap">
-                  {best.get(r.productId)
-                    ? [
-                        best.get(r.productId)?.supplier,
-                        best.get(r.productId)?.price ? formatMoney(best.get(r.productId)?.price ?? "0") : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : t("v2.multi.noSupplier")}
-                </td>
-              ) : null}
-              <td className="px-3 py-2.5">
-                <OrderCell row={r} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function PhoneCard({ row, inList, onOpen, onAdd }: { row: AvgSalesRow; inList: boolean; onOpen: () => void; onAdd: () => void }) {
-  const t = useTranslations("avgSales");
-  const qty =
-    row.orderQty > 0 ? (row.orderBoxes != null ? t("boxes", { n: q(row.orderBoxes) }) : t("pieces", { n: q(row.orderQty) })) : null;
-  return (
-    <li className={`rounded-card border border-border p-3 ${TONE_ROW[levelTone(row.level)] || "bg-surface"}`}>
-      <button type="button" className="w-full text-left" onClick={onOpen}>
-        <ProductCell row={row} />
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-body">
-          <span className="text-text-secondary">{t("perDay", { n: formatDaily(row.daily) })}</span>
-          <CoverPill row={row} />
-        </div>
-      </button>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="font-semibold">
-          {qty ? t("mobileOrder", { qty }) : `${t("notNeeded")} · ${t("surplus", { n: q(row.surplus) })}`}
-        </span>
-        <Button size="lg" variant="secondary" icon={Plus} onClick={onAdd} disabled={inList}>
-          {inList ? t("inList") : t("add")}
-        </Button>
-      </div>
-    </li>
-  );
-}
-
-function OrderList(props: {
-  items: OrderItem[];
-  branchName: string;
-  exporting: boolean;
-  onQty: (id: number, n: number) => void;
-  onRemove: (id: number) => void;
-  onClear: () => void;
-  onExcel: () => void;
-}) {
-  const t = useTranslations("avgSales");
-  const { items } = props;
-
-  function print() {
-    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
-    const today = new Date().toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
-    const body = items
-      .map((x, i) => {
-        const b = boxesOf(x.qty, x.boxQty);
-        return `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.supplier ?? "")}</td><td style="text-align:right">${esc(q(x.qty))}</td><td style="text-align:right">${b ?? ""}</td></tr>`;
-      })
-      .join("");
-    const w = window.open("", "_blank");
-    if (!w) return;
-    w.document.write(
-      `<!doctype html><html><head><meta charset="utf-8"><title>${esc(t("order.title"))}</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px 8px;font-size:13px}th{text-align:left}</style></head><body><h2>${esc(
-        t("order.printTitle", { branch: props.branchName, date: today }),
-      )}</h2><table><thead><tr><th>${esc(t("order.no"))}</th><th>${esc(t("col.product"))}</th><th>${esc(t("filter.supplier"))}</th><th>${esc(
-        t("order.qty"),
-      )}</th><th>${esc(t("order.boxesCol"))}</th></tr></thead><tbody>${body}</tbody></table></body></html>`,
-    );
-    w.document.close();
-    w.focus();
-    w.print();
-  }
-
-  return (
-    <section className="rounded-card border border-border bg-surface p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-subtitle">
-          {t("order.title")}
-          {items.length > 0 ? (
-            <span className="ml-2 text-body font-normal text-text-secondary">{t("order.count", { n: items.length })}</span>
-          ) : null}
-        </h2>
-        {items.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="tertiary" icon={Trash2} onClick={props.onClear}>
-              {t("order.clear")}
-            </Button>
-            <Button variant="secondary" icon={Printer} onClick={print}>
-              {t("order.print")}
-            </Button>
-            <Button variant="secondary" icon={FileDown} onClick={props.onExcel} loading={props.exporting}>
-              {t("order.excel")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-      {items.length === 0 ? (
-        <p className="mt-3 text-body text-text-secondary">{t("order.empty")}</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-border">
-          {items.map((x) => {
-            const b = boxesOf(x.qty, x.boxQty);
-            return (
-              <li key={x.productId} className="flex flex-wrap items-center gap-3 py-2">
-                <div className="min-w-48 flex-1">
-                  <div className="font-medium">{x.name}</div>
-                  {x.supplier ? <div className="text-body text-text-secondary">{x.supplier}</div> : null}
-                </div>
-                <div className="w-32">
-                  <TextField
-                    label={t("order.qty")}
-                    value={String(x.qty)}
-                    onChange={(v) => props.onQty(x.productId, Number(v.replace(/\D/g, "") || "0"))}
-                    size="sm"
-                  />
-                </div>
-                <span className="w-20 text-body text-text-secondary">{b != null ? t("boxes", { n: q(b) }) : ""}</span>
-                <Button variant="icon" icon={X} aria-label={t("order.remove")} onClick={() => props.onRemove(x.productId)} />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
   );
 }
 

@@ -364,6 +364,17 @@ class AvgSalesIT {
                         .content("{\"lines\":[{\"productId\":" + pa + ",\"qty\":120}]}").cookie(director.cookie()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("spreadsheetml")));
+        // V1Y-8: taʼminotchi boʻyicha varaqlar — bitta dori → bitta varaq, sarlavha qatorida varaq nomi
+        MvcResult xlsx = mvc.perform(post("/api/avg-sales/order-list.xlsx").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lines\":[{\"productId\":" + pa + ",\"qty\":120}]}").cookie(director.cookie()))
+                .andExpect(status().isOk()).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx.getResponse().getContentAsByteArray()))) {
+            assertThat(wb.getNumberOfSheets()).isEqualTo(1);
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).contains(wb.getSheetName(0));
+            assertThat(sheet.getRow(3).getCell(1).getStringCellValue()).startsWith("Amoksitsillin 250 mg");
+            assertThat(sheet.getRow(3).getCell(4).getNumericCellValue()).isEqualTo(120d);
+        }
         mvc.perform(post("/api/avg-sales/order-list.xlsx").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lines\":[]}").cookie(director.cookie()))
                 .andExpect(status().isBadRequest());

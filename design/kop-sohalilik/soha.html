@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><title>Ko'p sohalilik</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9eeee;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#172b2a}
+.wrap{width:1440px;padding:24px 28px 28px}
+.cap{font-size:24px;font-weight:700;margin:0 0 4px}
+.sub{font-size:15px;color:#4b5f5e;margin:0 0 14px;line-height:22px}
+.app{display:flex;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08);background:#f5f7f8}
+.sb{width:210px;background:#123b38;color:#cfe3e0;padding:16px 12px;font-size:14px;flex:none}
+.sb .logo{color:#fff;font-weight:800;font-size:16px;margin:0 6px 4px}
+.sb .pl{font-size:12px;color:#8fb3ae;margin:0 6px 16px}
+.sb .it{padding:9px 10px;border-radius:8px;margin-bottom:2px}
+.sb .on{background:#1d524e;color:#fff;font-weight:600}
+.sb .g{font-size:11.5px;color:#8fb3ae;margin:14px 10px 6px}
+.main{flex:1;min-width:0}
+.top{height:52px;background:#fff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 22px;gap:10px;font-size:14px;color:#5b6b6a}
+.top b{color:#172b2a}
+.pg{padding:18px 22px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px}
+.steps{display:flex;gap:8px;margin-bottom:14px}
+.st{flex:1;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;font-size:13px;color:#5b6b6a}
+.st b{display:block;color:#172b2a;font-size:14px}
+.st.done{border-color:#99f6e4}.st.done b:before{content:"✓ ";color:#0f766e}
+.st.cur{border:2px solid #0f766e;background:#f0fdfa}
+h2{font-size:18px;margin:0 0 4px}
+.mut{color:#5b6b6a}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 4px}
+.soha{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#fff;font-size:13px;color:#5b6b6a;position:relative}
+.soha b{display:block;color:#172b2a;font-size:15px;margin-bottom:3px}
+.soha .ic{font-size:20px;margin-bottom:4px}
+.soha.sel{border:2px solid #0f766e;background:#f0fdfa}
+.soha.sel:after{content:"✓";position:absolute;right:12px;top:10px;background:#0f766e;color:#fff;border-radius:10px;width:20px;height:20px;text-align:center;font-size:13px;line-height:20px}
+.tag{display:inline-block;border-radius:12px;padding:2px 9px;font-size:12px;font-weight:600}
+.tv{background:#fffbeb;color:#b45309}
+.mod{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid #eef2f2;font-size:14px}
+.mod .t{flex:1}.mod .t small{display:block;color:#5b6b6a;font-size:12.5px}
+.sw{width:38px;height:22px;border-radius:12px;background:#cbd5e1;position:relative;flex:none}
+.sw:after{content:"";position:absolute;width:18px;height:18px;border-radius:9px;background:#fff;top:2px;left:2px}
+.sw.on{background:#0f766e}.sw.on:after{left:18px}
+.lock{font-size:12px;color:#5b6b6a}
+.btn{background:#0f766e;color:#fff;font-weight:700;border-radius:8px;padding:9px 16px;font-size:14px;display:inline-block}
+.btn2{border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;font-size:14px;background:#fff;color:#334155;display:inline-block}
+.sum{font-size:13.5px}.sum div{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid #eef2f2}
+.note{font-size:13.5px;line-height:21px;color:#334155;background:#fff;border:1px dashed #94a3b8;border-radius:10px;padding:10px 14px;margin-top:12px}
+/* 2-rasm */
+.three{display:flex;gap:16px}
+.co{flex:1;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.08);background:#fff}
+.co .hd{padding:12px 14px;font-weight:700;font-size:15px;color:#fff}
+.co .body{display:flex}
+.co .ms{width:170px;background:#123b38;color:#cfe3e0;font-size:13px;padding:10px 8px;flex:none}
+.co .ms div{padding:6px 8px;border-radius:6px}
+.co .ms .g{font-size:11px;color:#8fb3ae;padding:8px 8px 2px}
+.co .ms .off{color:#4d7a75;text-decoration:line-through}
+.co .pc{flex:1;padding:12px;font-size:13px}
+.fld{border:1px solid #e2e8f0;border-radius:8px;padding:6px 9px;margin-bottom:7px}
+.fld small{display:block;color:#5b6b6a;font-size:11.5px}
+.fld.off{border-style:dashed;color:#94a3b8;background:#f8fafa}
+.fld.off small{color:#94a3b8}
+</style></head><body>
+
+<div class="wrap" id="s1">
+  <div class="cap">Super admin → Yangi kompaniya → 2-qadam: Soha</div>
+  <p class="sub">Soha tanlanadi — o'ng tomonda shu sohaga yoqiladigan modullar darhol ko'rinadi. Kerak bo'lsa birortasini qo'lda yoqish/o'chirish mumkin (tarif ruxsat bergan doirada).</p>
+  <div class="app">
+    <div class="sb"><div class="logo">100+</div><div class="pl">Platforma</div><div class="it">Bosh sahifa</div><div class="g">Mijozlar</div><div class="it on">Kompaniyalar</div><div class="it">Qo'llab-quvvatlash</div><div class="g">Tizim</div><div class="it">Tariflar va modullar</div><div class="it">Platforma holati</div></div>
+    <div class="main">
+      <div class="top">Platforma / Kompaniyalar / <b>Yangi kompaniya</b><span style="flex:1"></span><span class="btn2">Ustadan chiqish</span></div>
+      <div class="pg">
+        <div class="steps">
+          <div class="st done"><b>1. Kompaniya</b>STIR, rekvizitlar</div>
+          <div class="st cur"><b>2. Soha</b>modullar avtomatik</div>
+          <div class="st"><b>3. Tarif</b>limitlar, narx</div>
+          <div class="st"><b>4. Administrator</b>taklif yuborish</div>
+          <div class="st"><b>5. Xulosa</b></div>
+        </div>
+        <div style="display:flex;gap:14px;align-items:flex-start">
+          <div class="card" style="flex:1;padding:16px">
+            <h2>Kompaniya qaysi sohada ishlaydi?</h2>
+            <div class="mut" style="font-size:13.5px">«Sarbon Savdo» MChJ · STIR 305 112 774</div>
+            <div class="grid">
+              <div class="soha"><div class="ic">💊</div><b>Farmatsevtika</b>Dorilar, tibbiy buyumlar</div>
+              <div class="soha sel"><div class="ic">🛒</div><b>Oziq-ovqat / FMCG</b>Oziq-ovqat, kundalik tovarlar</div>
+              <div class="soha"><div class="ic">🥤</div><b>Ichimliklar va suv</b><span class="tag tv">tara hisobi — tez orada</span></div>
+              <div class="soha"><div class="ic">🧴</div><b>Maishiy kimyo, kosmetika</b>FMCG kabi</div>
+              <div class="soha"><div class="ic">🧱</div><b>Qurilish materiallari</b>kg, m², m³ · muddatsiz</div>
+              <div class="soha"><div class="ic">📦</div><b>Boshqa ulgurji savdo</b>faqat umumiy yadro</div>
+            </div>
+            <div style="margin-top:14px;font-size:14px;font-weight:700">Atama</div>
+            <div style="display:flex;gap:8px;margin-top:6px;font-size:14px"><span class="btn2" style="border:2px solid #0f766e;background:#f0fdfa;font-weight:600">«Tovar»</span><span class="btn2">«Dori»</span><span class="btn2">«Mahsulot»</span><span class="mut" style="align-self:center;font-size:13px">— dasturdagi barcha matnlarda shu so'z ishlatiladi</span></div>
+          </div>
+          <div class="card" style="width:430px;flex:none;padding:16px">
+            <h2>Oziq-ovqat / FMCG — modullar</h2>
+            <div class="mut" style="font-size:13px;margin-bottom:6px">Avtomatik tanlandi · qo'lda o'zgartirish mumkin</div>
+            <div class="mod"><span class="t">Umumiy yadro<small>ombor, buyurtma, yetkazish, kassa, qarz, hisobotlar</small></span><span class="lock">🔒 doim</span></div>
+            <div class="mod"><span class="t">Partiya va yaroqlilik muddati<small>FEFO, muddat nazorati</small></span><span class="sw on"></span></div>
+            <div class="mod"><span class="t">Markirovka<small>Markirovkachi paneli, kodlar</small></span><span class="sw on"></span></div>
+            <div class="mod"><span class="t">Haydovchi ilovasi<small>Android, oflayn</small></span><span class="sw on"></span></div>
+            <div class="mod"><span class="t">Kasr miqdor<small>kg, litr — og'irlik bo'yicha tovarlar</small></span><span class="sw on"></span></div>
+            <div class="mod" style="color:#94a3b8"><span class="t">Nazoratdagi tovar · MNN · retsept<small>faqat farmatsevtika</small></span><span class="sw"></span></div>
+            <div class="mod" style="color:#94a3b8"><span class="t">Tara hisobi<small>ichimliklar uchun · tez orada</small></span><span class="sw"></span></div>
+            <div style="display:flex;gap:8px;margin-top:12px"><span class="btn2">Ortga</span><span style="flex:1"></span><span class="btn">Keyingi: Tarif</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note">Mavjud «Yangi kompaniya ustasi»ga (dizayn `design/superadmin/`) faqat <b>Soha</b> qadami qo'shiladi. Keyinroq kompaniya kartasidagi «Modullar» yorlig'ida har bir modulni alohida yoqish/o'chirish mumkin. O'chirilgan modulning ma'lumoti o'chmaydi — faqat yashiriladi.</div>
+</div>
+
+<div class="wrap" id="s2">
+  <div class="cap">Natija: bitta dastur — har bir kompaniyada o'z sohasiga mos</div>
+  <p class="sub">Uchta kompaniya, kod bitta. O'chiq modul menyuda ham, mahsulot kartasida ham ko'rinmaydi (bu yerda ko'rsatish uchun chizib qo'yilgan).</p>
+  <div class="three">
+    <div class="co"><div class="hd" style="background:#0f766e">💊 Shifo Farm — Farmatsevtika</div><div class="body">
+      <div class="ms"><div class="g">Savdo</div><div>Buyurtmalar</div><div>Mijozlar</div><div class="g">Ombor</div><div>Qoldiq</div><div>Kirim</div><div>Muddat nazorati</div><div>Markirovkachi paneli</div><div>Yig'uvchi paneli</div><div class="g">Pul</div><div>Kassa</div></div>
+      <div class="pc"><b style="font-size:14px">Dori kartasi</b><div style="height:8px"></div>
+        <div class="fld"><small>Nomi</small>Paratsetamol 500 mg №20</div>
+        <div class="fld"><small>MNN</small>Paracetamol</div>
+        <div class="fld"><small>Miqdor birligi</small>dona (butun son)</div>
+        <div class="fld"><small>Partiya va muddat</small>majburiy</div>
+        <div class="fld"><small>Markirovka · Nazoratdagi</small>✓ · —</div>
+      </div></div></div>
+    <div class="co"><div class="hd" style="background:#b45309">🛒 Sarbon Savdo — Oziq-ovqat</div><div class="body">
+      <div class="ms"><div class="g">Savdo</div><div>Buyurtmalar</div><div>Mijozlar</div><div class="g">Ombor</div><div>Qoldiq</div><div>Kirim</div><div>Muddat nazorati</div><div>Markirovkachi paneli</div><div>Yig'uvchi paneli</div><div class="g">Pul</div><div>Kassa</div></div>
+      <div class="pc"><b style="font-size:14px">Tovar kartasi</b><div style="height:8px"></div>
+        <div class="fld"><small>Nomi</small>Guruch «Lazer» 1-nav</div>
+        <div class="fld off"><small>MNN</small>— yashirin —</div>
+        <div class="fld"><small>Miqdor birligi</small>kg (kasr: 12,5)</div>
+        <div class="fld"><small>Partiya va muddat</small>majburiy</div>
+        <div class="fld"><small>Markirovka</small>kerak bo'lsa</div>
+      </div></div></div>
+    <div class="co"><div class="hd" style="background:#475569">🧱 Mustahkam Qurilish — Qurilish</div><div class="body">
+      <div class="ms"><div class="g">Savdo</div><div>Buyurtmalar</div><div>Mijozlar</div><div class="g">Ombor</div><div>Qoldiq</div><div>Kirim</div><div class="off">Muddat nazorati</div><div class="off">Markirovkachi paneli</div><div>Yig'uvchi paneli</div><div class="g">Pul</div><div>Kassa</div></div>
+      <div class="pc"><b style="font-size:14px">Tovar kartasi</b><div style="height:8px"></div>
+        <div class="fld"><small>Nomi</small>Sement M-400, 50 kg</div>
+        <div class="fld off"><small>MNN</small>— yashirin —</div>
+        <div class="fld"><small>Miqdor birligi</small>qop / tonna (kasr: 2,75 t)</div>
+        <div class="fld off"><small>Partiya va muddat</small>— yashirin —</div>
+        <div class="fld off"><small>Markirovka</small>— yashirin —</div>
+      </div></div></div>
+  </div>
+  <div class="note">Har bir kompaniyaning ma'lumoti alohida (ko'p kompaniyali poydevor). Yangi imkoniyat yoki xato tuzatish bitta joyda qilinadi va hamma kompaniyaga birdan chiqadi.</div>
+</div>
+</body></html>
