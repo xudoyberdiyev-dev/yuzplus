@@ -410,10 +410,18 @@ class OpeningImportIT {
         upload("preview", accountant, debt, false).andExpect(jsonPath("$.canApply").value(true));
         upload("apply", accountant, debt, true).andExpect(status().isForbidden());
         upload("apply", accountant, debt, false).andExpect(status().isOk()).andExpect(jsonPath("$.documents[0].section").value("CUSTOMER_DEBT"));
-        // Ombor mudiri — ruxsat yo'q
+        // Ombor mudiri (egasi 16.12.2026): tovar varag'i — mumkin; qarz/kassa varaqlari — opening.finance yo'q, xato
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
-        upload("preview", keeper, file, false).andExpect(status().isForbidden());
-        mvc.perform(get("/api/opening-import/template").cookie(keeper)).andExpect(status().isForbidden());
+        upload("preview", keeper, file, false).andExpect(status().isOk()).andExpect(jsonPath("$.errors").isEmpty());
+        upload("preview", keeper, debt, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.errors[0].message", containsString("Qarz, kassa va bank")));
+        mvc.perform(get("/api/opening-import/template").cookie(keeper)).andExpect(status().isOk());
+        // Yig'uvchi — ruxsat yo'q
+        Cookie picker = loginAs("PICKER", p.branchId());
+        upload("preview", picker, file, false).andExpect(status().isForbidden());
+        mvc.perform(get("/api/opening-import/template").cookie(picker)).andExpect(status().isForbidden());
         Cookie admin = loginAs("ADMIN", null);
         mvc.perform(get("/api/opening-import/template").cookie(admin)).andExpect(status().isOk());
     }
