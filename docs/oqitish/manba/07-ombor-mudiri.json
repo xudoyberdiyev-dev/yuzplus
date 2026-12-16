@@ -46,24 +46,24 @@
       "why": "Omborning bugungi holati: bosqichlar boʻyicha buyurtmalar, jonli taymerlar va kechikkanlar.",
       "controls": [
         [
-          "Monitor",
-          "Bosqichlar ustunlari: navbat, yigʻish, markirovka, yuklash."
+          "Yorliqlar",
+          "Monitor, Vaqt berish, Hisobdan oʻtkazish, Hujjatlashtirish, Muammolar, Kirim qabuli, Koʻchirish qabuli."
         ],
         [
-          "Vaqt berish",
-          "Vaqt kutayotgan buyurtmalar."
+          "Monitor ustunlari",
+          "Vaqt kutilmoqda → Vaqt berildi → Yigʻilmoqda → Markirovkada → Hisobdan oʻtkazilmoqda → Hujjatlashtirilmoqda."
         ],
         [
-          "Hujjatlashtirish",
-          "Reysga tayyor buyurtmalar."
+          "Faol buyurtmalar, Kechikkanlar, Ochiq muammolar",
+          "Bugungi holat."
         ],
         [
-          "Muammolar",
-          "Farqlar va hal qilinmagan masalalar."
+          "Faqat kechikkanlar",
+          "Monitorda faqat kechikayotganlarni qoldiradi."
         ],
         [
-          "Kirim qabuli / Koʻchirish qabuli / Qaytgan tovar",
-          "Qabul kutayotgan hujjatlar."
+          "Hujjatlashtirish va reys",
+          "Reys tuzish oynasi."
         ]
       ]
     },
@@ -254,26 +254,6 @@
           "Holat, bekatlar, qaytgan tovar."
         ]
       ]
-    },
-    {
-      "shot": "/opening",
-      "title": "Boshlangʻich qoldiq (BQ)",
-      "menu": "Ombor → Boshlangʻich qoldiq",
-      "why": "Dasturni ishga tushirishda eski tizimdagi qoldiq bir marta kiritiladi. Keyin tahrirlash yopiladi.",
-      "controls": [
-        [
-          "Yangi hujjat",
-          "Qoldiq turi — Tovar."
-        ],
-        [
-          "Excelʼdan yuklash",
-          "Shablon boʻyicha fayl; import faqat qoralama yaratadi."
-        ],
-        [
-          "Oʻtkazish",
-          "Qoldiq omborga kiradi."
-        ]
-      ]
     }
   ],
   "scenarios": [
@@ -316,15 +296,15 @@
     },
     {
       "title": "Dasturni ishga tushirish: eski tizimdagi qoldiqni kiritish (BQ)",
-      "goal": "omborda real turgan tovar dasturda ham bor, keyin oddiy ish boshlanadi.",
-      "shot": "/opening",
+      "goal": "omborda real turgan tovar dasturda ham bor. BQ hujjatini Direktor yoki Bosh administrator kiritadi va oʻtkazadi; Ombor mudiri roʻyxatni tayyorlaydi va tekshiradi.",
+      "shot": "@01-direktor:/opening",
       "steps": [
-        "Misol: omborda Paratsetamol 500 mg — 120 quti, partiya 2410A. Eski dasturdan roʻyxatni Excelʼga oling.",
-        "Ombor → Boshlangʻich qoldiq → «Yangi hujjat» → turi «Tovar». Qoralamani saqlang.",
-        "Qoʻlda: mahsulot, zona, partiya, sanalar va soni. Yoki «Excelʼdan yuklash» → «Shablonni yuklab olish» → toʻldiring → «Faylni tekshirish».",
-        "Muddati oʻtgan tovarni Karantin zonasiga kiriting — u sotilmaydi.",
-        "Qatorlarni qayta tekshiring va «Oʻtkazish» — qoldiq omborga kiradi.",
-        "Xato boʻlsa: tovar sotilmagan boʻlsa — Direktor hujjatni bekor qiladi; aks holda — Inventarizatsiya bilan tuzatiladi."
+        "Misol: omborda Paratsetamol 500 mg — 120 quti, partiya 2410A, yaroqli 01.2028.",
+        "Har zonani sanab, roʻyxat tuzing: mahsulot kodi, zona, partiya, sanalar, soni (Excel shablon ustunlari boʻyicha).",
+        "Muddati oʻtgan tovarni alohida belgilang — u Karantin zonasiga kiritiladi.",
+        "Roʻyxatni Direktorga bering: u Ombor → Boshlangʻich qoldiq → «Excelʼdan yuklash» → «Faylni tekshirish» qiladi.",
+        "Qoralamani birga tekshiring; Direktor «Oʻtkazish»ni bosadi — qoldiq omborga kiradi.",
+        "Keyin farq topilsa — Inventarizatsiya bilan tuzatiladi (BQ qayta oʻzgartirilmaydi)."
       ]
     },
     {

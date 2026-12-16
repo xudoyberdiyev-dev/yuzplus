@@ -109,6 +109,7 @@ async function stageOrders(baseURL: string | undefined) {
   type Line = { id: number; productId: number; qty: number; reserved?: { batchId?: number }[] };
   type Detail = {
     id: number;
+    branchId?: number;
     customerId: number;
     warehouseId: number;
     deliveryType: string;
@@ -146,6 +147,23 @@ async function stageOrders(baseURL: string | undefined) {
     await ceo.post(`/api/orders/${created.id}/time`, { pickMinutes: 20, markMinutes: 10 });
     ids.push(created.id);
   }
+  // Haydovchi uchun reys: hujjatlashtirishga tayyor buyurtmalardan (haydovchi panelida «Yuklash» bosqichi koʻrinadi)
+  const branchId = src.branchId;
+  const ready = (await (await ceo.ctx.get(`/api/trips/ready?branchId=${branchId}`)).json().catch(() => [])) as {
+    id: number;
+    delivery: string;
+  }[];
+  const opts = (await (await ceo.ctx.get(`/api/trips/options?branchId=${branchId}`)).json().catch(() => ({}))) as {
+    drivers?: { id: number; fullName: string; activeTrip?: unknown }[];
+    vehicles?: { id: number }[];
+  };
+  const driver = (opts.drivers ?? []).find((d) => !d.activeTrip);
+  const orderIds = (Array.isArray(ready) ? ready : []).filter((o) => !/PICKUP/i.test(o.delivery ?? "")).map((o) => o.id);
+  if (driver && opts.vehicles?.length && orderIds.length) {
+    const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+    await ceo.post("/api/trips", { driverId: driver.id, vehicleId: opts.vehicles[0].id, orderIds, tripDate: today });
+    console.log(`stage: reys — ${driver.fullName}, ${orderIds.length} ta buyurtma`);
+  } else console.log(`stage: reys tuzilmadi (haydovchi ${driver?.id}, tayyor ${orderIds.length})`);
   await ceo.ctx.dispose();
   console.log(`stage: ${ids.length} ta buyurtma navbatga qoʻyildi`);
   // Bittasini yigʻuvchi API orqali yigʻib qoʻyadi — markirovka navbatida koʻrinadi
