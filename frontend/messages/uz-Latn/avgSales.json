@@ -216,5 +216,6 @@
       "description": "Barcha dorilar yetarli. Pastdagi «Yetarli» roʻyxatini ochib koʻring yoki zaxira kunlarini oshiring."
     },
     "panelKind": "Dori"
-  }
+  },
+  "branch": "Filial"
 }

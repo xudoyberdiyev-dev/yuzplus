@@ -25,7 +25,8 @@ test("T8-4 / T9 / V1Y-8: Oʻrtacha sotuv — kartalar, buyurtma jadvali, yon pan
   await expect(page.getByText("Zaxira", { exact: true })).toBeVisible();
   await expect(page.getByTestId("avg-sales-page").locator(".bg-brand-900")).toHaveCount(0);
 
-  // CEO (barcha filiallar, oʻz filiali yoʻq) — avval filial tanlanadi; aks holda kartalar va jadval
+  // CEO (barcha filiallar, oʻz filiali yoʻq) — sahifada «Filial» tanlovi, standart birinchi filial (egasi 16.12)
+  await expect(page.getByTestId("avg-sales-page").getByText("Filial", { exact: true }).first()).toBeVisible();
   const table = page.getByTestId("avg-order-table");
   await expect(table).toBeVisible();
   const first = table.locator("tbody tr").first().getByRole("button");
@@ -49,9 +50,9 @@ test("T8-4 / T9 / V1Y-8: Oʻrtacha sotuv — kartalar, buyurtma jadvali, yon pan
   // Karta bosilsa — shu guruh filtrlanadi, yana bosilsa — olib tashlanadi
   await cards.getByRole("button", { name: /Yetarli/ }).click();
   await expect(cards.getByRole("button", { name: /Yetarli/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(table.getByRole("heading", { name: "Yetarli" })).toBeVisible();
+  await expect(table.getByRole("heading", { name: "Yetarli", exact: true })).toBeVisible();
   await cards.getByRole("button", { name: /Yetarli/ }).click();
-  await expect(table.getByRole("heading", { name: "Buyurtma berish kerak" })).toBeVisible();
+  await expect(table.getByRole("heading", { name: "Buyurtma berish kerak", exact: true })).toBeVisible();
 
   if ((await first.count()) > 0) {
     // Belgini olib tashlash — «Buyurtma roʻyxati» kartasi kamayadi
