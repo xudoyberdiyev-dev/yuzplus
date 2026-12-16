@@ -166,7 +166,7 @@ async function build(file) {
     const s = slide("Muqova");
     s.addImage({ data: await icon(R.icon || "LuUser", "FFFFFF"), x: 0.8, y: 1.0, w: 0.9, h: 0.9, objectName: "Rol belgisi" });
     s.addText("100+ · xodimlar uchun qoʻllanma", { x: 0.8, y: 2.3, w: 11.7, h: 0.5, fontSize: 18, color: C.background2, margin: 0, isTextBox: true });
-    s.addText(R.role, { x: 0.8, y: 2.85, w: 11.7, h: 1.3, fontSize: 60, bold: true, color: C.background1, margin: 0, isTextBox: true, fontFace: "Inter" });
+    s.addText(R.role, { x: 0.8, y: 2.85, w: 11.7, h: 1.3, fit: "shrink", fontSize: R.role.length > 16 ? 40 : 60, bold: true, color: C.background1, margin: 0, isTextBox: true, fontFace: "Inter" });
     s.addText(R.tagline, { x: 0.8, y: 4.25, w: 10.5, h: 1.0, fontSize: 20, color: C.background2, margin: 0, valign: "top", isTextBox: true });
     s.addText(`Namuna maʼlumot asosida · ${R.date || "Dekabr 2026"}`, { x: 0.8, y: 6.6, w: 8, h: 0.4, fontSize: 12, color: C.background2, margin: 0, isTextBox: true });
   }
@@ -296,10 +296,11 @@ async function build(file) {
     title(s, sc.title);
     const img = shotPath(dir, R, sc.shot);
     const listW = img ? 5.3 : 12.3;
+    const longGoal = (sc.goal || "").length > (img ? 80 : 200);
     if (sc.goal) {
-      s.addText([{ text: "Natija: ", options: { bold: true, color: HEX.teal } }, { text: sc.goal, options: { color: HEX.text } }], { x: 0.5, y: 1.25, w: listW, h: 0.6, fontSize: 14, margin: 0, valign: "top", isTextBox: true });
+      s.addText([{ text: "Natija: ", options: { bold: true, color: HEX.teal } }, { text: sc.goal, options: { color: HEX.text } }], { x: 0.5, y: 1.25, w: listW, h: longGoal ? 1.0 : 0.6, fontSize: 14, margin: 0, valign: "top", isTextBox: true });
     }
-    await stepList(s, sc.steps, 0.5, 1.95, listW, 4.85);
+    await stepList(s, sc.steps, 0.5, longGoal ? 2.35 : 1.95, listW, longGoal ? 4.45 : 4.85);
     if (img) await placeImg(pres, s, img, 6.1, 1.35, 6.73, 5.3, `Skrinshot: ${sc.title}`);
     if (img && sc.shotNote) s.addText(sc.shotNote, { x: 6.1, y: 5.9, w: 6.73, h: 0.4, fontSize: 12, color: C.accent5, margin: 0, isTextBox: true });
   }
@@ -378,13 +379,19 @@ async function build(file) {
 
   async function stepList(s, steps, x, y, w, h) {
     const n = steps.length;
-    const row = Math.min(0.95, h / n);
-    const fs_ = n > 6 ? 13 : 14;
+    // Qator balandligi matn uzunligiga qarab (uzun qadam koʻproq joy oladi)
+    const perLine = Math.max(20, Math.floor((w - 0.6) * 11));
+    const lines = steps.map((t) => Math.max(1, Math.ceil(t.length / perLine)));
+    const total = lines.reduce((a, b) => a + b, 0);
+    const lineH = Math.min(0.32, (h - n * 0.18) / total);
+    const fs_ = lineH < 0.25 ? 12 : n > 6 ? 13 : 14;
+    let yy = y;
     for (let i = 0; i < n; i++) {
-      const yy = y + i * row;
+      const rh = Math.max(0.5, lines[i] * lineH + 0.18);
       s.addShape(pres.shapes.OVAL, { x, y: yy + 0.02, w: 0.42, h: 0.42, fill: { color: HEX.teal }, line: { color: HEX.teal } });
       s.addText(String(i + 1), { x, y: yy + 0.02, w: 0.42, h: 0.42, fontSize: 13, bold: true, color: "FFFFFF", align: "center", valign: "middle", margin: 0, isTextBox: true });
-      s.addText(steps[i], { x: x + 0.6, y: yy, w: w - 0.6, h: row - 0.05, fontSize: fs_, color: HEX.text, margin: 0, valign: "top", isTextBox: true });
+      s.addText(steps[i], { x: x + 0.6, y: yy, w: w - 0.6, h: rh - 0.05, fontSize: fs_, color: HEX.text, margin: 0, valign: "top", isTextBox: true });
+      yy += rh;
     }
   }
 
