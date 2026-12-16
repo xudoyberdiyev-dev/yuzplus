@@ -49,7 +49,7 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 3. Oldingi CI natijasini tekshiring: `gh run list --branch develop -L 3`. Yiqilgan bo'lsa — **birinchi navbatda shuni tuzating** (`gh run view <id> --log-failed`).
 4. Keyingi vazifani bajaring: kod → testlar → tekshiruv (pastga qarang) → commit → push. **Har tugagan kichik vazifadan keyin darhol commit va push** — limit tugasa ham ish yo'qolmasin.
 5. Sessiya oxirida: «Zanjir rejimi» 4–5-qoidalari (davom ettirish yoki oyna hisoboti).
-6. Bosqich to'liq tugasa — `develop → main` PR oching (`gh pr create`), sarlavha «N-bosqich: …», tavsifda nima qilindi va qanday tekshirildi. Merge — oyna oxirida avtomatik (6a-qoida).
+6. Bosqich tugasa — hisobotda yozing; production’ga faqat relizda yoki tuzatish sifatida chiqadi (6a-qoida, egasi 16.12.2026).
 
 **Egasining qarori (01.11.2026):** SPEC 17-bo'limidagi «har vazifa uchun egasi tasdiqlaydi» o'rniga — vazifalar avtonom bajariladi, egasi bosqich oxirida PR orqali ko'rib chiqadi. Kichik qarorlarni o'zingiz qabul qiling va hisobotda yozing.
 
@@ -108,7 +108,7 @@ docs/  design/  reports/  PLAN.md
 
 ## Commit va branch
 - Ish branch'i: `develop`. Commit xabari o'zbekcha, qisqa: `backend: hujjat raqamlash servisi`, `frontend: login sahifasi`.
-- `main` — faqat PR orqali: oyna oxirida CI yashil bo'lsa avtomatik merge (6a-qoida), aks holda egasi. Vercel `main` ni production, `develop` ni preview sifatida joylaydi.
+- `main` — faqat PR orqali va faqat relizda (2 haftada 1, egasi «chiqar» degandan keyin) yoki `tuzatish/` branch orqali (6a-qoida). `main` — production (Railway).
 
 ## Hisobot formati (`reports/YYYY-MM-DD-HHMM.md`, Telegram'ga avtomatik ketadi, ≤ 3500 belgi)
 ```
