@@ -307,7 +307,7 @@
     "bReturned": "Qoralamaga qaytarildi — {r}",
     "dPostMtT": "Toʻlovni tasdiqlaysizmi?",
     "dSendT": "Tasdiqlashga yuborasizmi?",
-    "dSendNote": "Filial rahbari tasdiqlagandan keyin qarz va hisob qoldigʻi oʻzgaradi.",
+    "dSendNote": "Direktor yoki Bosh administrator tasdiqlagandan keyin qarz va hisob qoldigʻi oʻzgaradi.",
     "dDebtMt": "{c} qarzi {a} → {b}.",
     "dDebtYt": "{c} oldidagi qarzimiz {a} → {b}.",
     "dClose": "{f} ta sotuv toʻliq, {p} ta qisman yopiladi.",

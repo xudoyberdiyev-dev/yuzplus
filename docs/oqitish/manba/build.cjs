@@ -129,6 +129,15 @@ async function placeImg(pres, s, file, x, y, w, h, name) {
   s.addShape(pres.shapes.RECTANGLE, { x: ix, y: iy, w: iw, h: ih, fill: { type: "none" }, line: { color: HEX.line, width: 0.75 } });
 }
 
+// Bir nechta skrinshot (masalan, telefon ekranlari) — qutini teng boʻlib, yonma-yon.
+async function placeImgs(pres, s, files, x, y, w, h, name) {
+  if (files.length === 1) return placeImg(pres, s, files[0], x, y, w, h, name);
+  const gap = 0.25;
+  const cw = (w - gap * (files.length - 1)) / files.length;
+  for (let i = 0; i < files.length; i++) await placeImg(pres, s, files[i], x + i * (cw + gap), y, cw, h, `${name} (${i + 1})`);
+}
+const shotList = (dir, R, o) => (o.shots || [o.shot]).map((r) => shotPath(dir, R, r)).filter(Boolean);
+
 // Variantlar tartibi: toʻgʻri javob har doim bir joyda turmasin (barqaror, savol raqamiga bogʻliq).
 function shuffled(q, idx) {
   const order = q.opts.map((_, i) => i);
@@ -145,7 +154,7 @@ module.exports = { shuffled };
 async function build(file) {
   const dir = path.dirname(path.resolve(file));
   const R = JSON.parse(fs.readFileSync(file, "utf8"));
-  R.pages = R.pages.filter((p) => p.keep || shotPath(dir, R, p.shot) || (console.warn(`  skrinshot yoʻq: ${p.shot}`), false));
+  R.pages = R.pages.filter((p) => p.keep || shotList(dir, R, p).length || (console.warn(`  skrinshot yoʻq: ${p.shot}`), false));
   const pres = new pptxgen();
   pres.layout = "LAYOUT_WIDE";
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
@@ -226,8 +235,8 @@ async function build(file) {
   {
     const s = slide("Sarlavha");
     title(s, "Tizimga kirish");
-    const img = shotPath(dir, R, "00-login.jpg");
-    if (img) await placeImg(pres, s, img, 0.5, 1.35, 7.9, 4.94, "Kirish sahifasi");
+    const imgs = shotList(dir, R, { shots: R.loginShots || ["00-login.jpg"] });
+    if (imgs.length) await placeImgs(pres, s, imgs, 0.5, 1.35, 7.9, 4.94, "Kirish sahifasi");
     const steps = R.login || [
       "Brauzerda 100+ manzilini oching.",
       "«Login» maydoniga sizga berilgan loginni yozing.",
@@ -247,7 +256,8 @@ async function build(file) {
     s.addText("Har sahifa: nima uchun kerak, qaysi tugma va maydon nima qiladi", { placeholder: "body" });
   }
   for (const p of R.pages) {
-    const img = shotPath(dir, R, p.shot);
+    const imgs = shotList(dir, R, p);
+    const img = imgs[0];
     if (!img && !p.keep) {
       console.warn(`  skrinshot yoʻq — sahifa tashlab ketildi: ${p.shot}`);
       continue;
@@ -261,7 +271,7 @@ async function build(file) {
     }
     const s = slide("Sarlavha");
     title(s, p.title);
-    if (img) await placeImg(pres, s, img, 0.5, 1.35, 7.9, 4.94, `Skrinshot: ${p.title}`);
+    if (img) await placeImgs(pres, s, imgs, 0.5, 1.35, 7.9, 4.94, `Skrinshot: ${p.title}`);
     else s.addShape(pres.shapes.RECTANGLE, { x: 0.5, y: 1.35, w: 7.9, h: 4.94, fill: { color: C.background2 }, line: { color: C.accent6 } });
     if (p.menu) {
       s.addImage({ data: await icon("LuMenu", HEX.muted), x: 0.5, y: 6.42, w: 0.26, h: 0.26 });
@@ -294,14 +304,15 @@ async function build(file) {
   for (const sc of R.scenarios) {
     const s = slide("Sarlavha");
     title(s, sc.title);
-    const img = shotPath(dir, R, sc.shot);
+    const imgs = shotList(dir, R, sc);
+    const img = imgs[0];
     const listW = img ? 5.3 : 12.3;
     const longGoal = (sc.goal || "").length > (img ? 80 : 200);
     if (sc.goal) {
       s.addText([{ text: "Natija: ", options: { bold: true, color: HEX.teal } }, { text: sc.goal, options: { color: HEX.text } }], { x: 0.5, y: 1.25, w: listW, h: longGoal ? 1.0 : 0.6, fontSize: 14, margin: 0, valign: "top", isTextBox: true });
     }
     await stepList(s, sc.steps, 0.5, longGoal ? 2.35 : 1.95, listW, longGoal ? 4.45 : 4.85);
-    if (img) await placeImg(pres, s, img, 6.1, 1.35, 6.73, 5.3, `Skrinshot: ${sc.title}`);
+    if (img) await placeImgs(pres, s, imgs, 6.1, 1.35, 6.73, 5.3, `Skrinshot: ${sc.title}`);
     if (img && sc.shotNote) s.addText(sc.shotNote, { x: 6.1, y: 5.9, w: 6.73, h: 0.4, fontSize: 12, color: C.accent5, margin: 0, isTextBox: true });
   }
 
