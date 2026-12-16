@@ -70,3 +70,41 @@ Egasi topshirigʻi: zaxirani **faqat alohida vaqtinchalik joyga** tiklab sinash,
 2. `restore-database-to-time` → yangi xizmat `pitr-sinov-YYYYMMDD` (soʻnggi vaqt). Boshlanish/tugash vaqti → RTO.
 3. Asl va tiklangan bazada: jadvallar soni, product / counterparty / sales_order / stock_move / party_ledger / money_move qatorlari, kassa va qarz yigʻindilari.
 4. Vaqtinchalik xizmat va **uning volume’i** oʻchiriladi (faqat sinov yaratgani).
+
+## PITR tiklash sinovi natijasi — 16.12.2026 22:30 oyna (MON-1 ✅)
+
+PITR 16.12 12:30 da yoqilgan (egasi Deploy bosdi); birinchi toʻliq base backup — `20261216-073018F` (16.12 07:30 UTC). Tiklash **yangi alohida xizmatga** qilindi, asl `Postgres`ga tegilmadi.
+
+| Qadam | Vaqt (UTC) |
+|---|---|
+| Soʻrov: 17:28:00 holatiga tiklash → Railway oxirgi tranzaksiyaga moslab oldi: **16:04:55** (xid 31910; undan keyin bazada yozuv boʻlmagan) | 17:31:50 |
+| Yangi xizmat `pitr-sinov-20261216` (volume `postgres-restored`) — base backup yuklandi, WAL qayta oʻqildi (redo 204 s) | 17:31:58 → 17:37:18 |
+| «database system is ready to accept connections» | 17:37:19 |
+
+**Tiklash vaqti (RTO): ~5,5 daqiqa** (baza ~25 MB; vaqtning asosiy qismi — kun boʻyi toʻplangan WAL’ni qayta oʻqish). **RPO:** WAL har daqiqada arxivlanadi → ≤ 1–2 daqiqa.
+
+**Solishtirish** (faqat oʻqish: alohida vaqtinchalik `pitr-sinov-sorov` konteyneri `psql`, `default_transaction_read_only=on`, ichki tarmoq; ikkala baza bir vaqtda, 17:39 UTC):
+
+| Koʻrsatkich | Asl `Postgres` | Tiklangan |
+|---|---|---|
+| public jadvallar | 163 | 163 |
+| Flyway oxirgi migratsiya | 155 | 155 |
+| product | 249 | 249 |
+| counterparty | 4 | 4 |
+| sales_order | 16 | 16 |
+| stock_move | 321 | 321 |
+| party_ledger | 18 | 18 |
+| money_move | 5 | 5 |
+| audit_log | 1 120 | 1 120 |
+| employee | 35 | 35 |
+| Kassa (money_move) jami | 1 989 045,00 | 1 989 045,00 |
+| Mijozlar qarzi (party_ledger CUSTOMER) | 1 522 800,00 | 1 522 800,00 |
+| Ombor qoldigʻi (stock_balance qty) jami | 18 202 211 | 18 202 211 |
+| money_move md5 (id:amount) | 6520c986…caef7 | 6520c986…caef7 |
+| Oxirgi audit yozuvi | 16.12 15:14:28 UTC | 16.12 15:14:28 UTC |
+
+**Natija: tiklangan baza asl baza bilan toʻliq mos.**
+
+**Vaqtinchalik resurslar:** `pitr-sinov-20261216` (+ volume `postgres-restored`, 50 GB) va `pitr-sinov-sorov` — oʻchirish soʻraldi, lekin Railway oʻchirishga **foydalanuvchi tasdigʻini soʻradi**, rejali sessiyada javob boʻlmadi → **oʻchirilmadi** (list-services 17:47 UTC da ikkalasi bor). **Egasi:** Railway → upbeat-hope → production → har bir xizmat → Settings → Delete service; soʻng Volumes → `postgres-restored` → Delete. (`pitr-sinov-sorov` 1 soatdan keyin oʻzi toʻxtaydi, restart NEVER.)
+
+**Kuzatuv (falokat yoʻriqnomasiga):** tiklangan xizmatga Railway yangi superuser paroli qoʻyadi; kirish — `${{<yangi-xizmat>.DATABASE_URL}}`. Tiklash yangi timeline (2) bilan ochiladi, PITR unda yoqilmagan — doimiy almashtirsa, PITR qayta yoqiladi.
