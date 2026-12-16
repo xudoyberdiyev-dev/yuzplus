@@ -66,6 +66,8 @@ export function ProductView(props: {
   today: string;
   onAdd: (row: AvgSalesRow, qty?: number) => void;
   children: (detail: AvgSalesDetail) => ReactNode;
+  /** V1Y-8: yon panelda — nom panel sarlavhasida, ichki boʻshliq va ustunlar torroq. */
+  inPanel?: boolean;
 }) {
   const t = useTranslations("avgSales");
   const tv = useTranslations("avgSales.v2.one");
@@ -104,10 +106,10 @@ export function ProductView(props: {
   const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-5" data-testid="avg-product-view">
+    <div className={cn("flex flex-col gap-4", props.inPanel ? "" : "p-4 sm:p-5")} data-testid="avg-product-view">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-section-title text-text-primary">{row.name}</h2>
+          {props.inPanel ? null : <h2 className="text-section-title text-text-primary">{row.name}</h2>}
           {sub ? <p className="mt-0.5 text-text-secondary">{sub}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -126,7 +128,7 @@ export function ProductView(props: {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className={cn("grid grid-cols-2 gap-3", props.inPanel ? "sm:grid-cols-3" : "md:grid-cols-3 xl:grid-cols-6")}>
         <Kpi label={tv("kpiDaily")} value={formatDaily(row.daily)} />
         <Kpi label={tv("kpiWeekly")} value={q(row.weekly)} />
         <Kpi
@@ -177,7 +179,7 @@ export function ProductView(props: {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_1fr]">
+      <div className={cn("grid gap-4", props.inPanel ? "" : "xl:grid-cols-[1.15fr_1fr]")}>
         <section className="min-w-0 rounded-card border border-border bg-surface">
           <h3 className="px-4 pt-3 pb-2 text-subtitle">{tv("suppliers")}</h3>
           {d.suppliers.length === 0 ? (

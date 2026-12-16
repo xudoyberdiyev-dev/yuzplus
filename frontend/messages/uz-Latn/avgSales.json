@@ -1,5 +1,5 @@
 {
-  "header": "Oʻrtacha sotuv va buyurtma tavsiyasi",
+  "header": "Oʻrtacha sotuv va buyurtma",
   "filter": {
     "products": "Dori yoki ishlab chiqaruvchi",
     "productsPlaceholder": "Dori yoki ishlab chiqaruvchi nomi",
@@ -175,5 +175,46 @@
       "open": "Toʻliq koʻrinishni ochish"
     }
   },
-  "coverYear": "1 yildan ortiq"
+  "coverYear": "1 yildan ortiq",
+  "a": {
+    "period": "Davr",
+    "reserve": "Zaxira",
+    "reserveOption": "{n} kun",
+    "count": "{n} ta dori",
+    "card": {
+      "urgent": "Shoshilinch",
+      "urgentSub": "7 kundan kam qoldi",
+      "soon": "Yaqinda tugaydi",
+      "soonSub": "7–20 kun",
+      "enough": "Yetarli",
+      "enoughSub": "20 kundan koʻp",
+      "order": "Buyurtma roʻyxati",
+      "orderSub": "{n} ta taʼminotchiga"
+    },
+    "table": {
+      "title": "Buyurtma berish kerak",
+      "hint": "— belgilanganlar Excelʼga chiqadi"
+    },
+    "excel": "Excel — taʼminotchilarga",
+    "excelNone": "Belgilangan dori yoʻq. Kamida bitta dorini belgilang.",
+    "clearFilter": "Filtrni olib tashlash",
+    "col": {
+      "check": "Buyurtmaga belgilash",
+      "daily": "Kuniga sotiladi",
+      "have": "Bor (ombor + yoʻlda)",
+      "order": "Buyurtma"
+    },
+    "select": "{name} — buyurtmaga belgilash",
+    "haveShort": "bor {n}",
+    "enough": "Yetarli — {n} ta dori",
+    "enoughHint": "bosganda ochiladi",
+    "days": "{n} kun",
+    "overYear": "1 yildan ortiq",
+    "noSales": "sotuv yoʻq",
+    "none": {
+      "title": "Hozir buyurtma berish kerak boʻlgan dori yoʻq",
+      "description": "Barcha dorilar yetarli. Pastdagi «Yetarli» roʻyxatini ochib koʻring yoki zaxira kunlarini oshiring."
+    },
+    "panelKind": "Dori"
+  }
 }

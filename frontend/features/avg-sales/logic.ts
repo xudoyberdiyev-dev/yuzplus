@@ -121,3 +121,85 @@ export function parseSelection(product: string | null, products: string | null):
     .slice(0, 50);
   return { single, multi: single ? [] : multi };
 }
+
+/* ── V1Y-8 «Oʻrtacha sotuv» A varianti (egasi 15.12.2026): «Buyurtma berish kerak» roʻyxati birinchi ── */
+
+/** Karta guruhi: Shoshilinch (< 7 kun), Yaqinda tugaydi (7–20), Yetarli (> 20 yoki sotuv yoʻq), Buyurtma roʻyxati (belgilanganlar). */
+export type AvgGroup = "URGENT" | "SOON" | "ENOUGH" | "ORDER";
+
+export function groupOf(row: Pick<AvgSalesRow, "level">): Exclude<AvgGroup, "ORDER"> {
+  return row.level === "RED" ? "URGENT" : row.level === "YELLOW" ? "SOON" : "ENOUGH";
+}
+
+/** «Buyurtma berish kerak» jadvaliga tushadi: qizil/sariq yoki tavsiya > 0 (hisob-kitob serverda, oʻzgarmaydi). */
+export function needsOrder(row: Pick<AvgSalesRow, "level" | "orderQty">): boolean {
+  return row.orderQty > 0 || row.level === "RED" || row.level === "YELLOW";
+}
+
+/** Xavf boʻyicha: kam kun birinchi; sotuvsiz (kun yoʻq) — oxirida; teng boʻlsa — nom. */
+export function byRisk(a: AvgSalesRow, b: AvgSalesRow): number {
+  const da = a.coverDays ?? Number.POSITIVE_INFINITY;
+  const db = b.coverDays ?? Number.POSITIVE_INFINITY;
+  if (da !== db) return da < db ? -1 : 1;
+  return a.name.localeCompare(b.name);
+}
+
+/** Qatordagi buyurtma soni: qoʻlda oʻzgartirilgan (yon panel) yoki tavsiya. */
+export function lineQty(row: Pick<AvgSalesRow, "productId" | "orderQty">, overrides: ReadonlyMap<number, number>): number {
+  return overrides.get(row.productId) ?? Math.max(0, row.orderQty);
+}
+
+/** Belgilangan = soni > 0 va foydalanuvchi belgini olib tashlamagan (standart — belgilangan). */
+export function isChecked(
+  row: Pick<AvgSalesRow, "productId" | "orderQty" | "level">,
+  unchecked: ReadonlySet<number>,
+  overrides: ReadonlyMap<number, number>,
+): boolean {
+  if (lineQty(row, overrides) <= 0 || unchecked.has(row.productId)) return false;
+  return needsOrder(row) || overrides.has(row.productId);
+}
+
+export type GroupCounts = { URGENT: number; SOON: number; ENOUGH: number };
+
+export function groupCounts(rows: AvgSalesRow[]): GroupCounts {
+  const c: GroupCounts = { URGENT: 0, SOON: 0, ENOUGH: 0 };
+  for (const r of rows) c[groupOf(r)]++;
+  return c;
+}
+
+export type OrderSummary = { products: number; boxes: number; pieces: number; suppliers: number };
+
+/** «Buyurtma roʻyxati» kartasi: N ta dori · N quti (qutisizlar — dona) · N ta taʼminotchiga. */
+export function orderSummary(rows: AvgSalesRow[], unchecked: ReadonlySet<number>, overrides: ReadonlyMap<number, number>): OrderSummary {
+  let products = 0;
+  let boxes = 0;
+  let pieces = 0;
+  const suppliers = new Set<string>();
+  for (const r of rows) {
+    if (!isChecked(r, unchecked, overrides)) continue;
+    const qty = lineQty(r, overrides);
+    products++;
+    const b = boxesOf(qty, r.boxQty);
+    if (b != null) boxes += b;
+    else pieces += qty;
+    suppliers.add(r.supplier?.trim() || "—");
+  }
+  return { products, boxes, pieces, suppliers: suppliers.size };
+}
+
+/** Karta bosilganda: shu guruh qatorlari (ORDER — belgilanganlar). */
+export function matchesGroup(
+  row: AvgSalesRow,
+  group: AvgGroup,
+  unchecked: ReadonlySet<number>,
+  overrides: ReadonlyMap<number, number>,
+): boolean {
+  return group === "ORDER" ? isChecked(row, unchecked, overrides) : groupOf(row) === group;
+}
+
+/** «Zaxira (kun)» tanlovi: standart qiymatlar + sozlamadagi (roʻyxatda boʻlmasa) — oʻsish tartibida. */
+export const RESERVE_CHOICES = [7, 14, 21, 30, 45, 60, 90] as const;
+export function reserveOptions(current: number): number[] {
+  const set = new Set<number>([...RESERVE_CHOICES, current]);
+  return [...set].filter((n) => n >= 0 && n <= 365).sort((a, b) => a - b);
+}
