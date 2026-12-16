@@ -1,0 +1,97 @@
+{
+  "num": "03",
+  "slug": "operator",
+  "shots": "03-operator",
+  "role": "Operator",
+  "icon": "LuHeadset",
+  "tagline": "Mijoz buyurtmasini tez va xatosiz kiritish — qoralamadan navbatgacha",
+  "where": "Kompyuterda ishlaydi. Operator faqat oʻz savdo zonasi mijozlarini va oʻzi kiritgan buyurtmalarni koʻradi.",
+  "duties": [
+    { "icon": "LuShoppingCart", "title": "Buyurtma kiritish", "text": "Mijozni tanlaysiz, katalogdan mahsulot va miqdor qoʻshasiz, qoralamani saqlaysiz." },
+    { "icon": "LuShieldCheck", "title": "Muammolarni tekshirish", "text": "Dastur limit, qarz, qoldiq va min/max ni tekshiradi. Muammo boʻlsa — tasdiqqa yuborasiz." },
+    { "icon": "LuListChecks", "title": "Navbatga oʻtkazish", "text": "Muammo boʻlmasa buyurtma darhol ombor navbatiga oʻtadi." },
+    { "icon": "LuEye", "title": "Kuzatish", "text": "Buyurtma qaysi bosqichda va «hozir kimda» ekanini koʻrib, mijozga javob berasiz." }
+  ],
+  "pages": [
+    { "shot": "/", "title": "Operator bosh sahifasi", "menu": "Bosh sahifa", "why": "Bugungi buyurtmalaringiz, holatlar va savdo koʻrsatkichlari.", "controls": [["Yangi buyurtma", "Buyurtma formasini ochadi (klaviaturada N)."], ["Holatlar", "Qoralama, Tasdiqlashda, Navbatda … — bosilsa roʻyxat ochiladi."], ["Mening savdom", "Oʻzingiz kiritgan buyurtmalar boʻyicha."]] },
+    { "shot": "/orders", "title": "Buyurtmalar", "menu": "Savdo → Buyurtmalar", "why": "Barcha buyurtmalaringiz: holat, summa, kim bajaryapti va qancha kutmoqda.", "controls": [["Holat yorliqlari", "Hammasi + har holat, soni va summasi bilan."], ["Qidiruv va filtrlar", "Raqam, mijoz, STIR; Holat, Sana, Hudud, Toʻlov turi."], ["Mening / Bugun / Kechikkanlar", "Tezkor tanlovlar."], ["Excelʼga yuklash", "Roʻyxatni faylga chiqaradi."], ["Yangi buyurtma", "Forma ochiladi."]] },
+    { "shot": "/orders/new", "title": "Yangi buyurtma formasi", "menu": "Buyurtmalar → Yangi buyurtma", "why": "Buyurtma sarlavhasi va qatorlari. Oʻngda mijoz qarzi, limit va muammolar paneli.", "controls": [["Mijoz", "Nom, STIR yoki telefon. Bloklangan va nofaol mijoz tanlanmaydi."], ["Ombor, Yetkazish turi, Sana, Toʻlov turi", "Sarlavha maʼlumotlari."], ["Mahsulot qoʻshish", "Katalog: qoldiq, narx, eng yaqin muddat, min/max."], ["Oldingi buyurtmani takrorlash", "Oxirgi 5 ta, Alt+1…5."], ["Qoralamani saqlash", "Asosiy tugma."]] },
+    { "shot": "/orders#karta", "title": "Buyurtma kartasi", "menu": "Buyurtmalar → qator", "why": "Bitta buyurtmaning toʻliq maʼlumoti: qatorlar, holatlar tarixi, hujjatlar va maslahat.", "controls": [["Maslahat", "🟢 Navbatga oʻtkazish yoki 🟠 Tasdiqlashga yuborish."], ["Tarix", "Kim, qachon, nima qildi."], ["Xabarlar", "Hujjat boʻyicha yozishma."]] },
+    { "shot": "/shipments", "title": "Joʻnatish", "menu": "Savdo → Joʻnatish", "why": "Buyurtmalaringiz qaysi reysda va qachon yoʻlga chiqishini koʻrasiz.", "controls": [["Reys", "Haydovchi, mashina, holat."]] },
+    { "shot": "/stock", "title": "Qoldiqlar", "menu": "Ombor → Qoldiqlar", "why": "Mijoz soʻraganda mahsulot borligini va muddatini tekshirasiz.", "controls": [["Qidiruv", "Nom, kod yoki shtrix-kod."], ["Boʻsh qoldiq", "Zahirasiz, sotsa boʻladigan miqdor."]] },
+    { "shot": "/expected-receipts", "title": "Kutilayotgan kirim", "menu": "Ombor → Kutilayotgan kirim", "why": "Yoʻldagi tovar: qachon va qancha keladi. Mijozga «qachon boʻladi» deb javob berasiz.", "controls": [["Sana, Taʼminotchi", "Kutilayotgan kun va kimdan."]] },
+    { "shot": "/expiry", "title": "Muddat nazorati", "menu": "Ombor → Muddat nazorati", "why": "Muddati yaqin tovarlar — mijozga birinchi taklif qilinadiganlar.", "controls": [["Muddat guruhlari", "Yaqin va oʻtgan partiyalar."]] },
+    { "shot": "/customers", "title": "Mijozlar", "menu": "Maʼlumotnomalar → Mijozlar", "why": "Mijoz kartasi: rekvizitlar, kontaktlar, narx turi, limit va qarz. Operator mijoz qoʻsha olmaydi.", "controls": [["Qidiruv", "Nom, STIR, telefon."], ["Qatorni bosish", "Mijoz kartasi."]] },
+    { "shot": "/prices", "title": "Narxlar", "menu": "Maʼlumotnomalar → Narxlar", "why": "Mahsulotning amaldagi sotuv narxlari (narx turlari boʻyicha).", "controls": [["Narx turi", "Narx, Promo, Aksiya va boshqalar."]] }
+  ],
+  "scenarios": [
+    {
+      "title": "Yangi buyurtma: 0 dan navbatgacha",
+      "goal": "buyurtma «Navbatda» — ombor ishlay boshlaydi.",
+      "shot": "/orders/new",
+      "steps": [
+        "Buyurtmalar → «Yangi buyurtma» (yoki N tugmasi).",
+        "«Mijoz»: nom yoki STIR yozing, roʻyxatdan tanlang. Oʻngda qarz va limitni koʻring.",
+        "Ombor, yetkazish turi, sana va toʻlov turini tekshiring.",
+        "«Mahsulot qoʻshish» → katalogda miqdorlarni yozing → «Qoʻshish va qaytish».",
+        "«Muammolar» paneli: «Muammo yoʻq» boʻlsa — «Qoralamani saqlash».",
+        "Kartada 🟢 «Navbatga oʻtkazish» ni bosing."
+      ]
+    },
+    {
+      "title": "Muammoli buyurtma: tasdiqqa yuborish",
+      "goal": "buyurtma «Tasdiqlashda», Filial rahbari qaror qiladi.",
+      "shot": "/orders/new",
+      "steps": [
+        "Qoralamani saqlang. Kartada 🟠 sabablar chiqadi: masalan, «Limitdan 4 200 000,00 soʻm oshadi — Filial rahbari tasdigʻi kerak».",
+        "Sababni oʻqing. Miqdorni kamaytirib hal qilsa boʻladimi — tekshiring.",
+        "Hal boʻlmasa — «Tasdiqlashga yuborish».",
+        "Tasdiqlansa — buyurtma navbatga oʻtadi; rad etilsa — sababi bilan qaytadi.",
+        "Rad etilgan buyurtmani tuzatib, qayta yuborish mumkin."
+      ]
+    },
+    {
+      "title": "Doimiy mijoz: oldingi buyurtmani takrorlash",
+      "goal": "bir necha soniyada yangi buyurtma tayyor.",
+      "shot": "/orders/new",
+      "steps": [
+        "Yangi buyurtmada mijozni tanlang.",
+        "«Oldingi buyurtmani takrorlash» → oxirgi 5 tadan birini tanlang (Alt+1…5).",
+        "Qoldiq va narx yangidan hisoblanadi. Yetmaydiganlar muammolar panelida.",
+        "Miqdorlarni mijoz bilan tekshiring.",
+        "Qoralamani saqlang → navbatga oʻtkazing."
+      ]
+    },
+    {
+      "title": "Mijoz soʻradi: «Buyurtmam qayerda?»",
+      "goal": "mijozga aniq javob berildi.",
+      "shot": "/orders",
+      "steps": [
+        "Buyurtmalar → qidiruvga raqam yoki mijoz nomini yozing.",
+        "«Holat» va «Kutmoqda» ustunini koʻring.",
+        "Kartani oching — «hozir kimda» va tarix.",
+        "«Yoʻlda» boʻlsa — reys va haydovchini Joʻnatishdan toping.",
+        "Kechikayotgan boʻlsa — kartadagi Xabarlar orqali Ombor mudiriga yozing."
+      ]
+    }
+  ],
+  "errors": [
+    { "msg": "Limitdan 4 200 000,00 soʻm oshadi — Filial rahbari tasdigʻi kerak.", "what": "Buyurtma bilan mijoz qarzi kredit limitidan oshadi.", "do": "Miqdorni kamaytiring yoki «Tasdiqlashga yuborish». Mijozga toʻlov haqida eslating." },
+    { "msg": "2-qator: Paratsetamol 500 mg — qoldiq yetmaydi: mavjud 40, kerak 50.", "what": "Omborda soʻralgancha tovar yoʻq.", "do": "Miqdorni mavjudgacha kamaytiring. Kutilayotgan kirimni tekshirib, mijozga ayting." },
+    { "msg": "Muddati oʻtgan qarz 1 500 000,00 soʻm, 12 kun — Filial rahbari tasdigʻi kerak.", "what": "Mijozning toʻlov muddati oʻtgan qarzi bor.", "do": "Tasdiqqa yuboring va mijozdan toʻlovni soʻrang." },
+    { "msg": "Mijoz bloklangan — buyurtma kiritilmaydi.", "what": "Mijoz bloklangan.", "do": "Blokni faqat Direktor yoki Admin olib tashlaydi — Filial rahbariga ayting." },
+    { "msg": "Mijozning litsenziyasi muddati oʻtgan — buyurtma kiritilmaydi. Kartada yangi litsenziyani kiriting.", "what": "Dorixona litsenziyasi eskirgan.", "do": "Mijozdan yangi litsenziya soʻrang; kartaga ruxsatli xodim kiritadi." },
+    { "msg": "3-qator: Ibuprofen 200 mg — minimal miqdor 10.", "what": "Mahsulotning eng kam sotuv miqdoridan kam yozilgan.", "do": "Miqdorni minimalgacha oshiring yoki qatorni olib tashlang." }
+  ],
+  "quiz": [
+    { "q": "Operator saqlagan yangi buyurtma qaysi holatda boʻladi?", "opts": ["Navbatda", "Qoralama", "Yigʻilmoqda", "Yoʻlda"], "ans": 1, "why": "Avval qoralama; keyin maslahat boʻyicha navbatga yoki tasdiqqa." },
+    { "q": "Kartada 🟢 «Muammo topilmadi» chiqdi. Nima qilasiz?", "opts": ["Tasdiqlashga yuboraman", "«Navbatga oʻtkazish»ni bosaman", "Kutaman", "Bekor qilaman"], "ans": 1, "why": "Muammo yoʻq — buyurtma tasdiqsiz navbatga oʻtadi." },
+    { "q": "Limit oshsa buyurtma nima boʻladi?", "opts": ["Rad etiladi", "Tasdiqlashga yuboriladi", "Avtomatik navbatga oʻtadi", "Oʻchadi"], "ans": 1, "why": "Limit oshishi — Filial rahbari tasdigʻi kerak." },
+    { "q": "Qoldiqdan koʻp miqdor yozilsa?", "opts": ["Tasdiqqa ketadi", "Qizil boʻladi, yuborilmaydi", "Yuboriladi", "Ombor hal qiladi"], "ans": 1, "why": "Qoldiqdan koʻp — xato, yuborishga toʻsiq." },
+    { "q": "Maksimal miqdordan koʻp yozilsa?", "opts": ["Yuborilmaydi", "Yuboriladi, lekin tasdiqqa ketadi", "Avtomatik kamayadi", "Hech narsa"], "ans": 1, "why": "Max dan koʻp — tasdiq kerak; min dan kam — yuborilmaydi." },
+    { "q": "Operator qaysi bosqichda oʻz buyurtmasini bekor qila oladi?", "opts": ["Istalgan bosqichda", "Qoralama yoki Tasdiqlashda", "Yoʻlda", "Yetkazildi"], "ans": 1, "why": "Keyingi bosqichlarda — Filial rahbari, Direktor yoki Ombor mudiri." },
+    { "q": "Oldingi buyurtma takrorlanganda narx qanday olinadi?", "opts": ["Eski narxda", "Yangidan hisoblanadi", "Qoʻlda yoziladi", "Narxsiz"], "ans": 1, "why": "Qoldiq va narx yangidan hisoblanadi." },
+    { "q": "Operator yangi mijoz qoʻsha oladimi?", "opts": ["Ha", "Yoʻq — mijozlar sahifasini faqat koʻradi", "Faqat kechqurun", "Faqat Excel bilan"], "ans": 1, "why": "Operatorda mijoz yaratish ruxsati yoʻq." },
+    { "q": "Sotuv va hisob-faktura qachon yoziladi (qoldiq kamayadi)?", "opts": ["Qoralama saqlanganda", "Haydovchi reysni boshlaganda («Yoʻlda»)", "Navbatga oʻtganda", "Yigʻilganda"], "ans": 1, "why": "Reys boshlanganda sotuv yoziladi, mijoz qarzi oshadi." }
+  ]
+}
