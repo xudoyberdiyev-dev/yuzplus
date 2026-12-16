@@ -7,10 +7,26 @@
   "tagline": "Kassadagi pul: mijozdan toʻlov, chiqim, haydovchidan pul qabul qilish va kunni yopish",
   "where": "Kompyuterda ishlaydi. Kassir faqat oʻz filiali va oʻziga biriktirilgan kassada amal bajaradi.",
   "duties": [
-    { "icon": "LuHandCoins", "title": "Mijozdan toʻlov (MT)", "text": "Mijoz olib kelgan pulni qabul qilasiz. Pul avtomatik eng eski qarzga yoziladi, ortigʻi avans boʻladi." },
-    { "icon": "LuTruck", "title": "Haydovchidan pul", "text": "Reysdan qaytgan haydovchi yigʻgan naqdni sanab qabul qilasiz. Farq boʻlsa — sababini tanlaysiz." },
-    { "icon": "LuArrowUpFromLine", "title": "Kirim va chiqim (KO)", "text": "Xarajatlar va boshqa kirimlarni modda bilan yozasiz. Katta chiqim Direktor tasdigʻidan keyin oʻtadi." },
-    { "icon": "LuCalendarCheck", "title": "Kunni yopish", "text": "Kun oxirida kassadagi pulni kupyuralar boʻyicha sanab, kunni yopasiz. Direktor yoki Bosh administrator tasdiqlaydi." }
+    {
+      "icon": "LuHandCoins",
+      "title": "Mijozdan toʻlov (MT)",
+      "text": "Mijoz olib kelgan pulni qabul qilasiz. Pul avtomatik eng eski qarzga yoziladi, ortigʻi avans boʻladi."
+    },
+    {
+      "icon": "LuTruck",
+      "title": "Haydovchidan pul",
+      "text": "Reysdan qaytgan haydovchi yigʻgan naqdni sanab qabul qilasiz. Farq boʻlsa — sababini tanlaysiz."
+    },
+    {
+      "icon": "LuArrowUpFromLine",
+      "title": "Kirim va chiqim (KO)",
+      "text": "Xarajatlar va boshqa kirimlarni modda bilan yozasiz. Katta chiqim Direktor tasdigʻidan keyin oʻtadi."
+    },
+    {
+      "icon": "LuCalendarCheck",
+      "title": "Kunni yopish",
+      "text": "Kun oxirida kassadagi pulni kupyuralar boʻyicha sanab, kunni yopasiz. Direktor yoki Bosh administrator tasdiqlaydi."
+    }
   ],
   "pages": [
     {
@@ -19,11 +35,26 @@
       "menu": "Bosh sahifa",
       "why": "Ish kunining boshlanishi. Hisoblardagi qoldiq, kirim, chiqim va kutilayotgan pullar bir joyda koʻrinadi.",
       "controls": [
-        ["Davr, Hisob, Toʻlov turi", "Panel raqamlarini shu filtrlar boʻyicha koʻrsatadi."],
-        ["Qoldiq pullar", "Naqd (kassalar), Terminal va bankdagi joriy qoldiq."],
-        ["Kutilayotgan pullar", "Haydovchilardagi pul, bugun toʻlashi kerak boʻlgan mijozlar, tasdiqlanmagan MT."],
-        ["Mijozdan toʻlov / Chiqim", "Tezkor tugmalar: yangi MT yoki kassa chiqimi."],
-        ["Haydovchidan pul qabul qilish · N", "Topshirilmagan reyslar soni. Bosing — qabul oynasi ochiladi."]
+        [
+          "Davr, Hisob, Toʻlov turi",
+          "Bugun / Shu hafta / Shu oy / Ixtiyoriy; Naqd, Perechisleniye, Online."
+        ],
+        [
+          "Qoldiq pullar",
+          "Naqd (kassalar), Terminal va bankdagi joriy qoldiq."
+        ],
+        [
+          "Kutilayotgan pullar",
+          "Haydovchilardagi pul, bugun toʻlashi kerak boʻlgan mijozlar, tasdiqlanmagan MT."
+        ],
+        [
+          "Mijozdan toʻlov / Chiqim / Kunni yopish",
+          "Tezkor tugmalar."
+        ],
+        [
+          "Haydovchidan pul qabul qilish · N",
+          "Topshirilmagan reyslar soni. Bosing — qabul oynasi ochiladi."
+        ]
       ]
     },
     {
@@ -32,23 +63,54 @@
       "menu": "Pul → Toʻlovlar",
       "why": "Barcha mijoz toʻlovlari (MT) roʻyxati. Bu yerdan yangi toʻlov kiritiladi va eskisi topiladi.",
       "controls": [
-        ["Qidiruv", "Hujjat raqami, mijoz nomi yoki STIR boʻyicha topadi."],
-        ["Holat yorliqlari", "Qoralama yoki Oʻtkazilgan toʻlovlarni alohida koʻrsatadi."],
-        ["Yangi toʻlov", "Mijozdan toʻlov formasini ochadi."],
-        ["Qatorni bosish", "Toʻlov hujjatini ochadi: qaysi qarzlarga yozilgani koʻrinadi."]
+        [
+          "Mijozdan toʻlov",
+          "Yangi MT formasi."
+        ],
+        [
+          "Yetkazib beruvchiga toʻlov",
+          "YT — Direktor tasdigʻi bilan oʻtadi."
+        ],
+        [
+          "Bugun kirim / chiqim, Tasdiqlashda, Qoralamalar",
+          "Bugungi holat kartalari."
+        ],
+        [
+          "Yorliqlar",
+          "Hammasi, Mijozlardan, Yetkazib beruvchilarga, Tasdiqlashda, Bekor qilingan."
+        ],
+        [
+          "Qidiruv va filtrlar",
+          "Raqam, kontragent, Usul, Kassa / hisob, Holat, Sana."
+        ]
       ]
     },
     {
       "shot": "/payments/mt/new",
       "title": "Mijozdan toʻlov (MT) formasi",
       "menu": "Toʻlovlar → Yangi toʻlov",
-      "why": "Mijoz pul olib kelganda shu forma toʻldiriladi. «Oʻtkazish»dan keyin mijoz qarzi darhol kamayadi.",
+      "why": "Mijoz pul olib kelganda shu forma toʻldiriladi. «Tasdiqlash»dan keyin mijoz qarzi darhol kamayadi.",
       "controls": [
-        ["Mijoz", "Nom, STIR yoki telefon boʻyicha qidiring va tanlang."],
-        ["Hisob", "Pul tushadigan joy: kassa (naqd), Terminal (karta) yoki bank."],
-        ["Sana va Summa", "Bugungi sana. Summa — qoʻlingizdagi aniq pul."],
-        ["Saqlash", "Qoralama sifatida saqlaydi — qarz hali kamaymaydi."],
-        ["Oʻtkazish", "Toʻlovni yozadi: qarz kamayadi, kassa qoldigʻi oshadi."]
+        [
+          "Mijoz",
+          "Nom yoki STIR boʻyicha qidiring. Oʻngda mijozning ochiq hujjatlari chiqadi."
+        ],
+        [
+          "Sana va Summa",
+          "Bugungi sana; summa — qoʻlingizdagi aniq pul."
+        ],
+        [
+          "Usul",
+          "Naqd, Perechisleniye yoki Online."
+        ],
+        [
+          "Kassa",
+          "Pul tushadigan kassa; qoldigʻi pastda koʻrinadi."
+        ],
+        [
+          "Qoralamani saqlash / Tasdiqlash",
+          "Qoralama qarzni oʻzgartirmaydi; «Tasdiqlash» toʻlovni yozadi."
+        ]
       ]
     },
     {
@@ -57,11 +119,26 @@
       "menu": "Pul → Kassa",
       "why": "Kassadagi har bir pul harakati shu yerda. Koʻchirma, kirim-chiqimlar, oʻtkazmalar va yopilgan kunlar.",
       "controls": [
-        ["Hisob kartalari", "Kassani bosing — koʻchirma shu hisob boʻyicha chiqadi."],
-        ["Koʻchirma", "Davr boshi + kirim − chiqim = davr oxiri."],
-        ["Kirim / chiqim (KO, BO)", "Xarajat va boshqa kirimlar roʻyxati."],
-        ["Kassa operatsiyasi", "Yangi kirim yoki chiqim yozish."],
-        ["Kunni yopish", "Kun oxiridagi sanoq sahifasini ochadi."]
+        [
+          "Hisob kartalari",
+          "Kassa, Terminal, bank: qoldiq va kun holati («Kun yopilgan», «yopilmoqda»)."
+        ],
+        [
+          "Yorliqlar",
+          "Koʻchirma, Kirim / chiqim (KO, BO), Oʻtkazmalar (IO), Yopilgan kunlar, Bank koʻchirmasi."
+        ],
+        [
+          "Kassa operatsiyasi",
+          "Yangi kirim yoki chiqim."
+        ],
+        [
+          "Kunni yopish, Ichki oʻtkazma",
+          "Kun oxiri sanoq; hisoblar orasida pul oʻtkazish."
+        ],
+        [
+          "Yoʻl xarajatlari, Online toʻlovlar, Kamomadlar",
+          "Qoʻshimcha roʻyxatlar."
+        ]
       ]
     },
     {
@@ -70,11 +147,26 @@
       "menu": "Kassa → Kassa operatsiyasi",
       "why": "Xarajatlar (yoqilgʻi, xoʻjalik, ijara …) va boshqa kirimlar shu forma bilan yoziladi.",
       "controls": [
-        ["Yoʻnalish", "Kirim yoki Chiqim."],
-        ["Kassa", "Qaysi kassadan. Oʻng tomonda qoldiq «Hozir» va «Amaldan keyin» koʻrinadi."],
-        ["Modda", "Xarajat yoki kirim turi — majburiy."],
-        ["Summa, Izoh, Asos hujjat №", "Qancha, nima uchun va chek/hujjat raqami."],
-        ["Oʻtkazish / Tasdiqqa yuborish", "Katta chiqim tasdiqqa ketadi, kichigi darhol yoziladi."]
+        [
+          "Yoʻnalish",
+          "Chiqim yoki Kirim."
+        ],
+        [
+          "Kassa",
+          "Qaysi kassadan. Oʻngda qoldiq va «Amaldan keyin»."
+        ],
+        [
+          "Xarajat moddasi",
+          "Xarajat turi — majburiy."
+        ],
+        [
+          "Summa, Kimga, Asos hujjat №, Izoh",
+          "Qancha, kimga, chek raqami, nima uchun."
+        ],
+        [
+          "Oʻtkazish",
+          "Chiqim yoziladi; katta chiqim — tasdiqqa ketadi."
+        ]
       ]
     },
     {
@@ -83,21 +175,50 @@
       "menu": "Kassa → Kunni yopish",
       "why": "Kun oxirida kassadagi haqiqiy pul tizimdagi qoldiq bilan solishtiriladi.",
       "controls": [
-        ["Kupyuralar boʻyicha / Jami summa", "Har nominalning sonini yoki umumiy summani kiriting."],
-        ["Tizim qoldigʻi", "Dastur hisoblagan kun oxiri qoldigʻi."],
-        ["Farq", "Sanoq − tizim. 0 boʻlsa «Mos keldi»."],
-        ["Farq sababi (izoh)", "Farq boʻlsa — majburiy."],
-        ["Kunni yopish", "Kun «Yopilmoqda» holatiga oʻtadi va tasdiqqa ketadi."]
+        [
+          "Kupyuralar boʻyicha / Jami summa",
+          "Har nominalning sonini yoki umumiy summani kiriting."
+        ],
+        [
+          "Tizim qoldigʻi",
+          "Dastur hisoblagan kun oxiri qoldigʻi."
+        ],
+        [
+          "Farq",
+          "Sanoq − tizim. 0 boʻlsa «Mos keldi»."
+        ],
+        [
+          "Farq sababi (izoh)",
+          "Farq boʻlsa — majburiy."
+        ],
+        [
+          "Kunni yopish",
+          "Kun «Yopilmoqda» holatiga oʻtadi va tasdiqqa ketadi."
+        ]
       ]
     },
     {
       "shot": "/cash/shortages",
-      "title": "Kamomadlar",
+      "title": "Xodim kamomadlari",
       "menu": "Kassa → Kamomadlar",
       "why": "Haydovchi pulni kam topshirganda yozilgan xodim kamomadlari. Ochiq va yopilganlari koʻrinadi.",
       "controls": [
-        ["Ochiq / Yopilgan", "Hali qaytarilmagan va qaytarilgan kamomadlar."],
-        ["Qaytardi", "Xodim pulni olib kelganda kassaga kirim qilib yopasiz."]
+        [
+          "Ochiq / Hammasi",
+          "Qaytarilmagan va barcha kamomadlar."
+        ],
+        [
+          "Qoldiqlar",
+          "Xodim boʻyicha: jami, yopilgan, qoldiq."
+        ],
+        [
+          "Qaytardi",
+          "Xodim pulni olib kelganda — kassa kirimi bilan yopiladi."
+        ],
+        [
+          "Jurnal",
+          "Sana, reys, KO va izoh."
+        ]
       ]
     },
     {
@@ -106,9 +227,22 @@
       "menu": "Pul → Mijozlar qarzi",
       "why": "Qaysi mijoz qancha qarz ekanini va muddati oʻtganini koʻrasiz. Toʻlov olishdan oldin tekshiring.",
       "controls": [
-        ["Qidiruv", "Mijoz nomi yoki STIR."],
-        ["Muddat guruhlari", "Muddati kelmagan, 1–30, 31–60, 61–90, 90+ kun."],
-        ["Qatorni bosish", "Mijoz qarz kartasi: hujjatlar va toʻlovlar."]
+        [
+          "Jami qarz va muddat kartalari",
+          "1–30, 31–60, 61–90, 90+ kun."
+        ],
+        [
+          "Yorliqlar",
+          "Hammasi, Muddati oʻtgan, Limitdan oshgan, Avansli."
+        ],
+        [
+          "Qidiruv va filtrlar",
+          "Nom yoki STIR, Hudud, Operator, Savdo zonasi."
+        ],
+        [
+          "Mijozdan toʻlov",
+          "Qatordagi havola — shu mijozga MT."
+        ]
       ]
     }
   ],
@@ -120,10 +254,10 @@
       "steps": [
         "Pulni sanang. Summani qogʻozga yozib qoʻying.",
         "Kassir panelida «Mijozdan toʻlov» tugmasini bosing.",
-        "«Mijoz» maydonida nom yoki STIR yozib, mijozni tanlang.",
-        "«Hisob» — naqd boʻlsa kassangizni, karta boʻlsa Terminalni tanlang.",
-        "Summani kiriting. Ortiqcha boʻlsa — dastur avans qilib yozadi.",
-        "«Oʻtkazish»ni bosing. Yashil xabar chiqqanini tekshiring."
+        "«Mijoz» maydonida nom yoki STIR yozib, mijozni tanlang. Oʻngda ochiq hujjatlari chiqadi.",
+        "Summani kiriting. «Usul» — Naqd, Perechisleniye yoki Online. Kassangizni tekshiring.",
+        "Ortiqcha summa boʻlsa — dastur avans qilib yozadi.",
+        "«Tasdiqlash»ni bosing. Holat «Tasdiqlangan» boʻlganini tekshiring."
       ]
     },
     {
@@ -131,7 +265,7 @@
       "goal": "reysdagi naqd kassaga tushdi, mijozlar qarzi kamaydi.",
       "shot": "/",
       "steps": [
-        "Panelda «Haydovchidan pul qabul qilish» tugmasini bosing.",
+        "Panelda «Haydovchidan pul qabul qilish · N» tugmasini bosing (topshirilmagan reys boʻlsa chiqadi).",
         "Roʻyxatdan haydovchi va reysni toping. «Kutilgan» summani koʻring.",
         "Pulni sanang va «Topshirilgan summa»ga haqiqiy summani yozing.",
         "Farq boʻlsa — sababni tanlang: «Mijoz toʻlamagan», «Haydovchi kamomadi» yoki «Aralash». Izoh yozing.",
@@ -148,7 +282,7 @@
         "«Yoʻnalish» — Chiqim. Kassangizni tanlang.",
         "Moddani tanlang (masalan, «Transport va yoqilgʻi»).",
         "Summa va izoh yozing, chek raqamini «Asos hujjat №»ga kiriting.",
-        "«Oʻtkazish»ni bosing. Summa 2 000 000,00 soʻmdan katta boʻlsa — «Tasdiqqa yuborish»: Direktor tasdiqlagach yoziladi."
+        "«Oʻtkazish»ni bosing. 2 000 000,00 soʻmdan katta chiqim tasdiqqa ketadi — Direktor yoki Bosh administrator tasdiqlagach yoziladi."
       ]
     },
     {
@@ -157,7 +291,7 @@
       "shot": "/cash/close",
       "steps": [
         "Tasdiq kutayotgan chiqim yoʻqligini tekshiring.",
-        "Kassa → «Kunni yopish».",
+        "Kassa → «Kunni yopish» (yoki panelda «Kunni yopish»).",
         "Pulni kupyuralar boʻyicha sanab, har nominal sonini kiriting.",
         "«Farq»ni koʻring. 0 boʻlmasa — qayta sanang.",
         "Farq qolsa — sababini izohda yozing.",
@@ -198,14 +332,104 @@
     }
   ],
   "quiz": [
-    { "q": "Mijoz qarzidan koʻp pul olib keldi. Dastur nima qiladi?", "opts": ["Toʻlovni qabul qilmaydi", "Ortiqcha summani avans qilib yozadi", "Ortiqchani yoʻqotadi", "Haydovchiga yozadi"], "ans": 1, "why": "MT eng eski qarzdan taqsimlanadi, ortiqcha summa avans boʻladi." },
-    { "q": "MT formasida «Saqlash» bosildi. Mijoz qarzi kamaydimi?", "opts": ["Ha, darhol", "Yoʻq — bu qoralama, «Oʻtkazish» kerak", "Ertaga kamayadi", "Faqat Direktor kamaytiradi"], "ans": 1, "why": "Qoralama qarzni oʻzgartirmaydi; faqat «Oʻtkazish» yozadi." },
-    { "q": "Karta orqali toʻlov qaysi hisobga yoziladi?", "opts": ["Kassa", "Terminal", "Bank", "Avans"], "ans": 1, "why": "Karta toʻlovlari Terminal (Online) hisobiga tushadi." },
-    { "q": "Haydovchi kutilganidan kam pul topshirdi, mijoz toʻliq toʻlagan. Qaysi sababni tanlaysiz?", "opts": ["Mijoz toʻlamagan", "Haydovchi kamomadi", "Hech narsa — qabul qilib qoʻyish", "Ortiqcha"], "ans": 1, "why": "Mijoz toʻlagan boʻlsa, farq haydovchi kamomadi sifatida yoziladi." },
-    { "q": "Kassadan 2 500 000,00 soʻm chiqim yozildi. Nima boʻladi?", "opts": ["Darhol yoziladi", "Direktor yoki Bosh administrator tasdigʻiga ketadi", "Rad etiladi", "Bankdan yechiladi"], "ans": 1, "why": "2 000 000,00 soʻmdan katta kassa chiqimi Direktor / Bosh administrator tasdigʻidan keyin oʻtadi." },
-    { "q": "Kunni yopishda farq chiqdi. Birinchi navbatda nima qilasiz?", "opts": ["Izohsiz yopaman", "Pulni qayta sanayman", "Kassani boshqasiga almashtiraman", "Ertaga yopaman"], "ans": 1, "why": "Avval qayta sanash; farq qolsa — izoh bilan yopiladi." },
-    { "q": "Kunni yopgandan keyin kun qaysi holatga oʻtadi?", "opts": ["Yopilgan", "Yopilmoqda — tasdiq kutadi", "Ochiq", "Bekor qilingan"], "ans": 1, "why": "Kassir yopgach kun «Yopilmoqda»; Direktor yoki Bosh administrator tasdiqlagach «Yopilgan»." },
-    { "q": "Yopilgan kunga xarajat kiritib boʻladimi?", "opts": ["Ha, istalgan payt", "Yoʻq — dastur ruxsat bermaydi", "Faqat kechqurun", "Faqat bankda"], "ans": 1, "why": "«Yopilmoqda» va «Yopilgan» kunlarga pul harakati yozilmaydi." },
-    { "q": "Kassir qaysi kassada amal bajara oladi?", "opts": ["Filialdagi istalgan kassada", "Faqat oʻziga biriktirilgan kassada", "Boshqa filial kassasida ham", "Bank hisobida"], "ans": 1, "why": "Kassir faqat oʻz filiali va oʻz kassasida ishlaydi." }
+    {
+      "q": "Mijoz qarzidan koʻp pul olib keldi. Dastur nima qiladi?",
+      "opts": [
+        "Toʻlovni qabul qilmaydi",
+        "Ortiqcha summani avans qilib yozadi",
+        "Ortiqchani yoʻqotadi",
+        "Haydovchiga yozadi"
+      ],
+      "ans": 1,
+      "why": "MT eng eski qarzdan taqsimlanadi, ortiqcha summa avans boʻladi."
+    },
+    {
+      "q": "MT formasida «Qoralamani saqlash» bosildi. Mijoz qarzi kamaydimi?",
+      "opts": [
+        "Ha, darhol",
+        "Yoʻq — bu qoralama, «Tasdiqlash» kerak",
+        "Ertaga kamayadi",
+        "Faqat Direktor kamaytiradi"
+      ],
+      "ans": 1,
+      "why": "Qoralama qarzni oʻzgartirmaydi; faqat «Tasdiqlash» toʻlovni yozadi."
+    },
+    {
+      "q": "Karta orqali toʻlov qaysi hisobga yoziladi?",
+      "opts": [
+        "Kassa",
+        "Terminal",
+        "Bank",
+        "Avans"
+      ],
+      "ans": 1,
+      "why": "Karta toʻlovlari Terminal (Online) hisobiga tushadi."
+    },
+    {
+      "q": "Haydovchi kutilganidan kam pul topshirdi, mijoz toʻliq toʻlagan. Qaysi sababni tanlaysiz?",
+      "opts": [
+        "Mijoz toʻlamagan",
+        "Haydovchi kamomadi",
+        "Hech narsa — qabul qilib qoʻyish",
+        "Ortiqcha"
+      ],
+      "ans": 1,
+      "why": "Mijoz toʻlagan boʻlsa, farq haydovchi kamomadi sifatida yoziladi."
+    },
+    {
+      "q": "Kassadan 2 500 000,00 soʻm chiqim yozildi. Nima boʻladi?",
+      "opts": [
+        "Darhol yoziladi",
+        "Direktor yoki Bosh administrator tasdigʻiga ketadi",
+        "Rad etiladi",
+        "Bankdan yechiladi"
+      ],
+      "ans": 1,
+      "why": "2 000 000,00 soʻmdan katta kassa chiqimi Direktor / Bosh administrator tasdigʻidan keyin oʻtadi."
+    },
+    {
+      "q": "Kunni yopishda farq chiqdi. Birinchi navbatda nima qilasiz?",
+      "opts": [
+        "Izohsiz yopaman",
+        "Pulni qayta sanayman",
+        "Kassani boshqasiga almashtiraman",
+        "Ertaga yopaman"
+      ],
+      "ans": 1,
+      "why": "Avval qayta sanash; farq qolsa — izoh bilan yopiladi."
+    },
+    {
+      "q": "Kunni yopgandan keyin kun qaysi holatga oʻtadi?",
+      "opts": [
+        "Yopilgan",
+        "Yopilmoqda — tasdiq kutadi",
+        "Ochiq",
+        "Bekor qilingan"
+      ],
+      "ans": 1,
+      "why": "Kassir yopgach kun «Yopilmoqda»; Direktor yoki Bosh administrator tasdiqlagach «Yopilgan»."
+    },
+    {
+      "q": "Yopilgan kunga xarajat kiritib boʻladimi?",
+      "opts": [
+        "Ha, istalgan payt",
+        "Yoʻq — dastur ruxsat bermaydi",
+        "Faqat kechqurun",
+        "Faqat bankda"
+      ],
+      "ans": 1,
+      "why": "«Yopilmoqda» va «Yopilgan» kunlarga pul harakati yozilmaydi."
+    },
+    {
+      "q": "Kassir qaysi kassada amal bajara oladi?",
+      "opts": [
+        "Filialdagi istalgan kassada",
+        "Faqat oʻziga biriktirilgan kassada",
+        "Boshqa filial kassasida ham",
+        "Bank hisobida"
+      ],
+      "ans": 1,
+      "why": "Kassir faqat oʻz filiali va oʻz kassasida ishlaydi."
+    }
   ]
 }
