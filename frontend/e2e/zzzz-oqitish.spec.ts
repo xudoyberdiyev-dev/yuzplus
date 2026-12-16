@@ -12,7 +12,7 @@ const OUT = process.env.OQITISH_DIR ?? "/tmp/oqitish";
 const PASSWORDS = ["Yangi-CEO-parol-2026", "Rol-parol-2026", "Operator-parol-2026", "Boshlangich-parol-2026"];
 
 type Role = { dir: string; login: string; phone?: boolean; extra?: string[]; act?: string };
-const OWNER_EXTRA = ["/opening", "/opening/goods/new", "/settings/employees", "/settings/roles", "/cash/close", "/approvals"];
+const OWNER_EXTRA = ["/opening", "/opening/goods/new", "/settings/employees", "/settings/roles", "click:/cash|Kunni yopish", "/approvals"];
 const ROLES: Role[] = [
   { dir: "01-direktor", login: "director.1", extra: OWNER_EXTRA },
   { dir: "01-bosh-admin", login: process.env.E2E_CEO_LOGIN ?? "ceo", extra: OWNER_EXTRA },
@@ -20,7 +20,7 @@ const ROLES: Role[] = [
   { dir: "03-operator", login: "operator.1", extra: ["/orders/new"] },
   { dir: "04-xarid", login: "buyer.1", extra: ["/receipts/new", "/expected-receipts", "/avg-sales"] },
   { dir: "05-buxgalter", login: "accountant.1", extra: ["/payments/yt/new", "/payments/mt/new", "/reconciliations/new"] },
-  { dir: "06-kassir", login: "cashier.1", extra: ["/payments/mt/new", "/cash/ops/new", "/cash/close", "/cash/shortages"] },
+  { dir: "06-kassir", login: "cashier.1", extra: ["/payments/mt/new", "/cash/ops/new", "click:/cash|Kunni yopish", "/cash/shortages"] },
   {
     dir: "07-ombor-mudiri",
     login: "keeper.1",
@@ -207,6 +207,20 @@ test.describe("oʻqitish skrinshotlari", () => {
 
       for (const item of items) {
         seen.add(item.href);
+        if (item.href.startsWith("click:")) {
+          // Sahifadagi tugma orqali ochiladigan oyna (masalan, Kassa → «Kunni yopish»: URL’da kassa id si bor)
+          const [from, name] = item.href.slice(6).split("|");
+          await page.goto(from).catch(() => undefined);
+          await settle(page);
+          await page
+            .getByRole("button", { name, exact: true })
+            .first()
+            .click({ timeout: 5_000 })
+            .catch(() => undefined);
+          await settle(page);
+          await save(new URL(page.url()).pathname, name, "sahifa");
+          continue;
+        }
         await page.goto(item.href).catch(() => undefined);
         await settle(page);
         if (page.url().includes("/login")) break;
