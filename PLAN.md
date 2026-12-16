@@ -322,6 +322,13 @@ Mijoz: «Kirim qilganda markirovka kodlarini ham kiritsak — omborda kodlar bo�
 - [ ] **MK3 (V3, «Asl belgisi»/Didox bilan):** taʼminotchi e-fakturasidagi kodlar kirimga avtomatik; agregat (blok/pallet) kodlar; «Asl belgisi» bilan solishtirish.
 - Mijozdan javob kerak (boshlashdan oldin): (1) taʼminotchilar kodlarni fayl bilan beradimi yoki faqat qutida; (2) kunlik markirovkali quti/pachka kirimi soni; (3) kirimda kim skanerlaydi; (4) boshida ogohlantirish yoki darhol qatʼiy; (5) hozirgi kodsiz qoldiq — bir marta skanerlab chiqish yoki sotilib tugashini kutish.
 
+## ⏸ HV — HAYDOVCHI ILOVASI QAYTA DIZAYNI (egasi 17.12.2026 00:43: «0 dan 100% gacha qayta dizayn, sifatli va chiroyli») — V2
+Egasi javoblari: Android + iPhone (V2 da Google Play / App Store); tungi rejim kerak; ogʻriqlarni Claude oʻzi tahlil qiladi.
+Dizayn (egasi koʻrib chiqmoqda): Claude Design https://claude.ai/artifact/FE2QuqHwMZR6iY4Nn5d2RD — 14 ekran + holatlar, kunduzgi va tungi; agent dizayni (`claude/100plus-crm/ekranlar.md`) bilan bir xil uslub. Manba generator: `design/haydovchi-v2/gen.py`.
+Ekranlar: Kirish (telefon + SMS/Telegram kod — SA0 100+ ID ga bogʻliq; vaqtincha login+parol ham), PIN / barmoq izi, Bugun, Yuklash (qutilarni sanash, farq), Reys (qoʻldagi naqd, keyingi manzil: Yoʻl / Qoʻngʻiroq / Yetib keldim), Xarita (marshrut, Navigatorda ochish), Manzil (4 qadam: tovar, rasm, toʻlov, imzo ixtiyoriy; Yetkazildi / Qisman / Yetkazilmadi), Toʻlov (toʻliq/qisman/qarzga × naqd/online/aralash), Qisman, Reys yakuni (kassirga topshirish, omborga qaytadi), Yoʻl xarajatlari, Chat, Yana, Tarix, Holatlar.
+Pastki menyu: Reys · Xarita · Xarajat · Chat · Yana (Tarix — Yana ichida).
+Hozirgi ilova imkoniyatlarining hammasi saqlanadi (mobile/messages/uz-Latn.json dagi oqimlar). Kod — egasi dizaynni tasdiqlagach, reliz tartibida (APK + keyin do‘konlar).
+
 ## ⏸ AG — 100+ AGENT (savdo agenti ilovasi + supervayzer paneli) — ALOHIDA MAHSULOT, SHU REPODA, KODLASH ~APREL 2027
 Manba: loyiha hujjatlari `claude/100plus-crm/` (qarorlar.md, agent-taklif.md, agent-bir-kuni.md, ekranlar.md) — CRM suhbatida egasi bilan kelishilgan. Toʻliq dizayn (17.12.2026 tayyor, egasi koʻrib chiqmoqda): Claude Design https://claude.ai/artifact/Ndq6Zaew5cz4jNoG8nWbH9 — agent ilovasi (kunduzgi/tungi, 15 ekran) + supervayzer paneli.
 Arxitektura (egasi bilan 16.12.2026 23:30 kelishilgan): alohida repo YOʻQ — `mobile-agent/` (Expo, Android + iPhone, `mobile/` haydovchi ilovasi kabi), backend’da yangi `agent` moduli, supervayzer/CRM sahifalari ERP frontendida yangi boʻlim, baza bitta. Agent buyurtmasi darhol ERP buyurtmasi boʻladi (ofis tasdigʻisiz), qoldiq/narx/qarz — ERP’dan jonli. Sotish: ERP ga qoʻshimcha modul, har agent uchun toʻlov (kompaniyada yoqilmasa koʻrinmaydi).
