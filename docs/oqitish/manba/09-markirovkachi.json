@@ -1,0 +1,277 @@
+{
+  "num": "09",
+  "slug": "markirovkachi",
+  "shots": "09-markirovkachi",
+  "role": "Markirovkachi",
+  "icon": "LuScanLine",
+  "tagline": "Yigʻilgan buyurtmadagi har qadoqning 2D kodini skanerlash va tekshirish",
+  "where": "Telefon, planshet yoki kompyuterda — skaner bilan. Menyuda — faqat oʻz paneli, Xabarlar va Profil.",
+  "duties": [
+    {
+      "icon": "LuListOrdered",
+      "title": "Navbatdan olish",
+      "text": "Yigʻish yakunlangan buyurtmalar markirovka navbatiga tushadi."
+    },
+    {
+      "icon": "LuScanLine",
+      "title": "Kodlarni skanerlash",
+      "text": "Butun quti — bitta quti (SSCC) kodi. Ochiq dona — har donaning kodi."
+    },
+    {
+      "icon": "LuShieldCheck",
+      "title": "Tekshiruv",
+      "text": "Dastur kodni darhol tekshiradi: mahsulot, partiya, takror. Xato boʻlsa — qizil ekran va ovoz."
+    },
+    {
+      "icon": "LuFileSpreadsheet",
+      "title": "Yakunlash",
+      "text": "Kodlarni Excelʼga chiqarib, Saplaynʼda tekshirasiz va buyurtmani yakunlaysiz."
+    }
+  ],
+  "pages": [
+    {
+      "shot": "/",
+      "title": "Markirovkachi paneli",
+      "menu": "Bosh sahifa",
+      "why": "Joriy markirovka, navbat, bugun yakunlanganlar va kodlar jurnali — bitta sahifada.",
+      "controls": [
+        [
+          "Mening markirovkam",
+          "Hozir skanerlayotgan buyurtma."
+        ],
+        [
+          "Navbat",
+          "Yigʻilgan buyurtmalar: necha xil va necha kod kerak."
+        ],
+        [
+          "Markirovkani boshlash",
+          "Buyurtmani oʻzingizga olasiz."
+        ],
+        [
+          "Bugun yakunlanganlar",
+          "Buyurtmalar, urilgan kodlar, xato urishlar."
+        ],
+        [
+          "Kodlar jurnali",
+          "GTIN, seriya, partiya yoki buyurtma boʻyicha qidiruv."
+        ]
+      ]
+    },
+    {
+      "shot": "/#amal",
+      "title": "Skanerlash oynasi",
+      "menu": "Bosh sahifa → Markirovkani boshlash",
+      "why": "Skanerlash maydoni va hisoblagichlar: nechta quti va dona skanerlandi, nechtasi qoldi.",
+      "controls": [
+        [
+          "Skanerlash maydoni",
+          "Kod skanerlanadi (Enter bilan tugaydi)."
+        ],
+        [
+          "0 / 1 dona, taymer",
+          "Skanerlangan / kerak; qolgan vaqt."
+        ],
+        [
+          "Mijozga / Zaxiraga",
+          "Kod kimning nomiga yoziladi."
+        ],
+        [
+          "Muammo bor, Excelʼdan yuklash",
+          "Ombor mudiriga xabar; kodlarni fayldan yuklash."
+        ],
+        [
+          "Markirovkani yakunlash",
+          "Hamma kod skanerlangach."
+        ]
+      ]
+    },
+    {
+      "shot": "/#telefon",
+      "title": "Telefonda",
+      "menu": "Bosh sahifa (telefon)",
+      "why": "Telefon kamerasi yoki ulangan skaner bilan ishlaydi. Internet uzilsa — kod navbatga yoziladi.",
+      "controls": [
+        [
+          "Yashil ekran",
+          "Kod qabul qilindi."
+        ],
+        [
+          "Qizil ekran + ovoz",
+          "Kod qabul qilinmadi — sababini oʻqing."
+        ]
+      ]
+    },
+    {
+      "shot": "/messages",
+      "title": "Xabarlar",
+      "menu": "Xabarlar",
+      "why": "Ombor mudiri bilan buyurtma boʻyicha yozishma: partiya mos emas, qadoq shikastlangan va h.k.",
+      "controls": [
+        [
+          "Xabar maydoni",
+          "Muammoni qisqa yozing va yuboring."
+        ]
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "title": "Buyurtmani markirovka qilish",
+      "goal": "barcha kodlar skanerlandi, Saplaynʼda tekshirildi, buyurtma hisobdan oʻtkazishga ketdi.",
+      "shot": "/#amal",
+      "steps": [
+        "Panelda «Navbat» → «Markirovkani boshlash» (qatʼiy navbat yoqilgan boʻlsa — «Keyingisini olish»).",
+        "Butun qutilar uchun faqat quti (SSCC) kodini skanerlang.",
+        "Ochiq donalar uchun har donaning kodini skanerlang.",
+        "Hisoblagich «kerak»ka teng boʻlguncha davom eting.",
+        "Markirovkasiz qatorlarni tekshirib «Tasdiqlash».",
+        "«Excelʼga chiqarish» → Saplaynʼda tekshiring → belgini qoʻyib yakunlang."
+      ]
+    },
+    {
+      "title": "Qizil ekran chiqdi — nima qilish kerak",
+      "goal": "xato kod buyurtmaga tushmadi, toʻgʻri qadoq skanerlandi.",
+      "shot": "/#amal",
+      "steps": [
+        "Toʻxtang va qizil ekrandagi matnni oʻqing.",
+        "«Allaqachon ishlatilgan» — bu qadoqni chetga oling, boshqasini skanerlang.",
+        "«Partiya mos emas» — qadoqni yigʻilgan partiya bilan solishtiring.",
+        "«Kod oʻqilmadi» — qadoqdagi kodni tozalab, qayta skanerlang.",
+        "Hal boʻlmasa — «Muammo bor» → sabab (masalan, «Kod oʻqilmaydi»). Ombor mudiriga xabar ketadi."
+      ]
+    },
+    {
+      "title": "Notoʻgʻri kodni olib tashlash",
+      "goal": "xato skanerlangan kod buyurtmadan chiqdi, tarixda qoldi.",
+      "shot": "/#amal",
+      "steps": [
+        "«Skanerlangan kodlar» roʻyxatidan kodni toping.",
+        "«Olib tashlash» ni bosing.",
+        "Sababni yozing (masalan, «Saplayn: boshqa firma nomida / yaroqsiz»).",
+        "Toʻgʻri qadoqni skanerlang."
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "msg": "Bu kod allaqachon ishlatilgan (buyurtma BY-TSH-000045). Boshqa qadoqni skanerlang.",
+      "what": "Bu qadoq boshqa buyurtmaga sotilgan yoki kodi takrorlangan.",
+      "do": "Qadoqni chetga oling va Ombor mudiriga xabar bering. Boshqa qadoqni skanerlang."
+    },
+    {
+      "msg": "Partiya mos emas: yigʻilgan partiya — 2410A. Qadoqni tekshiring yoki Ombor mudiriga xabar bering.",
+      "what": "Qoʻlingizdagi qadoq boshqa partiyadan.",
+      "do": "Yigʻilgan partiyadagi qadoqni oling."
+    },
+    {
+      "msg": "Bu qator qutida sotiladi — quti kodini (Q) skanerlang.",
+      "what": "Quti oʻrniga dona kodi skanerlandi.",
+      "do": "Qutidagi SSCC / quti kodini skanerlang."
+    },
+    {
+      "msg": "Bu qator (partiya) toʻliq skanerlangan. Ortiqcha qadoqni ajrating.",
+      "what": "Kerakli miqdordan ortiq qadoq.",
+      "do": "Ortiqcha qadoqni omborga qaytaring."
+    },
+    {
+      "msg": "Hali 3 ta kod skanerlanmagan. Hammasini skanerlab, keyin yakunlang.",
+      "what": "Hisoblagich hali toʻlmagan.",
+      "do": "Qolgan qadoqlarni skanerlang."
+    },
+    {
+      "msg": "Avval «Excelʼga chiqarish» bilan kodlarni yuklab oling va Saplaynʼda tekshiring, keyin yakunlang.",
+      "what": "Saplayn tekshiruvi qilinmagan.",
+      "do": "Excelʼga chiqaring, tekshiring, belgini qoʻying, keyin yakunlang."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Butun quti uchun qaysi kod skanerlanadi?",
+      "opts": [
+        "Har donaning kodi",
+        "Faqat quti (SSCC) kodi",
+        "Shtrix-kod",
+        "Hech qaysi"
+      ],
+      "ans": 1,
+      "why": "Butun quti — bitta quti kodi; ochiq donalar — har dona."
+    },
+    {
+      "q": "Qizil ekran va ovoz chiqdi. Bu nima?",
+      "opts": [
+        "Kod qabul qilindi",
+        "Kod qabul qilinmadi",
+        "Internet yoʻq",
+        "Buyurtma yakunlandi"
+      ],
+      "ans": 1,
+      "why": "Qizil — xato; matnda sababi va yechimi yozilgan."
+    },
+    {
+      "q": "«Bu kod allaqachon ishlatilgan» chiqdi. Nima qilasiz?",
+      "opts": [
+        "Qayta-qayta skanerlayman",
+        "Qadoqni chetga olib, boshqasini skanerlayman",
+        "Buyurtmani yakunlayman",
+        "Kodni qoʻlda yozaman"
+      ],
+      "ans": 1,
+      "why": "Takroriy kodli qadoq yuborilmaydi."
+    },
+    {
+      "q": "Markirovka navbatiga buyurtma qachon tushadi?",
+      "opts": [
+        "Operator kiritganda",
+        "Yigʻish yakunlanganda",
+        "Haydovchi olganda",
+        "Kassir toʻlov olganda"
+      ],
+      "ans": 1,
+      "why": "Yigʻish yakunlangan buyurtmalar navbatda chiqadi."
+    },
+    {
+      "q": "Yakunlashdan oldin kodlar qayerda tekshiriladi?",
+      "opts": [
+        "Telegramda",
+        "Saplaynʼda (Excel fayl orqali)",
+        "Kassada",
+        "Tekshirilmaydi"
+      ],
+      "ans": 1,
+      "why": "«Excelʼga chiqarish» → Saplayn tekshiruvi → belgi → yakunlash."
+    },
+    {
+      "q": "Xato skanerlangan kodni qanday olib tashlaysiz?",
+      "opts": [
+        "Sahifani yangilayman",
+        "«Olib tashlash» + sabab",
+        "Buyurtmani bekor qilaman",
+        "Olib tashlab boʻlmaydi"
+      ],
+      "ans": 1,
+      "why": "Kod sabab bilan olib tashlanadi va tarixda qoladi."
+    },
+    {
+      "q": "Internet uzildi. Skanerlash davom etadimi?",
+      "opts": [
+        "Yoʻq, hammasi yoʻqoladi",
+        "Ha — kod navbatga yoziladi va keyin yuboriladi",
+        "Faqat kompyuterda",
+        "Faqat ertaga"
+      ],
+      "ans": 1,
+      "why": "«Internet yoʻq — kod navbatda» — ulanish tiklangach yuboriladi."
+    },
+    {
+      "q": "Markirovkasiz qatorlar bilan nima qilinadi?",
+      "opts": [
+        "Skanerlanadi",
+        "Tovar va miqdor tekshirilib «Tasdiqlash» bosiladi",
+        "Oʻchiriladi",
+        "Ombor mudiri qiladi"
+      ],
+      "ans": 1,
+      "why": "Kod talab qilinmaydigan qatorlar faqat tasdiqlanadi."
+    }
+  ]
+}

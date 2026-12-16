@@ -1,0 +1,479 @@
+{
+  "num": "07",
+  "slug": "ombor-mudiri",
+  "shots": "07-ombor-mudiri",
+  "role": "Ombor mudiri",
+  "icon": "LuWarehouse",
+  "tagline": "Ombordagi har bir quti: qabul, vaqt berish, reys, koʻchirish, inventarizatsiya va qaytgan tovar",
+  "where": "Kompyuter yoki planshetda (1024 px) ishlaydi. Tannarx Ombor mudiriga koʻrinmaydi.",
+  "duties": [
+    {
+      "icon": "LuPackagePlus",
+      "title": "Kirim qabuli",
+      "text": "Kelgan tovarni sanab qabul qilasiz. Kirimni Buxgalter yoki Filial rahbari oʻtkazadi."
+    },
+    {
+      "icon": "LuTimer",
+      "title": "Vaqt berish",
+      "text": "Buyurtmaga yigʻish (va markirovka) vaqtini berasiz — shundan keyin u yigʻuvchilar navbatiga tushadi."
+    },
+    {
+      "icon": "LuTruck",
+      "title": "Hujjatlashtirish va reys",
+      "text": "Tayyor buyurtmalardan reys tuzasiz: haydovchi, mashina, manzillar tartibi."
+    },
+    {
+      "icon": "LuArrowLeftRight",
+      "title": "Koʻchirish",
+      "text": "Zonalar va omborlar orasida tovarni koʻchirasiz, kelgan koʻchirishni qabul qilasiz."
+    },
+    {
+      "icon": "LuClipboardList",
+      "title": "Inventarizatsiya",
+      "text": "Omborni sanab, dastur qoldigʻi bilan solishtirasiz. Kamomad tasdiq bilan yoziladi."
+    },
+    {
+      "icon": "LuUndo2",
+      "title": "Qaytgan tovar va hisobdan chiqarish",
+      "text": "Mijozdan qaytgan tovarni sanab karantinga olasiz, yaroqsizini hisobdan chiqarasiz."
+    }
+  ],
+  "pages": [
+    {
+      "shot": "/",
+      "title": "Ombor mudiri paneli",
+      "menu": "Bosh sahifa",
+      "why": "Omborning bugungi holati: bosqichlar boʻyicha buyurtmalar, jonli taymerlar va kechikkanlar.",
+      "controls": [
+        [
+          "Yorliqlar",
+          "Monitor, Vaqt berish, Hisobdan oʻtkazish, Hujjatlashtirish, Muammolar, Kirim qabuli, Koʻchirish qabuli."
+        ],
+        [
+          "Monitor ustunlari",
+          "Vaqt kutilmoqda → Vaqt berildi → Yigʻilmoqda → Markirovkada → Hisobdan oʻtkazilmoqda → Hujjatlashtirilmoqda."
+        ],
+        [
+          "Faol buyurtmalar, Kechikkanlar, Ochiq muammolar",
+          "Bugungi holat."
+        ],
+        [
+          "Faqat kechikkanlar",
+          "Monitorda faqat kechikayotganlarni qoldiradi."
+        ],
+        [
+          "Hujjatlashtirish va reys",
+          "Reys tuzish oynasi."
+        ]
+      ]
+    },
+    {
+      "shot": "/receipts",
+      "title": "Kirimlar",
+      "menu": "Ombor → Kirim",
+      "why": "Yetkazib beruvchidan kelgan tovar hujjatlari. Ombor mudiri haqiqiy sonini kiritib qabul qiladi.",
+      "controls": [
+        [
+          "Holat yorliqlari",
+          "Qabul kutmoqda, Qabul qilingan, Oʻtkazilgan."
+        ],
+        [
+          "Qatorni bosish",
+          "Kirim hujjati — har qatorga haqiqiy soni."
+        ],
+        [
+          "Farq sababi",
+          "Kam keldi, Ortiqcha keldi, Shikastlangan."
+        ]
+      ]
+    },
+    {
+      "shot": "/receipts#karta",
+      "title": "Kirim hujjati — qabul",
+      "menu": "Kirim → hujjat",
+      "why": "Har mahsulot qatori: partiya, yaroqlilik, zona va soni. Haqiqiy sonini kiritasiz.",
+      "controls": [
+        [
+          "Haqiqiy soni",
+          "Sanagan miqdor."
+        ],
+        [
+          "Zona",
+          "Asosiy, Sovuq, Seyf yoki Karantin."
+        ],
+        [
+          "Qabul qilish",
+          "Qabulni yakunlaydi."
+        ]
+      ]
+    },
+    {
+      "shot": "/stock",
+      "title": "Qoldiqlar",
+      "menu": "Ombor → Qoldiqlar",
+      "why": "Qaysi mahsulot qaysi zona va partiyada qancha turgani. Zahiradagi va boʻsh qoldiq alohida.",
+      "controls": [
+        [
+          "Qidiruv",
+          "Mahsulot nomi, kodi yoki shtrix-kodi."
+        ],
+        [
+          "Ombor / Zona filtri",
+          "Faqat kerakli joyni koʻrsatadi."
+        ],
+        [
+          "Qatorni bosish",
+          "Partiyalar va harakatlar tarixi."
+        ]
+      ]
+    },
+    {
+      "shot": "/expiry",
+      "title": "Muddat nazorati",
+      "menu": "Ombor → Muddat nazorati",
+      "why": "Yaroqlilik muddati yaqin va oʻtgan partiyalar. Muddati oʻtgan tovar sotilmaydi.",
+      "controls": [
+        [
+          "Muddat guruhlari",
+          "Oʻtgan, 30 kun ichida, 90 kun ichida."
+        ],
+        [
+          "Amallar",
+          "Karantinga koʻchirish yoki hisobdan chiqarish."
+        ]
+      ]
+    },
+    {
+      "shot": "/transfers",
+      "title": "Koʻchirish",
+      "menu": "Ombor → Koʻchirish",
+      "why": "Zona koʻchirishi (ZK) — bitta ombor ichida; ombor koʻchirishi (OK) — filial ichidagi omborlar orasida.",
+      "controls": [
+        [
+          "Yorliqlar",
+          "Zona, Ombor, Filiallararo."
+        ],
+        [
+          "Yangi hujjat",
+          "Qayerdan, qayerga, mahsulot va miqdor."
+        ],
+        [
+          "Qabul qilish",
+          "Kelgan OK ni sanab qabul qilish."
+        ]
+      ]
+    },
+    {
+      "shot": "/inventory-counts",
+      "title": "Inventarizatsiya",
+      "menu": "Ombor → Inventarizatsiya",
+      "why": "Sanoq hujjatlari: qaysi zona sanaldi, farq qancha.",
+      "controls": [
+        [
+          "Yangi inventarizatsiya",
+          "Ombor va zonani tanlab boshlash."
+        ],
+        [
+          "Sanoq",
+          "Har qatorga sanagan soni."
+        ],
+        [
+          "Farq",
+          "Ortiqcha va kamomad — tasdiq bilan yoziladi."
+        ]
+      ]
+    },
+    {
+      "shot": "/inventory-counts/new",
+      "title": "Yangi inventarizatsiya",
+      "menu": "Inventarizatsiya → Yangi",
+      "why": "Qaysi ombor va zonani sanashni tanlaysiz. Dastur shu joydagi qoldiqlar roʻyxatini tayyorlaydi.",
+      "controls": [
+        [
+          "Ombor, Zona",
+          "Sanaladigan joy."
+        ],
+        [
+          "Yaratish",
+          "Sanoq varagʻi ochiladi."
+        ]
+      ]
+    },
+    {
+      "shot": "/customer-returns",
+      "title": "Qaytarish va hisobdan chiqarish",
+      "menu": "Ombor → Qaytarish va hisobdan chiqarish",
+      "why": "Mijozdan qaytgan tovar (QM), hisobdan chiqarish (HC) va taʼminotchiga qaytarish (QY).",
+      "controls": [
+        [
+          "Yorliqlar",
+          "Mijozdan qaytarish, Hisobdan chiqarish, Taʼminotchiga qaytarish."
+        ],
+        [
+          "Qatorni bosish",
+          "Hujjatni ochadi."
+        ]
+      ]
+    },
+    {
+      "shot": "/write-offs/new",
+      "title": "Hisobdan chiqarish (HC)",
+      "menu": "Qaytarish va hisobdan chiqarish → Yangi",
+      "why": "Shikastlangan, muddati oʻtgan yoki yoʻqolgan tovar shu hujjat bilan qoldiqdan chiqariladi.",
+      "controls": [
+        [
+          "Mahsulot, Partiya, Zona",
+          "Nima va qayerdan."
+        ],
+        [
+          "Miqdor, Sabab",
+          "Qancha va nima uchun."
+        ],
+        [
+          "Tasdiqqa yuborish",
+          "Katta summa — Direktor tasdigʻi."
+        ]
+      ]
+    },
+    {
+      "shot": "/shipments",
+      "title": "Joʻnatish va reyslar",
+      "menu": "Savdo → Joʻnatish",
+      "why": "Yuklashga tayyor buyurtmalar va reyslar. Reys tuziladi, haydovchi biriktiriladi.",
+      "controls": [
+        [
+          "Reys tuzish",
+          "Buyurtmalarni tanlang → haydovchi, mashina, sana."
+        ],
+        [
+          "Manzillar tartibi",
+          "Yetkazish ketma-ketligi."
+        ],
+        [
+          "Reys kartasi",
+          "Holat, bekatlar, qaytgan tovar."
+        ]
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "title": "Kirimni qabul qilish",
+      "goal": "tovar sanaldi, haqiqiy soni yozildi, kirim oʻtkazishga tayyor.",
+      "shot": "/receipts#karta",
+      "steps": [
+        "Panelda «Kirim qabuli» yoki Ombor → Kirim → «Qabul kutmoqda».",
+        "Hujjatni oching. Tovarni qutilab sanang.",
+        "Har qatorga haqiqiy sonini kiriting. Partiya va muddatni qadoq bilan solishtiring.",
+        "Farq boʻlsa — sabab: «Kam keldi», «Ortiqcha keldi» yoki «Shikastlangan».",
+        "Zonani tekshiring (sovuq zanjir — Sovuq, nazoratdagi — Seyf).",
+        "«Qabul qilish». Kirimni Buxgalter yoki Filial rahbari oʻtkazadi."
+      ]
+    },
+    {
+      "title": "Buyurtmaga vaqt berish",
+      "goal": "buyurtma yigʻuvchilar navbatiga tushdi.",
+      "shot": "/",
+      "steps": [
+        "Panelda «Vaqt berish» yorligʻini oching.",
+        "Buyurtmani tanlang: qatorlar soni va dona koʻrinadi.",
+        "Yigʻish vaqtini daqiqada bering.",
+        "Markirovkali mahsulot boʻlsa — markirovka vaqtini ham bering.",
+        "Tasdiqlang. Buyurtma navbatga oʻtadi, taymer yigʻuvchi boshlaganda yuradi."
+      ]
+    },
+    {
+      "title": "Reys tuzish (hujjatlashtirish)",
+      "goal": "reys yaratildi, haydovchi telefonida koʻrinadi.",
+      "shot": "/shipments",
+      "steps": [
+        "Joʻnatish sahifasida tayyor buyurtmalarni belgilang (bitta filial).",
+        "«Reys tuzish» — haydovchi, mashina va sanani tanlang.",
+        "Manzillar tartibini yoʻl boʻyicha joylang.",
+        "Saqlang. Haydovchi har buyurtma joylarini sanab qabul qiladi.",
+        "«Oʻzi olib ketadi» buyurtmalari reysga qoʻshilmaydi."
+      ]
+    },
+    {
+      "title": "Dasturni ishga tushirish: eski tizimdagi qoldiqni kiritish (BQ)",
+      "goal": "omborda real turgan tovar dasturda ham bor. BQ hujjatini Direktor yoki Bosh administrator kiritadi va oʻtkazadi; Ombor mudiri roʻyxatni tayyorlaydi va tekshiradi.",
+      "shot": "@01-direktor:/opening",
+      "steps": [
+        "Misol: omborda Paratsetamol 500 mg — 120 quti, partiya 2410A, yaroqli 01.2028.",
+        "Har zonani sanab, roʻyxat tuzing: mahsulot kodi, zona, partiya, sanalar, soni (Excel shablon ustunlari boʻyicha).",
+        "Muddati oʻtgan tovarni alohida belgilang — u Karantin zonasiga kiritiladi.",
+        "Roʻyxatni Direktorga bering: u Ombor → Boshlangʻich qoldiq → «Excelʼdan yuklash» → «Faylni tekshirish» qiladi.",
+        "Qoralamani birga tekshiring; Direktor «Oʻtkazish»ni bosadi — qoldiq omborga kiradi.",
+        "Keyin farq topilsa — Inventarizatsiya bilan tuzatiladi (BQ qayta oʻzgartirilmaydi)."
+      ]
+    },
+    {
+      "title": "Inventarizatsiya (sanoq)",
+      "goal": "dastur qoldigʻi haqiqiy sanoqqa tenglashdi.",
+      "shot": "/inventory-counts/new",
+      "steps": [
+        "Inventarizatsiya → «Yangi» → ombor va zonani tanlang.",
+        "Sanoq varagʻini oching. Har qatorga sanagan sonini kiriting.",
+        "Roʻyxatda yoʻq tovar topilsa — qator qoʻshing.",
+        "Farqlarni koʻring: ortiqcha va kamomad.",
+        "Yakunlang. Katta kamomad — Direktor tasdigʻidan keyin yoziladi."
+      ]
+    },
+    {
+      "title": "Qaytgan tovarni qabul qilish",
+      "goal": "qaytgan tovar sanaldi va Karantin zonasida.",
+      "shot": "/customer-returns",
+      "steps": [
+        "Panelda «Qaytgan tovar» — «Qaytmoqda» holatidagi hujjatlar.",
+        "Haydovchi olib kelgan tovarni sanang.",
+        "Haqiqiy sonini kiriting. Farq boʻlsa — muammo sifatida yoziladi.",
+        "Qabul qiling — tovar Karantin zonasiga tushadi.",
+        "Yaroqsiz boʻlsa — «Hisobdan chiqarish» hujjati bilan chiqaring."
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "msg": "2-qatorda soni farq qiladi — sababini tanlang (kam keldi, ortiqcha keldi yoki shikastlangan).",
+      "what": "Haqiqiy soni hujjatdagidan farq qiladi, sabab tanlanmagan.",
+      "do": "Shu qatorda farq sababini tanlang."
+    },
+    {
+      "msg": "3-qatordagi mahsulot nazoratdagi — faqat Seyf zonasiga qoʻyiladi.",
+      "what": "Nazoratdagi dori oddiy zonaga qoʻyilmoqda.",
+      "do": "Zonani «Seyf» ga oʻzgartiring."
+    },
+    {
+      "msg": "Qoldiq yetmaydi: Paratsetamol 500 mg, partiya 2410A — mavjud 40, kerak 50. Miqdorni kamaytiring yoki boshqa partiyani tanlang.",
+      "what": "Koʻchirish yoki hisobdan chiqarishda partiyada tovar yetmaydi.",
+      "do": "Miqdorni kamaytiring yoki boshqa partiyani tanlang."
+    },
+    {
+      "msg": "Qayerdan va qayerga — bir xil zona. Boshqa zonani tanlang.",
+      "what": "Zona koʻchirishida ikki tomon bir xil.",
+      "do": "«Qayerga» zonasini oʻzgartiring."
+    },
+    {
+      "msg": "Haydovchida faol reys bor: R-TSH-000012. Boshqa haydovchini tanlang yoki reysni yakunlang.",
+      "what": "Haydovchi hali oldingi reysni tugatmagan.",
+      "do": "Boshqa haydovchini tanlang yoki oldingi reys yakunlanishini kuting."
+    },
+    {
+      "msg": "Buyurtmada markirovkali mahsulot bor — markirovka vaqtini ham bering.",
+      "what": "Vaqt berishda markirovka vaqti yozilmagan.",
+      "do": "Markirovka vaqtini daqiqada kiriting."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Kirimni kim oʻtkazadi (qoldiqqa kiritadi)?",
+      "opts": [
+        "Ombor mudiri",
+        "Buxgalter yoki Filial rahbari",
+        "Haydovchi",
+        "Operator"
+      ],
+      "ans": 1,
+      "why": "Ombor mudiri qabul qiladi, oʻtkazmaydi."
+    },
+    {
+      "q": "Qabulda 2 quti kam keldi. Nima qilasiz?",
+      "opts": [
+        "Hujjatdagi sonni yozaman",
+        "Haqiqiy sonni yozib, «Kam keldi» sababini tanlayman",
+        "Kirimni bekor qilaman",
+        "Hech narsa"
+      ],
+      "ans": 1,
+      "why": "Har doim haqiqiy son va farq sababi yoziladi."
+    },
+    {
+      "q": "Buyurtma yigʻuvchilar navbatiga qachon tushadi?",
+      "opts": [
+        "Operator kiritgan zahoti",
+        "Ombor mudiri vaqt bergach",
+        "Kassir toʻlov olgach",
+        "Haydovchi kelganda"
+      ],
+      "ans": 1,
+      "why": "Vaqt berish — navbatga kirish sharti."
+    },
+    {
+      "q": "Nazoratdagi dori qaysi zonaga qoʻyiladi?",
+      "opts": [
+        "Asosiy",
+        "Seyf",
+        "Sovuq",
+        "Karantin"
+      ],
+      "ans": 1,
+      "why": "Nazoratdagi mahsulot faqat Seyf zonasida."
+    },
+    {
+      "q": "Mijozdan qaytgan tovar qabul qilingach qayerga tushadi?",
+      "opts": [
+        "Asosiy saqlash",
+        "Karantin",
+        "Joʻnatish zonasi",
+        "Seyf"
+      ],
+      "ans": 1,
+      "why": "Qaytgan tovar avval Karantinda tekshiriladi."
+    },
+    {
+      "q": "Boshlangʻich qoldiq (BQ) nima uchun?",
+      "opts": [
+        "Har kuni qoldiq kiritish uchun",
+        "Dasturni ishga tushirishda eski tizimdagi qoldiqni bir marta kiritish uchun",
+        "Kirimni tasdiqlash uchun",
+        "Narx belgilash uchun"
+      ],
+      "ans": 1,
+      "why": "BQ — bir martalik koʻchirish; keyin tahrirlash yopiladi."
+    },
+    {
+      "q": "Excelʼdan BQ yuklandi. Qoldiq darhol oʻzgaradimi?",
+      "opts": [
+        "Ha",
+        "Yoʻq — import qoralama yaratadi, «Oʻtkazish» kerak",
+        "Ertaga",
+        "Faqat Direktor yuklasa"
+      ],
+      "ans": 1,
+      "why": "Import faqat qoralama; qoldiq oʻtkazilganda oʻzgaradi."
+    },
+    {
+      "q": "Muddati oʻtgan tovarni BQ da qaysi zonaga kiritasiz?",
+      "opts": [
+        "Asosiy",
+        "Karantin",
+        "Sovuq",
+        "Kiritmayman"
+      ],
+      "ans": 1,
+      "why": "Muddati oʻtgan tovar sotilmaydi — Karantinga kiritiladi."
+    },
+    {
+      "q": "Bitta ombor ichida zonadan zonaga koʻchirish qaysi hujjat?",
+      "opts": [
+        "OK",
+        "ZK",
+        "FS",
+        "HC"
+      ],
+      "ans": 1,
+      "why": "ZK — zona koʻchirishi; OK — omborlar orasida; FS — filiallararo."
+    },
+    {
+      "q": "Inventarizatsiyada katta kamomad chiqdi. U qanday yoziladi?",
+      "opts": [
+        "Avtomatik, tasdiqsiz",
+        "Direktor tasdigʻidan keyin",
+        "Hech qachon",
+        "Kassir yozadi"
+      ],
+      "ans": 1,
+      "why": "Katta kamomad Direktor / Bosh administrator tasdigʻi bilan."
+    }
+  ]
+}

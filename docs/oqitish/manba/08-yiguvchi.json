@@ -1,0 +1,289 @@
+{
+  "num": "08",
+  "slug": "yiguvchi",
+  "shots": "08-yiguvchi",
+  "role": "Yigʻuvchi",
+  "icon": "LuClipboardCheck",
+  "tagline": "Buyurtmani ombordan terish: toʻgʻri mahsulot, toʻgʻri partiya, oʻz vaqtida",
+  "where": "Telefon, planshet yoki kompyuterda ishlaydi. Menyuda — faqat oʻz paneli, Xabarlar va Profil.",
+  "duties": [
+    {
+      "icon": "LuListOrdered",
+      "title": "Navbatdan olish",
+      "text": "Ombor mudiri vaqt bergan buyurtmalar navbatga tushadi. Siz navbatdagisini olasiz."
+    },
+    {
+      "icon": "LuPackageSearch",
+      "title": "Terish",
+      "text": "Har qatordagi mahsulotni koʻrsatilgan joy va partiyadan olasiz. Miqdorni sanaysiz."
+    },
+    {
+      "icon": "LuCheckCheck",
+      "title": "Partiyani tasdiqlash",
+      "text": "Olingan partiyani «Ha, shundan oldim» bilan tasdiqlaysiz. Boshqa partiyadan olsangiz — belgilaysiz."
+    },
+    {
+      "icon": "LuTimer",
+      "title": "Vaqtida yakunlash",
+      "text": "Har buyurtmaga vaqt berilgan. Yakunlagach tovar Joʻnatish zonasiga oʻtadi."
+    }
+  ],
+  "pages": [
+    {
+      "shot": "/",
+      "title": "Yigʻuvchi paneli",
+      "menu": "Bosh sahifa",
+      "why": "Bugungi ishingiz: joriy yigʻish, navbat va bugun yakunlanganlar. Koʻrsatkichlar — oʻz vaqtida va kechikkanlar.",
+      "controls": [
+        [
+          "Bugungi natijam",
+          "Yigʻilgan buyurtmalar, Oʻz vaqtida, Kechikkan, Oʻrtacha vaqt."
+        ],
+        [
+          "Navbat",
+          "Navbat qatʼiy: «Keyingisini olish» eng eski buyurtmani beradi (shoshilinchlar oldinda)."
+        ],
+        [
+          "Mening yigʻishim",
+          "Hozir terayotgan buyurtma. Bir vaqtda faqat bitta."
+        ],
+        [
+          "Bugun yakunlanganlar",
+          "Berilgan va sarflangan vaqt, natija."
+        ]
+      ]
+    },
+    {
+      "shot": "/#amal",
+      "title": "Yigʻish oynasi",
+      "menu": "Bosh sahifa → Yigʻishni boshlash",
+      "why": "Buyurtmaning har qatori: mahsulot, joyi (zona), partiya, yaroqlilik muddati va miqdor.",
+      "controls": [
+        [
+          "Taymer",
+          "Berilgan vaqtdan qancha qoldi. Oshsa — qizil, «Kechikdi»."
+        ],
+        [
+          "Qator",
+          "Mahsulot, partiya, yaroqlilik, zona, miqdor — belgilash katagi bilan."
+        ],
+        [
+          "Boshqa partiyadan oldim",
+          "Koʻrsatilgan partiya topilmasa."
+        ],
+        [
+          "Kartochka, Terish varagʻini chop etish",
+          "Buyurtma kartasi; qogʻoz varaq."
+        ],
+        [
+          "Muammo bor / Yigʻishni yakunlash",
+          "Ombor mudiriga xabar; hamma qator belgilangach yakunlash."
+        ]
+      ]
+    },
+    {
+      "shot": "/#telefon",
+      "title": "Telefonda",
+      "menu": "Bosh sahifa (telefon)",
+      "why": "Panel telefonda ham toʻliq ishlaydi: ombor boʻylab yurib, qoʻlingizda terasiz.",
+      "controls": [
+        [
+          "Katta tugmalar",
+          "Qoʻlqopda ham bosish oson."
+        ],
+        [
+          "Menyu",
+          "Yuqori chapdagi tugma: Xabarlar va Profil."
+        ]
+      ]
+    },
+    {
+      "shot": "/messages",
+      "title": "Xabarlar",
+      "menu": "Xabarlar",
+      "why": "Ombor mudiri yoki operator bilan buyurtma boʻyicha yozishma. Muammo boʻlsa shu yerda yozing.",
+      "controls": [
+        [
+          "Suhbatlar roʻyxati",
+          "Kim bilan va qaysi hujjat boʻyicha."
+        ],
+        [
+          "Xabar maydoni",
+          "Matn yozib, yuboring."
+        ]
+      ]
+    },
+    {
+      "shot": "/profile",
+      "title": "Profil",
+      "menu": "Profil",
+      "why": "Ismingiz, rolingiz, tili va parolni almashtirish.",
+      "controls": [
+        [
+          "Til",
+          "Oʻzbekcha (lotin/kirill) yoki ruscha."
+        ],
+        [
+          "Parolni oʻzgartirish",
+          "Eski va yangi parolni kiriting."
+        ]
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "title": "Buyurtmani terish: boshidan oxirigacha",
+      "goal": "buyurtma yigʻildi, tovar Joʻnatish zonasida, markirovkaga oʻtdi.",
+      "shot": "/#amal",
+      "steps": [
+        "Panelda «Navbat» yorligʻini oching.",
+        "«Keyingisini olish» ni bosing — buyurtma sizga beriladi, taymer boshlanadi.",
+        "Har qatorda zonaga boring. Koʻrsatilgan partiyani toping.",
+        "Miqdorni sanang va qator katagini belgilang («Ha, shundan oldim»).",
+        "Hamma qator belgilangach — «Yigʻishni yakunlash».",
+        "Tovarni Joʻnatish zonasiga qoʻying."
+      ]
+    },
+    {
+      "title": "Koʻrsatilgan partiya topilmadi",
+      "goal": "boshqa partiyadan olindi va toʻgʻri belgilandi.",
+      "shot": "/#amal",
+      "steps": [
+        "Javonni yaxshilab tekshiring: partiya raqami qadoqda yozilgan.",
+        "Topilmasa — qatorda «Boshqa partiyadan oldim» ni bosing.",
+        "Roʻyxatdan qoʻlingizdagi partiyani tanlang.",
+        "Xato tanlasangiz — «Koʻrsatilganiga qaytarish».",
+        "Partiyada tovar yetmasa — «Muammo bor» → sababni tanlang (masalan, «Miqdor yetmaydi»). Ombor mudiriga xabar ketadi, taymer davom etadi."
+      ]
+    },
+    {
+      "title": "Muammo chiqdi: «Muammo bor»",
+      "goal": "Ombor mudiri muammodan darhol xabar topdi.",
+      "shot": "/#amal",
+      "steps": [
+        "Tovar joyida yoʻq, yetmaydi yoki qadoq shikastlangan boʻlsa — toʻxtamang.",
+        "«Muammo bor» tugmasini bosing.",
+        "Sababni tanlang: Tovar joyida yoʻq, Miqdor yetmaydi, Qadoq shikastlangan, Partiya mos emas, Yaroqlilik muddati muammosi yoki Boshqa.",
+        "Kerak boʻlsa izoh yozing («Boshqa»da majburiy) → «Muammoni yuborish».",
+        "Taymer davom etadi. Ombor mudiri javobini Xabarlarda kuting, qolgan qatorlarni tering."
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "msg": "Sizda faol yigʻish bor: BY-TSH-000123. Avval uni yakunlang.",
+      "what": "Bir vaqtda faqat bitta buyurtma yigʻiladi.",
+      "do": "«Mening yigʻishim»ni oching va joriy buyurtmani yakunlang."
+    },
+    {
+      "msg": "Bu buyurtmani boshqa yigʻuvchi yigʻyapti.",
+      "what": "Hamkasbingiz bu buyurtmani sizdan oldin oldi.",
+      "do": "Navbatdagi keyingi buyurtmani oling."
+    },
+    {
+      "msg": "Tanlangan partiyada boʻsh qoldiq yetmaydi. Boshqa partiyani tanlang yoki zahiradagisini oling.",
+      "what": "Siz tanlagan partiyada kerakli miqdor yoʻq.",
+      "do": "Koʻrsatilgan partiyadan oling yoki boshqa partiyani tanlang."
+    },
+    {
+      "msg": "Tanlangan partiya boshqa mahsulotga tegishli. Toʻgʻri partiyani tanlang.",
+      "what": "Roʻyxatdan notoʻgʻri partiya tanlangan.",
+      "do": "Qadoqdagi partiya raqamini qayta oʻqing va toʻgʻrisini tanlang."
+    },
+    {
+      "msg": "Yigʻish paneli faqat yigʻuvchilar uchun.",
+      "what": "Boshqa rol bilan kirgansiz.",
+      "do": "Oʻz loginingiz bilan qayta kiring."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Bir vaqtda nechta buyurtma yigʻish mumkin?",
+      "opts": [
+        "Istalgancha",
+        "Bitta",
+        "Ikkita",
+        "Uchta"
+      ],
+      "ans": 1,
+      "why": "Avval joriy yigʻish yakunlanadi, keyin yangisi olinadi."
+    },
+    {
+      "q": "Navbatga buyurtma qayerdan tushadi?",
+      "opts": [
+        "Operator toʻgʻridan-toʻgʻri qoʻyadi",
+        "Ombor mudiri vaqt bergach",
+        "Haydovchi qoʻyadi",
+        "Kassir qoʻyadi"
+      ],
+      "ans": 1,
+      "why": "Ombor mudiri vaqt bergan buyurtmalar navbatda chiqadi."
+    },
+    {
+      "q": "Qaysi partiyadan olish kerak?",
+      "opts": [
+        "Eng yangisidan",
+        "Dastur koʻrsatganidan",
+        "Istalganidan",
+        "Eng kattasidan"
+      ],
+      "ans": 1,
+      "why": "Dastur muddati yaqin partiyani birinchi koʻrsatadi (FEFO)."
+    },
+    {
+      "q": "Koʻrsatilgan partiya javonda yoʻq. Nima qilasiz?",
+      "opts": [
+        "Qatorni oʻtkazib yuboraman",
+        "«Boshqa partiyadan oldim» va toʻgʻri partiyani tanlayman",
+        "Buyurtmani bekor qilaman",
+        "Operatorga qoʻngʻiroq qilaman"
+      ],
+      "ans": 1,
+      "why": "Haqiqatda olingan partiya belgilanishi shart."
+    },
+    {
+      "q": "«Yigʻishni yakunlash»dan keyin tovar qayerga oʻtadi?",
+      "opts": [
+        "Karantinga",
+        "Joʻnatish zonasiga",
+        "Mijozga",
+        "Kassaga"
+      ],
+      "ans": 1,
+      "why": "Yakunlangan yigʻish — tovar Joʻnatish zonasida, keyin markirovka."
+    },
+    {
+      "q": "Taymer berilgan vaqtdan oshdi. Bu nima degani?",
+      "opts": [
+        "Buyurtma bekor boʻladi",
+        "Yigʻish «Kechikdi» deb hisoblanadi",
+        "Hech narsa",
+        "Dastur bloklanadi"
+      ],
+      "ans": 1,
+      "why": "Natijada «Kechikdi: N daqiqa» yoziladi va koʻrsatkichingizga kiradi."
+    },
+    {
+      "q": "Navbatdan buyurtma qanday olinadi?",
+      "opts": [
+        "Roʻyxatdan xohlaganimni tanlayman",
+        "«Keyingisini olish» — dastur eng eski (shoshilinchlar oldinda) buyurtmani beradi",
+        "Ombor mudiri qoʻngʻiroq qiladi",
+        "Operator yuboradi"
+      ],
+      "ans": 1,
+      "why": "Navbat qatʼiy — yigʻuvchi buyurtma tanlamaydi."
+    },
+    {
+      "q": "Muammo boʻlsa (tovar yetmaydi, qadoq shikastlangan) kimga yozasiz?",
+      "opts": [
+        "Mijozga",
+        "Ombor mudiriga — Xabarlar orqali",
+        "Hech kimga",
+        "Haydovchiga"
+      ],
+      "ans": 1,
+      "why": "Xabarlar orqali yozilgan muammo hujjatga bogʻlanadi."
+    }
+  ]
+}

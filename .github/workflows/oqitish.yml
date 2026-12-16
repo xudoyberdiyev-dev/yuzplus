@@ -1,0 +1,122 @@
+# OQ-1 (egasi 16.12.2026): xodimlarni oʻqitish prezentatsiyalari uchun skrinshotlar.
+# Toʻliq stek CI runner’da (test bazasi — production EMAS), e2e namuna maʼlumot yaratadi, nomlar «Namuna …» ga almashtiriladi,
+# soʻng har rol menyusi suratga olinadi. Natija `oqitish-shots` branch’iga (artifact yuklab boʻlmaydi).
+name: Oʻqitish skrinshotlari
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [oqitish-run]
+
+# XV-6: GITHUB_TOKEN — minimal huquq
+permissions:
+  contents: write
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: yuzplus
+          POSTGRES_USER: yuzplus
+          POSTGRES_PASSWORD: yuzplus
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U yuzplus" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      YUZPLUS_BOOTSTRAP_LOGIN: ceo
+      YUZPLUS_BOOTSTRAP_PASSWORD: Boshlangich-parol-2026
+      YUZPLUS_COOKIE_SECURE: "false"
+      BACKEND_URL: http://localhost:8080
+      E2E_CEO_LOGIN: ceo
+      E2E_CEO_PASSWORD: Boshlangich-parol-2026
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Backend jar
+        working-directory: backend
+        run: ./gradlew --no-daemon bootJar -x test
+      - name: Backendni ishga tushirish
+        working-directory: backend
+        run: |
+          nohup java -jar $(ls build/libs/*.jar | grep -v plain | head -1) > ../backend.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/actuator/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat ../backend.log
+          exit 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Frontend build va ishga tushirish
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          nohup pnpm start -p 3000 > ../frontend.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000/login > /dev/null && exit 0
+            sleep 2
+          done
+          cat ../frontend.log
+          exit 1
+      - name: Playwright brauzeri
+        working-directory: frontend
+        run: timeout 240 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
+      - name: E2E sozlamalari (CI bilan bir xil — markirovkachi qatʼiy navbati eski e2e uchun oʻchiriladi)
+        env:
+          PGPASSWORD: yuzplus
+        run: psql -h localhost -U yuzplus -d yuzplus -c "UPDATE app_setting SET value = 0 WHERE key = 'markerStrictQueue'"
+      - name: E2E testlar (namuna maʼlumot yaratadi; yiqilgan test toʻxtatmaydi)
+        working-directory: frontend
+        run: pnpm e2e || true
+      - name: Nomlarni «Namuna …» ga almashtirish (faqat shu runner bazasida)
+        env:
+          PGPASSWORD: yuzplus
+        run: |
+          q() { psql -h localhost -U yuzplus -d yuzplus -c "$1" || true; }
+          q "UPDATE counterparty SET name = CASE WHEN is_customer THEN 'Namuna Farm ' ELSE 'Namuna Taʼminot ' END || id, legal_name = CASE WHEN is_customer THEN 'Namuna Farm ' ELSE 'Namuna Taʼminot ' END || id || ' MChJ'"
+          q "UPDATE manufacturer SET name = 'Namuna Zavod ' || id, short_name = 'NZ-' || id"
+          for t in product category warehouse branch employee counterparty_contact price_type; do
+            col=name; [ "$t" = employee ] && col=full_name
+            q "UPDATE $t SET $col = btrim(regexp_replace($col, '\s*\mE2E\M\s*', ' ', 'g')) WHERE $col ~ '\mE2E\M' AND btrim(regexp_replace($col, '\s*\mE2E\M\s*', ' ', 'g')) <> ''"
+          done
+          q "UPDATE batch SET number = replace(number, 'E2E', 'NM') WHERE number LIKE '%E2E%'"
+          q "UPDATE branch SET legal_name = 'Namuna Distribyutor ' || id || ' MChJ'"
+          q "UPDATE company SET name = '100+ Namuna Distribyutor'"
+          # Rol foydalanuvchilari: bitta maʼlum parol (CEO xeshi), birinchi kirish talabi va bloklar olib tashlanadi
+          q "UPDATE employee SET password_hash = (SELECT password_hash FROM employee WHERE login = 'ceo'), must_change_password = false, failed_login_count = 0, status = 'ACTIVE', blocked_reason = NULL WHERE login <> 'ceo'"
+          q "SELECT login, full_name FROM employee ORDER BY id"
+      - name: Oʻqitish skrinshotlari
+        working-directory: frontend
+        env:
+          OQITISH_SHOTS: "1"
+        run: pnpm exec playwright test e2e/zzzz-oqitish.spec.ts || true
+      - name: Suratlarni oqitish-shots branch’iga
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -d /tmp/oqitish || exit 1
+          du -sh /tmp/oqitish; find /tmp/oqitish -name '*.jpg' | wc -l
+          cd /tmp/oqitish
+          git init -q -b oqitish-shots
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "oqitish: skrinshotlar ${GITHUB_SHA::8}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" oqitish-shots
+      - name: Loglar
+        if: always()
+        run: |
+          tail -n 60 backend.log | grep -E "ERROR|Exception" | tail -20 || true

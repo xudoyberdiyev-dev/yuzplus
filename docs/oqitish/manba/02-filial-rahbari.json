@@ -1,0 +1,78 @@
+{
+  "num": "02",
+  "slug": "filial-rahbari",
+  "shots": "02-filial-rahbari",
+  "role": "Filial rahbari",
+  "icon": "LuBuilding2",
+  "tagline": "Filialning kundalik boshqaruvi: tasdiqlar, kirimni oʻtkazish, ombor va kassa nazorati, hisobotlar",
+  "where": "Kompyuterda ishlaydi. Faqat oʻz filiali maʼlumotlari. Pulga oid tasdiqlar — Direktor va Bosh administratorda.",
+  "duties": [
+    { "icon": "LuStamp", "title": "Buyurtma tasdigʻi", "text": "Limit, muddati oʻtgan qarz yoki max miqdor sababli kelgan buyurtmalarni tasdiqlaysiz yoki rad etasiz." },
+    { "icon": "LuFileCheck2", "title": "Kirimni oʻtkazish", "text": "Qabul qilingan kirimlarni oʻtkazasiz — tovar sotuvga ochiladi." },
+    { "icon": "LuMonitorDot", "title": "Nazorat", "text": "Ombor monitori, panellar, kechikkan buyurtmalar va kassalar holati." },
+    { "icon": "LuCircleX", "title": "Bekor qilish", "text": "Navbatdan yuklashgacha boʻlgan buyurtmani sabab bilan bekor qilasiz." }
+  ],
+  "pages": [
+    { "shot": "/", "title": "Filial rahbari bosh sahifasi", "menu": "Bosh sahifa", "why": "Filial holati: tasdiq kutayotganlar, buyurtma holatlari, kassalar va yopilmoqda kunlar.", "controls": [["Tasdiqlar", "Eng tepada — bosilsa roʻyxat ochiladi."], ["Buyurtma holatlari", "Soni, summa, «N kundan oshgan»."], ["Kassalar", "Qoldiq va kun holati."]] },
+    { "shot": "/approvals", "title": "Tasdiqlash", "menu": "Savdo → Tasdiqlash", "why": "Tasdiq kutayotgan buyurtmalar: har birida aniq sabab va mijoz qarzi.", "controls": [["Sabab", "Masalan: «Limitdan … oshadi»."], ["Tasdiqlash", "Buyurtma navbatga oʻtadi."], ["Rad etish", "Sabab majburiy — operatorga qaytadi."]] },
+    { "shot": "/orders", "title": "Buyurtmalar", "menu": "Savdo → Buyurtmalar", "why": "Filialdagi barcha buyurtmalar va «hozir kimda».", "controls": [["Holat yorliqlari", "Har holat soni va summasi."], ["Kechikkanlar", "Chegaradan oshganlar."]] },
+    { "shot": "/panel-monitor", "title": "Monitor (panellar kuzatuvi)", "menu": "Ombor → Monitor", "why": "Yigʻuvchi, markirovkachi va haydovchilar hozir nima qilyapti — faqat koʻrish.", "controls": [["Yorliqlar", "Yigʻuvchilar, Markirovkachilar, Haydovchilar."], ["Taymer", "Qizil — kechikmoqda."]] },
+    { "shot": "/receipts", "title": "Kirimlar", "menu": "Xarid → Kirim", "why": "Qabul qilingan kirimlarni oʻtkazish.", "controls": [["Qabul qilindi", "Oʻtkazish kutayotganlar."]] },
+    { "shot": "/cash", "title": "Kassa", "menu": "Pul → Kassa", "why": "Kassalar nazorati: qoldiq, operatsiyalar, yopilgan kunlar. Tasdiqlamaydi — koʻradi.", "controls": [["Hisob kartalari", "Har kassa holati."], ["Yopilgan kunlar", "Kim yopdi, farq."]] },
+    { "shot": "/reports", "title": "Hisobotlar", "menu": "Hisobotlar", "why": "Oʻz filiali boʻyicha hisobotlar.", "controls": [["Katalog", "Savdo, qarz, ombor, pul."], ["Excel", "Yuklab olish."]] },
+    { "shot": "/settings/employees", "title": "Xodimlar", "menu": "Sozlamalar → Xodimlar", "why": "Filial xodimlari roʻyxati va kartasi.", "controls": [["Xodim kartasi", "Rol, filial, holat."]] }
+  ],
+  "scenarios": [
+    {
+      "title": "Buyurtmani tasdiqlash yoki rad etish",
+      "goal": "operator va mijoz aniq javob oldi.",
+      "shot": "/approvals",
+      "steps": [
+        "Bosh sahifa → «Tasdiqlar» yoki Savdo → Tasdiqlash.",
+        "Buyurtmani oching. Sababni oʻqing (limit, muddati oʻtgan qarz, max).",
+        "Mijoz qarzi va toʻlov intizomini koʻring.",
+        "Rozi boʻlsangiz — «Tasdiqlash»: buyurtma navbatga oʻtadi.",
+        "Rozi boʻlmasangiz — «Rad etish» va sababni aniq yozing."
+      ]
+    },
+    {
+      "title": "Kechikkan buyurtmani hal qilish",
+      "goal": "buyurtma yana harakatda.",
+      "shot": "/orders",
+      "steps": [
+        "Buyurtmalar → «Kechikkanlar».",
+        "Holat va «Kutmoqda» ni koʻring — qaysi bosqichda turibdi.",
+        "Ombor monitoridan kim bajarayotganini tekshiring.",
+        "Kartadagi Xabarlar orqali masʼulga yozing.",
+        "Kerak boʻlsa — sabab bilan bekor qiling (Yoʻlda dan oldin)."
+      ]
+    },
+    {
+      "title": "Kirimni oʻtkazish",
+      "goal": "tovar sotuvga ochildi.",
+      "shot": "/receipts",
+      "steps": [
+        "Kirim → «Qabul qilindi».",
+        "Hujjatni oching, farqlarni koʻring.",
+        "Farq boʻlsa — qarorni tanlang.",
+        "«Oʻtkazish»."
+      ]
+    }
+  ],
+  "errors": [
+    { "msg": "«Yoʻlda» va undan keyingi buyurtma bekor qilinmaydi. Yetkazilmadi yoki qaytarish orqali rasmiylashtiring.", "what": "Reys boshlangan buyurtmani bekor qilmoqchisiz.", "do": "Haydovchi «Yetkazilmadi» belgilaydi yoki qaytarish (QM) qiling." },
+    { "msg": "Qabulda farq bor — qarorni tanlang: «haqiqiy soni boʻyicha» yoki «hujjat boʻyicha».", "what": "Kirimda farq bor, qaror yoʻq.", "do": "Qarorni tanlab, keyin oʻtkazing." },
+    { "msg": "Sababini yozing.", "what": "Rad etish yoki bekor qilishda sabab boʻsh.", "do": "Qisqa va aniq sabab yozing — u operatorga koʻrinadi." },
+    { "msg": "Oʻtkazilgan kirimni faqat Direktor yoki Bosh administrator bekor qiladi.", "what": "Bu amal sizning huquqingizda emas.", "do": "Direktorga murojaat qiling." }
+  ],
+  "quiz": [
+    { "q": "Limit oshgan buyurtma kimga keladi?", "opts": ["Kassirga", "Filial rahbariga (tasdiqqa)", "Ombor mudiriga", "Haydovchiga"], "ans": 1, "why": "Savdo tasdigʻi — Filial rahbari / Direktor." },
+    { "q": "Buyurtmani rad etganda nima majburiy?", "opts": ["PIN", "Sabab", "Rasm", "Hech narsa"], "ans": 1, "why": "Rad etish sabab bilan." },
+    { "q": "Kassa chiqimini (2 mln dan katta) kim tasdiqlaydi?", "opts": ["Filial rahbari", "Direktor yoki Bosh administrator", "Kassir", "Buxgalter"], "ans": 1, "why": "Filial rahbari pul hujjatlarini koʻradi, tasdiqlamaydi." },
+    { "q": "«Yoʻlda»dagi buyurtmani bekor qilsa boʻladimi?", "opts": ["Ha", "Yoʻq", "Faqat ertalab", "Faqat Excelda"], "ans": 1, "why": "Yoʻlda va keyin — bekor qilinmaydi." },
+    { "q": "Monitor sahifasida nima qilinadi?", "opts": ["Buyurtma kiritiladi", "Panellar faqat kuzatiladi", "Pul qabul qilinadi", "Narx oʻzgartiriladi"], "ans": 1, "why": "Monitor — faqat koʻrish." },
+    { "q": "Filial rahbari qaysi filial maʼlumotini koʻradi?", "opts": ["Hammasini", "Oʻz filialini", "Hech qaysini", "Faqat bosh ofisni"], "ans": 1, "why": "Filial filtri serverda majburiy." },
+    { "q": "Kirimni oʻtkazish huquqi bormi?", "opts": ["Yoʻq", "Ha", "Faqat Direktor bilan", "Faqat bonusli"], "ans": 1, "why": "Filial rahbari, Buxgalter yoki Direktor oʻtkazadi." },
+    { "q": "Kassa kunini yopishni kim tasdiqlaydi?", "opts": ["Filial rahbari", "Direktor yoki Bosh administrator", "Kassir", "Hech kim"], "ans": 1, "why": "Kun tasdigʻi — faqat Direktor / Bosh administrator." }
+  ]
+}

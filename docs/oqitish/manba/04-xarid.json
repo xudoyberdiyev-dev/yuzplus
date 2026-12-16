@@ -1,0 +1,377 @@
+{
+  "num": "04",
+  "slug": "xarid",
+  "shots": "04-xarid",
+  "role": "Xarid",
+  "icon": "LuPackagePlus",
+  "tagline": "Yetkazib beruvchidan tovar: kirim hujjati, narxlar, bonus va qarzni kuzatish",
+  "where": "Kompyuterda ishlaydi. Tannarxni faqat Narxlar va Kirim sahifalarida koʻrasiz.",
+  "duties": [
+    {
+      "icon": "LuFilePlus2",
+      "title": "Kirim kiritish",
+      "text": "Yetkazib beruvchi, yuk xati, toʻlov turi va kuni, mahsulot qatorlari va faktura narxlari."
+    },
+    {
+      "icon": "LuTrendingUp",
+      "title": "Nima buyurtma qilish",
+      "text": "«Oʻrtacha sotuv» — qancha kunga yetadi va qancha buyurtma qilish kerak."
+    },
+    {
+      "icon": "LuGift",
+      "title": "Bonus va aksiya",
+      "text": "Chegirma bonus balansga yoziladi; aksiya tovari (10 + 1) alohida partiya boʻladi."
+    },
+    {
+      "icon": "LuHandCoins",
+      "title": "YB qarzi",
+      "text": "Yetkazib beruvchilarga qarz va toʻlov kunlarini kuzatasiz."
+    }
+  ],
+  "pages": [
+    {
+      "shot": "/",
+      "title": "Xarid bosh sahifasi",
+      "menu": "Bosh sahifa",
+      "why": "Qabul va oʻtkazish kutayotgan kirimlar, YB qarzi va toʻlov kunlari, bonuslar.",
+      "controls": [
+        [
+          "Kutayotgan kirimlar",
+          "Bosilsa — tegishli roʻyxat."
+        ],
+        [
+          "Toʻlov kunlari",
+          "Kechikkan, bugun, 3 kun ichida."
+        ],
+        [
+          "Oʻz nomimdagi tovar",
+          "«Kim nomiga» sizga yozilgan kirimlar."
+        ]
+      ]
+    },
+    {
+      "shot": "/receipts",
+      "title": "Kirimlar",
+      "menu": "Xarid → Kirim",
+      "why": "Barcha kirim hujjatlari va ularning holati.",
+      "controls": [
+        [
+          "Holatlar",
+          "Qoralama, Qabul qilindi, Oʻtkazildi, Bekor qilingan."
+        ],
+        [
+          "Yangi kirim",
+          "Kirim formasini ochadi."
+        ],
+        [
+          "Qidiruv",
+          "Raqam, yetkazib beruvchi, yuk xati."
+        ]
+      ]
+    },
+    {
+      "shot": "/receipts/new",
+      "title": "Yangi kirim formasi",
+      "menu": "Kirim → Yangi kirim",
+      "why": "Sarlavha va qatorlar. Qoralama qoldiq va qarzga taʼsir qilmaydi.",
+      "controls": [
+        [
+          "Yetkazib beruvchi, Yuk xati",
+          "Kimdan va qaysi hujjat bilan."
+        ],
+        [
+          "Toʻlov turi va kuni",
+          "Naqd / Perechisleniye / Online; kun — avtomatik."
+        ],
+        [
+          "Kim nomiga, 100% oldindan toʻlangan",
+          "Ixtiyoriy belgilar."
+        ],
+        [
+          "Chegirma (bonus)",
+          "Summa yoki foiz va olish sanasi."
+        ],
+        [
+          "Mahsulot qoʻshish",
+          "Partiya, sanalar, zona, soni, aksiya bonusi, narx."
+        ]
+      ]
+    },
+    {
+      "shot": "/receipts#karta",
+      "title": "Kirim hujjati",
+      "menu": "Kirim → hujjat",
+      "why": "Qabul natijasi, farqlar, qarz va tarix.",
+      "controls": [
+        [
+          "Farq",
+          "Ombor mudiri sanagan va hujjatdagi son."
+        ],
+        [
+          "Tarix",
+          "Kim yaratdi, qabul qildi, oʻtkazdi."
+        ]
+      ]
+    },
+    {
+      "shot": "/expected-receipts",
+      "title": "Kutilayotgan kirim (KK)",
+      "menu": "Xarid → Kutilayotgan kirim",
+      "why": "Yoʻldagi tovar: yuk xati bor, tovar hali kelmagan.",
+      "controls": [
+        [
+          "Holatlar",
+          "Yoʻlda, Qisman qabul qilindi, Qabul qilindi."
+        ],
+        [
+          "Kutilayotgan sana",
+          "Qachon keladi."
+        ]
+      ]
+    },
+    {
+      "shot": "/avg-sales",
+      "title": "Oʻrtacha sotuv",
+      "menu": "Xarid → Oʻrtacha sotuv",
+      "why": "Har dori: kunlik sotuv, necha kunga yetadi va tavsiya etilgan buyurtma.",
+      "controls": [
+        [
+          "Davr, Zaxira kunlari",
+          "Hisob shular boʻyicha."
+        ],
+        [
+          "Necha kunga yetadi",
+          "Qizil < 7, sariq 7–20, yashil."
+        ],
+        [
+          "Roʻyxatga qoʻshish",
+          "Buyurtma roʻyxatiga."
+        ],
+        [
+          "Excel / PDF",
+          "Taʼminotchiga yuborish uchun."
+        ]
+      ]
+    },
+    {
+      "shot": "/prices",
+      "title": "Narxlar",
+      "menu": "Maʼlumotnomalar → Narxlar",
+      "why": "Sotuv narxlari va tannarx. Narx oʻrnatish hujjati shu yerdan.",
+      "controls": [
+        [
+          "Narx turi",
+          "Narx, Promo, Aksiya …"
+        ],
+        [
+          "Narx oʻrnatish",
+          "Yangi narx hujjati."
+        ]
+      ]
+    },
+    {
+      "shot": "/debts/suppliers",
+      "title": "Yetkazib beruvchilar qarzi",
+      "menu": "Pul → Yetkazib beruvchilar qarzi",
+      "why": "Kimga qancha qarzmiz va qachon toʻlash kerak.",
+      "controls": [
+        [
+          "Muddat guruhlari",
+          "Kelmagan, 1–30, 31–60, 61–90, 90+ kun."
+        ],
+        [
+          "Qatorni bosish",
+          "YB qarz kartasi."
+        ]
+      ]
+    },
+    {
+      "shot": "/supplier-returns",
+      "title": "Taʼminotchiga qaytarish (QY)",
+      "menu": "Ombor → Qaytarish",
+      "why": "Shikastlangan yoki ortiqcha tovarni yetkazib beruvchiga qaytarish hujjatlari. QY bilan YB qarzi kamayadi.",
+      "controls": [
+        [
+          "Qatorni bosish",
+          "QY hujjati: mahsulot, partiya, miqdor."
+        ],
+        [
+          "Holat",
+          "Qoralama, Oʻtkazilgan, Bekor qilingan."
+        ]
+      ]
+    },
+    {
+      "shot": "/suppliers",
+      "title": "Yetkazib beruvchilar",
+      "menu": "Maʼlumotnomalar → Yetkazib beruvchilar",
+      "why": "YB kartasi: rekvizitlar, toʻlov sharti (kun), yetkazish muddati.",
+      "controls": [
+        [
+          "Yetkazish muddati (kun)",
+          "Oʻrtacha sotuv tavsiyasida ishlatiladi."
+        ]
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "title": "Yangi kirim kiritish",
+      "goal": "kirim qoralamasi tayyor — Ombor mudiri qabul qiladi.",
+      "shot": "/receipts/new",
+      "steps": [
+        "Xarid → Kirim → «Yangi kirim».",
+        "Yetkazib beruvchi va yuk xati raqamini kiriting.",
+        "Toʻlov turi va hisob-faktura sanasini tekshiring — toʻlov kuni avtomatik.",
+        "«Mahsulot qoʻshish»: partiya, ishlab chiqarilgan va yaroqlilik sanasi, zona, soni, narx.",
+        "Aksiya boʻlsa (10 + 1) — «aksiya bonusi» ga 1 yozing.",
+        "Qoralamani saqlang. Ombor mudiri sanab qabul qiladi, Buxgalter oʻtkazadi."
+      ]
+    },
+    {
+      "title": "Nima buyurtma qilish kerak — Oʻrtacha sotuv",
+      "goal": "taʼminotchiga yuboriladigan roʻyxat (Excel/PDF).",
+      "shot": "/avg-sales",
+      "steps": [
+        "Xarid → «Oʻrtacha sotuv». Davr — 3 oy, zaxira — 30 kun.",
+        "Taʼminotchi yoki ishlab chiqaruvchi boʻyicha filtrlang.",
+        "Qizil (< 7 kun) qatorlarga eʼtibor bering.",
+        "«Nega shuncha?» — tavsiya qanday hisoblanganini koʻring.",
+        "«Roʻyxatga qoʻshish» → soni tuzating → Excel yoki PDF."
+      ]
+    },
+    {
+      "title": "Chegirma (bonus) bilan kirim",
+      "goal": "bonus balansga yozildi, keyingi kirimda ishlatiladi.",
+      "shot": "/debts/suppliers",
+      "steps": [
+        "Kirimda «Chegirma»: summa yoki foiz va olish sanasini kiriting.",
+        "Qarz kirim summasiga teng boʻlib qoladi — chegirma ayrilmaydi.",
+        "Olish sanasida bonusni tasdiqlang («Bonus tasdiqlandi») — YB bonus balansi oshadi.",
+        "Keyingi kirimda «bonus balans hisobidan» belgisi — qarz yozilmaydi, tannarx 0."
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "msg": "Toʻlov kuni hisob-faktura sanasidan (u boʻlmasa — kirim sanasidan) oldin boʻlmaydi. Sanani tekshiring.",
+      "what": "Toʻlov kuni qoʻlda notoʻgʻri yozilgan.",
+      "do": "Toʻlov kunini hisob-faktura sanasidan keyinga qoʻying."
+    },
+    {
+      "msg": "2-qator: bu mahsulot va partiya hujjatda ikki marta. Qatorlarni birlashtiring.",
+      "what": "Bitta partiya ikki qatorda.",
+      "do": "Bir qatorni oʻchirib, sonini ikkinchisiga qoʻshing."
+    },
+    {
+      "msg": "3-qatorda ishlab chiqarilgan sana yaroqlilikdan keyin. Sanalarni tekshiring.",
+      "what": "Sanalar almashib ketgan.",
+      "do": "Qadoqdan sanalarni qayta oʻqing."
+    },
+    {
+      "msg": "Yetkazib beruvchi bloklangan — undan kirim qilib boʻlmaydi.",
+      "what": "YB bloklangan.",
+      "do": "Filial rahbari yoki Direktorga murojaat qiling."
+    },
+    {
+      "msg": "Yetkazib beruvchining bonus balansi yetmaydi: mavjud 1 000 000,00, kerak 1 500 000,00. Miqdorni kamaytiring yoki oddiy kirim qiling.",
+      "what": "Bonus hisobidan kirim balansdan katta.",
+      "do": "Miqdorni kamaytiring yoki oddiy kirim qiling."
+    },
+    {
+      "msg": "Kirimda narxlar kiritilgan — uni faqat narxni koʻradigan xodim (Xarid) tahrirlaydi.",
+      "what": "Narxli kirimni boshqa rol oʻzgartirmoqchi.",
+      "do": "Tahrirni Xarid bajaradi."
+    }
+  ],
+  "quiz": [
+    {
+      "q": "Kirim qoralamasi qoldiqqa taʼsir qiladimi?",
+      "opts": [
+        "Ha",
+        "Yoʻq",
+        "Faqat qarzga",
+        "Faqat ertaga"
+      ],
+      "ans": 1,
+      "why": "Qoralama qoldiq va qarzga taʼsir qilmaydi."
+    },
+    {
+      "q": "Kirimni kim qabul qiladi (sanaydi)?",
+      "opts": [
+        "Xarid",
+        "Ombor mudiri",
+        "Kassir",
+        "Operator"
+      ],
+      "ans": 1,
+      "why": "Ombor mudiri sanab haqiqiy sonini kiritadi."
+    },
+    {
+      "q": "Kirim 100 mln, chegirma 3 mln. Qarz qancha?",
+      "opts": [
+        "97 mln",
+        "100 mln",
+        "103 mln",
+        "3 mln"
+      ],
+      "ans": 1,
+      "why": "Chegirma qarzdan ayrilmaydi — bonus balansga yoziladi."
+    },
+    {
+      "q": "Aksiya 10 + 1. Omborga necha dona kiradi, qarz necha dona uchun?",
+      "opts": [
+        "10 va 10",
+        "11 kiradi, qarz 10 uchun",
+        "11 va 11",
+        "10 kiradi, qarz 11 uchun"
+      ],
+      "ans": 1,
+      "why": "Bonus tovar alohida partiya, tannarx 0."
+    },
+    {
+      "q": "Toʻlov kuni qanday hisoblanadi?",
+      "opts": [
+        "Kirim sanasi",
+        "Hisob-faktura sanasi + YB sharti",
+        "Har doim 30 kun",
+        "Qoʻlda"
+      ],
+      "ans": 1,
+      "why": "Hisob-faktura sanasi (yoʻq boʻlsa kirim sanasi) + yetkazib beruvchi sharti."
+    },
+    {
+      "q": "Yoʻldagi tovarni (KK) sotsa boʻladimi?",
+      "opts": [
+        "Ha",
+        "Yoʻq — faqat koʻrinadi",
+        "Faqat Direktor",
+        "Faqat yarmi"
+      ],
+      "ans": 1,
+      "why": "Yoʻldagi tovar sotuvga va zahiraga olinmaydi."
+    },
+    {
+      "q": "«Oʻrtacha sotuv»da qizil rang nimani bildiradi?",
+      "opts": [
+        "Ortiqcha tovar",
+        "7 kundan kamga yetadi",
+        "Narx oshgan",
+        "Muddati oʻtgan"
+      ],
+      "ans": 1,
+      "why": "Qizil < 7 kun, sariq 7–20, yashil — yetarli."
+    },
+    {
+      "q": "Oʻtkazilgan kirimni kim bekor qila oladi?",
+      "opts": [
+        "Xarid",
+        "Direktor yoki Bosh administrator",
+        "Ombor mudiri",
+        "Hech kim"
+      ],
+      "ans": 1,
+      "why": "Faqat Direktor/Admin, sabab bilan va tovar sotilmagan boʻlsa."
+    }
+  ]
+}
