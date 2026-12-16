@@ -103,11 +103,24 @@ function shotPath(dir, R, ref) {
   if (!fs.existsSync(mf)) return null;
   const items = JSON.parse(fs.readFileSync(mf, "utf8")).items;
   const hit =
-    items.find((i) => i.path === want && i.kind === kind) ||
+    (kind === "amal" ? items.filter((i) => i.path === want && i.kind === kind).pop() : items.find((i) => i.path === want && i.kind === kind)) ||
     (kind === "karta" ? items.find((i) => i.kind === "karta" && i.path.startsWith(want + "/")) : null);
   if (!hit) return null;
   const p = path.join(dir, "shots", R.shots, hit.file);
   return fs.existsSync(p) ? p : null;
+}
+
+// Rasmni nisbatini saqlab qutiga joylaydi (telefon skrinshoti tik — markazda, ramka bilan).
+async function placeImg(pres, s, file, x, y, w, h, name) {
+  const m = await sharp(file).metadata();
+  const r = Math.min(w / m.width, h / m.height);
+  const iw = m.width * r;
+  const ih = m.height * r;
+  const ix = x + (w - iw) / 2;
+  const iy = y + (h - ih) / 2;
+  if (iw < w - 0.05) s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, fill: { color: HEX.tint }, line: { color: HEX.tint }, rectRadius: 0.1 });
+  s.addImage({ path: file, x: ix, y: iy, w: iw, h: ih, objectName: name, altText: name });
+  s.addShape(pres.shapes.RECTANGLE, { x: ix, y: iy, w: iw, h: ih, fill: { type: "none" }, line: { color: HEX.line, width: 0.75 } });
 }
 
 // Variantlar tartibi: toʻgʻri javob har doim bir joyda turmasin (barqaror, savol raqamiga bogʻliq).
@@ -208,7 +221,7 @@ async function build(file) {
     const s = slide("Sarlavha");
     title(s, "Tizimga kirish");
     const img = shotPath(dir, R, "00-login.jpg");
-    if (img) s.addImage({ path: img, x: 0.5, y: 1.35, w: 7.9, h: 4.94, objectName: "Kirish sahifasi" });
+    if (img) await placeImg(pres, s, img, 0.5, 1.35, 7.9, 4.94, "Kirish sahifasi");
     const steps = R.login || [
       "Brauzerda 100+ manzilini oching.",
       "«Login» maydoniga sizga berilgan loginni yozing.",
@@ -235,7 +248,7 @@ async function build(file) {
     }
     const s = slide("Sarlavha");
     title(s, p.title);
-    if (img) s.addImage({ path: img, x: 0.5, y: 1.35, w: 7.9, h: 4.94, objectName: `Skrinshot: ${p.title}` });
+    if (img) await placeImg(pres, s, img, 0.5, 1.35, 7.9, 4.94, `Skrinshot: ${p.title}`);
     else s.addShape(pres.shapes.RECTANGLE, { x: 0.5, y: 1.35, w: 7.9, h: 4.94, fill: { color: C.background2 }, line: { color: C.accent6 } });
     if (p.menu) {
       s.addImage({ data: await icon("LuMenu", HEX.muted), x: 0.5, y: 6.42, w: 0.26, h: 0.26 });
@@ -274,7 +287,7 @@ async function build(file) {
       s.addText([{ text: "Natija: ", options: { bold: true, color: HEX.teal } }, { text: sc.goal, options: { color: HEX.text } }], { x: 0.5, y: 1.25, w: listW, h: 0.6, fontSize: 14, margin: 0, valign: "top", isTextBox: true });
     }
     await stepList(s, sc.steps, 0.5, 1.95, listW, 4.85);
-    if (img) s.addImage({ path: img, x: 6.1, y: 1.6, w: 6.73, h: 4.21, objectName: `Skrinshot: ${sc.title}` });
+    if (img) await placeImg(pres, s, img, 6.1, 1.35, 6.73, 5.3, `Skrinshot: ${sc.title}`);
     if (img && sc.shotNote) s.addText(sc.shotNote, { x: 6.1, y: 5.9, w: 6.73, h: 0.4, fontSize: 12, color: C.accent5, margin: 0, isTextBox: true });
   }
 
