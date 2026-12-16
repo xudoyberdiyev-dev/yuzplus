@@ -280,14 +280,16 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
         </div>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px] lg:items-end">
-        <AvgSearchBox
-          branchId={f.branchId}
-          enabled={!!me.data && !needBranch}
-          picked={sel.single ? [sel.single] : sel.multi}
-          onOpen={(h) => openOne(h.productId, h.name)}
-          onToggle={toggle}
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_220px_220px] lg:items-end">
+        <div className="col-span-2 lg:col-span-1">
+          <AvgSearchBox
+            branchId={f.branchId}
+            enabled={!!me.data && !needBranch}
+            picked={sel.single ? [sel.single] : sel.multi}
+            onOpen={(h) => openOne(h.productId, h.name)}
+            onToggle={toggle}
+          />
+        </div>
         <Select
           multiple
           size="sm"
@@ -589,7 +591,7 @@ function OrderCards({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
         return (
           <li key={r.productId} className="flex gap-3 px-4 py-3">
             <Checkbox
-              className="pt-1"
+              className="self-start pt-1"
               aria-label={ta("select", { name: r.name })}
               checked={isChecked(r, unchecked, overrides)}
               disabled={qty <= 0}

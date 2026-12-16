@@ -15,50 +15,70 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/\/$/);
 }
 
-test("T8-4 / T9: Oʻrtacha sotuv — qidiruv, roʻyxat, bitta dori koʻrinishi, buyurtma roʻyxati", async ({ page }) => {
+test("T8-4 / T9 / V1Y-8: Oʻrtacha sotuv — kartalar, buyurtma jadvali, yon panel, Excel", async ({ page }) => {
   await login(page);
   await page.goto("/avg-sales");
-  // T9-1: tepada katta qidiruv — faqat dorilar
+  // V1Y-8 (egasi 15.12): A varianti — sarlavha, Davr/Zaxira, katta qidiruv, «Buyurtma berish kerak»
+  await expect(page.getByRole("heading", { level: 1, name: "Oʻrtacha sotuv va buyurtma" })).toBeVisible();
   await expect(page.getByPlaceholder("dori nomi, xalqaro nomi yoki shtrix-kod")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Oʻrtacha sotuv va buyurtma tavsiyasi" })).toBeVisible();
-  // OS3 (egasi 12.12): dastur dizayni — sahifa sarlavhasi (h1), taklif rasmidagi qora sarlavha chiziqlari yoʻq
-  await expect(page.getByRole("heading", { level: 1, name: "Oʻrtacha sotuv va buyurtma tavsiyasi" })).toBeVisible();
+  await expect(page.getByText("Davr", { exact: true })).toBeVisible();
+  await expect(page.getByText("Zaxira", { exact: true })).toBeVisible();
   await expect(page.getByTestId("avg-sales-page").locator(".bg-brand-900")).toHaveCount(0);
-  await expect(page.getByText(/^Qizil — 7 kundan kam qoldi/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Buyurtma roʻyxati/ })).toBeVisible();
 
-  // Roʻyxat yuklanishini kutamiz (skelet → jadval yoki boʻsh holat), aks holda count() darhol 0 qaytaradi
-  const first = page.locator("tbody tr").first().getByRole("button");
-  // CEO (barcha filiallar, oʻz filiali yoʻq) — avval filial tanlanadi
+  // CEO (barcha filiallar, oʻz filiali yoʻq) — avval filial tanlanadi; aks holda kartalar va jadval
+  const table = page.getByTestId("avg-order-table");
+  await expect(table).toBeVisible();
+  const first = table.locator("tbody tr").first().getByRole("button");
   await expect(
     first
       .or(page.getByText("Dori topilmadi"))
+      .or(page.getByText("Hozir buyurtma berish kerak boʻlgan dori yoʻq"))
       .or(page.getByText("Filialni tanlang", { exact: true }))
       .first(),
   ).toBeVisible();
+  if ((await page.getByText("Filialni tanlang", { exact: true }).count()) > 0) return;
+  if ((await page.getByText("Dori topilmadi").count()) > 0) return;
+
+  const cards = page.getByTestId("avg-cards");
+  await expect(cards.getByRole("button", { name: /Shoshilinch/ })).toBeVisible();
+  await expect(cards.getByRole("button", { name: /Yaqinda tugaydi/ })).toBeVisible();
+  await expect(cards.getByRole("button", { name: /Yetarli/ })).toBeVisible();
+  const orderCard = cards.getByRole("button", { name: /Buyurtma roʻyxati/ });
+  await expect(orderCard).toBeVisible();
+
+  // Karta bosilsa — shu guruh filtrlanadi, yana bosilsa — olib tashlanadi
+  await cards.getByRole("button", { name: /Yetarli/ }).click();
+  await expect(cards.getByRole("button", { name: /Yetarli/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(table.getByRole("heading", { name: "Yetarli" })).toBeVisible();
+  await cards.getByRole("button", { name: /Yetarli/ }).click();
+  await expect(table.getByRole("heading", { name: "Buyurtma berish kerak" })).toBeVisible();
+
   if ((await first.count()) > 0) {
-    const name = (await page.locator("tbody tr").first().locator(".font-semibold").first().innerText()).trim();
+    // Belgini olib tashlash — «Buyurtma roʻyxati» kartasi kamayadi
+    const box = table.locator("tbody tr").first().getByRole("checkbox");
+    if (await box.isEnabled()) {
+      const before = (await orderCard.innerText()).trim();
+      await box.uncheck({ force: true });
+      await expect(orderCard).not.toHaveText(before);
+      await box.check({ force: true });
+      await expect(orderCard).toHaveText(before);
+      await expect(table.getByRole("button", { name: "Excel — taʼminotchilarga" })).toBeEnabled();
+    }
+    // Dori nomi — batafsil yon panelda (URL ?product=ID), roʻyxat orqada qoladi
     await first.click();
-    // T9-2: bitta dori — URL ?product=ID, taʼminotchilar, seriyalar, «Nega shuncha?»
     await expect(page).toHaveURL(/\/avg-sales\?product=\d+$/);
-    await expect(page.getByTestId("avg-product-view")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Taʼminotchilar — bu dori kimdan kelgan" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Qoldiq seriyalar boʻyicha" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^Nega / })).toBeVisible();
-    await page.getByRole("button", { name: "Roʻyxatga qoʻshish" }).click();
-    await expect(page.getByRole("listitem").filter({ hasText: name }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Excel — taʼminotchiga" }).first()).toBeEnabled();
-  } else {
-    await expect(
-      page
-        .getByText("Dori topilmadi")
-        .or(page.getByText("Filialni tanlang", { exact: true }))
-        .first(),
-    ).toBeVisible();
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByTestId("avg-product-view")).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Taʼminotchilar — bu dori kimdan kelgan" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Qoldiq seriyalar boʻyicha" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: /^Nega / })).toBeVisible();
+    await panel.getByRole("button", { name: "Yopish" }).click();
+    await expect(page).toHaveURL(/\/avg-sales$/);
+    await expect(table).toBeVisible();
   }
 
-  // Telefon koʻrinishi
-  await page.goto("/avg-sales");
+  // Telefon koʻrinishi: kartalar 2×2, jadval → kartochkalar
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("button", { name: "Filtrlar" })).toBeVisible();
+  await expect(cards.getByRole("button", { name: /Shoshilinch/ })).toBeVisible();
+  await expect(table.locator("table")).toHaveCount(0);
 });
