@@ -1,4 +1,4 @@
-import { test, type Browser, type Page } from "@playwright/test";
+import { request, test, type Browser, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 /**
@@ -26,7 +26,7 @@ const ROLES: Role[] = [
     login: "keeper.1",
     extra: ["/opening", "/opening/goods/new", "/inventory-counts/new", "/write-offs/new", "/warehouse-transfers/new"],
   },
-  { dir: "08-yiguvchi", login: "picker.1", phone: true, act: "Yigʻishni boshlash" },
+  { dir: "08-yiguvchi", login: "picker.1", phone: true, act: "Keyingisini olish|Yigʻishni boshlash" },
   { dir: "09-markirovkachi", login: "marker.1", phone: true, act: "Markirovkani boshlash" },
   { dir: "10-haydovchi", login: "driver.1", phone: true },
 ];
@@ -88,9 +88,85 @@ async function login(browser: Browser, baseURL: string | undefined, login: strin
   return { ctx, page };
 }
 
+/** API orqali (faqat runner bazasi): yangi namuna buyurtmalar — navbatda turadigan va markirovkaga yetgan, panellar boʻsh koʻrinmasin. */
+async function stageOrders(baseURL: string | undefined) {
+  const api = async (login: string) => {
+    const ctx = await request.newContext({ baseURL: baseURL ?? "http://localhost:3000" });
+    await ctx.get("/api/auth/csrf");
+    const xsrf = async () => decodeURIComponent((await ctx.storageState()).cookies.find((c) => c.name === "XSRF-TOKEN")?.value ?? "");
+    for (const password of PASSWORDS) {
+      const r = await ctx.post("/api/auth/login", { headers: { "X-XSRF-TOKEN": await xsrf() }, data: { login, password } });
+      if (r.ok()) break;
+    }
+    await ctx.get("/api/auth/csrf");
+    const post = async (url: string, data: unknown = {}) => {
+      const r = await ctx.post(url, { headers: { "X-XSRF-TOKEN": await xsrf() }, data });
+      if (!r.ok()) console.log(`stage ${login} POST ${url} → ${r.status()} ${(await r.text()).slice(0, 200)}`);
+      return r.ok() ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : null;
+    };
+    return { ctx, post };
+  };
+  type Line = { id: number; productId: number; qty: number; reserved?: { batchId?: number }[] };
+  type Detail = {
+    id: number;
+    customerId: number;
+    warehouseId: number;
+    deliveryType: string;
+    paymentType: string;
+    status: string;
+    lines: Line[];
+  };
+  const ceo = await api(process.env.E2E_CEO_LOGIN ?? "ceo");
+  const list = (await (await ceo.ctx.get("/api/orders?size=20")).json().catch(() => ({ items: [] }))) as { items: { id: number }[] };
+  let src: Detail | null = null;
+  for (const o of list.items ?? []) {
+    const d = (await (await ceo.ctx.get(`/api/orders/${o.id}`)).json().catch(() => null)) as Detail | null;
+    if (d?.lines?.length) {
+      src = d;
+      break;
+    }
+  }
+  if (!src) {
+    console.log("stage: manba buyurtma topilmadi");
+    await ceo.ctx.dispose();
+    return;
+  }
+  const ids: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const created = (await ceo.post("/api/orders", {
+      customerId: src.customerId,
+      warehouseId: src.warehouseId,
+      deliveryType: src.deliveryType,
+      paymentType: src.paymentType,
+      lines: src.lines.slice(0, 3).map((l) => ({ productId: l.productId, qty: 1 })),
+    })) as Detail | null;
+    if (!created) continue;
+    let d = (await ceo.post(`/api/orders/${created.id}/submit`)) as Detail | null;
+    if (d?.status && /APPROV/.test(d.status)) d = (await ceo.post(`/api/orders/${created.id}/approve`, {})) as Detail | null;
+    await ceo.post(`/api/orders/${created.id}/time`, { pickMinutes: 20, markMinutes: 10 });
+    ids.push(created.id);
+  }
+  await ceo.ctx.dispose();
+  console.log(`stage: ${ids.length} ta buyurtma navbatga qoʻyildi`);
+  // Bittasini yigʻuvchi API orqali yigʻib qoʻyadi — markirovka navbatida koʻrinadi
+  const picker = await api("picker.1");
+  const next = (await picker.post("/api/orders/pick/next")) as Detail | null;
+  if (next?.id) {
+    const started = ((await picker.post(`/api/orders/${next.id}/pick/start`)) as Detail | null) ?? next;
+    const lines = (started.lines ?? next.lines ?? []).map((l) => ({ lineId: l.id }));
+    await picker.post(`/api/orders/${next.id}/pick/finish`, { lines });
+  }
+  await picker.ctx.dispose();
+}
+
 test.describe("oʻqitish skrinshotlari", () => {
   test.skip(!process.env.OQITISH_SHOTS, "faqat «Oʻqitish skrinshotlari» workflow’ida");
   test.describe.configure({ mode: "serial" });
+
+  test("namuna buyurtmalar (navbat va markirovka uchun)", async ({ baseURL }) => {
+    test.setTimeout(120_000);
+    await stageOrders(baseURL).catch((e: unknown) => console.log("stage xato:", e));
+  });
 
   test("login sahifasi", async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
@@ -181,11 +257,19 @@ test.describe("oʻqitish skrinshotlari", () => {
       if (role.act) {
         await page.goto("/").catch(() => undefined);
         await settle(page);
-        const btn = page.getByRole("button", { name: role.act }).first();
+        const tab = page.getByRole("tab", { name: /^Navbat/ }).first();
+        if (await tab.isVisible().catch(() => false)) await tab.click().catch(() => undefined);
+        await settle(page);
+        const btn = page.getByRole("button", { name: new RegExp(role.act) }).first();
         if (await btn.isVisible().catch(() => false)) {
           await save("/", `${role.act} — oldin`, "amal");
           await btn.click().catch(() => undefined);
           await settle(page);
+          const start = page.getByRole("button", { name: /Yigʻishni boshlash|Markirovkani boshlash/ }).first();
+          if (await start.isVisible().catch(() => false)) {
+            await start.click().catch(() => undefined);
+            await settle(page);
+          }
           await save("/", role.act, "amal");
         }
       }
