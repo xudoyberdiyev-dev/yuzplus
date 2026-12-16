@@ -19,7 +19,7 @@ import { describeError } from "@/features/setup/form-error";
 import { sumMoney } from "@/features/transfers/model";
 import { api, unwrap } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
-import { OPENING_APPROVE, OPENING_CREATE } from "./api";
+import { OPENING_APPROVE, OPENING_CREATE, OPENING_FINANCE } from "./api";
 import {
   emptyFinLine,
   finLinesFrom,
@@ -74,7 +74,7 @@ function Editor(props: {
   const { doc } = props;
   const kind = doc?.kind ?? props.kind;
   const branchId = doc?.branchId ?? props.branchId;
-  const editable = (!doc || doc.status === "DRAFT") && can(me.data, OPENING_CREATE);
+  const editable = (!doc || doc.status === "DRAFT") && can(me.data, OPENING_CREATE) && can(me.data, OPENING_FINANCE);
   const canPost = doc?.status === "DRAFT" && can(me.data, OPENING_APPROVE);
   const accounts = useAccounts(kind === "MONEY" ? branchId : null);
   const save = useSaveFin();

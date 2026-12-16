@@ -25,7 +25,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 
 /**
  * BQ1 — «SmartUp dan ko'chirish»: bitta Excel fayl (varaqlar: Tovar, Mijozlar qarzi, YB qarzi, Kassa va bank). Ruxsat — opening.create;
- * tovar varag'i — qo'shimcha opening.goods; «Hammasini o'tkazish» — opening.approve. Filial doirasi serverda.
+ * tovar varag'i — qo'shimcha opening.goods, qarz/kassa varaqlari — opening.finance; «Hammasini o'tkazish» — opening.approve. Filial doirasi serverda.
  */
 @RestController
 @RequestMapping("/api/opening-import")
@@ -49,7 +49,7 @@ class OpeningImportController {
     }
 
     private static OpeningImports.Rights rights(Authentication auth) {
-        return new OpeningImports.Rights(has(auth, "opening.goods"), has(auth, "prices.cost"), has(auth, "opening.approve"));
+        return new OpeningImports.Rights(has(auth, "opening.goods"), has(auth, "opening.finance"), has(auth, "prices.cost"), has(auth, "opening.approve"));
     }
 
     private static void checkSize(MultipartFile file) {

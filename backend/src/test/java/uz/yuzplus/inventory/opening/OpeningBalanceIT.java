@@ -353,9 +353,13 @@ class OpeningBalanceIT {
         Cookie accountant = loginAs("ACCOUNTANT", p.branchId()); // E3: Buxgalter — o'z filiali
         send(post("/api/opening-balances"), accountant, doc(p)).andExpect(status().isForbidden());
         mvc.perform(get("/api/opening-balances/" + doc).cookie(accountant)).andExpect(status().isOk());
-        // Ombor mudiri — BQ ko'rmaydi
+        // Ombor mudiri (egasi 16.12.2026) — tovar BQ ni koʻradi, lekin oʻtkaza olmaydi
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
-        mvc.perform(get("/api/opening-balances").cookie(keeper)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/opening-balances").cookie(keeper)).andExpect(status().isOk());
+        send(post("/api/opening-balances/" + doc + "/post"), keeper, "").andExpect(status().isForbidden());
+        // Yig'uvchi — BQ ko'rmaydi
+        Cookie picker = loginAs("PICKER", p.branchId());
+        mvc.perform(get("/api/opening-balances").cookie(picker)).andExpect(status().isForbidden());
         // Boshqa filial rahbari — hujjat «yo'q»
         Cookie otherManager = loginAs("BRANCH_MANAGER", other.branchId());
         mvc.perform(get("/api/opening-balances/" + doc).cookie(otherManager)).andExpect(status().isNotFound());
