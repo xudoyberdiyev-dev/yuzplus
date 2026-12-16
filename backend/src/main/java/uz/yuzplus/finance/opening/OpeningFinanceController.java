@@ -66,14 +66,14 @@ class OpeningFinanceController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('opening.create')")
+    @PreAuthorize("hasAuthority('opening.create') and hasAuthority('opening.finance')")
     @Operation(summary = "Qoralama")
     OpeningFinanceDetail create(@Valid @RequestBody OpeningFinanceRequest r) {
         return detail(openings.create(r, actor()));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('opening.create')")
+    @PreAuthorize("hasAuthority('opening.create') and hasAuthority('opening.finance')")
     @Operation(summary = "Qoralamani saqlash")
     OpeningFinanceDetail update(@PathVariable long id, @Valid @RequestBody OpeningFinanceRequest r) {
         openings.update(id, r, actor());
@@ -89,7 +89,7 @@ class OpeningFinanceController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyAuthority('opening.create', 'opening.cancel')")
+    @PreAuthorize("hasAuthority('opening.cancel') or (hasAuthority('opening.create') and hasAuthority('opening.finance'))")
     @Operation(summary = "Qoralamani bekor qilish")
     OpeningFinanceDetail cancel(@PathVariable long id, @Valid @RequestBody OpeningFinanceCancelRequest r) {
         openings.cancel(id, r.reason(), actor());

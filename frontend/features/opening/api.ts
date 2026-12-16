@@ -15,6 +15,8 @@ export type OpeningRequest = components["schemas"]["OpeningRequest"];
 /** Ruxsatlar (T12): yaratish — opening.create + opening.goods, oʻtkazish — opening.approve, oʻtkazilganni bekor qilish — opening.cancel. */
 export const OPENING_CREATE = "opening.create";
 export const OPENING_GOODS = "opening.goods";
+/** Pul BQ (qarz, kassa, bank) — alohida kalit (egasi 16.12.2026: Ombor mudiri faqat tovar BQ). */
+export const OPENING_FINANCE = "opening.finance";
 export const OPENING_APPROVE = "opening.approve";
 export const OPENING_CANCEL = "opening.cancel";
 

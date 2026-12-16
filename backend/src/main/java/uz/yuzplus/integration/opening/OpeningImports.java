@@ -60,7 +60,7 @@ class OpeningImports {
     }
 
     /** Foydalanuvchi huquqlari (controller beradi). */
-    record Rights(boolean goods, boolean cost, boolean approve) {}
+    record Rights(boolean goods, boolean finance, boolean cost, boolean approve) {}
 
     // ===== Reja (ko'rib chiqish va yaratish uchun umumiy) =====
 
@@ -212,6 +212,10 @@ class OpeningImports {
                 }
                 sheet.rows().forEach(r -> goodsRow(p, sheet.name(), r));
             } else {
+                if (!rights.finance() && !sheet.rows().isEmpty()) {
+                    p.error(sheet.name(), null, "openingImport.financeForbidden");
+                    continue;
+                }
                 sheet.rows().forEach(r -> financeRow(p, sheet, r));
             }
         }

@@ -64,6 +64,10 @@ class PermissionMatrixIT {
         // V5-3 (K2): boshlangʻich qoldiqni yakunlash — faqat Direktor
         assertThat(of("DIRECTOR")).contains("opening.lock");
         assertThat(of("ADMIN")).doesNotContain("opening.lock");
+        // Egasi 16.12.2026: Ombor mudiri tovar BQ ni kiritadi; tasdiqlash, yakunlash va pul BQ — Direktorda
+        assertThat(of("WAREHOUSE_MANAGER")).contains("opening.view", "opening.list", "opening.create", "opening.goods")
+                .doesNotContain("opening.approve", "opening.lock", "opening.finance");
+        assertThat(of("DIRECTOR")).contains("opening.finance");
         // V5-1 (DP2): dublikat kartalarni birlashtirish — Direktor, Bosh admin
         assertThat(of("DIRECTOR")).contains("products.merge");
         assertThat(of("ADMIN")).contains("products.merge");
