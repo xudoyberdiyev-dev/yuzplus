@@ -320,6 +320,16 @@ Mijoz: «Kirim qilganda markirovka kodlarini ham kiritsak — omborda kodlar bo�
 - [ ] **MK3 (V3, «Asl belgisi»/Didox bilan):** taʼminotchi e-fakturasidagi kodlar kirimga avtomatik; agregat (blok/pallet) kodlar; «Asl belgisi» bilan solishtirish.
 - Mijozdan javob kerak (boshlashdan oldin): (1) taʼminotchilar kodlarni fayl bilan beradimi yoki faqat qutida; (2) kunlik markirovkali quti/pachka kirimi soni; (3) kirimda kim skanerlaydi; (4) boshida ogohlantirish yoki darhol qatʼiy; (5) hozirgi kodsiz qoldiq — bir marta skanerlab chiqish yoki sotilib tugashini kutish.
 
+## ⏸ V2Q — V2 QOʻSHIMCHALARI (egasi 16.12.2026 14:00–14:04: «tasdiqlasam V2 da bajaramiz», «V2 rejaga olib qoʻy») — V2, EGASI «BOSHLA» DEMAGUNCHA QILMANG
+- [ ] **TVM — TV monitor (televizor ekranlari).** Rasmlar: `design/tv-monitor/` — `tv-1-ombor.png` (ombor, ishchilar uchun) va **`tv-2-rahbar-sodda.png` (rahbar — egasi tanlagan sodda variant)**; `tv-2-ofis.png` — batafsil variant (ixtiyoriy 2-ekran). Talablar: butun ekran 1920×1080, katta shrift, qorongʻi fon, tugmasiz, real vaqt (SSE), bir necha ekran navbat bilan almashishi mumkin; **«ekran kaliti»** (faqat koʻrish, istalgan payt bekor qilinadi, audit); ombor ekraniga pul/tannarx CHIQMAYDI; «Kun yetakchilari» — faqat top 3 (yomonlar koʻrsatilmaydi); rahbar ekrani — 4 savol (bugun qancha sotdik / qancha pul keldi / oylik reja bajariladimi / nimaga eʼtibor), summalar «mln soʻm», har javob ostida yashil/qizil bitta jumla, muammo yoʻq boʻlsa «✅ Hammasi joyida». Kechikkan buyurtma — qizil karta miltillaydi. Filial boʻyicha yoki butun kompaniya.
+- [ ] **TGB — mijozlar uchun Telegram bot:** dorixona oʻz qarzini, akt sverkani, buyurtma holatini soʻraydi (100+ B2B ning birinchi qadami; V2-M4 akt sverka bilan).
+- [ ] **KOʻCH — SmartUp / 1C dan koʻchish ustasi:** mahsulot, mijoz, taʼminotchi, qoldiq, qarz — bir necha qadamda (mavjud import + BQ asosida), xatolar hisoboti. Sotuvdagi eng katta toʻsiqni olib tashlaydi.
+- [ ] **API — ochiq API + webhook’lar** (Korporativ tarif): kalitlar kompaniya boʻyicha, cheklovlar, hujjat.
+- [ ] **ETA — mijozga yetkazish xabari:** «Buyurtmangiz yoʻlda, ~14:30» (Telegram/SMS — SMS pullik provayder, egasi).
+- [ ] **TSD — ombor skaner terminallari** (Android TSD) uchun yigʻish/markirovka rejimi.
+- [ ] **MZ — manzilli saqlash:** javon/yacheyka, yigʻish yoʻnalishi.
+Ustuvorlik taklifi: KOʻCH → TVM → TGB → qolganlari.
+
 ## ⏸ V2 — MIJOZ TALABLARI (25.11.2026, egasi orqali) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 Manba: `docs/notes/v2/mijoz-talablari-25-11.docx`. Egasi qarorlari: 25.11 23:50 soʻrovnoma. Egasi 25.11 23:56: M1–M6 tasdiq kutayotgan rejalarga qoʻshildi; **qaysi versiyada va qachon qilinishi keyin egasi bilan aniqlanadi**. M7 va M5 dagi «5 ta izoh» — mijozdan soʻraladi (javob kelguncha rejaga kiritilmaydi).
 - [ ] **V2-M1 Inventar (korxona mol-mulki)** — oddiy roʻyxat (egasi qarori): nomi, inventar raqami, toifa, qiymati, sotib olingan sana, joyi (filial/xona), mas'ul xodim, holati (ishlayapti/taʼmirda/hisobdan chiqarilgan); xodimga topshirish/qaytarish tarixi (jurnal), xodim ishdan ketsa — undagi buyumlar roʻyxati. Amortizatsiya yoʻq.

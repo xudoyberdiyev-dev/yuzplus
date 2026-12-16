@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><title>TV monitor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",Arial,sans-serif;background:#0b1f1d}
+.tv{width:1920px;height:1080px;background:#0b1f1d;color:#e8f3f1;padding:34px 44px;display:flex;flex-direction:column;gap:24px}
+.hd{display:flex;align-items:center;gap:22px}
+.logo{font-size:34px;font-weight:800;color:#fff}
+.place{font-size:30px;color:#9cc7c1}
+.live{display:flex;align-items:center;gap:10px;font-size:24px;color:#5eead4;margin-left:auto}
+.live i{width:14px;height:14px;border-radius:7px;background:#22c55e;display:inline-block;box-shadow:0 0 0 6px rgba(34,197,94,.2)}
+.clock{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;margin-left:26px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.k{background:#12302d;border-radius:20px;padding:22px 26px;border:2px solid #1d4a45}
+.k .l{font-size:26px;color:#9cc7c1;font-weight:600}
+.k .v{font-size:84px;font-weight:800;line-height:1.05;margin-top:6px;font-variant-numeric:tabular-nums}
+.k .s{font-size:24px;color:#9cc7c1;margin-top:4px}
+.red{color:#f87171}.amb{color:#fbbf24}.grn{color:#4ade80}.teal{color:#5eead4}
+.k.alert{border-color:#7f1d1d;background:#2a1414}
+.row{display:flex;gap:20px;flex:1;min-height:0}
+.panel{background:#12302d;border-radius:20px;padding:20px 24px;border:2px solid #1d4a45;display:flex;flex-direction:column;min-height:0}
+.ph{font-size:28px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:12px}
+.ph small{font-size:22px;color:#9cc7c1;font-weight:500}
+.it{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:2px solid #1a403b;font-size:26px}
+.it .nm{flex:1;min-width:0}
+.it .nm b{display:block;font-size:27px}
+.it .nm span{font-size:21px;color:#9cc7c1}
+.bar{width:220px;height:16px;border-radius:8px;background:#1d4a45;overflow:hidden;flex:none}
+.bar i{display:block;height:100%;background:#2dd4bf}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{border-radius:20px;padding:4px 14px;font-size:22px;font-weight:700;white-space:nowrap}
+.pr{background:#7f1d1d;color:#fecaca}.pa{background:#78350f;color:#fde68a}.pg{background:#14532d;color:#bbf7d0}
+.lead{display:flex;align-items:center;gap:18px;padding:12px 0;border-top:2px solid #1a403b}
+.medal{width:54px;height:54px;border-radius:27px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#0b1f1d;flex:none}
+.ft{background:#0f2a27;border-radius:16px;padding:14px 22px;font-size:26px;display:flex;align-items:center;gap:20px}
+.pg-bar{flex:1;height:22px;border-radius:11px;background:#1d4a45;overflow:hidden}
+.pg-bar i{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,#4ade80)}
+.cap{font-family:Inter,Arial;font-size:22px;color:#334155;background:#fff;padding:16px 44px;width:1920px;line-height:32px}
+.cap b{color:#0f766e}
+</style></head><body>
+
+<!-- ============ OMBOR TV ============ -->
+<div id="t1">
+<div class="tv">
+  <div class="hd"><span class="logo">✚ 100+</span><span class="place">Toshkent ombori · Bugun, 16.12.2026</span><span class="live"><i></i>Jonli</span><span class="clock">14:32</span></div>
+  <div class="kpis">
+    <div class="k alert"><div class="l">Navbatda</div><div class="v">12</div><div class="s"><span class="red">● 3 tasi kechikmoqda</span> (24 soatdan oshgan)</div></div>
+    <div class="k"><div class="l">Hozir yig'ilmoqda</div><div class="v teal">4</div><div class="s">4 ta yig'uvchi ishda</div></div>
+    <div class="k"><div class="l">Bugun yig'ildi</div><div class="v">84</div><div class="s">reja 120 ta</div></div>
+    <div class="k"><div class="l">O'z vaqtida</div><div class="v grn">92%</div><div class="s">84 tadan 77 tasi</div></div>
+  </div>
+  <div class="row">
+    <div class="panel" style="flex:1.25">
+      <div class="ph">Hozir yig'ilmoqda</div>
+      <div class="it"><span class="nm"><b>Sardor A.</b><span>BY-TSH-000412 · «Shifo Dori»</span></span><span class="bar"><i style="width:72%"></i></span><span class="n" style="width:90px;text-align:right">18/25</span><span class="pill pg">12 daq</span></div>
+      <div class="it"><span class="nm"><b>Dilnoza K.</b><span>BY-TSH-000415 · «Med-Plus»</span></span><span class="bar"><i style="width:40%"></i></span><span class="n" style="width:90px;text-align:right">8/20</span><span class="pill pg">9 daq</span></div>
+      <div class="it"><span class="nm"><b>Jasur T.</b><span>BY-TSH-000409 · «Sog'lom Hayot»</span></span><span class="bar"><i style="width:88%"></i></span><span class="n" style="width:90px;text-align:right">22/25</span><span class="pill pa">31 daq</span></div>
+      <div class="it"><span class="nm"><b>Malika Y.</b><span>BY-TSH-000417 · «Farm Lux»</span></span><span class="bar"><i style="width:15%"></i></span><span class="n" style="width:90px;text-align:right">3/20</span><span class="pill pg">4 daq</span></div>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="ph">Navbat <small>— eng eskisi birinchi</small></div>
+      <div class="it"><span class="nm"><b>BY-TSH-000371</b><span>«Nur Farm» · 32 qator</span></span><span class="pill pr">2 kun</span></div>
+      <div class="it"><span class="nm"><b>BY-TSH-000380</b><span>«Shifo Dori» · 14 qator</span></span><span class="pill pr">1 kun 6 s</span></div>
+      <div class="it"><span class="nm"><b>BY-TSH-000384</b><span>«Dori Darmon» · 9 qator</span></span><span class="pill pr">1 kun 1 s</span></div>
+      <div class="it"><span class="nm"><b>BY-TSH-000398</b><span>«Med-Plus» · 18 qator</span></span><span class="pill pa">20 soat</span></div>
+      <div class="it"><span class="nm"><b>BY-TSH-000403</b><span>«Farm Lux» · 11 qator</span></span><span class="pill pg">5 soat</span></div>
+      <div class="it" style="color:#9cc7c1"><span class="nm">… yana 7 ta</span></div>
+    </div>
+    <div class="panel" style="flex:.85">
+      <div class="ph">🏆 Kun yetakchilari</div>
+      <div class="lead"><span class="medal" style="background:#fbbf24">1</span><span class="nm" style="flex:1;font-size:30px;font-weight:700">Sardor A.</span><span class="n" style="font-size:34px;font-weight:800">24</span></div>
+      <div class="lead"><span class="medal" style="background:#cbd5e1">2</span><span class="nm" style="flex:1;font-size:30px;font-weight:700">Dilnoza K.</span><span class="n" style="font-size:34px;font-weight:800">21</span></div>
+      <div class="lead"><span class="medal" style="background:#d97706">3</span><span class="nm" style="flex:1;font-size:30px;font-weight:700">Jasur T.</span><span class="n" style="font-size:34px;font-weight:800">19</span></div>
+      <div style="height:12px"></div>
+      <div class="ph" style="margin-top:auto">Keyingi bosqichlar</div>
+      <div class="it"><span class="nm">Markirovka navbati</span><span class="n" style="font-size:34px;font-weight:800">5</span></div>
+      <div class="it"><span class="nm">Jo'natishga tayyor</span><span class="n" style="font-size:34px;font-weight:800">7</span></div>
+    </div>
+  </div>
+  <div class="ft"><span>Bugungi reja</span><span class="pg-bar"><i style="width:70%"></i></span><span class="n"><b>84 / 120</b> · 70%</span></div>
+</div>
+<div class="cap"><b>Ombor televizori (ishchilar uchun):</b> navbat, kim nimani yig'yapti, kechikayotganlar (qizil), kun rejasi va eng yaxshi 3 yig'uvchi. Pul va tannarx umuman ko'rinmaydi. Ekran o'zi yangilanadi — hech kim tugma bosmaydi. Kechikkan buyurtma paydo bo'lsa, qizil karta miltillaydi.</div>
+</div>
+
+<!-- ============ OFIS TV ============ -->
+<div id="t2">
+<div class="tv">
+  <div class="hd"><span class="logo">✚ 100+</span><span class="place">Butun kompaniya · Bugun, 16.12.2026</span><span class="live"><i></i>Jonli</span><span class="clock">14:32</span></div>
+  <div class="kpis">
+    <div class="k"><div class="l">Bugungi savdo</div><div class="v n" style="font-size:66px">186 450 000</div><div class="s">so'm · kecha shu vaqtga <span class="grn">▲ 12%</span></div></div>
+    <div class="k"><div class="l">Tushgan pul</div><div class="v n" style="font-size:66px">142 300 000</div><div class="s">naqd 38,5 mln · bank 96,8 mln · karta 7 mln</div></div>
+    <div class="k"><div class="l">Yetkazish</div><div class="v"><span class="teal">41</span><span style="font-size:48px;color:#9cc7c1"> / 64</span></div><div class="s">9 ta haydovchi yo'lda · 64%</div></div>
+    <div class="k alert"><div class="l">Diqqat</div><div class="v red" style="font-size:66px">5</div><div class="s">tasdiq kutmoqda · muddati o'tgan qarz <span class="red">96,4 mln</span></div></div>
+  </div>
+  <div class="row">
+    <div class="panel" style="flex:1.3">
+      <div class="ph">Oylik reja <small>— 16 / 31 kun (52%)</small></div>
+      <div style="display:flex;align-items:flex-end;gap:18px;margin:6px 0 14px"><span class="n" style="font-size:64px;font-weight:800">2 730 000 000</span><span style="font-size:28px;color:#9cc7c1;padding-bottom:10px">/ 4 200 000 000 so'm</span></div>
+      <div class="pg-bar" style="height:34px;border-radius:17px;flex:none;position:relative"><i style="width:65%"></i><span style="position:absolute;left:52%;top:-8px;bottom:-8px;border-left:4px dashed #fff"></span></div>
+      <div style="display:flex;justify-content:space-between;font-size:24px;color:#9cc7c1;margin-top:10px"><span>bajarildi <b class="grn">65%</b> — rejadan oldindamiz</span><span>┆ bugungi chiziq 52%</span></div>
+      <div class="ph" style="margin-top:22px">Bugun soatlar bo'yicha savdo</div>
+      <svg width="100%" height="200" viewBox="0 0 900 200"><line x1="0" y1="190" x2="900" y2="190" stroke="#1d4a45" stroke-width="2"/>
+        <g fill="#2dd4bf"><rect x="10" y="150" width="70" height="40" rx="6"/><rect x="100" y="110" width="70" height="80" rx="6"/><rect x="190" y="60" width="70" height="130" rx="6"/><rect x="280" y="40" width="70" height="150" rx="6"/><rect x="370" y="90" width="70" height="100" rx="6"/><rect x="460" y="70" width="70" height="120" rx="6"/></g>
+        <g fill="#1d4a45"><rect x="550" y="100" width="70" height="90" rx="6"/><rect x="640" y="120" width="70" height="70" rx="6"/><rect x="730" y="150" width="70" height="40" rx="6"/><rect x="820" y="170" width="70" height="20" rx="6"/></g></svg>
+      <div style="display:flex;justify-content:space-between;font-size:20px;color:#9cc7c1"><span>08:00</span><span>11:00</span><span>14:00 · hozir</span><span>18:00</span></div>
+    </div>
+    <div class="panel" style="flex:1">
+      <div class="ph">Filiallar — bugun</div>
+      <div class="it"><span class="nm"><b>Toshkent</b><span>yetkazildi 24 / 36</span></span><span class="bar" style="width:260px"><i style="width:100%"></i></span><span class="n" style="width:210px;text-align:right;font-weight:700">92 150 000</span></div>
+      <div class="it"><span class="nm"><b>Samarqand</b><span>yetkazildi 11 / 17</span></span><span class="bar" style="width:260px"><i style="width:63%"></i></span><span class="n" style="width:210px;text-align:right;font-weight:700">58 300 000</span></div>
+      <div class="it"><span class="nm"><b>Andijon</b><span>yetkazildi 6 / 11</span></span><span class="bar" style="width:260px"><i style="width:39%"></i></span><span class="n" style="width:210px;text-align:right;font-weight:700">36 000 000</span></div>
+      <div class="ph" style="margin-top:18px">Diqqat talab qiladi</div>
+      <div class="it"><span class="nm">Tasdiq kutmoqda (kassa, YT, limit)</span><span class="pill pa">5</span></div>
+      <div class="it"><span class="nm">Muddati o'tgan qarz · 14 mijoz</span><span class="pill pr n">96,4 mln</span></div>
+      <div class="it"><span class="nm">Kechikayotgan buyurtmalar</span><span class="pill pr">3</span></div>
+      <div class="it"><span class="nm">Muddati 30 kunda tugaydigan dorilar</span><span class="pill pa">27</span></div>
+    </div>
+  </div>
+</div>
+<div class="cap"><b>Ofis televizori (rahbariyat uchun):</b> bugungi savdo va tushgan pul, oylik reja va «bugungi chiziq» (rejadan oldindami yoki ortdami), yetkazish holati, filiallar solishtiruvi va diqqat talab qiladigan narsalar. Faqat rahbar xonasidagi televizorga ulanadi.</div>
+</div>
+</body></html>
