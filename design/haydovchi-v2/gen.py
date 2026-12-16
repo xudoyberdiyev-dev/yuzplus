@@ -469,13 +469,14 @@ cards = [
  st_card("Yuborilmoqda","sync","var(--inf)","var(--infb)","Navbat yuborilmoqda","2 ta amal serverga ketmoqda. Ilovani yopmang.", extra=sync("send")),
  st_card("Server qabul qilmadi","warn","var(--dn)","var(--dnb)","1 ta amal qabul qilinmadi","«Med Line» toʻlovi: summa buyurtmadan koʻp. Toʻlovni tekshirib qayta saqlang yoki Ombor mudiriga yozing.", btn="Toʻlovni ochish"),
  st_card("Kameraga ruxsat yoʻq","cam","var(--wr)","var(--wrb)","Rasm olish uchun ruxsat kerak","Telefon sozlamalarida «100+ Haydovchi» ga kameradan foydalanishga ruxsat bering.", btn="Sozlamalarni ochish"),
+ st_card("Eslatma (yangi)","bell","var(--stx)","var(--soft)","Med Line yonidasiz — yetkazdingizmi?","Apteka yonida (100 m) 5 daqiqadan koʻp turib, hech narsa belgilanmasa telefonga shu eslatma chiqadi.", btn="Manzilni ochish"),
  st_card("Yuklanmoqda","clock","var(--stx)","var(--soft)","Reys yuklanmoqda…", '<span style="display:block;height:12px;width:80%;background:var(--ln);border-radius:6px;margin:4px 0"></span><span style="display:block;height:12px;width:60%;background:var(--ln);border-radius:6px"></span>'),
 ]
 FILES["Holatlar.dc.html"] = doc("Holatlar", f"""
 <div style="padding:28px 32px;display:flex;flex-direction:column;gap:18px;flex:1">
 <div><div style="font-size:22px;font-weight:600">Maxsus holatlar</div><div class="lab" style="font-size:14px;margin-top:4px">Har holatda: nima boʻldi + nima qilish kerak. Holat doim ikonka, soʻz va rang bilan.</div></div>
 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">{"".join(cards)}</div></div>
-""", w=1340, h=640, root_extra="")
+""", w=1340, h=980, root_extra="")
 
 # Tungi variantlar --------------------------------------------------------
 TUN = ["Main", "Bugun", "Yuklash", "Reys", "Xarita", "Manzil", "Tolov", "Yakun", "Xarajat", "Yana"]
@@ -518,7 +519,7 @@ for row, items in enumerate([ORDER1, ORDER2]):
     for i, (f, t) in enumerate(items):
         boards[f] = {"x": i * 470, "y": row * 1244, "w": 390, "h": 844, "title": t, "page": "kun", "is_interactive": True}
         order.append(f)
-boards["Holatlar.dc.html"] = {"x": 0, "y": 2488, "w": 1340, "h": 640, "title": "15 Holatlar: reys yoʻq, internet, xato, ruxsat, yuklanish", "page": "kun"}
+boards["Holatlar.dc.html"] = {"x": 0, "y": 2488, "w": 1340, "h": 980, "title": "15 Holatlar: reys yoʻq, internet, xato, ruxsat, eslatma, yuklanish", "page": "kun"}
 order.append("Holatlar.dc.html")
 for i, name in enumerate(TUN):
     boards[f"{name}-tun.dc.html"] = {"x": (i % 5) * 470, "y": (i // 5) * 1244, "w": 390, "h": 844, "title": f"{name} — tungi", "page": "tun"}
