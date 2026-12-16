@@ -74,8 +74,8 @@ function defineLayouts(pres, C, roleTitle) {
     title: "Boʻlim",
     background: { color: HEX.brand },
     objects: [
-      { placeholder: { options: { name: "title", type: "title", x: 0.8, y: 3.0, w: 11.7, h: 1.2, fontSize: 44, bold: true, color: C.background1, margin: 0, valign: "top" }, text: "" } },
-      { placeholder: { options: { name: "body", type: "body", x: 0.8, y: 4.25, w: 11.7, h: 1.2, fontSize: 18, color: C.background2, margin: 0, valign: "top" }, text: "" } },
+      { placeholder: { options: { name: "title", type: "title", x: 0.8, y: 3.0, w: 11.7, h: 1.2, fontSize: 44, bold: true, color: C.background1, margin: 0, valign: "top", align: "left" }, text: "" } },
+      { placeholder: { options: { name: "body", type: "body", x: 0.8, y: 4.25, w: 11.7, h: 1.2, fontSize: 18, color: C.background2, margin: 0, valign: "top", align: "left" }, text: "" } },
     ],
     slideNumber: { x: 12.3, y: 7.02, w: 0.6, h: 0.3, fontSize: 10, color: C.background2, align: "right" },
   });
@@ -85,21 +85,48 @@ function defineLayouts(pres, C, roleTitle) {
     margin: [0.5, 0.5, 0.6, 0.5],
     objects: [
       ...footer,
-      { placeholder: { options: { name: "title", type: "title", x: 0.5, y: 0.35, w: 12.3, h: 0.75, fontSize: 30, bold: true, color: C.text2, margin: 0, valign: "middle" }, text: "" } },
+      { placeholder: { options: { name: "title", type: "title", x: 0.5, y: 0.35, w: 12.3, h: 0.75, fontSize: 30, bold: true, color: C.text2, margin: 0, valign: "middle", align: "left" }, text: "" } },
     ],
     slideNumber: { x: 12.3, y: 7.02, w: 0.6, h: 0.3, fontSize: 10, color: C.accent5, align: "right" },
   });
 }
 
-function shotPath(dir, rel) {
-  if (!rel) return null;
-  const p = path.join(dir, "shots", rel);
+// Skrinshot: "00-login.jpg" (fayl) yoki "/cash/close" ("/orders#karta") — manifest.json dagi yoʻl (va turi) boʻyicha.
+function shotPath(dir, R, ref) {
+  if (!ref) return null;
+  if (!ref.startsWith("/")) {
+    const p = path.join(dir, "shots", ref);
+    return fs.existsSync(p) ? p : null;
+  }
+  const [want, kind = "sahifa"] = ref.split("#");
+  const mf = path.join(dir, "shots", R.shots, "manifest.json");
+  if (!fs.existsSync(mf)) return null;
+  const items = JSON.parse(fs.readFileSync(mf, "utf8")).items;
+  const hit =
+    items.find((i) => i.path === want && i.kind === kind) ||
+    (kind === "karta" ? items.find((i) => i.kind === "karta" && i.path.startsWith(want + "/")) : null);
+  if (!hit) return null;
+  const p = path.join(dir, "shots", R.shots, hit.file);
   return fs.existsSync(p) ? p : null;
 }
+
+// Variantlar tartibi: toʻgʻri javob har doim bir joyda turmasin (barqaror, savol raqamiga bogʻliq).
+function shuffled(q, idx) {
+  const order = q.opts.map((_, i) => i);
+  let seed = (idx + 1) * 7919 + q.q.length;
+  for (let i = order.length - 1; i > 0; i--) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    const j = seed % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return { opts: order.map((i) => q.opts[i]), ans: order.indexOf(q.ans) };
+}
+module.exports = { shuffled };
 
 async function build(file) {
   const dir = path.dirname(path.resolve(file));
   const R = JSON.parse(fs.readFileSync(file, "utf8"));
+  R.pages = R.pages.filter((p) => p.keep || shotPath(dir, R, p.shot) || (console.warn(`  skrinshot yoʻq: ${p.shot}`), false));
   const pres = new pptxgen();
   pres.layout = "LAYOUT_WIDE";
   pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
@@ -180,7 +207,7 @@ async function build(file) {
   {
     const s = slide("Sarlavha");
     title(s, "Tizimga kirish");
-    const img = shotPath(dir, "00-login.jpg");
+    const img = shotPath(dir, R, "00-login.jpg");
     if (img) s.addImage({ path: img, x: 0.5, y: 1.35, w: 7.9, h: 4.94, objectName: "Kirish sahifasi" });
     const steps = R.login || [
       "Brauzerda 100+ manzilini oching.",
@@ -201,9 +228,13 @@ async function build(file) {
     s.addText("Har sahifa: nima uchun kerak, qaysi tugma va maydon nima qiladi", { placeholder: "body" });
   }
   for (const p of R.pages) {
+    const img = shotPath(dir, R, p.shot);
+    if (!img && !p.keep) {
+      console.warn(`  skrinshot yoʻq — sahifa tashlab ketildi: ${p.shot}`);
+      continue;
+    }
     const s = slide("Sarlavha");
     title(s, p.title);
-    const img = shotPath(dir, p.shot);
     if (img) s.addImage({ path: img, x: 0.5, y: 1.35, w: 7.9, h: 4.94, objectName: `Skrinshot: ${p.title}` });
     else s.addShape(pres.shapes.RECTANGLE, { x: 0.5, y: 1.35, w: 7.9, h: 4.94, fill: { color: C.background2 }, line: { color: C.accent6 } });
     if (p.menu) {
@@ -237,7 +268,7 @@ async function build(file) {
   for (const sc of R.scenarios) {
     const s = slide("Sarlavha");
     title(s, sc.title);
-    const img = shotPath(dir, sc.shot);
+    const img = shotPath(dir, R, sc.shot);
     const listW = img ? 5.3 : 12.3;
     if (sc.goal) {
       s.addText([{ text: "Natija: ", options: { bold: true, color: HEX.teal } }, { text: sc.goal, options: { color: HEX.text } }], { x: 0.5, y: 1.25, w: listW, h: 0.6, fontSize: 14, margin: 0, valign: "top", isTextBox: true });
@@ -267,7 +298,7 @@ async function build(file) {
       const y = 1.35;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: cw, h: 1.55, fill: { color: HEX.redTint }, line: { color: HEX.redTint }, rectRadius: 0.1, objectName: `Xato ${i + j + 1}` });
       s.addImage({ data: await icon("LuCircleAlert", HEX.red), x: x + 0.25, y: y + 0.25, w: 0.38, h: 0.38 });
-      s.addText(`«${e.msg}»`, { x: x + 0.8, y: y + 0.18, w: cw - 1.0, h: 1.25, fontSize: 13, bold: true, color: HEX.red, margin: 0, valign: "top", isTextBox: true });
+      s.addText(e.msg, { x: x + 0.8, y: y + 0.18, w: cw - 1.0, h: 1.25, fontSize: 13, bold: true, color: HEX.red, margin: 0, valign: "top", isTextBox: true });
       s.addText("Nima boʻldi", { x, y: 3.1, w: cw, h: 0.35, fontSize: 14, bold: true, color: C.accent1, margin: 0, isTextBox: true });
       s.addText(e.what, { x, y: 3.45, w: cw, h: 1.25, fontSize: 14, color: C.text1, margin: 0, valign: "top", isTextBox: true });
       s.addText("Nima qilish kerak", { x, y: 4.8, w: cw, h: 0.35, fontSize: 14, bold: true, color: C.accent1, margin: 0, isTextBox: true });
@@ -286,9 +317,10 @@ async function build(file) {
   for (let i = 0; i < R.quiz.length; i += 2) {
     const part = R.quiz.slice(i, i + 2);
     const s = slide("Sarlavha");
-    title(s, `Savollar ${i + 1}–${i + part.length}`);
+    title(s, part.length > 1 ? `Savollar ${i + 1}–${i + part.length}` : `Savol ${i + 1}`);
     for (let j = 0; j < part.length; j++) {
-      const q = part[j];
+      const q = shuffled(part[j], i + j);
+      q.q = part[j].q;
       const x = 0.5 + j * 6.3;
       const cw = 6.0;
       s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.35, w: cw, h: 5.4, fill: { color: C.background2 }, line: { color: C.background2 }, rectRadius: 0.12, objectName: `Savol ${i + j + 1}` });
@@ -336,7 +368,7 @@ async function build(file) {
   console.log(out);
 }
 
-(async () => {
+if (require.main === module) (async () => {
   for (const f of process.argv.slice(2)) await build(f);
 })().catch((e) => {
   console.error(e);
