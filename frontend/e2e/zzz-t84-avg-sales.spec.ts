@@ -26,7 +26,7 @@ test("T8-4 / T9 / V1Y-8: Oʻrtacha sotuv — kartalar, buyurtma jadvali, yon pan
   await expect(page.getByTestId("avg-sales-page").locator(".bg-brand-900")).toHaveCount(0);
 
   // CEO (barcha filiallar, oʻz filiali yoʻq) — sahifada «Filial» tanlovi, standart birinchi filial (egasi 16.12)
-  await expect(page.getByText("Filial", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("avg-sales-page").getByText("Filial", { exact: true }).first()).toBeVisible();
   const table = page.getByTestId("avg-order-table");
   await expect(table).toBeVisible();
   const first = table.locator("tbody tr").first().getByRole("button");
