@@ -138,7 +138,7 @@
       "OUT": "Kimga",
       "IN": "Kimdan"
     },
-    "approvalHint": "Kassadan 2.000.000,00 soʻmdan katta chiqim — Filial rahbari tasdiqlagach oʻtkaziladi.",
+    "approvalHint": "Kassadan 2.000.000,00 soʻmdan katta chiqim — Direktor yoki Bosh administrator tasdiqlagach oʻtkaziladi.",
     "balance": "«{name}» qoldigʻi: <num>{amount} soʻm</num>"
   },
   "account": {
@@ -171,7 +171,7 @@
     "closedOk": "{account} · {amount} soʻm",
     "title": "Kunni yopish",
     "lastClosed": "Oxirgi yopilgan kun: {date}",
-    "pendingOps": "Tasdiqlashni kutayotgan chiqim bor ({count} ta). Avval Filial rahbari tasdiqlasin yoki rad etsin.",
+    "pendingOps": "Tasdiqlashni kutayotgan chiqim bor ({count} ta). Avval Direktor yoki Bosh administrator tasdiqlasin yoki rad etsin.",
     "income": "Kun kirimi",
     "expense": "Kun chiqimi",
     "expected": "Kutilgan qoldiq",
@@ -403,7 +403,7 @@
     "now": "Hozir",
     "after": "Amaldan keyin",
     "totalNote": "Filial puli jami: {s} soʻm — oʻtkazmada oʻzgarmaydi.",
-    "rule": "Kassadan {s} soʻmdan katta chiqim — Filial rahbari tasdiqlagach oʻtkaziladi.",
+    "rule": "Kassadan {s} soʻmdan katta chiqim — Direktor yoki Bosh administrator tasdiqlagach oʻtkaziladi.",
     "short": "Hisobda pul yetmaydi: qoldiq {s} soʻm. Summani kamaytiring yoki boshqa hisobni tanlang.",
     "post": "Oʻtkazish",
     "send": "Tasdiqqa yuborish",
