@@ -107,43 +107,56 @@ class AvgSalesController {
         }
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"buyurtma-royxati-" + today + ".xlsx\"");
+        record Line(AvgSales.AvgSalesRow row, int qty) {
+        }
+        List<Line> lines = new java.util.ArrayList<>();
+        for (AvgOrderLine l : req.lines()) {
+            AvgSales.AvgSalesRow r = rows.get(l.productId());
+            if (r != null) {
+                lines.add(new Line(r, l.qty()));
+            }
+        }
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {
-            Sheet sheet = wb.createSheet("Buyurtma");
             CellStyle bold = wb.createCellStyle();
             Font font = wb.createFont();
             font.setBold(true);
             bold.setFont(font);
-            Row title = sheet.createRow(0);
-            title.createCell(0).setCellValue("Buyurtma roʻyxati · " + today);
-            title.getCell(0).setCellStyle(bold);
             String[] head = {"№", "Dori", "Ishlab chiqaruvchi", "Taʼminotchi", "Soni", "Quti", "Qutida"};
-            Row h = sheet.createRow(2);
-            for (int i = 0; i < head.length; i++) {
-                Cell c = h.createCell(i);
-                c.setCellValue(head[i]);
-                c.setCellStyle(bold);
+            // V1Y-8: taʼminotchi boʻyicha alohida varaqlar (boʻsh roʻyxat — bitta boʻsh «Buyurtma» varagʻi)
+            Map<String, List<Line>> sheets = OrderListSheets.group(lines, x -> x.row().supplier());
+            if (sheets.isEmpty()) {
+                sheets = Map.of("Buyurtma", List.of());
             }
-            int n = 3;
-            int no = 1;
-            for (AvgOrderLine l : req.lines()) {
-                AvgSales.AvgSalesRow r = rows.get(l.productId());
-                if (r == null) {
-                    continue;
+            for (Map.Entry<String, List<Line>> e : sheets.entrySet()) {
+                Sheet sheet = wb.createSheet(e.getKey());
+                Row title = sheet.createRow(0);
+                title.createCell(0).setCellValue("Buyurtma roʻyxati · " + e.getKey() + " · " + today);
+                title.getCell(0).setCellStyle(bold);
+                Row h = sheet.createRow(2);
+                for (int i = 0; i < head.length; i++) {
+                    Cell c = h.createCell(i);
+                    c.setCellValue(head[i]);
+                    c.setCellStyle(bold);
                 }
-                Row row = sheet.createRow(n++);
-                row.createCell(0).setCellValue(no++);
-                row.createCell(1).setCellValue(r.name());
-                row.createCell(2).setCellValue(r.manufacturer() == null ? "" : r.manufacturer());
-                row.createCell(3).setCellValue(r.supplier() == null ? "" : r.supplier());
-                row.createCell(4).setCellValue(l.qty());
-                if (r.boxQty() != null && r.boxQty() > 1) {
-                    row.createCell(5).setCellValue((l.qty() + r.boxQty() - 1) / r.boxQty());
-                    row.createCell(6).setCellValue(r.boxQty());
+                int n = 3;
+                int no = 1;
+                for (Line l : e.getValue()) {
+                    AvgSales.AvgSalesRow r = l.row();
+                    Row row = sheet.createRow(n++);
+                    row.createCell(0).setCellValue(no++);
+                    row.createCell(1).setCellValue(r.name());
+                    row.createCell(2).setCellValue(r.manufacturer() == null ? "" : r.manufacturer());
+                    row.createCell(3).setCellValue(r.supplier() == null ? "" : r.supplier());
+                    row.createCell(4).setCellValue(l.qty());
+                    if (r.boxQty() != null && r.boxQty() > 1) {
+                        row.createCell(5).setCellValue((l.qty() + r.boxQty() - 1) / r.boxQty());
+                        row.createCell(6).setCellValue(r.boxQty());
+                    }
                 }
+                sheet.setColumnWidth(1, 45 * 256);
+                sheet.setColumnWidth(2, 25 * 256);
+                sheet.setColumnWidth(3, 25 * 256);
             }
-            sheet.setColumnWidth(1, 45 * 256);
-            sheet.setColumnWidth(2, 25 * 256);
-            sheet.setColumnWidth(3, 25 * 256);
             wb.write(response.getOutputStream());
         }
     }
