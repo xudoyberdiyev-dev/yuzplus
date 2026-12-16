@@ -322,6 +322,16 @@ Mijoz: «Kirim qilganda markirovka kodlarini ham kiritsak — omborda kodlar bo�
 - [ ] **MK3 (V3, «Asl belgisi»/Didox bilan):** taʼminotchi e-fakturasidagi kodlar kirimga avtomatik; agregat (blok/pallet) kodlar; «Asl belgisi» bilan solishtirish.
 - Mijozdan javob kerak (boshlashdan oldin): (1) taʼminotchilar kodlarni fayl bilan beradimi yoki faqat qutida; (2) kunlik markirovkali quti/pachka kirimi soni; (3) kirimda kim skanerlaydi; (4) boshida ogohlantirish yoki darhol qatʼiy; (5) hozirgi kodsiz qoldiq — bir marta skanerlab chiqish yoki sotilib tugashini kutish.
 
+## ⏸ AG — 100+ AGENT (savdo agenti ilovasi + supervayzer paneli) — ALOHIDA MAHSULOT, SHU REPODA, KODLASH ~APREL 2027
+Manba: loyiha hujjatlari `claude/100plus-crm/` (qarorlar.md, agent-taklif.md, agent-bir-kuni.md, ekranlar.md) — CRM suhbatida egasi bilan kelishilgan. Toʻliq dizayn (17.12.2026 tayyor, egasi koʻrib chiqmoqda): Claude Design https://claude.ai/artifact/Ndq6Zaew5cz4jNoG8nWbH9 — agent ilovasi (kunduzgi/tungi, 15 ekran) + supervayzer paneli.
+Arxitektura (egasi bilan 16.12.2026 23:30 kelishilgan): alohida repo YOʻQ — `mobile-agent/` (Expo, Android + iPhone, `mobile/` haydovchi ilovasi kabi), backend’da yangi `agent` moduli, supervayzer/CRM sahifalari ERP frontendida yangi boʻlim, baza bitta. Agent buyurtmasi darhol ERP buyurtmasi boʻladi (ofis tasdigʻisiz), qoldiq/narx/qarz — ERP’dan jonli. Sotish: ERP ga qoʻshimcha modul, har agent uchun toʻlov (kompaniyada yoqilmasa koʻrinmaydi).
+**V2 da hisobga olinadigan bogʻliqliklar (hozir kod yozilmaydi, faqat rejalarda eʼtibor):**
+- SA0 / 100+ ID: kirish **telefon raqami + SMS yoki Telegram kodi** bilan ham boʻlishi kerak (agent dizayni shunday); kompaniya boʻyicha modul yoqish/oʻchirish va «har agent uchun» hisoblash imkoniyati.
+- HT (hududlar): mijoz koordinatasi, tuman — agent marshruti va geozona (har apteka uchun radius) shu maʼlumotdan foydalanadi.
+- Rollar: yangi «Savdo agenti», «Supervayzer» (keyin; mavjud operator zonalari/rejalari V132 qayta ishlatiladi).
+- Naqd pul: agent yigʻgan pulni kassir yoki supervayzer qabul qiladi (kompaniya sozlaydi) — ERP kassasiga bogʻlanadi.
+- Haydovchi ilovasidagi «uzilishga chidamli» navbat yondashuvi agent ilovasida ham ishlatiladi.
+
 ## ✅ HT — HUDUDIY SAVDO TAHLILI (egasi 16.12.2026 23:27 «tasdiqlayman», B variant — 3D xarita) — V2
 Dizayn: `design/hudud-tahlili/` — `hudud-1-asos.png` … `hudud-4-mahsulot-zona-telegram.png` (umumiy yechim), **tanlangan koʻrinish B (3D):** `b3d-1-ozbekiston.png`, `b3d-2-hover.png`, `b3d-3-samarqand.png` va ishlaydigan namuna `hududlar-3d.html` (SVG + JS, kutubxonasiz).
 Xarita maʼlumoti: 14 viloyat + 199 tuman chegaralari — npm `react-uzbekistan-map` (MIT) ichidagi geometriya, asl manba geoBoundaries / UN OCHA ROCCA (**CC BY 3.0 IGO — sahifada atributsiya majburiy**). Paket kodi ishga tushirilmaydi: geometriya fayldan maʼlumot sifatida ajratiladi (`scripts/geo-extract-uzmap.py`) va `frontend/public` ga statik JSON qilib qoʻyiladi. Tuman nomlari manbada ruscha-lotincha → 199 tumanning uz-Latn / uz-Cyrl / ru nomlari qoʻlda tuziladi (rasmiy SOATO roʻyxati bilan solishtirib).
