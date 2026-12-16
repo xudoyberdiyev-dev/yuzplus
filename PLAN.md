@@ -321,6 +321,36 @@ Mijoz: «Kirim qilganda markirovka kodlarini ham kiritsak — omborda kodlar bo�
 - [ ] **MK3 (V3, «Asl belgisi»/Didox bilan):** taʼminotchi e-fakturasidagi kodlar kirimga avtomatik; agregat (blok/pallet) kodlar; «Asl belgisi» bilan solishtirish.
 - Mijozdan javob kerak (boshlashdan oldin): (1) taʼminotchilar kodlarni fayl bilan beradimi yoki faqat qutida; (2) kunlik markirovkali quti/pachka kirimi soni; (3) kirimda kim skanerlaydi; (4) boshida ogohlantirish yoki darhol qatʼiy; (5) hozirgi kodsiz qoldiq — bir marta skanerlab chiqish yoki sotilib tugashini kutish.
 
+## ⏸ TK — 20 TA QOʻSHIMCHA TAKLIF (egasi 16.12.2026 14:48: «rejaga olib qoʻy, lekin tasdigʻimni kutsin; qachon boshlaymiz desam, shuni boshlaymiz») — V2, EGASI ANIQ «BOSHLA» DEMAGUNCHA HECH BIRINI QILMANG
+Holat: **egasi tasdigʻini kutmoqda.** Egasi qaysi raqamlarni tanlasa, faqat oʻshalar bajariladi; tanlanmaganlari rejada qoladi. Dizayn (oldin → keyin → foyda): `design/takliflar-20/taklif-1-savdo.png` … `taklif-6-xavfsizlik-sotuv.png`.
+Savdo:
+- TK-1 ★ «Odatda oladi, lekin bu hafta olmadi» roʻyxati (mijozning odatiy buyurtma oraligʻidan oʻtganlar → operatorga qoʻngʻiroq roʻyxati, «Qoʻngʻiroq qildim» belgisi).
+- TK-2 ★ Muddati yaqin dorilarni avval sotish (Muddat nazoratidan chegirma qoʻyish, buyurtmada «avval shu seriyani soting» ogohlantirishi; FEFO).
+- TK-3 Aksiya qoidalari (10+1, summa boʻyicha chegirma; buyurtmada avtomatik qoʻllanadi). SPEC narx qoidasiga tegadi → egasi bilan kelishiladi.
+Ombor va dori xavfsizligi:
+- TK-4 ★ pilotdan oldin — Seriyani qaytarib olish (rekolkatsiya): seriya boʻyicha qaysi aptekaga ketgani, qoldiqni karantinga, aptekalarga xabar, qaytarish hujjatlari.
+- TK-5 ★ Harorat jurnali (sovutkichlar, kuniga 2 marta, meʼyordan chiqsa ogohlantirish + sabab majburiy; GDP).
+- TK-6 Kunlik kichik sanoq (har kuni 10–20 tasodifiy mahsulot, farq darhol).
+Pul:
+- TK-7 ★ pilotdan oldin — Kassa kunini yopish (tizim vs sanalgan, farq boʻlsa sabab majburiy).
+- TK-8 ★ Mijozga qarz eslatmasi Telegram orqali (V2Q TGB bilan birga; akt sverka PDF).
+- TK-9 Tannarxdan past sotuv → direktor tasdigʻi. SPEC ruxsat/narx qoidasiga tegadi → egasi bilan kelishiladi.
+Rahbar:
+- TK-10 ★ pilotdan oldin — Ertalabki Telegram xulosa direktorga (08:00: savdo, tushum, muddati oʻtgan qarz, tugagan tovar, tasdiq kutayotganlar).
+- TK-11 ★ Xarid tavsiyasi (Oʻrtacha sotuv asosida «necha kunda tugaydi» → taʼminotchiga buyurtma loyihasi).
+- TK-12 Filiallar reytingi (savdo, qarz yigʻish %, yetkazish tezligi).
+Xodimlar va oʻqitish:
+- TK-13 ★ Birinchi kirishda qisqa tanishtiruv (rol boʻyicha 5–6 qadam).
+- TK-14 ★ pilotdan oldin — «Muammo yuborish» tugmasi (ekran rasmi + sahifa + foydalanuvchi → egasiga Telegram).
+- TK-15 «Nima yangi» oynasi (yangilanishdan keyin).
+Xavfsizlik va sotuv:
+- TK-16 ★ Faol qurilmalar roʻyxati va qurilmani chiqarib yuborish (Spring Session).
+- TK-17 Ish vaqtidan tashqari kirishni rol boʻyicha cheklash (urinish auditga).
+- TK-18 Har oy zaxiradan tiklash sinovi avtomatik (MON-1 davomi; natija egasiga Telegram).
+- TK-19 ★ 100plus.uz saytida demo kirish (alohida namuna kompaniya, production maʼlumotiga tegmaydi).
+- TK-20 Haqiqiy mijozlar fikri saytda — faqat pilotdan keyin, yozma rozilik bilan; toʻqima fikr/reyting yoʻq (sayt QARORLAR.md).
+Tavsiya (Claude): pilotdan oldin TK-4, TK-7, TK-10, TK-14. Har biri boshlanishidan oldin batafsil reja egasiga koʻrsatiladi.
+
 ## ⏸ UI — INTERFEYSNI SODDALASHTIRISH (egasi 16.12.2026 14:23: «bularni ham V2 rejasiga yozib qoʻy») — V2, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 Dizayn (oldin/keyin): `design/ui-soddalashtirish/ui-1-direktor-menyu.png`, `ui-2-qarzlar-yordam.png`, `ui-3-ishga-tushirish.png`. Qoida: **hech bir sahifa oʻchmaydi** (marshrutlar va ruxsatlar oʻzgarmaydi, eski URL yangi yorliqqa yoʻnaltiriladi), faqat menyudagi joyi oʻzgaradi. Direktor menyusi 41 → ~26 band.
 - **UI-1 Menyuni guruhlash** (`components/shell/nav.ts`, hub-yorliqlar mexanizmi `HUBS` orqali): Kuzatuv = Monitor + Panellar kuzatuvi; Joʻnatish ichida «Quti etiketkalari»; Kirim ichida «Kutilmoqda»; «Kassa va bank» = Kassa + Bank + Toʻlovlar; «Qarzlar» = Mijozlar qarzi + Yetkazib beruvchilar qarzi + Akt sverka; Narxlar ichida Referent narxlar + Savdo zonalari; «Oʻrtacha sotuv» → yangi «Tahlil» guruhi (Direktor analitikasi, Hisobotlar, Oʻrtacha sotuv, Operatorlar KPI); «Xodimlar va rollar» bitta band; Sozlamalar ichiga Kompaniya, Filiallar, Omborlar, Audit.
