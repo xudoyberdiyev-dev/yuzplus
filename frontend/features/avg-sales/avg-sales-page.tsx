@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe, useScopeBranchId } from "@/features/auth/session";
 import { useDictionary } from "@/features/dictionaries/api";
+import { useBranches } from "@/features/employees/api";
 import { searchSuppliers } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
@@ -93,7 +94,13 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
   // ?product=ID — yon panelda bitta dori, ?products=1,2 — tanlangan dorilar (URL da saqlanadi)
   const sel = parseSelection(params.get("product"), params.get("products"));
   const [names, setNames] = useState<Record<number, string>>({});
-  const f: AvgFilter = { ...base, branchId: scope, productIds: sel.multi };
+  // «Barcha filiallar» rejimida (oʻz filiali yoʻq xodim) sahifaning oʻzida filial tanlanadi — standart: birinchi filial
+  const allBranches = scope == null && !!me.data && me.data.branchId == null;
+  const branches = useBranches();
+  const [pageBranch, setPageBranch] = useState<number | null>(null);
+  const branchOpts = (branches.data ?? []).map((b) => ({ value: String(b.id), label: b.name }));
+  const effBranch = scope ?? (allBranches ? (pageBranch ?? branches.data?.[0]?.id ?? null) : null);
+  const f: AvgFilter = { ...base, branchId: effBranch, productIds: sel.multi };
   const [picked, setPicked] = useState<string[]>([]);
   const [today] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tashkent" }));
   const [supplier, setSupplier] = useState<string | null>(null);
@@ -120,7 +127,7 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
   const ready = adopted || defaults.isError;
 
   // Hisob filial boʻyicha: barcha filiallar koʻrinishida (oʻz filiali yoʻq xodim) — avval filial tanlanadi
-  const needBranch = scope == null && !!me.data && me.data.branchId == null;
+  const needBranch = allBranches && effBranch == null;
   const list = useAvgSales(f, !!me.data && !needBranch && ready);
 
   const d = list.data;
@@ -220,6 +227,15 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
           {d?.branchName ? <p className="text-body text-text-secondary">{d.branchName}</p> : null}
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          {allBranches ? (
+            <Select
+              className="col-span-2 sm:w-52"
+              label={t("branch")}
+              value={effBranch == null ? null : String(effBranch)}
+              onChange={(v) => setPageBranch(v ? Number(v) : null)}
+              options={branchOpts}
+            />
+          ) : null}
           <Select
             className="sm:w-52"
             label={ta("period")}
