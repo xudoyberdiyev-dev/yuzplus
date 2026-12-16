@@ -1,0 +1,96 @@
+{
+  "num": "05",
+  "slug": "buxgalter",
+  "shots": "05-buxgalter",
+  "role": "Buxgalter",
+  "icon": "LuCalculator",
+  "tagline": "Hujjatdan pulgacha: kirimni oʻtkazish, toʻlovlar, bank, fakturalar, akt sverka va hisobotlar",
+  "where": "Kompyuterda ishlaydi. Oʻz filiali maʼlumotlari; barcha filiallar — faqat Direktor bergan belgi bilan. Qoldiqlar sahifasi yopiq.",
+  "duties": [
+    { "icon": "LuFileCheck2", "title": "Kirimni oʻtkazish", "text": "Ombor mudiri qabul qilgan kirimni oʻtkazasiz: qoldiq kiradi, YB qarzi va toʻlov kuni yoziladi." },
+    { "icon": "LuWallet", "title": "Toʻlovlar", "text": "Mijozdan toʻlov (MT) va yetkazib beruvchiga toʻlov (YT). YT — Direktor tasdigʻi bilan." },
+    { "icon": "LuLandmark", "title": "Bank", "text": "Bank koʻchirmasini 100+ qoldigʻi bilan solishtirasiz." },
+    { "icon": "LuReceiptText", "title": "Fakturalar", "text": "E-faktura yuborilishi kerak boʻlgan buyurtmalar: № va sanasini kiritasiz." },
+    { "icon": "LuScale", "title": "Akt sverka", "text": "Mijoz yoki taʼminotchi bilan qarzni solishtirish akti." },
+    { "icon": "LuChartColumn", "title": "Hisobotlar", "text": "Savdo, qarz, pul va boshqa hisobotlar — Excelʼga ham." }
+  ],
+  "pages": [
+    { "shot": "/", "title": "Buxgalter bosh sahifasi", "menu": "Bosh sahifa", "why": "Kutayotgan ishlar: oʻtkazish kutayotgan kirimlar, fakturalar, toʻlov kunlari, bonus tasdigʻi.", "controls": [["Har qator", "Bosilsa — tegishli roʻyxat filtr bilan ochiladi."]] },
+    { "shot": "/receipts", "title": "Kirimlar", "menu": "Xarid → Kirim", "why": "«Qabul qilindi» holatidagi kirimlarni oʻtkazasiz.", "controls": [["Qabul qilindi", "Oʻtkazish kutayotganlar."], ["Oʻtkazish", "Hujjat ichida; farq boʻlsa — qaror tanlanadi."]] },
+    { "shot": "/payments", "title": "Toʻlovlar", "menu": "Pul → Toʻlovlar", "why": "MT va YT hujjatlari: holat, summa, hisob.", "controls": [["Yangi toʻlov", "MT yoki YT."], ["Holatlar", "Qoralama, Tasdiqlashda, Oʻtkazilgan."]] },
+    { "shot": "/payments/yt/new", "title": "Yetkazib beruvchiga toʻlov (YT)", "menu": "Toʻlovlar → YT", "why": "Taʼminotchiga pul toʻlash. Tasdiqni faqat Direktor yoki Bosh administrator beradi.", "controls": [["Yetkazib beruvchi", "Kimga."], ["Hisob, Sana, Summa", "Qaysi hisobdan va qancha."], ["Taqsimot", "Qaysi kirim qarziga."], ["Tasdiqqa yuborish", "Direktor tasdigʻidan keyin oʻtadi."]] },
+    { "shot": "/bank", "title": "Bank", "menu": "Pul → Bank", "why": "Bank hisobi koʻchirmasi va solishtirish.", "controls": [["Koʻchirma sanasi, Bankdagi qoldiq", "Bank koʻchirmasidan."], ["Belgilanmagan harakatlar", "Bankda borlarini belgilang."], ["Solishtirishni yozish", "Farq boʻlsa — izoh majburiy."]] },
+    { "shot": "/invoices", "title": "Fakturalar", "menu": "Pul → Fakturalar", "why": "E-faktura yuborilishi kerak boʻlgan buyurtmalar navbati.", "controls": [["Yuborilishi kerak / Yuborildi", "Holatlar."], ["E-faktura № va sanasi", "Fayl ≤ 10 MB."]] },
+    { "shot": "/debts/customers", "title": "Mijozlar qarzi", "menu": "Pul → Mijozlar qarzi", "why": "Qarzlar muddat guruhlari bilan.", "controls": [["Muddat guruhlari", "Kelmagan, 1–30, 31–60, 61–90, 90+ kun."]] },
+    { "shot": "/debts/suppliers", "title": "Yetkazib beruvchilar qarzi", "menu": "Pul → Yetkazib beruvchilar qarzi", "why": "Bizning qarzimiz va toʻlov kunlari.", "controls": [["Toʻlov kuni", "Kechikkan / bugun / 3 kun ichida."]] },
+    { "shot": "/reconciliations", "title": "Akt sverka", "menu": "Pul → Akt sverka", "why": "Kontragent bilan davr boʻyicha qarzni solishtirish akti.", "controls": [["Yangi akt", "Kontragent va davr."], ["Chop etish", "Imzolash uchun."]] },
+    { "shot": "/reports", "title": "Hisobotlar", "menu": "Hisobotlar", "why": "Ruxsatingizga mos hisobotlar katalogi. Har birida filtr, jami va Excel.", "controls": [["Hisobotni tanlash", "Katalogdan."], ["Excelʼga", "Yuklab olish."], ["Qatorni bosish", "Hujjatlari ochiladi."]] }
+  ],
+  "scenarios": [
+    {
+      "title": "Kirimni oʻtkazish",
+      "goal": "tovar sotuvga ochildi, YB qarzi yozildi.",
+      "shot": "/receipts#karta",
+      "steps": [
+        "Bosh sahifa → «Oʻtkazish kutayotgan kirimlar» yoki Kirim → «Qabul qilindi».",
+        "Hujjatni oching. Ombor mudiri sanagan va hujjatdagi sonni solishtiring.",
+        "Farq boʻlsa — qaror: «haqiqiy soni boʻyicha» yoki «hujjat boʻyicha».",
+        "Narxlar va toʻlov kunini tekshiring.",
+        "«Oʻtkazish». Tovar saqlash zonalariga, shikastlangani Karantinga oʻtadi."
+      ]
+    },
+    {
+      "title": "Taʼminotchiga toʻlov (YT)",
+      "goal": "toʻlov Direktor tasdigʻidan oʻtdi, YB qarzi kamaydi.",
+      "shot": "/payments/yt/new",
+      "steps": [
+        "Toʻlovlar → «Yangi» → YT.",
+        "Yetkazib beruvchi, hisob (bank/kassa), sana va summani kiriting.",
+        "Taqsimot: qaysi kirim qarziga — standart eng eskisidan.",
+        "«Tasdiqqa yuborish». Direktor yoki Bosh administrator tasdiqlaydi.",
+        "Tasdiqlangach holat «Oʻtkazilgan» — qarz kamayadi."
+      ]
+    },
+    {
+      "title": "Bank koʻchirmasini solishtirish",
+      "goal": "100+ va bankdagi qoldiq mos yoki farq izohlangan.",
+      "shot": "/bank",
+      "steps": [
+        "Bank → hisobni tanlang.",
+        "Koʻchirma sanasi va bankdagi qoldiqni kiriting.",
+        "Bank koʻchirmasida bor harakatlarni belgilang.",
+        "«Mos» boʻlsa — yozing. Farq boʻlsa — sababini toping, izoh yozing.",
+        "«Solishtirishni yozish»."
+      ]
+    },
+    {
+      "title": "E-faktura yuborilganini belgilash",
+      "goal": "buyurtma fakturasi «Yuborildi».",
+      "shot": "/invoices",
+      "steps": [
+        "Pul → Fakturalar → «Yuborilishi kerak».",
+        "Buyurtmani oching. Soliq tizimida e-fakturani yuboring.",
+        "E-faktura № va sanasini kiriting, faylni biriktiring.",
+        "Saqlang — holat «Yuborildi»."
+      ]
+    }
+  ],
+  "errors": [
+    { "msg": "Taqsimot jami toʻlov summasidan oshib ketdi.", "what": "Qarzlarga taqsimlangan summa toʻlovdan katta.", "do": "Taqsimotdagi summalarni kamaytiring." },
+    { "msg": "Hujjatga uning ochiq qarzidan koʻp taqsimlab boʻlmaydi.", "what": "Bir hujjatga qarzidan ortiq yozilgan.", "do": "Ortiqchasini boshqa hujjatga yoki avansga qoldiring." },
+    { "msg": "Toʻlov sanasi kelajakda boʻlmaydi.", "what": "Sana ertangi kun.", "do": "Bugungi yoki oʻtgan sanani kiriting." },
+    { "msg": "Qabulda farq bor — qarorni tanlang: «haqiqiy soni boʻyicha» yoki «hujjat boʻyicha».", "what": "Kirimni farq qarorisiz oʻtkazmoqchisiz.", "do": "Xarid bilan kelishib, qarorni tanlang." },
+    { "msg": "Bu kirim partiyalaridan sotilgan yoki koʻchirilgan tovar bor — bekor qilib boʻlmaydi.", "what": "Tovar allaqachon harakatda.", "do": "Farqni YB ga qaytarish (QY) bilan rasmiylashtiring." },
+    { "msg": "Bankda hali oʻtmagan yoki 100+ʼga kiritilmagan harakatni tekshiring. Farq bilan yozish uchun izoh majburiy.", "what": "Bank va 100+ qoldigʻi farq qiladi.", "do": "Belgilanmagan harakatlarni koʻring, kerak boʻlsa hujjat kiriting." }
+  ],
+  "quiz": [
+    { "q": "Kirimni oʻtkazganda nima boʻladi?", "opts": ["Hech narsa", "Tovar sotuvga ochiladi, YB qarzi yoziladi", "Mijoz qarzi oshadi", "Kassa kamayadi"], "ans": 1, "why": "Oʻtkazish — qoldiq + qarz + toʻlov kuni bitta tranzaksiyada." },
+    { "q": "YT ni kim tasdiqlaydi?", "opts": ["Buxgalter", "Direktor yoki Bosh administrator", "Filial rahbari", "Kassir"], "ans": 1, "why": "Pulga oid tasdiqlar — faqat Direktor va Bosh administrator." },
+    { "q": "MT summasi qarzlarga qanday taqsimlanadi?", "opts": ["Eng yangisidan", "Eng eskisidan (qoʻlda oʻzgartirsa boʻladi)", "Tasodifiy", "Taqsimlanmaydi"], "ans": 1, "why": "Avtomatik eng eski qarzdan; ortiqcha — avans." },
+    { "q": "Bank qoldigʻi 100+ bilan mos emas. Izohsiz yozsa boʻladimi?", "opts": ["Ha", "Yoʻq — farq bilan izoh majburiy", "Faqat Direktor", "Faqat oy oxirida"], "ans": 1, "why": "Farq bilan solishtirishda izoh majburiy." },
+    { "q": "Buxgalter barcha filiallarni koʻradimi?", "opts": ["Ha, har doim", "Faqat Direktor bergan belgi bilan", "Hech qachon", "Faqat hisobotlarda"], "ans": 1, "why": "Standart — oʻz filiali." },
+    { "q": "Qabulda kam keldi, «haqiqiy soni boʻyicha» tanlandi. Qarz?", "opts": ["Hujjat summasida", "Haqiqiy kelgan tovar summasida", "Nol", "Ikki baravar"], "ans": 1, "why": "Qaror farq qanday yozilishini belgilaydi." },
+    { "q": "E-faktura № qayerga kiritiladi?", "opts": ["Kassa", "Pul → Fakturalar", "Mijoz kartasi", "Sozlamalar"], "ans": 1, "why": "Fakturalar navbati — «Yuborilishi kerak» → «Yuborildi»." },
+    { "q": "Qoldiqlar sahifasi Buxgalterga ochiqmi?", "opts": ["Ha", "Yoʻq", "Faqat telefonda", "Faqat Excel"], "ans": 1, "why": "Buxgalter uchun Qoldiqlar sahifasi yopiq." }
+  ]
+}

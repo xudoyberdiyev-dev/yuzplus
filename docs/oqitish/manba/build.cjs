@@ -94,19 +94,25 @@ function defineLayouts(pres, C, roleTitle) {
 // Skrinshot: "00-login.jpg" (fayl) yoki "/cash/close" ("/orders#karta") — manifest.json dagi yoʻl (va turi) boʻyicha.
 function shotPath(dir, R, ref) {
   if (!ref) return null;
+  let shots = R.shots;
+  const m = /^@([^:]+):(.*)$/.exec(ref);
+  if (m) {
+    shots = m[1];
+    ref = m[2];
+  }
   if (!ref.startsWith("/")) {
     const p = path.join(dir, "shots", ref);
     return fs.existsSync(p) ? p : null;
   }
   const [want, kind = "sahifa"] = ref.split("#");
-  const mf = path.join(dir, "shots", R.shots, "manifest.json");
+  const mf = path.join(dir, "shots", shots, "manifest.json");
   if (!fs.existsSync(mf)) return null;
   const items = JSON.parse(fs.readFileSync(mf, "utf8")).items;
   const hit =
     (kind === "amal" ? items.filter((i) => i.path === want && i.kind === kind).pop() : items.find((i) => i.path === want && i.kind === kind)) ||
     (kind === "karta" ? items.find((i) => i.kind === "karta" && i.path.startsWith(want + "/")) : null);
   if (!hit) return null;
-  const p = path.join(dir, "shots", R.shots, hit.file);
+  const p = path.join(dir, "shots", shots, hit.file);
   return fs.existsSync(p) ? p : null;
 }
 
@@ -245,6 +251,13 @@ async function build(file) {
     if (!img && !p.keep) {
       console.warn(`  skrinshot yoʻq — sahifa tashlab ketildi: ${p.shot}`);
       continue;
+    }
+    if (p.section) {
+      sec = p.section;
+      section(sec);
+      const d = slide("Boʻlim");
+      d.addText(p.section, { placeholder: "title" });
+      d.addText(p.sectionNote || "", { placeholder: "body" });
     }
     const s = slide("Sarlavha");
     title(s, p.title);

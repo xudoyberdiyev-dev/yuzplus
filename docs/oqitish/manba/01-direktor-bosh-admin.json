@@ -1,0 +1,98 @@
+{
+  "num": "01",
+  "slug": "direktor-bosh-admin",
+  "shots": "01-direktor",
+  "role": "Direktor va Bosh administrator",
+  "icon": "LuCrown",
+  "tagline": "Kundalik qarorlar va nazorat: tasdiqlar, pul, kechikishlar, hisobotlar. Bosh administrator — tizim sozlamalari ham",
+  "where": "Kompyuterda ishlaydi. Barcha filiallar. Boshqa rollarning ish sahifalari — oʻsha rol qoʻllanmasida batafsil.",
+  "duties": [
+    { "icon": "LuStamp", "title": "Tasdiqlar", "text": "Kassa/bank chiqimi, YT, kassa kunini yopish, kamomad va katta hisobdan chiqarish — faqat siz." },
+    { "icon": "LuGauge", "title": "Nazorat", "text": "Bosh sahifada pul, qarz, buyurtma holatlari, kechikishlar va filiallar kesimi." },
+    { "icon": "LuChartLine", "title": "Hisobotlar", "text": "Direktor hisobotlari: savdo rejasi, prognoz, yalpi foyda, inkassatsiya." },
+    { "icon": "LuSettings", "title": "Sozlamalar (Bosh administrator)", "text": "Kompaniya, filiallar, omborlar, xodimlar, rollar va ruxsatlar, audit." },
+    { "icon": "LuDatabase", "title": "Ishga tushirish", "text": "Boshlangʻich qoldiq (BQ): eski tizimdagi tovar, qarz va kassa qoldigʻini bir marta kiritish." }
+  ],
+  "pages": [
+    { "shot": "/", "title": "Direktor bosh sahifasi", "menu": "Bosh sahifa", "why": "Eng tepada — sizni kutayotgan tasdiqlar. Pastda pul, qarz, buyurtmalar va filiallar.", "controls": [["Tasdiqlar", "«Koʻrish» — tegishli roʻyxat ochiladi."], ["Buyurtma holatlari", "11 katak: soni, summa, «N kundan oshgan»."], ["Filiallar kesimi", "Har filial koʻrsatkichlari."], ["Eng katta qarzdorlar", "Bosilsa — mijoz qarz kartasi."]] },
+    { "shot": "/approvals", "title": "Tasdiqlash", "menu": "Savdo → Tasdiqlash", "why": "Barcha tasdiq kutayotgan hujjatlar: buyurtmalar, pul chiqimlari, YT, yopilmoqda kunlar.", "controls": [["Tasdiqlash", "Hujjat oʻtadi."], ["Rad etish", "Sabab majburiy."]] },
+    { "shot": "/cash/close", "title": "Kassa kunini tasdiqlash", "menu": "Pul → Kassa → kun", "why": "Kassir sanagan va tizim qoldigʻi. Tasdiqlasangiz — farq tuzatuvchi KO bilan yoziladi.", "controls": [["Sanoq / Tizim qoldigʻi / Farq", "Solishtirish."], ["Tasdiqlash", "Kun «Yopilgan»."], ["Rad etish", "Sabab bilan — kassir qayta sanaydi."]] },
+    { "shot": "/reports", "title": "Hisobotlar", "menu": "Hisobotlar", "why": "Barcha hisobotlar katalogi: savdo, ombor, pul, xodimlar. Tannarx va foyda — faqat sizga.", "controls": [["Sevimlilar", "Yulduzcha — tez ochish."], ["Excel", "Har hisobotda."]] },
+    { "shot": "/debts/customers", "title": "Mijozlar qarzi", "menu": "Pul → Mijozlar qarzi", "why": "Qarz nazorati: muddat guruhlari va eng katta qarzdorlar.", "controls": [["90+ kun", "Eng xavfli qarzlar."]] },
+    { "shot": "/opening", "title": "Boshlangʻich qoldiq (BQ)", "menu": "Ombor → Boshlangʻich qoldiq", "why": "Dasturni ishga tushirishda eski tizimdagi qoldiqlar bir marta kiritiladi: tovar, mijoz va taʼminotchi qarzi, kassa.", "controls": [["Koʻchirish holati", "Qaysi tur kiritildi — katakni bosing."], ["Yangi hujjat", "Turini tanlang."], ["Excelʼdan yuklash", "Faqat qoralama yaratadi."], ["Yakunlash", "Keyin tahrirlash yopiladi."]] },
+    { "section": "Bosh administratorga xos sozlamalar", "sectionNote": "Kompaniya, filial, ombor, xodim, rol va ruxsatlar, audit", "shot": "@01-bosh-admin:/settings/employees", "title": "Xodimlar", "menu": "Sozlamalar → Xodimlar", "why": "Xodim qoʻshish, rol va filial berish, bloklash. Yangi xodimga bir martalik parol beriladi.", "controls": [["Xodim qoʻshish", "Familiya, ism, login, rol, filial, telefon."], ["Bir martalik parol", "Birinchi kirishda xodim oʻzi almashtiradi."], ["Bloklash", "Sabab bilan."]] },
+    { "shot": "@01-bosh-admin:/settings/roles", "title": "Rollar va ruxsatlar", "menu": "Sozlamalar → Rollar va ruxsatlar", "why": "Har rolning ruxsatlar matritsasi. Rol nusxasini yaratish mumkin.", "controls": [["Ruxsat kalitlari", "Belgilash / olib tashlash."], ["Qulf belgisi", "Pul tasdiqlari — boshqa rolga berilmaydi."]] },
+    { "shot": "@01-bosh-admin:/settings/branches", "title": "Filiallar", "menu": "Sozlamalar → Filiallar", "why": "Filial rekvizitlari, kassalar va hisoblar.", "controls": [["Filial kartasi", "Nomi, yuridik nomi, manzil."]] },
+    { "shot": "@01-bosh-admin:/settings/warehouses", "title": "Omborlar", "menu": "Sozlamalar → Omborlar", "why": "Omborlar va zonalari (Asosiy, Sovuq, Seyf, Karantin).", "controls": [["Zonalar", "Qoʻshish, turini belgilash."]] },
+    { "shot": "@01-bosh-admin:/settings", "title": "Sozlamalar", "menu": "Sozlamalar", "why": "Umumiy sozlamalar: pul chegaralari, navbat, bildirishnomalar.", "controls": [["Kassa chiqimi — Direktor tasdigʻi", "Standart 2 000 000,00 soʻm."], ["Kunni yopish — izohsiz ruxsat etilgan farq", "Standart 0 soʻm."]] },
+    { "shot": "@01-bosh-admin:/settings/audit", "title": "Audit jurnali", "menu": "Sozlamalar → Audit jurnali", "why": "Kim, qachon, nima qilgan — eski va yangi qiymatlar bilan.", "controls": [["Filtrlar", "Xodim, hujjat, sana."]] }
+  ],
+  "scenarios": [
+    {
+      "title": "Ertalabki nazorat (10 daqiqa)",
+      "goal": "barcha tasdiqlar hal qilindi, muammolar egasiga yetkazildi.",
+      "shot": "/",
+      "steps": [
+        "Bosh sahifa: tepadagi tasdiqlarni oching — har birini tasdiqlang yoki sabab bilan rad eting.",
+        "«Yopilmoqda» kassa kunlarini tekshiring.",
+        "Buyurtma holatlarida «N kundan oshgan»larni koʻring.",
+        "Toʻlov kunlari: kechikkan va bugungi YB toʻlovlari.",
+        "Eng katta qarzdorlar — Filial rahbariga topshiriq."
+      ]
+    },
+    {
+      "title": "Kassa kunini tasdiqlash",
+      "goal": "kun «Yopilgan» yoki sabab bilan kassirga qaytarildi.",
+      "shot": "/cash/close",
+      "steps": [
+        "Bildirishnoma yoki Telegram: «… kassa kuni yopilmoqda».",
+        "Kun sahifasini oching: sanoq, tizim qoldigʻi, farq va izoh.",
+        "Farq izohi asosli boʻlsa — «Tasdiqlash».",
+        "Aks holda — «Rad etish», sababni yozing: kassir qayta sanaydi.",
+        "Telegramdagi «✓ Tasdiqlash / ✕ Rad etish» tugmalari ham ishlaydi."
+      ]
+    },
+    {
+      "title": "Dasturni ishga tushirish: eski tizimdagi qoldiqni kiritish (BQ)",
+      "goal": "dasturdagi tovar, qarz va kassa qoldigʻi eski tizim bilan bir xil.",
+      "shot": "/opening",
+      "steps": [
+        "Misol: omborda Paratsetamol 500 mg — 120 quti; «Namuna Farm 1» qarzi 5 000 000,00 soʻm; kassada 2 300 000,00 soʻm.",
+        "Ombor → Boshlangʻich qoldiq → «Koʻchirish holati» — qaysi turlar kiritilmagan.",
+        "«Yangi hujjat» → turi (Tovar / Mijoz qarzi / YB qarzi / Kassa). Qoʻlda yoki «Excelʼdan yuklash» (avval shablonni yuklab oling).",
+        "Import faqat qoralama yaratadi. Qatorlarni tekshiring; muddati oʻtgan tovar — Karantin.",
+        "«Oʻtkazish» — qoldiq, qarz yoki kassa jurnalga yoziladi.",
+        "Xato: tovar sotilmagan boʻlsa — hujjatni bekor qiling; aks holda — Inventarizatsiya yoki oddiy hujjat bilan tuzating. Oxirida — yakunlang."
+      ]
+    },
+    {
+      "title": "Yangi xodim qoʻshish (Bosh administrator)",
+      "goal": "xodim tizimga kirdi va oʻz parolini qoʻydi.",
+      "shot": "@01-bosh-admin:/settings/employees",
+      "steps": [
+        "Sozlamalar → Xodimlar → «Xodim qoʻshish».",
+        "Familiya, ism, login, telefon; rol va filialni tanlang.",
+        "Saqlang — bir martalik parol chiqadi. Uni xodimga shaxsan bering.",
+        "Kassir boʻlsa — Kassa → «Kassirlar» da kassaga biriktiring.",
+        "Xodim birinchi kirishda yangi parol qoʻyadi."
+      ]
+    }
+  ],
+  "errors": [
+    { "msg": "Bu kassada kun allaqachon yopilmoqda — Direktor yoki Bosh administrator tasdigʻini kuting.", "what": "Kun tasdiq kutmoqda, kassir qayta yubormoqchi.", "do": "Kun sahifasida tasdiqlang yoki rad eting." },
+    { "msg": "Yopilmoqda paytida kassada oʻzgarish boʻldi — rad eting, kassir qayta sanasin.", "what": "Sanoqdan keyin kassada harakat boʻlgan.", "do": "«Rad etish» — kassir qayta sanaydi." },
+    { "msg": "Bu filialda shu turdagi boshlangʻich qoldiq allaqachon oʻtkazilgan. Farqni oddiy hujjat bilan tuzating.", "what": "BQ ikkinchi marta kiritilmoqda.", "do": "Toʻlov, kassa amali yoki inventarizatsiya bilan tuzating." },
+    { "msg": "Xodimlar chegarasiga yetildi. Kerak boʻlmagan xodimni bloklang yoki litsenziyani kengaytiring.", "what": "Litsenziyadagi xodim soni tugagan.", "do": "Ishlamaydigan xodimni bloklang." },
+    { "msg": "Xarajat limitdan oshgan — uni faqat Direktor yoki Bosh administrator tasdiqlaydi.", "what": "Haydovchi yoʻl xarajati sozlamadagi limitdan katta.", "do": "Chekni koʻrib, tasdiqlang yoki rad eting." }
+  ],
+  "quiz": [
+    { "q": "Pulga oid tasdiqlarni kim beradi?", "opts": ["Filial rahbari", "Faqat Direktor va Bosh administrator", "Buxgalter", "Kassir"], "ans": 1, "why": "Kassa/bank chiqimi, YT, kun yopish, kamomad — faqat Direktor/Admin." },
+    { "q": "Bosh administratorning Direktordan farqi nima?", "opts": ["Farqi yoʻq", "Tizim sozlamalari, xodimlar va rollar ham", "Faqat hisobotlar", "Faqat kassa"], "ans": 1, "why": "Bosh administrator — Direktor + sozlamalar." },
+    { "q": "BQ Excel importi qoldiqni darhol oʻzgartiradimi?", "opts": ["Ha", "Yoʻq — qoralama, «Oʻtkazish» kerak", "Faqat kassani", "Ertaga"], "ans": 1, "why": "Import faqat qoralama yaratadi." },
+    { "q": "Oʻtkazilgan BQ da xato topildi, tovar sotilgan. Nima qilinadi?", "opts": ["Hujjatni tahrirlayman", "Inventarizatsiya yoki oddiy hujjat bilan tuzatiladi", "Bekor qilaman", "Hech narsa"], "ans": 1, "why": "Sotilgan partiyali BQ bekor qilinmaydi." },
+    { "q": "Kassa kunini rad etganda nima boʻladi?", "opts": ["Kun yopiladi", "Kassirga sabab bilan qaytadi, u qayta sanaydi", "Kassa oʻchadi", "Farq avtomatik yoziladi"], "ans": 1, "why": "Rad — sabab bilan, kassirga xabar." },
+    { "q": "Kassa chiqimi tasdigʻi chegarasi qayerda oʻzgartiriladi?", "opts": ["Kassada", "Sozlamalarda", "Hisobotlarda", "Oʻzgarmaydi"], "ans": 1, "why": "«Kassa chiqimi — Direktor tasdigʻi» sozlamasi (standart 2 mln)." },
+    { "q": "Yangi xodim birinchi marta qanday kiradi?", "opts": ["Parolsiz", "Bir martalik parol bilan, keyin oʻzi yangisini qoʻyadi", "PIN bilan", "Telegram orqali"], "ans": 1, "why": "Bir martalik parol → doimiy parol." },
+    { "q": "Kim nima qilganini qayerdan koʻrasiz?", "opts": ["Xabarlar", "Audit jurnali", "Kassa", "Profil"], "ans": 1, "why": "Audit jurnali — eski va yangi qiymatlar bilan." }
+  ]
+}
