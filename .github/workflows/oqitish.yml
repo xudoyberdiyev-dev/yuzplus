@@ -76,6 +76,10 @@ jobs:
       - name: Playwright brauzeri
         working-directory: frontend
         run: timeout 240 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
+      - name: E2E sozlamalari (CI bilan bir xil — markirovkachi qatʼiy navbati eski e2e uchun oʻchiriladi)
+        env:
+          PGPASSWORD: yuzplus
+        run: psql -h localhost -U yuzplus -d yuzplus -c "UPDATE app_setting SET value = 0 WHERE key = 'markerStrictQueue'"
       - name: E2E testlar (namuna maʼlumot yaratadi; yiqilgan test toʻxtatmaydi)
         working-directory: frontend
         run: pnpm e2e || true
@@ -92,6 +96,9 @@ jobs:
           done
           q "UPDATE branch SET legal_name = 'Namuna Distribyutor ' || id || ' MChJ'"
           q "UPDATE company SET name = '100+ Namuna Distribyutor'"
+          # Rol foydalanuvchilari: bitta maʼlum parol (CEO xeshi), birinchi kirish talabi va bloklar olib tashlanadi
+          q "UPDATE employee SET password_hash = (SELECT password_hash FROM employee WHERE login = 'ceo'), must_change_password = false, failed_login_count = 0, status = 'ACTIVE', blocked_reason = NULL WHERE login <> 'ceo'"
+          q "SELECT login, full_name FROM employee ORDER BY id"
       - name: Oʻqitish skrinshotlari
         working-directory: frontend
         env:
