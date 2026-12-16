@@ -4,84 +4,322 @@
   "shots": "10-haydovchi",
   "role": "Haydovchi",
   "icon": "LuTruck",
-  "tagline": "Reys: tovarni qabul qilish, mijozga yetkazish, rasm va naqd pul, reysni yakunlash",
-  "where": "Telefonda: «100+ Haydovchi» Android ilovasi yoki brauzerdagi Haydovchi paneli. Qadamlar ikkalasida bir xil.",
+  "tagline": "«100+ Haydovchi» ilovasi: tovarni qabul qilish, mijozga yetkazish, toʻlov, yoʻl xarajatlari va reysni topshirish",
+  "where": "Asosiy ish joyi — telefondagi «100+ Haydovchi» Android ilovasi. Telefon ishlamasa — brauzerdagi Haydovchi paneli (oxirgi sahifa).",
   "duties": [
     {
       "icon": "LuPackageCheck",
       "title": "Yuklash",
-      "text": "Har buyurtmaning joylar sonini sanab «Qabul qildim». Hammasi qabul qilingach reysni boshlaysiz."
+      "text": "Har buyurtma qutilarini sanab ✓ bosasiz. Farq boʻlsa — «Farq bor». Soʻng «Reysni boshlash»."
     },
     {
       "icon": "LuMapPin",
       "title": "Yetkazish",
-      "text": "Har manzilda: Yetkazildi (rasm bilan), Qisman yoki Yetkazilmadi (sabab bilan)."
+      "text": "Har manzilda: rasm (majburiy), imzo (ixtiyoriy), toʻlov → Yetkazildi, Qisman yoki Yetkazilmadi."
     },
     {
       "icon": "LuBanknote",
-      "title": "Naqd pul",
-      "text": "Naqd toʻlovli buyurtmada olingan summani kiritasiz. Koʻp olish mumkin emas."
+      "title": "Toʻlov",
+      "text": "Naqd, online yoki aralash. Olingan summani aniq kiritasiz — qolgani mijoz qarziga yoziladi."
     },
     {
       "icon": "LuFlagTriangleRight",
-      "title": "Reysni yakunlash",
-      "text": "Naqd pulni kassirga, qaytgan tovarni Ombor mudiriga topshirasiz."
+      "title": "Topshirish",
+      "text": "Reysni yakunlab, naqdni Kassirga, qaytgan tovarni Ombor mudiriga topshirasiz."
     }
   ],
   "pages": [
     {
-      "shot": "/#telefon",
-      "title": "Haydovchi paneli (telefon)",
-      "menu": "Bosh sahifa",
-      "why": "Faol reys: sana, mashina, joylar soni, summa va manzillar roʻyxati.",
+      "shots": [
+        "../ilova/04-yuklash.jpg",
+        "../ilova/05-yuklash-farq.jpg",
+        "../ilova/06-yuklash-tayyor.jpg"
+      ],
+      "title": "Yuklash",
+      "menu": "Reys (reys tuzilganda oʻzi ochiladi)",
+      "why": "Ombordan tovarni qabul qilasiz: har buyurtmaning qutilarini sanab, hujjatdagi son bilan solishtirasiz.",
       "controls": [
         [
-          "Reysim / Yakunlangan reyslar",
-          "Joriy reys va tarix."
+          "✓ (doira)",
+          "Qutilar soni hujjatdagidek — qabul qilindi."
         ],
         [
-          "Reys kartasi",
-          "Raqam, mashina, sana, manzillar soni, holat."
-        ],
-        [
-          "Toʻgʻri · N joy / Farq bor",
-          "Buyurtma joylarini sanab qabul qilish."
+          "Farq bor",
+          "Sanagan son va sababni yozib «Qabul qildim»."
         ],
         [
           "Hammasi toʻgʻri",
           "Barcha buyurtmani birdan qabul qilish."
         ],
         [
-          "Qabul qilindi: 0 / 2",
-          "Nechta buyurtma qabul qilingani."
-        ]
-      ]
-    },
-    {
-      "shot": "/",
-      "title": "Haydovchi paneli (kompyuter)",
-      "menu": "Bosh sahifa",
-      "why": "Xuddi shu panel katta ekranda: reys va manzillar jadvali.",
-      "controls": [
-        [
-          "Buyurtma, Nakladnoy",
-          "Hujjat raqamlari."
+          "Reysni boshlash",
+          "Hammasi ✓ boʻlgach chiqadi — reys «Yoʻlda»."
         ],
         [
-          "Joylar, Summa, Olinadigan",
-          "Nechta quti, buyurtma summasi, olinadigan naqd."
+          "Yoʻl xarajatlari",
+          "Avans va xarajatlar (yoʻlga chiqmasdan ham)."
         ]
       ]
     },
     {
-      "shot": "/profile",
-      "title": "Profil",
-      "menu": "Profil",
-      "why": "Til va parol. Ilovada — 4 xonali PIN ham shu yerda.",
+      "shots": [
+        "../ilova/07-reys.jpg",
+        "../ilova/14-reys-davomi.jpg",
+        "../ilova/15-reys-yakunlash.jpg"
+      ],
+      "title": "Reys: keyingi manzil",
+      "menu": "Reys",
+      "why": "Yoʻldagi asosiy ekran: qaysi mijozga borish, qancha naqd olish kerak va nechta manzil qoldi.",
       "controls": [
         [
-          "Parolni oʻzgartirish",
-          "Eski va yangi parol."
+          "Qoʻldagi naqd / Olinadigan",
+          "Olingan naqd va hali olinadigan naqd."
+        ],
+        [
+          "Yoʻl / Qoʻngʻiroq",
+          "Xaritada yoʻl, mijozga qoʻngʻiroq."
+        ],
+        [
+          "Yetib keldim",
+          "Manzil sahifasini ochadi (joylashuv yoziladi)."
+        ],
+        [
+          "Qolgan",
+          "Qolgan manzillar va ularning holati."
+        ],
+        [
+          "Reysni yakunlash",
+          "Barcha manzil belgilangach chiqadi."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/08-manzil.jpg",
+        "../ilova/09-manzil-tayyor.jpg",
+        "../ilova/11-imzo.jpg"
+      ],
+      "title": "Manzil: rasm, imzo, toʻlov",
+      "menu": "Reys → Yetib keldim",
+      "why": "Mijozga topshirishni shu yerda belgilaysiz. Rasm olinmaguncha «Yetkazildi» ishlamaydi.",
+      "controls": [
+        [
+          "Tovar rasmi",
+          "Kamida 1 ta rasm — majburiy."
+        ],
+        [
+          "Mijoz imzosi",
+          "Ixtiyoriy: mijoz barmogʻi bilan ekranga imzo qoʻyadi."
+        ],
+        [
+          "Toʻlov",
+          "Toʻlov turi va summa (keyingi slayd)."
+        ],
+        [
+          "Yetkazildi",
+          "Hammasi topshirildi."
+        ],
+        [
+          "Qisman / Yetkazilmadi",
+          "Mijoz bir qismini yoki hammasini olmadi."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/09-manzil-tayyor.jpg",
+        "../ilova/10-tolov-qisman.jpg"
+      ],
+      "title": "Toʻlov",
+      "menu": "Manzil → Toʻlov",
+      "why": "Mijozdan qancha va qanday pul olganingizni yozasiz. Kiritilmagan qism mijoz qarziga yoziladi.",
+      "controls": [
+        [
+          "Toʻliq toʻlov / Qisman / Toʻliq qarzga",
+          "Mijoz qancha toʻladi."
+        ],
+        [
+          "Naqd / Online / Aralash",
+          "Qanday toʻladi (karta, Click, Payme, bank)."
+        ],
+        [
+          "Naqd summa",
+          "Qoʻlingizga olgan summa."
+        ],
+        [
+          "Mijoz qarziga",
+          "Olinmagan qism — mijoz qarzi."
+        ],
+        [
+          "Ruxsat soʻrash",
+          "Naqd buyurtmani toʻliq qarzga berish uchun menejer ruxsati."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/12-qisman.jpg",
+        "../ilova/13-yetkazilmadi.jpg"
+      ],
+      "title": "Qisman va Yetkazilmadi",
+      "menu": "Manzil → Qisman / Yetkazilmadi",
+      "why": "Mijoz tovarning bir qismini yoki hammasini olmasa. Qaytgan tovar omborga (karantin) qaytadi.",
+      "controls": [
+        [
+          "Qaytdi",
+          "Har dori qatorida mijoz olmagan miqdor."
+        ],
+        [
+          "Mijoz toʻlaydi",
+          "Qaytgan qism ayirilgan summa (taxminiy)."
+        ],
+        [
+          "Qisman yetkazildi deb belgilash",
+          "Qisman topshirishni saqlash."
+        ],
+        [
+          "Sabab",
+          "Mijoz yopiq, Pul yoʻq, Buyurtma bermagan, Manzil topilmadi, Boshqa."
+        ],
+        [
+          "Yetkazilmadi deb belgilash",
+          "Butun buyurtma qaytdi."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/16-reys-xulosa.jpg"
+      ],
+      "title": "Reys yakuni: topshirish",
+      "menu": "Reys → Reysni yakunlash",
+      "why": "Kassirga qancha naqd va Ombor mudiriga qaysi tovar topshirilishini koʻrsatadi.",
+      "controls": [
+        [
+          "Kassirga topshiring",
+          "Naqd olindi, mijozlar qarziga, Topshiriladi."
+        ],
+        [
+          "Omborga qaytadi",
+          "Qisman va yetkazilmagan buyurtmalar tovari."
+        ],
+        [
+          "Kutilmoqda / Qabul qilindi",
+          "Kassir va Ombor mudiri qabul qilganini koʻrsatadi."
+        ],
+        [
+          "Bosh sahifaga",
+          "Asosiy ekranga qaytish."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/17-yol-xarajatlari.jpg",
+        "../ilova/18-xarajat-yangi.jpg",
+        "../ilova/19-xarajatlarim.jpg"
+      ],
+      "title": "Yoʻl xarajatlari",
+      "menu": "Reys → Yoʻl xarajatlari · Xarajatlar",
+      "why": "Yoqilgʻi, ovqat, yoʻl toʻlovi va boshqa xarajatni darhol yozasiz. Kassir chekni koʻrib tasdiqlaydi.",
+      "controls": [
+        [
+          "Avans",
+          "Berilgan avans va qoldigʻi."
+        ],
+        [
+          "Xarajat qoʻshish",
+          "Turi, summa, qaysi puldan (Avansdan, Yigʻilgan naqddan, Oʻz pulimdan)."
+        ],
+        [
+          "Chek / rasmlar",
+          "Yoqilgʻida chek rasmi majburiy."
+        ],
+        [
+          "Litr, 1 litr narxi, Spidometr",
+          "Yoqilgʻi uchun qoʻshimcha maydonlar."
+        ],
+        [
+          "Holat",
+          "Tasdiq kutilmoqda, Tasdiqlangan, Rad etilgan."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/20-chat.jpg",
+        "../ilova/21-chat-yozishma.jpg"
+      ],
+      "title": "Chat",
+      "menu": "Chat",
+      "why": "Oʻz filialingizdagi Ombor mudiri, Operator va Filial rahbari bilan yozishma.",
+      "controls": [
+        [
+          "Yangi xabar",
+          "Kimga yozishni tanlash."
+        ],
+        [
+          "Xabar yozing…",
+          "Matn; rasm va galereya tugmalari."
+        ],
+        [
+          "Mikrofon",
+          "Bosib turing — ovozli xabar."
+        ],
+        [
+          "Raqamli belgi",
+          "Oʻqilmagan xabarlar soni."
+        ]
+      ]
+    },
+    {
+      "shots": [
+        "../ilova/22-tarix.jpg",
+        "../ilova/23-profil.jpg"
+      ],
+      "title": "Tarix va Profil",
+      "menu": "Tarix · Profil",
+      "why": "Yakunlangan reyslar va shaxsiy sozlamalar.",
+      "controls": [
+        [
+          "Reyslar tarixi",
+          "Sana, manzillar soni, summa, holat."
+        ],
+        [
+          "PIN kodni oʻzgartirish",
+          "Yangi 4 xonali PIN."
+        ],
+        [
+          "Til",
+          "Oʻzbekcha (lotin, kirill) yoki ruscha."
+        ],
+        [
+          "Oflayn navbat",
+          "Internetsiz qilingan, hali yuborilmagan amallar soni."
+        ],
+        [
+          "Chiqish",
+          "Keyin login, parol va yangi PIN soʻraladi."
+        ]
+      ]
+    },
+    {
+      "shot": "/#telefon",
+      "title": "Zaxira: brauzerdagi Haydovchi paneli",
+      "menu": "Bosh sahifa (brauzer)",
+      "why": "Ilova ishlamasa yoki telefon almashsa — 100+ saytiga kirib, shu login bilan ishlaysiz. Qadamlar bir xil.",
+      "controls": [
+        [
+          "Toʻgʻri · N joy / Farq bor",
+          "Buyurtma joylarini qabul qilish."
+        ],
+        [
+          "Hammasi toʻgʻri",
+          "Barchasini birdan qabul qilish."
+        ],
+        [
+          "Reys kartasi",
+          "Raqam, mashina, sana, manzillar."
         ]
       ]
     }
@@ -90,98 +328,170 @@
     {
       "title": "Reysni boshlash: tovarni qabul qilish",
       "goal": "barcha buyurtmalar qabul qilindi, reys «Yoʻlda».",
-      "shot": "/#telefon",
+      "shots": [
+        "../ilova/04-yuklash.jpg",
+        "../ilova/06-yuklash-tayyor.jpg"
+      ],
       "steps": [
-        "Ilovani oching (PIN) yoki panelga kiring. «Reysim»da reysni koʻring.",
-        "Har buyurtmaning qutilarini sanang (Joylar).",
-        "Mos boʻlsa — «Toʻgʻri · N joy». Farq boʻlsa — «Farq bor» va sanagan sonni kiriting.",
-        "Farq qolsa — Ombor mudiriga ayting.",
-        "Hammasi qabul qilingach — «Yuklab boʻlindi — reysni boshlash»."
+        "Ilovani PIN bilan oching — «Yuklash» ekrani oʻzi chiqadi.",
+        "Har buyurtmaning qutilarini sanang («hujjatda N quti»).",
+        "Son mos boʻlsa — ✓ ni bosing.",
+        "Mos boʻlmasa — «Farq bor»: sanagan son va sababni yozib «Qabul qildim». Ombor mudiriga ayting.",
+        "Hammasi belgilangach — «Reysni boshlash»."
       ]
     },
     {
-      "title": "Manzilda: yetkazildi",
-      "goal": "buyurtma yetkazildi, rasm va naqd yozildi.",
-      "shot": "/#telefon",
+      "title": "Manzilda: hammasi yetkazildi",
+      "goal": "buyurtma yetkazildi, rasm va toʻlov yozildi.",
+      "shots": [
+        "../ilova/07-reys.jpg",
+        "../ilova/09-manzil-tayyor.jpg"
+      ],
       "steps": [
-        "Manzilga yetganda «Yetib keldim» (ilovada).",
-        "Tovarni mijozga topshiring.",
-        "«Rasm olish» — kamida 1 ta rasm majburiy.",
-        "Kerak boʻlsa — «Imzo olish».",
-        "Naqd toʻlovda olingan summani kiriting.",
+        "«Keyingi manzil»da «Yoʻl» — xaritada yoʻl. Kerak boʻlsa «Qoʻngʻiroq».",
+        "Yetganda «Yetib keldim».",
+        "Tovarni topshiring va «Tovar rasmi» — suratga oling.",
+        "Mijoz rozi boʻlsa — «Mijoz imzosi».",
+        "Toʻlovni tanlang. Naqdda olingan summani tekshiring.",
         "«Yetkazildi»ni bosing."
       ]
     },
     {
-      "title": "Mijoz hammasini olmadi (qisman) yoki umuman olmadi",
-      "goal": "qaytgan tovar va sabab toʻgʻri yozildi.",
-      "shot": "/#telefon",
+      "title": "Mijoz pulning bir qismini berdi",
+      "goal": "olingan naqd toʻgʻri, qolgani mijoz qarzida.",
+      "shots": [
+        "../ilova/10-tolov-qisman.jpg"
+      ],
       "steps": [
-        "Qisman: «Qisman» → har qatorda «Qaytdi» miqdorini kiriting.",
-        "Pastda «Mijoz toʻlaydi» summasini tekshiring. Rasm oling.",
-        "Hamma tovar qaytsa — «Qisman» emas, «Yetkazilmadi».",
-        "«Yetkazilmadi» → sababni yozing (masalan, «Dorixona yopiq»).",
-        "Qaytgan tovarni mashinada alohida saqlang."
+        "Toʻlovda «Qisman»ni tanlang.",
+        "«Naqd» yoki «Online»ni tanlang.",
+        "Qoʻlingizga olgan summani kiriting.",
+        "«Mijoz qarziga» summasini mijozga ayting.",
+        "«Yetkazildi»ni bosing."
       ]
     },
     {
-      "title": "Reysni yakunlash va pulni topshirish",
-      "goal": "naqd kassada, qaytgan tovar omborda, reys yopildi.",
-      "shot": "/#telefon",
+      "title": "Mijoz bir qismini yoki hammasini olmadi",
+      "goal": "qaytgan tovar va sabab toʻgʻri yozildi.",
+      "shots": [
+        "../ilova/12-qisman.jpg",
+        "../ilova/13-yetkazilmadi.jpg"
+      ],
+      "steps": [
+        "Bir qismini olmasa — «Qisman».",
+        "Har qatorda «Qaytdi» miqdorini kiriting, «Mijoz toʻlaydi»ni tekshiring.",
+        "«Qisman yetkazildi deb belgilash».",
+        "Hech narsa olmasa — «Yetkazilmadi», sababni tanlang.",
+        "«Yetkazilmadi deb belgilash». Qaytgan tovarni mashinada alohida saqlang."
+      ]
+    },
+    {
+      "title": "Yoqilgʻi quydim: xarajat yozish",
+      "goal": "xarajat yozildi, Kassir tasdiqlaydi.",
+      "shots": [
+        "../ilova/18-xarajat-yangi.jpg",
+        "../ilova/17-yol-xarajatlari.jpg"
+      ],
+      "steps": [
+        "«Yoʻl xarajatlari» → «Xarajat qoʻshish».",
+        "Turi: «Yoqilgʻi». Summani yozing.",
+        "Qaysi puldan: odatda «Avansdan».",
+        "Chekni suratga oling (yoqilgʻida majburiy). Litr va narxni yozing.",
+        "«Xarajatni saqlash». Holat — «Tasdiq kutilmoqda»."
+      ]
+    },
+    {
+      "title": "Reysni yakunlash va topshirish",
+      "goal": "naqd kassada, qaytgan tovar omborda, reys «Topshirildi».",
+      "shots": [
+        "../ilova/15-reys-yakunlash.jpg",
+        "../ilova/16-reys-xulosa.jpg"
+      ],
       "steps": [
         "Barcha manzillar belgilangach — «Reysni yakunlash».",
-        "Ekranda «Qoʻldagi naqd» summasini koʻring.",
-        "Yoʻl xarajatlari boʻlsa — cheklarni tayyorlang.",
-        "Naqd pulni kassirga topshiring — kassir sanab qabul qiladi.",
-        "Qaytgan tovarni Ombor mudiriga topshiring."
+        "Internet boʻlsin: oflayn navbat avval yuboriladi.",
+        "«Kassirga topshiring»dagi summani Kassirga bering.",
+        "«Omborga qaytadi»dagi tovarni Ombor mudiriga bering.",
+        "Ikkalasi qabul qilgach — «Qabul qilindi», reys tarixda «Topshirildi»."
       ]
     }
   ],
   "errors": [
     {
-      "msg": "Kamida bitta rasm yuklang — «Yetkazildi» faqat rasm bilan.",
-      "what": "Rasm olinmagan.",
-      "do": "«Rasm olish»ni bosib, tovar topshirilganini suratga oling."
+      "msg": "PIN notoʻgʻri. Yana 3 ta urinish qoldi.",
+      "what": "PIN xato kiritildi.",
+      "do": "Sekin qayta kiriting. 5 marta xato boʻlsa — login va parol bilan kirasiz."
     },
     {
-      "msg": "Hali 2 ta buyurtma qabul qilinmagan. Har buyurtmani joylar soni boʻyicha «Qabul qildim» bilan belgilang.",
-      "what": "Reysni hamma buyurtma qabul qilinmasdan boshlamoqchisiz.",
-      "do": "Qolgan buyurtmalarni sanab «Qabul qildim» bosing."
+      "msg": "Login yoki parol notoʻgʻri. Qayta kiriting yoki Ombor mudiriga murojaat qiling.",
+      "what": "Login yoki parolda xato.",
+      "do": "Katta-kichik harflarni tekshiring. Unutgan boʻlsangiz — Ombor mudiriga ayting."
     },
     {
       "msg": "Joylar soni mos emas: hujjatda 6. Ombor mudiriga xabar bering.",
       "what": "Sanagan qutilar hujjatdagidan farq qiladi.",
-      "do": "Qayta sanang. Farq qolsa — Ombor mudiriga ayting, qabul qilmang."
+      "do": "Qayta sanang. Farq qolsa — «Farq bor» va Ombor mudiriga ayting."
     },
     {
-      "msg": "Naqd summa notoʻgʻri: 0 dan 1 250 000,00 soʻmgacha boʻlishi kerak.",
+      "msg": "Olingan summa kerakli summadan koʻp boʻlishi mumkin emas. Summani tekshiring.",
       "what": "Olinadigan summadan koʻp kiritilgan.",
-      "do": "Mijozdan aslida olingan summani kiriting. Kam olsangiz — farq mijoz qarzida qoladi."
+      "do": "Mijozdan aslida olingan summani kiriting."
     },
     {
-      "msg": "Bu reys sizga biriktirilmagan.",
-      "what": "Boshqa haydovchining reysi.",
-      "do": "Oʻz reysingizni oching yoki Ombor mudiriga murojaat qiling."
+      "msg": "Buyurtma naqd — toʻliq qarzga berish uchun menejer ruxsati kerak.",
+      "what": "Naqd buyurtmani pulsiz bermoqchisiz.",
+      "do": "«Ruxsat soʻrash»ni bosing va javobni kuting yoki mijozdan pul oling."
+    },
+    {
+      "msg": "Qaytgan miqdorni kiriting.",
+      "what": "«Qisman»da hech bir qatorda «Qaytdi» yozilmagan.",
+      "do": "Mijoz olmagan miqdorni kiriting. Hamma tovar qaytsa — «Yetkazilmadi»."
+    },
+    {
+      "msg": "Yoqilgʻi uchun chek rasmini oling.",
+      "what": "Yoqilgʻi xarajatida chek rasmi yoʻq.",
+      "do": "«Suratga olish» bilan chekni suratga oling, keyin saqlang."
+    },
+    {
+      "msg": "Avval oflayn navbatdagi amallar yuborilsin — internetga ulaning.",
+      "what": "Internetsiz qilingan amallar hali serverga ketmagan.",
+      "do": "Internet bor joyga chiqing, biroz kuting — keyin «Reysni yakunlash»."
+    },
+    {
+      "msg": "Kameraga ruxsat berilmagan. Telefon sozlamalarida 100+ Haydovchi uchun kamerani yoqing.",
+      "what": "Ilovaga kamera ruxsati berilmagan.",
+      "do": "Telefon Sozlamalar → Ilovalar → 100+ Haydovchi → Ruxsatlar → Kamera."
     }
   ],
   "quiz": [
     {
+      "q": "Ilovaga har kuni qanday kirasiz?",
+      "opts": [
+        "Har safar login va parol bilan",
+        "4 xonali PIN bilan",
+        "Parolsiz",
+        "SMS kod bilan"
+      ],
+      "ans": 1,
+      "why": "Login va parol bir marta, keyin PIN."
+    },
+    {
       "q": "Reysni qachon boshlash mumkin?",
       "opts": [
         "Darhol",
-        "Barcha buyurtmalar «Qabul qildim» bilan belgilangach",
+        "Barcha buyurtmalar ✓ yoki «Farq bor» bilan qabul qilingach",
         "Kassirga pul topshirgach",
         "Ertasiga"
       ],
       "ans": 1,
-      "why": "Avval har buyurtma joylari sanab qabul qilinadi."
+      "why": "«Reysni boshlash» hammasi qabul qilingach chiqadi."
     },
     {
       "q": "«Yetkazildi» uchun nima majburiy?",
       "opts": [
         "Mijoz imzosi",
-        "Kamida bitta rasm",
-        "Telefon raqami",
+        "Kamida bitta tovar rasmi",
+        "Mijoz telefon raqami",
         "Hech narsa"
       ],
       "ans": 1,
@@ -196,40 +506,40 @@
         "Reysni yakunlash"
       ],
       "ans": 1,
-      "why": "«Qisman» — qaytgan miqdorni kiritasiz."
+      "why": "«Qisman» — har qatorda «Qaytdi» miqdori."
     },
     {
-      "q": "Mijoz hamma tovarni qaytardi. Qaysi tugma?",
+      "q": "Mijoz hamma tovarni qaytardi. Nima qilasiz?",
       "opts": [
         "Qisman",
         "Yetkazilmadi — sabab bilan",
         "Yetkazildi",
-        "Hech qaysi"
+        "Hech narsa"
       ],
       "ans": 1,
-      "why": "Hamma tovar qaytsa — «Yetkazilmadi»."
+      "why": "Butun buyurtma qaytsa — «Yetkazilmadi»."
     },
     {
-      "q": "Mijoz kerakli summadan kam naqd berdi. Nima boʻladi?",
+      "q": "Mijoz 1 250 000 oʻrniga 1 000 000 naqd berdi. Nima qilasiz?",
       "opts": [
-        "Dastur qabul qilmaydi",
-        "Farq mijoz qarzida qoladi",
-        "Farq haydovchidan ushlanadi",
-        "Buyurtma bekor boʻladi"
+        "1 250 000 yozaman",
+        "Toʻlovda «Qisman» va 1 000 000 yozaman",
+        "Yetkazilmadi",
+        "Oʻzimdan qoʻshaman"
       ],
       "ans": 1,
-      "why": "Sotuv qarzi faqat olingan naqd bilan kamayadi."
+      "why": "Qolgan 250 000 mijoz qarziga yoziladi."
     },
     {
-      "q": "Sanagan qutilar hujjatdagidan kam. Nima qilasiz?",
+      "q": "Yoqilgʻi xarajatida nima majburiy?",
       "opts": [
-        "Qabul qilib ketaveraman",
-        "Qayta sanayman, farq qolsa Ombor mudiriga aytaman",
-        "Reysni bekor qilaman",
-        "Kassirga aytaman"
+        "Spidometr",
+        "Chek rasmi",
+        "Izoh",
+        "Hech narsa"
       ],
       "ans": 1,
-      "why": "Joylar soni hujjatdagiga teng boʻlishi kerak."
+      "why": "Yoqilgʻida chek rasmi majburiy."
     },
     {
       "q": "Reys oxirida naqd pul kimga topshiriladi?",
@@ -240,18 +550,46 @@
         "Direktorga"
       ],
       "ans": 1,
-      "why": "Naqd — kassirga, qaytgan tovar — Ombor mudiriga."
+      "why": "Naqd — Kassirga, qaytgan tovar — Ombor mudiriga."
     },
     {
       "q": "Internet yoʻq joyda ilovada belgilasa boʻladimi?",
       "opts": [
         "Yoʻq",
-        "Ha — amallar telefonda navbatga yoziladi va keyin yuboriladi",
+        "Ha — amallar navbatga yoziladi, internet chiqqanda yuboriladi",
         "Faqat rasm",
         "Faqat naqd"
       ],
       "ans": 1,
-      "why": "Ilova oflayn navbat bilan ishlaydi."
+      "why": "Ilova oflayn navbat bilan ishlaydi; reysni yakunlashdan oldin navbat yuborilishi kerak."
+    },
+    {
+      "q": "Ilova ishlamay qoldi. Nima qilasiz?",
+      "opts": [
+        "Ishni toʻxtataman",
+        "Brauzerda 100+ saytiga kirib, Haydovchi panelida davom etaman",
+        "Qogʻozga yozaman",
+        "Uyga ketaman"
+      ],
+      "ans": 1,
+      "why": "Brauzerdagi Haydovchi paneli — zaxira."
     }
+  ],
+  "loginShots": [
+    "../ilova/01-login.jpg",
+    "../ilova/02-pin-set.jpg",
+    "../ilova/03-pin.jpg"
+  ],
+  "login": [
+    "Ilovani oching. «Login» va «Parol»ni yozib «Kirish»ni bosing (faqat birinchi marta).",
+    "4 xonali PIN oʻylab toping va ikki marta kiriting.",
+    "Keyingi safar ilovaga faqat PIN bilan kirasiz.",
+    "PIN 5 marta xato kiritilsa — login va parol qayta soʻraladi.",
+    "Parol va PINni hech kimga aytmang. Unutsangiz — Ombor mudiri yoki Filial rahbariga ayting."
+  ],
+  "help": [
+    "Ekrandagi xato matnini oxirigacha oʻqing — unda nima qilish kerakligi yozilgan.",
+    "Ilovadagi «Chat» orqali Ombor mudiri yoki Operatorga yozing.",
+    "Hal boʻlmasa — Filial rahbariga murojaat qiling."
   ]
 }
