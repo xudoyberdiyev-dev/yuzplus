@@ -68,20 +68,20 @@
           "Kod skanerlanadi (Enter bilan tugaydi)."
         ],
         [
-          "10 / 10 quti · 25 / 25 dona",
-          "Skanerlangan / kerak."
+          "0 / 1 dona, taymer",
+          "Skanerlangan / kerak; qolgan vaqt."
         ],
         [
-          "Skanerlangan kodlar",
-          "Roʻyxat. Xato kodni «Olib tashlash» (sabab bilan)."
+          "Mijozga / Zaxiraga",
+          "Kod kimning nomiga yoziladi."
         ],
         [
-          "Markirovkasiz — tasdiqlash",
-          "Kod talab qilinmaydigan qatorlar tasdigʻi."
+          "Muammo bor, Excelʼdan yuklash",
+          "Ombor mudiriga xabar; kodlarni fayldan yuklash."
         ],
         [
-          "Excelʼga chiqarish → yakunlash",
-          "Saplayn tekshiruvidan keyin buyurtma yakunlanadi."
+          "Markirovkani yakunlash",
+          "Hamma kod skanerlangach."
         ]
       ]
     },
@@ -120,7 +120,7 @@
       "goal": "barcha kodlar skanerlandi, Saplaynʼda tekshirildi, buyurtma hisobdan oʻtkazishga ketdi.",
       "shot": "/#amal",
       "steps": [
-        "Panelda «Navbat»dan buyurtmani tanlang → «Markirovkani boshlash».",
+        "Panelda «Navbat» → «Markirovkani boshlash» (qatʼiy navbat yoqilgan boʻlsa — «Keyingisini olish»).",
         "Butun qutilar uchun faqat quti (SSCC) kodini skanerlang.",
         "Ochiq donalar uchun har donaning kodini skanerlang.",
         "Hisoblagich «kerak»ka teng boʻlguncha davom eting.",

@@ -75,7 +75,7 @@
       ]
     },
     {
-      "shot": "/cash/close",
+      "shot": "@06-kassir:/cash/close",
       "title": "Kassa kunini tasdiqlash",
       "menu": "Pul → Kassa → kun",
       "why": "Kassir sanagan va tizim qoldigʻi. Tasdiqlasangiz — farq tuzatuvchi KO bilan yoziladi.",
@@ -253,7 +253,7 @@
     {
       "title": "Kassa kunini tasdiqlash",
       "goal": "kun «Yopilgan» yoki sabab bilan kassirga qaytarildi.",
-      "shot": "/cash/close",
+      "shot": "@06-kassir:/cash/close",
       "steps": [
         "Bildirishnoma yoki Telegram: «… kassa kuni yopilmoqda».",
         "Kun sahifasini oching: sanoq, tizim qoldigʻi, farq va izoh.",

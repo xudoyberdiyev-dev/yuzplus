@@ -36,24 +36,20 @@
       "why": "Bugungi ishingiz: joriy yigʻish, navbat va bugun yakunlanganlar. Koʻrsatkichlar — oʻz vaqtida va kechikkanlar.",
       "controls": [
         [
+          "Bugungi natijam",
+          "Yigʻilgan buyurtmalar, Oʻz vaqtida, Kechikkan, Oʻrtacha vaqt."
+        ],
+        [
+          "Navbat",
+          "Navbat qatʼiy: «Keyingisini olish» eng eski buyurtmani beradi (shoshilinchlar oldinda)."
+        ],
+        [
           "Mening yigʻishim",
           "Hozir terayotgan buyurtma. Bir vaqtda faqat bitta."
         ],
         [
-          "Navbat",
-          "Keyingi buyurtmalar. Shoshilinchlari tepada."
-        ],
-        [
-          "Yigʻishni boshlash",
-          "Buyurtmani oʻzingizga olasiz, taymer boshlanadi."
-        ],
-        [
           "Bugun yakunlanganlar",
           "Berilgan va sarflangan vaqt, natija."
-        ],
-        [
-          "Oʻz vaqtida / Kechikkan",
-          "Bugungi koʻrsatkichlaringiz."
         ]
       ]
     },
@@ -64,24 +60,24 @@
       "why": "Buyurtmaning har qatori: mahsulot, joyi (zona), partiya, yaroqlilik muddati va miqdor.",
       "controls": [
         [
-          "Joyi",
-          "Mahsulot qaysi zona va javonda turgani."
+          "Taymer",
+          "Berilgan vaqtdan qancha qoldi. Oshsa — qizil, «Kechikdi»."
         ],
         [
-          "Partiya · yaroqli",
-          "Qaysi partiyadan olish kerak (muddati yaqini birinchi)."
-        ],
-        [
-          "Olindi",
-          "Qatorni oldim deb belgilaydi."
+          "Qator",
+          "Mahsulot, partiya, yaroqlilik, zona, miqdor — belgilash katagi bilan."
         ],
         [
           "Boshqa partiyadan oldim",
-          "Koʻrsatilgan partiya topilmasa — boshqasini tanlaysiz."
+          "Koʻrsatilgan partiya topilmasa."
         ],
         [
-          "Yigʻishni yakunlash",
-          "Hamma qator belgilangach bosiladi."
+          "Kartochka, Terish varagʻini chop etish",
+          "Buyurtma kartasi; qogʻoz varaq."
+        ],
+        [
+          "Muammo bor / Yigʻishni yakunlash",
+          "Ombor mudiriga xabar; hamma qator belgilangach yakunlash."
         ]
       ]
     },
@@ -140,12 +136,12 @@
       "goal": "buyurtma yigʻildi, tovar Joʻnatish zonasida, markirovkaga oʻtdi.",
       "shot": "/#amal",
       "steps": [
-        "Panelda «Navbat»ni oching. Eng yuqoridagi buyurtmani oling.",
-        "«Yigʻishni boshlash»ni bosing. Taymer boshlanadi.",
-        "Har qatorda «Joyi»ga boring. Koʻrsatilgan partiyani toping.",
-        "Miqdorni sanang. Qatorda «Olindi» ni bosing.",
-        "Hamma qator belgilangach — partiyalarni tasdiqlang («Ha, shundan oldim»).",
-        "«Yigʻishni yakunlash»ni bosing. Tovarni Joʻnatish zonasiga qoʻying."
+        "Panelda «Navbat» yorligʻini oching.",
+        "«Keyingisini olish» ni bosing — buyurtma sizga beriladi, taymer boshlanadi.",
+        "Har qatorda zonaga boring. Koʻrsatilgan partiyani toping.",
+        "Miqdorni sanang va qator katagini belgilang («Ha, shundan oldim»).",
+        "Hamma qator belgilangach — «Yigʻishni yakunlash».",
+        "Tovarni Joʻnatish zonasiga qoʻying."
       ]
     },
     {
@@ -161,15 +157,15 @@
       ]
     },
     {
-      "title": "Bir nechta buyurtmani birga terish (terish varagʻi)",
-      "goal": "bir aylanishda bir necha buyurtma tovari yigʻildi.",
-      "shot": "/",
+      "title": "Muammo chiqdi: «Muammo bor»",
+      "goal": "Ombor mudiri muammodan darhol xabar topdi.",
+      "shot": "/#amal",
       "steps": [
-        "Navbatda buyurtmalarni belgilang — «terish varagʻiga».",
-        "«Varaqni chop etish» ni bosing.",
-        "«Joy boʻyicha saralash» — ombor boʻylab bir marta aylanasiz.",
-        "Har buyurtmani alohida savatga tering.",
-        "Keyin har buyurtmani panelda odatdagidek tasdiqlab yakunlang."
+        "Tovar joyida yoʻq, yetmaydi yoki qadoq shikastlangan boʻlsa — toʻxtamang.",
+        "«Muammo bor» tugmasini bosing.",
+        "Sababni tanlang: Tovar joyida yoʻq, Miqdor yetmaydi, Qadoq shikastlangan, Partiya mos emas, Yaroqlilik muddati muammosi yoki Boshqa.",
+        "Kerak boʻlsa izoh yozing («Boshqa»da majburiy) → «Muammoni yuborish».",
+        "Taymer davom etadi. Ombor mudiri javobini Xabarlarda kuting, qolgan qatorlarni tering."
       ]
     }
   ],
@@ -268,15 +264,15 @@
       "why": "Natijada «Kechikdi: N daqiqa» yoziladi va koʻrsatkichingizga kiradi."
     },
     {
-      "q": "Terish varagʻi nima uchun kerak?",
+      "q": "Navbatdan buyurtma qanday olinadi?",
       "opts": [
-        "Mijozga berish uchun",
-        "Bir necha buyurtmani bir aylanishda terish uchun",
-        "Kassaga topshirish uchun",
-        "Hisobot uchun"
+        "Roʻyxatdan xohlaganimni tanlayman",
+        "«Keyingisini olish» — dastur eng eski (shoshilinchlar oldinda) buyurtmani beradi",
+        "Ombor mudiri qoʻngʻiroq qiladi",
+        "Operator yuboradi"
       ],
       "ans": 1,
-      "why": "Varaq joy boʻyicha saralanadi — ombor boʻylab bir marta aylanasiz."
+      "why": "Navbat qatʼiy — yigʻuvchi buyurtma tanlamaydi."
     },
     {
       "q": "Muammo boʻlsa (tovar yetmaydi, qadoq shikastlangan) kimga yozasiz?",
