@@ -90,10 +90,11 @@ jobs:
           q() { psql -h localhost -U yuzplus -d yuzplus -c "$1" || true; }
           q "UPDATE counterparty SET name = CASE WHEN is_customer THEN 'Namuna Farm ' ELSE 'Namuna Taʼminot ' END || id, legal_name = CASE WHEN is_customer THEN 'Namuna Farm ' ELSE 'Namuna Taʼminot ' END || id || ' MChJ'"
           q "UPDATE manufacturer SET name = 'Namuna Zavod ' || id, short_name = 'NZ-' || id"
-          for t in product category warehouse branch employee counterparty_contact; do
+          for t in product category warehouse branch employee counterparty_contact price_type; do
             col=name; [ "$t" = employee ] && col=full_name
             q "UPDATE $t SET $col = btrim(regexp_replace($col, '\s*\mE2E\M\s*', ' ', 'g')) WHERE $col ~ '\mE2E\M' AND btrim(regexp_replace($col, '\s*\mE2E\M\s*', ' ', 'g')) <> ''"
           done
+          q "UPDATE batch SET number = replace(number, 'E2E', 'NM') WHERE number LIKE '%E2E%'"
           q "UPDATE branch SET legal_name = 'Namuna Distribyutor ' || id || ' MChJ'"
           q "UPDATE company SET name = '100+ Namuna Distribyutor'"
           # Rol foydalanuvchilari: bitta maʼlum parol (CEO xeshi), birinchi kirish talabi va bloklar olib tashlanadi
