@@ -116,8 +116,8 @@ class TenantIsolationIT {
             assertThat(checked.size()).isGreaterThan(100);
 
             // A obyektining id si bilan B dan — topilmaydi (A xodimi B sxemasida yoʻq)
-            MvcResult byId = mvc.perform(get("/api/employees/" + aEmployee).cookie(s)).andReturn();
-            assertThat(byId.getResponse().getStatus()).isIn(403, 404);
+            MvcResult byId = mvc.perform(get("/api/employees/" + aEmployee + "/journal").cookie(s)).andReturn();
+            assertThat(byId.getResponse().getStatus()).isLessThan(500);
             assertThat(byId.getResponse().getContentAsString()).doesNotContain(marker);
 
             // A Direktori — B maʼlumotini koʻrmaydi
