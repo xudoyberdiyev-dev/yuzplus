@@ -1,6 +1,6 @@
 # SA0 — bitta dasturda bir nechta kompaniya va «100+ ID» (batafsil reja)
 
-> **Holat:** REJA. Kod, migratsiya va production oʻzgarishi YOʻQ — egasi rasmlarni koʻrib «tasdiqlayman» deganidan keyingina boshlanadi.
+> **Holat:** egasi 17.12.2026 11:36 «boshla» dedi. SA0-1 — 17.12 14:00 oynasida (4-boʻlim oxiri). Production oʻzgarishi — faqat relizda (27.12 / 10.01).
 > Tayyorlandi: 17.12.2026 06:00 oynasi. Manbalar: PLAN.md (SA, KS, KOʻCH/V2Q, HT, AG, B2B, 16.12 20:03 va 23:31 qarorlari), SPEC 2, 11, 12, 13, CLAUDE.md 6a (reliz tartibi), kodni tekshirish (161 jadval, 155 migratsiya).
 > Rasmlar: `design/v2-sa0/` (1–4, oddiy tilda «oldin/keyin»).
 
@@ -138,6 +138,17 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 | **SA0-4** | Yangi kompaniya yaratish + izolyatsiya | `CompanyProvisioner`, kompaniya baza rollari (`SET ROLE`), **izolyatsiya testlari** (6-boʻlim) | 2-reliz |
 | **SA0-5** | Super admin paneli (minimal) | `/admin`: kirish + TOTP 2FA, kompaniyalar roʻyxati, kompaniya kartasi (umumiy holat), «Yangi kompaniya» ustasi (nomi, STIR, soha, direktor), toʻxtatish/yoqish, platforma auditi; uch tilda | 2-reliz |
 | **SA0-6** | Yakuniy tekshiruv | 3 kompaniya bilan yuklama sinovi, reliz/rollback mashqi, hujjatlar (DEPLOY, RAILWAY), OQ prezentatsiyasiga «Kompaniya tanlash» slaydi | 2-reliz (10.01 yoki egasi aytgan sana) |
+
+**Holat (17.12.2026 14:00 oynasi):** SA0-1 — kod yozildi (pastdagi «SA0-1 natijasi»). Keyingisi — SA0-2.
+
+### SA0-1 natijasi (17.12 14:00 oyna)
+- `shared/tenant`: `Tenant` (sxema nomi faqat `public` / `c_NNNN` / `sa0_none` — SQL ga matn boʻlib tushgani uchun oq roʻyxat), `TenantContext` (ThreadLocal, `runAs/callAs/wrap`), `TenantDataSource` (asosiy Hikari hovuzi va hujjat raqamlash hovuzi oʻraladi; har ulanishda `search_path = <sxema>, ext`, fizik ulanishga bir marta — kesh; `SET` avtomatik commit rejimida), `TenantFilter` (eng birinchi filtr, Spring Session’dan oldin), `Tenants.forEachActive` (SA0-1 da roʻyxat = faqat 1-kompaniya).
+- **Kontekstsiz ulanish:** `yuzplus.tenant.strict=false` (1-reliz standarti) — 1-kompaniyaga yoʻnaltiriladi, hisoblanadi va ishga tushgandan keyingi birinchi 20 holat WARN + stek bilan loglanadi (qayerda kontekst unutilgani koʻrinsin). `true` — boʻsh sxema `sa0_none` → xato (fail-closed; `TenantDataSourceIT`). **Qatʼiy rejim SA0-4 da majburiy** (ikkinchi kompaniyadan oldin): ishga tushish (Flyway, Hibernate tekshiruvi) va IT testlar uchun ikki sxemali test asosi bilan birga.
+- 8 ta rejali ish `forEachActive` orqali (SystemErrors, TelegramDailyReport, OrderQueue, TripReminders, ChatReminders, Messages, ReceiptReminders, ExpectedReceiptReminders); `NotificationStream.heartbeat` — maʼlumotsiz; `HealthAlerts` — tizim darajasi (SA0-2 da platformaga). Spring Session tozalash cron’i — SA0-3 da `platform.SPRING_SESSION`.
+- 7a-1 ✅ (raqamlash hovuzi oʻraladi), 7a-3 ✅ (`Orders.facetCache` kaliti), 7a-4 ✅ (`NotificationStream` kaliti kompaniya + xodim; `RateLimits` ham), 7a-5 ✅ (`TelegramApprovals`, `DirectorOverviewController` — `TenantContext.wrap`). 7a-2 (pg_notify payload’ida sxema) — **SA0-4 ga koʻchirildi**: payload formatini oʻzgartirish eski kod bilan orqaga mos emas; hozir LISTEN oqimi 1-kompaniya kontekstida.
+- `search_path` / `RESET ALL` / `DISCARD ALL` / `SET ROLE` ni ilova kodida ishlatish taqiqlangan (`TenantTest` matn tekshiruvi) — kesh toʻgʻriligi uchun.
+- «Yangi imkoniyatlar»: V157 `company_feature` (`new_features` = oʻchiq), `Features.isOn/require/enabledKeys`, `GET/PUT /api/settings/features` (koʻrish — settings.view, oʻzgartirish — settings.edit = Direktor; audit `settings.feature`), `/api/auth/me` → `features[]`; frontend: Sozlamalar → «Yangi imkoniyatlar» (Switch + tasdiq oynasi), `useFeature()`.
+- Testlar: `TenantDataSourceIT` (2 sxema, bir xil kod; A→B→A bitta ulanishda `prepareThreshold=1` bilan; qatʼiy rejim xatosi; bekor qilingan tranzaksiya; 6 oqim × 200 parallel; fon oqimiga uzatish), `TenantTest`, `NotificationStreamTenantTest`, `RateLimitsTest.perCompany`, `FeaturesIT`, `use-feature.test.ts`.
 
 Taxminiy muddat: 6 oyna ≈ 2 kun (tasdiqlangan kundan). KOʻCH, HT-1…3 va UI-1/2/5/6 — SA0-3 dan keyin parallel boshlanishi mumkin (ular kompaniya ichida ishlaydi).
 

@@ -524,7 +524,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1216,7 +1216,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -1705,7 +1705,7 @@
       },
       "put" : {
         "description" : "Sotuvchi zona, xaridor ombori, izoh va qatorlar almashtiriladi. Faqat qoralama.",
-        "operationId" : "update_23",
+        "operationId" : "update_24",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2010,7 +2010,7 @@
     "/api/branches/{id}" : {
       "put" : {
         "description" : "Kod o'zgarmaydi.",
-        "operationId" : "update_22",
+        "operationId" : "update_23",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3348,7 +3348,7 @@
         "tags" : [ "counterparties" ]
       },
       "put" : {
-        "operationId" : "update_21",
+        "operationId" : "update_22",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4922,7 +4922,7 @@
     },
     "/api/dictionaries/{kind}/{id}" : {
       "put" : {
-        "operationId" : "update_20",
+        "operationId" : "update_21",
         "parameters" : [ {
           "in" : "path",
           "name" : "kind",
@@ -5144,7 +5144,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_37",
+        "operationId" : "list_38",
         "responses" : {
           "200" : {
             "content" : {
@@ -5311,7 +5311,7 @@
     "/api/employees/{id}" : {
       "put" : {
         "description" : "Login, rol yoki filial oʻzgarsa ochiq sessiyalari tugatiladi.",
-        "operationId" : "update_19",
+        "operationId" : "update_20",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5875,7 +5875,7 @@
         "tags" : [ "expected-receipt" ]
       },
       "put" : {
-        "operationId" : "update_18",
+        "operationId" : "update_19",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -6708,7 +6708,7 @@
       },
       "put" : {
         "description" : "Ombor (shu filialda), sana, qamrov, komissiya, ko'r sanoq — faqat qoralamada.",
-        "operationId" : "update_17",
+        "operationId" : "update_18",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7067,7 +7067,7 @@
     "/api/invoice-tasks" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.",
-        "operationId" : "list_36",
+        "operationId" : "list_37",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -9403,7 +9403,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "operationId" : "list_35",
+        "operationId" : "list_36",
         "responses" : {
           "200" : {
             "content" : {
@@ -9595,7 +9595,7 @@
       },
       "put" : {
         "description" : "Qatorlar to'liq almashtiriladi.",
-        "operationId" : "update_16",
+        "operationId" : "update_17",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -9871,7 +9871,7 @@
         "tags" : [ "opening-finance" ]
       },
       "put" : {
-        "operationId" : "update_15",
+        "operationId" : "update_16",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -11421,7 +11421,7 @@
         "tags" : [ "orders" ]
       },
       "put" : {
-        "operationId" : "update_14",
+        "operationId" : "update_15",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -12933,7 +12933,7 @@
         "tags" : [ "payments" ]
       },
       "put" : {
-        "operationId" : "update_13",
+        "operationId" : "update_14",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -13728,7 +13728,7 @@
         "tags" : [ "pricing" ]
       },
       "put" : {
-        "operationId" : "update_12",
+        "operationId" : "update_13",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -14030,7 +14030,7 @@
     "/api/price-types/{id}" : {
       "put" : {
         "description" : "Bazaviy turni yoki mijozlarga biriktirilgan turni nofaol qilib bo'lmaydi. Ro'yxat tarkibi (SPEC 6) o'zgarmaydi.",
-        "operationId" : "update_11",
+        "operationId" : "update_12",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -15212,7 +15212,7 @@
         "tags" : [ "products" ]
       },
       "put" : {
-        "operationId" : "update_10",
+        "operationId" : "update_11",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -15473,7 +15473,7 @@
       },
       "put" : {
         "description" : "F.I.Sh., login (unikal), telefon, email, lavozim, tug'ilgan sana. Rol va filial o'zgarmaydi. Joriy sessiya yangi login va ism bilan darhol yangilanadi.",
-        "operationId" : "update_9",
+        "operationId" : "update_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15978,7 +15978,7 @@
       },
       "put" : {
         "description" : "Qatorlar to'liq almashtiriladi.",
-        "operationId" : "update_8",
+        "operationId" : "update_9",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -17347,7 +17347,7 @@
     "/api/reports/marking-codes" : {
       "get" : {
         "description" : "Davr — skanerlangan sana (standart: oy boshidan bugungacha); mijoz, mahsulot, egasi (mijoz / zaxira), holat, qidiruv. Olib tashlangan kodlar — faqat status=REMOVED bilan.",
-        "operationId" : "list_34",
+        "operationId" : "list_35",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -18276,7 +18276,7 @@
     "/api/reserve-codes" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), mahsulot, holat, davr (zaxiraga tushgan sana), qidiruv.",
-        "operationId" : "list_33",
+        "operationId" : "list_34",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -18729,7 +18729,7 @@
     },
     "/api/roles" : {
       "get" : {
-        "operationId" : "list_32",
+        "operationId" : "list_33",
         "responses" : {
           "200" : {
             "content" : {
@@ -18975,7 +18975,7 @@
     "/api/sales-plans/{id}" : {
       "put" : {
         "description" : "Davr boshlangach — faqat Direktor (audit).",
-        "operationId" : "update_7",
+        "operationId" : "update_8",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19169,7 +19169,7 @@
     "/api/sales-zones/{id}" : {
       "put" : {
         "description" : "Mijozlari bor zonaning filiali o'zgarmaydi.",
-        "operationId" : "update_6",
+        "operationId" : "update_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19543,6 +19543,70 @@
           }
         },
         "summary" : "Sozlamalarning hozirgi taʼsiri",
+        "tags" : [ "settings" ]
+      }
+    },
+    "/api/settings/features" : {
+      "get" : {
+        "description" : "«Yangi imkoniyatlar» va keyingi modul kalitlari; standart — oʻchiq.",
+        "operationId" : "list_32",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FeatureRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kompaniya kalitlari",
+        "tags" : [ "settings" ]
+      }
+    },
+    "/api/settings/features/{key}" : {
+      "put" : {
+        "description" : "Faqat Direktor. Audit — eski → yangi.",
+        "operationId" : "update_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FeatureUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FeatureRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kalitni yoqish yoki oʻchirish",
         "tags" : [ "settings" ]
       }
     },
@@ -32707,6 +32771,35 @@
         },
         "required" : [ "items" ]
       },
+      "FeatureRow" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "key" : {
+            "type" : "string",
+            "description" : "Kalit, masalan «new_features»"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedBy" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "enabled", "key" ]
+      },
+      "FeatureUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
+      },
       "File" : {
         "type" : "object",
         "properties" : {
@@ -36343,6 +36436,13 @@
             "format" : "int64",
             "description" : "Asosiy filial; null — biriktirilmagan"
           },
+          "features" : {
+            "type" : "array",
+            "description" : "SA0-1: kompaniyada yoqilgan kalitlar (masalan «new_features») — frontend useFeature()",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "fullName" : {
             "type" : "string"
           },
@@ -36366,7 +36466,7 @@
             "$ref" : "#/components/schemas/RoleRef"
           }
         },
-        "required" : [ "allBranches", "fullName", "id", "login", "mustChangePassword", "permissions", "role" ]
+        "required" : [ "allBranches", "features", "fullName", "id", "login", "mustChangePassword", "permissions", "role" ]
       },
       "MemberRef" : {
         "type" : "object",

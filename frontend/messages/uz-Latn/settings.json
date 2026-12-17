@@ -12,7 +12,8 @@
     "BQ": "Boshlangʻich qoldiq",
     "SEC": "Xavfsizlik",
     "STAFF": "Ish vaqti va jarima",
-    "TG": "Telegram"
+    "TG": "Telegram",
+    "NEW": "Yangi imkoniyatlar"
   },
   "roDir": "Faqat Direktor oʻzgartira oladi",
   "roSec": "Faqat Direktor va Bosh administrator oʻzgartira oladi",
@@ -323,5 +324,24 @@
     "noBot": "Bot ulanmagan — hisobot yuborilmaydi. Administratorga murojaat qiling.",
     "save": "Qabul qiluvchilarni saqlash",
     "saved": "Kunlik hisobot qabul qiluvchilari saqlandi"
+  },
+  "feat": {
+    "intro": "Yangi boʻlimlar va ish tartibidagi katta oʻzgarishlar shu yerda yoqiladi. Oʻchiq boʻlsa, dastur avvalgidek ishlaydi. Avval xodimlarni oʻqiting, keyin yoqing.",
+    "switch": "Yoqilgan",
+    "on": "Yoqilgan",
+    "off": "Oʻchiq",
+    "new_features": {
+      "name": "Yangi imkoniyatlar (V2)",
+      "desc": "Yangi menyu boʻlimlari va sahifalar. Yoqilgach hamma xodimlarga koʻrinadi."
+    },
+    "onTitle": "Yangi imkoniyatlarni yoqasizmi?",
+    "offTitle": "Yangi imkoniyatlarni oʻchirasizmi?",
+    "onText": "Xodimlar menyusida yangi boʻlimlar paydo boʻladi. Ularni avval oʻqitganingizga ishonch hosil qiling.",
+    "offText": "Yangi boʻlimlar yashiriladi, dastur avvalgi koʻrinishga qaytadi. Kiritilgan maʼlumot oʻchirilmaydi.",
+    "onAction": "Yoqish",
+    "offAction": "Oʻchirish",
+    "audit": "Oʻzgarish audit jurnaliga yoziladi.",
+    "onDone": "Yangi imkoniyatlar yoqildi",
+    "offDone": "Yangi imkoniyatlar oʻchirildi"
   }
 }

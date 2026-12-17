@@ -19,6 +19,7 @@ import {
   Send,
   Shield,
   ShoppingCart,
+  Sparkles,
   TriangleAlert,
   Wallet,
   Warehouse,
@@ -45,6 +46,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useBranchList } from "@/features/organization/api";
 import { mainBank, requisiteGaps } from "./requisites";
+import { FeaturesSection } from "./features-section";
 import { SystemStatusSection } from "./system-status";
 import { displaySetting, settingChanges, settingError, vatRateValid, type SettingKind } from "./settings-form";
 import { QueueSlaCard } from "@/features/orders/queue-sla";
@@ -52,7 +54,7 @@ import { QueueSlaCard } from "@/features/orders/queue-sla";
 type View = components["schemas"]["SettingsView"];
 type SettingValue = components["schemas"]["SettingValue"];
 type SettingKeyName = SettingValue["key"];
-type SectionKey = "WH" | "SALES" | "MONEY" | "STAFF" | "TG" | "VAT" | "PRINT" | "DOCS" | "BQ" | "SEC";
+type SectionKey = "WH" | "SALES" | "MONEY" | "STAFF" | "TG" | "VAT" | "PRINT" | "DOCS" | "BQ" | "SEC" | "NEW";
 
 const SECTIONS: { key: SectionKey; icon: LucideIcon; scope: "dir" | "sec" | "none" }[] = [
   { key: "WH", icon: Warehouse, scope: "dir" },
@@ -66,6 +68,8 @@ const SECTIONS: { key: SectionKey; icon: LucideIcon; scope: "dir" | "sec" | "non
   { key: "DOCS", icon: FileText, scope: "none" },
   { key: "BQ", icon: Archive, scope: "none" },
   { key: "SEC", icon: Shield, scope: "sec" },
+  // SA0-1 (V2): «Yangi imkoniyatlar» kaliti — standart oʻchiq, faqat Direktor yoqadi
+  { key: "NEW", icon: Sparkles, scope: "dir" },
 ];
 
 const VAT_TONE: Record<components["schemas"]["VatRow"]["status"], [Tone, LucideIcon]> = {
@@ -305,6 +309,7 @@ export function SettingsPage() {
                 {sec === "PRINT" ? <PrintSection view={d} onSaved={onSaved} onFail={onFail} onRo={() => showRo("print")} /> : null}
                 {sec === "DOCS" ? <DocsSection view={d} /> : null}
                 {sec === "SEC" && d.canSecurity ? <SystemStatusSection /> : null}
+                {sec === "NEW" ? <FeaturesSection canEdit={d.canEdit} /> : null}
                 {sec === "BQ" ? (
                   <SettingRow
                     name={t("cfg.bqCut.name")}
