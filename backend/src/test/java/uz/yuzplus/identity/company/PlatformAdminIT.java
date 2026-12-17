@@ -1,0 +1,142 @@
+package uz.yuzplus.identity.company;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.tenant.Tenants;
+
+/**
+ * SA0-5: super admin — faqat egasi (sozlamadagi login), parol + telefon ilovasi kodi (birinchi marta ulash), kompaniyalar
+ * roʻyxati, yangi kompaniya, toʻxtatish (1-kompaniya — yoʻq); oddiy xodim va 2FA siz — yoʻq; kompaniya ichki API’si — yoʻq.
+ */
+@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class PlatformAdminIT {
+
+    private static final String PASSWORD = "Egasi-parol-2026";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    PasswordEncoder encoder;
+
+    @Autowired
+    Tenants tenants;
+
+    @Test
+    void ownerWith2faManagesCompaniesOnly() throws Exception {
+        jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT 'sa-egasi', 'Egasi', id, :h, false FROM role WHERE code = 'DIRECTOR'
+                ON CONFLICT DO NOTHING""").param("h", encoder.encode(PASSWORD)).update();
+        jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT 'sa-xodim', 'Xodim', id, :h, false FROM role WHERE code = 'DIRECTOR'
+                ON CONFLICT DO NOTHING""").param("h", encoder.encode(PASSWORD)).update();
+
+        // oddiy xodim (hatto Direktor) — super admin emas; 2FA siz — kirish yoʻq
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body("sa-xodim", PASSWORD, null))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body("sa-egasi", "notogri-parol-1", null))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/platform/companies")).andExpect(status().isUnauthorized());
+
+        // birinchi kirish — ilovani ulash
+        MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("sa-egasi", PASSWORD, null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SETUP"))
+                .andReturn();
+        String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
+        assertThat((String) JsonPath.read(setup.getResponse().getContentAsString(), "$.otpauthUri")).startsWith("otpauth://totp/");
+        Cookie pending = cookie(setup);
+        mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(pending).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"000000\"}")).andExpect(status().isUnauthorized());
+        MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(pending).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + now(secret) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OK"))
+                .andReturn();
+        Cookie admin = cookie(ok);
+        assertThat(jdbc.sql("SELECT totp_secret FROM platform.account WHERE login = 'sa-egasi'").query(String.class).single())
+                .startsWith("v1:").doesNotContain(secret);
+
+        mvc.perform(get("/api/platform/me").cookie(admin)).andExpect(jsonPath("$.login").value("sa-egasi"));
+        mvc.perform(get("/api/platform/companies").cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.secondLayer").value(false))
+                .andExpect(jsonPath("$.companies[0].id").value(1));
+        // super admin sessiyasi — kompaniya ichki maʼlumotiga kira olmaydi
+        mvc.perform(get("/api/employees").cookie(admin)).andExpect(status().isUnauthorized());
+
+        MvcResult created = mvc.perform(post("/api/platform/companies").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Sinov MChJ\",\"tin\":\"305000111\",\"industry\":\"PHARMA\",\"directorName\":\"Sinov Direktor\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long id = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        try {
+            assertThat((String) JsonPath.read(created.getResponse().getContentAsString(), "$.temporaryPassword")).hasSizeGreaterThanOrEqualTo(12);
+            mvc.perform(post("/api/platform/companies/" + id + "/status").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\":\"SUSPENDED\"}")).andExpect(status().isOk());
+            assertThat(jdbc.sql("SELECT status FROM platform.company WHERE id = :c").param("c", id).query(String.class).single())
+                    .isEqualTo("SUSPENDED");
+            mvc.perform(post("/api/platform/companies/1/status").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\":\"SUSPENDED\"}")).andExpect(status().isConflict());
+            assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action IN ('platform.companyCreate', 'platform.companyStatus')")
+                    .query(Long.class).single()).isGreaterThanOrEqualTo(2);
+
+            // chiqish — boshqa soʻrov yoʻq; qayta kirish — kod bilan
+            mvc.perform(post("/api/platform/logout").with(csrf()).cookie(admin)).andExpect(status().isNoContent());
+            mvc.perform(get("/api/platform/companies").cookie(admin)).andExpect(status().isUnauthorized());
+            mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(body("sa-egasi", PASSWORD, "000000"))).andExpect(status().isUnauthorized());
+            mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content(body("sa-egasi", PASSWORD, now(secret)))).andExpect(jsonPath("$.status").value("OK"));
+        } finally {
+            jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", id).update();
+            jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", id).update();
+            jdbc.sql("DROP SCHEMA IF EXISTS " + uz.yuzplus.shared.tenant.Tenant.schemaFor(id) + " CASCADE").update();
+            tenants.invalidate();
+        }
+    }
+
+    private static String now(String secret) {
+        return Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+    }
+
+    private static String body(String login, String password, String code) {
+        return "{\"login\":\"" + login + "\",\"password\":\"" + password + "\"" + (code == null ? "" : ",\"code\":\"" + code + "\"") + "}";
+    }
+
+    private static Cookie cookie(MvcResult r) {
+        for (String h : r.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("YUZPLUS_SESSION=")) {
+                return new Cookie("YUZPLUS_SESSION", h.substring("YUZPLUS_SESSION=".length(), h.indexOf(';')));
+            }
+        }
+        throw new AssertionError("sessiya yoʻq");
+    }
+}
