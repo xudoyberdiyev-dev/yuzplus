@@ -52,6 +52,7 @@ import uz.yuzplus.shared.docs.DocRef;
 import uz.yuzplus.shared.docs.DocType;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.tenant.Tenants;
 import uz.yuzplus.shared.text.SearchText;
 
 /**
@@ -90,7 +91,10 @@ class Messages {
     private final DocAccess docs;
     private final PushSender push;
 
-    Messages(JdbcClient jdbc, NotificationStream stream, Notifications notifications, AuditLog audit, DocAccess docs, PushSender push) {
+    private final Tenants tenants;
+
+    Messages(Tenants tenants, JdbcClient jdbc, NotificationStream stream, Notifications notifications, AuditLog audit, DocAccess docs, PushSender push) {
+        this.tenants = tenants;
         this.docs = docs;
         this.push = push;
         this.jdbc = jdbc;
@@ -1023,9 +1027,10 @@ class Messages {
 
     /** Yuklangan, lekin xabarga biriktirilmagan fayllar bir kundan keyin o'chiriladi. */
     @Scheduled(cron = "0 15 3 * * *", zone = "Asia/Tashkent")
-    @Transactional
     public void dropOrphanFiles() {
-        jdbc.sql("DELETE FROM msg_file WHERE message_id IS NULL AND created_at < now() - interval '1 day'").update();
+        // SA0-1: bitta DELETE — tranzaksiyasiz ham atomar; kompaniya konteksti ulanishdan OLDIN oʻrnatiladi
+        tenants.forEachActive("Messages.dropOrphanFiles",
+                () -> jdbc.sql("DELETE FROM msg_file WHERE message_id IS NULL AND created_at < now() - interval '1 day'").update());
     }
 
     // ---------------------------------------------------------------- yordamchi

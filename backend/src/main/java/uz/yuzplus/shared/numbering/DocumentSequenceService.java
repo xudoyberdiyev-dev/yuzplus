@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.stereotype.Service;
+import uz.yuzplus.shared.tenant.TenantDataSource;
 
 /**
  * Hujjat raqamini beradi. Raqam bir marta beriladi va qayta ishlatilmaydi:
@@ -93,6 +94,10 @@ public class DocumentSequenceService implements DisposableBean {
         cfg.setConnectionTimeout(10_000);
         cfg.setIdleTimeout(60_000);
         created = new HikariDataSource(cfg);
+        // SA0-1 (7a-1): bu hovuz ham joriy kompaniya sxemasiga yoʻnaltiriladi — aks holda raqam boshqa kompaniyadan olinardi
+        if (main.isWrapperFor(TenantDataSource.class)) {
+            return main.unwrap(TenantDataSource.class).wrapSibling(created);
+        }
         return created;
     }
 

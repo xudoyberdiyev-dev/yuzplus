@@ -12,6 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.notification.Notifications;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * O15: kutilayotgan kirim (KK) eslatmalari — «Yo'lda» / «Qisman qabul qilindi» KK ning kutilgan kelish sanasi kelganda (bugun) va
@@ -28,7 +29,10 @@ public class ExpectedReceiptReminders {
     private final Notifications notifications;
     private final Clock clock;
 
-    ExpectedReceiptReminders(JdbcClient jdbc, Notifications notifications, Clock clock) {
+    private final Tenants tenants;
+
+    ExpectedReceiptReminders(Tenants tenants, JdbcClient jdbc, Notifications notifications, Clock clock) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.clock = clock;
@@ -36,7 +40,7 @@ public class ExpectedReceiptReminders {
 
     @Scheduled(cron = "0 5 8 * * *", zone = "Asia/Tashkent")
     void daily() {
-        run(LocalDate.now(clock.withZone(TASHKENT)));
+        tenants.forEachActive("ExpectedReceiptReminders.daily", () -> run(LocalDate.now(clock.withZone(TASHKENT))));
     }
 
     private record Open(long id, String number, long branchId, String supplier, String waybillNumber, Date expectedDate, long createdBy) {}

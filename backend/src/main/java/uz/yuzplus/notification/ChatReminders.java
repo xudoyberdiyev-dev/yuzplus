@@ -19,6 +19,7 @@ import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 import uz.yuzplus.shared.telegram.TelegramNotifier;
 import uz.yuzplus.shared.telegram.TelegramTaskActions;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * CHT-5 (egasi 11.12.2026): chat eslatmalari Telegramga — oʻqilmagan xabar ({@link SettingKey#chatRemindMin} daqiqadan keyin,
@@ -44,8 +45,11 @@ class ChatReminders implements TelegramTaskActions {
     private final Messages messages;
     private final CurrentActor currentActor;
 
-    ChatReminders(JdbcClient jdbc, SystemSettings settings, List<TelegramNotifier> telegram, TransactionTemplate tx, Clock clock,
+    private final Tenants tenants;
+
+    ChatReminders(Tenants tenants, JdbcClient jdbc, SystemSettings settings, List<TelegramNotifier> telegram, TransactionTemplate tx, Clock clock,
             Messages messages, CurrentActor currentActor) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.settings = settings;
         this.telegram = telegram;
@@ -63,10 +67,12 @@ class ChatReminders implements TelegramTaskActions {
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     public void tick() {
         try {
-            enqueue();
-            if (!quiet(ZonedDateTime.now(clock))) {
-                deliver();
-            }
+            tenants.forEachActive("ChatReminders.tick", () -> {
+                enqueue();
+                if (!quiet(ZonedDateTime.now(clock))) {
+                    deliver();
+                }
+            });
         } catch (RuntimeException e) {
             log.warn("Chat eslatmalari: {}", e.getMessage());
         }

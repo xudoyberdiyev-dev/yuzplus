@@ -536,7 +536,8 @@ class Orders {
     }
 
     private OrderFacets cachedFacets(String scope, Map<String, Object> scopeParams) {
-        String key = scope + new java.util.TreeMap<>(scopeParams);
+        // SA0-1 (7a-3): kalitda kompaniya — filial id lari kompaniyalar orasida takrorlanadi
+        String key = uz.yuzplus.shared.tenant.TenantContext.effective().companyId() + "|" + scope + new java.util.TreeMap<>(scopeParams);
         long generation = facetGeneration.get(); // soʻrovdan OLDIN oʻqiladi: soʻrov paytida commit boʻlsa — yozuv eskirgan hisoblanadi
         long now = System.nanoTime();
         CachedFacets hit = facetCache.get(key);

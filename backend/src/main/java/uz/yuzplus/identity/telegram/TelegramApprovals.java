@@ -27,6 +27,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.telegram.TelegramNotifier;
 import uz.yuzplus.shared.telegram.TelegramOrderActions;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * V5-5 (egasi 09.12.2026): muammoli buyurtma — Telegram orqali tasdiq. Bogʻlash: profil → bir martalik kod → bot /start &lt;kod&gt;.
@@ -121,7 +122,7 @@ public class TelegramApprovals implements TelegramNotifier {
         if (!bot.enabled()) {
             return;
         }
-        Runnable send = () -> CompletableFuture.runAsync(() -> sendRequest(orderId, branchId, permissions, text));
+        Runnable send = () -> CompletableFuture.runAsync(TenantContext.wrap(() -> sendRequest(orderId, branchId, permissions, text)));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -160,7 +161,7 @@ public class TelegramApprovals implements TelegramNotifier {
         if (!bot.enabled()) {
             return;
         }
-        Runnable send = () -> CompletableFuture.runAsync(() -> sendCashCloseRequest(closeId, branchId, text));
+        Runnable send = () -> CompletableFuture.runAsync(TenantContext.wrap(() -> sendCashCloseRequest(closeId, branchId, text)));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

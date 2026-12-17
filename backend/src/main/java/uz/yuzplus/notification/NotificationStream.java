@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * Bildirishnomalar real vaqtda (SPEC 10 — Server-Sent Events). Har xodimning ochiq oynalari (bir nechta varaq bo'lishi
@@ -32,7 +33,10 @@ class NotificationStream {
     private static final long TIMEOUT_MS = Duration.ofMinutes(30).toMillis();
     private static final Logger log = LoggerFactory.getLogger(NotificationStream.class);
 
-    private final Map<Long, Set<SseEmitter>> emitters = new ConcurrentHashMap<>();
+    /** SA0-1 (7a-4): kalit — kompaniya + xodim (xodim id lari kompaniyalar orasida takrorlanadi). */
+    record Key(long companyId, long employeeId) {}
+
+    private final Map<Key, Set<SseEmitter>> emitters = new ConcurrentHashMap<>();
     /** Har ulanishning filial doirasi — mavzu signallari faqat shu filialni ko'radiganlarga. */
     private final Map<SseEmitter, Actor> scopes = new ConcurrentHashMap<>();
     /** XV-11: bitta xodimga ochiq ulanishlar chegarasi — oshsa, eng eskisi yopiladi (resurs tugashidan himoya). */
@@ -52,7 +56,7 @@ class NotificationStream {
     }
 
     SseEmitter subscribe(Actor actor) {
-        long employeeId = actor.employeeId();
+        Key employeeId = new Key(TenantContext.effective().companyId(), actor.employeeId());
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
         scopes.put(emitter, actor);
         opened.put(emitter, sequence.incrementAndGet());
@@ -72,10 +76,11 @@ class NotificationStream {
 
     /** Xodimlarning ochiq oynalariga berilgan nomdagi signal (masalan «messages» — yangi xabar yoki o'qildi belgisi). */
     void signal(Collection<Long> employeeIds, String event) {
-        Set<Long> ids = Set.copyOf(employeeIds);
+        long company = TenantContext.effective().companyId();
+        Set<Key> ids = employeeIds.stream().map(id -> new Key(company, id)).collect(java.util.stream.Collectors.toUnmodifiableSet());
         try {
             sender.execute(() -> {
-                for (long id : ids) {
+                for (Key id : ids) {
                     for (SseEmitter e : emitters.getOrDefault(id, Set.of())) {
                         send(id, e, SseEmitter.event().name(event).data("changed"));
                     }
@@ -91,13 +96,18 @@ class NotificationStream {
      * Ma'lumot yuborilmaydi — sahifa o'z so'rovi (ruxsat va filial filtri bilan) orqali yangilanadi.
      */
     void broadcast(String topic, long branchId) {
+        broadcast(TenantContext.effective().companyId(), topic, branchId);
+    }
+
+    /** SA0-1: faqat shu kompaniyaning ochiq oynalariga (filial id lari kompaniyalar orasida takrorlanadi). */
+    void broadcast(long companyId, String topic, long branchId) {
         if (!topic.matches("[a-z]{1,32}")) {
             return;
         }
         try {
             sender.execute(() -> emitters.forEach((id, set) -> set.forEach(e -> {
                 Actor a = scopes.get(e);
-                if (a != null && a.canAccessBranch(branchId)) {
+                if (id.companyId() == companyId && a != null && a.canAccessBranch(branchId)) {
                     send(id, e, SseEmitter.event().name(topic).data(Long.toString(branchId)));
                 }
             })));
@@ -141,10 +151,10 @@ class NotificationStream {
     }
 
     int subscribers(long employeeId) {
-        return emitters.getOrDefault(employeeId, Set.of()).size();
+        return emitters.getOrDefault(new Key(TenantContext.effective().companyId(), employeeId), Set.of()).size();
     }
 
-    private void send(long employeeId, SseEmitter emitter, SseEmitter.SseEventBuilder event) {
+    private void send(Key employeeId, SseEmitter emitter, SseEmitter.SseEventBuilder event) {
         try {
             emitter.send(event);
         } catch (Exception ex) {
@@ -159,7 +169,7 @@ class NotificationStream {
         }
     }
 
-    private void evictOldest(long employeeId) {
+    private void evictOldest(Key employeeId) {
         Set<SseEmitter> set = emitters.get(employeeId);
         while (set != null && set.size() > MAX_PER_EMPLOYEE) {
             SseEmitter oldest = set.stream().min(Comparator.comparingLong(e -> opened.getOrDefault(e, Long.MAX_VALUE))).orElse(null);
@@ -175,7 +185,7 @@ class NotificationStream {
         }
     }
 
-    private void remove(long employeeId, SseEmitter emitter) {
+    private void remove(Key employeeId, SseEmitter emitter) {
         scopes.remove(emitter);
         opened.remove(emitter);
         emitters.computeIfPresent(employeeId, (k, set) -> {

@@ -26,6 +26,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * TZ5-3: «Direktor analitikasi» bosh sahifasi uchun oltita hisobot bitta soʻrovda (avval 6 ta alohida {@code /api/reports/director/*}).
@@ -103,7 +104,8 @@ class DirectorOverviewController {
         SecurityContext security = SecurityContextHolder.getContext();
         LocaleContext locale = LocaleContextHolder.getLocaleContext();
         RequestAttributes request = RequestContextHolder.getRequestAttributes();
-        return CompletableFuture.supplyAsync(() -> {
+        // SA0-1 (7a-5): kompaniya konteksti ham uzatiladi
+        return CompletableFuture.supplyAsync(TenantContext.wrap(() -> {
             SecurityContextHolder.setContext(security);
             LocaleContextHolder.setLocaleContext(locale);
             RequestContextHolder.setRequestAttributes(request);
@@ -114,6 +116,6 @@ class DirectorOverviewController {
                 LocaleContextHolder.resetLocaleContext();
                 SecurityContextHolder.clearContext();
             }
-        }, POOL);
+        }), POOL);
     }
 }

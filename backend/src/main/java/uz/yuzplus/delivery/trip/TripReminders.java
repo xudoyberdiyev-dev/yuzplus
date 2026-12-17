@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * «Qaytish kutilmoqda»da qotib qolgan reyslar (T12-audit №23): reys yakunlanganidan {@code yuzplus.trips.return-wait-hours}
@@ -30,8 +31,11 @@ public class TripReminders {
     private final Clock clock;
     private final Duration threshold;
 
-    TripReminders(JdbcClient jdbc, Notifications notifications, Clock clock,
+    private final Tenants tenants;
+
+    TripReminders(Tenants tenants, JdbcClient jdbc, Notifications notifications, Clock clock,
             @Value("${yuzplus.trips.return-wait-hours:4}") int returnWaitHours) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.clock = clock;
@@ -42,7 +46,7 @@ public class TripReminders {
 
     @Scheduled(cron = "0 20 * * * *", zone = "Asia/Tashkent")
     void hourly() {
-        run(clock.instant());
+        tenants.forEachActive("TripReminders.hourly", () -> run(clock.instant()));
     }
 
     /** Qaytaradi: yangi yozilgan bildirishnomalar soni. */

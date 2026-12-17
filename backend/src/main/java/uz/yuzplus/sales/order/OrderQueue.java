@@ -25,6 +25,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.SystemErrors;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * NQ — buyurtma navbati tartibi (egasi 04.12.2026): qatʼiy navbat (Yigʻuvchi «Keyingisini olish» — shoshilinch, keyin eng eski),
@@ -93,7 +94,10 @@ public class OrderQueue {
     private final SystemErrors system;
     private final Clock clock;
 
-    OrderQueue(JdbcClient jdbc, AuditLog audit, Notifications notifications, SystemErrors system, Clock clock) {
+    private final Tenants tenants;
+
+    OrderQueue(Tenants tenants, JdbcClient jdbc, AuditLog audit, Notifications notifications, SystemErrors system, Clock clock) {
+        this.tenants = tenants;
         this.jdbc = jdbc;
         this.audit = audit;
         this.notifications = notifications;
@@ -447,7 +451,7 @@ public class OrderQueue {
 
     @Scheduled(cron = "0 10 * * * *", zone = "Asia/Tashkent")
     void hourly() {
-        escalate(clock.instant());
+        tenants.forEachActive("OrderQueue.hourly", () -> escalate(clock.instant()));
     }
 
     /**
