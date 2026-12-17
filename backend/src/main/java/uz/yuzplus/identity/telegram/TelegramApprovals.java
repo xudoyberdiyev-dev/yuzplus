@@ -27,6 +27,8 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.telegram.TelegramNotifier;
 import uz.yuzplus.shared.telegram.TelegramOrderActions;
+import uz.yuzplus.shared.tenant.PlatformDirectory;
+import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
@@ -56,10 +58,14 @@ public class TelegramApprovals implements TelegramNotifier {
     private final SecureRandom random = new SecureRandom();
     private final TransactionTemplate tx;
 
+    private final PlatformDirectory directory;
+
     TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders,
             org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks, Clock clock,
             @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
-            TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses) {
+            TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses,
+            PlatformDirectory directory) {
+        this.directory = directory;
         this.tx = tx;
         this.cashCloses = cashCloses;
         this.jdbc = jdbc;
@@ -99,7 +105,8 @@ public class TelegramApprovals implements TelegramNotifier {
         }
         byte[] b = new byte[12];
         random.nextBytes(b);
-        String code = HexFormat.of().formatHex(b);
+        // SA0-3 (7a-15): 2-kompaniyadan boshlab kodda kompaniya («c<id>-…»); 1-kompaniya — avvalgi koʻrinish
+        String code = companyPrefix("-") + HexFormat.of().formatHex(b);
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
         jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", code)
                 .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
@@ -182,8 +189,8 @@ public class TelegramApprovals implements TelegramNotifier {
                       AND EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key = 'cash.closeApprove')""")
                     .param("b", branchId).query(Long.class).list();
             List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
-            rows.add(List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "ka:" + closeId),
-                    Map.of("text", "✕ Rad etish", "callback_data", "kr:" + closeId)));
+            rows.add(List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("ka:" + closeId)),
+                    Map.of("text", "✕ Rad etish", "callback_data", cb("kr:" + closeId))));
             if (!appUrl.isEmpty()) {
                 rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + "/cash?tab=close")));
             }
@@ -252,7 +259,7 @@ public class TelegramApprovals implements TelegramNotifier {
         }
         List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
         if (taskId != null) {
-            rows.add(List.of(Map.of("text", "✓ Bajarildi", "callback_data", "td:" + taskId)));
+            rows.add(List.of(Map.of("text", "✓ Bajarildi", "callback_data", cb("td:" + taskId))));
         }
         if (!appUrl.isEmpty() && path != null) {
             rows.add(List.of(Map.of("text", "Dasturda ochish", "url", appUrl + path)));
@@ -261,8 +268,8 @@ public class TelegramApprovals implements TelegramNotifier {
     }
 
     private Object keyboard(long orderId) {
-        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", "oa:" + orderId),
-                Map.of("text", "✕ Rad etish", "callback_data", "or:" + orderId));
+        List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("oa:" + orderId)),
+                Map.of("text", "✕ Rad etish", "callback_data", cb("or:" + orderId)));
         List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
         rows.add(row1);
         if (!appUrl.isEmpty()) {
@@ -284,10 +291,38 @@ public class TelegramApprovals implements TelegramNotifier {
         String text = msg.path("text").asString("");
         long chat = msg.path("chat").path("id").asLong(0);
         if (chat != 0 && text.startsWith("/start")) {
-            String code = text.substring("/start".length()).strip();
-            String reply = tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), code));
+            String raw = text.substring("/start".length()).strip();
+            Routed r = route(raw, '-');
+            String reply = r.tenant().isEmpty() ? "100+: havola eskirgan yoki notoʻgʻri. Dasturda yangi havola oling."
+                    : TenantContext.callAs(r.tenant().get(), () -> tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), r.rest())));
             bot.send(chat, reply, null);
         }
+    }
+
+    /** SA0-3 (7a-15): kod / tugma maʼlumoti → kompaniya. Prefikssiz — 1-kompaniya (eski xabarlar ham ishlaydi). */
+    record Routed(Optional<Tenant> tenant, String rest) {}
+
+    Routed route(String value, char separator) {
+        return route(value, separator, directory::activeById);
+    }
+
+    static Routed route(String value, char separator, java.util.function.LongFunction<Optional<Tenant>> lookup) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("c(\\d{1,9})" + java.util.regex.Pattern.quote(String.valueOf(separator)) + "(.*)")
+                .matcher(value);
+        if (!m.matches()) {
+            return new Routed(Optional.of(Tenant.DEFAULT), value);
+        }
+        long id = Long.parseLong(m.group(1));
+        return new Routed(id == Tenant.DEFAULT.companyId() ? Optional.of(Tenant.DEFAULT) : lookup.apply(id), m.group(2));
+    }
+
+    private static String companyPrefix(String separator) {
+        long id = TenantContext.effective().companyId();
+        return id == Tenant.DEFAULT.companyId() ? "" : "c" + id + separator;
+    }
+
+    private static String cb(String data) {
+        return companyPrefix(".") + data;
     }
 
     private String link(long chat, String username, String code) {
@@ -314,8 +349,9 @@ public class TelegramApprovals implements TelegramNotifier {
         String data = cb.path("data").asString("");
         long chat = cb.path("from").path("id").asLong(0);
         String answer;
+        Routed r = route(data, '.');
         try {
-            answer = decide(chat, data);
+            answer = r.tenant().isEmpty() ? "Topilmadi yoki ruxsat yoʻq." : TenantContext.callAs(r.tenant().get(), () -> decide(chat, r.rest()));
         } catch (YuzplusException e) {
             answer = switch (e.code()) {
                 case "order.badStatus", "order.notPending" -> "Bu buyurtma allaqachon hal qilingan.";

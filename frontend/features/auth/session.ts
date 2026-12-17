@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
+import { syncBrowserCompanyScope } from "@/lib/company-scope";
 import { fromShell, resetShell } from "@/lib/api/shell";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from "@/lib/api/csrf";
@@ -33,7 +34,11 @@ export function useScopeBranchId(): number | null {
 export function useMe() {
   return useQuery({
     queryKey: ME_QUERY_KEY,
-    queryFn: () => fromShell("me", () => unwrap(api.GET("/api/auth/me"))),
+    queryFn: async () => {
+      const me = await fromShell("me", () => unwrap(api.GET("/api/auth/me")));
+      syncBrowserCompanyScope(me.company?.id); // SA0-3: boshqa kompaniyaning qoralamalari ochilmasin
+      return me;
+    },
     staleTime: 5 * 60_000,
   });
 }
@@ -46,6 +51,7 @@ export function useLogin() {
       return unwrap(api.POST("/api/auth/login", { body }));
     },
     onSuccess: (me) => {
+      syncBrowserCompanyScope(me.company?.id);
       resetShell();
       qc.setQueryData(ME_QUERY_KEY, me);
     },

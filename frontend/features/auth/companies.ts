@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
+import { syncBrowserCompanyScope } from "@/lib/company-scope";
 import { ensureCsrf } from "./session";
 
 /** SA0-3: «100+ ID» kompaniyalari — oxirgi foydalanilgani birinchi. */
@@ -21,7 +22,8 @@ export function useSwitchCompany() {
       await ensureCsrf();
       return unwrap(api.POST("/api/auth/company", { body: { companyId } }));
     },
-    onSuccess: () => {
+    onSuccess: (me) => {
+      syncBrowserCompanyScope(me.company?.id);
       window.location.assign("/");
     },
   });
