@@ -92,6 +92,9 @@ class PlatformMigrationsIT {
             // kompaniya kontekstida — faqat oʻz sxemasi (boʻsh), 1-kompaniya xodimlari koʻrinmaydi
             assertThat(TenantContext.callAs(t, () -> jdbc.sql("SELECT count(*) FROM employee").query(Long.class).single())).isZero();
             assertThat(TenantContext.callAs(t, () -> jdbc.sql("SELECT similarity('a', 'a')").query(Double.class).single())).isEqualTo(1.0);
+            // 7a-14: qulf kalitlari — 1-kompaniyada avvalgidek (tuz 0), boshqa kompaniyada boshqa
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT yuzplus_lock_salt()").query(Long.class).single())).isZero();
+            assertThat(TenantContext.callAs(t, () -> jdbc.sql("SELECT yuzplus_lock_salt()").query(Long.class).single())).isNotZero();
             assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("SELECT count(*) FROM employee").query(Long.class).single()))
                     .isEqualTo(publicEmployees);
         } finally {

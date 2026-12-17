@@ -172,7 +172,7 @@ public class Employees {
     public Employee unblock(Actor actor, long id) {
         Employee e = accessible(actor, id);
         if ("BLOCKED".equals(e.status()) && limit > 0) {
-            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit'))").query(Object.class).single();
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit')::bigint # yuzplus_lock_salt())").query(Object.class).single();
             if (seats().used() >= limit) {
                 throw YuzplusException.conflict("employee.limit", limit);
             }
@@ -386,7 +386,7 @@ public class Employees {
         String fullName = fullName(n.fullName(), n.firstName(), n.lastName());
         if (limit > 0) {
             // Parallel qoʻshishda chegaradan oshmasin
-            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit'))").query(Object.class).single();
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit')::bigint # yuzplus_lock_salt())").query(Object.class).single();
             if (seats().used() >= limit) {
                 throw YuzplusException.conflict("employee.limit", limit);
             }

@@ -985,7 +985,7 @@ class Receipts {
         if (fn == null && inv == null) {
             return;
         }
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('receipt-invoice:' || :b || ':' || :s))")
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('receipt-invoice:' || :b || ':' || :s)::bigint # yuzplus_lock_salt())")
                 .param("b", branchId).param("s", supplierId).query((rs, n) -> 1).list();
         jdbc.sql("""
                 SELECT r.id, r.number, coalesce(r.factura_number, r.invoice_number) AS invoice, r.receipt_date, e.full_name

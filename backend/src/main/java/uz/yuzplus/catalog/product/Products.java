@@ -755,7 +755,7 @@ public class Products {
             return;
         }
         String norm = jdbc.sql("SELECT product_norm_name(:n)").param("n", name.strip()).query(String.class).single();
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n))")
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('product-name:' || :m || ':' || :n)::bigint # yuzplus_lock_salt())")
                 .param("m", manufacturerId == null ? 0L : manufacturerId).param("n", norm).query((rs, i) -> 1).list();
         jdbc.sql("""
                 SELECT id, code, name FROM product

@@ -364,7 +364,7 @@ class SupplierPayments {
     }
 
     private void lockParty(long branchId, long supplierId) {
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:SUPPLIER:' || :b || ':' || :c, 0))) x")
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:SUPPLIER:' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
                 .param("b", branchId)
                 .param("c", supplierId)
                 .query(Integer.class)

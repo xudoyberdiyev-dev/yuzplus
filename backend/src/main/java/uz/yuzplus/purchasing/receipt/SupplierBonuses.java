@@ -20,7 +20,7 @@ class SupplierBonuses {
 
     /** Bir YB × filial balansini o'zgartiruvchi tranzaksiyalar ketma-ket bajariladi (ikki kirim bir balansni ikki marta ishlatmasin). */
     void lock(long branchId, long supplierId) {
-        jdbc.sql("SELECT pg_advisory_xact_lock(:k)").param("k", (branchId << 32) ^ supplierId ^ 0x5B0_0000_0000_0000L).query((rs, n) -> 1).list();
+        jdbc.sql("SELECT pg_advisory_xact_lock(CAST(:k AS BIGINT) # yuzplus_lock_salt())").param("k", (branchId << 32) ^ supplierId ^ 0x5B0_0000_0000_0000L).query((rs, n) -> 1).list();
     }
 
     Money balance(long branchId, long supplierId) {

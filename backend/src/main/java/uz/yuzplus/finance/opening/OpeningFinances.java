@@ -167,7 +167,7 @@ class OpeningFinances {
         Head h = lock(id, actor);
         requireDraft(h);
         // Bir filial va tur uchun parallel o'tkazishlar navbatga turadi — ikkinchisi birinchisining natijasini ko'radi
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(:k, CAST(:b AS INTEGER))) x")
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:b AS INTEGER))) x")
                 .param("k", ("opening_finance:" + h.kind().name()).hashCode())
                 .param("b", h.branchId())
                 .query(Integer.class)

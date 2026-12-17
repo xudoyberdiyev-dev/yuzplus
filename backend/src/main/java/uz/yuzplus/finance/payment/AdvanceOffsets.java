@@ -73,7 +73,7 @@ class AdvanceOffsets {
     }
 
     private void lockParty(Side side, long branchId, long counterpartyId) {
-        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:' || :s || ':' || :b || ':' || :c, 0))) x")
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('party:' || :s || ':' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
                 .param("s", side.name())
                 .param("b", branchId)
                 .param("c", counterpartyId)
