@@ -1,0 +1,113 @@
+package uz.yuzplus.identity.company;
+
+import java.security.SecureRandom;
+import org.flywaydb.core.Flyway;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.TenantMigrations;
+import uz.yuzplus.shared.tenant.Tenants;
+
+/**
+ * Yangi kompaniya (SA0-4, reja 2.5): {@code platform.company} → boʻsh sxema {@code c_NNNN} → barcha V-migratsiyalar →
+ * kompaniya nomi va Direktor xodimi (login va vaqtinchalik parolni dastur yaratadi — egasi 17.12, 6-javob; birinchi kirishda
+ * Direktor oʻz parolini oʻrnatadi). Xodim → «100+ ID» hisobi va aʼzolik — V159/V160 triggerlari.
+ *
+ * <p>Biror qadam yiqilsa — sxema va kompaniya yozuvi oʻchiriladi (yarim kompaniya qolmaydi). Super admin API — SA0-5.
+ */
+@Service
+public class CompanyProvisioner {
+
+    public enum Industry { PHARMA, FMCG, HOUSEHOLD, BUILDING, OTHER }
+
+    /** Yaratilgan kompaniya: Direktorga bir marta koʻrsatiladigan login va vaqtinchalik parol (bazada faqat xeshi). */
+    public record Created(long companyId, String schema, String directorLogin, String temporaryPassword) {}
+
+    private static final Logger log = LoggerFactory.getLogger(CompanyProvisioner.class);
+    private static final String ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private final JdbcClient jdbc;
+    private final Flyway flyway;
+    private final PasswordEncoder encoder;
+    private final Tenants tenants;
+    private final SecureRandom random = new SecureRandom();
+
+    CompanyProvisioner(JdbcClient jdbc, Flyway flyway, PasswordEncoder encoder, Tenants tenants) {
+        this.jdbc = jdbc;
+        this.flyway = flyway;
+        this.encoder = encoder;
+        this.tenants = tenants;
+    }
+
+    public Created create(String name, String tin, Industry industry, String directorName, Long createdBy) {
+        String clean = name == null ? "" : name.strip();
+        if (clean.isEmpty() || directorName == null || directorName.isBlank()) {
+            throw YuzplusException.badRequest("company.nameRequired");
+        }
+        // SA0 da faqat farmatsevtika toʻliq ishlaydi; boshqa sohalar ustada «Tez kunda» (egasi 17.12, 3-javob)
+        if (industry != Industry.PHARMA) {
+            throw YuzplusException.badRequest("company.industrySoon");
+        }
+        long id = TenantContext.callAs(Tenant.DEFAULT,
+                () -> jdbc.sql("SELECT nextval('platform.company_id_seq')").query(Long.class).single());
+        Tenant tenant = new Tenant(id, Tenant.schemaFor(id));
+        String login = "direktor" + id;
+        String password = temporaryPassword();
+        try {
+            TenantContext.runAs(Tenant.DEFAULT, () -> {
+                jdbc.sql("""
+                        INSERT INTO platform.company (id, name, tin, industry, schema_name, status, created_by)
+                        VALUES (:id, :n, :t, :i, :s, 'TRIAL', :b)""")
+                        .param("id", id).param("n", clean).param("t", tin == null || tin.isBlank() ? null : tin.strip())
+                        .param("i", industry.name()).param("s", tenant.schema()).param("b", createdBy).update();
+                jdbc.sql("CREATE SCHEMA " + tenant.schema()).update();
+            });
+            TenantMigrations.migrateCompany(flyway.getConfiguration(), tenant);
+            TenantContext.runAs(tenant, () -> {
+                jdbc.sql("INSERT INTO company (name) VALUES (:n)").param("n", clean).update();
+                jdbc.sql("""
+                        INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                        SELECT :l, :f, id, :h, true FROM role WHERE code = 'DIRECTOR'""")
+                        .param("l", login).param("f", directorName.strip()).param("h", encoder.encode(password)).update();
+            });
+        } catch (RuntimeException e) {
+            log.error("Kompaniya {} yaratilmadi — orqaga qaytarilmoqda", id, e);
+            rollback(tenant);
+            if (e instanceof DuplicateKeyException) {
+                throw YuzplusException.conflict("employee.loginTaken", login);
+            }
+            throw e;
+        } finally {
+            tenants.invalidate();
+        }
+        log.info("Kompaniya {} ({}) yaratildi, sxema {}", id, clean, tenant.schema());
+        return new Created(id, tenant.schema(), login, password);
+    }
+
+    private void rollback(Tenant tenant) {
+        TenantContext.runAs(Tenant.DEFAULT, () -> {
+            try {
+                jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", tenant.companyId()).update();
+                jdbc.sql("DROP SCHEMA IF EXISTS " + tenant.schema() + " CASCADE").update();
+                jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", tenant.companyId()).update();
+            } catch (RuntimeException e) {
+                log.error("Kompaniya {} orqaga qaytarilmadi — qoʻlda tekshiring", tenant.companyId(), e);
+            }
+        });
+    }
+
+    String temporaryPassword() {
+        StringBuilder sb = new StringBuilder(12);
+        for (int i = 0; i < 11; i++) {
+            sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+        }
+        sb.append((char) ('2' + random.nextInt(8))); // kamida bitta raqam (parol talabi: harf + raqam)
+        return sb.toString();
+    }
+}
