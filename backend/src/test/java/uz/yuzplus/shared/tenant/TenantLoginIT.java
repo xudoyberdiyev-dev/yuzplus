@@ -117,11 +117,27 @@ class TenantLoginIT {
             // keyingi kirish — oxirgi foydalanilgan kompaniyaga (B)
             mvc.perform(get("/api/auth/me").cookie(login(login))).andExpect(jsonPath("$.company.id").value(9902));
 
+            // bitta «100+ ID» paroli: 1-kompaniyada almashtirilgan parol B dagi xodim yozuviga ham koʻchadi (P5)
+            String newPassword = "Yangi-parol-2026";
+            jdbc.sql("UPDATE employee SET password_hash = :h WHERE login = :l").param("h", encoder.encode(newPassword)).param("l", login).update();
+            mvc.perform(get("/api/auth/me").cookie(login(login, newPassword))).andExpect(jsonPath("$.company.id").value(9902));
+            mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}")).andExpect(status().isUnauthorized());
+
+            // B da bloklandi — faqat B: kirish 1-kompaniyaga tushadi
+            TenantContext.runAs(b, () -> jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'sinov' WHERE id = :e")
+                    .param("e", employeeB).update());
+            mvc.perform(get("/api/auth/me").cookie(login(login, newPassword)))
+                    .andExpect(jsonPath("$.company.id").value(1))
+                    .andExpect(jsonPath("$.companies").value(1));
+            TenantContext.runAs(b, () -> jdbc.sql("UPDATE employee SET status = 'ACTIVE', blocked_reason = NULL WHERE id = :e")
+                    .param("e", employeeB).update());
+
             // B toʻxtatildi — ochiq B sessiyasi ishlamaydi; kirish 1-kompaniyaga tushadi
             jdbc.sql("UPDATE platform.company SET status = 'SUSPENDED' WHERE id = 9902").update();
             tenants.invalidate();
             mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isUnauthorized());
-            mvc.perform(get("/api/auth/me").cookie(login(login)))
+            mvc.perform(get("/api/auth/me").cookie(login(login, newPassword)))
                     .andExpect(jsonPath("$.company.id").value(1))
                     .andExpect(jsonPath("$.companies").value(1));
         } finally {
@@ -134,8 +150,12 @@ class TenantLoginIT {
     }
 
     private Cookie login(String login) throws Exception {
+        return login(login, PASSWORD);
+    }
+
+    private Cookie login(String login, String password) throws Exception {
         MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
+                        .content("{\"login\":\"" + login + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         for (String h : r.getResponse().getHeaders("Set-Cookie")) {

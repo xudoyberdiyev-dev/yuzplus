@@ -66,8 +66,9 @@ class PlatformMigrationsIT {
         jdbc.sql("UPDATE employee SET status = 'BLOCKED', blocked_reason = 'sinov', password_hash = 'hash-2' WHERE id = :e")
                 .param("e", emp).update();
         CompanyOneSync.run(dataSource);
+        // hisob faol qoladi (boshqa kompaniyalarda ishlay oladi), parol — yangilandi; bloklash — faqat shu kompaniya aʼzoligida
         assertThat(jdbc.sql("SELECT status || ':' || password_hash FROM platform.account WHERE id = :a").param("a", account)
-                .query(String.class).single()).isEqualTo("BLOCKED:hash-2");
+                .query(String.class).single()).isEqualTo("ACTIVE:hash-2");
         assertThat(jdbc.sql("SELECT status FROM platform.membership WHERE account_id = :a").param("a", account).query(String.class)
                 .single()).isEqualTo("BLOCKED");
     }

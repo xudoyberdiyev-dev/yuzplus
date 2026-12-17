@@ -27,21 +27,20 @@ final class CompanyOneSync {
         // bogʻlanmagan xodimlar → hisob (login global noyob; band boʻlsa — bogʻlanmaydi, logda koʻrinadi)
         """
         WITH ins AS (
-            INSERT INTO platform.account (login, phone, password_hash, must_change_password, status, last_login_at)
-            SELECT e.login, e.phone, e.password_hash, e.must_change_password, e.status, e.last_login_at
+            INSERT INTO platform.account (login, phone, password_hash, must_change_password, last_login_at)
+            SELECT e.login, e.phone, e.password_hash, e.must_change_password, e.last_login_at
             FROM public.employee e
             WHERE e.account_id IS NULL AND NOT EXISTS (SELECT 1 FROM platform.account a WHERE a.login = e.login)
             RETURNING id, login)
         UPDATE public.employee e SET account_id = ins.id FROM ins WHERE e.login = ins.login AND e.account_id IS NULL""",
-        // SA0-3 gacha xodim — manba
+        // xodim — manba (parol, telefon); holat (bloklash) — faqat aʼzolikda (xodim bloklansa — faqat shu kompaniyada)
         """
         UPDATE platform.account a
-        SET password_hash = e.password_hash, must_change_password = e.must_change_password, status = e.status, phone = e.phone,
-            updated_at = now()
+        SET password_hash = e.password_hash, must_change_password = e.must_change_password, phone = e.phone, updated_at = now()
         FROM public.employee e
         WHERE e.account_id = a.id
-          AND (a.password_hash, a.must_change_password, a.status, COALESCE(a.phone, ''))
-              IS DISTINCT FROM (e.password_hash, e.must_change_password, e.status, COALESCE(e.phone, ''))""",
+          AND (a.password_hash, a.must_change_password, COALESCE(a.phone, ''))
+              IS DISTINCT FROM (e.password_hash, e.must_change_password, COALESCE(e.phone, ''))""",
         """
         INSERT INTO platform.membership (account_id, company_id, employee_id, status)
         SELECT e.account_id, 1, e.id, e.status FROM public.employee e WHERE e.account_id IS NOT NULL
