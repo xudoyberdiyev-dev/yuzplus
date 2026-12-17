@@ -32,6 +32,8 @@
 | Kompaniyani alohida zaxiralash / oʻchirish / eksport | Oson (`pg_dump -n`, `DROP SCHEMA`) | Qiyin |
 | Kamchiligi | Har relizda migratsiya har kompaniyada bir marta ishlaydi (10–50 kompaniyada sekundlar–daqiqalar); fon ishlari kompaniyalar boʻyicha aylanadi | Hisobotlar barcha kompaniyalar boʻyicha bitta soʻrov bilan (bizga kerak emas) |
 
+**Mahalliy tekshiruv (17.12.2026, PostgreSQL 16, kod oʻzgarmadi):** mavjud V1…V156 avval `public` ga, keyin pg_trgm `ext` ga oʻtkazilib, yangi `c_0002` sxemasiga (`search_path = c_0002, ext`) **xatosiz** qoʻllandi — ikkala sxemada 162 jadval, 58 funksiya/trigger funksiyasi; `similarity()` `ext` dan ishladi; `yz_c0002` roli bilan `public.product` → `permission denied`; `search_path = sa0_none` → «relation does not exist» (fail-closed); yoʻq sxema `search_path` da jim oʻtkazib yuborildi (1-reliz orqaga mosligi). Yaʼni A yoʻli mavjud migratsiyalarni oʻzgartirmasdan ishlaydi.
+
 **Tavsiya: A.** Mijozlar soni oʻnlab (minglab emas) boʻladi, xavfsizlik va mavjud maʼlumotni tegmaslik birinchi oʻrinda. (Egasiga 1-savol — oddiy tilda.)
 
 ### 2.2 Bazaning tuzilishi (A yoʻli)
