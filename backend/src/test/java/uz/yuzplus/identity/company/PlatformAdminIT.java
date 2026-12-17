@@ -63,6 +63,8 @@ class PlatformAdminIT {
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(body("sa-egasi", "notogri-parol-1", null))).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/platform/companies")).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/platform/audit")).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/platform/companies/1")).andExpect(status().is4xxClientError());
 
         // birinchi kirish — ilovani ulash
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
@@ -103,6 +105,37 @@ class PlatformAdminIT {
                     .content("{\"status\":\"SUSPENDED\"}")).andExpect(status().isOk());
             assertThat(jdbc.sql("SELECT status FROM platform.company WHERE id = :c").param("c", id).query(String.class).single())
                     .isEqualTo("SUSPENDED");
+            // kompaniya kartasi — umumiy holat (filiallar «xona»dan), platforma amallari; savdo/qarz yoʻq
+            mvc.perform(get("/api/platform/companies/" + id).cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.company.name").value("Sinov MChJ"))
+                    .andExpect(jsonPath("$.company.status").value("SUSPENDED"))
+                    .andExpect(jsonPath("$.schema").value(uz.yuzplus.shared.tenant.Tenant.schemaFor(id)))
+                    .andExpect(jsonPath("$.createdBy").value("sa-egasi"))
+                    .andExpect(jsonPath("$.branches").isNumber())
+                    .andExpect(jsonPath("$.recentAudit[0].action").value("platform.companyStatus"))
+                    .andExpect(jsonPath("$.recentAudit[0].details").value("status=SUSPENDED"));
+            mvc.perform(get("/api/platform/companies/999999").cookie(admin)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/platform/companies/1").cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.schema").value("public"))
+                    .andExpect(jsonPath("$.branches").isNumber());
+            // platforma auditi — yangidan eskiga, sahifalash
+            MvcResult page = mvc.perform(get("/api/platform/audit?limit=2").cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(2))
+                    .andExpect(jsonPath("$.items[0].actor").value("sa-egasi"))
+                    .andExpect(jsonPath("$.nextBeforeId").isNumber())
+                    .andReturn();
+            long before = ((Number) JsonPath.read(page.getResponse().getContentAsString(), "$.nextBeforeId")).longValue();
+            long first = ((Number) JsonPath.read(page.getResponse().getContentAsString(), "$.items[0].id")).longValue();
+            assertThat(first).isGreaterThan(before);
+            mvc.perform(get("/api/platform/audit?limit=2&beforeId=" + before).cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].id").value(org.hamcrest.Matchers.lessThan((int) before)));
+            mvc.perform(get("/api/platform/audit?companyId=" + id).cookie(admin))
+                    .andExpect(jsonPath("$.items[?(@.companyId != " + id + ")]").isEmpty());
+
             mvc.perform(post("/api/platform/companies/1/status").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"status\":\"SUSPENDED\"}")).andExpect(status().isConflict());
             assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action IN ('platform.companyCreate', 'platform.companyStatus')")

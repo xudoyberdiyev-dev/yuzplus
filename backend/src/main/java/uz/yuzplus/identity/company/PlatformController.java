@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -60,6 +61,17 @@ class PlatformController {
 
     record CreatedCompany(long id, String directorLogin,
             @Schema(description = "Vaqtinchalik parol — faqat shu javobda, bir marta") String temporaryPassword) {}
+
+    record AuditRow(long id, Instant occurredAt, @Schema(nullable = true) String actor, String action,
+            @Schema(nullable = true) Long companyId, @Schema(nullable = true) String companyName,
+            @Schema(nullable = true, description = "Tafsilot: «kalit=qiymat, …»") String details, @Schema(nullable = true) String ip) {}
+
+    record AuditPage(List<AuditRow> items,
+            @Schema(nullable = true, description = "Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)") Long nextBeforeId) {}
+
+    record CompanyCard(CompanyRow company, String schema, @Schema(nullable = true) String createdBy,
+            @Schema(nullable = true, description = "Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)") Long branches,
+            @Schema(nullable = true) Long activeBranches, List<AuditRow> recentAudit) {}
 
     record StatusChange(@NotNull Status status) {
         enum Status { ACTIVE, SUSPENDED }
@@ -188,6 +200,64 @@ class PlatformController {
         tenants.invalidate();
         admins.audit(admins.currentAccountId(), "platform.companyStatus", id, Map.of("status", body.status().name()), request.getRemoteAddr());
         return companies();
+    }
+
+    @GetMapping("/companies/{id}")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "Kompaniya kartasi", description = "Umumiy holat: xodimlar, filiallar, oxirgi faollik, platforma amallari. "
+            + "Savdo, qarz, mijoz maʼlumoti yoʻq.")
+    CompanyCard company(@PathVariable long id) {
+        CompanyRow row = companies().companies().stream().filter(c -> c.id() == id).findFirst()
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        record Meta(String schema, String createdBy) {}
+        Meta meta = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+                        SELECT c.schema_name, a.login FROM platform.company c LEFT JOIN platform.account a ON a.id = c.created_by
+                        WHERE c.id = :c""").param("c", id)
+                .query((rs, n) -> new Meta(rs.getString(1), rs.getString(2))).single());
+        Long branches = null;
+        Long active = null;
+        try {
+            long[] counts = TenantContext.callAs(new Tenant(id, meta.schema()), () -> jdbc.sql(
+                            "SELECT count(*), count(*) FILTER (WHERE active) FROM branch")
+                    .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single());
+            branches = counts[0];
+            active = counts[1];
+        } catch (RuntimeException e) {
+            // kompaniya «xonasi» hali tayyor emas yoki oʻqib boʻlmadi — karta baribir ochiladi
+        }
+        return new CompanyCard(row, meta.schema(), meta.createdBy(), branches, active, auditRows(id, null, 20));
+    }
+
+    @GetMapping("/audit")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "Platforma auditi", description = "Super admin amallari, yangidan eskiga; beforeId — sahifalash.")
+    AuditPage audit(@RequestParam(required = false) Long beforeId,
+            @RequestParam(required = false) Long companyId,
+            @RequestParam(defaultValue = "50") int limit) {
+        int size = Math.clamp(limit, 1, 200);
+        List<AuditRow> rows = auditRows(companyId, beforeId, size + 1);
+        Long next = null;
+        if (rows.size() > size) {
+            rows = rows.subList(0, size);
+            next = rows.get(size - 1).id();
+        }
+        return new AuditPage(List.copyOf(rows), next);
+    }
+
+    private List<AuditRow> auditRows(Long companyId, Long beforeId, int limit) {
+        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+                        SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
+                               (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e), p.ip
+                        FROM platform.platform_audit p
+                        LEFT JOIN platform.account a ON a.id = p.account_id
+                        LEFT JOIN platform.company c ON c.id = p.company_id
+                        WHERE (CAST(:c AS BIGINT) IS NULL OR p.company_id = :c)
+                          AND (CAST(:b AS BIGINT) IS NULL OR p.id < :b)
+                        ORDER BY p.id DESC LIMIT :l""")
+                .param("c", companyId).param("b", beforeId).param("l", limit)
+                .query((rs, n) -> new AuditRow(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3), rs.getString(4),
+                        rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8)))
+                .list());
     }
 
     private void establish(HttpServletRequest request, long accountId) {
