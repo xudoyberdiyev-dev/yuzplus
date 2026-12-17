@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "@/i18n/messages";
 import { ApiError } from "@/lib/api/client";
-import { INDUSTRIES, credentialsOutcome, isValidTin, normalizeCode } from "./api";
+import { INDUSTRIES, auditActionKey, credentialsOutcome, isAuditWarning, isValidTin, normalizeCode } from "./api";
 
 describe("platform", () => {
   it("kod — faqat raqamlar, koʻpi bilan 6 ta (joylashtirilgan matndan ham)", () => {
@@ -32,5 +32,25 @@ describe("platform", () => {
       const platform = MESSAGES[locale].platform as Record<string, string>;
       for (const i of INDUSTRIES) expect(platform[`industry${i}`], `${locale} ${i}`).toBeTruthy();
     }
+  });
+
+  it("audit amallari — maʼlumlari tarjima kaliti bilan, nomaʼlumi xom nomda; uch tilda kalit bor", () => {
+    for (const a of [
+      "platform.login",
+      "platform.loginCodeWrong",
+      "platform.totpEnrolled",
+      "platform.companyCreate",
+      "platform.companyStatus",
+    ]) {
+      const key = auditActionKey(a);
+      expect(key).not.toBeNull();
+      for (const locale of Object.keys(MESSAGES) as (keyof typeof MESSAGES)[]) {
+        expect((MESSAGES[locale].platform as Record<string, string>)[key as string]).toBeTruthy();
+      }
+    }
+    expect(auditActionKey("platform.yangiAmal")).toBeNull();
+    expect(auditActionKey("toString")).toBeNull();
+    expect(isAuditWarning("platform.loginCodeWrong")).toBe(true);
+    expect(isAuditWarning("platform.login")).toBe(false);
   });
 });

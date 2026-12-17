@@ -2,6 +2,7 @@
 
 import { Building2, CircleCheck, CirclePause, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -55,7 +56,7 @@ export function CompaniesScreen() {
   }
 
   return (
-    <PlatformPage login={me.data?.login}>
+    <PlatformPage login={me.data?.login} active="companies">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
         <div className="flex flex-wrap items-end gap-[12px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
@@ -104,7 +105,9 @@ export function CompaniesScreen() {
                   <tr key={c.id} className="border-t border-border">
                     <td className="px-[16px] py-[10px]">
                       <div className="font-medium text-text-primary">
-                        {c.name}
+                        <Link className="hover:text-link hover:underline" href={`/admin/companies/${c.id}`}>
+                          {c.name}
+                        </Link>
                         {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
                       </div>
                       <div className="text-caption text-text-secondary">{c.tin ? t("tin", { tin: c.tin }) : t("noTin")}</div>

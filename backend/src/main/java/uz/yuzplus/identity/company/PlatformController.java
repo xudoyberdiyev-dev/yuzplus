@@ -63,16 +63,16 @@ class PlatformController {
     record CreatedCompany(long id, String directorLogin,
             @Schema(description = "Vaqtinchalik parol — faqat shu javobda, bir marta") String temporaryPassword) {}
 
-    record AuditRow(long id, Instant occurredAt, @Schema(nullable = true) String actor, String action,
+    record PlatformAuditRow(long id, Instant occurredAt, @Schema(nullable = true) String actor, String action,
             @Schema(nullable = true) Long companyId, @Schema(nullable = true) String companyName,
             @Schema(nullable = true, description = "Tafsilot: «kalit=qiymat, …»") String details, @Schema(nullable = true) String ip) {}
 
-    record AuditPage(List<AuditRow> items,
+    record PlatformAuditPage(List<PlatformAuditRow> items,
             @Schema(nullable = true, description = "Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)") Long nextBeforeId) {}
 
     record CompanyCard(CompanyRow company, String schema, @Schema(nullable = true) String createdBy,
             @Schema(nullable = true, description = "Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)") Long branches,
-            @Schema(nullable = true) Long activeBranches, List<AuditRow> recentAudit) {}
+            @Schema(nullable = true) Long activeBranches, List<PlatformAuditRow> recentAudit) {}
 
     record StatusChange(@NotNull Status status) {
         enum Status { ACTIVE, SUSPENDED }
@@ -234,20 +234,20 @@ class PlatformController {
     @GetMapping("/audit")
     @PreAuthorize("@platformAdmins.inSession()")
     @Operation(summary = "Platforma auditi", description = "Super admin amallari, yangidan eskiga; beforeId — sahifalash.")
-    AuditPage audit(@RequestParam(required = false) Long beforeId,
+    PlatformAuditPage audit(@RequestParam(required = false) Long beforeId,
             @RequestParam(required = false) Long companyId,
             @RequestParam(defaultValue = "50") int limit) {
         int size = Math.clamp(limit, 1, 200);
-        List<AuditRow> rows = auditRows(companyId, beforeId, size + 1);
+        List<PlatformAuditRow> rows = auditRows(companyId, beforeId, size + 1);
         Long next = null;
         if (rows.size() > size) {
             rows = rows.subList(0, size);
             next = rows.get(size - 1).id();
         }
-        return new AuditPage(List.copyOf(rows), next);
+        return new PlatformAuditPage(List.copyOf(rows), next);
     }
 
-    private List<AuditRow> auditRows(Long companyId, Long beforeId, int limit) {
+    private List<PlatformAuditRow> auditRows(Long companyId, Long beforeId, int limit) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
                                (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e), p.ip
@@ -258,7 +258,7 @@ class PlatformController {
                           AND (CAST(:b AS BIGINT) IS NULL OR p.id < :b)
                         ORDER BY p.id DESC LIMIT :l""")
                 .param("c", companyId).param("b", beforeId).param("l", limit)
-                .query((rs, n) -> new AuditRow(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3), rs.getString(4),
+                .query((rs, n) -> new PlatformAuditRow(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3), rs.getString(4),
                         rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8)))
                 .list());
     }

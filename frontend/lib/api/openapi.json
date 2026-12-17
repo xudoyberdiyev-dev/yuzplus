@@ -13567,6 +13567,52 @@
         "tags" : [ "supplier-payments" ]
       }
     },
+    "/api/platform/audit" : {
+      "get" : {
+        "description" : "Super admin amallari, yangidan eskiga; beforeId — sahifalash.",
+        "operationId" : "audit",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "beforeId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "companyId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformAuditPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Platforma auditi",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies" : {
       "get" : {
         "description" : "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.",
@@ -13612,6 +13658,35 @@
           }
         },
         "summary" : "Yangi kompaniya",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}" : {
+      "get" : {
+        "description" : "Umumiy holat: xodimlar, filiallar, oxirgi faollik, platforma amallari. Savdo, qarz, mijoz maʼlumoti yoʻq.",
+        "operationId" : "company_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kompaniya kartasi",
         "tags" : [ "platform" ]
       }
     },
@@ -29207,6 +29282,36 @@
         },
         "required" : [ "defaultLocale", "id", "name" ]
       },
+      "CompanyCard" : {
+        "type" : "object",
+        "properties" : {
+          "activeBranches" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branches" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)"
+          },
+          "company" : {
+            "$ref" : "#/components/schemas/CompanyRow"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "recentAudit" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlatformAuditRow"
+            }
+          },
+          "schema" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "company", "recentAudit", "schema" ]
+      },
       "CompanyList" : {
         "type" : "object",
         "properties" : {
@@ -41281,6 +41386,57 @@
           }
         },
         "required" : [ "by", "days", "elapsed", "factCum", "hasHistory", "month", "prevCum", "prevMonth", "rows", "today", "total" ]
+      },
+      "PlatformAuditPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlatformAuditRow"
+            }
+          },
+          "nextBeforeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)"
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "PlatformAuditRow" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "actor" : {
+            "type" : "string"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "string",
+            "description" : "Tafsilot: «kalit=qiymat, …»"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ip" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "action", "id", "occurredAt" ]
       },
       "PlatformLogin" : {
         "type" : "object",

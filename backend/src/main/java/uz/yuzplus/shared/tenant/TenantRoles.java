@@ -3,8 +3,12 @@ package uz.yuzplus.shared.tenant;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.PreparedStatement;
 import java.util.List;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
+import org.springframework.jdbc.datasource.ConnectionHolder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,6 +48,36 @@ public final class TenantRoles {
      */
     public boolean secondLayer() {
         return enabled;
+    }
+
+    /**
+     * Platforma jadvallariga murojaat ({@link TenantContext#callPlatform}) — kompaniya tranzaksiyasi ichidan ham. Tranzaksiya
+     * ulanishi (kompaniya roli bilan) band boʻlsa, shu ulanishda rol tranzaksiya oxirigacha emas, faqat shu blok uchun
+     * olib tashlanadi ({@code set_config(…, true)} — tranzaksiya tugagach baribir asl holiga qaytadi) va keyin tiklanadi.
+     * Ikkinchi ulanish olinmaydi (hovuz tugab qolish xavfi yoʻq).
+     */
+    public <T> T platform(Supplier<T> task) {
+        Object bound = enabled ? TransactionSynchronizationManager.getResource(ds) : null;
+        if (!(bound instanceof ConnectionHolder holder) || !holder.hasConnection()) {
+            return TenantContext.callPlatform(task);
+        }
+        String back = TenantDataSource.roleFor(TenantContext.effective());
+        Connection c = holder.getConnection();
+        localRole(c, "none");
+        try {
+            return TenantContext.callPlatform(task);
+        } finally {
+            localRole(c, back);
+        }
+    }
+
+    private static void localRole(Connection c, String role) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT set_config('role', ?, true)")) {
+            ps.setString(1, role);
+            ps.execute();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Baza roli almashtirilmadi", e);
+        }
     }
 
     /** Kompaniya rolini yaratish va ruxsatlarini yangilash (takror xavfsiz). Oʻchiq boʻlsa — hech narsa. */

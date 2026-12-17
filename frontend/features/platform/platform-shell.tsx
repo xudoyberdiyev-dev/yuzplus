@@ -2,15 +2,19 @@
 
 import { LogOut, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { cn } from "@/lib/cn";
 import { LocaleMenu } from "@/features/auth/login-layout";
 import { usePlatformLogout } from "./api";
 
 /** Super admin paneli sarlavhasi: «100+ · Platforma», «Platforma boshqaruvi» belgisi, til, chiqish. */
-export function PlatformHeader({ login }: { login?: string }) {
+export type PlatformSection = "companies" | "audit";
+
+export function PlatformHeader({ login, active }: { login?: string; active?: PlatformSection }) {
   const t = useTranslations("platform");
   const router = useRouter();
   const logout = usePlatformLogout();
@@ -22,6 +26,28 @@ export function PlatformHeader({ login }: { login?: string }) {
         <Icon icon={ShieldCheck} size={14} />
         {t("badge")}
       </span>
+      {login ? (
+        <nav className="ml-[16px] flex items-center gap-[4px]" aria-label={t("brand")}>
+          {(
+            [
+              ["companies", "/admin", t("companiesTitle")],
+              ["audit", "/admin/audit", t("auditTitle")],
+            ] as const
+          ).map(([key, href, label]) => (
+            <Link
+              key={key}
+              href={href}
+              aria-current={active === key ? "page" : undefined}
+              className={cn(
+                "rounded-control px-[10px] py-[6px] text-table",
+                active === key ? "bg-primary-soft font-medium text-link" : "text-text-secondary hover:text-text-primary",
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       <div className="ml-auto flex items-center gap-[12px]">
         <LocaleMenu />
         {login ? (
@@ -43,10 +69,10 @@ export function PlatformHeader({ login }: { login?: string }) {
   );
 }
 
-export function PlatformPage({ login, children }: { login?: string; children: ReactNode }) {
+export function PlatformPage({ login, active, children }: { login?: string; active?: PlatformSection; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-text-primary">
-      <PlatformHeader login={login} />
+      <PlatformHeader login={login} active={active} />
       <main className="flex flex-1 flex-col">{children}</main>
     </div>
   );

@@ -50,6 +50,24 @@ Ustani tugatgach, backend'dan `YUZPLUS_BOOTSTRAP_PASSWORD` ni o'chirib qo'yish m
    GitHub → Settings → Secrets → Actions → `PROD_DATABASE_URL` (Railway Postgres → Connect → *Public* URL) va
    `BACKUP_PASSPHRASE` (uzun tasodifiy parol, xavfsiz joyda ham saqlang — usiz nusxani ochib bo'lmaydi).
 
+## V2: bir nechta kompaniya (SA0) — 2-reliz kuni (egasi «chiqar» degandan keyin)
+Batafsil reja va tekshiruv roʻyxati: `docs/v2/SA0-reja.md` (3-boʻlim). Railway → backend → **Variables** ga qoʻshiladi
+(qiymatlar faqat Railway’da — kodda, chatda yoʻq):
+```
+YUZPLUS_PLATFORM_OWNER_LOGIN=<egasining «100+ ID» logini — super admin>
+YUZPLUS_PLATFORM_SECRET_KEY=<uzun tasodifiy satr, kamida 32 belgi; yoʻqolsa telefon ilovasini qayta ulash kerak>
+YUZPLUS_TENANT_STRICT=true
+YUZPLUS_TENANT_DB_ROLES=true
+```
+- `YUZPLUS_TENANT_STRICT=true` — kompaniyasiz baza ulanishi xato beradi (hech qachon 1-kompaniyaga «tushib» qolmaydi).
+- `YUZPLUS_TENANT_DB_ROLES=true` — **ikkinchi qavat**: har kompaniyaga alohida baza roli (`yz_public`, `yz_c_0002` …),
+  dastur har soʻrovda shu rolga oʻtadi; kodda xato boʻlsa ham baza boshqa kompaniya jadvalini bermaydi. Rollarni dastur
+  ishga tushishda oʻzi yaratadi — Railway’dagi hozirgi baza foydalanuvchisi (`postgres`) yetarli, alohida foydalanuvchi
+  yaratish shart emas (17.12 dagi rejadan soddalashdi: `SET ROLE` dan keyin ruxsat rol boʻyicha tekshiriladi, superuser
+  boʻlsa ham — `TenantRolesIT`). Ikkinchi kompaniyani qoʻshishdan **oldin** yoqiladi; super admin sahifasidagi
+  «Ikkinchi qavat himoyasi yoqilmagan» ogohlantirishi shunda yoʻqoladi.
+- Orqaga qaytarish: oʻzgaruvchini `false` qilib **Redeploy** — rollar bazada qoladi, lekin ishlatilmaydi (zararsiz).
+
 ## Muammolar
 - Backend «Healthcheck failed»: Deploy Logs'da `Started YuzplusApplication` bormi; baza o'zgaruvchilari to'g'rimi.
 - Login'dan keyin `/api` 502: frontend'dagi `BACKEND_URL` ichki domen va 8080 portni ko'rsatishi, backend'da `SERVER_ADDRESS=::` bo'lishi kerak; o'zgaruvchi o'zgarsa frontend'ni **Redeploy** qiling (u build paytida o'qiladi).
