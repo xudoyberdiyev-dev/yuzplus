@@ -813,7 +813,7 @@ class ReceiptIT {
 
         // Parallel: bir xil yangi faktura bilan 4 ta soʻrov — faqat bittasi oʻtadi
         String inv3 = inv + "P";
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(4);
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(4);
         try {
             List<java.util.concurrent.Future<Integer>> fs = new java.util.ArrayList<>();
             for (int i = 0; i < 4; i++) {
