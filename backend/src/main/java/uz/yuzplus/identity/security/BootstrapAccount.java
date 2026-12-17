@@ -8,6 +8,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.shared.tenant.PlatformSync;
 
 /**
  * Birinchi ishga tushirish (SPEC 2): xodimlar yo'q bo'lsa, CEO hisobi env'dan yaratiladi
@@ -20,16 +21,19 @@ class BootstrapAccount implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(BootstrapAccount.class);
 
     private final EmployeeAccounts accounts;
+    private final PlatformSync platform;
     private final PasswordEncoder encoder;
     private final String login;
     private final String password;
 
     BootstrapAccount(
             EmployeeAccounts accounts,
+            PlatformSync platform,
             PasswordEncoder encoder,
             @Value("${yuzplus.bootstrap.login:}") String login,
             @Value("${yuzplus.bootstrap.password:}") String password) {
         this.accounts = accounts;
+        this.platform = platform;
         this.encoder = encoder;
         this.login = login;
         this.password = password;
@@ -46,6 +50,7 @@ class BootstrapAccount implements ApplicationRunner {
             return;
         }
         long id = accounts.create(AuthService.normalizeLogin(login), "CEO", accounts.roleId("DIRECTOR"), encoder.encode(password));
+        platform.syncCompanyOne(); // SA0-2: «100+ ID» hisobi ham darhol
         log.info("Boshlang'ich CEO hisobi yaratildi (id={}). Birinchi kirishda parol almashtiriladi.", id);
     }
 }

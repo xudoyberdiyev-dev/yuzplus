@@ -33,6 +33,12 @@ class TenantConfig {
         return new TenantFilter(tenants);
     }
 
+    /** SA0-2: platforma + har kompaniya migratsiyalari (Spring Boot’ning oddiy {@code flyway.migrate()} oʻrniga). */
+    @Bean
+    TenantMigrations tenantMigrations() {
+        return new TenantMigrations();
+    }
+
     @EventListener(ApplicationReadyEvent.class)
     void ready() {
         TenantContext.markReady();

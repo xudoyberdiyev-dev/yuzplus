@@ -45,6 +45,7 @@ class TenantFilter extends OncePerRequestFilter implements Ordered {
     }
 
     private Tenant resolve() {
-        return tenants.active().getFirst();
+        // SA0-3 gacha: hamma kirish 1-kompaniyada (kompaniya sessiyadagi aʼzolikdan SA0-3 da aniqlanadi)
+        return Tenant.DEFAULT;
     }
 }

@@ -57,7 +57,7 @@ class TenantTest {
 
     @Test
     void forEachActiveRunsEveryCompanyAndRethrows() {
-        Tenants tenants = new Tenants();
+        Tenants tenants = new Tenants(null);
         int[] runs = new int[1];
         tenants.forEachActive("t", () -> {
             runs[0]++;
