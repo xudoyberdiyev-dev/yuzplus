@@ -280,13 +280,13 @@ class RoleMatrixIT {
         String login = employee("OPERATOR");
         Cookie c = login(login);
         mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isOk());
-        jdbc.sql("UPDATE spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+        jdbc.sql("UPDATE platform.spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
                 .param("ms", 11L * 3_600_000L).param("l", login).update();
         mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isOk());
-        jdbc.sql("UPDATE spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+        jdbc.sql("UPDATE platform.spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
                 .param("ms", 2L * 3_600_000L).param("l", login).update();
         mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isUnauthorized());
-        org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM spring_session WHERE principal_name = :l")
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM platform.spring_session WHERE principal_name = :l")
                 .param("l", login).query(Long.class).single()).isZero();
     }
 }

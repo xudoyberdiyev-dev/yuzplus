@@ -4,27 +4,39 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.Optional;
 import org.springframework.core.Ordered;
+import org.springframework.session.web.http.SessionRepositoryFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Har HTTP soʻrovga kompaniya konteksti (SA0-1). Eng birinchi filtr — sessiya (Spring Session JDBC) va xavfsizlik
- * filtrlaridan oldin, chunki ular ham bazaga murojaat qiladi.
+ * Har HTTP soʻrovga kompaniya konteksti. Sessiya filtridan (sessiyalar {@code platform} da — kompaniyaga bogʻliq emas)
+ * keyin, xavfsizlik filtrlaridan oldin.
  *
- * <p>SA0-1: bazada bitta kompaniya — har soʻrov 1-kompaniyada. SA0-3 da kompaniya sessiyadagi aʼzolikdan aniqlanadi.
+ * <ul>
+ *   <li>Sessiyada kompaniya bor ({@link #SESSION_ATTR}, kirishda yoziladi) — oʻsha kompaniya. Kompaniya toʻxtatilgan yoki
+ *       yoʻq boʻlsa — sessiya bekor qilinadi va soʻrov boʻsh sxemada davom etadi (fail-closed: hech qachon boshqa
+ *       kompaniyaga tushmaydi).</li>
+ *   <li>Sessiyada kompaniya yoʻq (kirishdan oldingi soʻrovlar, mobil token) — 1-kompaniya; kirish va mobil token
+ *       oʻz kompaniyasini {@link PlatformDirectory} orqali oʻzi oʻrnatadi.</li>
+ * </ul>
  */
-class TenantFilter extends OncePerRequestFilter implements Ordered {
+public class TenantFilter extends OncePerRequestFilter implements Ordered {
 
-    private final Tenants tenants;
+    /** Sessiyadagi kompaniya id si (Long). */
+    public static final String SESSION_ATTR = "YUZPLUS_COMPANY";
 
-    TenantFilter(Tenants tenants) {
-        this.tenants = tenants;
+    private final PlatformDirectory directory;
+
+    TenantFilter(PlatformDirectory directory) {
+        this.directory = directory;
     }
 
     @Override
     public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE;
+        return SessionRepositoryFilter.DEFAULT_ORDER + 1;
     }
 
     @Override
@@ -36,7 +48,7 @@ class TenantFilter extends OncePerRequestFilter implements Ordered {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Tenant previous = TenantContext.current().orElse(null);
-        TenantContext.set(resolve());
+        TenantContext.set(resolve(request));
         try {
             chain.doFilter(request, response);
         } finally {
@@ -44,8 +56,17 @@ class TenantFilter extends OncePerRequestFilter implements Ordered {
         }
     }
 
-    private Tenant resolve() {
-        // SA0-3 gacha: hamma kirish 1-kompaniyada (kompaniya sessiyadagi aʼzolikdan SA0-3 da aniqlanadi)
-        return Tenant.DEFAULT;
+    private Tenant resolve(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        Object id = session == null ? null : session.getAttribute(SESSION_ATTR);
+        if (!(id instanceof Long companyId)) {
+            return Tenant.DEFAULT;
+        }
+        Optional<Tenant> t = directory.activeById(companyId);
+        if (t.isEmpty()) {
+            session.invalidate();
+            return Tenant.NONE;
+        }
+        return t.get();
     }
 }

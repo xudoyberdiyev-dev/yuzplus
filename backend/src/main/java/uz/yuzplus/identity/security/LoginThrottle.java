@@ -27,7 +27,7 @@ class LoginThrottle {
 
     /** Login yopiq bo'lsa — {@code auth.locked} (qolgan daqiqalar bilan). */
     void checkNotLocked(String login, Instant now) {
-        Optional<Timestamp> until = jdbc.sql("SELECT locked_until FROM login_throttle WHERE login = :l AND locked_until > :now")
+        Optional<Timestamp> until = jdbc.sql("SELECT locked_until FROM platform.login_throttle WHERE login = :l AND locked_until > :now")
                 .param("l", login)
                 .param("now", Timestamp.from(now))
                 .query(Timestamp.class)
@@ -41,10 +41,10 @@ class LoginThrottle {
     YuzplusException fail(String login, Instant now) {
         Instant lockUntil = now.plus(LOCK);
         var row = jdbc.sql("""
-                INSERT INTO login_throttle (login, failed_count, updated_at) VALUES (:l, 1, :now)
+                INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:l, 1, :now)
                 ON CONFLICT (login) DO UPDATE SET
-                    failed_count = CASE WHEN login_throttle.failed_count + 1 >= :max THEN 0 ELSE login_throttle.failed_count + 1 END,
-                    locked_until = CASE WHEN login_throttle.failed_count + 1 >= :max THEN :until ELSE login_throttle.locked_until END,
+                    failed_count = CASE WHEN t.failed_count + 1 >= :max THEN 0 ELSE t.failed_count + 1 END,
+                    locked_until = CASE WHEN t.failed_count + 1 >= :max THEN :until ELSE t.locked_until END,
                     updated_at = :now
                 RETURNING failed_count, locked_until""")
                 .param("l", login)
@@ -60,7 +60,7 @@ class LoginThrottle {
     }
 
     void reset(String login) {
-        jdbc.sql("DELETE FROM login_throttle WHERE login = :l").param("l", login).update();
+        jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :l").param("l", login).update();
     }
 
     private static YuzplusException locked(Instant until, Instant now) {

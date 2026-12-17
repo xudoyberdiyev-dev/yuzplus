@@ -72,6 +72,22 @@ public final class TenantContext {
         }
     }
 
+    /** Tekshiriladigan istisno tashlaydigan kod uchun (filtrlar): {@code Scope s = TenantContext.enter(t); try { … } finally { s.close(); }}. */
+    public static Scope enter(Tenant tenant) {
+        if (tenant == null) {
+            throw new IllegalArgumentException("tenant");
+        }
+        Tenant previous = CURRENT.get();
+        CURRENT.set(tenant);
+        return () -> restore(previous);
+    }
+
+    /** {@link #enter} natijasi — yopilganda oldingi kontekst tiklanadi. */
+    public interface Scope extends AutoCloseable {
+        @Override
+        void close();
+    }
+
     /** Fon oqimiga uzatish: hozirgi oqimning kompaniyasi vazifa bajarilayotganda oʻrnatiladi. */
     public static Runnable wrap(Runnable task) {
         Tenant captured = CURRENT.get();

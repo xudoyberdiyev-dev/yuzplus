@@ -29,8 +29,8 @@ class TenantConfig {
     }
 
     @Bean
-    TenantFilter tenantFilter(Tenants tenants) {
-        return new TenantFilter(tenants);
+    TenantFilter tenantFilter(PlatformDirectory directory) {
+        return new TenantFilter(directory);
     }
 
     /** SA0-2: platforma + har kompaniya migratsiyalari (Spring Boot’ning oddiy {@code flyway.migrate()} oʻrniga). */

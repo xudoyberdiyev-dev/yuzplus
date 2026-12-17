@@ -40,6 +40,8 @@ spring:
   session:
     jdbc:
       initialize-schema: never
+      # SA0-3: sessiyalar platformada (kompaniya tanlanmasdan oldin oʻqiladi; principal_name — «100+ ID» login, global noyob)
+      table-name: platform.SPRING_SESSION
       cleanup-cron: "0 */10 * * * *"
 
 server:

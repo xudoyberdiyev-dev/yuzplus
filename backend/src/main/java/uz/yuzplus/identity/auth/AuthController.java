@@ -26,6 +26,10 @@ import uz.yuzplus.identity.security.YuzplusPrincipal;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
+import uz.yuzplus.shared.tenant.PlatformDirectory;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.TenantFilter;
 
 /** Kirish, chiqish ({@code POST /api/auth/logout} — Spring Security), joriy foydalanuvchi, parol almashtirish. */
 @RestController
@@ -42,8 +46,11 @@ class AuthController {
 
     private final Features features;
 
+    private final PlatformDirectory directory;
+
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
-            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, Features features) {
+            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, Features features, PlatformDirectory directory) {
+        this.directory = directory;
         this.features = features;
         this.settings = settings;
         this.permStamp = permStamp;
@@ -62,10 +69,17 @@ class AuthController {
     @PostMapping("/login")
     @Operation(summary = "Tizimga kirish")
     MeResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
-        UsernamePasswordAuthenticationToken authentication = auth.login(body.login(), body.password());
-        establish(authentication, request, response);
-        YuzplusPrincipal p = (YuzplusPrincipal) authentication.getPrincipal();
-        return MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys());
+        // SA0-3: «100+ ID» login → kompaniya (aʼzolik); butun kirish shu kompaniya «xonasi»da
+        String login = AuthService.normalizeLogin(body.login());
+        Tenant company = directory.forLogin(login);
+        return TenantContext.callAs(company, () -> {
+            UsernamePasswordAuthenticationToken authentication = auth.login(body.login(), body.password());
+            establish(authentication, request, response);
+            request.getSession().setAttribute(TenantFilter.SESSION_ATTR, company.companyId());
+            directory.touch(login, company.companyId());
+            YuzplusPrincipal p = (YuzplusPrincipal) authentication.getPrincipal();
+            return MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys());
+        });
     }
 
     @GetMapping("/me")

@@ -160,7 +160,7 @@ public class Employees {
                 .param("id", id)
                 .update();
         // Bloklangan xodimning ochiq sessiyalari darhol tugatiladi.
-        jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
+        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.block", "employee", id)
                 .change(Map.of("status", e.status()), Map.of("status", "BLOCKED"))
@@ -194,7 +194,7 @@ public class Employees {
                 .param("h", encoder.encode(temporaryPassword))
                 .param("id", id)
                 .update();
-        jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
+        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.resetPassword", "employee", id));
         return get(id);
@@ -214,7 +214,7 @@ public class Employees {
                 .param("v", enabled)
                 .param("id", id)
                 .update();
-        jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
+        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.allBranches", "employee", id)
                 .change(Map.of("allBranches", e.allBranches()), Map.of("allBranches", enabled)));
@@ -279,7 +279,7 @@ public class Employees {
                 .query((rs, n) -> new ActionEvent(rs.getObject("occurred_at", OffsetDateTime.class), rs.getString("action"),
                         rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("reason")))
                 .list();
-        int sessions = jdbc.sql("SELECT count(*) FROM spring_session WHERE principal_name = :login")
+        int sessions = jdbc.sql("SELECT count(*) FROM platform.spring_session WHERE principal_name = :login")
                 .param("login", e.login())
                 .query(Integer.class)
                 .single();
@@ -294,7 +294,7 @@ public class Employees {
     @Transactional
     public int endSessions(Actor actor, long id) {
         Employee e = accessible(actor, id);
-        int n = jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
+        int n = jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         n += revokeMobileTokens(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
         return n;
@@ -481,7 +481,7 @@ public class Employees {
                 || !java.util.Objects.equals(before.branchId(), c.branchId());
         if (access) {
             // Yangi login / rol / filial keyingi kirishda kuchga kiradi
-            jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", before.login()).update();
+            jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", before.login()).update();
             revokeMobileTokens(before.id());
         }
         Employee after = get(id);
@@ -523,7 +523,7 @@ public class Employees {
         }
         if (!before.login().equals(login)) {
             // Boshqa qurilmalardagi sessiyalar ham yangi login bilan topilsin (Faol sessiyalar, «boshqalarini tugatish»)
-            jdbc.sql("UPDATE spring_session SET principal_name = :n WHERE principal_name = :o")
+            jdbc.sql("UPDATE platform.spring_session SET principal_name = :n WHERE principal_name = :o")
                     .param("n", login)
                     .param("o", before.login())
                     .update();

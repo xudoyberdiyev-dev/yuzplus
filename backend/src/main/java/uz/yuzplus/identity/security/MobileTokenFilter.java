@@ -10,6 +10,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.PlatformDirectory;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * {@code Authorization: Bearer <qurilma tokeni>} — haydovchi mobil ilovasi (M2). Sessiya yaratilmaydi: kontekst faqat
@@ -20,7 +22,10 @@ class MobileTokenFilter extends OncePerRequestFilter {
     private final MobileTokens tokens;
     private final HandlerExceptionResolver resolver;
 
-    MobileTokenFilter(MobileTokens tokens, HandlerExceptionResolver resolver) {
+    private final PlatformDirectory directory;
+
+    MobileTokenFilter(MobileTokens tokens, HandlerExceptionResolver resolver, PlatformDirectory directory) {
+        this.directory = directory;
         this.tokens = tokens;
         this.resolver = resolver;
     }
@@ -33,6 +38,17 @@ class MobileTokenFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
+        // SA0-3: token qaysi kompaniyaniki — platforma yoʻnaltirishidan; qolgan soʻrov shu kompaniyada
+        TenantContext.Scope scope = TenantContext.enter(directory.forDeviceToken(MobileTokens.hash(token)));
+        try {
+            authenticated(token, request, response, chain);
+        } finally {
+            scope.close();
+        }
+    }
+
+    private void authenticated(String token, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
         var authentication = tokens.authenticate(token);
         if (authentication.isEmpty()) {
             resolver.resolveException(request, response, null, YuzplusException.unauthorized("mobile.tokenInvalid"));
