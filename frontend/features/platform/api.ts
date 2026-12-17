@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf } from "@/features/auth/session";
-import { api, unwrap } from "@/lib/api/client";
+import { ApiError, api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 /** Super admin paneli (SA0-5): faqat `/api/platform/*` — kompaniya ichki API’siga tegmaydi. */
@@ -29,6 +29,16 @@ export function normalizeCode(input: string): string {
 /** STIR — ixtiyoriy, berilsa 9 ta raqam. */
 export function isValidTin(tin: string): boolean {
   return tin.trim() === "" || /^\d{9}$/.test(tin.trim());
+}
+
+/**
+ * Login+parol (kodsiz) soʻrovidan keyingi qadam. Backend bitta soʻrovda uchalasini tekshiradi:
+ * `platform.codeWrong` — parol toʻgʻri, ilova ulangan → kod soʻraymiz; `SETUP` — ilova hali ulanmagan.
+ */
+export function credentialsOutcome(result: PlatformLoginResult | undefined, error?: unknown): "setup" | "otp" | "done" | "error" {
+  if (error !== undefined) return error instanceof ApiError && error.code === "platform.codeWrong" ? "otp" : "error";
+  if (result?.status === "SETUP") return result.otpauthUri && result.secret ? "setup" : "error";
+  return result?.status === "OK" ? "done" : "error";
 }
 
 export function usePlatformMe() {

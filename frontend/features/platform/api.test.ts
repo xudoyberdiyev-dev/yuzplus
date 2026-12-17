@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "@/i18n/messages";
-import { INDUSTRIES, isValidTin, normalizeCode } from "./api";
+import { ApiError } from "@/lib/api/client";
+import { INDUSTRIES, credentialsOutcome, isValidTin, normalizeCode } from "./api";
 
 describe("platform", () => {
   it("kod — faqat raqamlar, koʻpi bilan 6 ta (joylashtirilgan matndan ham)", () => {
     expect(normalizeCode("482 917")).toBe("482917");
     expect(normalizeCode("12-34-56-78")).toBe("123456");
     expect(normalizeCode("abc")).toBe("");
+  });
+
+  it("kirish: kodsiz soʻrov natijasiga qarab keyingi qadam", () => {
+    expect(credentialsOutcome({ status: "SETUP", otpauthUri: "otpauth://totp/x", secret: "ABC" })).toBe("setup");
+    expect(credentialsOutcome({ status: "SETUP" })).toBe("error");
+    expect(credentialsOutcome({ status: "OK" })).toBe("done");
+    expect(credentialsOutcome(undefined, new ApiError(401, { code: "platform.codeWrong" }))).toBe("otp");
+    expect(credentialsOutcome(undefined, new ApiError(401, { code: "auth.badCredentials" }))).toBe("error");
+    expect(credentialsOutcome(undefined, new ApiError(409, { code: "platform.keyMissing" }))).toBe("error");
+    expect(credentialsOutcome(undefined, new Error("tarmoq"))).toBe("error");
   });
 
   it("STIR — boʻsh yoki 9 ta raqam", () => {

@@ -8,7 +8,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AuthInput } from "@/features/auth/auth-input";
-import { normalizeCode, useConfirmTotp, usePlatformLogin } from "@/features/platform/api";
+import { credentialsOutcome, normalizeCode, useConfirmTotp, usePlatformLogin } from "@/features/platform/api";
 import { ApiError } from "@/lib/api/client";
 
 type Step = { kind: "credentials" } | { kind: "otp" } | { kind: "setup"; uri: string; secret: string };
@@ -66,11 +66,13 @@ export function PlatformLogin() {
       { login: form.login.trim(), password: form.password },
       {
         onSuccess: (r) => {
-          if (r.status === "SETUP" && r.otpauthUri && r.secret) setStep({ kind: "setup", uri: r.otpauthUri, secret: r.secret });
-          else done();
+          if (credentialsOutcome(r) === "setup" && r.otpauthUri && r.secret)
+            setStep({ kind: "setup", uri: r.otpauthUri, secret: r.secret });
+          else if (credentialsOutcome(r) === "done") done();
+          else setError(t("required"));
         },
         onError: (err) => {
-          if (err instanceof ApiError && err.code === "platform.codeWrong") {
+          if (credentialsOutcome(undefined, err) === "otp") {
             setStep({ kind: "otp" });
             return;
           }
