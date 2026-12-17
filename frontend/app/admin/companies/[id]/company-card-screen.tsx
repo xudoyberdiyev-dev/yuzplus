@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Building2, CircleCheck, CirclePause, GitBranch, Users } from "lucide-react";
+import { ArrowLeft, Building2, CircleCheck, CirclePause, Clock, GitBranch, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -114,7 +114,7 @@ export function CompanyCardScreen({ id }: { id: number }) {
               />
               <KpiCard
                 label={t("colLastActivity")}
-                icon={CircleCheck}
+                icon={Clock}
                 value={c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}
               />
             </div>
