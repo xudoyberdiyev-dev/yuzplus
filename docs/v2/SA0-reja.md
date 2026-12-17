@@ -186,6 +186,33 @@ Taxminiy muddat: 6 oyna ≈ 2 kun (tasdiqlangan kundan). KOʻCH, HT-1…3 va UI-
 
 ---
 
+## 7a. Mustaqil kod tekshiruvi topilmalari (17.12, reja shularni hisobga oladi)
+
+Rejani kod bilan mustaqil solishtirish natijasi (kod oʻzgartirilmadi). Har biri koʻrsatilgan bosqichga qoʻshildi:
+
+| № | Topilma (dalil) | Yechim | Bosqich |
+|---|---|---|---|
+| 1 | `DocumentSequenceService` oʻzining alohida Hikari hovuzini ochadi (`yuzplus-numbering`) — oʻrovchi DataSource unga taʼsir qilmaydi | Bu hovuz ham kompaniya oʻrovchisi orqali (search_path + rol) | SA0-1 |
+| 2 | Jonli signallar `pg_notify('yuzplus_live', topic:branch_id)` (V100, V123) butun baza boʻyicha, bitta `LISTEN` | Yangi V-migratsiya trigger funksiyalarini `CREATE OR REPLACE` qilib payload’ga `current_schema()` qoʻshadi; `LiveSignalListener` kompaniya boʻyicha yoʻnaltiradi | SA0-1/SA0-4 |
+| 3 | `Orders.facetCache` kaliti kompaniyasiz | Kalitga kompaniya; barcha xotiradagi keshlar roʻyxati va testi | SA0-1 |
+| 4 | `NotificationStream` — `Map<Long,…>` (faqat xodim id) | Kalit `kompaniya + xodim` | SA0-1 |
+| 5 | `TelegramApprovals` (`CompletableFuture.runAsync`) va `DirectorOverviewController` (oʻz executor’i) kontekstni TaskDecorator’siz uzatadi | Kompaniya kontekstini aniq uzatish | SA0-1 |
+| 6 | Brauzer xotirasi (buyurtma qoralamasi, kirim zaxirasi, saqlangan koʻrinishlar) kompaniyasiz kalitlarda | Kalitlarga kompaniya id; almashtirishda TanStack Query keshini tozalash | SA0-3 |
+| 7 | `login_throttle` kompaniya sxemasida, kirishdan oldin oʻqiladi | `platform` ga (hisob boʻyicha) | SA0-2/3 |
+| 8 | `/api/auth/login-info` (ochiq) kompaniya jadvallarini oʻqiydi | Kirishdan oldingi maʼlumot — platforma darajasida yoki umumiy | SA0-3 |
+| 9 | `Employees` va `ProfileSessionsController` `spring_session` ga xodim logini boʻyicha toʻgʻridan-toʻgʻri murojaat qiladi; sessiya tozalash cron’i kontekstsiz | `table-name=platform.SPRING_SESSION`, soʻrovlar prefiks bilan, principal = global hisob | SA0-3 |
+| 10 | `LegacyMigrationGuards` — Flyway callback (V70) va `init-sqls` | Oʻz migratsiya ishga tushiruvchimiz ularni saqlaydi | SA0-2 |
+| 11 | Rol ruxsatlari faqat mavjud jadvallarga; Railway foydalanuvchisi superuser boʻlishi mumkin (`RESET ROLE` himoyani chetlab oʻtadi) | `ALTER DEFAULT PRIVILEGES`, ketma-ketliklarga `USAGE`; ilova uchun superuser boʻlmagan baza foydalanuvchisi (**egasi Railway’da yaratadi — 7-savol**) | SA0-4 |
+| 12 | `BootstrapAccount` kontekstsiz ishlaydi | 1-kompaniya kontekstida yoki platforma provisioning’i bilan almashtirish | SA0-2 |
+| 13 | IT testlar bitta konteyner/sxema | Ikki sxemali test asos klassi | SA0-4 |
+| 14 | Advisory lock kalitlari butun baza boʻyicha (kompaniyalar bir-birini kuttiradi, sizish yoʻq) | Kalitga sxema | SA0-4 |
+| 15 | Telegram `callback_data` kompaniyasiz; bitta chat ikki kompaniyaga tegishli boʻlishi mumkin | `callback_data` ga kompaniya, chat → bir nechta kompaniya | SA0-3 |
+| ✓ | 10 ta `@Scheduled` (+ sessiya tozalash), Modulith hodisa jadvali va `@Async` yoʻq; migratsiyalarda `public.` yoki `SECURITY DEFINER` yoʻq, Java migratsiya yoʻq; frontendda joy — `components/shell/topbar.tsx` (BranchSwitcher yonida), `/admin` uchun `proxy.ts`; `MeResponse` ga `company`, aʼzoliklar soni, `features[]` qoʻshiladi | — | — |
+
+Natija: bosqichlar soni oʻzgarmaydi, lekin SA0-1 kattalashdi (1–5) — kerak boʻlsa ikki oynaga boʻlinadi (SA0-1a kontekst/hovuz/signal, SA0-1b keshlar/async/kalit).
+
+---
+
 ## 8. Egasiga savollar (oddiy tilda)
 
 1. **Maʼlumotni ajratish usuli:** har kompaniya maʼlumoti bazada alohida «xona»da turadi (tavsiya — xavfsizroq, hozirgi maʼlumotga tegilmaydi). Rozimisiz?
@@ -194,6 +221,7 @@ Taxminiy muddat: 6 oyna ≈ 2 kun (tasdiqlangan kundan). KOʻCH, HT-1…3 va UI-
 4. **Super admin kimlar:** hozircha faqat siz (2FA — telefon ilovasi kodi bilan)? Yana kimgadir kerakmi?
 5. **Production’ga chiqish vaqti:** 1-reliz (koʻrinmas tayyorgarlik) — 27.12; asosiy qism (100+ ID, super admin) — 10.01 relizida yoki pilot kompaniyalar ulanadigan sanadan oldin alohida reliz bilanmi? Reliz kuni xodimlar bir marta qayta kiradi.
 6. **Yangi kompaniya direktoriga parol:** super admin ekranida bir marta koʻrsatiladi va siz uni oʻzingiz yuborasiz (SMS keyin, pullik) — maʼqulmi?
+7. **Baza foydalanuvchisi (texnik, 5 daqiqa):** himoyaning ikkinchi qavati ishlashi uchun dastur bazaga «toʻliq huquqli» emas, cheklangan foydalanuvchi bilan ulanishi kerak. SA0-4 da Railway’da shunday foydalanuvchi yaratib, parolini faqat Railway sozlamasiga qoʻyishingiz kerak boʻladi (qadamlarni oʻsha kuni yozib beraman). Rozimisiz?
 
 ---
 
