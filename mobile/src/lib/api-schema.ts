@@ -213,6 +213,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mening kompaniyalarim
+         * @description «100+ ID» faol aʼzoliklari; oxirgi foydalanilgani birinchi.
+         */
+        get: operations["companies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kompaniyani almashtirish
+         * @description Faqat oʻz aʼzoligi boʻlgan faol kompaniyaga. Eski sessiya bekor, yangisi ochiladi.
+         */
+        post: operations["switchCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/csrf": {
         parameters: {
             query?: never;
@@ -13008,6 +13048,12 @@ export interface components {
         CompanyNameRequest: {
             name: string;
         };
+        CompanyOption: {
+            current: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         CompanyOverview: {
             /** Format: int32 */
             branches: number;
@@ -13027,6 +13073,11 @@ export interface components {
             /** Format: int32 */
             warehouses: number;
         };
+        CompanyRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         CompanyRequest: {
             defaultLocale?: string;
             name: string;
@@ -13034,6 +13085,10 @@ export interface components {
         CompanySupportRequest: {
             supportHours?: string;
             supportPhone?: string;
+        };
+        CompanySwitch: {
+            /** Format: int64 */
+            companyId: number;
         };
         CompareDetail: {
             lines: components["schemas"]["CompareLine"][];
@@ -15954,6 +16009,13 @@ export interface components {
              * @description Asosiy filial; null — biriktirilmagan
              */
             branchId?: number;
+            /**
+             * Format: int32
+             * @description SA0-3: «100+ ID» faol aʼzoliklari soni; 2 va undan koʻp — kompaniya tanlash/almashtirish
+             */
+            companies: number;
+            /** @description SA0-3: joriy kompaniya */
+            company?: components["schemas"]["CompanyRef"];
             /** @description SA0-1: kompaniyada yoqilgan kalitlar (masalan «new_features») — frontend useFeature() */
             features: string[];
             fullName: string;
@@ -22455,6 +22517,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditRow"][];
+                };
+            };
+        };
+    };
+    companies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOption"][];
+                };
+            };
+        };
+    };
+    switchCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanySwitch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
                 };
             };
         };

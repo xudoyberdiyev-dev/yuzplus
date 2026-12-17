@@ -772,6 +772,59 @@
         "tags" : [ "audit" ]
       }
     },
+    "/api/auth/companies" : {
+      "get" : {
+        "description" : "«100+ ID» faol aʼzoliklari; oxirgi foydalanilgani birinchi.",
+        "operationId" : "companies",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CompanyOption"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mening kompaniyalarim",
+        "tags" : [ "auth" ]
+      }
+    },
+    "/api/auth/company" : {
+      "post" : {
+        "description" : "Faqat oʻz aʼzoligi boʻlgan faol kompaniyaga. Eski sessiya bekor, yangisi ochiladi.",
+        "operationId" : "switchCompany",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompanySwitch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kompaniyani almashtirish",
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/auth/csrf" : {
       "get" : {
         "description" : "XSRF-TOKEN cookie'sini o'rnatadi. Ilova ochilganda bir marta chaqiriladi.",
@@ -28984,6 +29037,22 @@
         },
         "required" : [ "name" ]
       },
+      "CompanyOption" : {
+        "type" : "object",
+        "properties" : {
+          "current" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "current", "id", "name" ]
+      },
       "CompanyOverview" : {
         "type" : "object",
         "properties" : {
@@ -29029,6 +29098,19 @@
         },
         "required" : [ "branches", "defaultLocale", "employees", "id", "name", "warehouses" ]
       },
+      "CompanyRef" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
       "CompanyRequest" : {
         "type" : "object",
         "properties" : {
@@ -29059,6 +29141,16 @@
             "pattern" : "^[+0-9 ()\\-]*$"
           }
         }
+      },
+      "CompanySwitch" : {
+        "type" : "object",
+        "properties" : {
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "companyId" ]
       },
       "CompareDetail" : {
         "type" : "object",
@@ -36436,6 +36528,15 @@
             "format" : "int64",
             "description" : "Asosiy filial; null — biriktirilmagan"
           },
+          "companies" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "SA0-3: «100+ ID» faol aʼzoliklari soni; 2 va undan koʻp — kompaniya tanlash/almashtirish"
+          },
+          "company" : {
+            "$ref" : "#/components/schemas/CompanyRef",
+            "description" : "SA0-3: joriy kompaniya"
+          },
           "features" : {
             "type" : "array",
             "description" : "SA0-1: kompaniyada yoqilgan kalitlar (masalan «new_features») — frontend useFeature()",
@@ -36466,7 +36567,7 @@
             "$ref" : "#/components/schemas/RoleRef"
           }
         },
-        "required" : [ "allBranches", "features", "fullName", "id", "login", "mustChangePassword", "permissions", "role" ]
+        "required" : [ "allBranches", "companies", "features", "fullName", "id", "login", "mustChangePassword", "permissions", "role" ]
       },
       "MemberRef" : {
         "type" : "object",
