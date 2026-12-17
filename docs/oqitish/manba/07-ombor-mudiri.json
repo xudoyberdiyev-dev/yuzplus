@@ -184,6 +184,30 @@
       ]
     },
     {
+      "shot": "/opening",
+      "title": "Boshlangʻich qoldiq (BQ)",
+      "menu": "Ombor → Boshlangʻich qoldiq",
+      "why": "Dasturni ishga tushirishda ombordagi tovar qoldigʻini bir marta kiritasiz: qoʻlda yoki Excelʼdan. Siz qoralama tayyorlaysiz — oʻtkazish va yakunlash Direktorda.",
+      "controls": [
+        [
+          "Koʻchirish holati",
+          "Har filial: Tovar qoldigʻi — Kiritilmagan / Qoralama / Oʻtkazildi. Katakni bosing."
+        ],
+        [
+          "Yangi hujjat",
+          "Turi «Tovar qoldigʻi» → ombor, zona, mahsulot, partiya, yaroqlilik, soni."
+        ],
+        [
+          "Excelʼdan yuklash",
+          "Avval shablonni yuklab oling; «Faylni tekshirish» xatolarni qatorma-qator koʻrsatadi; import faqat qoralama yaratadi."
+        ],
+        [
+          "Sizda yoʻq",
+          "«Oʻtkazish», «Yakunlash» va qarz/kassa/bank qoldigʻi — Direktorda."
+        ]
+      ]
+    },
+    {
       "shot": "/inventory-counts/new",
       "title": "Yangi inventarizatsiya",
       "menu": "Inventarizatsiya → Yangi",
@@ -296,15 +320,15 @@
     },
     {
       "title": "Dasturni ishga tushirish: eski tizimdagi qoldiqni kiritish (BQ)",
-      "goal": "omborda real turgan tovar dasturda ham bor. BQ hujjatini Direktor yoki Bosh administrator kiritadi va oʻtkazadi; Ombor mudiri roʻyxatni tayyorlaydi va tekshiradi.",
-      "shot": "@01-direktor:/opening",
+      "goal": "omborda real turgan tovar dasturda ham bor. Tovar BQ qoralamasini Ombor mudiri oʻzi tayyorlaydi (qoʻlda yoki Excelʼdan); Direktor tekshirib oʻtkazadi va yakunlaydi.",
+      "shot": "/opening",
       "steps": [
         "Misol: omborda Paratsetamol 500 mg — 120 quti, partiya 2410A, yaroqli 01.2028.",
-        "Har zonani sanab, roʻyxat tuzing: mahsulot kodi, zona, partiya, sanalar, soni (Excel shablon ustunlari boʻyicha).",
-        "Muddati oʻtgan tovarni alohida belgilang — u Karantin zonasiga kiritiladi.",
-        "Roʻyxatni Direktorga bering: u Ombor → Boshlangʻich qoldiq → «Excelʼdan yuklash» → «Faylni tekshirish» qiladi.",
-        "Qoralamani birga tekshiring; Direktor «Oʻtkazish»ni bosadi — qoldiq omborga kiradi.",
-        "Keyin farq topilsa — Inventarizatsiya bilan tuzatiladi (BQ qayta oʻzgartirilmaydi)."
+        "Har zonani sanang. Ombor → Boshlangʻich qoldiq → «Yangi hujjat» → turi «Tovar qoldigʻi» (yoki «Koʻchirish holati»da filial katagini bosing).",
+        "Qoʻlda kiriting yoki «Excelʼdan yuklash»: shablonni yuklab oling, toʻldiring, «Faylni tekshirish» — xatolarni tuzating.",
+        "Muddati oʻtgan tovar — Karantin zonasiga. Qoralamani saqlang: qoldiq hali oʻzgarmaydi.",
+        "Direktorga xabar bering (Xabarlar). U tekshirib «Oʻtkazish»ni bosadi — qoldiq omborga kiradi; hammasi tugagach «Yakunlash».",
+        "Keyin farq topilsa — Inventarizatsiya bilan tuzatiladi (oʻtkazilgan BQ oʻzgartirilmaydi)."
       ]
     },
     {
@@ -441,6 +465,17 @@
       ],
       "ans": 1,
       "why": "Import faqat qoralama; qoldiq oʻtkazilganda oʻzgaradi."
+    },
+    {
+      "q": "Tovar BQ qoralamasini tayyorladingiz. «Oʻtkazish»ni kim bosadi?",
+      "opts": [
+        "Ombor mudiri",
+        "Direktor",
+        "Kassir",
+        "Yigʻuvchi"
+      ],
+      "ans": 1,
+      "why": "Ombor mudiri koʻradi, yaratadi va import qiladi; oʻtkazish va yakunlash — Direktorda."
     },
     {
       "q": "Muddati oʻtgan tovarni BQ da qaysi zonaga kiritasiz?",

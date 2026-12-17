@@ -126,7 +126,7 @@
       "shot": "/opening",
       "title": "Boshlangʻich qoldiq (BQ)",
       "menu": "Ombor → Boshlangʻich qoldiq",
-      "why": "Dasturni ishga tushirishda eski tizimdagi qoldiqlar bir marta kiritiladi: tovar, mijoz va taʼminotchi qarzi, kassa.",
+      "why": "Dasturni ishga tushirishda eski tizimdagi qoldiqlar bir marta kiritiladi: tovar, mijoz va taʼminotchi qarzi, kassa. Tovar qoralamasini Ombor mudiri ham tayyorlay oladi; oʻtkazish, yakunlash va pul qoldiqlari — sizda.",
       "controls": [
         [
           "Koʻchirish holati",
@@ -143,6 +143,10 @@
         [
           "Yorliqlar",
           "Hammasi, Qoralama, Oʻtkazildi, Bekor qilingan."
+        ],
+        [
+          "Kim nima qiladi",
+          "Ombor mudiri: tovar BQ ni koʻradi, yaratadi, Excelʼdan yuklaydi. Direktor: «Oʻtkazish», bekor qilish, «Yakunlash», qarz/kassa/bank BQ."
         ]
       ]
     },
@@ -269,8 +273,9 @@
       "steps": [
         "Misol: omborda Paratsetamol 500 mg — 120 quti; «Namuna Farm 1» qarzi 5 000 000,00 soʻm; kassada 2 300 000,00 soʻm.",
         "Ombor → Boshlangʻich qoldiq → «Koʻchirish holati»: qaysi filialda qaysi tur «Kiritilmagan».",
+        "Tovar qoldigʻini Ombor mudiri ham tayyorlay oladi: u qoralamani qoʻlda yoki Excelʼdan kiritadi va sizga xabar beradi. Qarz, kassa va bank qoldigʻini faqat siz kiritasiz.",
         "Katakni bosing yoki «Yangi hujjat» → turi (Tovar qoldigʻi / Mijozlar qarzi / YB qarzi / Kassa va bank). Qoʻlda yoki «Excelʼdan yuklash» (avval shablonni yuklab oling).",
-        "Import faqat qoralama yaratadi. Qatorlarni tekshiring; muddati oʻtgan tovar — Karantin.",
+        "Import faqat qoralama yaratadi. Qatorlarni tekshiring (Ombor mudiri tayyorlagan qoralamani ham); muddati oʻtgan tovar — Karantin.",
         "«Oʻtkazish» — qoldiq, qarz yoki kassa jurnalga yoziladi.",
         "Xato: tovar sotilmagan boʻlsa — hujjatni bekor qiling; aks holda — Inventarizatsiya yoki oddiy hujjat bilan tuzating. Oxirida — yakunlang."
       ]
