@@ -28,6 +28,8 @@ public final class TenantContext {
     private static volatile boolean strict;
     /** Ishga tushish (Flyway, Hibernate tekshiruvi) tugaganmi — undan oldingi kontekstsiz ulanishlar logga yozilmaydi. */
     private static volatile boolean ready;
+    /** Hozir ishga tushayotgan ilova kontekstlari soni (testlarda bir nechta) — bu vaqtda qatʼiy rejim yumshatiladi. */
+    private static final java.util.concurrent.atomic.AtomicInteger STARTING = new java.util.concurrent.atomic.AtomicInteger();
 
     private TenantContext() {}
 
@@ -41,8 +43,11 @@ public final class TenantContext {
         if (t != null) {
             return t;
         }
-        if (strict) {
+        if (strict && ready && STARTING.get() == 0) {
             return Tenant.NONE;
+        }
+        if (strict) {
+            return Tenant.DEFAULT; // ishga tushish (Flyway, Hibernate tekshiruvi, boshlangʻich hisob) — 1-kompaniya
         }
         long n = FALLBACKS.incrementAndGet();
         if (ready && LOGGED.incrementAndGet() <= LOGGED_FALLBACKS) {
@@ -131,6 +136,14 @@ public final class TenantContext {
 
     static void markReady() {
         ready = true;
+    }
+
+    static void startupBegan() {
+        STARTING.incrementAndGet();
+    }
+
+    static void startupEnded() {
+        STARTING.updateAndGet(n -> Math.max(0, n - 1));
     }
 
     static void set(Tenant tenant) {

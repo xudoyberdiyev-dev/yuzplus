@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -49,14 +48,17 @@ class TenantDataSourceIT {
         }
     }
 
-    @AfterEach
-    void lenient() {
+    private boolean strictBefore;
+
+    @org.junit.jupiter.api.BeforeEach
+    void remember() {
+        strictBefore = TenantContext.strict();
         TenantContext.setStrict(false);
     }
 
-    @AfterAll
-    static void reset() {
-        TenantContext.setStrict(false);
+    @AfterEach
+    void restore() {
+        TenantContext.setStrict(strictBefore);
     }
 
     @Test
@@ -82,6 +84,7 @@ class TenantDataSourceIT {
 
     @Test
     void strictModeWithoutContextFails() throws Exception {
+        TenantContext.markReady();
         TenantContext.setStrict(true);
         try (HikariDataSource raw = pool(1, true)) {
             TenantDataSource ds = new TenantDataSource(raw);

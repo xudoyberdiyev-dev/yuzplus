@@ -2,11 +2,9 @@ package uz.yuzplus.shared.tenant;
 
 import javax.sql.DataSource;
 import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 
 /**
@@ -37,11 +35,6 @@ class TenantConfig {
     @Bean
     TenantMigrations tenantMigrations() {
         return new TenantMigrations();
-    }
-
-    @EventListener(ApplicationReadyEvent.class)
-    void ready() {
-        TenantContext.markReady();
     }
 
     static final class Wrapper implements BeanPostProcessor, EnvironmentAware {
