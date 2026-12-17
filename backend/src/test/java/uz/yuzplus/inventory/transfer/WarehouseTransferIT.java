@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -465,7 +464,7 @@ class WarehouseTransferIT {
             ids.add(transfers.create(a, new WarehouseTransferModels.WarehouseTransferRequest(p.main(), p.target(), null,
                     List.of(new WarehouseTransferModels.WarehouseTransferLineRequest(b, 3)))));
         }
-        ExecutorService pool = Executors.newFixedThreadPool(8);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         List<Future<Boolean>> results = new ArrayList<>();
         for (long id : ids) {
             results.add(pool.submit(() -> {

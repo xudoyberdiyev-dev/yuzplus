@@ -20,7 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -254,7 +253,7 @@ class PaymentIT {
             ids.add(id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "2000")).andReturn()));
             who.add(loginAs("CASHIER", b));
         }
-        ExecutorService pool = Executors.newFixedThreadPool(n);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(n);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Integer>> results = new ArrayList<>();
         for (int i = 0; i < n; i++) {
@@ -433,7 +432,7 @@ class PaymentIT {
         for (int i = 0; i < n; i++) {
             who.add(loginAs("CASHIER", b));
         }
-        ExecutorService pool = Executors.newFixedThreadPool(n);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(n);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Integer>> results = new ArrayList<>();
         for (Cookie session : who) {

@@ -15,7 +15,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -157,7 +156,7 @@ class StockLedgerIT {
         long b = batch(product("Parallel sinov"), "P-1", false);
         tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", 6, "BQ-TST-000003"), List.of(Move.in(p.mainZone(), b, 10))));
         int threads = 24;
-        ExecutorService pool = Executors.newFixedThreadPool(8);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(8);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger insufficient = new AtomicInteger();

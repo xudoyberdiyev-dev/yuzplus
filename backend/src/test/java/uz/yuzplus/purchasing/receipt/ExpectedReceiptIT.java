@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -453,7 +452,7 @@ class ExpectedReceiptIT {
                 .query(Long.class)
                 .single();
         Actor a = new Actor(approver, p.branchId(), false);
-        ExecutorService pool = Executors.newFixedThreadPool(5);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(5);
         List<Future<Boolean>> results = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             Callable<Boolean> job = () -> {

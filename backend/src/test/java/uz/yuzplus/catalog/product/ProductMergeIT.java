@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -278,7 +277,7 @@ class ProductMergeIT {
         long dupBatch = stock(p, dup, 500)[0];
         AtomicBoolean stop = new AtomicBoolean();
         AtomicInteger ok = new AtomicInteger();
-        ExecutorService pool = Executors.newFixedThreadPool(2);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
         try {
             Future<?> mover = pool.submit(() -> {
                 while (!stop.get()) {

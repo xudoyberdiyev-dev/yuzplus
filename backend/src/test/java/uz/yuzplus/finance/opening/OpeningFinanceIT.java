@@ -13,7 +13,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -235,7 +234,7 @@ class OpeningFinanceIT {
         Session dir = loginAs("DIRECTOR", b);
         long a = id(send(post("/api/opening-finance"), dir, doc("MONEY", b, "{\"accountId\":" + cash + ",\"amount\":\"100\"}")).andReturn());
         long c = id(send(post("/api/opening-finance"), dir, doc("MONEY", b, "{\"accountId\":" + cash + ",\"amount\":\"200\"}")).andReturn());
-        var pool = Executors.newFixedThreadPool(2);
+        var pool = uz.yuzplus.TestTenants.pool(2);
         try {
             Callable<Integer> pa = () -> send(post("/api/opening-finance/" + a + "/post"), dir, "{}").andReturn().getResponse().getStatus();
             Callable<Integer> pc = () -> send(post("/api/opening-finance/" + c + "/post"), dir, "{}").andReturn().getResponse().getStatus();

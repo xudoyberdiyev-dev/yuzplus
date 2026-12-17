@@ -627,7 +627,7 @@ class OrderIT {
         assertThat(first).extracting(a -> a.batchNumber() + ":" + a.qty()).containsExactly("EARLY:4", "LATE:1");
 
         // Qolgan 5 dona — 6 ta parallel so'rov (har biri 2): aniq 2 tasi muvaffaqiyatli
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(6);
         var start = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -1153,7 +1153,7 @@ class OrderIT {
 
         // Parallel «Keyingisi»: o1 va yangi o3 — har biri bitta markirovkachiga
         long o3 = markedOrder(p, c, prod, 1, operator, keeper, picker);
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(3);
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
         List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
         for (Cookie m : new Cookie[] {markerA, markerC, loginAs("MARKER", p.branchId())}) {
@@ -1318,7 +1318,7 @@ class OrderIT {
         send(post("/api/marking/orders/" + o3 + "/start"), marker2, "").andExpect(status().isOk());
 
         // Parallel: ikki markirovkachi bir kodni bir vaqtda — faqat bittasi qabul qiladi
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -2100,7 +2100,7 @@ class OrderIT {
                 .andExpect(jsonPath("$.codesMode").value("FULL"))
                 .andExpect(jsonPath("$.lineOwners.length()").value(2));
         // Parallel tanlov (ikki so'rov bir vaqtda) — qatorda bitta yozuv, natija ikkisidan biri
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(2);
         try {
             var a = pool.submit(() -> send(post(path + l1 + "/owner"), marker, "{\"owner\":\"CUSTOMER\"}").andReturn());
             var b = pool.submit(() -> send(post(path + l1 + "/owner"), keeper, "{\"owner\":\"RESERVE\"}").andReturn());
@@ -3118,7 +3118,7 @@ class OrderIT {
                 .andReturn();
         List<Number> ids = JsonPath.read(codes.getResponse().getContentAsString(), "$[*].id");
         String idsBody = "{\"ids\":" + ids + ",\"note\":\"Parallel\"}";
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(2);
         var start = new java.util.concurrent.CountDownLatch(1);
         try {
             var f1 = pool.submit(() -> {
@@ -3397,7 +3397,7 @@ class OrderIT {
                 .hasMessageContaining("hal qilingan");
 
         // Qolgan 2 dona — 4 ta parallel so'rov (har biri 2): aniq bittasi yaratiladi
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(4);
         var start = new java.util.concurrent.CountDownLatch(1);
         var created = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -3765,7 +3765,7 @@ class OrderIT {
         // Parallel: ikki kassir bir vaqtda — faqat bittasi qabul qiladi
         Cookie cashier2 = loginAs("CASHIER", p.branchId());
         String body = "{\"accountId\":" + k + ",\"received\":\"2300\",\"note\":\"ortiqcha\",\"overageStopId\":" + ct.stops()[0] + "}";
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -4262,7 +4262,7 @@ class OrderIT {
         long terminal = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'TERMINAL', :c, 'Terminal') RETURNING id")
                 .param("b", p.branchId()).param("c", "T-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
         // Parallel: ikki kassir bir vaqtda tasdiqlaydi — faqat bitta MT
-        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(2);
         var go = new java.util.concurrent.CountDownLatch(1);
         var ok = new java.util.concurrent.atomic.AtomicInteger();
         List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
@@ -4456,7 +4456,7 @@ class OrderIT {
         long a = queued(operator, keeper, p, c, prod);
         long b = queued(operator, keeper, p, c, prod);
         Cookie[] pickers = {loginAs("PICKER", p.branchId()), loginAs("PICKER", p.branchId()), loginAs("PICKER", p.branchId())};
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(pickers.length);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.uz.yuzplus.TestTenants.pool(pickers.length);
         java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
         List<java.util.concurrent.Future<MvcResult>> futures = new java.util.ArrayList<>();
         for (Cookie pk : pickers) {

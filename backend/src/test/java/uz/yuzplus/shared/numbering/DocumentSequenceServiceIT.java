@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
@@ -57,7 +56,7 @@ class DocumentSequenceServiceIT {
             tasks.add(() -> sequences.next(DocumentPrefix.BY, "TSH"));
         }
         Set<String> issued = new HashSet<>();
-        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+        try (ExecutorService pool = uz.yuzplus.TestTenants.pool(8)) {
             for (Future<DocumentNumber> f : pool.invokeAll(tasks)) {
                 issued.add(f.get().toString());
             }
@@ -89,7 +88,7 @@ class DocumentSequenceServiceIT {
             }));
         }
         Set<String> issued = new HashSet<>();
-        try (ExecutorService pool = Executors.newFixedThreadPool(n)) {
+        try (ExecutorService pool = uz.yuzplus.TestTenants.pool(n)) {
             for (Future<String> f : pool.invokeAll(tasks, 60, TimeUnit.SECONDS)) {
                 issued.add(f.get());
             }

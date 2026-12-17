@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -105,7 +104,7 @@ class PartyDocBalanceIT {
                 return null;
             });
         }
-        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+        try (ExecutorService pool = uz.yuzplus.TestTenants.pool(8)) {
             for (Future<Void> f : pool.invokeAll(tasks)) {
                 f.get();
             }

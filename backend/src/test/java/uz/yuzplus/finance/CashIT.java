@@ -22,7 +22,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -443,7 +442,7 @@ class CashIT {
         for (int i = 0; i < n; i++) {
             who.add(loginAs(i % 2 == 0 ? "DIRECTOR" : "ADMIN", b).cookie());
         }
-        ExecutorService pool = Executors.newFixedThreadPool(n);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(n);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Integer>> results = new ArrayList<>();
         for (int i = 0; i < n; i++) {
@@ -518,7 +517,7 @@ class CashIT {
         for (int i = 0; i < n; i++) {
             who.add(loginAs("CASHIER", b).cookie());
         }
-        ExecutorService pool = Executors.newFixedThreadPool(n);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(n);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Integer>> results = new ArrayList<>();
         for (int i = 0; i < n; i++) {

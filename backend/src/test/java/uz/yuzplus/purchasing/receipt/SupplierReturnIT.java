@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -351,7 +350,7 @@ class SupplierReturnIT {
                 .query(Long.class)
                 .single();
         Actor a = new Actor(approver, p.branchId(), false);
-        ExecutorService pool = Executors.newFixedThreadPool(5);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(5);
         List<Future<Boolean>> results = new ArrayList<>();
         List<String> errors = java.util.Collections.synchronizedList(new ArrayList<>());
         for (long d : docs) {

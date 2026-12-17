@@ -17,7 +17,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -163,7 +162,7 @@ class MessagesIT {
         Actor ax = new Actor(x.id(), a, false);
         Actor ay = new Actor(y.id(), a, false);
         CountDownLatch go = new CountDownLatch(1);
-        ExecutorService pool = Executors.newFixedThreadPool(2);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
         try {
             Callable<Long> fromX = () -> {
                 go.await();
