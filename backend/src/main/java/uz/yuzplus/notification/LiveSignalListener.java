@@ -12,6 +12,7 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * PostgreSQL {@code LISTEN yuzplus_live} (V32 triggerlari): hujjat tranzaksiyasi yakunlangach keladigan «mavzu:filial»
@@ -32,7 +33,10 @@ class LiveSignalListener implements SmartLifecycle {
     private volatile boolean listening;
     private Thread thread;
 
-    LiveSignalListener(DataSource dataSource, NotificationStream stream) {
+    private final Tenants tenants;
+
+    LiveSignalListener(DataSource dataSource, NotificationStream stream, Tenants tenants) {
+        this.tenants = tenants;
         this.dataSource = dataSource;
         this.stream = stream;
     }
@@ -92,15 +96,32 @@ class LiveSignalListener implements SmartLifecycle {
         listening = false;
     }
 
-    /** «orders:12» → mavzu «orders», filial 12. Noto'g'ri ko'rinishdagi signal e'tiborsiz qoldiriladi. */
+    /**
+     * «orders:12» → 1-kompaniya, mavzu «orders», filial 12; «c_0002|orders:12» → shu sxemadagi kompaniya (SA0-4, V161).
+     * Notoʻgʻri koʻrinishdagi yoki nomaʼlum (toʻxtatilgan) kompaniya signali eʼtiborsiz qoldiriladi.
+     */
     void dispatch(String payload) {
-        int i = payload == null ? -1 : payload.indexOf(':');
+        if (payload == null) {
+            return;
+        }
+        long company = Tenant.DEFAULT.companyId();
+        String rest = payload;
+        int bar = payload.indexOf('|');
+        if (bar >= 0) {
+            String schema = payload.substring(0, bar);
+            var t = tenants.active().stream().filter(x -> x.schema().equals(schema)).findFirst();
+            if (t.isEmpty()) {
+                return;
+            }
+            company = t.get().companyId();
+            rest = payload.substring(bar + 1);
+        }
+        int i = rest.indexOf(':');
         if (i <= 0) {
             return;
         }
         try {
-            // SA0-1: signal hozircha faqat 1-kompaniyadan (payload’da sxema yoʻq); SA0-4 da payload’ga current_schema() qoʻshiladi
-            stream.broadcast(Tenant.DEFAULT.companyId(), payload.substring(0, i), Long.parseLong(payload.substring(i + 1)));
+            stream.broadcast(company, rest.substring(0, i), Long.parseLong(rest.substring(i + 1)));
         } catch (NumberFormatException e) {
             log.debug("Noto'g'ri signal: {}", payload);
         }

@@ -139,7 +139,7 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 | **SA0-5** | Super admin paneli (minimal) | `/admin`: kirish + TOTP 2FA, kompaniyalar roʻyxati, kompaniya kartasi (umumiy holat), «Yangi kompaniya» ustasi (nomi, STIR, soha, direktor), toʻxtatish/yoqish, platforma auditi; uch tilda | 2-reliz |
 | **SA0-6** | Yakuniy tekshiruv | 3 kompaniya bilan yuklama sinovi, reliz/rollback mashqi, hujjatlar (DEPLOY, RAILWAY), OQ prezentatsiyasiga «Kompaniya tanlash» slaydi | 2-reliz (10.01 yoki egasi aytgan sana) |
 
-**Holat (17.12.2026 14:00 oynasi):** SA0-1 ✅, SA0-2 ✅, SA0-3a (backend) — pastda. Keyingisi — SA0-3b (kompaniya tanlash UI, Telegram, login-info).
+**Holat (17.12.2026 14:00 oynasi):** SA0-1 ✅, SA0-2 ✅, SA0-3 ✅ (3a backend + 3b tanlash/Telegram/parol), SA0-4 — boshlandi (yaratish + izolyatsiya testi). Keyingisi — SA0-4 qolgani (qatʼiy rejim, lock kalitlari, pg_notify, baza roli), keyin SA0-5.
 
 ### SA0-1 natijasi (17.12 14:00 oyna)
 - `shared/tenant`: `Tenant` (sxema nomi faqat `public` / `c_NNNN` / `sa0_none` — SQL ga matn boʻlib tushgani uchun oq roʻyxat), `TenantContext` (ThreadLocal, `runAs/callAs/wrap`), `TenantDataSource` (asosiy Hikari hovuzi va hujjat raqamlash hovuzi oʻraladi; har ulanishda `search_path = <sxema>, ext`, fizik ulanishga bir marta — kesh; `SET` avtomatik commit rejimida), `TenantFilter` (eng birinchi filtr, Spring Session’dan oldin), `Tenants.forEachActive` (SA0-1 da roʻyxat = faqat 1-kompaniya).
@@ -164,6 +164,18 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 - `PlatformDirectory`: login → kompaniya (faol aʼzolik, toʻxtatilmagan kompaniya, oxirgi foydalanilgani), mobil token xeshi → kompaniya. Kirish (`/api/auth/login`, mobil login/parol) shu kompaniyada bajariladi; sessiyaga `YUZPLUS_COMPANY` yoziladi. `TenantFilter` endi sessiya filtridan keyin: sessiyadagi kompaniya; kompaniya toʻxtatilgan/yoʻq boʻlsa — sessiya bekor, soʻrov boʻsh sxemada (fail-closed). `MobileTokenFilter` — token yoʻnaltirishi boʻyicha.
 - Test: `TenantLoginIT` (ikkinchi kompaniya sxemasi + direktor; kirish → `/me` va kalitlar B dan; 1-kompaniyada shu login bilan xodim yaratib boʻlmaydi; toʻxtatilgach ochiq sessiya 401, kirish 401), `PlatformMigrationsIT`.
 - **SA0-3b (keyingi):** 2+ aʼzolikda kompaniya tanlash sahifasi va yuqori paneldagi almashtirish (yangi sessiya), `MeResponse` ga kompaniya, brauzer xotirasi kalitlariga kompaniya + almashtirishda keshni tozalash (7a-6), `/api/auth/login-info` platforma darajasida (7a-8), Telegram webhook: `chat_id`/ulash kodi/`callback_data` → kompaniya (7a-15), parol almashtirish va bloklash hisob darajasida (barcha kompaniyalarga).
+
+### SA0-3b natijasi (17.12 14:00 oyna)
+- API: `GET /api/auth/companies`, `POST /api/auth/company` (faqat oʻz faol aʼzoligi; eski sessiya bekor, yangisi shu kompaniyada), `MeResponse.company` + `companies` (aʼzoliklar soni).
+- Frontend: kirishdan keyin 2+ kompaniya boʻlsa — `/select-company` (rasm 3), yuqori panelda kompaniya chipi (faqat 2+ aʼzolikda; 1-kompaniya xodimlari hech narsa koʻrmaydi), almashtirishda sahifa toʻliq qayta yuklanadi (TanStack Query keshi tashlanadi); brauzer xotirasidagi kompaniyaga bogʻliq kalitlar (qoralamalar, soʻnggi sahifalar, filial, saqlangan koʻrinish/hisobotlar) kompaniya almashganda tozalanadi — `lib/company-scope.ts` (7a-6).
+- **P5** — bitta «100+ ID» paroli: hisob paroli/login/telefon oʻzgarsa, shu odamning barcha kompaniyalardagi xodim yozuviga koʻchadi. **V160** — xodim bloklansa faqat oʻsha kompaniya aʼzoligi bloklanadi (hisob emas).
+- Telegram (7a-15): 2-kompaniyadan boshlab ulash kodi `c<id>-…`, tugmalar `c<id>.oa:…`; prefikssiz — 1-kompaniya (eski xabarlar ishlayveradi). `TelegramRouteTest`.
+- `/api/auth/login-info` (7a-8): kirishdan oldin — 1-kompaniya (platforma egasi) yordam telefoni; qaror: shunday qoladi.
+
+### SA0-4 (boshlandi, 17.12 14:00 oyna)
+- `identity/company/CompanyProvisioner`: `platform.company` (TRIAL) → `CREATE SCHEMA c_NNNN` → barcha V-migratsiyalar → kompaniya nomi → Direktor (`direktor<id>`, 12 belgili vaqtinchalik parol, birinchi kirishda majburiy almashtirish); xatoda sxema va yozuv oʻchiriladi. Faqat «Farmatsevtika» (boshqalari — «Tez kunda»).
+- `TenantIsolationIT`: yangi kompaniya B Direktori bilan OpenAPI dagi barcha parametrsiz GET (100+ ta) — 1-kompaniya belgisi hech bir javobda yoʻq; A xodimi id si bilan B dan — 403/404; A Direktori B ni koʻrmaydi.
+- **Qoldi (keyingi oyna):** qatʼiy rejim (`yuzplus.tenant.strict=true`) — ishga tushish, IT asosi; advisory lock kalitlariga sxema (7a-14 — bir xil kalit oilasi hamma joyda birga oʻzgarishi shart, pul/qoldiq kodi — alohida diqqat bilan); `pg_notify` payload’ida sxema (7a-2); kompaniya baza roli va `SET ROLE` (7a-11) — cheklangan baza foydalanuvchisi boʻlmaguncha super admin ekranida «Ikkinchi qavat himoyasi yoqilmagan» ogohlantirishi (egasi 17.12 11:45).
 
 Taxminiy muddat: 6 oyna ≈ 2 kun (tasdiqlangan kundan). KOʻCH, HT-1…3 va UI-1/2/5/6 — SA0-3 dan keyin parallel boshlanishi mumkin (ular kompaniya ichida ishlaydi).
 
