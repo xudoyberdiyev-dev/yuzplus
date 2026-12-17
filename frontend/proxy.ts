@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Spring Session cookie nomi (backend: SecurityConfig.SESSION_COOKIE). */
 export const SESSION_COOKIE = "YUZPLUS_SESSION";
 
-const PUBLIC_PATHS = ["/login", "/ui-kit", "/app"];
+const PUBLIC_PATHS = ["/login", "/ui-kit", "/app", "/admin/login"];
 
 /**
  * Optimistik tekshiruv: sessiya cookie'si boʻlmasa — login sahifasiga.
@@ -14,6 +14,12 @@ export function proxy(request: NextRequest) {
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next();
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
   const url = request.nextUrl.clone();
+  // Super admin paneli — oʻz kirish sahifasiga (kompaniya kirishiga emas).
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    url.pathname = "/admin/login";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
   url.pathname = "/login";
   url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(url);

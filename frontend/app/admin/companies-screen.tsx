@@ -1,0 +1,157 @@
+"use client";
+
+import { Building2, CircleCheck, CirclePause, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
+import { toast } from "@/components/ui/toast";
+import { MAIN_COMPANY_ID, useCompanies, useCompanyStatus, usePlatformMe, type CompanyRow } from "@/features/platform/api";
+import { industryLabel } from "@/features/platform/industry";
+import { NewCompanyModal } from "@/features/platform/new-company-modal";
+import { PlatformPage } from "@/features/platform/platform-shell";
+import { ApiError } from "@/lib/api/client";
+import { formatDateTime, formatQuantity } from "@/lib/format";
+
+/**
+ * Super admin: kompaniyalar roʻyxati (design/superadmin «Kompaniyalar», SA0 minimal).
+ * Faqat umumiy holat — xodimlar soni va oxirgi faollik; kompaniya ichidagi maʼlumot koʻrinmaydi.
+ */
+export function CompaniesScreen() {
+  const t = useTranslations("platform");
+  const router = useRouter();
+  const me = usePlatformMe();
+  const unauthorized = me.error instanceof ApiError && (me.error.isUnauthorized || me.error.isForbidden);
+  const companies = useCompanies(me.isSuccess);
+  const status = useCompanyStatus();
+  const [target, setTarget] = useState<CompanyRow | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (unauthorized) router.replace("/admin/login");
+  }, [unauthorized, router]);
+
+  const suspending = target?.status !== "SUSPENDED";
+
+  function applyStatus() {
+    if (!target) return;
+    status.mutate(
+      { id: target.id, status: suspending ? "SUSPENDED" : "ACTIVE" },
+      {
+        onSuccess: () => {
+          toast({ tone: "success", title: suspending ? t("suspended") : t("activated") });
+          setTarget(null);
+        },
+        onError: (e) => {
+          toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("rowActions") });
+          setTarget(null);
+        },
+      },
+    );
+  }
+
+  return (
+    <PlatformPage login={me.data?.login}>
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
+        <div className="flex flex-wrap items-end gap-[12px]">
+          <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
+            <h1 className="text-page-title">{t("companiesTitle")}</h1>
+            <p className="text-body text-text-secondary">{t("companiesSub")}</p>
+          </div>
+          <Button icon={Plus} onClick={() => setCreating(true)} disabled={!me.isSuccess}>
+            {t("newCompany")}
+          </Button>
+        </div>
+
+        {companies.data && !companies.data.secondLayer ? (
+          <Alert tone="warning" title={t("secondLayerTitle")}>
+            {t("secondLayerText")}
+          </Alert>
+        ) : null}
+
+        <div className="overflow-x-auto rounded-card border border-border bg-surface">
+          {me.isError && !unauthorized ? (
+            <ErrorState error={me.error} onRetry={() => void me.refetch()} />
+          ) : companies.isError ? (
+            <ErrorState error={companies.error} onRetry={() => void companies.refetch()} />
+          ) : !companies.data ? (
+            <div className="flex flex-col gap-[8px] p-[16px]" aria-busy>
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-[44px] w-full" />
+              ))}
+            </div>
+          ) : companies.data.companies.length === 0 ? (
+            <EmptyState icon={Building2} title={t("emptyTitle")} description={t("emptyText")} />
+          ) : (
+            <table className="w-full min-w-[880px] text-table">
+              <thead className="bg-table-header text-left text-text-secondary">
+                <tr>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colCompany")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colIndustry")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colStatus")}</th>
+                  <th className="px-[16px] py-[10px] text-right font-medium">{t("colEmployees")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colLastActivity")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colCreated")}</th>
+                  <th className="px-[16px] py-[10px] text-right font-medium">{t("rowActions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {companies.data.companies.map((c) => (
+                  <tr key={c.id} className="border-t border-border">
+                    <td className="px-[16px] py-[10px]">
+                      <div className="font-medium text-text-primary">
+                        {c.name}
+                        {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
+                      </div>
+                      <div className="text-caption text-text-secondary">{c.tin ? t("tin", { tin: c.tin }) : t("noTin")}</div>
+                    </td>
+                    <td className="px-[16px] py-[10px]">{industryLabel(t, c.industry)}</td>
+                    <td className="px-[16px] py-[10px]">
+                      {c.status === "SUSPENDED" ? (
+                        <Badge tone="neutral" icon={CirclePause}>
+                          {t("statusSuspended")}
+                        </Badge>
+                      ) : (
+                        <Badge tone="success" icon={CircleCheck}>
+                          {t("statusActive")}
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="px-[16px] py-[10px] text-right tabular-nums">{formatQuantity(c.employees)}</td>
+                    <td className="px-[16px] py-[10px]">{c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}</td>
+                    <td className="px-[16px] py-[10px]">{formatDateTime(new Date(c.createdAt))}</td>
+                    <td className="px-[16px] py-[10px] text-right">
+                      {c.id === MAIN_COMPANY_ID ? null : (
+                        <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>
+                          {c.status === "SUSPENDED" ? t("activate") : t("suspend")}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      <Modal
+        open={target !== null}
+        onClose={() => setTarget(null)}
+        title={target ? t(suspending ? "suspendTitle" : "activateTitle", { name: target.name }) : ""}
+        tone={suspending ? "danger" : "default"}
+        size="sm"
+        primaryAction={{ label: suspending ? t("suspend") : t("activate"), onClick: applyStatus, loading: status.isPending }}
+        secondaryAction={{ label: t("back"), onClick: () => setTarget(null) }}
+      >
+        <p className="text-body text-text-secondary">{suspending ? t("suspendText") : t("activateText")}</p>
+      </Modal>
+
+      <NewCompanyModal open={creating} onClose={() => setCreating(false)} />
+    </PlatformPage>
+  );
+}

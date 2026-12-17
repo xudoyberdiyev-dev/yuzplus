@@ -34,6 +34,7 @@ import m_pages from "@/messages/uz-Latn/pages.json";
 import m_panelMonitor from "@/messages/uz-Latn/panelMonitor.json";
 import m_password from "@/messages/uz-Latn/password.json";
 import m_payments from "@/messages/uz-Latn/payments.json";
+import m_platform from "@/messages/uz-Latn/platform.json";
 import m_prices from "@/messages/uz-Latn/prices.json";
 import m_products from "@/messages/uz-Latn/products.json";
 import m_profile from "@/messages/uz-Latn/profile.json";
@@ -94,6 +95,7 @@ export const uzLatn = {
   "panelMonitor": m_panelMonitor,
   "password": m_password,
   "payments": m_payments,
+  "platform": m_platform,
   "prices": m_prices,
   "products": m_products,
   "profile": m_profile,

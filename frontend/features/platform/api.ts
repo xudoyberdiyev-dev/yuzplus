@@ -41,7 +41,7 @@ export function usePlatformMe() {
 
 export function usePlatformLogin() {
   return useMutation({
-    mutationFn: async (body: { login: string; password: string; code: string | null }): Promise<PlatformLoginResult> => {
+    mutationFn: async (body: { login: string; password: string; code?: string }): Promise<PlatformLoginResult> => {
       await ensureCsrf();
       return unwrap(api.POST("/api/platform/login", { body }));
     },

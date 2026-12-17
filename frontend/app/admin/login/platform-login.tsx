@@ -63,7 +63,7 @@ export function PlatformLogin() {
     }
     setError(null);
     login.mutate(
-      { login: form.login.trim(), password: form.password, code: null },
+      { login: form.login.trim(), password: form.password },
       {
         onSuccess: (r) => {
           if (r.status === "SETUP" && r.otpauthUri && r.secret) setStep({ kind: "setup", uri: r.otpauthUri, secret: r.secret });

@@ -34,6 +34,7 @@ import m_pages from "@/messages/ru/pages.json";
 import m_panelMonitor from "@/messages/ru/panelMonitor.json";
 import m_password from "@/messages/ru/password.json";
 import m_payments from "@/messages/ru/payments.json";
+import m_platform from "@/messages/ru/platform.json";
 import m_prices from "@/messages/ru/prices.json";
 import m_products from "@/messages/ru/products.json";
 import m_profile from "@/messages/ru/profile.json";
@@ -94,6 +95,7 @@ export const ru = {
   "panelMonitor": m_panelMonitor,
   "password": m_password,
   "payments": m_payments,
+  "platform": m_platform,
   "prices": m_prices,
   "products": m_products,
   "profile": m_profile,
