@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { useMe } from "@/features/auth/session";
 import { BranchSwitcher } from "./branch-switcher";
+import { CompanyChip } from "./company-chip";
 import { LanguageChip } from "./language-chip";
 import { LiveSync } from "./live-sync";
 import { MessagesButton } from "./messages-button";
@@ -46,6 +47,7 @@ export function TopBar(props: TitleProps) {
         ) : null}
         <span className="truncate font-medium">{title}</span>
       </div>
+      <CompanyChip />
       <BranchSwitcher />
       <div className="flex flex-1 justify-end md:justify-center">
         <SearchButton />

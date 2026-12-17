@@ -1,5 +1,7 @@
 package uz.yuzplus.shared.tenant;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -47,6 +49,23 @@ public class PlatformDirectory {
                 .query((rs, n) -> new Tenant(rs.getLong(1), rs.getString(2)))
                 .optional()
                 .orElse(Tenant.DEFAULT));
+    }
+
+    /** «100+ ID» aʼzoligi: kompaniya va undagi xodim. */
+    public record Membership(Tenant tenant, String companyName, long employeeId, Instant lastUsedAt) {}
+
+    /** Hisobning faol aʼzoliklari (toʻxtatilmagan kompaniyalarda), oxirgi foydalanilgani birinchi. */
+    public List<Membership> memberships(String login) {
+        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+                        SELECT c.id, c.schema_name, c.name, m.employee_id, m.last_used_at FROM platform.account a
+                        JOIN platform.membership m ON m.account_id = a.id AND m.status = 'ACTIVE'
+                        JOIN platform.company c ON c.id = m.company_id AND c.status <> 'SUSPENDED'
+                        WHERE a.login = :l AND a.status = 'ACTIVE'
+                        ORDER BY m.last_used_at DESC NULLS LAST, c.id""")
+                .param("l", login)
+                .query((rs, n) -> new Membership(new Tenant(rs.getLong(1), rs.getString(2)), rs.getString(3), rs.getLong(4),
+                        rs.getTimestamp(5) == null ? null : rs.getTimestamp(5).toInstant()))
+                .list());
     }
 
     /** Sessiyadagi kompaniya: faol (toʻxtatilmagan) boʻlsa. */

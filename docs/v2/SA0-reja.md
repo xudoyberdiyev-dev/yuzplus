@@ -139,7 +139,7 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 | **SA0-5** | Super admin paneli (minimal) | `/admin`: kirish + TOTP 2FA, kompaniyalar roʻyxati, kompaniya kartasi (umumiy holat), «Yangi kompaniya» ustasi (nomi, STIR, soha, direktor), toʻxtatish/yoqish, platforma auditi; uch tilda | 2-reliz |
 | **SA0-6** | Yakuniy tekshiruv | 3 kompaniya bilan yuklama sinovi, reliz/rollback mashqi, hujjatlar (DEPLOY, RAILWAY), OQ prezentatsiyasiga «Kompaniya tanlash» slaydi | 2-reliz (10.01 yoki egasi aytgan sana) |
 
-**Holat (17.12.2026 14:00 oynasi):** SA0-1 — kod yozildi (pastdagi «SA0-1 natijasi»). Keyingisi — SA0-2.
+**Holat (17.12.2026 14:00 oynasi):** SA0-1 ✅, SA0-2 ✅, SA0-3a (backend) — pastda. Keyingisi — SA0-3b (kompaniya tanlash UI, Telegram, login-info).
 
 ### SA0-1 natijasi (17.12 14:00 oyna)
 - `shared/tenant`: `Tenant` (sxema nomi faqat `public` / `c_NNNN` / `sa0_none` — SQL ga matn boʻlib tushgani uchun oq roʻyxat), `TenantContext` (ThreadLocal, `runAs/callAs/wrap`), `TenantDataSource` (asosiy Hikari hovuzi va hujjat raqamlash hovuzi oʻraladi; har ulanishda `search_path = <sxema>, ext`, fizik ulanishga bir marta — kesh; `SET` avtomatik commit rejimida), `TenantFilter` (eng birinchi filtr, Spring Session’dan oldin), `Tenants.forEachActive` (SA0-1 da roʻyxat = faqat 1-kompaniya).
@@ -149,6 +149,21 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 - `search_path` / `RESET ALL` / `DISCARD ALL` / `SET ROLE` ni ilova kodida ishlatish taqiqlangan (`TenantTest` matn tekshiruvi) — kesh toʻgʻriligi uchun.
 - «Yangi imkoniyatlar»: V157 `company_feature` (`new_features` = oʻchiq), `Features.isOn/require/enabledKeys`, `GET/PUT /api/settings/features` (koʻrish — settings.view, oʻzgartirish — settings.edit = Direktor; audit `settings.feature`), `/api/auth/me` → `features[]`; frontend: Sozlamalar → «Yangi imkoniyatlar» (Switch + tasdiq oynasi), `useFeature()`.
 - Testlar: `TenantDataSourceIT` (2 sxema, bir xil kod; A→B→A bitta ulanishda `prepareThreshold=1` bilan; qatʼiy rejim xatosi; bekor qilingan tranzaksiya; 6 oqim × 200 parallel; fon oqimiga uzatish), `TenantTest`, `NotificationStreamTenantTest`, `RateLimitsTest.perCompany`, `FeaturesIT`, `use-feature.test.ts`.
+
+### SA0-2 natijasi (17.12 14:00 oyna)
+- `db/platform`: **P1** — `ext` sxemasi, `pg_trgm` → `ext` (yangi bazada shu yerda yaratiladi), `ALTER DATABASE … SET search_path = public, ext`; **P2** — `platform.company` (1-kompaniya = `public`, CHECK bilan), `account` (login global noyob, 2FA maydoni), `membership`, `platform_admin`, `platform_audit` (faqat qoʻshiladi — trigger); **P3** — `device_route`, `telegram_route` (bitta chat bir nechta kompaniyada).
+- Ishga tushiruvchi `TenantMigrations` (Spring Boot `FlywayMigrationStrategy`): platforma (tarix `platform.flyway_history`, prefiks `P`) → 1-kompaniya (`public`, Boot sozlamalari va `LegacyMigrationGuards` callback’i bilan — 7a-10) → `platform.company` dagi qolgan sxemalar (xuddi shu sozlamalar) → `CompanyOneSync` (1-kompaniyani roʻyxatga olish, xodim → hisob/aʼzolik, faol mobil token va Telegram yoʻnaltirishlari; bitta tranzaksiya, takror xavfsiz). Bitta kompaniyada xato — dastur ishga tushmaydi.
+- **V158** `employee.account_id` (NULL boʻlishi mumkin, qisman UNIQUE). `BootstrapAccount` yangi CEO dan keyin sinxronni darhol chaqiradi (7a-12).
+- `Tenants.active()` endi `platform.company` dan (toʻxtatilganlarsiz, 1 daqiqa kesh, xato keshlanmaydi).
+- `scripts/sa0/snapshot.sql` (161 jadval: qatorlar soni + md5; `employee.account_id` hisobga olinmaydi) va `scripts/sa0/rollback.sql` — mahalliy PG16 da: P1–P3 → snapshot → rollback → snapshot (teng) → qayta P1–P3 → snapshot (teng).
+- Production nusxasida mashq — SA0-6 da (MON-1 usuli; bu yerdan production’ga ulanilmaydi).
+
+### SA0-3a natijasi (17.12 14:00 oyna) — backend, foydalanuvchiga koʻrinmaydi
+- **P4**: `platform.spring_session(_attributes)` (`spring.session.jdbc.table-name`), `platform.login_throttle` (7a-7, 7a-9). 2-reliz kuni hamma bir marta qayta kiradi.
+- **V159** triggerlar (kompaniya sxemasida): xodim yaratilganda → hisob + aʼzolik (login boshqa kompaniyada band boʻlsa — `unique_violation` → «login band»), parol/holat/telefon/login oʻzgarishi → hisob va aʼzolik, mobil token → `device_route`, Telegram bogʻlash → `telegram_route`. Platforma yoʻq yoki kompaniya roʻyxatda boʻlmasa — hech narsa qilmaydi (orqaga qaytarishda 1-reliz kodi buzilmaydi).
+- `PlatformDirectory`: login → kompaniya (faol aʼzolik, toʻxtatilmagan kompaniya, oxirgi foydalanilgani), mobil token xeshi → kompaniya. Kirish (`/api/auth/login`, mobil login/parol) shu kompaniyada bajariladi; sessiyaga `YUZPLUS_COMPANY` yoziladi. `TenantFilter` endi sessiya filtridan keyin: sessiyadagi kompaniya; kompaniya toʻxtatilgan/yoʻq boʻlsa — sessiya bekor, soʻrov boʻsh sxemada (fail-closed). `MobileTokenFilter` — token yoʻnaltirishi boʻyicha.
+- Test: `TenantLoginIT` (ikkinchi kompaniya sxemasi + direktor; kirish → `/me` va kalitlar B dan; 1-kompaniyada shu login bilan xodim yaratib boʻlmaydi; toʻxtatilgach ochiq sessiya 401, kirish 401), `PlatformMigrationsIT`.
+- **SA0-3b (keyingi):** 2+ aʼzolikda kompaniya tanlash sahifasi va yuqori paneldagi almashtirish (yangi sessiya), `MeResponse` ga kompaniya, brauzer xotirasi kalitlariga kompaniya + almashtirishda keshni tozalash (7a-6), `/api/auth/login-info` platforma darajasida (7a-8), Telegram webhook: `chat_id`/ulash kodi/`callback_data` → kompaniya (7a-15), parol almashtirish va bloklash hisob darajasida (barcha kompaniyalarga).
 
 Taxminiy muddat: 6 oyna ≈ 2 kun (tasdiqlangan kundan). KOʻCH, HT-1…3 va UI-1/2/5/6 — SA0-3 dan keyin parallel boshlanishi mumkin (ular kompaniya ichida ishlaydi).
 

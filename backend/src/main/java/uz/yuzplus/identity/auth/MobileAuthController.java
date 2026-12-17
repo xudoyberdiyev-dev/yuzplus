@@ -23,7 +23,6 @@ import uz.yuzplus.identity.role.Roles;
 import uz.yuzplus.identity.security.AuthService;
 import uz.yuzplus.identity.security.MobileTokens;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
-import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.tenant.PlatformDirectory;
 import uz.yuzplus.shared.tenant.TenantContext;
 
@@ -56,13 +55,13 @@ class MobileAuthController {
     private final MobileTokens tokens;
     private final Roles roles;
 
-    private final Features features;
-
     private final PlatformDirectory directory;
 
-    MobileAuthController(MobileTokens tokens, Roles roles, Features features, PlatformDirectory directory) {
+    private final MeFactory meFactory;
+
+    MobileAuthController(MobileTokens tokens, Roles roles, PlatformDirectory directory, MeFactory meFactory) {
+        this.meFactory = meFactory;
         this.directory = directory;
-        this.features = features;
         this.tokens = tokens;
         this.roles = roles;
     }
@@ -75,7 +74,7 @@ class MobileAuthController {
             var issued = tokens.login(body.login(), body.password(), body.device());
             var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
             noSession(request);
-            return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys()));
+            return new MobileLoginResponse(issued.token(), meFactory.of(p));
         });
     }
 
@@ -86,7 +85,7 @@ class MobileAuthController {
             var issued = tokens.loginWithNewPassword(body.login(), body.currentPassword(), body.newPassword(), body.device());
             var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
             noSession(request);
-            return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys()));
+            return new MobileLoginResponse(issued.token(), meFactory.of(p));
         });
     }
 

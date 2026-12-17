@@ -22,7 +22,6 @@ import uz.yuzplus.notification.MessageController;
 import uz.yuzplus.notification.NotificationController;
 import uz.yuzplus.reporting.home.NavBadges;
 import uz.yuzplus.shared.error.YuzplusException;
-import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 
@@ -53,11 +52,11 @@ class ShellController {
     private final NotificationController notifications;
     private final CurrentActor currentActor;
 
-    private final Features features;
+    private final MeFactory meFactory;
 
     ShellController(Roles roles, ProfileController profile, Organization organization, NavBadges badges, MessageController messages,
-            NotificationController notifications, CurrentActor currentActor, Features features) {
-        this.features = features;
+            NotificationController notifications, CurrentActor currentActor, MeFactory meFactory) {
+        this.meFactory = meFactory;
         this.roles = roles;
         this.profile = profile;
         this.organization = organization;
@@ -79,7 +78,7 @@ class ShellController {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         Set<String> authorities = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).collect(Collectors.toSet());
         return new ShellView(
-                MeResponse.of(principal, roles.home(principal.roleCode()), features.enabledKeys()),
+                meFactory.of(principal),
                 profile.get(),
                 organization.branches().stream().filter(b -> actor.canAccessBranch(b.id())).toList(),
                 badges.get(actor, authorities, branchId),

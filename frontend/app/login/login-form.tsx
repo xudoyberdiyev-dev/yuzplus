@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AuthInput, CapsWarning, useCapsLock } from "@/features/auth/auth-input";
 import { useLoginInfo } from "@/features/auth/login-layout";
 import { greetingKey, longDate } from "@/features/auth/login-greeting";
+import { afterLoginPath } from "@/features/auth/companies";
 import { safeNext, useLogin } from "@/features/auth/session";
 import { rememberTempPassword } from "@/features/auth/temp-password";
 import { ApiError } from "@/lib/api/client";
@@ -135,7 +136,8 @@ export function LoginForm() {
       onSuccess: (me) => {
         writeRemembered(remember ? body.login : null);
         rememberTempPassword(me.mustChangePassword ? body.password : null);
-        router.replace(me.mustChangePassword ? "/password" : safeNext(params.get("next")));
+        // SA0-3: 2+ kompaniya — tanlash sahifasi
+        router.replace(afterLoginPath(me, safeNext(params.get("next"))));
       },
       onError: (err) => {
         if (!(err instanceof ApiError)) return;

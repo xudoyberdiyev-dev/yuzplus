@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.role.Roles;
 import uz.yuzplus.identity.security.AuthService;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
-import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 import uz.yuzplus.shared.tenant.PlatformDirectory;
@@ -44,14 +43,14 @@ class AuthController {
     private final SystemSettings settings;
     private final uz.yuzplus.identity.security.SessionPermStamp permStamp;
 
-    private final Features features;
-
     private final PlatformDirectory directory;
 
+    private final MeFactory meFactory;
+
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
-            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, Features features, PlatformDirectory directory) {
+            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, PlatformDirectory directory, MeFactory meFactory) {
+        this.meFactory = meFactory;
         this.directory = directory;
-        this.features = features;
         this.settings = settings;
         this.permStamp = permStamp;
         this.auth = auth;
@@ -78,7 +77,44 @@ class AuthController {
             request.getSession().setAttribute(TenantFilter.SESSION_ATTR, company.companyId());
             directory.touch(login, company.companyId());
             YuzplusPrincipal p = (YuzplusPrincipal) authentication.getPrincipal();
-            return MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys());
+            return meFactory.of(p);
+        });
+    }
+
+    /** SA0-3: «100+ ID» kompaniyalari (kompaniya tanlash sahifasi va yuqori paneldagi almashtirish). */
+    record CompanyOption(long id, String name, boolean current) {}
+
+    record CompanySwitch(@jakarta.validation.constraints.NotNull Long companyId) {}
+
+    @GetMapping("/companies")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Mening kompaniyalarim", description = "«100+ ID» faol aʼzoliklari; oxirgi foydalanilgani birinchi.")
+    java.util.List<CompanyOption> companies(@Parameter(hidden = true) @AuthenticationPrincipal YuzplusPrincipal principal) {
+        long current = TenantContext.effective().companyId();
+        return directory.memberships(principal.login()).stream()
+                .map(m -> new CompanyOption(m.tenant().companyId(), m.companyName(), m.tenant().companyId() == current))
+                .toList();
+    }
+
+    @PostMapping("/company")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Kompaniyani almashtirish", description = "Faqat oʻz aʼzoligi boʻlgan faol kompaniyaga. Eski sessiya bekor, yangisi ochiladi.")
+    MeResponse switchCompany(@Parameter(hidden = true) @AuthenticationPrincipal YuzplusPrincipal principal,
+            @Valid @RequestBody CompanySwitch body, HttpServletRequest request, HttpServletResponse response) {
+        String login = principal.login();
+        var target = directory.memberships(login).stream().filter(m -> m.tenant().companyId() == body.companyId()).findFirst()
+                .orElseThrow(() -> uz.yuzplus.shared.error.YuzplusException.forbidden("auth.companyDenied"));
+        return TenantContext.callAs(target.tenant(), () -> {
+            UsernamePasswordAuthenticationToken authentication = auth.reload(target.employeeId());
+            var old = request.getSession(false);
+            if (old != null) {
+                old.invalidate();
+            }
+            SecurityContextHolder.clearContext();
+            establish(authentication, request, response);
+            request.getSession().setAttribute(TenantFilter.SESSION_ATTR, target.tenant().companyId());
+            directory.touch(login, target.tenant().companyId());
+            return meFactory.of((YuzplusPrincipal) authentication.getPrincipal());
         });
     }
 
@@ -86,7 +122,7 @@ class AuthController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Joriy foydalanuvchi")
     MeResponse me(@Parameter(hidden = true) @AuthenticationPrincipal YuzplusPrincipal principal) {
-        return MeResponse.of(principal, roles.home(principal.roleCode()), features.enabledKeys());
+        return meFactory.of(principal);
     }
 
     @PostMapping("/password")
