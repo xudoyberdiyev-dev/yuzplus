@@ -7,8 +7,10 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.shared.tenant.PlatformSync;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * Birinchi ishga tushirish (SPEC 2): xodimlar yo'q bo'lsa, CEO hisobi env'dan yaratiladi
@@ -25,13 +27,16 @@ class BootstrapAccount implements ApplicationRunner {
     private final PasswordEncoder encoder;
     private final String login;
     private final String password;
+    private final TransactionTemplate tx;
 
     BootstrapAccount(
             EmployeeAccounts accounts,
             PlatformSync platform,
             PasswordEncoder encoder,
             @Value("${yuzplus.bootstrap.login:}") String login,
-            @Value("${yuzplus.bootstrap.password:}") String password) {
+            @Value("${yuzplus.bootstrap.password:}") String password,
+            TransactionTemplate tx) {
+        this.tx = tx;
         this.accounts = accounts;
         this.platform = platform;
         this.encoder = encoder;
@@ -40,8 +45,12 @@ class BootstrapAccount implements ApplicationRunner {
     }
 
     @Override
-    @Transactional
     public void run(ApplicationArguments args) {
+        // 1-kompaniya, imtiyozli blok (SA0-4): yangi hisob platformaga ham yoziladi — kompaniya rolida ruxsat yoʻq
+        TenantContext.runElevated(Tenant.DEFAULT, () -> tx.executeWithoutResult(s -> create()));
+    }
+
+    private void create() {
         if (accounts.count() > 0) {
             return;
         }

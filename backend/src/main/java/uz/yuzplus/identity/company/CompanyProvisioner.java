@@ -12,6 +12,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
+import uz.yuzplus.shared.tenant.TenantRoles;
 import uz.yuzplus.shared.tenant.Tenants;
 
 /**
@@ -36,13 +37,15 @@ public class CompanyProvisioner {
     private final Flyway flyway;
     private final PasswordEncoder encoder;
     private final Tenants tenants;
+    private final TenantRoles roles;
     private final SecureRandom random = new SecureRandom();
 
-    CompanyProvisioner(JdbcClient jdbc, Flyway flyway, PasswordEncoder encoder, Tenants tenants) {
+    CompanyProvisioner(JdbcClient jdbc, Flyway flyway, PasswordEncoder encoder, Tenants tenants, TenantRoles roles) {
         this.jdbc = jdbc;
         this.flyway = flyway;
         this.encoder = encoder;
         this.tenants = tenants;
+        this.roles = roles;
     }
 
     public Created create(String name, String tin, Industry industry, String directorName, Long createdBy) {
@@ -54,13 +57,13 @@ public class CompanyProvisioner {
         if (industry != Industry.PHARMA) {
             throw YuzplusException.badRequest("company.industrySoon");
         }
-        long id = TenantContext.callAs(Tenant.DEFAULT,
+        long id = TenantContext.callPlatform(
                 () -> jdbc.sql("SELECT nextval('platform.company_id_seq')").query(Long.class).single());
         Tenant tenant = new Tenant(id, Tenant.schemaFor(id));
         String login = "direktor" + id;
         String password = temporaryPassword();
         try {
-            TenantContext.runAs(Tenant.DEFAULT, () -> {
+            TenantContext.runPlatform(() -> {
                 jdbc.sql("""
                         INSERT INTO platform.company (id, name, tin, industry, schema_name, status, created_by)
                         VALUES (:id, :n, :t, :i, :s, 'TRIAL', :b)""")
@@ -69,6 +72,7 @@ public class CompanyProvisioner {
                 jdbc.sql("CREATE SCHEMA " + tenant.schema()).update();
             });
             TenantMigrations.migrateCompany(flyway.getConfiguration(), tenant);
+            roles.ensure(tenant); // SA0-4: ikkinchi qavat (yoqilgan boʻlsa) — Direktor shu rol bilan yoziladi
             TenantContext.runAs(tenant, () -> {
                 jdbc.sql("INSERT INTO company (name) VALUES (:n)").param("n", clean).update();
                 jdbc.sql("""
@@ -91,11 +95,12 @@ public class CompanyProvisioner {
     }
 
     private void rollback(Tenant tenant) {
-        TenantContext.runAs(Tenant.DEFAULT, () -> {
+        TenantContext.runPlatform(() -> {
             try {
                 jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", tenant.companyId()).update();
                 jdbc.sql("DROP SCHEMA IF EXISTS " + tenant.schema() + " CASCADE").update();
                 jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", tenant.companyId()).update();
+                roles.drop(tenant);
             } catch (RuntimeException e) {
                 log.error("Kompaniya {} orqaga qaytarilmadi — qoʻlda tekshiring", tenant.companyId(), e);
             }

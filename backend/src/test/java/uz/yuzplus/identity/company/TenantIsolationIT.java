@@ -79,8 +79,8 @@ class TenantIsolationIT {
         try {
             assertThat(b.schema()).matches("c_[0-9]{4,}");
             assertThat(b.temporaryPassword()).hasSizeGreaterThanOrEqualTo(12);
-            assertThat(jdbc.sql("SELECT status FROM platform.company WHERE id = :c").param("c", b.companyId()).query(String.class)
-                    .single()).isEqualTo("TRIAL");
+            assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT status FROM platform.company WHERE id = :c")
+                    .param("c", b.companyId()).query(String.class).single())).isEqualTo("TRIAL");
             assertThat(TenantContext.callAs(tb, () -> jdbc.sql("SELECT count(*) FROM employee").query(Long.class).single())).isEqualTo(1L);
 
             // B Direktori: vaqtinchalik parol → majburiy almashtirish → ish
@@ -114,6 +114,7 @@ class TenantIsolationIT {
                 checked.add(path);
             }
             log.info("SA0 izolyatsiya: {} ta GET tekshirildi; 5xx (B da boʻsh maʼlumot bilan): {}", checked.size(), errors);
+            checkServerErrors(errors);
             assertThat(checked.size()).isGreaterThan(100);
 
             // A obyektining id si bilan B dan — topilmaydi (A xodimi B sxemasida yoʻq)
@@ -127,12 +128,17 @@ class TenantIsolationIT {
             String aEmployees = mvc.perform(get("/api/employees").cookie(a)).andReturn().getResponse().getContentAsString();
             assertThat(aEmployees).doesNotContain(bName).doesNotContain(b.directorLogin() + "\"");
         } finally {
-            jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", b.companyId()).update();
-            jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", b.companyId()).update();
-            jdbc.sql("DROP SCHEMA " + b.schema() + " CASCADE").update();
+            TenantContext.runPlatform(() -> {
+                jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", b.companyId()).update();
+                jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", b.companyId()).update();
+                jdbc.sql("DROP SCHEMA " + b.schema() + " CASCADE").update();
+            });
             tenants.invalidate();
         }
     }
+
+    /** 5xx javoblar (B da boʻsh maʼlumot bilan): oddiy rejimda faqat logga; baza rollari bilan — {@link TenantIsolationRolesIT}. */
+    protected void checkServerErrors(List<String> errors) {}
 
     private Cookie login(String login, String password) throws Exception {
         MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)

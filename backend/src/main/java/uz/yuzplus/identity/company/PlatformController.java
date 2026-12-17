@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.TenantRoles;
 import uz.yuzplus.shared.tenant.Tenants;
 
 /**
@@ -83,9 +84,11 @@ class PlatformController {
     private final JdbcClient jdbc;
     private final Tenants tenants;
     private final Clock clock;
+    private final TenantRoles roles;
 
     PlatformController(PlatformAdmins admins, PasswordEncoder encoder, CompanyProvisioner provisioner, JdbcClient jdbc, Tenants tenants,
-            Clock clock) {
+            Clock clock, TenantRoles roles) {
+        this.roles = roles;
         this.admins = admins;
         this.encoder = encoder;
         this.provisioner = provisioner;
@@ -144,7 +147,7 @@ class PlatformController {
     @Operation(summary = "Super admin")
     PlatformMe me() {
         long id = admins.currentAccountId();
-        return new PlatformMe(TenantContext.callAs(Tenant.DEFAULT,
+        return new PlatformMe(TenantContext.callPlatform(
                 () -> jdbc.sql("SELECT login FROM platform.account WHERE id = :a").param("a", id).query(String.class).single()));
     }
 
@@ -163,7 +166,7 @@ class PlatformController {
     @PreAuthorize("@platformAdmins.inSession()")
     @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.")
     CompanyList companies() {
-        List<CompanyRow> rows = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        List<CompanyRow> rows = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.name, c.tin, c.industry, c.status, c.created_at,
                                count(m.id) FILTER (WHERE m.status = 'ACTIVE'), max(m.last_used_at)
                         FROM platform.company c LEFT JOIN platform.membership m ON m.company_id = c.id
@@ -171,7 +174,7 @@ class PlatformController {
                 .query((rs, n) -> new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant()))
                 .list());
-        return new CompanyList(rows, false);
+        return new CompanyList(rows, roles.secondLayer());
     }
 
     @PostMapping("/companies")
@@ -191,7 +194,7 @@ class PlatformController {
         if (id == Tenant.DEFAULT.companyId() && body.status() == StatusChange.Status.SUSPENDED) {
             throw YuzplusException.conflict("platform.mainCompany");
         }
-        int n = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql(
+        int n = TenantContext.callPlatform(() -> jdbc.sql(
                         "UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1 WHERE id = :c")
                 .param("s", body.status().name()).param("c", id).update());
         if (n == 0) {
@@ -210,7 +213,7 @@ class PlatformController {
         CompanyRow row = companies().companies().stream().filter(c -> c.id() == id).findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         record Meta(String schema, String createdBy) {}
-        Meta meta = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        Meta meta = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.schema_name, a.login FROM platform.company c LEFT JOIN platform.account a ON a.id = c.created_by
                         WHERE c.id = :c""").param("c", id)
                 .query((rs, n) -> new Meta(rs.getString(1), rs.getString(2))).single());
@@ -245,7 +248,7 @@ class PlatformController {
     }
 
     private List<AuditRow> auditRows(Long companyId, Long beforeId, int limit) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
                                (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e), p.ip
                         FROM platform.platform_audit p

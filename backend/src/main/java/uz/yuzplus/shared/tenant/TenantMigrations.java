@@ -24,26 +24,42 @@ public class TenantMigrations implements FlywayMigrationStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(TenantMigrations.class);
 
+    private final boolean roles;
+
+    public TenantMigrations() {
+        this(false);
+    }
+
+    public TenantMigrations(boolean roles) {
+        this.roles = roles;
+    }
+
     @Override
     public void migrate(Flyway flyway) {
         Configuration base = flyway.getConfiguration();
         DataSource ds = base.getDataSource();
-        TenantContext.runAs(Tenant.DEFAULT, () -> {
+        // imtiyozli: migratsiyalar ulanish foydalanuvchisi nomidan (kompaniya roli emas) — jadvallar egasi oʻzgarmaydi
+        TenantContext.runElevated(Tenant.DEFAULT, () -> {
             platform(ds).migrate();
             flyway.migrate();
-            for (Tenant t : companies(ds)) {
+            List<Tenant> all = companies(ds);
+            for (Tenant t : all) {
                 if (!t.equals(Tenant.DEFAULT)) {
                     migrateCompany(base, t);
                 }
             }
             CompanyOneSync.run(ds);
+            if (roles) {
+                // SA0-4: rollar va ruxsatlar — yangi migratsiyalardagi jadvallar ham (har ishga tushishda)
+                TenantRoles.ensureAll(ds, companies(ds));
+            }
         });
         forget(ds);
     }
 
     /** Bitta kompaniya sxemasiga V-migratsiyalar (yangi kompaniya yaratishda ham). */
     public static void migrateCompany(Configuration base, Tenant t) {
-        TenantContext.runAs(t, () -> {
+        TenantContext.runElevated(t, () -> {
             var result = Flyway.configure()
                     .configuration(base)
                     .schemas(t.schema())

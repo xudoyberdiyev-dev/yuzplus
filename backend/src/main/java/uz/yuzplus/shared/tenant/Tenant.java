@@ -37,6 +37,14 @@ public record Tenant(long companyId, String schema) {
         return companyId == 1 ? DEFAULT.schema() : "c_%04d".formatted(companyId);
     }
 
+    /**
+     * Ikkinchi qavat (SA0-4, reja 7a-11): kompaniya baza roli — {@code yz_public}, {@code yz_c_0002} …; faqat oʻz sxemasi va
+     * {@code ext} ga ruxsat. Boʻsh sxemada ({@link #NONE}) rol yoʻq.
+     */
+    public String dbRole() {
+        return "sa0_none".equals(schema) ? null : "yz_" + schema;
+    }
+
     /** Ulanishga oʻrnatiladigan {@code search_path} qiymati: kompaniya sxemasi + kengaytmalar. */
     public String searchPath() {
         return schema + ", " + EXT_SCHEMA;

@@ -21,6 +21,11 @@ public final class TenantContext {
 
     private static final Logger log = LoggerFactory.getLogger(TenantContext.class);
     private static final ThreadLocal<Tenant> CURRENT = new ThreadLocal<>();
+    /**
+     * «Imtiyozli» blok (SA0-4): ulanishda kompaniya baza roli oʻrnatilmaydi — migratsiyalar, platforma jadvallari
+     * ({@link #callPlatform}), kompaniya yaratish. Oddiy {@link #callAs} uni har doim oʻchiradi.
+     */
+    private static final ThreadLocal<Boolean> ELEVATED = new ThreadLocal<>();
     private static final AtomicLong FALLBACKS = new AtomicLong();
     private static final AtomicLong LOGGED = new AtomicLong();
     private static final int LOGGED_FALLBACKS = 20;
@@ -65,15 +70,56 @@ public final class TenantContext {
     }
 
     public static <T> T callAs(Tenant tenant, Supplier<T> task) {
+        return call(tenant, false, task);
+    }
+
+    /** Imtiyozli blok: kompaniya sxemasi, lekin baza roli oʻrnatilmaydi (migratsiyalar, rollar, kompaniya yaratish). */
+    public static <T> T callElevated(Tenant tenant, Supplier<T> task) {
+        return call(tenant, true, task);
+    }
+
+    public static void runElevated(Tenant tenant, Runnable task) {
+        callElevated(tenant, () -> {
+            task.run();
+            return null;
+        });
+    }
+
+    /** Platforma jadvallari ({@code platform.*}) — kompaniya rolisiz (ularga kompaniya rollarining ruxsati yoʻq). */
+    public static <T> T callPlatform(Supplier<T> task) {
+        return callElevated(Tenant.DEFAULT, task);
+    }
+
+    public static void runPlatform(Runnable task) {
+        runElevated(Tenant.DEFAULT, task);
+    }
+
+    /** Joriy blok imtiyozlimi ({@link #callElevated}). */
+    public static boolean elevated() {
+        return Boolean.TRUE.equals(ELEVATED.get());
+    }
+
+    private static <T> T call(Tenant tenant, boolean elevated, Supplier<T> task) {
         if (tenant == null) {
             throw new IllegalArgumentException("tenant");
         }
         Tenant previous = CURRENT.get();
+        Boolean previousElevated = ELEVATED.get();
         CURRENT.set(tenant);
+        setElevated(elevated);
         try {
             return task.get();
         } finally {
             restore(previous);
+            setElevated(Boolean.TRUE.equals(previousElevated));
+        }
+    }
+
+    private static void setElevated(boolean value) {
+        if (value) {
+            ELEVATED.set(Boolean.TRUE);
+        } else {
+            ELEVATED.remove();
         }
     }
 
@@ -83,8 +129,13 @@ public final class TenantContext {
             throw new IllegalArgumentException("tenant");
         }
         Tenant previous = CURRENT.get();
+        boolean previousElevated = elevated();
         CURRENT.set(tenant);
-        return () -> restore(previous);
+        setElevated(false);
+        return () -> {
+            restore(previous);
+            setElevated(previousElevated);
+        };
     }
 
     /** {@link #enter} natijasi — yopilganda oldingi kontekst tiklanadi. */
@@ -98,11 +149,14 @@ public final class TenantContext {
         Tenant captured = CURRENT.get();
         return () -> {
             Tenant previous = CURRENT.get();
+            boolean previousElevated = elevated();
             set(captured);
+            setElevated(false);
             try {
                 task.run();
             } finally {
                 restore(previous);
+                setElevated(previousElevated);
             }
         };
     }
@@ -111,11 +165,14 @@ public final class TenantContext {
         Tenant captured = CURRENT.get();
         return () -> {
             Tenant previous = CURRENT.get();
+            boolean previousElevated = elevated();
             set(captured);
+            setElevated(false);
             try {
                 return task.get();
             } finally {
                 restore(previous);
+                setElevated(previousElevated);
             }
         };
     }
@@ -156,6 +213,7 @@ public final class TenantContext {
 
     static void clear() {
         CURRENT.remove();
+        ELEVATED.remove();
     }
 
     private static void restore(Tenant previous) {

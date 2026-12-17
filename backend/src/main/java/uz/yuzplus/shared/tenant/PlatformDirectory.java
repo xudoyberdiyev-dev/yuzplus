@@ -26,7 +26,7 @@ public class PlatformDirectory {
 
     /** Login boʻyicha kompaniya: faol aʼzoliklardan oxirgi foydalanilgani (SA0-3b da 2+ boʻlsa — tanlash sahifasi). */
     public Tenant forLogin(String login) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.schema_name FROM platform.account a
                         JOIN platform.membership m ON m.account_id = a.id AND m.status = 'ACTIVE'
                         JOIN platform.company c ON c.id = m.company_id AND c.status <> 'SUSPENDED'
@@ -41,7 +41,7 @@ public class PlatformDirectory {
 
     /** Mobil token xeshi → kompaniya. */
     public Tenant forDeviceToken(String tokenHash) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.schema_name FROM platform.device_route r
                         JOIN platform.company c ON c.id = r.company_id AND c.status <> 'SUSPENDED'
                         WHERE r.token_hash = :h""")
@@ -56,7 +56,7 @@ public class PlatformDirectory {
 
     /** Hisobning faol aʼzoliklari (toʻxtatilmagan kompaniyalarda), oxirgi foydalanilgani birinchi. */
     public List<Membership> memberships(String login) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.schema_name, c.name, m.employee_id, m.last_used_at FROM platform.account a
                         JOIN platform.membership m ON m.account_id = a.id AND m.status = 'ACTIVE'
                         JOIN platform.company c ON c.id = m.company_id AND c.status <> 'SUSPENDED'
@@ -75,7 +75,7 @@ public class PlatformDirectory {
 
     /** Kompaniya tanlashda birinchi chiqishi uchun. */
     public void touch(String login, long companyId) {
-        TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        TenantContext.runPlatform(() -> jdbc.sql("""
                         UPDATE platform.membership m SET last_used_at = now()
                         FROM platform.account a WHERE a.id = m.account_id AND a.login = :l AND m.company_id = :c""")
                 .param("l", login).param("c", companyId).update());

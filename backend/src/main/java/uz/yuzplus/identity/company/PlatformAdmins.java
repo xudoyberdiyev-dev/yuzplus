@@ -17,7 +17,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
@@ -67,7 +66,7 @@ public class PlatformAdmins {
     }
 
     Optional<Admin> find(String login) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> {
+        return TenantContext.callPlatform(() -> {
             if (!ownerLogin.isEmpty() && ownerLogin.equals(login)) {
                 jdbc.sql("""
                         INSERT INTO platform.platform_admin (account_id) SELECT id FROM platform.account WHERE login = :l
@@ -83,7 +82,7 @@ public class PlatformAdmins {
     }
 
     boolean isAdmin(long accountId) {
-        return TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        return TenantContext.callPlatform(() -> jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM platform.platform_admin p JOIN platform.account a ON a.id = p.account_id
                                WHERE p.account_id = :a AND a.status = 'ACTIVE')""").param("a", accountId).query(Boolean.class).single());
     }
@@ -93,7 +92,7 @@ public class PlatformAdmins {
     }
 
     void saveSecret(long accountId, String secret) {
-        TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("UPDATE platform.account SET totp_secret = :s WHERE id = :a")
+        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s WHERE id = :a")
                 .param("s", encrypt(secret)).param("a", accountId).update());
     }
 
@@ -102,7 +101,7 @@ public class PlatformAdmins {
     }
 
     void audit(Long accountId, String action, Long companyId, Map<String, ?> details, String ip) {
-        TenantContext.runAs(Tenant.DEFAULT, () -> jdbc.sql("""
+        TenantContext.runPlatform(() -> jdbc.sql("""
                 INSERT INTO platform.platform_audit (account_id, action, company_id, details, ip)
                 VALUES (:a, :x, :c, CAST(:d AS jsonb), :ip)""")
                 .param("a", accountId).param("x", action).param("c", companyId)

@@ -16,6 +16,7 @@ import org.springframework.core.env.Environment;
  *   <li>{@link TenantFilter} — barcha filtrlardan oldin.</li>
  *   <li>{@code yuzplus.tenant.strict} (standart {@code false}, 1-reliz): kontekstsiz ulanish 1-kompaniyaga yoʻnaltiriladi va
  *       hisoblanadi; {@code true} — boʻsh sxemaga (xato).</li>
+ *   <li>{@code yuzplus.tenant.db-roles} (standart {@code false}): ulanishda kompaniya baza roli ({@link TenantRoles}).</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -33,21 +34,34 @@ class TenantConfig {
 
     /** SA0-2: platforma + har kompaniya migratsiyalari (Spring Boot’ning oddiy {@code flyway.migrate()} oʻrniga). */
     @Bean
-    TenantMigrations tenantMigrations() {
-        return new TenantMigrations();
+    TenantMigrations tenantMigrations(Environment env) {
+        return new TenantMigrations(dbRoles(env));
+    }
+
+    /** SA0-4: kompaniya baza rollari (ikkinchi qavat). */
+    @Bean
+    TenantRoles tenantRoles(DataSource dataSource, Environment env) {
+        return new TenantRoles(dataSource, dbRoles(env));
+    }
+
+    static boolean dbRoles(Environment env) {
+        return env.getProperty("yuzplus.tenant.db-roles", Boolean.class, false);
     }
 
     static final class Wrapper implements BeanPostProcessor, EnvironmentAware {
 
+        private boolean roles;
+
         @Override
         public void setEnvironment(Environment environment) {
             TenantContext.setStrict(environment.getProperty("yuzplus.tenant.strict", Boolean.class, false));
+            roles = dbRoles(environment);
         }
 
         @Override
         public Object postProcessAfterInitialization(Object bean, String beanName) {
             if ("dataSource".equals(beanName) && bean instanceof DataSource ds && !(bean instanceof TenantDataSource)) {
-                return new TenantDataSource(ds);
+                return new TenantDataSource(ds, roles);
             }
             return bean;
         }

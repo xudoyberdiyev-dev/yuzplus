@@ -54,7 +54,7 @@ public class Tenants {
             return List.of(Tenant.DEFAULT);
         }
         try {
-            List<Tenant> list = TenantContext.callAs(Tenant.DEFAULT, () -> jdbc.sql(
+            List<Tenant> list = TenantContext.callPlatform(() -> jdbc.sql(
                             "SELECT id, schema_name FROM platform.company WHERE status <> 'SUSPENDED' ORDER BY id")
                     .query((rs, n) -> new Tenant(rs.getLong(1), rs.getString(2))).list());
             return list.isEmpty() ? List.of(Tenant.DEFAULT) : List.copyOf(list);
