@@ -22,6 +22,18 @@ class RateLimitsTest {
         assertThat(limits.tryAcquire("heavy", "ali", 3)).isTrue();
     }
 
+    /** SA0-1: bir xil foydalanuvchi kaliti ikki kompaniyada — chegaralar alohida. */
+    @Test
+    void perCompany() {
+        RateLimits limits = new RateLimits(() -> 1_000_000_000L);
+        uz.yuzplus.shared.tenant.Tenant b = new uz.yuzplus.shared.tenant.Tenant(2, "c_0002");
+        uz.yuzplus.shared.tenant.TenantContext.runAs(uz.yuzplus.shared.tenant.Tenant.DEFAULT, () -> {
+            assertThat(limits.tryAcquire("heavy", "7", 1)).isTrue();
+            assertThat(limits.tryAcquire("heavy", "7", 1)).isFalse();
+        });
+        uz.yuzplus.shared.tenant.TenantContext.runAs(b, () -> assertThat(limits.tryAcquire("heavy", "7", 1)).isTrue());
+    }
+
     @Test
     void heavyPaths() {
         assertThat(HeavyRequestLimit.heavy("/api/reports/sales/export")).isTrue();

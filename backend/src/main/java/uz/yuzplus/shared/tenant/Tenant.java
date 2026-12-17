@@ -11,6 +11,9 @@ import java.util.regex.Pattern;
  */
 public record Tenant(long companyId, String schema) {
 
+    // Birinchi boʻlishi shart: quyidagi DEFAULT/NONE konstruktori shu naqshni ishlatadi (statik ishga tushirish tartibi)
+    private static final Pattern SCHEMA = Pattern.compile("public|sa0_none|c_[0-9]{4,9}");
+
     /** 1-kompaniya: hozirgi maʼlumot ({@code public}). */
     public static final Tenant DEFAULT = new Tenant(1, "public");
 
@@ -19,8 +22,6 @@ public record Tenant(long companyId, String schema) {
 
     /** Kengaytmalar sxemasi (pg_trgm, SA0-2 P1). Hali yaratilmagan boʻlsa PostgreSQL uni search_path da jim oʻtkazib yuboradi. */
     public static final String EXT_SCHEMA = "ext";
-
-    private static final Pattern SCHEMA = Pattern.compile("public|sa0_none|c_[0-9]{4,9}");
 
     public Tenant {
         if (schema == null || !SCHEMA.matcher(schema).matches()) {
