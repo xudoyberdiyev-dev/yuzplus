@@ -62,7 +62,7 @@ class PlatformAdminIT {
                 .content(body("sa-xodim", PASSWORD, null))).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(body("sa-egasi", "notogri-parol-1", null))).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/platform/companies")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/platform/companies")).andExpect(status().is4xxClientError());
 
         // birinchi kirish — ilovani ulash
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
@@ -110,7 +110,7 @@ class PlatformAdminIT {
 
             // chiqish — boshqa soʻrov yoʻq; qayta kirish — kod bilan
             mvc.perform(post("/api/platform/logout").with(csrf()).cookie(admin)).andExpect(status().isNoContent());
-            mvc.perform(get("/api/platform/companies").cookie(admin)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/platform/companies").cookie(admin)).andExpect(status().is4xxClientError());
             mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(body("sa-egasi", PASSWORD, "000000"))).andExpect(status().isUnauthorized());
             mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)

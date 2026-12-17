@@ -125,6 +125,7 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 3. Keyin: `snapshot.sql` qayta — sonlar aynan teng; 3 rol bilan kirish (Direktor, Operator, Kassir), haydovchi ilovasi tokeni, Telegram hisobot, chop etish, bitta buyurtma zanjiri (faqat koʻrish), e2e tutun testi.
 4. Muammo boʻlsa **orqaga qaytarish** (oldindan sinab qoʻyilgan `scripts/sa0/rollback.sql`): kodni 1-reliz versiyasiga qaytarish → `DROP SCHEMA platform CASCADE`, `ALTER EXTENSION pg_trgm SET SCHEMA public`, `ALTER DATABASE … RESET search_path`. 1-kompaniya maʼlumoti tegilmagani uchun hech narsa yoʻqolmaydi. Eng yomon holatda — MON da sinalgan PITR tiklash (reliz oldidagi vaqtga).
 5. Rollback skripti va butun reliz oldindan **production nusxasida** (zaxiradan tiklangan vaqtinchalik baza, MON-1 usuli) mashq qilinadi.
+6. **2-reliz uchun Railway env (17.12 da qoʻshildi):** `YUZPLUS_PLATFORM_OWNER_LOGIN` (egasining «100+ ID» logini), `YUZPLUS_PLATFORM_SECRET_KEY` (uzun tasodifiy satr — TOTP sirlarini shifrlaydi; yoʻqolsa 2FA qayta ulanadi), `YUZPLUS_TENANT_STRICT=true` (kontekstsiz ulanish — xato; ikkinchi kompaniyadan oldin majburiy). Hammasi faqat Railway’da, kodda/chatda yoʻq.
 
 ---
 
@@ -139,7 +140,7 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 | **SA0-5** | Super admin paneli (minimal) | `/admin`: kirish + TOTP 2FA, kompaniyalar roʻyxati, kompaniya kartasi (umumiy holat), «Yangi kompaniya» ustasi (nomi, STIR, soha, direktor), toʻxtatish/yoqish, platforma auditi; uch tilda | 2-reliz |
 | **SA0-6** | Yakuniy tekshiruv | 3 kompaniya bilan yuklama sinovi, reliz/rollback mashqi, hujjatlar (DEPLOY, RAILWAY), OQ prezentatsiyasiga «Kompaniya tanlash» slaydi | 2-reliz (10.01 yoki egasi aytgan sana) |
 
-**Holat (17.12.2026 14:00 oynasi):** SA0-1 ✅, SA0-2 ✅, SA0-3 ✅ (3a backend + 3b tanlash/Telegram/parol), SA0-4 — boshlandi (yaratish + izolyatsiya testi). Keyingisi — SA0-4 qolgani (qatʼiy rejim, lock kalitlari, pg_notify, baza roli), keyin SA0-5.
+**Holat (17.12.2026 14:00 oynasi):** SA0-1 ✅, SA0-2 ✅, SA0-3 ✅ (3a backend + 3b tanlash/Telegram/parol), SA0-4 — baza rolidan tashqari tayyor, SA0-5 — backend API. Keyingisi — SA0-5 UI (`/admin`), keyin SA0-4 baza roli (cheklangan foydalanuvchi bilan) va SA0-6.
 
 ### SA0-1 natijasi (17.12 14:00 oyna)
 - `shared/tenant`: `Tenant` (sxema nomi faqat `public` / `c_NNNN` / `sa0_none` — SQL ga matn boʻlib tushgani uchun oq roʻyxat), `TenantContext` (ThreadLocal, `runAs/callAs/wrap`), `TenantDataSource` (asosiy Hikari hovuzi va hujjat raqamlash hovuzi oʻraladi; har ulanishda `search_path = <sxema>, ext`, fizik ulanishga bir marta — kesh; `SET` avtomatik commit rejimida), `TenantFilter` (eng birinchi filtr, Spring Session’dan oldin), `Tenants.forEachActive` (SA0-1 da roʻyxat = faqat 1-kompaniya).
@@ -175,7 +176,15 @@ Tartib (har ishga tushganda): avval `platform`, keyin `platform.company` dagi ha
 ### SA0-4 (boshlandi, 17.12 14:00 oyna)
 - `identity/company/CompanyProvisioner`: `platform.company` (TRIAL) → `CREATE SCHEMA c_NNNN` → barcha V-migratsiyalar → kompaniya nomi → Direktor (`direktor<id>`, 12 belgili vaqtinchalik parol, birinchi kirishda majburiy almashtirish); xatoda sxema va yozuv oʻchiriladi. Faqat «Farmatsevtika» (boshqalari — «Tez kunda»).
 - `TenantIsolationIT`: yangi kompaniya B Direktori bilan OpenAPI dagi barcha parametrsiz GET (100+ ta) — 1-kompaniya belgisi hech bir javobda yoʻq; A xodimi id si bilan B dan — 403/404; A Direktori B ni koʻrmaydi.
-- **Qoldi (keyingi oyna):** qatʼiy rejim (`yuzplus.tenant.strict=true`) — ishga tushish, IT asosi; advisory lock kalitlariga sxema (7a-14 — bir xil kalit oilasi hamma joyda birga oʻzgarishi shart, pul/qoldiq kodi — alohida diqqat bilan); `pg_notify` payload’ida sxema (7a-2); kompaniya baza roli va `SET ROLE` (7a-11) — cheklangan baza foydalanuvchisi boʻlmaguncha super admin ekranida «Ikkinchi qavat himoyasi yoqilmagan» ogohlantirishi (egasi 17.12 11:45).
+- **V161** jonli signal (7a-2): 1-kompaniya payload’i oʻzgarmaydi («mavzu:filial»), boshqalari «sxema|mavzu:filial»; `LiveSignalListener` kompaniya boʻyicha yoʻnaltiradi (eski kod yangi koʻrinishni notoʻgʻri mavzu deb tashlaydi — xavfsiz).
+- **V162** qulf kalitlari (7a-14): `pg_advisory_xact_lock` kalitlariga `yuzplus_lock_salt()` (XOR) — 1-kompaniyada 0 (kalitlar avvalgidek, reliz paytida eski/yangi kod mos), boshqa kompaniyada sxemadan. 10 joy (mahsulot nomi, xodim limiti, kompaniya, BQ pul, mijoz/taʼminotchi/avans qulfi, narx turi, bonus, kirim fakturasi).
+- **Qatʼiy rejim testlarda yoqildi** (`yuzplus.tenant.strict=true` test sozlamasida): kontekstsiz ulanish — boʻsh sxema (xato). Ishga tushish davri (Flyway, Hibernate, boshlangʻich hisob) — 1-kompaniya (`TenantStartupListener`), test metodi — 1-kompaniya (`TenantTestExecutionListener`), parallel test oqimlari — `TestTenants.pool`. 527 backend testi qatʼiy rejimda yashil. Production’da hozircha `false` (1-reliz) — 2-relizdan oldin `YUZPLUS_TENANT_STRICT=true` qilinadi (SA0-6 tekshiruv roʻyxati).
+- **Qoldi:** kompaniya baza roli va `SET ROLE` (7a-11) — cheklangan baza foydalanuvchisi bilan birga (egasi: ikkinchi kompaniyadan oldin); shu vaqtgacha super admin API `secondLayer: false` qaytaradi (ekranda ogohlantirish — SA0-5 UI).
+
+### SA0-5 (boshlandi, 17.12 14:00 oyna) — backend
+- `POST /api/platform/login` (login + parol + telefon ilovasi kodi; birinchi marta `SETUP`: `otpauth://` havola va sir → `POST /api/platform/totp/confirm`), `GET /api/platform/me`, `POST /api/platform/logout`, `GET /api/platform/companies` (faqat umumiy holat: xodimlar soni, oxirgi faollik; `secondLayer`), `POST /api/platform/companies` (CompanyProvisioner; Direktor logini va vaqtinchalik parol bir marta), `POST /api/platform/companies/{id}/status` (1-kompaniyani toʻxtatib boʻlmaydi). Har amal — `platform.platform_audit`.
+- Super admin — faqat `YUZPLUS_PLATFORM_OWNER_LOGIN` dagi «100+ ID» (birinchi kirishda `platform_admin` ga yoziladi). TOTP (RFC 6238, mahalliy test vektorlari bilan tekshirildi) siri AES-GCM bilan shifrlangan, kalit — `YUZPLUS_PLATFORM_SECRET_KEY` (faqat Railway env; kodda yoʻq). Super admin sessiyasi kompaniya ichki API’siga kira olmaydi (`PlatformAdminIT`).
+- **Qoldi (SA0-5 UI):** `/admin` sahifalari (kirish + QR, roʻyxat, kompaniya kartasi, «Yangi kompaniya» ustasi, toʻxtatish), uch tilda; «Ikkinchi qavat himoyasi yoqilmagan» ogohlantirishi.
 
 Taxminiy muddat: 6 oyna ≈ 2 kun (tasdiqlangan kundan). KOʻCH, HT-1…3 va UI-1/2/5/6 — SA0-3 dan keyin parallel boshlanishi mumkin (ular kompaniya ichida ishlaydi).
 

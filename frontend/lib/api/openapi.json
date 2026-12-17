@@ -165,6 +165,9 @@
     "description" : "Panellar kuzatuvi (rahbar)",
     "name" : "panel-monitor"
   }, {
+    "description" : "Super admin",
+    "name" : "platform"
+  }, {
     "description" : "Qoldiqlar",
     "name" : "stock"
   }, {
@@ -775,7 +778,7 @@
     "/api/auth/companies" : {
       "get" : {
         "description" : "«100+ ID» faol aʼzoliklari; oxirgi foydalanilgani birinchi.",
-        "operationId" : "companies",
+        "operationId" : "companies_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -847,7 +850,7 @@
     },
     "/api/auth/login" : {
       "post" : {
-        "operationId" : "login_1",
+        "operationId" : "login_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -896,7 +899,7 @@
     },
     "/api/auth/me" : {
       "get" : {
-        "operationId" : "me_1",
+        "operationId" : "me_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1174,7 +1177,7 @@
         "tags" : [ "bank-reconciliations" ]
       },
       "post" : {
-        "operationId" : "create_29",
+        "operationId" : "create_30",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1453,7 +1456,7 @@
       },
       "post" : {
         "description" : "Darhol o'tkaziladi: to'lovchi hisobidan chiqim, oluvchi hisobiga kirim, filiallararo qarz kamayadi. Qarzdan oshmaydi.",
-        "operationId" : "create_28",
+        "operationId" : "create_29",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1615,7 +1618,7 @@
       },
       "post" : {
         "description" : "Tovar joʻnatilguncha joyida qoladi.",
-        "operationId" : "create_27",
+        "operationId" : "create_28",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2011,7 +2014,7 @@
         "tags" : [ "branches" ]
       },
       "post" : {
-        "operationId" : "create_26",
+        "operationId" : "create_27",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3011,7 +3014,7 @@
         "tags" : [ "counterparties" ]
       },
       "post" : {
-        "operationId" : "create_25",
+        "operationId" : "create_26",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4024,7 +4027,7 @@
       },
       "post" : {
         "description" : "«Qabul kutilmoqda» holatida yaratiladi; yaratuvchida qm.approve bo'lsa darhol qabul qilinadi.",
-        "operationId" : "create_24",
+        "operationId" : "create_25",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4937,7 +4940,7 @@
         "tags" : [ "dictionaries" ]
       },
       "post" : {
-        "operationId" : "create_23",
+        "operationId" : "create_24",
         "parameters" : [ {
           "in" : "path",
           "name" : "kind",
@@ -5249,7 +5252,7 @@
         "tags" : [ "employees" ]
       },
       "post" : {
-        "operationId" : "create_22",
+        "operationId" : "create_23",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5723,7 +5726,7 @@
       },
       "post" : {
         "description" : "Qarz hali yozilmaydi — «Tasdiqlash» da.",
-        "operationId" : "create_21",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6207,7 +6210,7 @@
         "tags" : [ "expense-items" ]
       },
       "post" : {
-        "operationId" : "create_20",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6647,7 +6650,7 @@
       },
       "post" : {
         "description" : "Qoralama. Bitta omborda bitta faol inventarizatsiya.",
-        "operationId" : "create_19",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7478,7 +7481,7 @@
     "/api/kpi/me" : {
       "get" : {
         "description" : "Reja boʻlmasa — joriy oy.",
-        "operationId" : "me",
+        "operationId" : "me_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -8034,7 +8037,7 @@
     "/api/marking/orders/{id}/confirm" : {
       "post" : {
         "description" : "E1: markirovkasiz qatorlar skanerlanmaydi — Markirovkachi «Tasdiqlash» bilan o'tkazadi (bittalab yoki hammasi).",
-        "operationId" : "confirm",
+        "operationId" : "confirm_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -9034,7 +9037,7 @@
     "/api/messages/{messageId}/status" : {
       "post" : {
         "description" : "Ijrochi: IN_PROGRESS, DONE (o'z holati). Yuboruvchi: NEW — «Qayta ochish», CANCELLED — «Bekor qilish».",
-        "operationId" : "status_1",
+        "operationId" : "status_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "messageId",
@@ -9065,7 +9068,7 @@
     },
     "/api/mobile/auth/login" : {
       "post" : {
-        "operationId" : "login",
+        "operationId" : "login_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9094,7 +9097,7 @@
     },
     "/api/mobile/auth/logout" : {
       "post" : {
-        "operationId" : "logout",
+        "operationId" : "logout_1",
         "responses" : {
           "204" : {
             "description" : "No Content"
@@ -9164,7 +9167,7 @@
         "tags" : [ "money-accounts" ]
       },
       "post" : {
-        "operationId" : "create_18",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9580,7 +9583,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (BQ-TSH-000001). Qoralama qoldiqqa ta'sir qilmaydi.",
-        "operationId" : "create_17",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9869,7 +9872,7 @@
         "tags" : [ "opening-finance" ]
       },
       "post" : {
-        "operationId" : "create_16",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10398,7 +10401,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.",
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12859,7 +12862,7 @@
         "tags" : [ "payments" ]
       },
       "post" : {
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13562,6 +13565,184 @@
         },
         "summary" : "Tasdiqqa yuborish",
         "tags" : [ "supplier-payments" ]
+      }
+    },
+    "/api/platform/companies" : {
+      "get" : {
+        "description" : "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.",
+        "operationId" : "companies",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kompaniyalar",
+        "tags" : [ "platform" ]
+      },
+      "post" : {
+        "description" : "Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).",
+        "operationId" : "create_14",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewCompany"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreatedCompany"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Yangi kompaniya",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/status" : {
+      "post" : {
+        "description" : "1-kompaniyani toʻxtatib boʻlmaydi.",
+        "operationId" : "status_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StatusChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kompaniyani toʻxtatish yoki yoqish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/login" : {
+      "post" : {
+        "description" : "Login + parol + telefon ilovasi kodi. Birinchi marta — SETUP: ilovaga ulash.",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlatformLogin"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformLoginResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Super admin kirishi",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Super admin chiqishi",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformMe"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Super admin",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/totp/confirm" : {
+      "post" : {
+        "description" : "Kirishdagi SETUP dan keyin ilova koʻrsatgan kod bilan.",
+        "operationId" : "confirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TotpConfirm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformLoginResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Telefon ilovasini ulashni tasdiqlash",
+        "tags" : [ "platform" ]
       }
     },
     "/api/price-changes" : {
@@ -19734,7 +19915,7 @@
     },
     "/api/settings/system-status" : {
       "get" : {
-        "operationId" : "status_3",
+        "operationId" : "status_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -19851,7 +20032,7 @@
     },
     "/api/setup" : {
       "get" : {
-        "operationId" : "status_2",
+        "operationId" : "status_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -29026,6 +29207,22 @@
         },
         "required" : [ "defaultLocale", "id", "name" ]
       },
+      "CompanyList" : {
+        "type" : "object",
+        "properties" : {
+          "companies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CompanyRow"
+            }
+          },
+          "secondLayer" : {
+            "type" : "boolean",
+            "description" : "Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish"
+          }
+        },
+        "required" : [ "companies", "secondLayer" ]
+      },
       "CompanyNameRequest" : {
         "type" : "object",
         "properties" : {
@@ -29125,6 +29322,40 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "CompanyRow" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "employees" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "industry" : {
+            "type" : "string"
+          },
+          "lastActivity" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "tin" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "employees", "id", "industry", "name", "status" ]
       },
       "CompanySupportRequest" : {
         "type" : "object",
@@ -30129,6 +30360,23 @@
           }
         },
         "required" : [ "messageId", "threadId" ]
+      },
+      "CreatedCompany" : {
+        "type" : "object",
+        "properties" : {
+          "directorLogin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "temporaryPassword" : {
+            "type" : "string",
+            "description" : "Vaqtinchalik parol — faqat shu javobda, bir marta"
+          }
+        },
+        "required" : [ "directorLogin", "id", "temporaryPassword" ]
       },
       "CreditDetail" : {
         "type" : "object",
@@ -37239,6 +37487,27 @@
         },
         "required" : [ "code" ]
       },
+      "NewCompany" : {
+        "type" : "object",
+        "properties" : {
+          "directorName" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "industry" : {
+            "type" : "string",
+            "enum" : [ "PHARMA", "FMCG", "HOUSEHOLD", "BUILDING", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "tin" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "directorName", "industry", "name" ]
+      },
       "NewThreadRequest" : {
         "type" : "object",
         "properties" : {
@@ -41012,6 +41281,50 @@
           }
         },
         "required" : [ "by", "days", "elapsed", "factCum", "hasHistory", "month", "prevCum", "prevMonth", "rows", "today", "total" ]
+      },
+      "PlatformLogin" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "login" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "login", "password" ]
+      },
+      "PlatformLoginResult" : {
+        "type" : "object",
+        "properties" : {
+          "otpauthUri" : {
+            "type" : "string",
+            "description" : "Faqat SETUP: ilovaga qoʻshish havolasi (bir marta)"
+          },
+          "secret" : {
+            "type" : "string",
+            "description" : "Faqat SETUP: qoʻlda kiritish uchun sir"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OK", "SETUP" ]
+          }
+        },
+        "required" : [ "status" ]
+      },
+      "PlatformMe" : {
+        "type" : "object",
+        "properties" : {
+          "login" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "login" ]
       },
       "PnlForecast" : {
         "type" : "object",
@@ -46812,6 +47125,16 @@
         },
         "required" : [ "amount", "count", "staleAmount", "staleCount", "status", "todayAmount", "todayCount" ]
       },
+      "StatusChange" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SUSPENDED" ]
+          }
+        },
+        "required" : [ "status" ]
+      },
       "StatusCount" : {
         "type" : "object",
         "properties" : {
@@ -48582,6 +48905,16 @@
           }
         },
         "required" : [ "entries" ]
+      },
+      "TotpConfirm" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "code" ]
       },
       "Transfer" : {
         "type" : "object",

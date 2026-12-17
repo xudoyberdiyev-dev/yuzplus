@@ -72,8 +72,9 @@ class TenantIsolationIT {
 
         assertThatThrownBy(() -> provisioner.create("B", null, CompanyProvisioner.Industry.FMCG, "B Direktor", null))
                 .isInstanceOf(YuzplusException.class);
+        String bName = "Ikkinchi" + UUID.randomUUID().toString().substring(0, 8);
         CompanyProvisioner.Created b = provisioner.create("B izolyatsiya", "123456789", CompanyProvisioner.Industry.PHARMA,
-                "B Direktor", null);
+                bName, null);
         Tenant tb = new Tenant(b.companyId(), b.schema());
         try {
             assertThat(b.schema()).matches("c_[0-9]{4,}");
@@ -124,7 +125,7 @@ class TenantIsolationIT {
             Cookie a = login(marker.toLowerCase(), PASSWORD);
             mvc.perform(get("/api/auth/me").cookie(a)).andExpect(jsonPath("$.company.id").value(1));
             String aEmployees = mvc.perform(get("/api/employees").cookie(a)).andReturn().getResponse().getContentAsString();
-            assertThat(aEmployees).doesNotContain("B Direktor");
+            assertThat(aEmployees).doesNotContain(bName).doesNotContain(b.directorLogin() + "\"");
         } finally {
             jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", b.companyId()).update();
             jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", b.companyId()).update();

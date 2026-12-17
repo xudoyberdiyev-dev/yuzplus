@@ -224,7 +224,7 @@ export interface paths {
          * Mening kompaniyalarim
          * @description «100+ ID» faol aʼzoliklari; oxirgi foydalanilgani birinchi.
          */
-        get: operations["companies"];
+        get: operations["companies_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -283,7 +283,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Tizimga kirish */
-        post: operations["login_1"];
+        post: operations["login_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -318,7 +318,7 @@ export interface paths {
             cookie?: never;
         };
         /** Joriy foydalanuvchi */
-        get: operations["me_1"];
+        get: operations["me_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -443,7 +443,7 @@ export interface paths {
         get: operations["list_28"];
         put?: never;
         /** Solishtirishni yozish (farq boʻlsa — izoh majburiy) */
-        post: operations["create_29"];
+        post: operations["create_30"];
         delete?: never;
         options?: never;
         head?: never;
@@ -584,7 +584,7 @@ export interface paths {
          * Filialga to'lov
          * @description Darhol o'tkaziladi: to'lovchi hisobidan chiqim, oluvchi hisobiga kirim, filiallararo qarz kamayadi. Qarzdan oshmaydi.
          */
-        post: operations["create_28"];
+        post: operations["create_29"];
         delete?: never;
         options?: never;
         head?: never;
@@ -648,7 +648,7 @@ export interface paths {
          * Filiallararo savdo (qoralama)
          * @description Tovar joʻnatilguncha joyida qoladi.
          */
-        post: operations["create_27"];
+        post: operations["create_28"];
         delete?: never;
         options?: never;
         head?: never;
@@ -867,7 +867,7 @@ export interface paths {
         get: operations["list_25"];
         put?: never;
         /** Filial qo'shish */
-        post: operations["create_26"];
+        post: operations["create_27"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1305,7 +1305,7 @@ export interface paths {
         get: operations["list_24"];
         put?: never;
         /** Kontragent qo'shish */
-        post: operations["create_25"];
+        post: operations["create_26"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1708,7 +1708,7 @@ export interface paths {
          * Mijozdan qaytarish
          * @description «Qabul kutilmoqda» holatida yaratiladi; yaratuvchida qm.approve bo'lsa darhol qabul qilinadi.
          */
-        post: operations["create_24"];
+        post: operations["create_25"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2116,7 +2116,7 @@ export interface paths {
         get: operations["list_22"];
         put?: never;
         /** Yozuv qo'shish */
-        post: operations["create_23"];
+        post: operations["create_24"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2252,7 +2252,7 @@ export interface paths {
         get: operations["list_21"];
         put?: never;
         /** Xodim qo'shish */
-        post: operations["create_22"];
+        post: operations["create_23"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2455,7 +2455,7 @@ export interface paths {
          * KK yaratish (qoralama)
          * @description Qarz hali yozilmaydi — «Tasdiqlash» da.
          */
-        post: operations["create_21"];
+        post: operations["create_22"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2691,7 +2691,7 @@ export interface paths {
         get: operations["list_19"];
         put?: never;
         /** Modda qo'shish */
-        post: operations["create_20"];
+        post: operations["create_21"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2888,7 +2888,7 @@ export interface paths {
          * Inventarizatsiya yaratish
          * @description Qoralama. Bitta omborda bitta faol inventarizatsiya.
          */
-        post: operations["create_19"];
+        post: operations["create_20"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3335,7 +3335,7 @@ export interface paths {
          * OK5: operator bosh sahifasi — joriy reja, savdo, qarz, KPI
          * @description Reja boʻlmasa — joriy oy.
          */
-        get: operations["me"];
+        get: operations["me_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3640,7 +3640,7 @@ export interface paths {
          * Markirovkasiz qatorlarni tasdiqlash
          * @description E1: markirovkasiz qatorlar skanerlanmaydi — Markirovkachi «Tasdiqlash» bilan o'tkazadi (bittalab yoki hammasi).
          */
-        post: operations["confirm"];
+        post: operations["confirm_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4169,7 +4169,7 @@ export interface paths {
          * Topshiriq holati
          * @description Ijrochi: IN_PROGRESS, DONE (o'z holati). Yuboruvchi: NEW — «Qayta ochish», CANCELLED — «Bekor qilish».
          */
-        post: operations["status_1"];
+        post: operations["status_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4186,7 +4186,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Mobil ilovaga kirish (faqat haydovchi) */
-        post: operations["login"];
+        post: operations["login_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4203,7 +4203,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Mobil ilovadan chiqish — shu qurilma tokeni bekor qilinadi */
-        post: operations["logout"];
+        post: operations["logout_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4238,7 +4238,7 @@ export interface paths {
         get: operations["list_17"];
         put?: never;
         /** Yangi hisob (kassa, Terminal yoki bank) */
-        post: operations["create_18"];
+        post: operations["create_19"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4459,7 +4459,7 @@ export interface paths {
          * BQ qoralamasi
          * @description Raqam darhol beriladi (BQ-TSH-000001). Qoralama qoldiqqa ta'sir qilmaydi.
          */
-        post: operations["create_17"];
+        post: operations["create_18"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4598,7 +4598,7 @@ export interface paths {
         get: operations["list_15"];
         put?: never;
         /** Qoralama */
-        post: operations["create_16"];
+        post: operations["create_17"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4755,7 +4755,7 @@ export interface paths {
          * Buyurtma qoralamasi
          * @description Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.
          */
-        post: operations["create_15"];
+        post: operations["create_16"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5946,7 +5946,7 @@ export interface paths {
         get: operations["list_13"];
         put?: never;
         /** MT qoralamasi */
-        post: operations["create_14"];
+        post: operations["create_15"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6243,6 +6243,124 @@ export interface paths {
         put?: never;
         /** Tasdiqqa yuborish */
         post: operations["sendSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kompaniyalar
+         * @description Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.
+         */
+        get: operations["companies"];
+        put?: never;
+        /**
+         * Yangi kompaniya
+         * @description Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).
+         */
+        post: operations["create_14"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kompaniyani toʻxtatish yoki yoqish
+         * @description 1-kompaniyani toʻxtatib boʻlmaydi.
+         */
+        post: operations["status_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Super admin kirishi
+         * @description Login + parol + telefon ilovasi kodi. Birinchi marta — SETUP: ilovaga ulash.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Super admin chiqishi */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Super admin */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telefon ilovasini ulashni tasdiqlash
+         * @description Kirishdagi SETUP dan keyin ilova koʻrsatgan kod bilan.
+         */
+        post: operations["confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8930,7 +9048,7 @@ export interface paths {
             cookie?: never;
         };
         /** Tizim holati: server xatolari (24 soat, 7 kun), eng koʻp uchraganlari va oxirgi 20 tasi */
-        get: operations["status_3"];
+        get: operations["status_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9011,7 +9129,7 @@ export interface paths {
             cookie?: never;
         };
         /** Usta holati */
-        get: operations["status_2"];
+        get: operations["status_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13045,6 +13163,11 @@ export interface components {
             /** Format: date-time */
             setupCompletedAt?: string;
         };
+        CompanyList: {
+            companies: components["schemas"]["CompanyRow"][];
+            /** @description Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish */
+            secondLayer: boolean;
+        };
         CompanyNameRequest: {
             name: string;
         };
@@ -13081,6 +13204,20 @@ export interface components {
         CompanyRequest: {
             defaultLocale?: string;
             name: string;
+        };
+        CompanyRow: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            employees: number;
+            /** Format: int64 */
+            id: number;
+            industry: string;
+            /** Format: date-time */
+            lastActivity?: string;
+            name: string;
+            status: string;
+            tin?: string;
         };
         CompanySupportRequest: {
             supportHours?: string;
@@ -13431,6 +13568,13 @@ export interface components {
             messageId: number;
             /** Format: int64 */
             threadId: number;
+        };
+        CreatedCompany: {
+            directorLogin: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Vaqtinchalik parol — faqat shu javobda, bir marta */
+            temporaryPassword: string;
         };
         CreditDetail: {
             /** Format: int32 */
@@ -16338,6 +16482,13 @@ export interface components {
         NewCode: {
             code: string;
         };
+        NewCompany: {
+            directorName: string;
+            /** @enum {string} */
+            industry: "PHARMA" | "FMCG" | "HOUSEHOLD" | "BUILDING" | "OTHER";
+            name: string;
+            tin?: string;
+        };
         NewThreadRequest: {
             /** @enum {string} */
             audience: "PERSON" | "PEOPLE" | "ROLE" | "BRANCH" | "DOC";
@@ -17946,6 +18097,22 @@ export interface components {
             /** Format: date */
             today: string;
             total: components["schemas"]["PlanFactTotal"];
+        };
+        PlatformLogin: {
+            code?: string;
+            login: string;
+            password: string;
+        };
+        PlatformLoginResult: {
+            /** @description Faqat SETUP: ilovaga qoʻshish havolasi (bir marta) */
+            otpauthUri?: string;
+            /** @description Faqat SETUP: qoʻlda kiritish uchun sir */
+            secret?: string;
+            /** @enum {string} */
+            status: "OK" | "SETUP";
+        };
+        PlatformMe: {
+            login: string;
         };
         PnlForecast: {
             cost: components["schemas"]["PnlRange"];
@@ -20288,6 +20455,10 @@ export interface components {
             /** Format: int32 */
             todayCount: number;
         };
+        StatusChange: {
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED";
+        };
         StatusCount: {
             /** Format: int64 */
             count: number;
@@ -21037,6 +21208,9 @@ export interface components {
         };
         TimingReport: {
             entries: components["schemas"]["TimingEntry"][];
+        };
+        TotpConfirm: {
+            code: string;
         };
         Transfer: {
             amount: string;
@@ -22521,7 +22695,7 @@ export interface operations {
             };
         };
     };
-    companies: {
+    companies_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -22585,7 +22759,7 @@ export interface operations {
             };
         };
     };
-    login_1: {
+    login_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22629,7 +22803,7 @@ export interface operations {
             };
         };
     };
-    me_1: {
+    me_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22811,7 +22985,7 @@ export interface operations {
             };
         };
     };
-    create_29: {
+    create_30: {
         parameters: {
             query?: never;
             header?: never;
@@ -23003,7 +23177,7 @@ export interface operations {
             };
         };
     };
-    create_28: {
+    create_29: {
         parameters: {
             query?: never;
             header?: never;
@@ -23101,7 +23275,7 @@ export interface operations {
             };
         };
     };
-    create_27: {
+    create_28: {
         parameters: {
             query?: never;
             header?: never;
@@ -23397,7 +23571,7 @@ export interface operations {
             };
         };
     };
-    create_26: {
+    create_27: {
         parameters: {
             query?: never;
             header?: never;
@@ -24062,7 +24236,7 @@ export interface operations {
             };
         };
     };
-    create_25: {
+    create_26: {
         parameters: {
             query?: never;
             header?: never;
@@ -24688,7 +24862,7 @@ export interface operations {
             };
         };
     };
-    create_24: {
+    create_25: {
         parameters: {
             query?: never;
             header?: never;
@@ -25241,7 +25415,7 @@ export interface operations {
             };
         };
     };
-    create_23: {
+    create_24: {
         parameters: {
             query?: never;
             header?: never;
@@ -25458,7 +25632,7 @@ export interface operations {
             };
         };
     };
-    create_22: {
+    create_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -25752,7 +25926,7 @@ export interface operations {
             };
         };
     };
-    create_21: {
+    create_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -26092,7 +26266,7 @@ export interface operations {
             };
         };
     };
-    create_20: {
+    create_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -26373,7 +26547,7 @@ export interface operations {
             };
         };
     };
-    create_19: {
+    create_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -26941,7 +27115,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    me_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27320,7 +27494,7 @@ export interface operations {
             };
         };
     };
-    confirm: {
+    confirm_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -28040,7 +28214,7 @@ export interface operations {
             };
         };
     };
-    status_1: {
+    status_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -28064,7 +28238,7 @@ export interface operations {
             };
         };
     };
-    login: {
+    login_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -28088,7 +28262,7 @@ export interface operations {
             };
         };
     };
-    logout: {
+    logout_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -28152,7 +28326,7 @@ export interface operations {
             };
         };
     };
-    create_18: {
+    create_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -28466,7 +28640,7 @@ export interface operations {
             };
         };
     };
-    create_17: {
+    create_18: {
         parameters: {
             query?: never;
             header?: never;
@@ -28679,7 +28853,7 @@ export interface operations {
             };
         };
     };
-    create_16: {
+    create_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -28963,7 +29137,7 @@ export interface operations {
             };
         };
     };
-    create_15: {
+    create_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -30521,7 +30695,7 @@ export interface operations {
             };
         };
     };
-    create_14: {
+    create_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -31000,6 +31174,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierPaymentDetail"];
+                };
+            };
+        };
+    };
+    companies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+        };
+    };
+    create_14: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCompany"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCompany"];
+                };
+            };
+        };
+    };
+    status_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformLogin"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLoginResult"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMe"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpConfirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLoginResult"];
                 };
             };
         };
@@ -34739,7 +35069,7 @@ export interface operations {
             };
         };
     };
-    status_3: {
+    status_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -34847,7 +35177,7 @@ export interface operations {
             };
         };
     };
-    status_2: {
+    status_3: {
         parameters: {
             query?: never;
             header?: never;
