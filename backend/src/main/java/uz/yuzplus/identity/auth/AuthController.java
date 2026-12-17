@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.role.Roles;
 import uz.yuzplus.identity.security.AuthService;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 
@@ -39,8 +40,11 @@ class AuthController {
     private final SystemSettings settings;
     private final uz.yuzplus.identity.security.SessionPermStamp permStamp;
 
+    private final Features features;
+
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
-            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp) {
+            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, Features features) {
+        this.features = features;
         this.settings = settings;
         this.permStamp = permStamp;
         this.auth = auth;
@@ -61,14 +65,14 @@ class AuthController {
         UsernamePasswordAuthenticationToken authentication = auth.login(body.login(), body.password());
         establish(authentication, request, response);
         YuzplusPrincipal p = (YuzplusPrincipal) authentication.getPrincipal();
-        return MeResponse.of(p, roles.home(p.roleCode()));
+        return MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys());
     }
 
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Joriy foydalanuvchi")
     MeResponse me(@Parameter(hidden = true) @AuthenticationPrincipal YuzplusPrincipal principal) {
-        return MeResponse.of(principal, roles.home(principal.roleCode()));
+        return MeResponse.of(principal, roles.home(principal.roleCode()), features.enabledKeys());
     }
 
     @PostMapping("/password")

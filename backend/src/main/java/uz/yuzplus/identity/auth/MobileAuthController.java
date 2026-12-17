@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.role.Roles;
 import uz.yuzplus.identity.security.MobileTokens;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
+import uz.yuzplus.shared.feature.Features;
 
 /**
  * Haydovchi mobil ilovasi kirishi (M2): login + parol bir marta → qurilma tokeni (keyin ilovada PIN).
@@ -52,7 +53,10 @@ class MobileAuthController {
     private final MobileTokens tokens;
     private final Roles roles;
 
-    MobileAuthController(MobileTokens tokens, Roles roles) {
+    private final Features features;
+
+    MobileAuthController(MobileTokens tokens, Roles roles, Features features) {
+        this.features = features;
         this.tokens = tokens;
         this.roles = roles;
     }
@@ -63,7 +67,7 @@ class MobileAuthController {
         var issued = tokens.login(body.login(), body.password(), body.device());
         var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
         noSession(request);
-        return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode())));
+        return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys()));
     }
 
     @PostMapping("/password")
@@ -72,7 +76,7 @@ class MobileAuthController {
         var issued = tokens.loginWithNewPassword(body.login(), body.currentPassword(), body.newPassword(), body.device());
         var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
         noSession(request);
-        return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode())));
+        return new MobileLoginResponse(issued.token(), MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys()));
     }
 
     /** Mobil ilova cookie ishlatmaydi — tasodifan yaratilgan sessiya saqlanmasin. */
