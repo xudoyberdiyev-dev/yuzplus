@@ -199,11 +199,11 @@
         ],
         [
           "Excelʼdan yuklash",
-          "Avval shablonni yuklab oling; «Faylni tekshirish» xatolarni qatorma-qator koʻrsatadi; import faqat qoralama yaratadi."
+          "Qoralama hujjat ichida (saqlangandan keyin): avval shablonni yuklab oling; «Faylni tekshirish» xatolarni qatorma-qator koʻrsatadi; import faqat qoralama."
         ],
         [
           "Sizda yoʻq",
-          "«Oʻtkazish», «Yakunlash» va qarz/kassa/bank qoldigʻi — Direktorda."
+          "«Oʻtkazish», «Yakunlash» va qarz/kassa/bank qoldigʻini kiritish — Direktorda. Ularning holatini faqat koʻrasiz."
         ]
       ]
     },
@@ -325,7 +325,7 @@
       "steps": [
         "Misol: omborda Paratsetamol 500 mg — 120 quti, partiya 2410A, yaroqli 01.2028.",
         "Har zonani sanang. Ombor → Boshlangʻich qoldiq → «Yangi hujjat» → turi «Tovar qoldigʻi» (yoki «Koʻchirish holati»da filial katagini bosing).",
-        "Qoʻlda kiriting yoki «Excelʼdan yuklash»: shablonni yuklab oling, toʻldiring, «Faylni tekshirish» — xatolarni tuzating.",
+        "Qoʻlda kiriting yoki qoralamani saqlab, uning ichida «Excelʼdan yuklash»: shablonni yuklab oling, toʻldiring, «Faylni tekshirish» — xatolarni tuzating.",
         "Muddati oʻtgan tovar — Karantin zonasiga. Qoralamani saqlang: qoldiq hali oʻzgarmaydi.",
         "Direktorga xabar bering (Xabarlar). U tekshirib «Oʻtkazish»ni bosadi — qoldiq omborga kiradi; hammasi tugagach «Yakunlash».",
         "Keyin farq topilsa — Inventarizatsiya bilan tuzatiladi (oʻtkazilgan BQ oʻzgartirilmaydi)."
