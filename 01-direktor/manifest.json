@@ -1,0 +1,432 @@
+{
+  "login": "director.1",
+  "items": [
+    {
+      "file": "01-bosh.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Xayrli tong, Dilshod",
+      "kind": "sahifa"
+    },
+    {
+      "file": "02-messages.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "03-panel-monitor.jpg",
+      "path": "/panel-monitor",
+      "menu": "Panellar kuzatuvi",
+      "title": "Panellar kuzatuvi",
+      "kind": "sahifa"
+    },
+    {
+      "file": "04-orders.jpg",
+      "path": "/orders",
+      "menu": "Buyurtmalar",
+      "title": "Buyurtmalar11",
+      "kind": "sahifa"
+    },
+    {
+      "file": "05-orders-karta.jpg",
+      "path": "/orders",
+      "menu": "Buyurtmalar",
+      "title": "Buyurtmalar11",
+      "kind": "karta"
+    },
+    {
+      "file": "06-approvals.jpg",
+      "path": "/approvals",
+      "menu": "Tasdiqlash",
+      "title": "Tasdiqlash0",
+      "kind": "sahifa"
+    },
+    {
+      "file": "07-shipments.jpg",
+      "path": "/shipments",
+      "menu": "Joʻnatish",
+      "title": "Joʻnatish0",
+      "kind": "sahifa"
+    },
+    {
+      "file": "08-box-labels.jpg",
+      "path": "/box-labels",
+      "menu": "Quti etiketkalari",
+      "title": "Quti etiketkalari",
+      "kind": "sahifa"
+    },
+    {
+      "file": "09-receipts.jpg",
+      "path": "/receipts",
+      "menu": "Kirim",
+      "title": "Kirim3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "10-receipts-karta.jpg",
+      "path": "/receipts",
+      "menu": "Kirim",
+      "title": "Kirim3",
+      "kind": "karta"
+    },
+    {
+      "file": "11-expected-receipts.jpg",
+      "path": "/expected-receipts",
+      "menu": "Kutilayotgan kirim",
+      "title": "Kutilayotgan kirimlar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "12-expected-receipts-1-karta.jpg",
+      "path": "/expected-receipts/1",
+      "menu": "Kutilayotgan kirim",
+      "title": "Kutilayotgan kirim",
+      "kind": "karta"
+    },
+    {
+      "file": "13-avg-sales.jpg",
+      "path": "/avg-sales",
+      "menu": "Oʻrtacha sotuv",
+      "title": "Oʻrtacha sotuv va buyurtma",
+      "kind": "sahifa"
+    },
+    {
+      "file": "14-stock.jpg",
+      "path": "/stock",
+      "menu": "Qoldiqlar",
+      "title": "Qoldiqlar2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "15-expiry.jpg",
+      "path": "/expiry",
+      "menu": "Muddat nazorati",
+      "title": "Muddat nazorati",
+      "kind": "sahifa"
+    },
+    {
+      "file": "16-transfers.jpg",
+      "path": "/transfers",
+      "menu": "Koʻchirish",
+      "title": "Koʻchirish4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "17-branch-sales-2-karta.jpg",
+      "path": "/branch-sales/2",
+      "menu": "Koʻchirish",
+      "title": "Filiallararo savdo",
+      "kind": "karta"
+    },
+    {
+      "file": "18-inventory-counts.jpg",
+      "path": "/inventory-counts",
+      "menu": "Inventarizatsiya",
+      "title": "Inventarizatsiya1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "19-inventory-counts-1-karta.jpg",
+      "path": "/inventory-counts/1",
+      "menu": "Inventarizatsiya",
+      "title": "Inventarizatsiya",
+      "kind": "karta"
+    },
+    {
+      "file": "20-customer-returns.jpg",
+      "path": "/customer-returns",
+      "menu": "Qaytarish va hisobdan chiqarish",
+      "title": "Qaytarishlar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "21-customer-returns-1-karta.jpg",
+      "path": "/customer-returns/1",
+      "menu": "Qaytarish va hisobdan chiqarish",
+      "title": "Mijozdan qaytarish",
+      "kind": "karta"
+    },
+    {
+      "file": "22-reserve-codes.jpg",
+      "path": "/reserve-codes",
+      "menu": "Zaxira kodlar",
+      "title": "Zaxira kodlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "23-opening.jpg",
+      "path": "/opening",
+      "menu": "Boshlangʻich qoldiq",
+      "title": "Boshlangʻich qoldiq2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "24-payments.jpg",
+      "path": "/payments",
+      "menu": "Toʻlovlar",
+      "title": "Toʻlovlar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "25-payments-karta.jpg",
+      "path": "/payments",
+      "menu": "Toʻlovlar",
+      "title": "Toʻlovlar3",
+      "kind": "karta"
+    },
+    {
+      "file": "26-cash.jpg",
+      "path": "/cash",
+      "menu": "Kassa",
+      "title": "Kassa6",
+      "kind": "sahifa"
+    },
+    {
+      "file": "27-bank.jpg",
+      "path": "/bank",
+      "menu": "Bank",
+      "title": "Bank3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "28-invoices.jpg",
+      "path": "/invoices",
+      "menu": "Fakturalar",
+      "title": "Fakturalar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "29-debts-customers.jpg",
+      "path": "/debts/customers",
+      "menu": "Mijozlar qarzi",
+      "title": "Mijozlar qarzi1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "30-debts-customers-3-karta.jpg",
+      "path": "/debts/customers/3?name=Namuna%20Farm%203",
+      "menu": "Mijozlar qarzi",
+      "title": "Namuna Farm 3",
+      "kind": "karta"
+    },
+    {
+      "file": "31-debts-suppliers.jpg",
+      "path": "/debts/suppliers",
+      "menu": "Yetkazib beruvchilar qarzi",
+      "title": "Yetkazib beruvchilar qarzi2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "32-receipts-1-karta.jpg",
+      "path": "/receipts/1",
+      "menu": "Yetkazib beruvchilar qarzi",
+      "title": "Kirim hujjati",
+      "kind": "karta"
+    },
+    {
+      "file": "33-reconciliations.jpg",
+      "path": "/reconciliations",
+      "menu": "Akt sverka",
+      "title": "Akt sverka0",
+      "kind": "sahifa"
+    },
+    {
+      "file": "34-products.jpg",
+      "path": "/products",
+      "menu": "Mahsulotlar",
+      "title": "Mahsulotlar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "35-products-2-karta.jpg",
+      "path": "/products/2",
+      "menu": "Mahsulotlar",
+      "title": "Amoksitsillin 250 mg",
+      "kind": "karta"
+    },
+    {
+      "file": "36-customers.jpg",
+      "path": "/customers",
+      "menu": "Mijozlar",
+      "title": "Mijozlar4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "37-customers-2-karta.jpg",
+      "path": "/customers/2",
+      "menu": "Mijozlar",
+      "title": "Namuna Farm 2",
+      "kind": "karta"
+    },
+    {
+      "file": "38-suppliers.jpg",
+      "path": "/suppliers",
+      "menu": "Yetkazib beruvchilar",
+      "title": "Yetkazib beruvchilar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "39-suppliers-1-karta.jpg",
+      "path": "/suppliers/1",
+      "menu": "Yetkazib beruvchilar",
+      "title": "Namuna Taʼminot 1",
+      "kind": "karta"
+    },
+    {
+      "file": "40-prices.jpg",
+      "path": "/prices",
+      "menu": "Narxlar",
+      "title": "Narxlar11",
+      "kind": "sahifa"
+    },
+    {
+      "file": "41-reference-prices.jpg",
+      "path": "/reference-prices",
+      "menu": "Referent narxlar",
+      "title": "Referent narxlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "42-reference-prices-karta.jpg",
+      "path": "/reference-prices?id=1",
+      "menu": "Referent narxlar",
+      "title": "davlat-narxlari.csv",
+      "kind": "karta"
+    },
+    {
+      "file": "43-sales-zones.jpg",
+      "path": "/sales-zones",
+      "menu": "Savdo zonalari",
+      "title": "Savdo zonalari",
+      "kind": "sahifa"
+    },
+    {
+      "file": "44-sales-zones-karta.jpg",
+      "path": "/sales-zones",
+      "menu": "Savdo zonalari",
+      "title": "Savdo zonalari",
+      "kind": "karta"
+    },
+    {
+      "file": "45-dictionaries.jpg",
+      "path": "/dictionaries",
+      "menu": "Boshqa maʼlumotnomalar",
+      "title": "Boshqa maʼlumotnomalar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "46-reports-director.jpg",
+      "path": "/reports/director",
+      "menu": "Direktor analitikasi",
+      "title": "Direktor analitikasi",
+      "kind": "sahifa"
+    },
+    {
+      "file": "47-reports.jpg",
+      "path": "/reports",
+      "menu": "Hisobotlar",
+      "title": "Hisobotlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "48-kpi.jpg",
+      "path": "/kpi",
+      "menu": "Operatorlar KPI",
+      "title": "Operatorlar KPI",
+      "kind": "sahifa"
+    },
+    {
+      "file": "49-company.jpg",
+      "path": "/company",
+      "menu": "Kompaniya",
+      "title": "Kompaniya",
+      "kind": "sahifa"
+    },
+    {
+      "file": "50-settings-branches.jpg",
+      "path": "/settings/branches",
+      "menu": "Filiallar",
+      "title": "Filiallar2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "51-settings-branches-karta.jpg",
+      "path": "/settings/branches",
+      "menu": "Filiallar",
+      "title": "Filiallar2",
+      "kind": "karta"
+    },
+    {
+      "file": "52-settings-warehouses.jpg",
+      "path": "/settings/warehouses",
+      "menu": "Omborlar va zonalar",
+      "title": "Omborlar va zonalar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "53-settings-employees.jpg",
+      "path": "/settings/employees",
+      "menu": "Xodimlar",
+      "title": "Xodimlar12",
+      "kind": "sahifa"
+    },
+    {
+      "file": "54-settings-employees-1-karta.jpg",
+      "path": "/settings/employees/1",
+      "menu": "Xodimlar",
+      "title": "CEO",
+      "kind": "karta"
+    },
+    {
+      "file": "55-settings-roles.jpg",
+      "path": "/settings/roles",
+      "menu": "Rollar va ruxsatlar",
+      "title": "Rollar va ruxsatlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "56-settings-audit.jpg",
+      "path": "/settings/audit",
+      "menu": "Audit jurnali",
+      "title": "Audit jurnali471",
+      "kind": "sahifa"
+    },
+    {
+      "file": "57-settings-audit-karta.jpg",
+      "path": "/settings/audit",
+      "menu": "Audit jurnali",
+      "title": "Audit jurnali471",
+      "kind": "karta"
+    },
+    {
+      "file": "58-settings.jpg",
+      "path": "/settings",
+      "menu": "Sozlamalar",
+      "title": "Sozlamalar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "59-opening-goods-new.jpg",
+      "path": "/opening/goods/new",
+      "menu": "",
+      "title": "Yangi boshlangʻich qoldiq",
+      "kind": "sahifa"
+    },
+    {
+      "file": "60-cash.jpg",
+      "path": "/cash",
+      "menu": "Kunni yopish",
+      "title": "Kassa6",
+      "kind": "sahifa"
+    },
+    {
+      "file": "61-profile.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "sahifa"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "login": "cashier.1",
+  "items": [
+    {
+      "file": "01-bosh.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Xayrli tong, Komila",
+      "kind": "sahifa"
+    },
+    {
+      "file": "02-messages.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "03-payments.jpg",
+      "path": "/payments",
+      "menu": "Toʻlovlar",
+      "title": "Toʻlovlar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "04-payments-karta.jpg",
+      "path": "/payments",
+      "menu": "Toʻlovlar",
+      "title": "Toʻlovlar3",
+      "kind": "karta"
+    },
+    {
+      "file": "05-cash.jpg",
+      "path": "/cash",
+      "menu": "Kassa",
+      "title": "Kassa4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "06-bank.jpg",
+      "path": "/bank",
+      "menu": "Bank",
+      "title": "Bank2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "07-debts-customers.jpg",
+      "path": "/debts/customers",
+      "menu": "Mijozlar qarzi",
+      "title": "Mijozlar qarzi1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "08-debts-customers-3-karta.jpg",
+      "path": "/debts/customers/3?name=Namuna%20Farm%203",
+      "menu": "Mijozlar qarzi",
+      "title": "Namuna Farm 3",
+      "kind": "karta"
+    },
+    {
+      "file": "09-customers.jpg",
+      "path": "/customers",
+      "menu": "Mijozlar",
+      "title": "Mijozlar4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "10-customers-2-karta.jpg",
+      "path": "/customers/2",
+      "menu": "Mijozlar",
+      "title": "Namuna Farm 2",
+      "kind": "karta"
+    },
+    {
+      "file": "11-suppliers.jpg",
+      "path": "/suppliers",
+      "menu": "Yetkazib beruvchilar",
+      "title": "Yetkazib beruvchilar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "12-suppliers-1-karta.jpg",
+      "path": "/suppliers/1",
+      "menu": "Yetkazib beruvchilar",
+      "title": "Namuna Taʼminot 1",
+      "kind": "karta"
+    },
+    {
+      "file": "13-prices.jpg",
+      "path": "/prices",
+      "menu": "Narxlar",
+      "title": "Narxlar11",
+      "kind": "sahifa"
+    },
+    {
+      "file": "14-dictionaries.jpg",
+      "path": "/dictionaries",
+      "menu": "Boshqa maʼlumotnomalar",
+      "title": "Boshqa maʼlumotnomalar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "15-payments-mt-new.jpg",
+      "path": "/payments/mt/new",
+      "menu": "",
+      "title": "Yangi toʻlov · mijozdan",
+      "kind": "sahifa"
+    },
+    {
+      "file": "16-cash-ops-new.jpg",
+      "path": "/cash/ops/new",
+      "menu": "",
+      "title": "Kassa operatsiyasi",
+      "kind": "sahifa"
+    },
+    {
+      "file": "17-cash-close.jpg",
+      "path": "/cash/close",
+      "menu": "Kunni yopish",
+      "title": "Kassa kunini yopish",
+      "kind": "sahifa"
+    },
+    {
+      "file": "18-cash-shortages.jpg",
+      "path": "/cash/shortages",
+      "menu": "",
+      "title": "Xodim kamomadlari",
+      "kind": "sahifa"
+    },
+    {
+      "file": "19-profile.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "sahifa"
+    }
+  ]
+}

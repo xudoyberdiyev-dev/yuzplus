@@ -1,0 +1,271 @@
+{
+  "login": "accountant.1",
+  "items": [
+    {
+      "file": "01-bosh.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Xayrli tong, Botir",
+      "kind": "sahifa"
+    },
+    {
+      "file": "02-messages.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "03-receipts.jpg",
+      "path": "/receipts",
+      "menu": "Kirim",
+      "title": "Kirim3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "04-receipts-karta.jpg",
+      "path": "/receipts",
+      "menu": "Kirim",
+      "title": "Kirim3",
+      "kind": "karta"
+    },
+    {
+      "file": "05-expected-receipts.jpg",
+      "path": "/expected-receipts",
+      "menu": "Kutilayotgan kirim",
+      "title": "Kutilayotgan kirimlar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "06-expected-receipts-1-karta.jpg",
+      "path": "/expected-receipts/1",
+      "menu": "Kutilayotgan kirim",
+      "title": "Kutilayotgan kirim",
+      "kind": "karta"
+    },
+    {
+      "file": "07-transfers.jpg",
+      "path": "/transfers",
+      "menu": "Koʻchirish",
+      "title": "Koʻchirish4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "08-branch-sales-2-karta.jpg",
+      "path": "/branch-sales/2",
+      "menu": "Koʻchirish",
+      "title": "Filiallararo savdo",
+      "kind": "karta"
+    },
+    {
+      "file": "09-inventory-counts.jpg",
+      "path": "/inventory-counts",
+      "menu": "Inventarizatsiya",
+      "title": "Inventarizatsiya1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "10-inventory-counts-1-karta.jpg",
+      "path": "/inventory-counts/1",
+      "menu": "Inventarizatsiya",
+      "title": "Inventarizatsiya",
+      "kind": "karta"
+    },
+    {
+      "file": "11-reserve-codes.jpg",
+      "path": "/reserve-codes",
+      "menu": "Zaxira kodlar",
+      "title": "Zaxira kodlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "12-opening.jpg",
+      "path": "/opening",
+      "menu": "Boshlangʻich qoldiq",
+      "title": "Boshlangʻich qoldiq2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "13-payments.jpg",
+      "path": "/payments",
+      "menu": "Toʻlovlar",
+      "title": "Toʻlovlar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "14-payments-karta.jpg",
+      "path": "/payments",
+      "menu": "Toʻlovlar",
+      "title": "Toʻlovlar3",
+      "kind": "karta"
+    },
+    {
+      "file": "15-cash.jpg",
+      "path": "/cash",
+      "menu": "Kassa",
+      "title": "Kassa6",
+      "kind": "sahifa"
+    },
+    {
+      "file": "16-bank.jpg",
+      "path": "/bank",
+      "menu": "Bank",
+      "title": "Bank3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "17-invoices.jpg",
+      "path": "/invoices",
+      "menu": "Fakturalar",
+      "title": "Fakturalar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "18-debts-customers.jpg",
+      "path": "/debts/customers",
+      "menu": "Mijozlar qarzi",
+      "title": "Mijozlar qarzi1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "19-debts-customers-3-karta.jpg",
+      "path": "/debts/customers/3?name=Namuna%20Farm%203",
+      "menu": "Mijozlar qarzi",
+      "title": "Namuna Farm 3",
+      "kind": "karta"
+    },
+    {
+      "file": "20-debts-suppliers.jpg",
+      "path": "/debts/suppliers",
+      "menu": "Yetkazib beruvchilar qarzi",
+      "title": "Yetkazib beruvchilar qarzi2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "21-receipts-1-karta.jpg",
+      "path": "/receipts/1",
+      "menu": "Yetkazib beruvchilar qarzi",
+      "title": "Kirim hujjati",
+      "kind": "karta"
+    },
+    {
+      "file": "22-reconciliations.jpg",
+      "path": "/reconciliations",
+      "menu": "Akt sverka",
+      "title": "Akt sverka0",
+      "kind": "sahifa"
+    },
+    {
+      "file": "23-products.jpg",
+      "path": "/products",
+      "menu": "Mahsulotlar",
+      "title": "Mahsulotlar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "24-products-2-karta.jpg",
+      "path": "/products/2",
+      "menu": "Mahsulotlar",
+      "title": "Amoksitsillin 250 mg",
+      "kind": "karta"
+    },
+    {
+      "file": "25-customers.jpg",
+      "path": "/customers",
+      "menu": "Mijozlar",
+      "title": "Mijozlar4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "26-customers-2-karta.jpg",
+      "path": "/customers/2",
+      "menu": "Mijozlar",
+      "title": "Namuna Farm 2",
+      "kind": "karta"
+    },
+    {
+      "file": "27-suppliers.jpg",
+      "path": "/suppliers",
+      "menu": "Yetkazib beruvchilar",
+      "title": "Yetkazib beruvchilar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "28-suppliers-1-karta.jpg",
+      "path": "/suppliers/1",
+      "menu": "Yetkazib beruvchilar",
+      "title": "Namuna Taʼminot 1",
+      "kind": "karta"
+    },
+    {
+      "file": "29-prices.jpg",
+      "path": "/prices",
+      "menu": "Narxlar",
+      "title": "Narxlar11",
+      "kind": "sahifa"
+    },
+    {
+      "file": "30-reference-prices.jpg",
+      "path": "/reference-prices",
+      "menu": "Referent narxlar",
+      "title": "Referent narxlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "31-reference-prices-karta.jpg",
+      "path": "/reference-prices?id=1",
+      "menu": "Referent narxlar",
+      "title": "davlat-narxlari.csv",
+      "kind": "karta"
+    },
+    {
+      "file": "32-dictionaries.jpg",
+      "path": "/dictionaries",
+      "menu": "Boshqa maʼlumotnomalar",
+      "title": "Boshqa maʼlumotnomalar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "33-reports-director.jpg",
+      "path": "/reports/director",
+      "menu": "Direktor analitikasi",
+      "title": "Direktor analitikasi",
+      "kind": "sahifa"
+    },
+    {
+      "file": "34-reports.jpg",
+      "path": "/reports",
+      "menu": "Hisobotlar",
+      "title": "Hisobotlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "35-payments-yt-new.jpg",
+      "path": "/payments/yt/new",
+      "menu": "",
+      "title": "Yangi toʻlov · yetkazib beruvchiga",
+      "kind": "sahifa"
+    },
+    {
+      "file": "36-payments-mt-new.jpg",
+      "path": "/payments/mt/new",
+      "menu": "",
+      "title": "Yangi toʻlov · mijozdan",
+      "kind": "sahifa"
+    },
+    {
+      "file": "37-reconciliations-new.jpg",
+      "path": "/reconciliations/new",
+      "menu": "",
+      "title": "Yangi akt sverka",
+      "kind": "sahifa"
+    },
+    {
+      "file": "38-profile.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "sahifa"
+    }
+  ]
+}

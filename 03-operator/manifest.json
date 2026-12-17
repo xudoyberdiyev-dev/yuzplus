@@ -1,0 +1,145 @@
+{
+  "login": "operator.1",
+  "items": [
+    {
+      "file": "01-bosh.jpg",
+      "path": "/",
+      "menu": "Bosh sahifa",
+      "title": "Xayrli tong, Dilshod",
+      "kind": "sahifa"
+    },
+    {
+      "file": "02-messages.jpg",
+      "path": "/messages",
+      "menu": "Xabarlar",
+      "title": "Xabarlar",
+      "kind": "sahifa"
+    },
+    {
+      "file": "03-orders.jpg",
+      "path": "/orders",
+      "menu": "Buyurtmalar",
+      "title": "Buyurtmalar11",
+      "kind": "sahifa"
+    },
+    {
+      "file": "04-orders-karta.jpg",
+      "path": "/orders",
+      "menu": "Buyurtmalar",
+      "title": "Buyurtmalar11",
+      "kind": "karta"
+    },
+    {
+      "file": "05-shipments.jpg",
+      "path": "/shipments",
+      "menu": "Joʻnatish",
+      "title": "Joʻnatish0",
+      "kind": "sahifa"
+    },
+    {
+      "file": "06-expected-receipts.jpg",
+      "path": "/expected-receipts",
+      "menu": "Kutilayotgan kirim",
+      "title": "Kutilayotgan kirimlar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "07-expected-receipts-1-karta.jpg",
+      "path": "/expected-receipts/1",
+      "menu": "Kutilayotgan kirim",
+      "title": "Kutilayotgan kirim",
+      "kind": "karta"
+    },
+    {
+      "file": "08-stock.jpg",
+      "path": "/stock",
+      "menu": "Qoldiqlar",
+      "title": "Qoldiqlar2",
+      "kind": "sahifa"
+    },
+    {
+      "file": "09-expiry.jpg",
+      "path": "/expiry",
+      "menu": "Muddat nazorati",
+      "title": "Muddat nazorati",
+      "kind": "sahifa"
+    },
+    {
+      "file": "10-customer-returns.jpg",
+      "path": "/customer-returns",
+      "menu": "Qaytarish va hisobdan chiqarish",
+      "title": "Qaytarishlar1",
+      "kind": "sahifa"
+    },
+    {
+      "file": "11-customer-returns-1-karta.jpg",
+      "path": "/customer-returns/1",
+      "menu": "Qaytarish va hisobdan chiqarish",
+      "title": "Mijozdan qaytarish",
+      "kind": "karta"
+    },
+    {
+      "file": "12-products.jpg",
+      "path": "/products",
+      "menu": "Mahsulotlar",
+      "title": "Mahsulotlar3",
+      "kind": "sahifa"
+    },
+    {
+      "file": "13-products-2-karta.jpg",
+      "path": "/products/2",
+      "menu": "Mahsulotlar",
+      "title": "Amoksitsillin 250 mg",
+      "kind": "karta"
+    },
+    {
+      "file": "14-customers.jpg",
+      "path": "/customers",
+      "menu": "Mijozlar",
+      "title": "Mijozlar4",
+      "kind": "sahifa"
+    },
+    {
+      "file": "15-customers-2-karta.jpg",
+      "path": "/customers/2",
+      "menu": "Mijozlar",
+      "title": "Namuna Farm 2",
+      "kind": "karta"
+    },
+    {
+      "file": "16-prices.jpg",
+      "path": "/prices",
+      "menu": "Narxlar",
+      "title": "Narxlar11",
+      "kind": "sahifa"
+    },
+    {
+      "file": "17-sales-zones.jpg",
+      "path": "/sales-zones",
+      "menu": "Savdo zonalari",
+      "title": "Savdo zonalari",
+      "kind": "sahifa"
+    },
+    {
+      "file": "18-sales-zones-karta.jpg",
+      "path": "/sales-zones",
+      "menu": "Savdo zonalari",
+      "title": "Savdo zonalari",
+      "kind": "karta"
+    },
+    {
+      "file": "19-orders-new.jpg",
+      "path": "/orders/new",
+      "menu": "",
+      "title": "Yangi buyurtma",
+      "kind": "sahifa"
+    },
+    {
+      "file": "20-profile.jpg",
+      "path": "/profile",
+      "menu": "Profil",
+      "title": "Profil",
+      "kind": "sahifa"
+    }
+  ]
+}
