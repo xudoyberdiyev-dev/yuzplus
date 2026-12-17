@@ -58,7 +58,7 @@ public final class TenantRoles {
      */
     public <T> T platform(Supplier<T> task) {
         Object bound = enabled ? TransactionSynchronizationManager.getResource(ds) : null;
-        if (!(bound instanceof ConnectionHolder holder) || !holder.hasConnection()) {
+        if (!(bound instanceof ConnectionHolder holder) || holder.getConnectionHandle() == null) {
             return TenantContext.callPlatform(task);
         }
         String back = TenantDataSource.roleFor(TenantContext.effective());
