@@ -67,12 +67,14 @@ class MigrationController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Koʻchirishni boshlash — fayllarni tekshirish",
             description = "Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, "
-                    + "ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami).")
+                    + "ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami). plan (ixtiyoriy) — mahsulot/mijoz/"
+                    + "taʼminotchi varaqlari ustun moslashi: ulardagi yozuvlar qoldiq va qarz tekshiruvida «topildi» deb sanaladi.")
     MigrationRun start(@RequestPart(name = "files", required = false) List<MultipartFile> files, @RequestParam Source source,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Authentication auth) throws IOException {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestPart(name = "plan", required = false) MigrationApplyRequest plan, Authentication auth) throws IOException {
         Actor actor = actor();
         List<Migrations.Upload> uploads = uploads(files);
-        return migrations.check(actor, openingRights(auth), uploads, source, date);
+        return migrations.check(actor, openingRights(auth), uploads, source, date, plan == null ? List.of() : plan.sheets());
     }
 
     private static List<Migrations.Upload> uploads(List<MultipartFile> files) throws IOException {

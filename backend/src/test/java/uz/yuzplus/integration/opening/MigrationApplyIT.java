@@ -193,6 +193,13 @@ class MigrationApplyIT {
         return ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
+    /** Ustun moslash bilan tekshirish: shu fayldagi yangi mahsulot va kontragentlar qoldiq/qarz tekshiruvida «topildi». */
+    private ResultActions startWithPlan(Cookie session, byte[] file, String plan) throws Exception {
+        MockMultipartFile planPart = new MockMultipartFile("plan", "plan.json", "application/json", plan.getBytes(StandardCharsets.UTF_8));
+        return mvc.perform(multipart("/api/migration/runs").file(xlsx(file)).file(planPart).param("source", "SMARTUP")
+                .param("date", LocalDate.now(ZoneId.of("Asia/Tashkent")).toString()).with(csrf()).cookie(session));
+    }
+
     private ResultActions apply(Cookie session, long run, byte[] file, String plan, String mode) throws Exception {
         MockMultipartFile planPart = new MockMultipartFile("plan", "plan.json", "application/json", plan.getBytes(StandardCharsets.UTF_8));
         return mvc.perform(multipart("/api/migration/runs/" + run + "/apply").file(xlsx(file)).file(planPart).param("mode", mode)
@@ -217,6 +224,13 @@ class MigrationApplyIT {
         String customer = tin();
         String supplier = tin();
         byte[] file = file(p, tag, barcode, customer, supplier, p.code());
+
+        // Mosliksiz — tovar va qarz qatorlari «katalogda yoʻq» (mahsulot va mijoz hali yaratilmagan)
+        start(director, file);
+        startWithPlan(director, file, PLAN)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.opening[0].errors").isEmpty())
+                .andExpect(jsonPath("$.canApply").value(true));
 
         long run = start(director, file);
         apply(director, run, file, PLAN, "DRAFT")

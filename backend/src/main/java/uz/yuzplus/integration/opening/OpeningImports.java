@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +71,15 @@ class OpeningImports {
 
     private record PartyRef(long id, boolean customer, boolean supplier) {}
 
+    /** KOʻCH: shu koʻchirishda yaratiladigan (hali bazada yoʻq) mahsulotlar va kontragentlar — tekshirishda «topildi» deb sanaladi. */
+    record Pending(Set<String> productCodes, Set<String> productNames, Set<String> customerTins, Set<String> supplierTins) {
+
+        static final Pending NONE = new Pending(Set.of(), Set.of(), Set.of(), Set.of());
+    }
+
+    /** Tekshirishdagi vaqtinchalik id (faqat {@link #preview}; qoʻllashda haqiqiy yozuvlar oʻqiladi). */
+    private static final long PENDING_ID = -2L;
+
     private record AccountRef(long id, long branchId, String code, String name) {}
 
     private static final class GoodsGroup {
@@ -125,6 +135,8 @@ class OpeningImports {
         final Map<Long, PartyRef> parties = new HashMap<>();
         final List<AccountRef> accounts = new ArrayList<>();
 
+        Pending pending = Pending.NONE;
+
         Plan(Actor actor, Rights rights, LocalDate cutoff) {
             this.actor = actor;
             this.rights = rights;
@@ -150,7 +162,13 @@ class OpeningImports {
 
     @Transactional(readOnly = true)
     OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff) {
-        Plan p = plan(actor, rights, in, cutoff);
+        return preview(actor, rights, in, fileName, cutoff, Pending.NONE);
+    }
+
+    /** KOʻCH: {@code pending} — shu koʻchirishning mahsulot / mijoz / taʼminotchi varaqlarida yaratiladiganlar. */
+    @Transactional(readOnly = true)
+    OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Pending pending) {
+        Plan p = plan(actor, rights, in, cutoff, pending);
         return toPreview(p, fileName);
     }
 
@@ -192,7 +210,12 @@ class OpeningImports {
     // ===== Rejani tuzish =====
 
     private Plan plan(Actor actor, Rights rights, InputStream in, LocalDate cutoff) {
+        return plan(actor, rights, in, cutoff, Pending.NONE);
+    }
+
+    private Plan plan(Actor actor, Rights rights, InputStream in, LocalDate cutoff, Pending pending) {
         Plan p = new Plan(actor, rights, cutoff);
+        p.pending = pending;
         OpeningImportSheets.Parsed parsed = OpeningImportSheets.read(in);
         if (cutoff.isAfter(LocalDate.now(clock.withZone(TASHKENT)))) {
             p.error("", null, "opening.futureDate");
@@ -284,6 +307,22 @@ class OpeningImports {
                 .stream()
                 .filter(a -> p.actor.canAccessBranch(a.branchId()))
                 .forEach(p.accounts::add);
+        // KOʻCH: shu koʻchirishda yaratiladiganlar (bazada borlari ustidan yozilmaydi)
+        for (String c : p.pending.productCodes()) {
+            p.productByCode.putIfAbsent(c, PENDING_ID);
+            p.productByBarcode.putIfAbsent(c, PENDING_ID);
+        }
+        for (String n : p.pending.productNames()) {
+            p.productByName.putIfAbsent(OpeningImportSheets.key(n), PENDING_ID);
+        }
+        for (String t : p.pending.customerTins()) {
+            p.partyByTin.merge(t, new PartyRef(PENDING_ID, true, false), (a, b) -> a.id() == PENDING_ID ? new PartyRef(PENDING_ID, true,
+                    a.supplier()) : a);
+        }
+        for (String t : p.pending.supplierTins()) {
+            p.partyByTin.merge(t, new PartyRef(PENDING_ID, false, true), (a, b) -> a.id() == PENDING_ID ? new PartyRef(PENDING_ID,
+                    a.customer(), true) : a);
+        }
     }
 
     /** Filial ustuni (kod yoki nom); bo'sh — yagona ruxsatli filial. Topilmasa — xato va {@code null}. */
@@ -412,7 +451,7 @@ class OpeningImports {
         String name = r.text(Field.PRODUCT_NAME);
         if (!name.isEmpty()) {
             Long id = p.productByName.get(OpeningImportSheets.key(name));
-            if (id != null && id > 0) {
+            if (id != null && (id > 0 || id == PENDING_ID)) {
                 return id;
             }
         }

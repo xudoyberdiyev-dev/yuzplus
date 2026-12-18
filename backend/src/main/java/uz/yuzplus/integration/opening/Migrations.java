@@ -7,6 +7,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,13 +82,14 @@ class Migrations {
     record Upload(String name, byte[] bytes) {}
 
     @Transactional
-    MigrationRun check(Actor actor, OpeningImports.Rights rights, List<Upload> uploads, Source source, LocalDate date) {
+    MigrationRun check(Actor actor, OpeningImports.Rights rights, List<Upload> uploads, Source source, LocalDate date, List<SheetPlan> plan) {
         if (uploads.isEmpty()) {
             throw YuzplusException.badRequest("import.empty");
         }
         if (uploads.size() > MigrationModels.MAX_FILES) {
             throw YuzplusException.badRequest("migration.tooManyFiles", MigrationModels.MAX_FILES);
         }
+        OpeningImports.Pending pending = pending(uploads, plan);
         List<MigrationFile> files = new ArrayList<>();
         List<MigrationSheet> sheets = new ArrayList<>();
         List<OpeningFilePreview> previews = new ArrayList<>();
@@ -105,7 +107,7 @@ class Migrations {
                 hasOpening |= isOpening(g.kind());
             }
             if (hasOpening) {
-                previews.add(opening.preview(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), date));
+                previews.add(opening.preview(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), date, pending));
             }
         }
         boolean recognised = sheets.stream().anyMatch(s -> s.kind() != SheetKind.UNKNOWN && s.rows() > 0);
@@ -260,6 +262,48 @@ class Migrations {
         after.put("documents", docs.size());
         audit.record(AuditEntry.of("migration.apply", "migration_run", runId).change(null, after));
         return new MigrationApplyResult(runId, status, sections, docs, issues, issueCount[0] > MigrationModels.MAX_ISSUES);
+    }
+
+    /**
+     * Ustun moslash (plan) boʻlsa — mahsulot / mijoz / taʼminotchi varaqlaridagi kod, shtrix-kod, nom va STIR: qoldiq va qarz
+     * tekshiruvida «katalogda yoʻq» xatosi chiqmasin (ular shu koʻchirishda, qoʻllashda birinchi yaratiladi).
+     */
+    private static OpeningImports.Pending pending(List<Upload> uploads, List<SheetPlan> plan) {
+        if (plan.isEmpty()) {
+            return OpeningImports.Pending.NONE;
+        }
+        Set<String> codes = new HashSet<>();
+        Set<String> names = new HashSet<>();
+        Set<String> customers = new HashSet<>();
+        Set<String> suppliers = new HashSet<>();
+        for (SheetPlan p : plan) {
+            if (p.file() < 0 || p.file() >= uploads.size()) {
+                throw YuzplusException.badRequest("migration.badSheet", p.sheet());
+            }
+            for (CatalogImport.Row r : rows(uploads.get(p.file()).bytes(), p)) {
+                switch (p.kind()) {
+                    case PRODUCTS -> {
+                        addIfPresent(codes, r.values().get("code"));
+                        addIfPresent(codes, r.values().get("barcode"));
+                        addIfPresent(names, r.values().get("name"));
+                    }
+                    case CUSTOMERS, SUPPLIERS -> {
+                        String tin = r.values().getOrDefault("stir", "").replaceAll("[\\s\u00a0]", "");
+                        if (tin.matches("^(\\d{9}|\\d{14})$")) {
+                            (p.kind() == SheetKind.CUSTOMERS ? customers : suppliers).add(tin);
+                        }
+                    }
+                    default -> throw YuzplusException.badRequest("migration.badSheet", p.sheet());
+                }
+            }
+        }
+        return new OpeningImports.Pending(Set.copyOf(codes), Set.copyOf(names), Set.copyOf(customers), Set.copyOf(suppliers));
+    }
+
+    private static void addIfPresent(Set<String> set, String v) {
+        if (v != null && !v.isBlank()) {
+            set.add(v.strip());
+        }
     }
 
     /** Varaqdan katalog qatorlari: sarlavhadan keyingi qatorlar, moslangan ustunlar; hamma qiymati boʻsh qator tashlanadi. */
