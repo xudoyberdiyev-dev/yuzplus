@@ -46,6 +46,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useBranchList } from "@/features/organization/api";
 import { mainBank, requisiteGaps } from "./requisites";
+import { useFeature } from "@/features/auth/use-feature";
 import { FeaturesSection } from "./features-section";
 import { SystemStatusSection } from "./system-status";
 import { displaySetting, settingChanges, settingError, vatRateValid, type SettingKind } from "./settings-form";
@@ -99,6 +100,7 @@ export function SettingsPage() {
     return n === undefined ? undefined : t(`fx.${k}` as "fx.pinTries", { n });
   };
   const [sec, setSec] = useState<SectionKey>("WH");
+  const migration = useFeature("new_features");
   const [draft, setDraft] = useState<Partial<Record<SettingKeyName, string>>>({});
   const [confirm, setConfirm] = useState(false);
   const [roMsg, setRoMsg] = useState<string | null>(null);
@@ -331,6 +333,17 @@ export function SettingsPage() {
                     roMsg={roMsg === "bq" && d.opening.locked ? t("bqLockedShort") : null}
                     onRoClick={() => showRo("bq")}
                   />
+                ) : null}
+                {sec === "BQ" && migration ? (
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-4">
+                    <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
+                      <span className="text-body font-medium">{t("migration.name")}</span>
+                      <span className="text-[13px] leading-[18px] text-pretty text-text-secondary">{t("migration.desc")}</span>
+                    </div>
+                    <Link href="/settings/migration" className="inline-flex items-center gap-1 text-link hover:underline">
+                      {t("migration.open")}
+                    </Link>
+                  </div>
                 ) : null}
               </>
             )}

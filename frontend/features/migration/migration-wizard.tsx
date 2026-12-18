@@ -1,0 +1,508 @@
+"use client";
+
+import {
+  Banknote,
+  CircleAlert,
+  CircleCheck,
+  Download,
+  FileSpreadsheet,
+  Package,
+  Pill,
+  RefreshCw,
+  Truck,
+  TriangleAlert,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { Radio } from "@/components/ui/selection-controls";
+import { Stepper } from "@/components/ui/stepper";
+import { EmptyState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { Table, type TableColumn } from "@/components/ui/table";
+import { TextField } from "@/components/ui/text-field";
+import { toast } from "@/components/ui/toast";
+import { ensureCsrf, useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
+import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
+import { importFields, type CpImportRole } from "@/features/counterparties/import-fields";
+import { MAX_FILE_MB, previewOpeningFile } from "@/features/opening/smartup-import";
+import { autoMap, mappingProblems, PRODUCT_FIELDS, records, toCsv } from "@/features/products/import-model";
+import { describeError } from "@/features/setup/form-error";
+import { api, unwrap } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
+import { formatMoney, formatQuantity } from "@/lib/format";
+import { emptySection, issueRows, mergeSection, type Issue, type SectionSummary } from "./migration-model";
+import { guessSheet, OPENING_KINDS, SHEET_KINDS, type SheetGuess, type SheetKind } from "./sheet-kind";
+
+type ImportFile = components["schemas"]["ImportFile"];
+type Message = components["schemas"]["ImportMessage"];
+type Source = "SMARTUP" | "ONE_C" | "TEMPLATE";
+
+/** Ustaga kirish uchun kamida bittasi; har boʻlim oʻz ruxsati bilan tekshiriladi (server ham tekshiradi). */
+const PERMS = ["products.create", "clients.create", "suppliers.create", "opening.create"];
+const READ_PERM = "products.create";
+const MAX_PRODUCT_ROWS = 20_000;
+const MAX_PARTY_ROWS = 5_000;
+
+const KIND_ICON: Record<SheetKind, LucideIcon> = {
+  PRODUCTS: Pill,
+  CUSTOMERS: Users,
+  SUPPLIERS: Truck,
+  GOODS: Package,
+  CUSTOMER_DEBT: Users,
+  SUPPLIER_DEBT: Truck,
+  MONEY: Banknote,
+  UNKNOWN: CircleAlert,
+};
+
+const OPENING_SECTION: Record<string, SheetKind> = {
+  GOODS: "GOODS",
+  CUSTOMER_DEBT: "CUSTOMER_DEBT",
+  SUPPLIER_DEBT: "SUPPLIER_DEBT",
+  MONEY: "MONEY",
+};
+
+interface LoadedSheet extends SheetGuess {
+  name: string;
+  rows: string[][];
+}
+
+interface LoadedFile {
+  file: File;
+  sheets: LoadedSheet[];
+}
+
+interface CheckResult {
+  sections: SectionSummary[];
+  issues: Issue[];
+  /** Qoldiq/qarz/kassada xato bor — qoʻllash yopiq (BQ1 qoidasi). */
+  openingBlocked: boolean;
+}
+
+function form(file: File) {
+  const fd = new FormData();
+  fd.append("file", file);
+  return fd;
+}
+
+async function readFile(file: File): Promise<ImportFile> {
+  await ensureCsrf();
+  return unwrap(
+    api.POST("/api/products/import/read", {
+      body: { file: file as unknown as string },
+      bodySerializer: () => form(file),
+    }),
+  );
+}
+
+function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * KOʻCH-1 — «Koʻchish ustasi» (docs/v2/KOCH-reja.md): manba → fayllar (varaq turi avtomatik) → tekshirish (mavjud import
+ * tekshiruvlari, hech narsa yozilmaydi). Qoʻllash va solishtirish — KOʻCH-3/5 (server tomoni bitta tranzaksiya bilan).
+ * «Yangi imkoniyatlar» kaliti ortida.
+ */
+export function MigrationWizard() {
+  const t = useTranslations("migration");
+  const tp = useTranslations("products.wizard");
+  const tc = useTranslations("counterparties.wizard");
+  const me = useMe();
+  const enabled = useFeature("new_features");
+  const input = useRef<HTMLInputElement>(null);
+  const [step, setStep] = useState(0);
+  const [source, setSource] = useState<Source>("SMARTUP");
+  const [date, setDate] = useState(formatIsoDate(todayTashkent()));
+  const [files, setFiles] = useState<LoadedFile[]>([]);
+  const [reading, setReading] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<CheckResult | null>(null);
+  const [local, setLocal] = useState<string | null>(null);
+
+  if (me.isLoading) return <Skeleton className="h-64 w-full" />;
+  const perms = me.data?.permissions ?? [];
+  if (!enabled)
+    return (
+      <EmptyState
+        icon={CircleAlert}
+        title={t("off.title")}
+        description={t("off.text")}
+        action={
+          <Link href="/settings" className="text-link hover:underline">
+            {t("off.link")}
+          </Link>
+        }
+      />
+    );
+  if (!PERMS.some((p) => perms.includes(p))) return <ForbiddenState description={t("forbidden")} />;
+  const canRead = perms.includes(READ_PERM);
+  const iso = parseUzDate(date);
+
+  const steps = (["s1", "s2", "s3", "s4", "s5"] as const).map((k) => ({ key: k, label: t(`steps.${k}`) }));
+  const kindLabel = (k: SheetKind) => t(`kind.${k}`);
+
+  async function addFiles(list: FileList | null) {
+    if (!list) return;
+    setLocal(null);
+    setResult(null);
+    setReading(true);
+    const added: LoadedFile[] = [];
+    try {
+      for (const f of Array.from(list)) {
+        if (f.size > MAX_FILE_MB * 1024 * 1024) {
+          setLocal(t("tooLarge", { name: f.name, mb: MAX_FILE_MB }));
+          continue;
+        }
+        const data = await readFile(f);
+        const sheets = data.sheets
+          .filter((s) => s.rows.some((r) => r.some((c) => String(c ?? "").trim() !== "")))
+          .map((s) => ({ name: s.name, rows: s.rows, ...guessSheet(s.name, s.rows) }));
+        added.push({ file: f, sheets });
+      }
+      setFiles((prev) => [...prev.filter((p) => !added.some((a) => a.file.name === p.file.name)), ...added]);
+    } catch (e) {
+      setLocal(describeError(e).message ?? t("readFailed"));
+    } finally {
+      setReading(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  function setKind(fi: number, si: number, kind: SheetKind) {
+    setResult(null);
+    setFiles((prev) =>
+      prev.map((f, i) => (i !== fi ? f : { ...f, sheets: f.sheets.map((s, j) => (j !== si ? s : { ...s, kind, confidence: "high" })) })),
+    );
+  }
+
+  const msg = (m: Message, ns: "p" | "c") => {
+    const p: Record<string, string> = { ...m.params };
+    if (ns === "p") {
+      if (p.f) p.f = tp(`f.${p.f}` as "f.name");
+      return tp(`m.${m.key}` as "m.pReq", p);
+    }
+    if (p.f) p.f = tc(`f.${p.f}` as "f.cname");
+    return tc(`m.${m.key}` as "m.cReq", p);
+  };
+
+  async function runCheck() {
+    if (!iso) return setLocal(t("dateInvalid"));
+    setLocal(null);
+    setChecking(true);
+    const sections = new Map<SheetKind, SectionSummary>();
+    const add = (s: SectionSummary) => sections.set(s.kind, mergeSection(sections.get(s.kind) ?? emptySection(s.kind), s));
+    const issues: Issue[] = [];
+    let openingBlocked = false;
+    try {
+      for (const lf of files) {
+        const fname = lf.file.name;
+        for (const sh of lf.sheets) {
+          if (sh.kind === "PRODUCTS" || sh.kind === "CUSTOMERS" || sh.kind === "SUPPLIERS") {
+            const product = sh.kind === "PRODUCTS";
+            const role: CpImportRole = sh.kind === "SUPPLIERS" ? "SUPPLIER" : "CUSTOMER";
+            const fields = product ? PRODUCT_FIELDS : importFields(role);
+            const headers = (sh.rows[sh.header - 1] ?? []).map(String);
+            const map = autoMap<string>(fields, headers);
+            const missing = mappingProblems<string>(fields, map).missing;
+            if (missing.length > 0) {
+              const names = missing.map((k) => (product ? tp(`f.${k}` as "f.name") : tc(`f.${k}` as "f.cname"))).join(", ");
+              issues.push({ file: fname, sheet: sh.name, row: null, tone: "ERROR", message: t("mapMissing", { f: names }) });
+              add({ ...emptySection(sh.kind), error: 1 });
+              continue;
+            }
+            const rows = records(sh.rows, sh.header, map, {});
+            if (rows.length > (product ? MAX_PRODUCT_ROWS : MAX_PARTY_ROWS)) {
+              issues.push({ file: fname, sheet: sh.name, row: null, tone: "ERROR", message: t("tooManyRows", { n: rows.length }) });
+              continue;
+            }
+            await ensureCsrf();
+            if (product) {
+              const r = await unwrap(api.POST("/api/products/import/check", { params: { query: { apply: false } }, body: { rows } }));
+              add({ ...emptySection("PRODUCTS"), rows: rows.length, ok: r.ok, warn: r.warn, error: r.error });
+              for (const row of r.rows)
+                for (const m of row.messages)
+                  issues.push({ file: fname, sheet: sh.name, row: sh.header + row.row, tone: m.tone, message: msg(m, "p") });
+            } else {
+              const r = await unwrap(
+                api.POST("/api/counterparties/import/check", { params: { query: { apply: false } }, body: { role, rows } }),
+              );
+              const existing = r.rows.filter((x) => x.existingId != null).length;
+              add({ ...emptySection(sh.kind), rows: rows.length, ok: r.ok, warn: r.warn, error: r.error, existing });
+              for (const row of r.rows)
+                for (const m of row.messages)
+                  issues.push({ file: fname, sheet: sh.name, row: sh.header + row.row, tone: m.tone, message: msg(m, "c") });
+            }
+          }
+        }
+        if (lf.sheets.some((s) => OPENING_KINDS.includes(s.kind))) {
+          const p = await previewOpeningFile(lf.file, iso);
+          if (!p.canApply) openingBlocked = true;
+          for (const s of p.sections) {
+            const kind = OPENING_SECTION[s.section] ?? "UNKNOWN";
+            add({ ...emptySection(kind), rows: s.rows, qty: s.qty, amount: s.amount ?? null });
+          }
+          for (const e of p.errors) issues.push({ file: fname, sheet: e.sheet, row: e.row ?? null, tone: "ERROR", message: e.message });
+          for (const w of p.warnings) issues.push({ file: fname, sheet: w.sheet, row: w.row ?? null, tone: "WARN", message: w.message });
+        }
+      }
+      setResult({ sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []), issues, openingBlocked });
+      setStep(2);
+    } catch (e) {
+      setLocal(describeError(e).message ?? t("checkFailed"));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  function downloadIssues() {
+    if (!result) return;
+    const header = [t("col.file"), t("col.sheet"), t("col.row"), t("col.tone"), t("col.message")];
+    const rows = issueRows(result.issues, (x) => (x === "ERROR" ? t("tone.ERROR") : t("tone.WARN")));
+    download("kochish_xatolar.csv", toCsv([header, ...rows]));
+    toast({ tone: "success", title: t("downloaded", { n: result.issues.length }) });
+  }
+
+  const sheetCount = files.reduce((n, f) => n + f.sheets.length, 0);
+  const unknown = files.some((f) => f.sheets.some((s) => s.kind === "UNKNOWN"));
+
+  const issueCols: TableColumn<Issue & { k: string }>[] = [
+    { key: "sheet", title: t("col.sheet"), render: (r) => `${r.file} · ${r.sheet}`, wrap: true },
+    { key: "row", title: t("col.row"), align: "right", mono: true, render: (r) => (r.row == null ? "—" : formatQuantity(r.row)) },
+    {
+      key: "tone",
+      title: t("col.tone"),
+      render: (r) =>
+        r.tone === "ERROR" ? (
+          <Badge tone="danger" icon={X}>
+            {t("tone.ERROR")}
+          </Badge>
+        ) : (
+          <Badge tone="warning" icon={TriangleAlert}>
+            {t("tone.WARN")}
+          </Badge>
+        ),
+    },
+    { key: "message", title: t("col.message"), wrap: true, render: (r) => r.message },
+  ];
+
+  return (
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-page-title">{t("title")}</h1>
+        <p className="text-text-secondary">{t("intro")}</p>
+      </div>
+      <Stepper steps={steps} current={step} onStepClick={(i) => setStep(i)} />
+      {local ? (
+        <Alert tone="danger" title={t("errorTitle")}>
+          {local}
+        </Alert>
+      ) : null}
+
+      {step === 0 ? (
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6">
+          <h2 className="text-subtitle">{t("source.title")}</h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {(["SMARTUP", "ONE_C", "TEMPLATE"] as const).map((s) => (
+              <Radio
+                key={s}
+                name="source"
+                value={s}
+                checked={source === s}
+                label={t(`source.${s}`)}
+                description={t(`source.${s}_d`)}
+                onChange={(v) => setSource(v as Source)}
+              />
+            ))}
+          </div>
+          <div className="max-w-[240px]">
+            <TextField variant="date" label={t("date")} hint={t("dateHint")} value={date} onChange={setDate} />
+          </div>
+          <div className="flex justify-end">
+            <Button onClick={() => (parseUzDate(date) ? (setLocal(null), setStep(1)) : setLocal(t("dateInvalid")))}>{t("next")}</Button>
+          </div>
+        </section>
+      ) : null}
+
+      {step === 1 ? (
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-subtitle">{t("files.title")}</h2>
+            <a href="/api/opening-import/template" className="inline-flex items-center gap-1 text-link hover:underline" download>
+              <Download size={16} strokeWidth={1.5} aria-hidden />
+              {t("files.template")}
+            </a>
+          </div>
+          <p className="text-text-secondary">{t(`files.help_${source}`)}</p>
+          {!canRead ? (
+            <Alert tone="warning" title={t("files.noReadTitle")}>
+              {t("files.noRead")}
+            </Alert>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={input}
+                type="file"
+                multiple
+                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                className="sr-only"
+                aria-label={t("files.choose")}
+                onChange={(e) => void addFiles(e.target.files)}
+              />
+              <Button variant="secondary" icon={FileSpreadsheet} loading={reading} onClick={() => input.current?.click()}>
+                {files.length ? t("files.more") : t("files.choose")}
+              </Button>
+              <span className="text-text-secondary">{t("files.limits", { mb: MAX_FILE_MB })}</span>
+            </div>
+          )}
+          {files.length === 0 ? (
+            <EmptyState icon={FileSpreadsheet} title={t("files.emptyTitle")} description={t("files.empty")} />
+          ) : (
+            <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+              {files.map((f, fi) => (
+                <li key={f.file.name} className="flex flex-col gap-3 px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <FileSpreadsheet size={20} strokeWidth={1.5} aria-hidden className="text-text-secondary" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold">{f.file.name}</div>
+                      <div className="text-caption text-text-secondary">{t("files.sheets", { n: f.sheets.length })}</div>
+                    </div>
+                    <Button
+                      variant="icon"
+                      icon={X}
+                      aria-label={t("files.remove")}
+                      onClick={() => (setResult(null), setFiles((p) => p.filter((_, i) => i !== fi)))}
+                    />
+                  </div>
+                  {f.sheets.map((s, si) => (
+                    <div key={s.name} className="grid grid-cols-1 items-end gap-3 pl-8 md:grid-cols-[1fr_280px]">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate">{s.name}</span>
+                        <span className="text-caption text-text-secondary">
+                          {t("files.sheetInfo", { hdr: s.header, n: Math.max(0, s.rows.length - s.header) })}
+                          {s.confidence === "low" && s.kind !== "UNKNOWN" ? ` · ${t("files.checkKind")}` : ""}
+                        </span>
+                      </div>
+                      <Select
+                        label={t("files.kind")}
+                        size="sm"
+                        value={s.kind}
+                        options={SHEET_KINDS.map((k) => ({ value: k, label: kindLabel(k) }))}
+                        error={s.kind === "UNKNOWN" ? t("files.unknown") : undefined}
+                        onChange={(v) => setKind(fi, si, (v ?? "UNKNOWN") as SheetKind)}
+                      />
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+          {unknown ? <Alert tone="info" title={t("files.unknownHint")} /> : null}
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setStep(0)}>
+              {t("back")}
+            </Button>
+            <Button loading={checking} disabled={sheetCount === 0} onClick={() => void runCheck()}>
+              {t("check")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      {step >= 2 && result ? (
+        <section className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {result.sections.length === 0 ? (
+              <EmptyState icon={CircleAlert} title={t("res.emptyTitle")} description={t("res.empty")} />
+            ) : (
+              result.sections.map((s) => {
+                const Icon = KIND_ICON[s.kind];
+                return (
+                  <div key={s.kind} className="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+                    <div className="mb-1 flex items-center gap-2 font-semibold">
+                      <Icon size={18} strokeWidth={1.5} aria-hidden />
+                      {kindLabel(s.kind)}
+                    </div>
+                    <Line label={t("res.rows")} value={formatQuantity(s.rows)} />
+                    {OPENING_KINDS.includes(s.kind) ? (
+                      <>
+                        {s.kind === "GOODS" ? <Line label={t("res.qty")} value={formatQuantity(s.qty)} /> : null}
+                        {s.amount != null ? <Line label={t("res.amount")} value={formatMoney(s.amount)} mono /> : null}
+                      </>
+                    ) : (
+                      <>
+                        <Line label={t("res.ok")} value={formatQuantity(s.ok + s.warn - s.existing)} />
+                        {s.existing > 0 ? <Line label={t("res.existing")} value={formatQuantity(s.existing)} /> : null}
+                        <Line label={t("res.error")} value={formatQuantity(s.error)} danger={s.error > 0} />
+                      </>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          {result.openingBlocked ? (
+            <Alert tone="danger" title={t("res.blockedTitle")}>
+              {t("res.blocked")}
+            </Alert>
+          ) : (
+            <Alert tone="success" icon={CircleCheck} title={t("res.readyTitle")}>
+              {t("res.ready")}
+            </Alert>
+          )}
+          <Table
+            caption={t("res.issues")}
+            columns={issueCols}
+            rows={result.issues.map((i, k) => ({ ...i, k: String(k) }))}
+            rowKey={(r) => r.k}
+            density="compact"
+            toolbar={
+              <div className="flex w-full items-center gap-3">
+                <span className="font-semibold">{t("res.issuesN", { n: result.issues.length })}</span>
+                <span className="flex-1" />
+                <Button variant="secondary" icon={Download} disabled={result.issues.length === 0} onClick={downloadIssues}>
+                  {t("res.download")}
+                </Button>
+              </div>
+            }
+            emptyState={<EmptyState icon={CircleCheck} title={t("res.noIssuesTitle")} description={t("res.noIssues")} />}
+          />
+          <Alert tone="info" title={t("res.nextTitle")}>
+            {t("res.next")}
+          </Alert>
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setStep(1)}>
+              {t("back")}
+            </Button>
+            <Button icon={RefreshCw} loading={checking} onClick={() => void runCheck()}>
+              {t("recheck")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function Line({ label, value, mono, danger }: { label: string; value: string; mono?: boolean; danger?: boolean }) {
+  return (
+    <div className="flex justify-between gap-3 text-table">
+      <span className="text-text-secondary">{label}</span>
+      <span className={`${mono ? "font-mono" : ""} tabular whitespace-nowrap ${danger ? "font-semibold text-danger" : ""}`}>{value}</span>
+    </div>
+  );
+}

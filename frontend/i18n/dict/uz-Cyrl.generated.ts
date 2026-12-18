@@ -23,6 +23,7 @@ import m_invoices from "@/messages/uz-Cyrl/invoices.json";
 import m_kpi from "@/messages/uz-Cyrl/kpi.json";
 import m_language from "@/messages/uz-Cyrl/language.json";
 import m_login from "@/messages/uz-Cyrl/login.json";
+import m_migration from "@/messages/uz-Cyrl/migration.json";
 import m_mobileApp from "@/messages/uz-Cyrl/mobileApp.json";
 import m_nav from "@/messages/uz-Cyrl/nav.json";
 import m_navGroups from "@/messages/uz-Cyrl/navGroups.json";
@@ -84,6 +85,7 @@ export const uzCyrl = {
   "kpi": m_kpi,
   "language": m_language,
   "login": m_login,
+  "migration": m_migration,
   "mobileApp": m_mobileApp,
   "nav": m_nav,
   "navGroups": m_navGroups,

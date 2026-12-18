@@ -6,7 +6,16 @@ import { autoMap, normHeader, PRODUCT_FIELDS } from "@/features/products/import-
 
 export type SheetKind = "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
 
-export const SHEET_KINDS: SheetKind[] = ["PRODUCTS", "CUSTOMERS", "SUPPLIERS", "GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY", "UNKNOWN"];
+export const SHEET_KINDS: SheetKind[] = [
+  "PRODUCTS",
+  "CUSTOMERS",
+  "SUPPLIERS",
+  "GOODS",
+  "CUSTOMER_DEBT",
+  "SUPPLIER_DEBT",
+  "MONEY",
+  "UNKNOWN",
+];
 
 /** Boshlangʻich qoldiq importi (`/api/opening-import/*`) oʻzi oʻqiydigan varaqlar. */
 export const OPENING_KINDS: SheetKind[] = ["GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY"];

@@ -69,5 +69,6 @@
   "reportsStuckOrders": "Зависшие заказы",
   "reportsPlanFact": "План и факт",
   "directorAnalytics": "Аналитика директора",
-  "avgSales": "Средние продажи"
+  "avgSales": "Средние продажи",
+  "settingsMigration": "Мастер переноса данных"
 }

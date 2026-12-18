@@ -343,5 +343,10 @@
     "audit": "Oʻzgarish audit jurnaliga yoziladi.",
     "onDone": "Yangi imkoniyatlar yoqildi",
     "offDone": "Yangi imkoniyatlar oʻchirildi"
+  },
+  "migration": {
+    "name": "Koʻchish ustasi",
+    "desc": "Eski tizimdan (SmartUp, 1C, Excel) mahsulotlar, kontragentlar, qoldiq va qarzlarni bitta joyda koʻchirish.",
+    "open": "Ustani ochish"
   }
 }

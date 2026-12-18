@@ -1,0 +1,103 @@
+{
+  "title": "Koʻchish ustasi",
+  "intro": "Eski tizimdan (SmartUp, 1C yoki Excel) mahsulotlar, mijozlar, taʼminotchilar, qoldiq va qarzlarni bitta joyda koʻchirish. Tekshirish bosqichida hech narsa yozilmaydi.",
+  "steps": {
+    "s1": "Manba",
+    "s2": "Fayllar",
+    "s3": "Tekshirish",
+    "s4": "Qoʻllash",
+    "s5": "Solishtirish"
+  },
+  "off": {
+    "title": "Koʻchish ustasi yoqilmagan",
+    "text": "Bu imkoniyat «Yangi imkoniyatlar» kaliti ortida. Direktor uni Sozlamalar → «Yangi imkoniyatlar» boʻlimida yoqadi.",
+    "link": "Sozlamalarga oʻtish"
+  },
+  "forbidden": "Koʻchirish uchun mahsulot, mijoz, taʼminotchi yoki boshlangʻich qoldiq yaratish ruxsati kerak. Direktorga murojaat qiling.",
+  "errorTitle": "Bajarilmadi",
+  "tooLarge": "«{name}» fayli juda katta — {mb} MB gacha boʻlishi kerak. Faylni boʻlib yuklang.",
+  "readFailed": "Faylni oʻqib boʻlmadi. Fayl .xlsx yoki .csv ekanini tekshirib, qayta urinib koʻring.",
+  "checkFailed": "Tekshirib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
+  "dateInvalid": "Koʻchirish sanasini KK.OO.YYYY koʻrinishida kiriting.",
+  "date": "Koʻchirish sanasi",
+  "dateHint": "Boshlangʻich qoldiq shu sana bilan yoziladi",
+  "next": "Keyingisi",
+  "back": "Orqaga",
+  "check": "Tekshirish",
+  "recheck": "Qayta tekshirish",
+  "source": {
+    "title": "Maʼlumot qayerdan koʻchiriladi?",
+    "SMARTUP": "SmartUp",
+    "SMARTUP_d": "Hisobotlar qanday eksport qilingan boʻlsa shunday",
+    "ONE_C": "1C",
+    "ONE_C_d": "Oborot-saldo vedomosti, tovar qoldiqlari",
+    "TEMPLATE": "100+ shabloni",
+    "TEMPLATE_d": "Excel shablonini toʻldirib yuklaysiz"
+  },
+  "files": {
+    "title": "Fayllarni yuklang",
+    "template": "Shablonni yuklab olish",
+    "help_SMARTUP": "SmartUp’dan mahsulotlar, mijozlar, taʼminotchilar roʻyxatini va qoldiq, qarz hisobotlarini Excel qilib yuklab oling va shu yerga qoʻshing. Dastur har varaqni oʻzi taniydi.",
+    "help_ONE_C": "1C’dan tovar qoldiqlari va 41, 60, 62, 50/51 schyotlar boʻyicha oborot-saldo vedomostini Excel qilib saqlang va shu yerga qoʻshing.",
+    "help_TEMPLATE": "Shablonni yuklab oling, varaqlarini toʻldiring va shu yerga qoʻshing.",
+    "noReadTitle": "Fayl oʻqish uchun ruxsat yoʻq",
+    "noRead": "Fayllarni oʻqish uchun mahsulot yaratish ruxsati kerak. Direktorga murojaat qiling.",
+    "choose": "Fayl tanlash",
+    "more": "Yana fayl qoʻshish",
+    "limits": ".xlsx yoki .csv, har biri {mb} MB gacha",
+    "emptyTitle": "Hali fayl yoʻq",
+    "empty": "Bir yoki bir nechta fayl tanlang — varaqlar shu yerda koʻrinadi.",
+    "sheets": "{n} ta varaq",
+    "remove": "Faylni olib tashlash",
+    "sheetInfo": "Sarlavha — {hdr}-qator · {n} ta qator",
+    "checkKind": "turini tekshiring",
+    "kind": "Varaq turi",
+    "unknown": "Tanilmadi — turini tanlang yoki «Tanilmagan» qoldiring (oʻtkazib yuboriladi)",
+    "unknownHint": "«Tanilmagan» varaqlar tekshirilmaydi va koʻchirilmaydi."
+  },
+  "kind": {
+    "PRODUCTS": "Mahsulotlar",
+    "CUSTOMERS": "Mijozlar",
+    "SUPPLIERS": "Taʼminotchilar",
+    "GOODS": "Tovar qoldigʻi",
+    "CUSTOMER_DEBT": "Mijozlar qarzi",
+    "SUPPLIER_DEBT": "Taʼminotchilar qarzi",
+    "MONEY": "Kassa va bank",
+    "UNKNOWN": "Tanilmagan"
+  },
+  "mapMissing": "Majburiy ustunlar topilmadi: {f}. Sarlavhalarni tekshiring yoki shu varaqni tegishli sahifadagi «Import» ustasida moslang.",
+  "tooManyRows": "Varaqda {n} ta qator — bir martada juda koʻp. Faylni boʻlib yuklang.",
+  "col": {
+    "file": "Fayl",
+    "sheet": "Varaq",
+    "row": "Qator",
+    "tone": "Turi",
+    "message": "Nima boʻldi"
+  },
+  "tone": {
+    "ERROR": "Xato",
+    "WARN": "Ogohlantirish"
+  },
+  "downloaded": "{n} ta qator yuklab olindi",
+  "res": {
+    "emptyTitle": "Tekshiriladigan varaq yoʻq",
+    "empty": "Varaqlar turini tanlab, qayta tekshiring.",
+    "rows": "Qatorlar",
+    "qty": "Jami, dona",
+    "amount": "Summa",
+    "ok": "Yaratiladi",
+    "existing": "Allaqachon bor",
+    "error": "Xato",
+    "blockedTitle": "Qoldiq yoki qarzda xato bor",
+    "blocked": "Boshlangʻich qoldiq xatosiz boʻlishi kerak. Xatolarni yuklab olib, eski tizimda yoki faylda tuzating va qayta yuklang.",
+    "readyTitle": "Qoldiq va qarz tayyor",
+    "ready": "Mahsulot va kontragentlardagi xatoli qatorlar koʻchirishda oʻtkazib yuboriladi.",
+    "issues": "Xatolar va ogohlantirishlar",
+    "issuesN": "Xatolar va ogohlantirishlar: {n}",
+    "download": "Xatolarni yuklab olish",
+    "noIssuesTitle": "Xato yoʻq",
+    "noIssues": "Barcha qatorlar tekshiruvdan oʻtdi.",
+    "nextTitle": "Qoʻllash va solishtirish tez orada",
+    "next": "Hozircha qoʻllash mavjud sahifalarda: Mahsulotlar va Mijozlar → «Import», Boshlangʻich qoldiq → «SmartUp dan koʻchirish». Ustada hammasi bitta bosish bilan, toʻgʻri tartibda boʻladi."
+  }
+}
