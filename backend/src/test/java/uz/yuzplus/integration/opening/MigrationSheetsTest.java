@@ -126,6 +126,20 @@ class MigrationSheetsTest {
     }
 
     @Test
+    void ownTemplateWithSevenSheetsIsRecognised() throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        MigrationTemplate.write(out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new java.io.ByteArrayInputStream(out.toByteArray()))) {
+            List<SheetGuess> g = MigrationSheets.classify(wb);
+            assertThat(g).extracting(SheetGuess::kind).containsExactly(SheetKind.PRODUCTS, SheetKind.CUSTOMERS, SheetKind.SUPPLIERS,
+                    SheetKind.GOODS, SheetKind.CUSTOMER_DEBT, SheetKind.SUPPLIER_DEBT, SheetKind.MONEY);
+            assertThat(g).allMatch(SheetGuess::confident);
+            // Katalog varaqlarida namuna yoʻq — tasodifan karta yaratilmaydi
+            assertThat(g.subList(0, 3)).extracting(SheetGuess::rows).containsOnly(0);
+        }
+    }
+
+    @Test
     void stemsMatchWordStartsOnly() {
         assertThat(MigrationSheets.hit("telefon raqami", "tel")).isTrue();
         assertThat(MigrationSheets.hit("производитель", "тел")).isFalse();

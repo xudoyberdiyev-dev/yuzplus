@@ -17,7 +17,7 @@
   "prior": "Bu fayl {at} da {by} tomonidan allaqachon koʻchirilgan. Ikki marta koʻchirmaslik uchun faylni tekshiring.",
   "errorTitle": "Bajarilmadi",
   "tooLarge": "«{name}» fayli juda katta — {mb} MB gacha boʻlishi kerak. Faylni boʻlib yuklang.",
-  "readFailed": "Faylni oʻqib boʻlmadi. Fayl .xlsx yoki .csv ekanini tekshirib, qayta urinib koʻring.",
+  "readFailed": "Faylni oʻqib boʻlmadi. Fayl .xlsx yoki .xls ekanini tekshirib, qayta urinib koʻring.",
   "checkFailed": "Tekshirib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
   "dateInvalid": "Koʻchirish sanasini KK.OO.YYYY koʻrinishida kiriting.",
   "date": "Koʻchirish sanasi",

@@ -2,6 +2,7 @@ package uz.yuzplus.integration.opening;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -117,6 +118,17 @@ class MigrationController {
         var rights = new Migrations.ApplyRights(has(auth, "products.create"), has(auth, "clients.create"), has(auth, "suppliers.create"),
                 has(auth, "opening.create"), openingRights(auth));
         return migrations.apply(actor, rights, id, uploads, plan == null ? List.of() : plan.sheets(), mode);
+    }
+
+    @GetMapping("/template")
+    @PreAuthorize("hasAuthority('migration.run')")
+    @Operation(summary = "100+ shabloni (.xlsx, 7 varaq)",
+            description = "Mahsulotlar, Mijozlar, Taʼminotchilar (faqat sarlavha) va boshlangʻich qoldiqning 4 varagʻi (izoh va namuna bilan).")
+    void template(HttpServletResponse response) throws IOException {
+        actor();
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename=\"kochish-shablon.xlsx\"");
+        MigrationTemplate.write(response.getOutputStream());
     }
 
     @GetMapping("/runs")

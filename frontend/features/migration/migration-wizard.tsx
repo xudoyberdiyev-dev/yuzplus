@@ -420,7 +420,7 @@ export function MigrationWizard() {
         <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-subtitle">{t("files.title")}</h2>
-            <a href="/api/opening-import/template" className="inline-flex items-center gap-1 text-link hover:underline" download>
+            <a href="/api/migration/template" className="inline-flex items-center gap-1 text-link hover:underline" download>
               <Download size={16} strokeWidth={1.5} aria-hidden />
               {t("files.template")}
             </a>
@@ -436,7 +436,7 @@ export function MigrationWizard() {
                 ref={input}
                 type="file"
                 multiple
-                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                 className="sr-only"
                 aria-label={t("files.choose")}
                 onChange={(e) => void addFiles(e.target.files)}
