@@ -18,6 +18,9 @@
     "description" : "Sozlamalar",
     "name" : "settings"
   }, {
+    "description" : "Koʻchish ustasi",
+    "name" : "migration"
+  }, {
     "description" : "Yoʻl xarajatlari va reys avansi",
     "name" : "trip-expenses"
   }, {
@@ -7065,7 +7068,7 @@
     "/api/inventory-counts/{id}/start" : {
       "post" : {
         "description" : "Qoldiq surati olinadi, qamrovdagi zonalarda ombor harakati to'xtatiladi.",
-        "operationId" : "start_3",
+        "operationId" : "start_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -8253,7 +8256,7 @@
     "/api/marking/orders/{id}/start" : {
       "post" : {
         "description" : "Bir markirovkachida bitta faol buyurtma.",
-        "operationId" : "start_2",
+        "operationId" : "start_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -8799,7 +8802,7 @@
       },
       "post" : {
         "description" : "Bitta xodimga — mavjud shaxsiy suhbatga qo'shiladi; bir nechta xodim, rol yoki filialga — yangi guruh suhbati.",
-        "operationId" : "start_1",
+        "operationId" : "start_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9064,6 +9067,82 @@
         },
         "summary" : "Topshiriq holati",
         "tags" : [ "messages" ]
+      }
+    },
+    "/api/migration/runs" : {
+      "get" : {
+        "description" : "Oxirgi 100 ta; hamma filialni koʻrmaydigan — faqat oʻzi boshlaganlari.",
+        "operationId" : "runs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MigrationRunRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Koʻchirishlar tarixi",
+        "tags" : [ "migration" ]
+      },
+      "post" : {
+        "description" : "Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami).",
+        "operationId" : "start_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "source",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SMARTUP", "ONE_C", "TEMPLATE" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "files" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string",
+                      "format" : "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MigrationRun"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Koʻchirishni boshlash — fayllarni tekshirish",
+        "tags" : [ "migration" ]
       }
     },
     "/api/mobile/auth/login" : {
@@ -37200,6 +37279,185 @@
           }
         },
         "required" : [ "assignees", "createdAt", "editable", "files", "id", "kind", "mentions", "readCount", "recipientCount", "senderId", "senderName", "threadId" ]
+      },
+      "MigrationFile" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "prior" : {
+            "$ref" : "#/components/schemas/MigrationPrior"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "name", "sha256", "size" ]
+      },
+      "MigrationPrior" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CHECKED", "APPLIED", "POSTED", "FAILED" ]
+          }
+        },
+        "required" : [ "at", "by", "runId", "status" ]
+      },
+      "MigrationRun" : {
+        "type" : "object",
+        "properties" : {
+          "canApply" : {
+            "type" : "boolean",
+            "description" : "Qoldiq/qarz/kassada xato yoʻq va kamida bitta varaq tanildi"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MigrationFile"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "opening" : {
+            "type" : "array",
+            "description" : "Qoldiq, qarz va kassa varaqlari bor har fayl uchun BQ1 tekshiruvi (hech narsa yozilmaydi)",
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningFilePreview"
+            }
+          },
+          "openingDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MigrationSheet"
+            }
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "SMARTUP", "ONE_C", "TEMPLATE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CHECKED", "APPLIED", "POSTED", "FAILED" ]
+          }
+        },
+        "required" : [ "canApply", "createdAt", "createdBy", "files", "id", "opening", "openingDate", "sheets", "source", "status" ]
+      },
+      "MigrationRunRow" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openingDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "SMARTUP", "ONE_C", "TEMPLATE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CHECKED", "APPLIED", "POSTED", "FAILED" ]
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/MigrationSummary"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "files", "id", "openingDate", "source", "status", "summary" ]
+      },
+      "MigrationSheet" : {
+        "type" : "object",
+        "properties" : {
+          "confident" : {
+            "type" : "boolean",
+            "description" : "false — tur taxminiy (masalan, mijozmi yoki taʼminotchimi — aniq emas): foydalanuvchi tekshirsin"
+          },
+          "file" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Fayl tartib raqami (0 dan)"
+          },
+          "headerRow" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Sarlavha qatori (1 dan); 0 — aniqlanmadi"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PRODUCTS", "CUSTOMERS", "SUPPLIERS", "GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY", "UNKNOWN" ]
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sheet" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "confident", "file", "headerRow", "kind", "rows", "sheet" ]
+      },
+      "MigrationSummary" : {
+        "type" : "object",
+        "properties" : {
+          "opening" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningFileSection"
+            }
+          },
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MigrationSheet"
+            }
+          }
+        },
+        "required" : [ "opening", "sheets" ]
       },
       "MobileLoginRequest" : {
         "type" : "object",

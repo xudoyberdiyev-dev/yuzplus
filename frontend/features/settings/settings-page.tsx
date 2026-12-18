@@ -100,7 +100,7 @@ export function SettingsPage() {
     return n === undefined ? undefined : t(`fx.${k}` as "fx.pinTries", { n });
   };
   const [sec, setSec] = useState<SectionKey>("WH");
-  const migration = useFeature("new_features");
+  const migration = useFeature("new_features") && can(me.data, "migration.run");
   const [draft, setDraft] = useState<Partial<Record<SettingKeyName, string>>>({});
   const [confirm, setConfirm] = useState(false);
   const [roMsg, setRoMsg] = useState<string | null>(null);

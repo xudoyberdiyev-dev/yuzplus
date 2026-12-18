@@ -13,7 +13,8 @@
     "text": "Bu imkoniyat «Yangi imkoniyatlar» kaliti ortida. Direktor uni Sozlamalar → «Yangi imkoniyatlar» boʻlimida yoqadi.",
     "link": "Sozlamalarga oʻtish"
   },
-  "forbidden": "Koʻchirish uchun mahsulot, mijoz, taʼminotchi yoki boshlangʻich qoldiq yaratish ruxsati kerak. Direktorga murojaat qiling.",
+  "forbidden": "Koʻchish ustasi faqat Direktor va Bosh administrator uchun («Koʻchish ustasi» ruxsati). Direktorga murojaat qiling.",
+  "prior": "Bu fayl {at} da {by} tomonidan allaqachon koʻchirilgan. Ikki marta koʻchirmaslik uchun faylni tekshiring.",
   "errorTitle": "Bajarilmadi",
   "tooLarge": "«{name}» fayli juda katta — {mb} MB gacha boʻlishi kerak. Faylni boʻlib yuklang.",
   "readFailed": "Faylni oʻqib boʻlmadi. Fayl .xlsx yoki .csv ekanini tekshirib, qayta urinib koʻring.",

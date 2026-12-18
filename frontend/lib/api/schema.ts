@@ -3109,7 +3109,7 @@ export interface paths {
          * Sanoqni ochish
          * @description Qoldiq surati olinadi, qamrovdagi zonalarda ombor harakati to'xtatiladi.
          */
-        post: operations["start_3"];
+        post: operations["start_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3740,7 +3740,7 @@ export interface paths {
          * Markirovkani boshlash
          * @description Bir markirovkachida bitta faol buyurtma.
          */
-        post: operations["start_2"];
+        post: operations["start_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4037,7 +4037,7 @@ export interface paths {
          * Yangi xabar
          * @description Bitta xodimga — mavjud shaxsiy suhbatga qo'shiladi; bir nechta xodim, rol yoki filialga — yangi guruh suhbati.
          */
-        post: operations["start_1"];
+        post: operations["start_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4170,6 +4170,30 @@ export interface paths {
          * @description Ijrochi: IN_PROGRESS, DONE (o'z holati). Yuboruvchi: NEW — «Qayta ochish», CANCELLED — «Bekor qilish».
          */
         post: operations["status_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Koʻchirishlar tarixi
+         * @description Oxirgi 100 ta; hamma filialni koʻrmaydigan — faqat oʻzi boshlaganlari.
+         */
+        get: operations["runs"];
+        put?: never;
+        /**
+         * Koʻchirishni boshlash — fayllarni tekshirish
+         * @description Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami).
+         */
+        post: operations["start_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16342,6 +16366,79 @@ export interface components {
             /** Format: int64 */
             threadId: number;
         };
+        MigrationFile: {
+            name: string;
+            prior?: components["schemas"]["MigrationPrior"];
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+        };
+        MigrationPrior: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
+        MigrationRun: {
+            /** @description Qoldiq/qarz/kassada xato yoʻq va kamida bitta varaq tanildi */
+            canApply: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            files: components["schemas"]["MigrationFile"][];
+            /** Format: int64 */
+            id: number;
+            /** @description Qoldiq, qarz va kassa varaqlari bor har fayl uchun BQ1 tekshiruvi (hech narsa yozilmaydi) */
+            opening: components["schemas"]["OpeningFilePreview"][];
+            /** Format: date */
+            openingDate: string;
+            sheets: components["schemas"]["MigrationSheet"][];
+            /** @enum {string} */
+            source: "SMARTUP" | "ONE_C" | "TEMPLATE";
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
+        MigrationRunRow: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            files: string[];
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            openingDate: string;
+            /** @enum {string} */
+            source: "SMARTUP" | "ONE_C" | "TEMPLATE";
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+            summary: components["schemas"]["MigrationSummary"];
+        };
+        MigrationSheet: {
+            /** @description false — tur taxminiy (masalan, mijozmi yoki taʼminotchimi — aniq emas): foydalanuvchi tekshirsin */
+            confident: boolean;
+            /**
+             * Format: int32
+             * @description Fayl tartib raqami (0 dan)
+             */
+            file: number;
+            /**
+             * Format: int32
+             * @description Sarlavha qatori (1 dan); 0 — aniqlanmadi
+             */
+            headerRow: number;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            /** Format: int32 */
+            rows: number;
+            sheet: string;
+        };
+        MigrationSummary: {
+            opening: components["schemas"]["OpeningFileSection"][];
+            sheets: components["schemas"]["MigrationSheet"][];
+        };
         MobileLoginRequest: {
             /** @description Qurilma nomi (masalan, «Samsung A54 · Android 15») */
             device?: string;
@@ -26911,7 +27008,7 @@ export interface operations {
             };
         };
     };
-    start_3: {
+    start_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -27705,7 +27802,7 @@ export interface operations {
             };
         };
     };
-    start_2: {
+    start_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -28105,7 +28202,7 @@ export interface operations {
             };
         };
     };
-    start_1: {
+    start_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -28310,6 +28407,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationRunRow"][];
+                };
+            };
+        };
+    };
+    start_1: {
+        parameters: {
+            query: {
+                source: "SMARTUP" | "ONE_C" | "TEMPLATE";
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationRun"];
+                };
             };
         };
     };

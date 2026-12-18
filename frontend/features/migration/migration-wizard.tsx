@@ -37,7 +37,8 @@ import { autoMap, mappingProblems, PRODUCT_FIELDS, records, toCsv } from "@/feat
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { MIGRATION_PERM, priorFiles, startMigrationRun } from "./api";
 import { emptySection, issueRows, mergeSection, type Issue, type SectionSummary } from "./migration-model";
 import { guessSheet, OPENING_KINDS, SHEET_KINDS, type SheetGuess, type SheetKind } from "./sheet-kind";
 
@@ -45,8 +46,6 @@ type ImportFile = components["schemas"]["ImportFile"];
 type Message = components["schemas"]["ImportMessage"];
 type Source = "SMARTUP" | "ONE_C" | "TEMPLATE";
 
-/** Ustaga kirish uchun kamida bittasi; har boʻlim oʻz ruxsati bilan tekshiriladi (server ham tekshiradi). */
-const PERMS = ["products.create", "clients.create", "suppliers.create", "opening.create"];
 const READ_PERM = "products.create";
 const MAX_PRODUCT_ROWS = 20_000;
 const MAX_PARTY_ROWS = 5_000;
@@ -84,6 +83,8 @@ interface CheckResult {
   issues: Issue[];
   /** Qoldiq/qarz/kassada xato bor — qoʻllash yopiq (BQ1 qoidasi). */
   openingBlocked: boolean;
+  /** Serverdagi koʻchirish (migration_run) — KOʻCH-3 qoʻllash shu id bilan. */
+  runId: number;
 }
 
 function form(file: File) {
@@ -149,7 +150,7 @@ export function MigrationWizard() {
         }
       />
     );
-  if (!PERMS.some((p) => perms.includes(p))) return <ForbiddenState description={t("forbidden")} />;
+  if (!perms.includes(MIGRATION_PERM)) return <ForbiddenState description={t("forbidden")} />;
   const canRead = perms.includes(READ_PERM);
   const iso = parseUzDate(date);
 
@@ -260,7 +261,21 @@ export function MigrationWizard() {
           for (const w of p.warnings) issues.push({ file: fname, sheet: w.sheet, row: w.row ?? null, tone: "WARN", message: w.message });
         }
       }
-      setResult({ sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []), issues, openingBlocked });
+      // KOʻCH-2: koʻchirish serverda roʻyxatga olinadi (tarix, «allaqachon koʻchirilgan» ogohlantirishi); hech narsa yaratilmaydi
+      const run = await startMigrationRun(
+        files.map((f) => f.file),
+        source,
+        iso,
+      );
+      for (const p of priorFiles(run))
+        issues.unshift({
+          file: p.name,
+          sheet: "—",
+          row: null,
+          tone: "WARN",
+          message: t("prior", { at: formatDateTime(new Date(p.at)), by: p.by }),
+        });
+      setResult({ sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []), issues, openingBlocked, runId: run.id });
       setStep(2);
     } catch (e) {
       setLocal(describeError(e).message ?? t("checkFailed"));
