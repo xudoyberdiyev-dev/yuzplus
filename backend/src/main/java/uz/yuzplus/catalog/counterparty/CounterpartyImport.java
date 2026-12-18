@@ -34,7 +34,7 @@ import uz.yuzplus.shared.error.YuzplusException;
  * Har qator yangi kontragent; STIR bazada bo'lsa — xato (mavjud karta o'zgartirilmaydi). Chegirma maydoni yo'q (egasi qarori kutilmoqda).
  */
 @Service
-class CounterpartyImport {
+public class CounterpartyImport {
 
     static final int MAX_ROWS = 5000;
 
@@ -300,5 +300,22 @@ class CounterpartyImport {
             m.put(kv[i], kv[i + 1]);
         }
         return m;
+    }
+
+    // ===== KOʻCH (koʻchish ustasi) — {@link uz.yuzplus.catalog.CatalogImport} orqali =====
+
+    /**
+     * KOʻCH: mijoz yoki taʼminotchi qatorlarini yaratish — chaqiruvchining tranzaksiyasida. Filial shartlari yozilmaydi (filial
+     * koʻrsatilmaydi); STIR boʻyicha mavjud karta — xato qator, unga tegilmaydi (egasi 18.12.2026).
+     */
+    public ProductImport.Outcome applyRows(boolean supplier, List<ImportRowInput> rows) {
+        if (rows.size() > MAX_ROWS) {
+            throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
+        }
+        CounterpartyImportResult r = check(new CounterpartyImportRequest(supplier ? Role.SUPPLIER : Role.CUSTOMER, null, rows), true, false);
+        List<ProductImport.RowMessage> msgs = r.rows().stream()
+                .flatMap(x -> x.messages().stream().map(m -> new ProductImport.RowMessage(x.row(), m)))
+                .toList();
+        return new ProductImport.Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs);
     }
 }

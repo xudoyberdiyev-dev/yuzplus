@@ -2,6 +2,7 @@ package uz.yuzplus.integration.opening;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,8 +21,11 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyRequest;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyResult;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRun;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRunRow;
+import uz.yuzplus.integration.opening.MigrationModels.Mode;
 import uz.yuzplus.integration.opening.MigrationModels.Source;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.Feature;
@@ -66,6 +71,11 @@ class MigrationController {
     MigrationRun start(@RequestPart(name = "files", required = false) List<MultipartFile> files, @RequestParam Source source,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Authentication auth) throws IOException {
         Actor actor = actor();
+        List<Migrations.Upload> uploads = uploads(files);
+        return migrations.check(actor, openingRights(auth), uploads, source, date);
+    }
+
+    private static List<Migrations.Upload> uploads(List<MultipartFile> files) throws IOException {
         if (files == null || files.isEmpty()) {
             throw YuzplusException.badRequest("import.empty");
         }
@@ -82,9 +92,29 @@ class MigrationController {
             }
             uploads.add(new Migrations.Upload(f.getOriginalFilename(), f.getBytes()));
         }
-        var rights = new OpeningImports.Rights(has(auth, "opening.goods"), has(auth, "opening.finance"), has(auth, "prices.cost"),
+        return uploads;
+    }
+
+    private static OpeningImports.Rights openingRights(Authentication auth) {
+        return new OpeningImports.Rights(has(auth, "opening.goods"), has(auth, "opening.finance"), has(auth, "prices.cost"),
                 has(auth, "opening.approve"));
-        return migrations.check(actor, rights, uploads, source, date);
+    }
+
+    @PostMapping(path = "/runs/{id}/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('migration.run')")
+    @Operation(summary = "Koʻchirishni qoʻllash (bitta tranzaksiya)",
+            description = "Tekshirilgan fayllarning oʻzi (SHA-256) va mahsulot/mijoz/taʼminotchi varaqlari uchun ustun moslash (plan). Tartib: "
+                    + "mahsulotlar → mijozlar → taʼminotchilar → BQ qoralamalari; mode=POST — oʻtkaziladi (opening.approve). Katalogda xato "
+                    + "qatorlar oʻtkazib yuboriladi (mavjud kartaga tegilmaydi); qoldiq/qarz/kassada xato — hech narsa yozilmaydi. "
+                    + "Ruxsatlar: products.create, clients.create, suppliers.create, opening.create.")
+    MigrationApplyResult apply(@PathVariable long id, @RequestPart(name = "files", required = false) List<MultipartFile> files,
+            @Valid @RequestPart(name = "plan", required = false) MigrationApplyRequest plan, @RequestParam(defaultValue = "DRAFT") Mode mode,
+            Authentication auth) throws IOException {
+        Actor actor = actor();
+        List<Migrations.Upload> uploads = uploads(files);
+        var rights = new Migrations.ApplyRights(has(auth, "products.create"), has(auth, "clients.create"), has(auth, "suppliers.create"),
+                has(auth, "opening.create"), openingRights(auth));
+        return migrations.apply(actor, rights, id, uploads, plan == null ? List.of() : plan.sheets(), mode);
     }
 
     @GetMapping("/runs")

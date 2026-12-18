@@ -10,23 +10,36 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import uz.yuzplus.catalog.CatalogImport;
+import uz.yuzplus.integration.opening.MigrationModels.CatalogSection;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyResult;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationFile;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationIssue;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationPrior;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRun;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRunRow;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationSheet;
+import uz.yuzplus.integration.opening.MigrationModels.Mode;
+import uz.yuzplus.integration.opening.MigrationModels.SheetPlan;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationSummary;
 import uz.yuzplus.integration.opening.MigrationModels.Source;
 import uz.yuzplus.integration.opening.MigrationModels.Status;
 import uz.yuzplus.integration.opening.MigrationSheets.SheetGuess;
 import uz.yuzplus.integration.opening.MigrationSheets.SheetKind;
+import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileDoc;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFilePreview;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileSection;
 import uz.yuzplus.shared.audit.AuditEntry;
@@ -51,13 +64,18 @@ class Migrations {
     private final OpeningImports opening;
     private final JsonMapper json;
     private final AuditLog audit;
+    private final CatalogImport catalog;
 
-    Migrations(JdbcClient jdbc, OpeningImports opening, JsonMapper json, AuditLog audit) {
+    Migrations(JdbcClient jdbc, OpeningImports opening, JsonMapper json, AuditLog audit, CatalogImport catalog) {
         this.jdbc = jdbc;
         this.opening = opening;
         this.json = json;
         this.audit = audit;
+        this.catalog = catalog;
     }
+
+    /** Qoʻllash ruxsatlari (controller Authentication dan): katalog boʻlimlari va boshlangʻich qoldiq yaratish. */
+    record ApplyRights(boolean products, boolean customers, boolean suppliers, boolean opening, OpeningImports.Rights openingRights) {}
 
     /** Yuklangan fayl: nomi va baytlari (hajm chegarasi — controllerda). */
     record Upload(String name, byte[] bytes) {}
@@ -126,6 +144,163 @@ class Migrations {
                 .query((rs, n) -> Map.entry(rs.getObject(1, OffsetDateTime.class), rs.getString(2)))
                 .single();
         return new MigrationRun(id, source, date, Status.CHECKED, head.getKey(), head.getValue(), files, sheets, previews, canApply);
+    }
+
+    /**
+     * KOʻCH-3: qoʻllash — BITTA tranzaksiyada, tartib bilan: mahsulotlar → mijozlar → taʼminotchilar → boshlangʻich qoldiq qoralamalari
+     * (mode=POST — oʻtkaziladi). Katalogda xato qatorlar (mavjud karta va h.k.) oʻtkazib yuboriladi; qoldiq/qarz/kassada xato boʻlsa —
+     * hech narsa yozilmaydi (BQ1 qoidasi). Run qulflanadi ({@code FOR UPDATE}): ikkinchi parallel qoʻllash — «allaqachon qoʻllangan».
+     * Fayllar tekshirilgan fayllarning oʻzi boʻlishi shart (SHA-256).
+     */
+    @Transactional
+    MigrationApplyResult apply(Actor actor, ApplyRights rights, long runId, List<Upload> uploads, List<SheetPlan> plan, Mode mode) {
+        Map<String, Object> run = jdbc.sql("SELECT status, opening_date, created_by FROM migration_run WHERE id = :id FOR UPDATE")
+                .param("id", runId)
+                .query((rs, n) -> Map.<String, Object>of("status", rs.getString(1), "date", rs.getObject(2, LocalDate.class), "by",
+                        rs.getLong(3)))
+                .optional()
+                .filter(r -> actor.allBranches() || ((Long) r.get("by")) == actor.employeeId())
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (!Status.CHECKED.name().equals(run.get("status"))) {
+            throw YuzplusException.conflict("migration.alreadyApplied");
+        }
+        LocalDate date = (LocalDate) run.get("date");
+        List<String> hashes = jdbc.sql("SELECT sha256 FROM migration_run_file WHERE run_id = :id ORDER BY seq")
+                .param("id", runId).query(String.class).list();
+        if (hashes.size() != uploads.size()) {
+            throw YuzplusException.badRequest("migration.filesChanged");
+        }
+        for (int i = 0; i < uploads.size(); i++) {
+            if (!hashes.get(i).equals(sha256(uploads.get(i).bytes()))) {
+                throw YuzplusException.badRequest("migration.filesChanged");
+            }
+        }
+
+        for (SheetPlan p : plan) {
+            if (!Set.of(SheetKind.PRODUCTS, SheetKind.CUSTOMERS, SheetKind.SUPPLIERS).contains(p.kind())) {
+                throw YuzplusException.badRequest("migration.badSheet", p.sheet());
+            }
+        }
+
+        List<MigrationIssue> issues = new ArrayList<>();
+        int[] issueCount = {0};
+        List<CatalogSection> sections = new ArrayList<>();
+        for (SheetKind kind : List.of(SheetKind.PRODUCTS, SheetKind.CUSTOMERS, SheetKind.SUPPLIERS)) {
+            int rows = 0;
+            int created = 0;
+            int skipped = 0;
+            int warn = 0;
+            boolean any = false;
+            for (SheetPlan p : plan) {
+                if (p.kind() != kind) {
+                    continue;
+                }
+                any = true;
+                boolean allowed = switch (kind) {
+                    case PRODUCTS -> rights.products();
+                    case CUSTOMERS -> rights.customers();
+                    default -> rights.suppliers();
+                };
+                if (!allowed) {
+                    throw YuzplusException.forbidden("migration.sectionForbidden", p.sheet());
+                }
+                if (p.file() < 0 || p.file() >= uploads.size()) {
+                    throw YuzplusException.badRequest("migration.badSheet", p.sheet());
+                }
+                List<CatalogImport.Row> input = rows(uploads.get(p.file()).bytes(), p);
+                CatalogImport.Outcome o = kind == SheetKind.PRODUCTS ? catalog.products(input)
+                        : catalog.counterparties(kind == SheetKind.SUPPLIERS, input);
+                rows += input.size();
+                created += o.created();
+                skipped += o.error();
+                warn += o.warn();
+                for (CatalogImport.Issue is : o.issues()) {
+                    if (issueCount[0]++ < MigrationModels.MAX_ISSUES) {
+                        issues.add(new MigrationIssue(p.file(), p.sheet(), kind, p.headerRow() + is.row(), is.tone(), is.key(), is.params()));
+                    }
+                }
+            }
+            if (any) {
+                sections.add(new CatalogSection(kind, rows, created, skipped, warn));
+            }
+        }
+
+        boolean post = mode == Mode.POST;
+        List<OpeningFileDoc> docs = new ArrayList<>();
+        for (Upload u : uploads) {
+            if (classify(u.bytes()).stream().noneMatch(g -> isOpening(g.kind()))) {
+                continue;
+            }
+            if (!rights.opening()) {
+                throw YuzplusException.forbidden("migration.sectionForbidden", name(u));
+            }
+            docs.addAll(opening.apply(actor, rights.openingRights(), new ByteArrayInputStream(u.bytes()), name(u), date, post).documents());
+        }
+        if (sections.isEmpty() && docs.isEmpty()) {
+            throw YuzplusException.badRequest("import.empty");
+        }
+
+        Status status = post ? Status.POSTED : Status.APPLIED;
+        jdbc.sql("UPDATE migration_run SET status = :s, applied_at = now(), version = version + 1 WHERE id = :id")
+                .param("s", status.name())
+                .param("id", runId)
+                .update();
+        for (OpeningFileDoc d : docs) {
+            jdbc.sql("INSERT INTO migration_run_doc (run_id, kind, doc_id) VALUES (:r, :k, :d) ON CONFLICT DO NOTHING")
+                    .param("r", runId)
+                    .param("k", d.section().name())
+                    .param("d", d.id())
+                    .update();
+        }
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("status", status.name());
+        for (CatalogSection c : sections) {
+            after.put(c.kind().name(), c.created() + "/" + c.rows());
+        }
+        after.put("documents", docs.size());
+        audit.record(AuditEntry.of("migration.apply", "migration_run", runId).change(null, after));
+        return new MigrationApplyResult(runId, status, sections, docs, issues, issueCount[0] > MigrationModels.MAX_ISSUES);
+    }
+
+    /** Varaqdan katalog qatorlari: sarlavhadan keyingi qatorlar, moslangan ustunlar; hamma qiymati boʻsh qator tashlanadi. */
+    private static List<CatalogImport.Row> rows(byte[] bytes, SheetPlan p) {
+        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(bytes)))) {
+            Sheet sheet = wb.getSheet(p.sheet());
+            if (sheet == null || p.headerRow() < 1) {
+                throw YuzplusException.badRequest("migration.badSheet", p.sheet());
+            }
+            DataFormatter fmt = new DataFormatter(Locale.ROOT);
+            List<CatalogImport.Row> out = new ArrayList<>();
+            for (int i = p.headerRow(); i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) {
+                    continue;
+                }
+                Map<String, String> values = new LinkedHashMap<>();
+                boolean blank = true;
+                for (Map.Entry<String, Integer> m : p.mapping().entrySet()) {
+                    if (m.getValue() == null || m.getValue() < 0) {
+                        continue;
+                    }
+                    Cell c = row.getCell(m.getValue());
+                    String v = c == null ? "" : fmt.formatCellValue(c).strip();
+                    values.put(m.getKey(), v);
+                    blank &= v.isEmpty();
+                }
+                if (!blank) {
+                    out.add(new CatalogImport.Row(i + 1 - p.headerRow(), values));
+                }
+            }
+            if (out.size() > MAX_ROWS) {
+                throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
+            }
+            return out;
+        } catch (IOException | RuntimeException e) {
+            if (e instanceof YuzplusException me) {
+                throw me;
+            }
+            throw YuzplusException.badRequest("import.unreadable");
+        }
     }
 
     /** Koʻchirishlar tarixi: hamma filiallarni koʻradigan — barchasi, boshqalar — faqat oʻzi boshlaganlari. */

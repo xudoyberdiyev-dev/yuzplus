@@ -1,10 +1,15 @@
 package uz.yuzplus.integration.opening;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import uz.yuzplus.integration.opening.MigrationSheets.SheetKind;
+import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileDoc;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFilePreview;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileSection;
 
@@ -49,4 +54,30 @@ final class MigrationModels {
 
     record MigrationRunRow(long id, Source source, LocalDate openingDate, Status status, OffsetDateTime createdAt, String createdBy,
             List<String> files, MigrationSummary summary) {}
+
+    // ===== KOʻCH-3: qoʻllash =====
+
+    /** Izohlar roʻyxati chegarasi (javobda). */
+    static final int MAX_ISSUES = 500;
+
+    enum Mode { DRAFT, POST }
+
+    /**
+     * Mahsulot / mijoz / taʼminotchi varagʻi: ustun moslash ustada (frontend) qilinadi va shu yerda yuboriladi. Qoldiq, qarz va kassa
+     * varaqlari koʻrsatilmaydi — ular BQ1 qoidasi bilan fayldan oʻqiladi.
+     */
+    record SheetPlan(@Schema(description = "Fayl tartib raqami (0 dan)") int file, @NotNull @Size(max = 100) String sheet,
+            @NotNull SheetKind kind, @Schema(description = "Sarlavha qatori (1 dan)") int headerRow,
+            @NotNull @Schema(description = "Maydon kaliti → ustun raqami (0 dan); kalitlar — import ustasi maydonlari") Map<String, Integer> mapping) {}
+
+    record MigrationApplyRequest(@NotNull @Size(max = 100) List<@Valid SheetPlan> sheets) {}
+
+    record MigrationIssue(int file, String sheet, SheetKind kind, @Schema(description = "Excel qator raqami (1 dan)") int row, String tone,
+            @Schema(description = "Frontend tarjima kaliti (mahsulot / kontragent import ustasi)") String key, Map<String, String> params) {}
+
+    record CatalogSection(SheetKind kind, int rows, int created,
+            @Schema(description = "Xato qatorlar (mavjud karta, majburiy maydon yoʻq…) — oʻtkazib yuborildi") int skipped, int warn) {}
+
+    record MigrationApplyResult(long runId, Status status, List<CatalogSection> catalog, List<OpeningFileDoc> documents,
+            List<MigrationIssue> issues, @Schema(description = "Izohlar chegarada kesilgan") boolean issuesTruncated) {}
 }

@@ -1,0 +1,52 @@
+package uz.yuzplus.catalog;
+
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import uz.yuzplus.catalog.counterparty.CounterpartyImport;
+import uz.yuzplus.catalog.product.ProductImport;
+import uz.yuzplus.catalog.product.ProductImport.ImportRowInput;
+
+/**
+ * Katalog importi — boshqa modullar uchun ochiq (KOʻCH, koʻchish ustasi). Mavjud import ustalarining qoidalari bilan
+ * (tekshirish, dublikat, majburiy maydonlar) qatorlarni CHAQIRUVCHINING tranzaksiyasida yaratadi: xato qatorlar oʻtkazib
+ * yuboriladi, mavjud kartalarga tegilmaydi. Ruxsatlar — chaqiruvchida.
+ */
+@Service
+public class CatalogImport {
+
+    /** Bitta qator: raqami (sarlavhadan keyin, 1 dan) va maydon → qiymat (maydon kalitlari — import ustasi bilan bir xil). */
+    public record Row(int row, Map<String, String> values) {}
+
+    /** Qator izohi: {@code tone} — ERROR / WARN, {@code key} — frontend tarjima kaliti, {@code params} — oʻrinbosarlar. */
+    public record Issue(int row, String tone, String key, Map<String, String> params) {}
+
+    public record Outcome(int ok, int warn, int error, int created, List<Issue> issues) {}
+
+    private final ProductImport products;
+    private final CounterpartyImport counterparties;
+
+    CatalogImport(ProductImport products, CounterpartyImport counterparties) {
+        this.products = products;
+        this.counterparties = counterparties;
+    }
+
+    public Outcome products(List<Row> rows) {
+        return outcome(products.applyRows(inputs(rows)));
+    }
+
+    public Outcome counterparties(boolean supplier, List<Row> rows) {
+        return outcome(counterparties.applyRows(supplier, inputs(rows)));
+    }
+
+    private static List<ImportRowInput> inputs(List<Row> rows) {
+        return rows.stream().map(r -> new ImportRowInput(r.row(), r.values())).toList();
+    }
+
+    private static Outcome outcome(ProductImport.Outcome o) {
+        List<Issue> issues = o.messages().stream()
+                .map(m -> new Issue(m.row(), m.message().tone().name(), m.message().key(), m.message().params()))
+                .toList();
+        return new Outcome(o.ok(), o.warn(), o.error(), o.created(), issues);
+    }
+}

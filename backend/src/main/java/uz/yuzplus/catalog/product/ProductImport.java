@@ -500,4 +500,25 @@ public class ProductImport {
         audit.record(AuditEntry.of("import.profile", "import_profile", null).change(null, Map.of("type", type, "fields", mapping.size())));
         return new ImportProfile(r.name().strip(), mapping);
     }
+
+    // ===== KOʻCH (koʻchish ustasi) — {@link uz.yuzplus.catalog.CatalogImport} orqali =====
+
+    /** Qator izohi (KOʻCH): qator raqami va {@link ImportMessage}. */
+    public record RowMessage(int row, ImportMessage message) {}
+
+    /** KOʻCH natijasi: yaratilgan, xato (oʻtkazib yuborilgan) qatorlar va izohlar. */
+    public record Outcome(int ok, int warn, int error, int created, List<RowMessage> messages) {}
+
+    /**
+     * KOʻCH: qatorlarni yaratish ({@code apply=true}) — chaqiruvchining tranzaksiyasida. Mavjud mahsulot (kod, shtrix-kod, nom +
+     * ishlab chiqaruvchi) — xato qator sifatida oʻtkazib yuboriladi: mavjud kartaga tegilmaydi (egasi 18.12.2026).
+     */
+    public Outcome applyRows(List<ImportRowInput> rows) {
+        if (rows.size() > MAX_ROWS) {
+            throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
+        }
+        ImportCheckResult r = check(new ImportCheckRequest(rows), true);
+        List<RowMessage> msgs = r.rows().stream().flatMap(x -> x.messages().stream().map(m -> new RowMessage(x.row(), m))).toList();
+        return new Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs);
+    }
 }
