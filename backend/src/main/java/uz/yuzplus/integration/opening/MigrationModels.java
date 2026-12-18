@@ -10,8 +10,10 @@ import java.util.List;
 import java.util.Map;
 import uz.yuzplus.integration.opening.MigrationSheets.SheetKind;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileDoc;
+import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileGroup;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFilePreview;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileSection;
+import uz.yuzplus.integration.opening.OpeningImportModels.Section;
 
 /** KOʻCH (koʻchish ustasi) — API modellari. Pul — satr. */
 final class MigrationModels {
@@ -36,8 +38,9 @@ final class MigrationModels {
                     boolean confident,
             int rows) {}
 
-    /** Bazada saqlanadigan jami (fayl matni emas). */
-    record MigrationSummary(List<MigrationSheet> sheets, List<OpeningFileSection> opening) {}
+    /** Bazada saqlanadigan jami (fayl matni emas). {@code groups} — ombor / filial boʻyicha (solishtirish uchun; eski runlarda yoʻq). */
+    record MigrationSummary(List<MigrationSheet> sheets, List<OpeningFileSection> opening,
+            @Schema(nullable = true) List<OpeningFileGroup> groups) {}
 
     record MigrationRun(
             long id,
@@ -88,4 +91,16 @@ final class MigrationModels {
 
     record MigrationApplyResult(long runId, Status status, List<CatalogSection> catalog, List<OpeningFileDoc> documents,
             List<MigrationIssue> issues, @Schema(description = "Izohlar chegarada kesilgan") boolean issuesTruncated) {}
+
+    // ===== KOʻCH-5: solishtirish =====
+
+    record ReconcileRow(Section section, long branchId, String branch, @Schema(nullable = true) Long warehouseId,
+            @Schema(nullable = true) String warehouse, int sourceRows, long sourceQty,
+            @Schema(nullable = true, description = "Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa") String sourceAmount,
+            int programRows, long programQty, @Schema(nullable = true) String programAmount,
+            @Schema(nullable = true, description = "BQ hujjati raqami; null — hujjat topilmadi (almashtirilgan yoki yaratilmagan)") String document,
+            @Schema(nullable = true) String documentStatus, boolean match) {}
+
+    record MigrationReconcile(long runId, Status status, List<ReconcileRow> rows,
+            @Schema(description = "Hamma qatorlarda manba = dastur") boolean match) {}
 }

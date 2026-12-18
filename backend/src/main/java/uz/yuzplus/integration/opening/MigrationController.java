@@ -25,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyRequest;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyResult;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationErrorsRequest;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationReconcile;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRun;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRunRow;
 import uz.yuzplus.integration.opening.MigrationModels.Mode;
@@ -175,6 +176,14 @@ class MigrationController {
         response.setContentType(XLSX);
         response.setHeader("Content-Disposition", "attachment; filename=\"kochish-shablon.xlsx\"");
         MigrationTemplate.write(response.getOutputStream());
+    }
+
+    @GetMapping("/runs/{id}/reconcile")
+    @PreAuthorize("hasAuthority('migration.run')")
+    @Operation(summary = "Yakuniy solishtirish: manba fayl ↔ dastur",
+            description = "Har ombor (tovar) va filial × tur (qarz, kassa) boʻyicha: qatorlar, dona, summa. Tovar summasi — faqat prices.cost bilan.")
+    MigrationReconcile reconcile(@PathVariable long id, Authentication auth) {
+        return migrations.reconcile(actor(), has(auth, "prices.cost"), id);
     }
 
     @GetMapping("/runs")

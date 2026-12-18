@@ -3,6 +3,7 @@ package uz.yuzplus.integration.opening;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
@@ -30,11 +31,13 @@ import uz.yuzplus.integration.opening.MigrationModels.CatalogSection;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyResult;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationFile;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationIssue;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationReconcile;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationPrior;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRun;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRunRow;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationSheet;
 import uz.yuzplus.integration.opening.MigrationModels.Mode;
+import uz.yuzplus.integration.opening.MigrationModels.ReconcileRow;
 import uz.yuzplus.integration.opening.MigrationModels.SheetPlan;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationSummary;
 import uz.yuzplus.integration.opening.MigrationModels.Source;
@@ -42,12 +45,15 @@ import uz.yuzplus.integration.opening.MigrationModels.Status;
 import uz.yuzplus.integration.opening.MigrationSheets.SheetGuess;
 import uz.yuzplus.integration.opening.MigrationSheets.SheetKind;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileDoc;
+import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileGroup;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFilePreview;
 import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileSection;
+import uz.yuzplus.integration.opening.OpeningImportModels.Section;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
+import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -123,7 +129,8 @@ class Migrations {
                 VALUES (:s, :d, 'CHECKED', CAST(:j AS jsonb), :e) RETURNING id""")
                 .param("s", source.name())
                 .param("d", date)
-                .param("j", json.writeValueAsString(new MigrationSummary(sheets, sections)))
+                .param("j", json.writeValueAsString(new MigrationSummary(sheets, sections,
+                        previews.stream().flatMap(p -> p.groups().stream()).toList())))
                 .param("e", actor.employeeId())
                 .query(Long.class)
                 .single();
@@ -380,6 +387,80 @@ class Migrations {
             }
             throw YuzplusException.badRequest("import.unreadable");
         }
+    }
+
+    /**
+     * KOʻCH-5: yakuniy solishtirish — manba fayl jami (tekshirishdagi ombor / filial guruhlari) ↔ dasturdagi BQ hujjatlari
+     * (shu run yaratgan; qoralama qoʻlda oʻzgartirilgan boʻlsa — farq koʻrinadi). Tovar summasi — faqat {@code cost} bilan.
+     */
+    @Transactional(readOnly = true)
+    MigrationReconcile reconcile(Actor actor, boolean cost, long runId) {
+        var run = jdbc.sql("SELECT status, summary::text, created_by FROM migration_run WHERE id = :id")
+                .param("id", runId)
+                .query((rs, n) -> new Object[] {rs.getString(1), rs.getString(2), rs.getLong(3)})
+                .optional()
+                .filter(r -> actor.allBranches() || (Long) r[2] == actor.employeeId())
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        Status status = Status.valueOf((String) run[0]);
+        if (status == Status.CHECKED || status == Status.FAILED) {
+            throw YuzplusException.badRequest("migration.notApplied");
+        }
+        MigrationSummary summary = json.readValue((String) run[1], MigrationSummary.class);
+        List<OpeningFileGroup> source = summary.groups() == null ? List.of() : summary.groups();
+
+        record Program(Section section, long branchId, String branch, Long warehouseId, String warehouse, String number, String status, int rows,
+                long qty, BigDecimal amount) {}
+        List<Program> program = new ArrayList<>();
+        program.addAll(jdbc.sql("""
+                SELECT ob.branch_id, b.name, ob.warehouse_id, w.name, ob.number, ob.status, count(l.id), coalesce(sum(l.qty), 0),
+                       coalesce(sum(l.qty * l.cost), 0)
+                FROM migration_run_doc d JOIN opening_balance ob ON ob.id = d.doc_id
+                JOIN branch b ON b.id = ob.branch_id JOIN warehouse w ON w.id = ob.warehouse_id
+                LEFT JOIN opening_balance_line l ON l.opening_id = ob.id
+                WHERE d.run_id = :r AND d.kind = 'GOODS'
+                GROUP BY ob.id, b.name, w.name""")
+                .param("r", runId)
+                .query((rs, n) -> new Program(Section.GOODS, rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getString(5),
+                        rs.getString(6), rs.getInt(7), rs.getLong(8), rs.getBigDecimal(9)))
+                .list());
+        program.addAll(jdbc.sql("""
+                SELECT f.kind, f.branch_id, b.name, f.number, f.status, count(l.id), coalesce(sum(l.amount), 0)
+                FROM migration_run_doc d JOIN opening_finance f ON f.id = d.doc_id
+                JOIN branch b ON b.id = f.branch_id
+                LEFT JOIN opening_finance_line l ON l.opening_id = f.id
+                WHERE d.run_id = :r AND d.kind <> 'GOODS'
+                GROUP BY f.id, b.name""")
+                .param("r", runId)
+                .query((rs, n) -> new Program(Section.valueOf(rs.getString(1)), rs.getLong(2), rs.getString(3), null, null, rs.getString(4),
+                        rs.getString(5), rs.getInt(6), 0, rs.getBigDecimal(7)))
+                .list());
+
+        List<ReconcileRow> rows = new ArrayList<>();
+        List<Program> left = new ArrayList<>(program);
+        for (OpeningFileGroup g : source) {
+            Program p = left.stream()
+                    .filter(x -> x.section() == g.section() && x.branchId() == g.branchId()
+                            && java.util.Objects.equals(x.warehouseId(), g.warehouseId()))
+                    .findFirst()
+                    .orElse(null);
+            if (p != null) {
+                left.remove(p);
+            }
+            boolean goods = g.section() == Section.GOODS;
+            String programAmount = p == null ? (goods && !cost ? null : "0.00") : goods && !cost ? null : new Money(p.amount()).toString();
+            String sourceAmount = goods && !cost ? null : g.amount();
+            boolean match = p != null && p.rows() == g.rows() && p.qty() == g.qty()
+                    && (sourceAmount == null || new BigDecimal(sourceAmount).compareTo(p.amount()) == 0);
+            rows.add(new ReconcileRow(g.section(), g.branchId(), g.branch(), g.warehouseId(), g.warehouse(), g.rows(), g.qty(), sourceAmount,
+                    p == null ? 0 : p.rows(), p == null ? 0 : p.qty(), programAmount, p == null ? null : p.number(), p == null ? null : p.status(),
+                    match));
+        }
+        for (Program p : left) {
+            boolean goods = p.section() == Section.GOODS;
+            rows.add(new ReconcileRow(p.section(), p.branchId(), p.branch(), p.warehouseId(), p.warehouse(), 0, 0, goods && !cost ? null : "0.00",
+                    p.rows(), p.qty(), goods && !cost ? null : new Money(p.amount()).toString(), p.number(), p.status(), false));
+        }
+        return new MigrationReconcile(runId, status, rows, !rows.isEmpty() && rows.stream().allMatch(ReconcileRow::match));
     }
 
     /** Koʻchirishlar tarixi: hamma filiallarni koʻradigan — barchasi, boshqalar — faqat oʻzi boshlaganlari. */

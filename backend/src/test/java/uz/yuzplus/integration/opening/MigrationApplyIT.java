@@ -2,6 +2,7 @@ package uz.yuzplus.integration.opening;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -232,7 +233,11 @@ class MigrationApplyIT {
                 .andExpect(jsonPath("$.opening[0].errors").isEmpty())
                 .andExpect(jsonPath("$.canApply").value(true));
 
-        long run = start(director, file);
+        MvcResult checked = startWithPlan(director, file, PLAN).andExpect(status().isCreated()).andReturn();
+        long run = ((Number) JsonPath.read(checked.getResponse().getContentAsString(), "$.id")).longValue();
+        // Qoʻllashdan oldin solishtirish yoʻq
+        mvc.perform(get("/api/migration/runs/" + run + "/reconcile").cookie(director)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("migration.notApplied"));
         apply(director, run, file, PLAN, "DRAFT")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPLIED"))
@@ -251,6 +256,15 @@ class MigrationApplyIT {
         assertThat(count("SELECT count(*) FROM migration_run_doc WHERE run_id = :x", run)).isEqualTo(3);
         assertThat(jdbc.sql("SELECT status FROM migration_run WHERE id = :x").param("x", run).query(String.class).single()).isEqualTo("APPLIED");
         assertThat(count("SELECT count(*) FROM audit_log WHERE action = 'migration.apply' AND entity_id = :x", String.valueOf(run))).isEqualTo(1);
+        // Yakuniy solishtirish: manba = dastur (tovar 10 dona × 1 200,00; mijoz qarzi 150 000,00; kassa 1 000 000,00)
+        mvc.perform(get("/api/migration/runs/" + run + "/reconcile").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.match").value(true))
+                .andExpect(jsonPath("$.rows.length()").value(3))
+                .andExpect(jsonPath("$.rows[0].section").value("GOODS"))
+                .andExpect(jsonPath("$.rows[0].programQty").value(10))
+                .andExpect(jsonPath("$.rows[0].programAmount").value("12000.00"))
+                .andExpect(jsonPath("$.rows[0].document").isString());
 
         // Shu run qayta qoʻllanmaydi
         apply(director, run, file, PLAN, "DRAFT").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("migration.alreadyApplied"));
