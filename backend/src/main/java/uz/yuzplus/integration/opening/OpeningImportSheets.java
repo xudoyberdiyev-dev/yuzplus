@@ -328,8 +328,8 @@ final class OpeningImportSheets {
 
     private static final List<String> MONEY_HINTS = List.of("kassa", "касса", "bank", "банк", "pul", "пул", "денеж");
 
-    private static final List<String> CUSTOMER_HINTS = List.of("mijoz", "мижоз", "клиент", "покупат", "дебитор", "debitor");
-    private static final List<String> SUPPLIER_HINTS = List.of("yetkazib", "етказиб", "yb", "поставщ", "кредитор", "kreditor");
+    static final List<String> CUSTOMER_HINTS = List.of("mijoz", "мижоз", "клиент", "покупат", "дебитор", "debitor");
+    static final List<String> SUPPLIER_HINTS = List.of("yetkazib", "етказиб", "yb", "поставщ", "кредитор", "kreditor");
 
     /** Varaq turi: tovar va pul — sarlavhadan; qarz — varaq nomi, bo'lmasa kontragent ustuni sarlavhasidan (mijoz / YB). */
     static Optional<Section> section(String sheetName, Header h) {
