@@ -21,5 +21,10 @@
     "sc": {
       "langsSub": "oʻzbek, ўзбек, русский"
     }
+  },
+  "roles": {
+    "perm": {
+      "migration_run": "Кўчиш устаси: SmartUp / 1C / Excel’дан кўчириш"
+    }
   }
 }

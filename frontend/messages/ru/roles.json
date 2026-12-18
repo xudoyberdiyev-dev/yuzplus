@@ -221,6 +221,7 @@
     "marking_export": "Маркировка: экспорт в Excel",
     "marking_scan": "Сканирование и сохранение кодов маркировки",
     "marking_view": "Журнал маркировки: просмотр",
+    "migration_run": "Мастер переноса: из SmartUp / 1С / Excel",
     "opening_approve": "Согласование начальных остатков",
     "opening_cancel": "Отмена BQ",
     "opening_create": "Начальные остатки: создание и импорт",

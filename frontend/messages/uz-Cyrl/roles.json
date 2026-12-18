@@ -221,6 +221,7 @@
     "marking_export": "Маркировка: Excel экспорт",
     "marking_scan": "Маркировка кодларини сканерлаш ва сақлаш",
     "marking_view": "Маркировка журнали: кўриш",
+    "migration_run": "Кўчиш устаси: SmartUp / 1C / Excel’дан кўчириш",
     "opening_approve": "Бошланғич қолдиқни тасдиқлаш",
     "opening_cancel": "BQ ни бекор қилиш",
     "opening_create": "Бошланғич қолдиқ: яратиш ва импорт",
