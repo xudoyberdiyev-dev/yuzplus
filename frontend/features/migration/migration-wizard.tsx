@@ -329,7 +329,7 @@ export function MigrationWizard() {
               />
             ))}
           </div>
-          <div className="max-w-[240px]">
+          <div className="max-w-[320px]">
             <TextField variant="date" label={t("date")} hint={t("dateHint")} value={date} onChange={setDate} />
           </div>
           <div className="flex justify-end">
@@ -402,7 +402,7 @@ export function MigrationWizard() {
                         size="sm"
                         value={s.kind}
                         options={SHEET_KINDS.map((k) => ({ value: k, label: kindLabel(k) }))}
-                        error={s.kind === "UNKNOWN" ? t("files.unknown") : undefined}
+                        hint={s.kind === "UNKNOWN" ? t("files.unknown") : undefined}
                         onChange={(v) => setKind(fi, si, (v ?? "UNKNOWN") as SheetKind)}
                       />
                     </div>
