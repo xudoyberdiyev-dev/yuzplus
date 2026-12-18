@@ -69,7 +69,7 @@
 3. BQ qoralamalari (`OpeningImports.apply`) — mavjud qoralama oʻrniga yoziladi; oʻtkazilgan BQ boʻlsa — xato (mavjud qoida).
 4. `mode=POST` boʻlsa — mavjud post logikasi (qoldiq + jurnal + qarz + audit).
 
-Hammasi **bitta tranzaksiyada**: biror qadamda xato chiqsa — hech narsa yozilmaydi (mahsulot ham, mijoz ham). Katta fayl uchun chegara: 20 000 mahsulot, 20 000 kontragent, 50 000 qoldiq qatori (oshsa — boʻlib yuklash taklif qilinadi). Audit: `migration.apply` (run id, boʻlimlar jami).
+Xatoli qatorlar: mahsulot va kontragentlarda — oʻtkazib yuboriladi (mavjud import ustasi qoidasi); qoldiq, qarz va kassada — **xato qolsa qoʻllash yopiq** (mavjud BQ1 qoidasi: xato bilan BQ yaratilmaydi). Hammasi **bitta tranzaksiyada**: yozish paytida kutilmagan xato chiqsa — hech narsa yozilmaydi (mahsulot ham, mijoz ham). Katta fayl uchun chegara: 20 000 mahsulot, 20 000 kontragent, 50 000 qoldiq qatori (oshsa — boʻlib yuklash taklif qilinadi). Audit: `migration.apply` (run id, boʻlimlar jami).
 
 **Takror ishga tushirish (idempotentlik):** 1–2-qadam mavjudni topadi; 3-qadam qoralamani almashtiradi; bir xil fayl xeshi bilan `POSTED` run boʻlsa — «bu fayl allaqachon koʻchirilgan (sana, kim)» ogohlantirishi.
 
@@ -82,7 +82,7 @@ Hammasi **bitta tranzaksiyada**: biror qadamda xato chiqsa — hech narsa yozilm
 | YB qarzi | shunday | shunday | filial |
 | Kassa va bank | Σ summa | kassa/bank qoldigʻi | filial × hisob |
 
-Farq 0,00 boʻlmasa — sabab qatorlari (oʻtkazib yuborilgan xato qatorlar) koʻrsatiladi. Pul — `BigDecimal`, HALF_UP; miqdor — butun son.
+Farq 0,00 boʻlmasa — sabab qatorlari koʻrsatiladi (masalan, faylda faqat jami summa bor qatorlarda tannarx «jami ÷ soni» bilan yaxlitlangan — tiyinlik farq; yoki qoralamada qoʻlda oʻzgartirilgan qator). Pul — `BigDecimal`, HALF_UP; miqdor — butun son.
 
 ### 2.5 1C (SmartUp’dan keyin)
 
