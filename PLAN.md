@@ -12,6 +12,14 @@ Manba: `docs/SPEC.md` 16-bo'lim. Har bosqich: kichik vazifalar → kod → testl
 
 > **⚠️ EGASI (27.11.2026 14:00): V1 HALI TUGAMAGAN** — egasi yana qoʻshimcha va oʻzgartirishlar beradi. V1 yopilmaydi, V2 (SA, V2-M…) egasi aniq «V2 ni boshla» demaguncha boshlanmaydi.
 
+## 🔴 KOʻCH — KOʻCHISH USTASI (egasi 18.12.2026 14:28: «reja boʻyicha keyingi ishga oʻtaver») — V2 1-faza, SA0 dan keyin, HOZIR ISHDA
+- **Maqsad:** yangi kompaniya (SA0 bilan yaratilgan) SmartUp / 1C / Excel'dan mahsulot, mijoz, taʼminotchi, qoldiq (partiya, seriya, muddat) va qarzlarni (mijoz, taʼminotchi) bir necha qadamda koʻchiradi. Asos — mavjud SmartUp importi va BQ (boshlangʻich qoldiq), qaytadan yozilmaydi.
+- **KOʻCH-0:** birinchi sessiya batafsil reja + rasmlar yozadi (`docs/v2/KOCH-reja.md`, `design/v2-koch/`) va oyna hisobotida egasiga koʻrsatadi. Kod reja bilan parallel boshlanadi (egasi ruxsati); noaniq biznes qoidasi chiqsa — «Egasiga savollar», keyingi qadamga oʻtish.
+- **Usta qadamlari (taklif):** 1) manba (SmartUp eksporti / 1C / Excel shabloni); 2) fayl yuklash, ustunlarni avtomatik moslash; 3) oldindan koʻrish + xatolar hisoboti (dublikat, MXIK yoʻq, nomaʼlum birlik, manfiy qoldiq, muddati oʻtgan) — xatoli qatorlar Excel bilan qaytariladi; 4) qoʻllash — bitta tranzaksiya, qayta ishga tushirsa takror yaratmaydi; 5) yakuniy solishtirish (jami qoldiq va qarz — manba bilan).
+- **Qoidalar:** pul va qoldiq — faqat testlar bilan (birlik + Testcontainers); har kompaniyada alohida (SA0); katta oʻzgarish — «Yangi imkoniyatlar» kaliti ortida; uch tilda; production maʼlumotiga tegilmaydi; main'ga faqat reliz tartibida.
+- **Kirmaydi:** tumanni avtomatik aniqlash (HT-2) — HT kodi alohida «boshla» bilan.
+- **KOʻCH tugagach:** toʻxtash va hisobot; UI-1/2/5/6 uchun egasidan tasdiq soʻraladi.
+
 ## ✅ OQ — XODIMLARNI OʻQITISH PREZENTATSIYALARI (egasi 16.12.2026 12:04; javoblar 12:15) — BAJARILDI 16.12 (10 rol, 284 slayd, PPTX+PDF; ochiq savol: Ombor mudiriga BQ ruxsati)
 Egasi talabi: har rol uchun alohida prezentatsiya — (1) har sahifa: skrinshot, nima uchun kerak, har tugma va maydon nima qiladi; (2) kundalik ishlar boʻyicha qadam-baqadam ssenariylar (0→100%), oddiy xodim oʻzi oʻqib ishlata oladigan sodda tilda; (3) koʻp uchraydigan xatolar va tuzatish; (4) oxirida qisqa tekshiruv savollari. Til: oʻzbek (lotin, hozirgi alifbo). Format: **PPTX + PDF**.
 Egasi javoblari: **namuna maʼlumot** («Namuna Farm», test muhiti — production EMAS); **10 ta prezentatsiya** (Direktor + Bosh administrator bitta, Bosh adminga xos sozlamalar alohida boʻlim); Direktor — **kundalik ishlar + nazorat sahifalari** (boshqa rollarning ish sahifalari — oʻsha rol prezentatsiyasiga havola); tekshiruv javoblari — **alohida «oʻqituvchi nusxasi» PDF**.
