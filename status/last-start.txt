@@ -1,1 +1,1 @@
-▶️ 100+: 14:00 sessiya boshlandi — reja: SA0 yakuniy rasmlari (kompaniya tanlash, super admin), 27.12 reliz roʻyxatini yangilash, egasi uchun Railway qadamlari
+▶️ 100+: 00:00 sessiya boshlandi — reja: KOʻCH-2 backend (migration_run, migration.run ruxsati, POST /api/migration/runs)
