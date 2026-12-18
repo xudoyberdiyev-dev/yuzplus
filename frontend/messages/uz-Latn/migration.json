@@ -97,8 +97,37 @@
     "issuesN": "Xatolar va ogohlantirishlar: {n}",
     "download": "Xatolarni yuklab olish",
     "noIssuesTitle": "Xato yoʻq",
-    "noIssues": "Barcha qatorlar tekshiruvdan oʻtdi.",
-    "nextTitle": "Qoʻllash va solishtirish tez orada",
-    "next": "Hozircha qoʻllash mavjud sahifalarda: Mahsulotlar va Mijozlar → «Import», Boshlangʻich qoldiq → «SmartUp dan koʻchirish». Ustada hammasi bitta bosish bilan, toʻgʻri tartibda boʻladi."
+    "noIssues": "Barcha qatorlar tekshiruvdan oʻtdi."
+  },
+  "apply": {
+    "title": "Qoʻllash",
+    "text": "Tartib: mahsulotlar → mijozlar → taʼminotchilar → boshlangʻich qoldiq. Hammasi bitta amalda: biror qoldiq yoki qarz qatorida xato chiqsa, hech narsa yozilmaydi. Mavjud mahsulot va mijozlarga tegilmaydi — ular oʻtkazib yuboriladi.",
+    "modeDraft": "Qoralama sifatida",
+    "modeDraftHint": "Boshlangʻich qoldiq qoralama boʻlib yaratiladi — tekshirib, keyin oʻtkazasiz.",
+    "modePost": "Hammasini oʻtkazish",
+    "modePostHint": "Qoldiq, qarz va kassa darhol oʻtkaziladi.",
+    "modePostNo": "Oʻtkazish uchun «Boshlangʻich qoldiqni tasdiqlash» ruxsati kerak.",
+    "button": "Qoʻllash",
+    "confirmTitle": "Koʻchirishni qoʻllaysizmi?",
+    "confirmDraft": "Mahsulotlar, mijozlar va taʼminotchilar yaratiladi, boshlangʻich qoldiq qoralama boʻlib yoziladi. Qoralamalarni keyin tekshirib oʻtkazasiz.",
+    "confirmPost": "Mahsulotlar, mijozlar va taʼminotchilar yaratiladi, boshlangʻich qoldiq, qarz va kassa darhol oʻtkaziladi. Oʻtkazilgan qoldiqni ustadan qayta yozib boʻlmaydi.",
+    "doneDraft": "Koʻchirish qoʻllandi — qoralamalar yaratildi",
+    "donePosted": "Koʻchirish qoʻllandi va oʻtkazildi",
+    "doneText": "Natija «Koʻchirishlar tarixi»da saqlandi. Oʻtkazib yuborilgan qatorlarni tuzatib, keyingi koʻchirishda yuklashingiz mumkin.",
+    "failed": "Qoʻllab boʻlmadi — hech narsa yozilmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
+    "created": "Yaratildi",
+    "skipped": "Oʻtkazib yuborildi",
+    "docs": "Boshlangʻich qoldiq hujjatlari",
+    "noDocsTitle": "Hujjat yaratilmadi",
+    "noDocs": "Faylda qoldiq, qarz yoki kassa varagʻi yoʻq edi.",
+    "skippedRows": "Oʻtkazib yuborilgan qatorlar va ogohlantirishlar",
+    "posted": "Oʻtkazildi",
+    "draft": "Qoralama",
+    "col": {
+      "number": "Raqam",
+      "section": "Turi",
+      "branch": "Filial / ombor",
+      "status": "Holat"
+    }
   }
 }

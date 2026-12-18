@@ -25,6 +25,7 @@ import { Select } from "@/components/ui/select";
 import { Radio } from "@/components/ui/selection-controls";
 import { Stepper } from "@/components/ui/stepper";
 import { EmptyState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { Modal } from "@/components/ui/modal";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
@@ -32,13 +33,21 @@ import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import { importFields, type CpImportRole } from "@/features/counterparties/import-fields";
-import { MAX_FILE_MB, previewOpeningFile } from "@/features/opening/smartup-import";
+import { MAX_FILE_MB } from "@/features/opening/smartup-import";
 import { autoMap, mappingProblems, PRODUCT_FIELDS, records, toCsv } from "@/features/products/import-model";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
-import { MIGRATION_PERM, priorFiles, startMigrationRun } from "./api";
+import {
+  applyMigrationRun,
+  MIGRATION_PERM,
+  priorFiles,
+  startMigrationRun,
+  type MigrationApplyResult,
+  type MigrationMode,
+  type SheetPlan,
+} from "./api";
 import { emptySection, issueRows, mergeSection, type Issue, type SectionSummary } from "./migration-model";
 import { guessSheet, OPENING_KINDS, SHEET_KINDS, type SheetGuess, type SheetKind } from "./sheet-kind";
 
@@ -85,6 +94,8 @@ interface CheckResult {
   openingBlocked: boolean;
   /** Serverdagi koʻchirish (migration_run) — KOʻCH-3 qoʻllash shu id bilan. */
   runId: number;
+  /** Mahsulot / mijoz / taʼminotchi varaqlari ustun moslashi (qoʻllashda shu yuboriladi). */
+  plan: SheetPlan[];
 }
 
 function form(file: File) {
@@ -134,6 +145,10 @@ export function MigrationWizard() {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [local, setLocal] = useState<string | null>(null);
+  const [mode, setMode] = useState<MigrationMode>("DRAFT");
+  const [confirming, setConfirming] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState<MigrationApplyResult | null>(null);
 
   if (me.isLoading) return <Skeleton className="h-64 w-full" />;
   const perms = me.data?.permissions ?? [];
@@ -208,9 +223,10 @@ export function MigrationWizard() {
     const sections = new Map<SheetKind, SectionSummary>();
     const add = (s: SectionSummary) => sections.set(s.kind, mergeSection(sections.get(s.kind) ?? emptySection(s.kind), s));
     const issues: Issue[] = [];
-    let openingBlocked = false;
+    const plan: SheetPlan[] = [];
+    setApplied(null);
     try {
-      for (const lf of files) {
+      for (const [fileIndex, lf] of files.entries()) {
         const fname = lf.file.name;
         for (const sh of lf.sheets) {
           if (sh.kind === "PRODUCTS" || sh.kind === "CUSTOMERS" || sh.kind === "SUPPLIERS") {
@@ -231,6 +247,9 @@ export function MigrationWizard() {
               issues.push({ file: fname, sheet: sh.name, row: null, tone: "ERROR", message: t("tooManyRows", { n: rows.length }) });
               continue;
             }
+            const mapping: Record<string, number> = {};
+            for (const [k, v] of Object.entries(map)) if (typeof v === "number" && v >= 0) mapping[k] = v;
+            plan.push({ file: fileIndex, sheet: sh.name, kind: sh.kind, headerRow: sh.header, mapping });
             await ensureCsrf();
             if (product) {
               const r = await unwrap(api.POST("/api/products/import/check", { params: { query: { apply: false } }, body: { rows } }));
@@ -250,23 +269,24 @@ export function MigrationWizard() {
             }
           }
         }
-        if (lf.sheets.some((s) => OPENING_KINDS.includes(s.kind))) {
-          const p = await previewOpeningFile(lf.file, iso);
-          if (!p.canApply) openingBlocked = true;
-          for (const s of p.sections) {
-            const kind = OPENING_SECTION[s.section] ?? "UNKNOWN";
-            add({ ...emptySection(kind), rows: s.rows, qty: s.qty, amount: s.amount ?? null });
-          }
-          for (const e of p.errors) issues.push({ file: fname, sheet: e.sheet, row: e.row ?? null, tone: "ERROR", message: e.message });
-          for (const w of p.warnings) issues.push({ file: fname, sheet: w.sheet, row: w.row ?? null, tone: "WARN", message: w.message });
-        }
       }
-      // KOʻCH-2: koʻchirish serverda roʻyxatga olinadi (tarix, «allaqachon koʻchirilgan» ogohlantirishi); hech narsa yaratilmaydi
+      // KOʻCH-2: koʻchirish serverda roʻyxatga olinadi va qoldiq/qarz/kassa tekshiriladi (shu fayldagi yangi mahsulot va
+      // kontragentlar «topildi» deb sanaladi); hech narsa yaratilmaydi
       const run = await startMigrationRun(
         files.map((f) => f.file),
         source,
         iso,
+        plan,
       );
+      for (const p of run.opening) {
+        for (const s of p.sections) {
+          const kind = OPENING_SECTION[s.section] ?? "UNKNOWN";
+          add({ ...emptySection(kind), rows: s.rows, qty: s.qty, amount: s.amount ?? null });
+        }
+        for (const e of p.errors) issues.push({ file: p.fileName, sheet: e.sheet, row: e.row ?? null, tone: "ERROR", message: e.message });
+        for (const w of p.warnings) issues.push({ file: p.fileName, sheet: w.sheet, row: w.row ?? null, tone: "WARN", message: w.message });
+      }
+      const openingBlocked = run.opening.some((p) => !p.canApply);
       for (const p of priorFiles(run))
         issues.unshift({
           file: p.name,
@@ -275,12 +295,34 @@ export function MigrationWizard() {
           tone: "WARN",
           message: t("prior", { at: formatDateTime(new Date(p.at)), by: p.by }),
         });
-      setResult({ sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []), issues, openingBlocked, runId: run.id });
+      setResult({ sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []), issues, openingBlocked, runId: run.id, plan });
       setStep(2);
     } catch (e) {
       setLocal(describeError(e).message ?? t("checkFailed"));
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function runApply() {
+    if (!result) return;
+    setApplying(true);
+    try {
+      const r = await applyMigrationRun(
+        result.runId,
+        files.map((f) => f.file),
+        result.plan,
+        mode,
+      );
+      setApplied(r);
+      setConfirming(false);
+      setStep(3);
+      toast({ tone: "success", title: t(r.status === "POSTED" ? "apply.donePosted" : "apply.doneDraft") });
+    } catch (e) {
+      setConfirming(false);
+      setLocal(describeError(e).message ?? t("apply.failed"));
+    } finally {
+      setApplying(false);
     }
   }
 
@@ -313,6 +355,27 @@ export function MigrationWizard() {
         ),
     },
     { key: "message", title: t("col.message"), wrap: true, render: (r) => r.message },
+  ];
+
+  const docCols: TableColumn<MigrationApplyResult["documents"][number]>[] = [
+    { key: "number", title: t("apply.col.number"), mono: true, render: (d) => d.number },
+    { key: "section", title: t("apply.col.section"), render: (d) => kindLabel(OPENING_SECTION[d.section] ?? "UNKNOWN") },
+    { key: "branch", title: t("apply.col.branch"), render: (d) => (d.warehouse ? `${d.branch} · ${d.warehouse}` : d.branch), wrap: true },
+    { key: "rows", title: t("res.rows"), align: "right", mono: true, render: (d) => formatQuantity(d.rows) },
+    {
+      key: "posted",
+      title: t("apply.col.status"),
+      render: (d) =>
+        d.posted ? (
+          <Badge tone="success" icon={CircleCheck}>
+            {t("apply.posted")}
+          </Badge>
+        ) : (
+          <Badge tone="neutral" icon={FileSpreadsheet}>
+            {t("apply.draft")}
+          </Badge>
+        ),
+    },
   ];
 
   return (
@@ -496,17 +559,104 @@ export function MigrationWizard() {
             }
             emptyState={<EmptyState icon={CircleCheck} title={t("res.noIssuesTitle")} description={t("res.noIssues")} />}
           />
-          <Alert tone="info" title={t("res.nextTitle")}>
-            {t("res.next")}
-          </Alert>
+          {applied ? null : (
+            <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-6">
+              <h2 className="text-subtitle">{t("apply.title")}</h2>
+              <p className="text-[13px] leading-[18px] text-pretty text-text-secondary">{t("apply.text")}</p>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <Radio
+                  name="mode"
+                  value="DRAFT"
+                  checked={mode === "DRAFT"}
+                  label={t("apply.modeDraft")}
+                  description={t("apply.modeDraftHint")}
+                  onChange={() => setMode("DRAFT")}
+                />
+                <Radio
+                  name="mode"
+                  value="POST"
+                  checked={mode === "POST"}
+                  disabled={!perms.includes("opening.approve")}
+                  label={t("apply.modePost")}
+                  description={t(perms.includes("opening.approve") ? "apply.modePostHint" : "apply.modePostNo")}
+                  onChange={() => setMode("POST")}
+                />
+              </div>
+            </section>
+          )}
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setStep(1)}>
               {t("back")}
             </Button>
-            <Button icon={RefreshCw} loading={checking} onClick={() => void runCheck()}>
-              {t("recheck")}
-            </Button>
+            {applied ? null : (
+              <>
+                <Button variant="secondary" icon={RefreshCw} loading={checking} onClick={() => void runCheck()}>
+                  {t("recheck")}
+                </Button>
+                <Button disabled={result.openingBlocked || checking} onClick={() => setConfirming(true)}>
+                  {t("apply.button")}
+                </Button>
+              </>
+            )}
           </div>
+          <Modal
+            open={confirming}
+            onClose={() => setConfirming(false)}
+            title={t("apply.confirmTitle")}
+            primaryAction={{ label: t("apply.button"), onClick: () => void runApply(), loading: applying }}
+          >
+            <p className="text-pretty">{t(mode === "POST" ? "apply.confirmPost" : "apply.confirmDraft")}</p>
+          </Modal>
+        </section>
+      ) : null}
+      {step === 3 && applied ? (
+        <section className="flex flex-col gap-4">
+          <Alert tone="success" icon={CircleCheck} title={t(applied.status === "POSTED" ? "apply.donePosted" : "apply.doneDraft")}>
+            {t("apply.doneText")}
+          </Alert>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {applied.catalog.map((c) => {
+              const Icon = KIND_ICON[c.kind];
+              return (
+                <div key={c.kind} className="flex flex-col gap-1 rounded-xl border border-border bg-surface p-4">
+                  <div className="mb-1 flex items-center gap-2 font-semibold">
+                    <Icon size={18} strokeWidth={1.5} aria-hidden />
+                    {kindLabel(c.kind)}
+                  </div>
+                  <Line label={t("res.rows")} value={formatQuantity(c.rows)} />
+                  <Line label={t("apply.created")} value={formatQuantity(c.created)} />
+                  <Line label={t("apply.skipped")} value={formatQuantity(c.skipped)} danger={c.skipped > 0} />
+                </div>
+              );
+            })}
+          </div>
+          <Table
+            caption={t("apply.docs")}
+            columns={docCols}
+            rows={applied.documents}
+            rowKey={(d) => `${d.section}-${d.id}`}
+            density="compact"
+            emptyState={<EmptyState icon={CircleAlert} title={t("apply.noDocsTitle")} description={t("apply.noDocs")} />}
+          />
+          {applied.issues.length > 0 ? (
+            <Table
+              caption={t("apply.skippedRows")}
+              columns={issueCols}
+              rows={applied.issues.map((i, k) => ({
+                file: files[i.file]?.file.name ?? "",
+                sheet: i.sheet,
+                row: i.row,
+                tone: i.tone === "ERROR" ? ("ERROR" as const) : ("WARN" as const),
+                message: msg(
+                  { tone: i.tone === "ERROR" ? "ERROR" : "WARN", key: i.key, params: i.params },
+                  i.kind === "PRODUCTS" ? "p" : "c",
+                ),
+                k: String(k),
+              }))}
+              rowKey={(r) => r.k}
+              density="compact"
+            />
+          ) : null}
         </section>
       ) : null}
     </div>

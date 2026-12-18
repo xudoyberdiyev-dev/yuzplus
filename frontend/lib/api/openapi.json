@@ -9092,7 +9092,7 @@
         "tags" : [ "migration" ]
       },
       "post" : {
-        "description" : "Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami).",
+        "description" : "Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami). plan (ixtiyoriy) — mahsulot/mijoz/taʼminotchi varaqlari ustun moslashi: ulardagi yozuvlar qoldiq va qarz tekshiruvida «topildi» deb sanaladi.",
         "operationId" : "start_1",
         "parameters" : [ {
           "in" : "query",
@@ -9123,6 +9123,9 @@
                       "type" : "string",
                       "format" : "binary"
                     }
+                  },
+                  "plan" : {
+                    "$ref" : "#/components/schemas/MigrationApplyRequest"
                   }
                 }
               }
@@ -9142,6 +9145,65 @@
           }
         },
         "summary" : "Koʻchirishni boshlash — fayllarni tekshirish",
+        "tags" : [ "migration" ]
+      }
+    },
+    "/api/migration/runs/{id}/apply" : {
+      "post" : {
+        "description" : "Tekshirilgan fayllarning oʻzi (SHA-256) va mahsulot/mijoz/taʼminotchi varaqlari uchun ustun moslash (plan). Tartib: mahsulotlar → mijozlar → taʼminotchilar → BQ qoralamalari; mode=POST — oʻtkaziladi (opening.approve). Katalogda xato qatorlar oʻtkazib yuboriladi (mavjud kartaga tegilmaydi); qoldiq/qarz/kassada xato — hech narsa yozilmaydi. Ruxsatlar: products.create, clients.create, suppliers.create, opening.create.",
+        "operationId" : "apply_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "mode",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "DRAFT",
+            "enum" : [ "DRAFT", "POST" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "files" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string",
+                      "format" : "binary"
+                    }
+                  },
+                  "plan" : {
+                    "$ref" : "#/components/schemas/MigrationApplyRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MigrationApplyResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Koʻchirishni qoʻllash (bitta tranzaksiya)",
         "tags" : [ "migration" ]
       }
     },
@@ -28957,6 +29019,33 @@
         },
         "required" : [ "available", "code", "controlled", "marked", "name", "productId" ]
       },
+      "CatalogSection" : {
+        "type" : "object",
+        "properties" : {
+          "created" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PRODUCTS", "CUSTOMERS", "SUPPLIERS", "GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY", "UNKNOWN" ]
+          },
+          "rows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Xato qatorlar (mavjud karta, majburiy maydon yoʻq…) — oʻtkazib yuborildi"
+          },
+          "warn" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "created", "kind", "rows", "skipped", "warn" ]
+      },
       "CfEvent" : {
         "type" : "object",
         "properties" : {
@@ -37280,6 +37369,56 @@
         },
         "required" : [ "assignees", "createdAt", "editable", "files", "id", "kind", "mentions", "readCount", "recipientCount", "senderId", "senderName", "threadId" ]
       },
+      "MigrationApplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "sheets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SheetPlan"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "sheets" ]
+      },
+      "MigrationApplyResult" : {
+        "type" : "object",
+        "properties" : {
+          "catalog" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CatalogSection"
+            }
+          },
+          "documents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningFileDoc"
+            }
+          },
+          "issues" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MigrationIssue"
+            }
+          },
+          "issuesTruncated" : {
+            "type" : "boolean",
+            "description" : "Izohlar chegarada kesilgan"
+          },
+          "runId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CHECKED", "APPLIED", "POSTED", "FAILED" ]
+          }
+        },
+        "required" : [ "catalog", "documents", "issues", "issuesTruncated", "runId", "status" ]
+      },
       "MigrationFile" : {
         "type" : "object",
         "properties" : {
@@ -37298,6 +37437,41 @@
           }
         },
         "required" : [ "name", "sha256", "size" ]
+      },
+      "MigrationIssue" : {
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "key" : {
+            "type" : "string",
+            "description" : "Frontend tarjima kaliti (mahsulot / kontragent import ustasi)"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PRODUCTS", "CUSTOMERS", "SUPPLIERS", "GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY", "UNKNOWN" ]
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Excel qator raqami (1 dan)"
+          },
+          "sheet" : {
+            "type" : "string"
+          },
+          "tone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "file", "key", "kind", "params", "row", "sheet", "tone" ]
       },
       "MigrationPrior" : {
         "type" : "object",
@@ -47014,6 +47188,39 @@
           }
         },
         "required" : [ "name", "rows" ]
+      },
+      "SheetPlan" : {
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Fayl tartib raqami (0 dan)"
+          },
+          "headerRow" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Sarlavha qatori (1 dan)"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PRODUCTS", "CUSTOMERS", "SUPPLIERS", "GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY", "UNKNOWN" ]
+          },
+          "mapping" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "description" : "Maydon kaliti → ustun raqami (0 dan); kalitlar — import ustasi maydonlari"
+          },
+          "sheet" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "file", "headerRow", "kind", "mapping", "sheet" ]
       },
       "ShellView" : {
         "type" : "object",

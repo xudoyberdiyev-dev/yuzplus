@@ -244,10 +244,19 @@ class OpeningImports {
         }
         // Qatorlararo qoidalar (takror, bir partiya — bitta yaroqlilik, Seyf) — BQ qoralamasi bilan bir xil
         for (GoodsGroup g : p.goodsGroups.values()) {
-            for (String e : goods.validate(g.warehouse.id(), g.lines)) {
+            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (PENDING_ID) — hali bazada yoʻq, tekshiruvdan chetda
+            List<Integer> idx = new ArrayList<>();
+            List<OpeningGoodsImport.Line> real = new ArrayList<>();
+            for (int i = 0; i < g.lines.size(); i++) {
+                if (g.lines.get(i).productId() != PENDING_ID) {
+                    idx.add(i);
+                    real.add(g.lines.get(i));
+                }
+            }
+            for (String e : real.isEmpty() ? List.<String>of() : goods.validate(g.warehouse.id(), real)) {
                 int dash = e.indexOf('-');
-                int idx = Integer.parseInt(e.substring(0, dash)) - 1;
-                p.error(g.sheet, g.rows.get(idx), "openingImport.lineRule", e.substring(e.indexOf(':') + 1).strip());
+                int at = idx.get(Integer.parseInt(e.substring(0, dash)) - 1);
+                p.error(g.sheet, g.rows.get(at), "openingImport.lineRule", e.substring(e.indexOf(':') + 1).strip());
             }
             Existing ex = Existing.valueOf(goods.existing(g.warehouse.id()).name());
             p.goodsExisting.put(g.warehouse.id(), ex);

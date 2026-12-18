@@ -4191,9 +4191,29 @@ export interface paths {
         put?: never;
         /**
          * Koʻchirishni boshlash — fayllarni tekshirish
-         * @description Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami).
+         * @description Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami). plan (ixtiyoriy) — mahsulot/mijoz/taʼminotchi varaqlari ustun moslashi: ulardagi yozuvlar qoldiq va qarz tekshiruvida «topildi» deb sanaladi.
          */
         post: operations["start_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Koʻchirishni qoʻllash (bitta tranzaksiya)
+         * @description Tekshirilgan fayllarning oʻzi (SHA-256) va mahsulot/mijoz/taʼminotchi varaqlari uchun ustun moslash (plan). Tartib: mahsulotlar → mijozlar → taʼminotchilar → BQ qoralamalari; mode=POST — oʻtkaziladi (opening.approve). Katalogda xato qatorlar oʻtkazib yuboriladi (mavjud kartaga tegilmaydi); qoldiq/qarz/kassada xato — hech narsa yozilmaydi. Ruxsatlar: products.create, clients.create, suppliers.create, opening.create.
+         */
+        post: operations["apply_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13058,6 +13078,21 @@ export interface components {
             /** Format: int64 */
             productId: number;
         };
+        CatalogSection: {
+            /** Format: int32 */
+            created: number;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            /** Format: int32 */
+            rows: number;
+            /**
+             * Format: int32
+             * @description Xato qatorlar (mavjud karta, majburiy maydon yoʻq…) — oʻtkazib yuborildi
+             */
+            skipped: number;
+            /** Format: int32 */
+            warn: number;
+        };
         CfEvent: {
             /** @description Kutilgan summa: + kirim, − chiqim */
             amount: string;
@@ -16366,12 +16401,44 @@ export interface components {
             /** Format: int64 */
             threadId: number;
         };
+        MigrationApplyRequest: {
+            sheets: components["schemas"]["SheetPlan"][];
+        };
+        MigrationApplyResult: {
+            catalog: components["schemas"]["CatalogSection"][];
+            documents: components["schemas"]["OpeningFileDoc"][];
+            issues: components["schemas"]["MigrationIssue"][];
+            /** @description Izohlar chegarada kesilgan */
+            issuesTruncated: boolean;
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
         MigrationFile: {
             name: string;
             prior?: components["schemas"]["MigrationPrior"];
             sha256: string;
             /** Format: int64 */
             size: number;
+        };
+        MigrationIssue: {
+            /** Format: int32 */
+            file: number;
+            /** @description Frontend tarjima kaliti (mahsulot / kontragent import ustasi) */
+            key: string;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            params: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int32
+             * @description Excel qator raqami (1 dan)
+             */
+            row: number;
+            sheet: string;
+            tone: string;
         };
         MigrationPrior: {
             /** Format: date-time */
@@ -20427,6 +20494,25 @@ export interface components {
         Sheet: {
             name: string;
             rows: string[][];
+        };
+        SheetPlan: {
+            /**
+             * Format: int32
+             * @description Fayl tartib raqami (0 dan)
+             */
+            file: number;
+            /**
+             * Format: int32
+             * @description Sarlavha qatori (1 dan)
+             */
+            headerRow: number;
+            /** @enum {string} */
+            kind: "PRODUCTS" | "CUSTOMERS" | "SUPPLIERS" | "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY" | "UNKNOWN";
+            /** @description Maydon kaliti → ustun raqami (0 dan); kalitlar — import ustasi maydonlari */
+            mapping: {
+                [key: string]: number;
+            };
+            sheet: string;
         };
         ShellView: {
             badges: components["schemas"]["NavBadgesView"];
@@ -28444,6 +28530,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     files?: string[];
+                    plan?: components["schemas"]["MigrationApplyRequest"];
                 };
             };
         };
@@ -28455,6 +28542,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MigrationRun"];
+                };
+            };
+        };
+    };
+    apply_1: {
+        parameters: {
+            query?: {
+                mode?: "DRAFT" | "POST";
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files?: string[];
+                    plan?: components["schemas"]["MigrationApplyRequest"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationApplyResult"];
                 };
             };
         };
