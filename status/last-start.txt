@@ -1,1 +1,1 @@
-▶️ 100+: 00:00 sessiya boshlandi — reja: SA0-5 kompaniya kartasi + platforma auditi, SA0-4 baza roli tayyorgarligi, SA0-6 yakuniy tekshiruv
+▶️ 100+: 06:00 sessiya boshlandi — reja: SA0 yakuniy tekshiruvi (mobil api-schema CI tuzatish, reliz roʻyxatini tekshirish)
