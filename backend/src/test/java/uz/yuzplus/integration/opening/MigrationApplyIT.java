@@ -333,4 +333,62 @@ class MigrationApplyIT {
                 .andExpect(jsonPath("$.code").value("migration.badSheet"));
         apply(director, 999_999_999L, file, PRODUCTS_ONLY, "DRAFT").andExpect(status().isNotFound());
     }
+
+    private XSSFWorkbook xlsxBody(MvcResult r) throws Exception {
+        assertThat(r.getResponse().getContentType()).startsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        return new XSSFWorkbook(new java.io.ByteArrayInputStream(r.getResponse().getContentAsByteArray()));
+    }
+
+    @Test
+    void missingProductsAndErrorsFiles() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        String barcode = "KOCH-" + tag;
+        byte[] file = file(p, tag, barcode, null, null, p.code());
+        MvcResult started = mvc.perform(multipart("/api/migration/runs").file(xlsx(file)).param("source", "TEMPLATE")
+                        .param("date", LocalDate.now(ZoneId.of("Asia/Tashkent")).toString()).with(csrf()).cookie(director))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.missingProducts").value(1))
+                .andReturn();
+        long run = ((Number) JsonPath.read(started.getResponse().getContentAsString(), "$.id")).longValue();
+        startWithPlan(director, file, PRODUCTS_ONLY).andExpect(status().isCreated()).andExpect(jsonPath("$.missingProducts").value(0));
+
+        // Katalogda yoʻq mahsulot — mahsulot shabloni ustunlarida, shtrix-kod va nom toʻldirilgan
+        MvcResult missing = mvc.perform(multipart("/api/migration/runs/" + run + "/missing-products").file(xlsx(file)).with(csrf())
+                        .cookie(director))
+                .andExpect(status().isOk())
+                .andReturn();
+        try (XSSFWorkbook wb = xlsxBody(missing)) {
+            Sheet s = wb.getSheet("Mahsulotlar");
+            assertThat(s.getLastRowNum()).isEqualTo(1);
+            assertThat(s.getRow(1).getCell(5).getStringCellValue()).isEqualTo(barcode);
+        }
+        // Mahsulot varagʻi moslangan boʻlsa — yetishmayotgani yoʻq
+        MockMultipartFile planPart = new MockMultipartFile("plan", "plan.json", "application/json", PRODUCTS_ONLY.getBytes(StandardCharsets.UTF_8));
+        MvcResult none = mvc.perform(multipart("/api/migration/runs/" + run + "/missing-products").file(xlsx(file)).file(planPart).with(csrf())
+                        .cookie(director))
+                .andExpect(status().isOk())
+                .andReturn();
+        try (XSSFWorkbook wb = xlsxBody(none)) {
+            assertThat(wb.getSheet("Mahsulotlar").getLastRowNum()).isZero();
+        }
+
+        // Xatolar fayli: asl qator + «Xato» ustuni
+        MockMultipartFile errors = new MockMultipartFile("errors", "errors.json", "application/json",
+                "{\"errors\":[{\"file\":0,\"sheet\":\"Tovar\",\"row\":2,\"message\":\"Mahsulot topilmadi\"}]}".getBytes(StandardCharsets.UTF_8));
+        MvcResult err = mvc.perform(multipart("/api/migration/runs/" + run + "/errors").file(xlsx(file)).file(errors).with(csrf()).cookie(director))
+                .andExpect(status().isOk())
+                .andReturn();
+        try (XSSFWorkbook wb = xlsxBody(err)) {
+            Sheet s = wb.getSheet("Tovar");
+            assertThat(s.getRow(1).getCell(2).getStringCellValue()).isEqualTo(barcode);
+            assertThat(s.getRow(1).getCell(7).getStringCellValue()).isEqualTo("Mahsulot topilmadi");
+        }
+        // Boshqa fayl — tekshirilmagan fayl uchun fayl berilmaydi
+        mvc.perform(multipart("/api/migration/runs/" + run + "/errors").file(xlsx(file(p, tag + "y", barcode, null, null, null))).file(errors)
+                        .with(csrf()).cookie(director))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("migration.filesChanged"));
+    }
 }

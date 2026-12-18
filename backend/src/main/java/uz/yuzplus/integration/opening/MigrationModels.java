@@ -50,7 +50,9 @@ final class MigrationModels {
             List<MigrationSheet> sheets,
             @Schema(description = "Qoldiq, qarz va kassa varaqlari bor har fayl uchun BQ1 tekshiruvi (hech narsa yozilmaydi)")
                     List<OpeningFilePreview> opening,
-            @Schema(description = "Qoldiq/qarz/kassada xato yoʻq va kamida bitta varaq tanildi") boolean canApply) {}
+            @Schema(description = "Qoldiq/qarz/kassada xato yoʻq va kamida bitta varaq tanildi") boolean canApply,
+            @Schema(description = "Qoldiq faylida boʻlib katalogda (va shu koʻchirishda) yoʻq mahsulotlar soni — «Yetishmayotgan mahsulotlar» fayli")
+                    int missingProducts) {}
 
     record MigrationRunRow(long id, Source source, LocalDate openingDate, Status status, OffsetDateTime createdAt, String createdBy,
             List<String> files, MigrationSummary summary) {}
@@ -69,6 +71,12 @@ final class MigrationModels {
     record SheetPlan(@Schema(description = "Fayl tartib raqami (0 dan)") int file, @NotNull @Size(max = 100) String sheet,
             @NotNull SheetKind kind, @Schema(description = "Sarlavha qatori (1 dan)") int headerRow,
             @NotNull @Schema(description = "Maydon kaliti → ustun raqami (0 dan); kalitlar — import ustasi maydonlari") Map<String, Integer> mapping) {}
+
+    record MigrationErrorRow(@Schema(description = "Fayl tartib raqami (0 dan)") int file, @Size(max = 100) String sheet,
+            @Schema(nullable = true, description = "Excel qator raqami (1 dan); null — varaq yoki umumiy xato") Integer row,
+            @NotNull @Size(max = 1000) String message) {}
+
+    record MigrationErrorsRequest(@NotNull @Size(max = 20_000) List<@Valid MigrationErrorRow> errors) {}
 
     record MigrationApplyRequest(@NotNull @Size(max = 100) List<@Valid SheetPlan> sheets) {}
 

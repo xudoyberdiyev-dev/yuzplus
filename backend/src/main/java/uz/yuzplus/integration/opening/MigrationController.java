@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyRequest;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationApplyResult;
+import uz.yuzplus.integration.opening.MigrationModels.MigrationErrorsRequest;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRun;
 import uz.yuzplus.integration.opening.MigrationModels.MigrationRunRow;
 import uz.yuzplus.integration.opening.MigrationModels.Mode;
@@ -33,6 +34,7 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * KOʻCH — koʻchish ustasi (SmartUp / 1C / 100+ shabloni). Ruxsat — {@code migration.run} (standart: Direktor va Bosh administrator);
@@ -47,11 +49,13 @@ class MigrationController {
     private final Migrations migrations;
     private final CurrentActor currentActor;
     private final Features features;
+    private final Texts texts;
 
-    MigrationController(Migrations migrations, CurrentActor currentActor, Features features) {
+    MigrationController(Migrations migrations, CurrentActor currentActor, Features features, Texts texts) {
         this.migrations = migrations;
         this.currentActor = currentActor;
         this.features = features;
+        this.texts = texts;
     }
 
     private Actor actor() {
@@ -120,13 +124,55 @@ class MigrationController {
         return migrations.apply(actor, rights, id, uploads, plan == null ? List.of() : plan.sheets(), mode);
     }
 
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    private static void send(HttpServletResponse response, String fileName, byte[] body) throws IOException {
+        response.setContentType(XLSX);
+        response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
+        response.setContentLength(body.length);
+        response.getOutputStream().write(body);
+    }
+
+    @PostMapping(path = "/runs/{id}/missing-products", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('migration.run')")
+    @Operation(summary = "«Yetishmayotgan mahsulotlar» fayli (.xlsx)",
+            description = "Qoldiq faylida boʻlib katalogda va shu koʻchirishning mahsulot varaqlarida yoʻq mahsulotlar — mahsulot shabloni "
+                    + "ustunlarida (kod, nom, shtrix-kod toʻldirilgan). Toʻldirib, ustaga «Mahsulotlar» varagʻi sifatida qayta yuklanadi.")
+    void missingProducts(@PathVariable long id, @RequestPart(name = "files", required = false) List<MultipartFile> files,
+            @Valid @RequestPart(name = "plan", required = false) MigrationApplyRequest plan, Authentication auth, HttpServletResponse response)
+            throws IOException {
+        Actor actor = actor();
+        List<Migrations.Upload> uploads = uploads(files);
+        var buf = new java.io.ByteArrayOutputStream();
+        migrations.missingProducts(actor, openingRights(auth), id, uploads, plan == null ? List.of() : plan.sheets(), buf);
+        send(response, "yetishmayotgan-mahsulotlar.xlsx", buf.toByteArray());
+    }
+
+    @PostMapping(path = "/runs/{id}/errors", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('migration.run')")
+    @Operation(summary = "Xatolar fayli (.xlsx)",
+            description = "Ustada koʻrsatilgan xatolar: har varaqning xatoli qatorlari asl ustunlari bilan + «Xato» ustuni — tuzatib, qayta yuklash uchun.")
+    void errors(@PathVariable long id, @RequestPart(name = "files", required = false) List<MultipartFile> files,
+            @Valid @RequestPart(name = "errors", required = false) MigrationErrorsRequest errors, HttpServletResponse response) throws IOException {
+        Actor actor = actor();
+        List<Migrations.Upload> uploads = uploads(files);
+        List<MigrationExcel.ErrorRow> rows = errors == null ? List.of()
+                : errors.errors().stream().map(e -> new MigrationExcel.ErrorRow(e.file(), e.sheet(), e.row(), e.message())).toList();
+        var locale = Texts.requestLocale();
+        var labels = new MigrationExcel.Labels(texts.getIn(locale, "migration.col.error"), texts.getIn(locale, "migration.col.general"),
+                texts.getIn(locale, "migration.col.file"), texts.getIn(locale, "migration.col.sheet"));
+        var buf = new java.io.ByteArrayOutputStream();
+        migrations.errors(actor, id, uploads, rows, labels, buf);
+        send(response, "kochish-xatolar.xlsx", buf.toByteArray());
+    }
+
     @GetMapping("/template")
     @PreAuthorize("hasAuthority('migration.run')")
     @Operation(summary = "100+ shabloni (.xlsx, 7 varaq)",
             description = "Mahsulotlar, Mijozlar, Taʼminotchilar (faqat sarlavha) va boshlangʻich qoldiqning 4 varagʻi (izoh va namuna bilan).")
     void template(HttpServletResponse response) throws IOException {
         actor();
-        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setContentType(XLSX);
         response.setHeader("Content-Disposition", "attachment; filename=\"kochish-shablon.xlsx\"");
         MigrationTemplate.write(response.getOutputStream());
     }

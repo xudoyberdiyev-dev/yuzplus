@@ -1,0 +1,79 @@
+package uz.yuzplus.integration.opening;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.List;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import uz.yuzplus.integration.opening.MigrationExcel.ErrorRow;
+import uz.yuzplus.integration.opening.MigrationExcel.Labels;
+import uz.yuzplus.integration.opening.MigrationSheets.SheetKind;
+import uz.yuzplus.integration.opening.OpeningImports.MissingProduct;
+
+/** KOʻCH-4: xatolar fayli (asl ustunlar + «Xato») va «Yetishmayotgan mahsulotlar» fayli. */
+class MigrationExcelTest {
+
+    private static final Labels LABELS = new Labels("Xato", "Umumiy xatolar", "Fayl", "Varaq");
+
+    private static byte[] smartUpGoods() throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet s = wb.createSheet("Tovar");
+            s.createRow(0).createCell(0).setCellValue("Остатки товаров");
+            String[][] rows = {
+                    {"Склад", "Код", "Наименование", "Серия", "Срок годности", "Себестоимость", "Количество"},
+                    {"Asosiy", "1001", "Paratsetamol", "P-1", "30.09.2028", "1200", "10"},
+                    {"Asosiy", "1002", "Ibuprofen", "", "30.09.2028", "1500", "-5"}};
+            for (int i = 0; i < rows.length; i++) {
+                Row r = s.createRow(i + 2);
+                for (int c = 0; c < rows[i].length; c++) {
+                    r.createCell(c).setCellValue(rows[i][c]);
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void errorRowsKeepOriginalColumnsAndGetErrorColumn() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MigrationExcel.errors(List.of(smartUpGoods()), List.of("smartup.xlsx"), List.of(
+                new ErrorRow(0, "Tovar", 5, "Partiya koʻrsatilmagan"),
+                new ErrorRow(0, "Tovar", 5, "Soni — butun musbat son"),
+                new ErrorRow(0, "Kassa", null, "Varaq tanilmadi")), LABELS, out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertThat(wb.getNumberOfSheets()).isEqualTo(2);
+            Sheet t = wb.getSheet("Tovar");
+            assertThat(t.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Склад");
+            assertThat(t.getRow(0).getCell(7).getStringCellValue()).isEqualTo("Xato");
+            assertThat(t.getLastRowNum()).isEqualTo(1);
+            assertThat(t.getRow(1).getCell(1).getStringCellValue()).isEqualTo("1002");
+            assertThat(t.getRow(1).getCell(6).getStringCellValue()).isEqualTo("-5");
+            assertThat(t.getRow(1).getCell(7).getStringCellValue()).isEqualTo("Partiya koʻrsatilmagan; Soni — butun musbat son");
+            Sheet g = wb.getSheet("Umumiy xatolar");
+            assertThat(g.getRow(1).getCell(0).getStringCellValue()).isEqualTo("smartup.xlsx");
+            assertThat(g.getRow(1).getCell(2).getStringCellValue()).isEqualTo("Varaq tanilmadi");
+        }
+    }
+
+    @Test
+    void missingProductsFileIsAProductSheetForTheWizard() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MigrationExcel.missingProducts(List.of(new MissingProduct("1001", "4780000000017", "Paratsetamol 500 mg"),
+                new MissingProduct("", "", "Ibuprofen 200 mg")), out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            Sheet s = wb.getSheet("Mahsulotlar");
+            assertThat(s.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Kod");
+            assertThat(s.getRow(1).getCell(1).getStringCellValue()).isEqualTo("Paratsetamol 500 mg");
+            assertThat(s.getRow(1).getCell(5).getStringCellValue()).isEqualTo("4780000000017");
+            assertThat(s.getRow(2).getCell(1).getStringCellValue()).isEqualTo("Ibuprofen 200 mg");
+            List<MigrationSheets.SheetGuess> g = MigrationSheets.classify(wb);
+            assertThat(g).extracting(MigrationSheets.SheetGuess::kind).containsExactly(SheetKind.PRODUCTS);
+            assertThat(g.getFirst().rows()).isEqualTo(2);
+        }
+    }
+}

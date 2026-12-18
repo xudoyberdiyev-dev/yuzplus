@@ -2,6 +2,7 @@ package uz.yuzplus.integration.opening;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
@@ -93,6 +94,7 @@ class Migrations {
         List<MigrationFile> files = new ArrayList<>();
         List<MigrationSheet> sheets = new ArrayList<>();
         List<OpeningFilePreview> previews = new ArrayList<>();
+        Set<OpeningImports.MissingProduct> missing = new java.util.LinkedHashSet<>();
         for (int i = 0; i < uploads.size(); i++) {
             Upload u = uploads.get(i);
             String sha = sha256(u.bytes());
@@ -107,7 +109,9 @@ class Migrations {
                 hasOpening |= isOpening(g.kind());
             }
             if (hasOpening) {
-                previews.add(opening.preview(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), date, pending));
+                OpeningImports.Checked c = opening.check(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), date, pending);
+                previews.add(c.preview());
+                missing.addAll(c.missing());
             }
         }
         boolean recognised = sheets.stream().anyMatch(s -> s.kind() != SheetKind.UNKNOWN && s.rows() > 0);
@@ -145,28 +149,21 @@ class Migrations {
                 .param("id", id)
                 .query((rs, n) -> Map.entry(rs.getObject(1, OffsetDateTime.class), rs.getString(2)))
                 .single();
-        return new MigrationRun(id, source, date, Status.CHECKED, head.getKey(), head.getValue(), files, sheets, previews, canApply);
+        return new MigrationRun(id, source, date, Status.CHECKED, head.getKey(), head.getValue(), files, sheets, previews, canApply,
+                missing.size());
     }
 
-    /**
-     * KOʻCH-3: qoʻllash — BITTA tranzaksiyada, tartib bilan: mahsulotlar → mijozlar → taʼminotchilar → boshlangʻich qoldiq qoralamalari
-     * (mode=POST — oʻtkaziladi). Katalogda xato qatorlar (mavjud karta va h.k.) oʻtkazib yuboriladi; qoldiq/qarz/kassada xato boʻlsa —
-     * hech narsa yozilmaydi (BQ1 qoidasi). Run qulflanadi ({@code FOR UPDATE}): ikkinchi parallel qoʻllash — «allaqachon qoʻllangan».
-     * Fayllar tekshirilgan fayllarning oʻzi boʻlishi shart (SHA-256).
-     */
-    @Transactional
-    MigrationApplyResult apply(Actor actor, ApplyRights rights, long runId, List<Upload> uploads, List<SheetPlan> plan, Mode mode) {
-        Map<String, Object> run = jdbc.sql("SELECT status, opening_date, created_by FROM migration_run WHERE id = :id FOR UPDATE")
+    /** Run: holat va sana. Faqat boshlagan xodim yoki hamma filialni koʻradigan; fayllar tekshirilganlarning oʻzi (SHA-256). */
+    private record Head(String status, LocalDate date) {}
+
+    private Head head(Actor actor, long runId, List<Upload> uploads, boolean lock) {
+        Head h = jdbc.sql("SELECT status, opening_date, created_by FROM migration_run WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
                 .param("id", runId)
-                .query((rs, n) -> Map.<String, Object>of("status", rs.getString(1), "date", rs.getObject(2, LocalDate.class), "by",
-                        rs.getLong(3)))
+                .query((rs, n) -> Map.entry(new Head(rs.getString(1), rs.getObject(2, LocalDate.class)), rs.getLong(3)))
                 .optional()
-                .filter(r -> actor.allBranches() || ((Long) r.get("by")) == actor.employeeId())
+                .filter(r -> actor.allBranches() || r.getValue() == actor.employeeId())
+                .map(Map.Entry::getKey)
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        if (!Status.CHECKED.name().equals(run.get("status"))) {
-            throw YuzplusException.conflict("migration.alreadyApplied");
-        }
-        LocalDate date = (LocalDate) run.get("date");
         List<String> hashes = jdbc.sql("SELECT sha256 FROM migration_run_file WHERE run_id = :id ORDER BY seq")
                 .param("id", runId).query(String.class).list();
         if (hashes.size() != uploads.size()) {
@@ -177,7 +174,45 @@ class Migrations {
                 throw YuzplusException.badRequest("migration.filesChanged");
             }
         }
+        return h;
+    }
 
+    /** KOʻCH-4: «Yetishmayotgan mahsulotlar» fayli (mahsulot shabloni ustunlarida). Hech narsa yozilmaydi. */
+    @Transactional(readOnly = true)
+    void missingProducts(Actor actor, OpeningImports.Rights rights, long runId, List<Upload> uploads, List<SheetPlan> plan, OutputStream out)
+            throws IOException {
+        Head h = head(actor, runId, uploads, false);
+        OpeningImports.Pending pending = pending(uploads, plan);
+        Set<OpeningImports.MissingProduct> missing = new java.util.LinkedHashSet<>();
+        for (Upload u : uploads) {
+            if (classify(u.bytes()).stream().anyMatch(g -> isOpening(g.kind()))) {
+                missing.addAll(opening.check(actor, rights, new ByteArrayInputStream(u.bytes()), name(u), h.date(), pending).missing());
+            }
+        }
+        MigrationExcel.missingProducts(List.copyOf(missing), out);
+    }
+
+    /** KOʻCH-4: xatolar fayli — xatoli qatorlar asl ustunlari bilan + «Xato» ustuni. */
+    @Transactional(readOnly = true)
+    void errors(Actor actor, long runId, List<Upload> uploads, List<MigrationExcel.ErrorRow> errors, MigrationExcel.Labels labels,
+            OutputStream out) throws IOException {
+        head(actor, runId, uploads, false);
+        MigrationExcel.errors(uploads.stream().map(Upload::bytes).toList(), uploads.stream().map(Migrations::name).toList(), errors, labels, out);
+    }
+
+    /**
+     * KOʻCH-3: qoʻllash — BITTA tranzaksiyada, tartib bilan: mahsulotlar → mijozlar → taʼminotchilar → boshlangʻich qoldiq qoralamalari
+     * (mode=POST — oʻtkaziladi). Katalogda xato qatorlar (mavjud karta va h.k.) oʻtkazib yuboriladi; qoldiq/qarz/kassada xato boʻlsa —
+     * hech narsa yozilmaydi (BQ1 qoidasi). Run qulflanadi ({@code FOR UPDATE}): ikkinchi parallel qoʻllash — «allaqachon qoʻllangan».
+     * Fayllar tekshirilgan fayllarning oʻzi boʻlishi shart (SHA-256).
+     */
+    @Transactional
+    MigrationApplyResult apply(Actor actor, ApplyRights rights, long runId, List<Upload> uploads, List<SheetPlan> plan, Mode mode) {
+        Head run = head(actor, runId, uploads, true);
+        if (!Status.CHECKED.name().equals(run.status())) {
+            throw YuzplusException.conflict("migration.alreadyApplied");
+        }
+        LocalDate date = run.date();
         for (SheetPlan p : plan) {
             if (!Set.of(SheetKind.PRODUCTS, SheetKind.CUSTOMERS, SheetKind.SUPPLIERS).contains(p.kind())) {
                 throw YuzplusException.badRequest("migration.badSheet", p.sheet());

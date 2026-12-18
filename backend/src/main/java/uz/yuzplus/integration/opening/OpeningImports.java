@@ -77,6 +77,12 @@ class OpeningImports {
         static final Pending NONE = new Pending(Set.of(), Set.of(), Set.of(), Set.of());
     }
 
+    /** KOʻCH-4: qoldiq faylida boʻlib katalogda yoʻq mahsulot (fayldagi kod, shtrix-kod, nom) — «Yetishmayotgan mahsulotlar» fayli uchun. */
+    record MissingProduct(String code, String barcode, String name) {}
+
+    /** KOʻCH: tekshiruv natijasi va yetishmayotgan mahsulotlar. */
+    record Checked(OpeningFilePreview preview, List<MissingProduct> missing) {}
+
     /** Tekshirishdagi vaqtinchalik id (faqat {@link #preview}; qoʻllashda haqiqiy yozuvlar oʻqiladi). */
     private static final long PENDING_ID = -2L;
 
@@ -136,6 +142,7 @@ class OpeningImports {
         final List<AccountRef> accounts = new ArrayList<>();
 
         Pending pending = Pending.NONE;
+        final Map<String, MissingProduct> missing = new LinkedHashMap<>();
 
         Plan(Actor actor, Rights rights, LocalDate cutoff) {
             this.actor = actor;
@@ -168,8 +175,14 @@ class OpeningImports {
     /** KOʻCH: {@code pending} — shu koʻchirishning mahsulot / mijoz / taʼminotchi varaqlarida yaratiladiganlar. */
     @Transactional(readOnly = true)
     OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Pending pending) {
+        return check(actor, rights, in, fileName, cutoff, pending).preview();
+    }
+
+    /** KOʻCH: tekshiruv + katalogda yoʻq mahsulotlar roʻyxati (hech narsa yozilmaydi). */
+    @Transactional(readOnly = true)
+    Checked check(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Pending pending) {
         Plan p = plan(actor, rights, in, cutoff, pending);
-        return toPreview(p, fileName);
+        return new Checked(toPreview(p, fileName), List.copyOf(p.missing.values()));
     }
 
     @Transactional
@@ -388,6 +401,9 @@ class OpeningImports {
         if (product == null) {
             String shown = firstNonEmpty(r.text(Field.PRODUCT_CODE), r.text(Field.BARCODE), r.text(Field.PRODUCT_NAME));
             p.error(sheet, row, shown.isEmpty() ? "openingImport.productRequired" : "openingImport.productUnknown", shown);
+            if (!shown.isEmpty()) {
+                p.missing.putIfAbsent(shown, new MissingProduct(r.text(Field.PRODUCT_CODE), r.text(Field.BARCODE), r.text(Field.PRODUCT_NAME)));
+            }
             return;
         }
         Long zone = goods.zone(w.id(), r.text(Field.ZONE)).orElse(null);
