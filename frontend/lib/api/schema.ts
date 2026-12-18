@@ -4220,6 +4220,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/migration/runs/{id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xatolar fayli (.xlsx)
+         * @description Ustada koʻrsatilgan xatolar: har varaqning xatoli qatorlari asl ustunlari bilan + «Xato» ustuni — tuzatib, qayta yuklash uchun.
+         */
+        post: operations["errors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/missing-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Yetishmayotgan mahsulotlar» fayli (.xlsx)
+         * @description Qoldiq faylida boʻlib katalogda va shu koʻchirishning mahsulot varaqlarida yoʻq mahsulotlar — mahsulot shabloni ustunlarida (kod, nom, shtrix-kod toʻldirilgan). Toʻldirib, ustaga «Mahsulotlar» varagʻi sifatida qayta yuklanadi.
+         */
+        post: operations["missingProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/runs/{id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yakuniy solishtirish: manba fayl ↔ dastur
+         * @description Har ombor (tovar) va filial × tur (qarz, kassa) boʻyicha: qatorlar, dona, summa. Tovar summasi — faqat prices.cost bilan.
+         */
+        get: operations["reconcile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/migration/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 100+ shabloni (.xlsx, 7 varaq)
+         * @description Mahsulotlar, Mijozlar, Taʼminotchilar (faqat sarlavha) va boshlangʻich qoldiqning 4 varagʻi (izoh va namuna bilan).
+         */
+        get: operations["template_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mobile/auth/login": {
         parameters: {
             query?: never;
@@ -16415,6 +16495,23 @@ export interface components {
             /** @enum {string} */
             status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
         };
+        MigrationErrorRow: {
+            /**
+             * Format: int32
+             * @description Fayl tartib raqami (0 dan)
+             */
+            file: number;
+            message: string;
+            /**
+             * Format: int32
+             * @description Excel qator raqami (1 dan); null — varaq yoki umumiy xato
+             */
+            row?: number;
+            sheet: string;
+        };
+        MigrationErrorsRequest: {
+            errors: components["schemas"]["MigrationErrorRow"][];
+        };
         MigrationFile: {
             name: string;
             prior?: components["schemas"]["MigrationPrior"];
@@ -16449,6 +16546,15 @@ export interface components {
             /** @enum {string} */
             status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
         };
+        MigrationReconcile: {
+            /** @description Hamma qatorlarda manba = dastur */
+            match: boolean;
+            rows: components["schemas"]["ReconcileRow"][];
+            /** Format: int64 */
+            runId: number;
+            /** @enum {string} */
+            status: "CHECKED" | "APPLIED" | "POSTED" | "FAILED";
+        };
         MigrationRun: {
             /** @description Qoldiq/qarz/kassada xato yoʻq va kamida bitta varaq tanildi */
             canApply: boolean;
@@ -16458,6 +16564,11 @@ export interface components {
             files: components["schemas"]["MigrationFile"][];
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int32
+             * @description Qoldiq faylida boʻlib katalogda (va shu koʻchirishda) yoʻq mahsulotlar soni — «Yetishmayotgan mahsulotlar» fayli
+             */
+            missingProducts: number;
             /** @description Qoldiq, qarz va kassa varaqlari bor har fayl uchun BQ1 tekshiruvi (hech narsa yozilmaydi) */
             opening: components["schemas"]["OpeningFilePreview"][];
             /** Format: date */
@@ -16503,6 +16614,7 @@ export interface components {
             sheet: string;
         };
         MigrationSummary: {
+            groups?: components["schemas"]["OpeningFileGroup"][];
             opening: components["schemas"]["OpeningFileSection"][];
             sheets: components["schemas"]["MigrationSheet"][];
         };
@@ -19628,6 +19740,31 @@ export interface components {
             /** @enum {string} */
             status: "MADE" | "SENT" | "SIGNED" | "DIFF";
             theirBalance?: string;
+        };
+        ReconcileRow: {
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            /** @description BQ hujjati raqami; null — hujjat topilmadi (almashtirilgan yoki yaratilmagan) */
+            document?: string;
+            documentStatus?: string;
+            match: boolean;
+            programAmount?: string;
+            /** Format: int64 */
+            programQty: number;
+            /** Format: int32 */
+            programRows: number;
+            /** @enum {string} */
+            section: "GOODS" | "CUSTOMER_DEBT" | "SUPPLIER_DEBT" | "MONEY";
+            /** @description Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa */
+            sourceAmount?: string;
+            /** Format: int64 */
+            sourceQty: number;
+            /** Format: int32 */
+            sourceRows: number;
+            warehouse?: string;
+            /** Format: int64 */
+            warehouseId?: number;
         };
         Reconciliation: {
             account: string;
@@ -28574,6 +28711,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MigrationApplyResult"];
                 };
+            };
+        };
+    };
+    errors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    errors?: components["schemas"]["MigrationErrorsRequest"];
+                    files?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    missingProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    files?: string[];
+                    plan?: components["schemas"]["MigrationApplyRequest"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationReconcile"];
+                };
+            };
+        };
+    };
+    template_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

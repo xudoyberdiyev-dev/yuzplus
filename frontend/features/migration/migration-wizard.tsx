@@ -9,6 +9,7 @@ import {
   Package,
   Pill,
   RefreshCw,
+  Scale,
   Truck,
   TriangleAlert,
   Users,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +36,7 @@ import { useFeature } from "@/features/auth/use-feature";
 import { formatIsoDate, parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import { importFields, type CpImportRole } from "@/features/counterparties/import-fields";
 import { MAX_FILE_MB } from "@/features/opening/smartup-import";
-import { autoMap, mappingProblems, PRODUCT_FIELDS, records, toCsv } from "@/features/products/import-model";
+import { autoMap, mappingProblems, PRODUCT_FIELDS, records } from "@/features/products/import-model";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -42,13 +44,19 @@ import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import {
   applyMigrationRun,
   MIGRATION_PERM,
+  getReconcile,
+  listRuns,
+  migrationErrorsXlsx,
+  missingProductsXlsx,
+  type MigrationReconcile,
+  type MigrationRunRow,
   priorFiles,
   startMigrationRun,
   type MigrationApplyResult,
   type MigrationMode,
   type SheetPlan,
 } from "./api";
-import { emptySection, issueRows, mergeSection, type Issue, type SectionSummary } from "./migration-model";
+import { emptySection, mergeSection, type Issue, type SectionSummary } from "./migration-model";
 import { guessSheet, OPENING_KINDS, SHEET_KINDS, type SheetGuess, type SheetKind } from "./sheet-kind";
 
 type ImportFile = components["schemas"]["ImportFile"];
@@ -96,6 +104,8 @@ interface CheckResult {
   runId: number;
   /** Mahsulot / mijoz / taʼminotchi varaqlari ustun moslashi (qoʻllashda shu yuboriladi). */
   plan: SheetPlan[];
+  /** Qoldiq faylida boʻlib katalogda yoʻq mahsulotlar soni. */
+  missingProducts: number;
 }
 
 function form(file: File) {
@@ -114,8 +124,8 @@ async function readFile(file: File): Promise<ImportFile> {
   );
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+function download(name: string, data: Blob) {
+  const url = URL.createObjectURL(data);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -149,6 +159,11 @@ export function MigrationWizard() {
   const [confirming, setConfirming] = useState(false);
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState<MigrationApplyResult | null>(null);
+  const [downloading, setDownloading] = useState<"errors" | "missing" | null>(null);
+  const [recon, setRecon] = useState<MigrationReconcile | null>(null);
+  const [reconLoading, setReconLoading] = useState(false);
+  const allowed = enabled && (me.data?.permissions ?? []).includes(MIGRATION_PERM);
+  const history = useQuery({ queryKey: ["migration", "runs"], queryFn: listRuns, enabled: allowed });
 
   if (me.isLoading) return <Skeleton className="h-64 w-full" />;
   const perms = me.data?.permissions ?? [];
@@ -295,7 +310,14 @@ export function MigrationWizard() {
           tone: "WARN",
           message: t("prior", { at: formatDateTime(new Date(p.at)), by: p.by }),
         });
-      setResult({ sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []), issues, openingBlocked, runId: run.id, plan });
+      setResult({
+        sections: SHEET_KINDS.flatMap((k) => sections.get(k) ?? []),
+        issues,
+        openingBlocked,
+        runId: run.id,
+        plan,
+        missingProducts: run.missingProducts,
+      });
       setStep(2);
     } catch (e) {
       setLocal(describeError(e).message ?? t("checkFailed"));
@@ -315,6 +337,8 @@ export function MigrationWizard() {
         mode,
       );
       setApplied(r);
+      setRecon(null);
+      void history.refetch();
       setConfirming(false);
       setStep(3);
       toast({ tone: "success", title: t(r.status === "POSTED" ? "apply.donePosted" : "apply.doneDraft") });
@@ -326,12 +350,62 @@ export function MigrationWizard() {
     }
   }
 
-  function downloadIssues() {
+  async function openReconcile() {
+    if (!applied) return;
+    setReconLoading(true);
+    setStep(4);
+    try {
+      setRecon(await getReconcile(applied.runId));
+    } catch (e) {
+      setLocal(describeError(e).message ?? t("recon.failed"));
+    } finally {
+      setReconLoading(false);
+    }
+  }
+
+  async function downloadIssues() {
     if (!result) return;
-    const header = [t("col.file"), t("col.sheet"), t("col.row"), t("col.tone"), t("col.message")];
-    const rows = issueRows(result.issues, (x) => (x === "ERROR" ? t("tone.ERROR") : t("tone.WARN")));
-    download("kochish_xatolar.csv", toCsv([header, ...rows]));
-    toast({ tone: "success", title: t("downloaded", { n: result.issues.length }) });
+    setDownloading("errors");
+    try {
+      const errors = result.issues.map((i) => ({
+        file: files.findIndex((f) => f.file.name === i.file),
+        sheet: i.sheet,
+        row: i.row,
+        message: `${i.tone === "ERROR" ? t("tone.ERROR") : t("tone.WARN")}: ${i.message}`,
+      }));
+      download(
+        "kochish_xatolar.xlsx",
+        await migrationErrorsXlsx(
+          result.runId,
+          files.map((f) => f.file),
+          errors,
+        ),
+      );
+      toast({ tone: "success", title: t("downloaded", { n: result.issues.length }) });
+    } catch (e) {
+      setLocal(describeError(e).message ?? t("downloadFailed"));
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  async function downloadMissing() {
+    if (!result) return;
+    setDownloading("missing");
+    try {
+      download(
+        "yetishmayotgan_mahsulotlar.xlsx",
+        await missingProductsXlsx(
+          result.runId,
+          files.map((f) => f.file),
+          result.plan,
+        ),
+      );
+    } catch (e) {
+      setLocal(describeError(e).message ?? t("downloadFailed"));
+    } finally {
+      setDownloading(null);
+    }
   }
 
   const sheetCount = files.reduce((n, f) => n + f.sheets.length, 0);
@@ -378,6 +452,63 @@ export function MigrationWizard() {
     },
   ];
 
+  const money = (v: string | null | undefined) => (v == null ? "—" : formatMoney(v));
+  const reconCols: TableColumn<MigrationReconcile["rows"][number]>[] = [
+    { key: "section", title: t("apply.col.section"), render: (r) => kindLabel(OPENING_SECTION[r.section] ?? "UNKNOWN") },
+    { key: "branch", title: t("apply.col.branch"), render: (r) => (r.warehouse ? `${r.branch} · ${r.warehouse}` : r.branch), wrap: true },
+    { key: "sRows", title: t("recon.sourceRows"), align: "right", mono: true, render: (r) => formatQuantity(r.sourceRows) },
+    { key: "pRows", title: t("recon.programRows"), align: "right", mono: true, render: (r) => formatQuantity(r.programRows) },
+    {
+      key: "qty",
+      title: t("recon.qty"),
+      align: "right",
+      mono: true,
+      render: (r) => (r.section === "GOODS" ? `${formatQuantity(r.sourceQty)} / ${formatQuantity(r.programQty)}` : "—"),
+    },
+    { key: "sAmount", title: t("recon.sourceAmount"), align: "right", mono: true, render: (r) => money(r.sourceAmount) },
+    { key: "pAmount", title: t("recon.programAmount"), align: "right", mono: true, render: (r) => money(r.programAmount) },
+    { key: "doc", title: t("apply.col.number"), mono: true, render: (r) => r.document ?? "—" },
+    {
+      key: "match",
+      title: t("apply.col.status"),
+      render: (r) =>
+        r.match ? (
+          <Badge tone="success" icon={CircleCheck}>
+            {t("recon.match")}
+          </Badge>
+        ) : (
+          <Badge tone="danger" icon={X}>
+            {t("recon.mismatch")}
+          </Badge>
+        ),
+    },
+  ];
+
+  const historyCols: TableColumn<MigrationRunRow>[] = [
+    { key: "at", title: t("history.at"), mono: true, render: (r) => formatDateTime(new Date(r.createdAt)) },
+    { key: "source", title: t("history.source"), render: (r) => t(`source.${r.source}`) },
+    { key: "files", title: t("history.files"), render: (r) => r.files.join(", "), wrap: true },
+    { key: "by", title: t("history.by"), render: (r) => r.createdBy },
+    {
+      key: "status",
+      title: t("apply.col.status"),
+      render: (r) =>
+        r.status === "POSTED" ? (
+          <Badge tone="success" icon={CircleCheck}>
+            {t("history.POSTED")}
+          </Badge>
+        ) : r.status === "APPLIED" ? (
+          <Badge tone="info" icon={FileSpreadsheet}>
+            {t("history.APPLIED")}
+          </Badge>
+        ) : (
+          <Badge tone="neutral" icon={CircleAlert}>
+            {t(`history.${r.status}`)}
+          </Badge>
+        ),
+    },
+  ];
+
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -414,6 +545,17 @@ export function MigrationWizard() {
             <Button onClick={() => (parseUzDate(date) ? (setLocal(null), setStep(1)) : setLocal(t("dateInvalid")))}>{t("next")}</Button>
           </div>
         </section>
+      ) : null}
+      {step === 0 ? (
+        <Table
+          caption={t("history.title")}
+          columns={historyCols}
+          rows={history.data ?? []}
+          rowKey={(r) => String(r.id)}
+          loading={history.isLoading}
+          density="compact"
+          emptyState={<EmptyState icon={FileSpreadsheet} title={t("history.emptyTitle")} description={t("history.empty")} />}
+        />
       ) : null}
 
       {step === 1 ? (
@@ -552,7 +694,18 @@ export function MigrationWizard() {
               <div className="flex w-full items-center gap-3">
                 <span className="font-semibold">{t("res.issuesN", { n: result.issues.length })}</span>
                 <span className="flex-1" />
-                <Button variant="secondary" icon={Download} disabled={result.issues.length === 0} onClick={downloadIssues}>
+                {result.missingProducts > 0 ? (
+                  <Button variant="secondary" icon={Download} loading={downloading === "missing"} onClick={() => void downloadMissing()}>
+                    {t("res.missing", { n: result.missingProducts })}
+                  </Button>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  icon={Download}
+                  disabled={result.issues.length === 0}
+                  loading={downloading === "errors"}
+                  onClick={() => void downloadIssues()}
+                >
                   {t("res.download")}
                 </Button>
               </div>
@@ -657,6 +810,35 @@ export function MigrationWizard() {
               density="compact"
             />
           ) : null}
+          <div className="flex justify-end">
+            <Button icon={Scale} onClick={() => void openReconcile()}>
+              {t("recon.open")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+      {step === 4 && applied ? (
+        <section className="flex flex-col gap-4">
+          {recon ? (
+            recon.match ? (
+              <Alert tone="success" icon={CircleCheck} title={t("recon.okTitle")}>
+                {t("recon.ok")}
+              </Alert>
+            ) : (
+              <Alert tone="danger" title={t("recon.diffTitle")}>
+                {t("recon.diff")}
+              </Alert>
+            )
+          ) : null}
+          <Table
+            caption={t("recon.title")}
+            columns={reconCols}
+            rows={recon?.rows ?? []}
+            rowKey={(r) => `${r.section}-${r.branchId}-${r.warehouseId ?? 0}`}
+            loading={reconLoading}
+            density="compact"
+            emptyState={<EmptyState icon={CircleAlert} title={t("recon.emptyTitle")} description={t("recon.empty")} />}
+          />
         </section>
       ) : null}
     </div>

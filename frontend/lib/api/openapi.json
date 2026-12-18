@@ -9207,6 +9207,134 @@
         "tags" : [ "migration" ]
       }
     },
+    "/api/migration/runs/{id}/errors" : {
+      "post" : {
+        "description" : "Ustada koʻrsatilgan xatolar: har varaqning xatoli qatorlari asl ustunlari bilan + «Xato» ustuni — tuzatib, qayta yuklash uchun.",
+        "operationId" : "errors",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "errors" : {
+                    "$ref" : "#/components/schemas/MigrationErrorsRequest"
+                  },
+                  "files" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string",
+                      "format" : "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xatolar fayli (.xlsx)",
+        "tags" : [ "migration" ]
+      }
+    },
+    "/api/migration/runs/{id}/missing-products" : {
+      "post" : {
+        "description" : "Qoldiq faylida boʻlib katalogda va shu koʻchirishning mahsulot varaqlarida yoʻq mahsulotlar — mahsulot shabloni ustunlarida (kod, nom, shtrix-kod toʻldirilgan). Toʻldirib, ustaga «Mahsulotlar» varagʻi sifatida qayta yuklanadi.",
+        "operationId" : "missingProducts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "files" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string",
+                      "format" : "binary"
+                    }
+                  },
+                  "plan" : {
+                    "$ref" : "#/components/schemas/MigrationApplyRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "«Yetishmayotgan mahsulotlar» fayli (.xlsx)",
+        "tags" : [ "migration" ]
+      }
+    },
+    "/api/migration/runs/{id}/reconcile" : {
+      "get" : {
+        "description" : "Har ombor (tovar) va filial × tur (qarz, kassa) boʻyicha: qatorlar, dona, summa. Tovar summasi — faqat prices.cost bilan.",
+        "operationId" : "reconcile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MigrationReconcile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Yakuniy solishtirish: manba fayl ↔ dastur",
+        "tags" : [ "migration" ]
+      }
+    },
+    "/api/migration/template" : {
+      "get" : {
+        "description" : "Mahsulotlar, Mijozlar, Taʼminotchilar (faqat sarlavha) va boshlangʻich qoldiqning 4 varagʻi (izoh va namuna bilan).",
+        "operationId" : "template_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "100+ shabloni (.xlsx, 7 varaq)",
+        "tags" : [ "migration" ]
+      }
+    },
     "/api/mobile/auth/login" : {
       "post" : {
         "operationId" : "login_1",
@@ -37419,6 +37547,46 @@
         },
         "required" : [ "catalog", "documents", "issues", "issuesTruncated", "runId", "status" ]
       },
+      "MigrationErrorRow" : {
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Fayl tartib raqami (0 dan)"
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Excel qator raqami (1 dan); null — varaq yoki umumiy xato"
+          },
+          "sheet" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "file", "message", "sheet" ]
+      },
+      "MigrationErrorsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MigrationErrorRow"
+            },
+            "maxItems" : 20000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "errors" ]
+      },
       "MigrationFile" : {
         "type" : "object",
         "properties" : {
@@ -37494,6 +37662,30 @@
         },
         "required" : [ "at", "by", "runId", "status" ]
       },
+      "MigrationReconcile" : {
+        "type" : "object",
+        "properties" : {
+          "match" : {
+            "type" : "boolean",
+            "description" : "Hamma qatorlarda manba = dastur"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReconcileRow"
+            }
+          },
+          "runId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CHECKED", "APPLIED", "POSTED", "FAILED" ]
+          }
+        },
+        "required" : [ "match", "rows", "runId", "status" ]
+      },
       "MigrationRun" : {
         "type" : "object",
         "properties" : {
@@ -37517,6 +37709,11 @@
           "id" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "missingProducts" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Qoldiq faylida boʻlib katalogda (va shu koʻchirishda) yoʻq mahsulotlar soni — «Yetishmayotgan mahsulotlar» fayli"
           },
           "opening" : {
             "type" : "array",
@@ -37544,7 +37741,7 @@
             "enum" : [ "CHECKED", "APPLIED", "POSTED", "FAILED" ]
           }
         },
-        "required" : [ "canApply", "createdAt", "createdBy", "files", "id", "opening", "openingDate", "sheets", "source", "status" ]
+        "required" : [ "canApply", "createdAt", "createdBy", "files", "id", "missingProducts", "opening", "openingDate", "sheets", "source", "status" ]
       },
       "MigrationRunRow" : {
         "type" : "object",
@@ -37618,6 +37815,12 @@
       "MigrationSummary" : {
         "type" : "object",
         "properties" : {
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OpeningFileGroup"
+            }
+          },
           "opening" : {
             "type" : "array",
             "items" : {
@@ -45060,6 +45263,63 @@
           }
         },
         "required" : [ "status" ]
+      },
+      "ReconcileRow" : {
+        "type" : "object",
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "document" : {
+            "type" : "string",
+            "description" : "BQ hujjati raqami; null — hujjat topilmadi (almashtirilgan yoki yaratilmagan)"
+          },
+          "documentStatus" : {
+            "type" : "string"
+          },
+          "match" : {
+            "type" : "boolean"
+          },
+          "programAmount" : {
+            "type" : "string"
+          },
+          "programQty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "programRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "section" : {
+            "type" : "string",
+            "enum" : [ "GOODS", "CUSTOMER_DEBT", "SUPPLIER_DEBT", "MONEY" ]
+          },
+          "sourceAmount" : {
+            "type" : "string",
+            "description" : "Tovar — tannarx jami (faqat prices.cost bilan); boshqalar — summa"
+          },
+          "sourceQty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sourceRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warehouse" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "branch", "branchId", "match", "programQty", "programRows", "section", "sourceQty", "sourceRows" ]
       },
       "Reconciliation" : {
         "type" : "object",

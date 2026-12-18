@@ -95,9 +95,10 @@
     "ready": "Mahsulot va kontragentlardagi xatoli qatorlar koʻchirishda oʻtkazib yuboriladi.",
     "issues": "Xatolar va ogohlantirishlar",
     "issuesN": "Xatolar va ogohlantirishlar: {n}",
-    "download": "Xatolarni yuklab olish",
+    "download": "Xatolarni Excel qilib yuklab olish",
     "noIssuesTitle": "Xato yoʻq",
-    "noIssues": "Barcha qatorlar tekshiruvdan oʻtdi."
+    "noIssues": "Barcha qatorlar tekshiruvdan oʻtdi.",
+    "missing": "Yetishmayotgan mahsulotlar: {n}"
   },
   "apply": {
     "title": "Qoʻllash",
@@ -129,5 +130,37 @@
       "branch": "Filial / ombor",
       "status": "Holat"
     }
+  },
+  "downloadFailed": "Faylni yuklab boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
+  "recon": {
+    "open": "Solishtirish",
+    "title": "Manba fayl va dastur",
+    "okTitle": "Hammasi toʻgʻri koʻchdi",
+    "ok": "Har ombor va filial boʻyicha fayldagi jami dasturdagi bilan bir xil.",
+    "diffTitle": "Farq bor",
+    "diff": "Qizil qatorlarda fayl va dastur jami farq qiladi. Qoralamani ochib tekshiring yoki faylni tuzatib, qayta koʻchiring.",
+    "emptyTitle": "Solishtiriladigan qoldiq yoʻq",
+    "empty": "Bu koʻchirishda qoldiq, qarz yoki kassa yoʻq edi.",
+    "failed": "Solishtirib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
+    "sourceRows": "Faylda, qator",
+    "programRows": "Dasturda, qator",
+    "qty": "Dona: fayl / dastur",
+    "sourceAmount": "Faylda, summa",
+    "programAmount": "Dasturda, summa",
+    "match": "Mos",
+    "mismatch": "Farq"
+  },
+  "history": {
+    "title": "Koʻchirishlar tarixi",
+    "emptyTitle": "Hali koʻchirish yoʻq",
+    "empty": "Fayllarni tekshirganingizda koʻchirish shu yerda paydo boʻladi.",
+    "at": "Sana",
+    "source": "Manba",
+    "files": "Fayllar",
+    "by": "Kim",
+    "CHECKED": "Tekshirildi",
+    "APPLIED": "Qoralama",
+    "POSTED": "Oʻtkazildi",
+    "FAILED": "Bajarilmadi"
   }
 }
