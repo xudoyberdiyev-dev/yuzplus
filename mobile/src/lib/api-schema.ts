@@ -6249,6 +6249,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platforma auditi
+         * @description Super admin amallari, yangidan eskiga; beforeId — sahifalash.
+         */
+        get: operations["audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies": {
         parameters: {
             query?: never;
@@ -6267,6 +6287,26 @@ export interface paths {
          * @description Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).
          */
         post: operations["create_14"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kompaniya kartasi
+         * @description Umumiy holat: xodimlar, filiallar, oxirgi faollik, platforma amallari. Savdo, qarz, mijoz maʼlumoti yoʻq.
+         */
+        get: operations["company_1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13163,6 +13203,19 @@ export interface components {
             /** Format: date-time */
             setupCompletedAt?: string;
         };
+        CompanyCard: {
+            /** Format: int64 */
+            activeBranches?: number;
+            /**
+             * Format: int64
+             * @description Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)
+             */
+            branches?: number;
+            company: components["schemas"]["CompanyRow"];
+            createdBy?: string;
+            recentAudit: components["schemas"]["PlatformAuditRow"][];
+            schema: string;
+        };
         CompanyList: {
             companies: components["schemas"]["CompanyRow"][];
             /** @description Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish */
@@ -18097,6 +18150,28 @@ export interface components {
             /** Format: date */
             today: string;
             total: components["schemas"]["PlanFactTotal"];
+        };
+        PlatformAuditPage: {
+            items: components["schemas"]["PlatformAuditRow"][];
+            /**
+             * Format: int64
+             * @description Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)
+             */
+            nextBeforeId?: number;
+        };
+        PlatformAuditRow: {
+            action: string;
+            actor?: string;
+            /** Format: int64 */
+            companyId?: number;
+            companyName?: string;
+            /** @description Tafsilot: «kalit=qiymat, …» */
+            details?: string;
+            /** Format: int64 */
+            id: number;
+            ip?: string;
+            /** Format: date-time */
+            occurredAt: string;
         };
         PlatformLogin: {
             code?: string;
@@ -31178,6 +31253,30 @@ export interface operations {
             };
         };
     };
+    audit: {
+        parameters: {
+            query?: {
+                beforeId?: number;
+                companyId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditPage"];
+                };
+            };
+        };
+    };
     companies: {
         parameters: {
             query?: never;
@@ -31218,6 +31317,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedCompany"];
+                };
+            };
+        };
+    };
+    company_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyCard"];
                 };
             };
         };
