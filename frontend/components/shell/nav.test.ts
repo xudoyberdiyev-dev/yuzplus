@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hubTabsFor, isNavActive, navigation, navigationFor } from "./nav";
+import { HUBS, hubTabsFor, isNavActive, isTabActive, navigation, navigationFor, navigationV2 } from "./nav";
 
 const keys = (perms: string[], home?: string) => navigationFor(perms, home).flatMap((g) => g.items.map((i) => i.key));
 
@@ -119,5 +119,178 @@ describe("yorliqli bandlar", () => {
     expect(href(["supplierBonus.confirm"], "supplier-debts")).toBe("/bonuses");
     // Koʻchirish — bitta roʻyxat har qanday koʻchirish ruxsati bilan
     expect(href(["transfer.zk"], "transfers")).toBe("/transfers");
+  });
+});
+
+describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
+  const v2keys = (perms: string[], home?: string) => navigationFor(perms, home, true).flatMap((g) => g.items.map((i) => i.key));
+  /** Direktor ruxsatlari (menyuga taʼsir qiladiganlari). */
+  const director = [
+    "messages.use",
+    "panels.monitor",
+    "orders.queue",
+    "orders.manage",
+    "approvals.director",
+    "shipments.view",
+    "labels.print",
+    "receipt.view",
+    "kk.view",
+    "avgsales.view",
+    "stock.view",
+    "expiry.view",
+    "transfer.view",
+    "inventory.view",
+    "qm.view",
+    "hc.view",
+    "qy.view",
+    "zcodes.view",
+    "opening.list",
+    "payments.view",
+    "cash.view",
+    "bank.view",
+    "invoices.view",
+    "cdebt.view",
+    "sdebt.view",
+    "recon.view",
+    "products.view",
+    "clients.view",
+    "suppliers.view",
+    "prices.view",
+    "prices.reference",
+    "salesZones.view",
+    "lookups.view",
+    "reports.all",
+    "reports.view",
+    "kpi.view",
+    "company.view",
+    "branches.view",
+    "warehouses.view",
+    "staff.view",
+    "roles.view",
+    "audit.view",
+    "settings.view",
+  ];
+
+  it("Direktor menyusi — snapshot (41 → 26 band, dizayn ui-1-direktor-menyu.png)", () => {
+    const groups = navigationFor(director, "director", true).map((g) => [g.key ?? "-", g.items.map((i) => `${i.key}→${i.href}`)]);
+    expect(groups).toMatchInlineSnapshot(`
+      [
+        [
+          "main",
+          [
+            "home→/",
+            "messages→/messages",
+            "monitoring→/warehouse",
+          ],
+        ],
+        [
+          "sales",
+          [
+            "orders→/orders",
+            "approvals→/approvals",
+            "shipments→/shipments",
+          ],
+        ],
+        [
+          "warehouse",
+          [
+            "receipts→/receipts",
+            "stock→/stock",
+            "expiry→/expiry",
+            "transfers→/transfers",
+            "inventory-counts→/inventory-counts",
+            "returns→/customer-returns",
+          ],
+        ],
+        [
+          "money",
+          [
+            "cashBank→/cash",
+            "invoices→/invoices",
+            "debts→/debts/customers",
+          ],
+        ],
+        [
+          "references",
+          [
+            "products→/products",
+            "customers→/customers",
+            "suppliers→/suppliers",
+            "prices→/prices",
+            "dictionaries→/dictionaries",
+          ],
+        ],
+        [
+          "analysis",
+          [
+            "directorAnalytics→/reports/director",
+            "reports→/reports",
+            "avgSales→/avg-sales",
+            "kpi→/kpi",
+          ],
+        ],
+        [
+          "admin",
+          [
+            "staffRoles→/settings/employees",
+            "settings→/settings",
+          ],
+        ],
+      ]
+    `);
+    expect(v2keys(director, "director")).toHaveLength(26);
+    expect(keys(director, "director").length).toBeGreaterThan(v2keys(director, "director").length);
+  });
+
+  it("hech bir sahifa yoʻqolmaydi: eski menyudagi har bir manzil yangi menyuda biror bandda faol", () => {
+    const oldHrefs = navigation.flatMap((g) => g.items).map((i) => i.href);
+    const v2items = navigationV2.flatMap((g) => g.items);
+    for (const href of oldHrefs)
+      expect(
+        v2items.some((i) => isNavActive(href, i)),
+        href,
+      ).toBe(true);
+    // Eski URL’lar (ichki sahifalar bilan) oʻz bandini yoqadi
+    const item = (k: string) => v2items.find((i) => i.key === k)!;
+    expect(isNavActive("/bank", item("cashBank"))).toBe(true);
+    expect(isNavActive("/payments/12", item("cashBank"))).toBe(true);
+    expect(isNavActive("/bonuses", item("debts"))).toBe(true);
+    expect(isNavActive("/reconciliations/3", item("debts"))).toBe(true);
+    expect(isNavActive("/expected-receipts/7", item("receipts"))).toBe(true);
+    expect(isNavActive("/box-labels", item("shipments"))).toBe(true);
+    expect(isNavActive("/sales-zones", item("prices"))).toBe(true);
+    expect(isNavActive("/opening/5", item("settings"))).toBe(true);
+    expect(isNavActive("/reserve-codes", item("settings"))).toBe(true);
+    expect(isNavActive("/company", item("settings"))).toBe(true);
+    expect(isNavActive("/settings/launch", item("settings"))).toBe(true);
+    expect(isNavActive("/settings/roles/3", item("settings"))).toBe(false);
+    expect(isNavActive("/settings/roles/3", item("staffRoles"))).toBe(true);
+    expect(isNavActive("/panel-monitor", item("monitoring"))).toBe(true);
+  });
+
+  it("boshqa rollar: panel rollari oʻzgarmaydi, Ombor mudirida Monitor, Kassirda faqat ruxsatli yorliq", () => {
+    expect(v2keys(["trip.driver"], "driver")).toEqual(["home", "driver"]);
+    expect(v2keys(["orders.view", "picking.do"], "picker")).toEqual(["home", "picking"]);
+    expect(v2keys(["orders.queue", "labels.print"], "keeper")).toEqual(["home", "warehouse", "orders", "shipments"]);
+    // Filial rahbari: Monitor — «Kuzatuv» ichida
+    expect(v2keys(["orders.queue", "panels.monitor"], "branch")).toEqual(["home", "monitoring", "orders"]);
+    expect(hubTabsFor("monitoring", ["orders.queue", "panels.monitor"]).map((t) => t.href)).toEqual(["/warehouse", "/panel-monitor"]);
+    const cashier = navigationFor(["cash.view", "payments.view"], "cashier", true).flatMap((g) => g.items);
+    expect(cashier.map((i) => i.key)).toEqual(["home", "cashBank"]);
+    expect(hubTabsFor("cashBank", ["cash.view", "payments.view"]).map((t) => t.key)).toEqual(["cashBankCash", "cashBankPayments"]);
+    // Faqat zaxira kodlar ruxsati — «Sozlamalar» → «Ishga tushirish»
+    expect(
+      navigationFor(["zcodes.view"], "", true)
+        .flatMap((g) => g.items)
+        .find((i) => i.key === "settings")?.href,
+    ).toBe("/settings/launch");
+  });
+
+  it("boʻlim yorliqlari: faol yorliq ichki sahifalarda ham", () => {
+    const settings = HUBS.settings;
+    expect(isTabActive("/settings", settings[0]!)).toBe(true);
+    expect(isTabActive("/settings/branches", settings[0]!)).toBe(false);
+    expect(isTabActive("/opening/3", settings[1]!)).toBe(true);
+    expect(isTabActive("/bonuses", HUBS.debts[1]!)).toBe(true);
   });
 });

@@ -115,7 +115,7 @@
     "done": "Avans hisobga olindi",
     "doneDescription": "{number} · {amount} soʻm",
     "button": "Avansni hisobga olish",
-    "title": "Avansni hisobga olish (AH)",
+    "title": "Avansni hisobga olish",
     "submit": "Hisobga olish",
     "summary": "Avans <num>{advance}</num> soʻm, ochiq qarz <num>{debt}</num> soʻm. Eng eski qarzlardan boshlab <num>{available}</num> soʻm yopiladi.",
     "amount": "Summa (ixtiyoriy)",

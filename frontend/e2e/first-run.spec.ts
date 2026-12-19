@@ -328,7 +328,7 @@ test("CEO: Ctrl+K — mahsulot (kirillda), sahifa va NO hujjati", async ({ page 
 
   await page.keyboard.press("Control+K");
   await page.getByRole("combobox", { name: "Qidirish" }).fill("NO-");
-  await page.getByRole("group", { name: "Narx oʻzgarishlari (NO)" }).getByRole("option").first().click();
+  await page.getByRole("group", { name: "Narx oʻzgarishlari" }).getByRole("option").first().click();
   // NO hujjati — toʻliq sahifa (prototip Prices → NO hujjati): sarlavha, maʼlumot kartasi, qatorlar
   await expect(page).toHaveURL(/\/prices\/changes\/\d+/);
   await expect(page.getByRole("heading", { name: /Narx oʻzgartirish NO-TSH-\d{6}/ })).toBeVisible();

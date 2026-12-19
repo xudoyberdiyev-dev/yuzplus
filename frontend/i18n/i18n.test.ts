@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navigation } from "@/components/shell/nav";
+import { navigation, navigationV2 } from "@/components/shell/nav";
 import overrides from "@/messages/uz-Cyrl.overrides.json";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -67,7 +67,7 @@ describe("lugʻatlar", () => {
   });
 
   it("menyu nomlari lugʻatdagi bilan bir xil", () => {
-    for (const g of navigation) {
+    for (const g of [...navigation, ...navigationV2]) {
       if (g.key) expect(uzLatn.navGroups[g.key]).toBe(g.title);
       for (const i of g.items) expect(uzLatn.nav[i.key]).toBe(i.label);
     }

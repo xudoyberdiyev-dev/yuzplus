@@ -469,7 +469,15 @@ export const navigationV2: NavGroup[] = [
     key: "warehouse",
     title: "Ombor",
     items: [
-      { key: "receipts", label: "Kirim", href: "/receipts", also: hubPages("receipts"), hub: "receipts", icon: PackagePlus, anyOf: hubAny("receipts") },
+      {
+        key: "receipts",
+        label: "Kirim",
+        href: "/receipts",
+        also: hubPages("receipts"),
+        hub: "receipts",
+        icon: PackagePlus,
+        anyOf: hubAny("receipts"),
+      },
       { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
       { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"] },
       {
@@ -503,9 +511,25 @@ export const navigationV2: NavGroup[] = [
     key: "money",
     title: "Pul",
     items: [
-      { key: "cashBank", label: "Kassa va bank", href: "/cash", also: hubPages("cashBank"), hub: "cashBank", icon: Banknote, anyOf: hubAny("cashBank") },
+      {
+        key: "cashBank",
+        label: "Kassa va bank",
+        href: "/cash",
+        also: hubPages("cashBank"),
+        hub: "cashBank",
+        icon: Banknote,
+        anyOf: hubAny("cashBank"),
+      },
       { key: "invoices", label: "Fakturalar", href: "/invoices", icon: FileText, anyOf: ["invoices.view"] },
-      { key: "debts", label: "Qarzlar", href: "/debts/customers", also: hubPages("debts"), hub: "debts", icon: HandCoins, anyOf: hubAny("debts") },
+      {
+        key: "debts",
+        label: "Qarzlar",
+        href: "/debts/customers",
+        also: hubPages("debts"),
+        hub: "debts",
+        icon: HandCoins,
+        anyOf: hubAny("debts"),
+      },
     ],
   },
   {

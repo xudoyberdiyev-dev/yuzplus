@@ -1103,7 +1103,7 @@ test("Ombor mudiri: QM ni qabul qiladi — tovar Karantinga, mijoz qarzi kamayad
   await page.goto("/customer-returns");
   await expect(page.getByRole("row", { name: /QM-/ }).first()).toContainText("Tasdiqlangan");
   // Qaytarish turlari yorligʻi: QM birinchi
-  await expect(page.getByRole("link", { name: "Mijozdan qaytarish (QM)", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Mijozdan qaytarish", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("CEO: Mijozlar — Excelʼdan yuklash (faylda takror STIR oʻtkazib yuboriladi)", async ({ page }) => {

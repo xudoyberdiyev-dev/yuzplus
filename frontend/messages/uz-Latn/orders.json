@@ -610,7 +610,7 @@
     "partialDoneHint": "Qaytgan tovar: {amount} soʻm",
     "partialTitle": "Qisman yetkazish · {customer}",
     "markPartial": "Qisman yetkazildi deb belgilash",
-    "partialIntro": "Mijoz olmagan miqdorni kiriting. Qaytgan qism asl sotuv narxida qaytarish (QM) boʻlib yoziladi, mijoz qarzi kamayadi, tovar omborga qaytadi (Karantin).",
+    "partialIntro": "Mijoz olmagan miqdorni kiriting. Qaytgan qism asl sotuv narxida qaytarish boʻlib yoziladi, mijoz qarzi kamayadi, tovar omborga qaytadi (Karantin).",
     "batch": "Partiya",
     "qtyPrice": "{qty} dona × {price} soʻm",
     "marked": " · markirovkali",

@@ -115,7 +115,7 @@
     "done": "Аванс зачтён",
     "doneDescription": "{number} · {amount} сум",
     "button": "Зачесть аванс",
-    "title": "Зачёт аванса (AH)",
+    "title": "Зачёт аванса",
     "submit": "Зачесть",
     "summary": "Аванс <num>{advance}</num> сум, открытый долг <num>{debt}</num> сум. Начиная с самых старых долгов будет закрыто <num>{available}</num> сум.",
     "amount": "Сумма (необязательно)",

@@ -44,7 +44,7 @@
       },
       "returns": {
         "title": "Qaytarishlar",
-        "description": "QM hujjatlari sabab, mijoz, mahsulot yoki kun boʻyicha; qaytarish ulushi."
+        "description": "Mijozdan qaytarish hujjatlari sabab, mijoz, mahsulot yoki kun boʻyicha; qaytarish ulushi."
       },
       "expenses": {
         "title": "Xarajatlar",
@@ -52,7 +52,7 @@
       },
       "branch-sales": {
         "title": "Filiallararo savdo",
-        "description": "FS hujjatlari, filiallar matritsasi va guruh ichidagi qarz."
+        "description": "Filiallararo savdo hujjatlari, filiallar matritsasi va guruh ichidagi qarz."
       },
       "operators": {
         "title": "Operatorlar savdosi",
@@ -287,13 +287,13 @@
       "PRODUCT": "Mahsulot",
       "DAY": "Kun"
     },
-    "documents": "QM hujjatlari",
+    "documents": "Mijozdan qaytarish hujjatlari",
     "amount": "Qaytarish",
     "rate": "Ulushi",
     "totalRate": "Qaytarish ulushi: {rate}",
     "productChip": "Mahsulot: {name}",
     "emptyTitle": "Bu davrda qaytarish yoʻq",
-    "note": "Qaytarish = QM hujjatlari (qisman yetkazish va mijoz qaytargan tovar), QQS bilan. Ulushi = qaytarish / shu davrdagi sotuv (yetkazilmaganlar kirmaydi). Mijoz qatorini bosing — uning mahsulotlari, mahsulot qatorini — sabablari."
+    "note": "Qaytarish = mijozdan qaytarish hujjatlari (qisman yetkazish va mijoz qaytargan tovar), QQS bilan. Ulushi = qaytarish / shu davrdagi sotuv (yetkazilmaganlar kirmaydi). Mijoz qatorini bosing — uning mahsulotlari, mahsulot qatorini — sabablari."
   },
   "saved": {
     "mine": "Mening hisobotlarim",

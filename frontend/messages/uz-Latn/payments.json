@@ -19,8 +19,8 @@
   "title": "Toʻlovlar",
   "tabs": {
     "label": "Toʻlov turi",
-    "mt": "Mijozdan (MT)",
-    "yt": "Yetkazib beruvchiga (YT)"
+    "mt": "Mijozdan",
+    "yt": "Yetkazib beruvchiga"
   },
   "col": {
     "number": "Raqam",
@@ -46,7 +46,7 @@
   },
   "ytCaption": "Yetkazib beruvchiga toʻlovlar",
   "ytEmpty": {
-    "title": "Hali YT yoʻq",
+    "title": "Hali yetkazib beruvchiga toʻlov yoʻq",
     "description": "Yetkazib beruvchiga toʻlov tasdiqdan soʻng oʻtkaziladi: summa eng eski kirim qarzidan yopiladi."
   },
   "currency": "soʻm",
@@ -261,8 +261,8 @@
     "c_due": "Toʻlov muddati",
     "c_sum": "Sotuv summasi",
     "c_sumYt": "Kirim summasi",
-    "c_ret": "Qaytarishlar (QM)",
-    "c_retYt": "Qaytarishlar (QY)",
+    "c_ret": "Qaytarishlar",
+    "c_retYt": "Qaytarishlar",
     "c_prior": "Avval toʻlangan",
     "c_left": "Qoldiq",
     "c_late": "Muddati oʻtgan",

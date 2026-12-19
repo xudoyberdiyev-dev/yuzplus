@@ -348,5 +348,58 @@
     "name": "Koʻchish ustasi",
     "desc": "Eski tizimdan (SmartUp, 1C, Excel) mahsulotlar, kontragentlar, qoldiq va qarzlarni bitta joyda koʻchirish.",
     "open": "Ustani ochish"
+  },
+  "launch": {
+    "title": "Ishga tushirish",
+    "sub": "Tizimni ishga tushirish uchun 8 qadam. Holat avtomatik hisoblanadi — qadamni bajarsangiz, bu yerda belgilanadi.",
+    "percent": "{p}% bajarildi",
+    "done": "Bajarildi",
+    "notDone": "Bajarilmagan",
+    "optional": "Ixtiyoriy",
+    "next": "Keyingi qadam",
+    "open": "Ochish",
+    "migrate": "Excelʼdan koʻchirish",
+    "count": "Hozir: {n} ta",
+    "countCustomers": "Mijozlar: {n} ta · eski qarz hujjatlari: {d} ta",
+    "companyDone": "Kompaniya maʼlumotlari kiritilgan",
+    "companyTodo": "Kompaniya maʼlumotlari hali kiritilmagan",
+    "completeTitle": "Ishga tushirish yakunlandi",
+    "completeHint": "Barcha majburiy qadamlar bajarilgan. Boshlangʻich qoldiq va Zaxira kodlar sahifalari shu yerdan ochiladi.",
+    "showSteps": "Qadamlarni koʻrsatish",
+    "hideSteps": "Qadamlarni yashirish",
+    "step": {
+      "COMPANY": {
+        "name": "Kompaniya",
+        "hint": "Nomi, STIR, rekvizitlar va logotip."
+      },
+      "BRANCHES": {
+        "name": "Filiallar",
+        "hint": "Kamida bitta faol filial."
+      },
+      "WAREHOUSES": {
+        "name": "Omborlar",
+        "hint": "Har filialda ombor va zonalar."
+      },
+      "EMPLOYEES": {
+        "name": "Xodimlar",
+        "hint": "Xodimlarni qoʻshing va rollarini belgilang (kamida 2 ta)."
+      },
+      "PRODUCTS": {
+        "name": "Mahsulotlar importi",
+        "hint": "Mahsulotlar roʻyxatini Excelʼdan yuklang yoki qoʻlda qoʻshing."
+      },
+      "OPENING_STOCK": {
+        "name": "Boshlangʻich qoldiq",
+        "hint": "Ishga tushirish sanasidagi ombor qoldigʻini kiriting va oʻtkazing."
+      },
+      "CUSTOMERS": {
+        "name": "Mijozlar va eski qarz",
+        "hint": "Mijozlar roʻyxati va ularning ishga tushirish sanasidagi qarzi."
+      },
+      "RESERVE_CODES": {
+        "name": "Zaxira kodlar",
+        "hint": "Markirovka zaxira kodlari — kerak boʻlsa."
+      }
+    }
   }
 }
