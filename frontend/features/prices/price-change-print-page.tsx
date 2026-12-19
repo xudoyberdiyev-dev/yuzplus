@@ -21,7 +21,11 @@ export function PriceChangePrintPage() {
   if (id === null) {
     return (
       <Shell>
-        <EmptyState icon={Tags} title="Hujjat tanlanmagan" description="Narxlar → narx oʻzgarishi hujjatini ochib, «Chop etish»ni bosing." />
+        <EmptyState
+          icon={Tags}
+          title="Hujjat tanlanmagan"
+          description="Narxlar → narx oʻzgarishi hujjatini ochib, «Chop etish»ni bosing."
+        />
       </Shell>
     );
   }

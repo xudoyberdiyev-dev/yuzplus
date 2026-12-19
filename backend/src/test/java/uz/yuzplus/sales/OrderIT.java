@@ -3736,6 +3736,21 @@ class OrderIT {
                 .andExpect(jsonPath("$.points[0].kind").value("ARRIVED"))
                 .andExpect(jsonPath("$.points[0].lat").value("41.311081"))
                 .andExpect(jsonPath("$.points[0].stopId").value(ct.stops()[0]));
+        // HT-3: mijoz nuqtasi — «Yetib keldim» va aniqligi past nuqta yozmaydi; yetkazilgan nuqta boʻsh boʻlsa yozadi, ustidan yozmaydi
+        long customer = jdbc.sql("SELECT o.customer_id FROM trip_stop s JOIN sales_order o ON o.id = s.order_id WHERE s.id = :s")
+                .param("s", ct.stops()[0]).query(Long.class).single();
+        jdbc.sql("UPDATE counterparty SET geo_lat = NULL, geo_lng = NULL, geo_source = NULL, geo_at = NULL WHERE id = :c").param("c", customer).update();
+        String geo = "SELECT coalesce(geo_lat::text || ',' || geo_lng::text || ',' || geo_source, '-') FROM counterparty WHERE id = :c";
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("-");
+        send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"DELIVERED\",\"lat\":41.2,\"lng\":69.1,\"accuracy\":500}")
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("-");
+        send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"DELIVERED\",\"lat\":41.311081,\"lng\":69.240562,\"accuracy\":15}")
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("41.311081,69.240562,DRIVER");
+        send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"PARTIAL\",\"lat\":40.1,\"lng\":68.1,\"accuracy\":5}")
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("41.311081,69.240562,DRIVER");
         // HD1: yangi reys haqida haydovchiga bildirishnoma; push tokeni ro'yxatdan o'tadi
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE employee_id = :e AND kind = 'trip.assigned'").param("e", ct.driver())
                         .query(Long.class).single())

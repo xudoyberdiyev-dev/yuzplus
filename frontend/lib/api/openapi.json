@@ -20412,6 +20412,25 @@
         "tags" : [ "setup-checklist" ]
       }
     },
+    "/api/setup-checklist/launch" : {
+      "get" : {
+        "operationId" : "launch",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LaunchChecklist"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ishga tushirish roʻyxati: kompaniya → filiallar → omborlar → xodimlar → mahsulotlar → boshlangʻich qoldiq → mijozlar va eski qarz → zaxira kodlar",
+        "tags" : [ "setup-checklist" ]
+      }
+    },
     "/api/setup/branches" : {
       "post" : {
         "operationId" : "createBranch",
@@ -36229,6 +36248,56 @@
           }
         },
         "required" : [ "amount", "date", "id", "number" ]
+      },
+      "LaunchChecklist" : {
+        "type" : "object",
+        "properties" : {
+          "complete" : {
+            "type" : "boolean",
+            "description" : "Barcha majburiy qadamlar bajarilgan"
+          },
+          "donePercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LaunchItem"
+            }
+          }
+        },
+        "required" : [ "complete", "donePercent", "items" ]
+      },
+      "LaunchItem" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Hozirgi soni (kompaniya — 0/1; mijozlar — mijozlar soni)"
+          },
+          "done" : {
+            "type" : "boolean"
+          },
+          "extra" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Faqat CUSTOMERS: oʻtkazilgan eski qarz hujjatlari (boshlangʻich qarz + koʻchish)"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "optional" : {
+            "type" : "boolean",
+            "description" : "Ixtiyoriy qadam — yakunlanish foiziga kirmaydi"
+          },
+          "step" : {
+            "type" : "string",
+            "enum" : [ "COMPANY", "BRANCHES", "WAREHOUSES", "EMPLOYEES", "PRODUCTS", "OPENING_STOCK", "CUSTOMERS", "RESERVE_CODES" ]
+          }
+        },
+        "required" : [ "count", "done", "extra", "link", "optional", "step" ]
       },
       "License" : {
         "type" : "object",

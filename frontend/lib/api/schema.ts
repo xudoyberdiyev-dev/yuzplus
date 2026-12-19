@@ -9319,6 +9319,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup-checklist/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ishga tushirish roʻyxati: kompaniya → filiallar → omborlar → xodimlar → mahsulotlar → boshlangʻich qoldiq → mijozlar va eski qarz → zaxira kodlar */
+        get: operations["launch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/branches": {
         parameters: {
             query?: never;
@@ -15908,6 +15925,31 @@ export interface components {
             /** Format: int64 */
             id: number;
             number: string;
+        };
+        LaunchChecklist: {
+            /** @description Barcha majburiy qadamlar bajarilgan */
+            complete: boolean;
+            /** Format: int32 */
+            donePercent: number;
+            items: components["schemas"]["LaunchItem"][];
+        };
+        LaunchItem: {
+            /**
+             * Format: int64
+             * @description Hozirgi soni (kompaniya — 0/1; mijozlar — mijozlar soni)
+             */
+            count: number;
+            done: boolean;
+            /**
+             * Format: int64
+             * @description Faqat CUSTOMERS: oʻtkazilgan eski qarz hujjatlari (boshlangʻich qarz + koʻchish)
+             */
+            extra: number;
+            link: string;
+            /** @description Ixtiyoriy qadam — yakunlanish foiziga kirmaydi */
+            optional: boolean;
+            /** @enum {string} */
+            step: "COMPANY" | "BRANCHES" | "WAREHOUSES" | "EMPLOYEES" | "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "RESERVE_CODES";
         };
         License: {
             controlledAllowed: boolean;
@@ -35829,6 +35871,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupChecklist"];
+                };
+            };
+        };
+    };
+    launch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchChecklist"];
                 };
             };
         };

@@ -52,10 +52,12 @@ class Trips {
     private final uz.yuzplus.notification.Notifications notifications;
     private final TripExpenses expenses;
     private final TripPayments stopPayments;
+    private final uz.yuzplus.catalog.CustomerLocations customerLocations;
 
     Trips(JdbcClient jdbc, OrderDispatch dispatch, DocumentSequenceService numbers, AuditLog audit, uz.yuzplus.finance.CustomerPayments payments,
             TripOrderListener settle, uz.yuzplus.finance.DriverShortages shortages, uz.yuzplus.notification.Notifications notifications,
-            TripExpenses expenses, TripPayments stopPayments) {
+            TripExpenses expenses, TripPayments stopPayments, uz.yuzplus.catalog.CustomerLocations customerLocations) {
+        this.customerLocations = customerLocations;
         this.stopPayments = stopPayments;
         this.expenses = expenses;
         this.notifications = notifications;
@@ -1033,7 +1035,19 @@ class Trips {
                 .param("lat", lat.setScale(6, java.math.RoundingMode.HALF_UP)).param("lng", lng.setScale(6, java.math.RoundingMode.HALF_UP))
                 .param("acc", accuracy).param("at", java.sql.Timestamp.from(at)).param("by", actor.employeeId())
                 .update();
+        // HT-3: yetkazilgan bekat nuqtasi — mijoz nuqtasi boʻsh boʻlsa toʻldiriladi (aniqlik ≤ 100 m yoki nomaʼlum)
+        if (stopId != null && (kind == TripModels.PointKind.DELIVERED || kind == TripModels.PointKind.PARTIAL)
+                && (accuracy == null || accuracy <= CUSTOMER_POINT_MAX_ACCURACY_M)) {
+            jdbc.sql("SELECT o.customer_id FROM trip_stop s JOIN sales_order o ON o.id = s.order_id WHERE s.id = :s")
+                    .param("s", stopId)
+                    .query(Long.class)
+                    .optional()
+                    .ifPresent(c -> customerLocations.fillIfEmpty(c, lat, lng, uz.yuzplus.catalog.CustomerLocations.Source.DRIVER, at));
+        }
     }
+
+    /** HT-3: mijoz nuqtasi uchun GPS aniqligi chegarasi (metr). */
+    static final int CUSTOMER_POINT_MAX_ACCURACY_M = 100;
 
     /** HD1: haydovchiga bildirishnoma (ilova ichida va push): yangi reys / reys o'zgardi / bekor qilindi. */
     private void driverNotice(long tripId, String text, String detail) {
