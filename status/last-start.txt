@@ -1,1 +1,1 @@
-▶️ 100+: 00:00 sessiya boshlandi — reja: KOʻCH-2 backend (migration_run, migration.run ruxsati, POST /api/migration/runs)
+▶️ 100+: 06:00 sessiya boshlandi — reja: KOʻCH tugagan — develop CI tekshiruvi va oyna hisoboti
