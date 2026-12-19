@@ -1617,6 +1617,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparties/{id}/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** HT-1: mijozning xaritadagi nuqtasini qoʻlda belgilash */
+        put: operations["setPoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/counterparties/{id}/products": {
         parameters: {
             query?: never;
@@ -18580,19 +18597,8 @@ export interface components {
             mid: string;
         };
         PointRequest: {
-            /** Format: int32 */
-            accuracy?: number;
-            /** @enum {string} */
-            kind: "ARRIVED" | "DELIVERED" | "PARTIAL" | "UNDELIVERED";
             lat: number;
             lng: number;
-            /**
-             * Format: date-time
-             * @description Qurilma vaqti (oflayn navbat)
-             */
-            recordedAt?: string;
-            /** Format: int64 */
-            stopId?: number;
         };
         PossibleDuplicate: {
             a: components["schemas"]["DupSide"];
@@ -25171,6 +25177,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LicenseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartyDetail"];
+                };
+            };
+        };
+    };
+    setPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointRequest"];
             };
         };
         responses: {

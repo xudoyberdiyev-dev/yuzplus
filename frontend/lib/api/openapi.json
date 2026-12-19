@@ -3802,6 +3802,44 @@
         "tags" : [ "counterparties" ]
       }
     },
+    "/api/counterparties/{id}/point" : {
+      "put" : {
+        "operationId" : "setPoint",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PointRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CounterpartyDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "HT-1: mijozning xaritadagi nuqtasini qoʻlda belgilash",
+        "tags" : [ "counterparties" ]
+      }
+    },
     "/api/counterparties/{id}/products" : {
       "get" : {
         "description" : "Ruxsat: suppliers.view + receipt.view. days — oxirgi N kun (30, 90), bo'sh — hammasi. Narx — faqat prices.cost (kirim qoidasi bilan bir xil). Filial — xodim ko'radiganlari.",
@@ -42373,15 +42411,6 @@
       "PointRequest" : {
         "type" : "object",
         "properties" : {
-          "accuracy" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 0
-          },
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "ARRIVED", "DELIVERED", "PARTIAL", "UNDELIVERED" ]
-          },
           "lat" : {
             "type" : "number",
             "maximum" : 90,
@@ -42391,18 +42420,9 @@
             "type" : "number",
             "maximum" : 180,
             "minimum" : -180
-          },
-          "recordedAt" : {
-            "type" : "string",
-            "format" : "date-time",
-            "description" : "Qurilma vaqti (oflayn navbat)"
-          },
-          "stopId" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         },
-        "required" : [ "kind", "lat", "lng" ]
+        "required" : [ "lat", "lng" ]
       },
       "PossibleDuplicate" : {
         "type" : "object",
