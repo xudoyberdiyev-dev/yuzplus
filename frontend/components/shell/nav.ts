@@ -87,12 +87,39 @@ export type HubTabKey =
   | "returnsWriteOffs"
   | "returnsSupplier"
   | "supplierDebtsDebts"
-  | "supplierDebtsBonus";
+  | "supplierDebtsBonus"
+  | "monitoringWarehouse"
+  | "monitoringPanels"
+  | "shipmentsList"
+  | "shipmentsLabels"
+  | "receiptsList"
+  | "receiptsExpected"
+  | "cashBankCash"
+  | "cashBankBank"
+  | "cashBankPayments"
+  | "debtsCustomers"
+  | "debtsSuppliers"
+  | "debtsRecon"
+  | "pricesList"
+  | "pricesReference"
+  | "pricesZones"
+  | "staffEmployees"
+  | "staffRoles"
+  | "settingsMain"
+  | "settingsLaunch"
+  | "settingsCompany"
+  | "settingsBranches"
+  | "settingsWarehouses"
+  | "settingsAudit";
 
 export interface HubTab {
   key: HubTabKey;
   href: string;
   anyOf: string[];
+  /** Faqat aynan shu manzilda faol. */
+  exact?: boolean;
+  /** Shu yorliqqa tegishli boshqa sahifalar (va ularning ichki sahifalari). */
+  also?: string[];
 }
 
 /** Koʻchirishning istalgan turini koʻrish ruxsatlari. */
@@ -104,6 +131,19 @@ export const TRANSFER_ANY = [
   "transfer.fs",
   "transfer.send",
   "transfer.receive",
+] as const;
+
+/** UI-2 «Ishga tushirish» roʻyxatini koʻrish: qadamlardan birini koʻra oladigan har kim. */
+export const LAUNCH_ANY = [
+  "settings.view",
+  "company.view",
+  "branches.view",
+  "warehouses.view",
+  "staff.view",
+  "opening.list",
+  "opening.view",
+  "zcodes.view",
+  "migration.run",
 ] as const;
 
 /** Bitta menyu bandi ostidagi sahifalar (prototip: «Koʻchirish», «Qaytarish va hisobdan chiqarish», YB qarzi → Bonus balans). */
@@ -127,14 +167,70 @@ export const HUBS = {
     { key: "supplierDebtsDebts", href: "/debts/suppliers", anyOf: ["sdebt.view"] },
     { key: "supplierDebtsBonus", href: "/bonuses", anyOf: ["sdebt.view", "supplierBonus.confirm"] },
   ],
+  // UI-1 (egasi 16.12 / 19.12.2026, «Yangi imkoniyatlar» kaliti): birlashgan menyu bandlari — sahifa tepasida boʻlim yorliqlari
+  monitoring: [
+    { key: "monitoringWarehouse", href: "/warehouse", anyOf: ["orders.queue"] },
+    { key: "monitoringPanels", href: "/panel-monitor", anyOf: ["panels.monitor"] },
+  ],
+  shipments: [
+    { key: "shipmentsList", href: "/shipments", anyOf: ["shipments.view"] },
+    { key: "shipmentsLabels", href: "/box-labels", anyOf: ["labels.print"] },
+  ],
+  receipts: [
+    { key: "receiptsList", href: "/receipts", anyOf: ["receipt.view"] },
+    { key: "receiptsExpected", href: "/expected-receipts", anyOf: ["kk.view", "kk.create", "kk.approve"] },
+  ],
+  cashBank: [
+    { key: "cashBankCash", href: "/cash", anyOf: ["cash.view"] },
+    { key: "cashBankBank", href: "/bank", anyOf: ["bank.view"] },
+    { key: "cashBankPayments", href: "/payments", anyOf: ["payments.view"] },
+  ],
+  debts: [
+    { key: "debtsCustomers", href: "/debts/customers", anyOf: ["cdebt.view"] },
+    { key: "debtsSuppliers", href: "/debts/suppliers", also: ["/bonuses"], anyOf: ["sdebt.view", "supplierBonus.confirm"] },
+    { key: "debtsRecon", href: "/reconciliations", anyOf: ["recon.view"] },
+  ],
+  prices: [
+    { key: "pricesList", href: "/prices", anyOf: ["prices.view"] },
+    { key: "pricesReference", href: "/reference-prices", anyOf: ["prices.reference"] },
+    { key: "pricesZones", href: "/sales-zones", anyOf: ["salesZones.view", "salesZones.edit"] },
+  ],
+  staff: [
+    { key: "staffEmployees", href: "/settings/employees", anyOf: ["staff.view"] },
+    { key: "staffRoles", href: "/settings/roles", anyOf: ["roles.view"] },
+  ],
+  settings: [
+    { key: "settingsMain", href: "/settings", exact: true, anyOf: ["settings.view"] },
+    {
+      key: "settingsLaunch",
+      href: "/settings/launch",
+      also: ["/opening", "/reserve-codes", "/settings/migration"],
+      anyOf: [...LAUNCH_ANY],
+    },
+    { key: "settingsCompany", href: "/company", anyOf: ["company.view", "company.edit"] },
+    { key: "settingsBranches", href: "/settings/branches", anyOf: ["branches.view"] },
+    { key: "settingsWarehouses", href: "/settings/warehouses", anyOf: ["warehouses.view"] },
+    { key: "settingsAudit", href: "/settings/audit", anyOf: ["audit.view"] },
+  ],
 } satisfies Record<string, HubTab[]>;
 
 export type HubKey = keyof typeof HUBS;
 
+/** Yorliq faolmi: oʻz manzili (yoki `also` sahifalari) va ularning ichki sahifalari. */
+export function isTabActive(pathname: string, tab: Pick<HubTab, "href" | "exact" | "also">): boolean {
+  const hit = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  return tab.exact ? pathname === tab.href || (tab.also ?? []).some(hit) : hit(tab.href) || (tab.also ?? []).some(hit);
+}
+
+/** Yorliqli bandning barcha sahifalari (menyuda band faol boʻlishi uchun). */
+const hubPages = (hub: HubKey): string[] => (HUBS[hub] as HubTab[]).flatMap((t) => [t.href, ...(t.also ?? [])]);
+/** Yorliqli bandni koʻrish: yorliqlardan birining ruxsati yetarli. */
+const hubAny = (hub: HubKey): string[] => [...new Set((HUBS[hub] as HubTab[]).flatMap((t) => t.anyOf))];
+
 /** Ruxsat boʻyicha koʻrinadigan yorliqlar (bittasi qolsa — yorliq qatori koʻrsatilmaydi). */
 export function hubTabsFor(hub: HubKey, permissions: string[] | undefined): HubTab[] {
   if (!permissions) return [];
-  return HUBS[hub].filter((t) => t.anyOf.some((k) => permissions.includes(k)));
+  return (HUBS[hub] as HubTab[]).filter((t) => t.anyOf.some((k) => permissions.includes(k)));
 }
 
 /** Koʻchirishning uch turi — bitta «Koʻchirish» bandi, sahifalarda yorliqlar. */
@@ -308,6 +404,171 @@ export const navigation: NavGroup[] = [
   },
 ];
 
+/**
+ * UI-1 (egasi 16.12.2026, «boshla» 19.12.2026 11:19): soddalashtirilgan menyu — `design/ui-soddalashtirish/ui-1-direktor-menyu.png`.
+ * Faqat «Yangi imkoniyatlar» kaliti yoqilganda. Hech bir sahifa oʻchmaydi: marshrut va ruxsatlar oʻsha, birlashgan bandlar
+ * sahifa tepasida yorliqlar bilan (`HUBS`); Boshlangʻich qoldiq, Zaxira kodlar — Sozlamalar → «Ishga tushirish» (UI-2).
+ */
+export const navigationV2: NavGroup[] = [
+  {
+    key: "main",
+    title: "Asosiy",
+    items: [
+      { key: "home", label: "Bosh sahifa", href: "/", icon: House },
+      { key: "messages", label: "Xabarlar", href: "/messages", icon: MessagesSquare, anyOf: ["messages.use"] },
+      // Rahbarga: Monitor + Panellar kuzatuvi (Ombor mudirida Monitor — oʻz paneli sifatida qoladi)
+      {
+        key: "monitoring",
+        label: "Kuzatuv",
+        href: "/panel-monitor",
+        also: hubPages("monitoring"),
+        hub: "monitoring",
+        icon: Eye,
+        anyOf: ["panels.monitor"],
+      },
+    ],
+  },
+  {
+    items: [
+      { key: "warehouse", label: "Monitor", href: "/warehouse", icon: MonitorDot, anyOf: ["orders.queue"], panel: "keeper" },
+      { key: "picking", label: "Yigʻish", href: "/picking", icon: ClipboardCheck, anyOf: ["picking.do"], panel: "picker" },
+      { key: "marking", label: "Markirovka", href: "/marking", icon: ScanLine, anyOf: ["marking.scan"], panel: "marker" },
+      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
+    ],
+  },
+  {
+    key: "sales",
+    title: "Savdo",
+    items: [
+      {
+        key: "orders",
+        label: "Buyurtmalar",
+        href: "/orders",
+        icon: ClipboardList,
+        anyOf: ["orders.create", "orders.manage", "orders.queue"],
+      },
+      {
+        key: "approvals",
+        label: "Tasdiqlash",
+        href: "/approvals",
+        icon: Stamp,
+        anyOf: ["approvals.view", "approvals.branch", "approvals.director"],
+      },
+      {
+        key: "shipments",
+        label: "Joʻnatish",
+        href: "/shipments",
+        also: hubPages("shipments"),
+        hub: "shipments",
+        icon: PackageCheck,
+        anyOf: hubAny("shipments"),
+      },
+    ],
+  },
+  {
+    key: "warehouse",
+    title: "Ombor",
+    items: [
+      { key: "receipts", label: "Kirim", href: "/receipts", also: hubPages("receipts"), hub: "receipts", icon: PackagePlus, anyOf: hubAny("receipts") },
+      { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
+      { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"] },
+      {
+        key: "transfers",
+        label: "Koʻchirish",
+        href: TRANSFER_PAGES[0],
+        also: [...TRANSFER_PAGES],
+        hub: "transfers",
+        icon: ArrowLeftRight,
+        anyOf: [...TRANSFER_ANY],
+      },
+      {
+        key: "inventory-counts",
+        label: "Inventarizatsiya",
+        href: "/inventory-counts",
+        icon: ClipboardCheck,
+        anyOf: ["inventory.view", "inventory.create", "inventory.count", "inventory.approve"],
+      },
+      {
+        key: "returns",
+        label: "Qaytarish va hisobdan chiqarish",
+        href: RETURN_PAGES[0],
+        also: [...RETURN_PAGES],
+        hub: "returns",
+        icon: PackageMinus,
+        anyOf: hubAny("returns"),
+      },
+    ],
+  },
+  {
+    key: "money",
+    title: "Pul",
+    items: [
+      { key: "cashBank", label: "Kassa va bank", href: "/cash", also: hubPages("cashBank"), hub: "cashBank", icon: Banknote, anyOf: hubAny("cashBank") },
+      { key: "invoices", label: "Fakturalar", href: "/invoices", icon: FileText, anyOf: ["invoices.view"] },
+      { key: "debts", label: "Qarzlar", href: "/debts/customers", also: hubPages("debts"), hub: "debts", icon: HandCoins, anyOf: hubAny("debts") },
+    ],
+  },
+  {
+    key: "references",
+    title: "Maʼlumotnomalar",
+    items: [
+      { key: "products", label: "Mahsulotlar", href: "/products", icon: Pill, anyOf: ["products.view"] },
+      { key: "customers", label: "Mijozlar", href: "/customers", icon: Users, anyOf: ["clients.view"] },
+      { key: "suppliers", label: "Yetkazib beruvchilar", href: "/suppliers", icon: Factory, anyOf: ["suppliers.view"] },
+      { key: "prices", label: "Narxlar", href: "/prices", also: hubPages("prices"), hub: "prices", icon: Tag, anyOf: hubAny("prices") },
+      { key: "dictionaries", label: "Boshqa maʼlumotnomalar", href: "/dictionaries", icon: List, anyOf: ["lookups.view"] },
+    ],
+  },
+  {
+    key: "analysis",
+    title: "Tahlil",
+    items: [
+      {
+        key: "directorAnalytics",
+        label: "Direktor analitikasi",
+        href: "/reports/director",
+        icon: ChartLine,
+        anyOf: ["reports.all", "reports.view"],
+      },
+      {
+        key: "reports",
+        label: "Hisobotlar",
+        href: "/reports",
+        not: ["/reports/director"],
+        icon: ChartColumn,
+        anyOf: ["reports.view", "reports.own", "reports.pickers", "reports.markers"],
+      },
+      { key: "avgSales", label: "Oʻrtacha sotuv", href: "/avg-sales", icon: TrendingUp, anyOf: ["avgsales.view"] },
+      { key: "kpi", label: "Operatorlar KPI", href: "/kpi", icon: Target, anyOf: ["kpi.view", "kpi.plan"] },
+    ],
+  },
+  {
+    key: "admin",
+    title: "Boshqaruv",
+    items: [
+      {
+        key: "staffRoles",
+        label: "Xodimlar va rollar",
+        href: "/settings/employees",
+        also: hubPages("staff"),
+        hub: "staff",
+        icon: UsersRound,
+        anyOf: hubAny("staff"),
+      },
+      {
+        key: "settings",
+        label: "Sozlamalar",
+        href: "/settings",
+        also: hubPages("settings"),
+        not: hubPages("staff"),
+        hub: "settings",
+        icon: Settings,
+        anyOf: hubAny("settings"),
+      },
+    ],
+  },
+];
+
 /** Band faolmi: oʻz manzili yoki `also` sahifalaridan biri (va ularning ichki sahifalari). */
 export function isNavActive(pathname: string, item: Pick<NavItem, "href" | "also" | "exact" | "not">): boolean {
   if (item.exact) return pathname === item.href;
@@ -319,9 +580,9 @@ export function isNavActive(pathname: string, item: Pick<NavItem, "href" | "also
 /** Ruxsatga qarab menyu (`home` — rolning bosh sahifasi; berilmasa panel bandlari ham qoladi — buyruqlar oynasi uchun): frontend faqat koʻrinishni boshqaradi, yakuniy ruxsat serverda. */
 const panelOf = (i: NavItem): readonly string[] => (typeof i.panel === "string" ? [i.panel] : (i.panel ?? []));
 
-export function navigationFor(permissions: string[] | undefined, home?: string): NavGroup[] {
+export function navigationFor(permissions: string[] | undefined, home?: string, v2 = false): NavGroup[] {
   if (!permissions) return [];
-  return navigation
+  return (v2 ? navigationV2 : navigation)
     .map((g) => ({
       ...g,
       items: g.items

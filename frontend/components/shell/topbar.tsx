@@ -12,7 +12,9 @@ import { LanguageChip } from "./language-chip";
 import { LiveSync } from "./live-sync";
 import { MessagesButton } from "./messages-button";
 import { MobileNav } from "./mobile-nav";
-import { isNavActive, navigation } from "./nav";
+import { useFeature } from "@/features/auth/use-feature";
+import { SectionTabs } from "./hub-tabs";
+import { isNavActive, navigation, navigationV2 } from "./nav";
 import { NotificationBell } from "./notification-bell";
 import { SearchButton } from "./search-button";
 import { ThemeButton } from "./theme-button";
@@ -23,8 +25,8 @@ export type PageTitleKey = keyof typeof pages;
 type TitleProps = { titleKey: PageTitleKey; title?: never } | { title: string; titleKey?: never };
 
 /** Joriy sahifaning menyu guruhi (`navGroups` kaliti) — sarlavha oldidagi «Guruh / Sahifa» uchun. */
-export function navGroupFor(pathname: string) {
-  return navigation.find((g) => g.key && g.items.some((i) => isNavActive(pathname, i)))?.key;
+export function navGroupFor(pathname: string, v2 = false) {
+  return (v2 ? navigationV2 : navigation).find((g) => g.key && g.items.some((i) => isNavActive(pathname, i)))?.key;
 }
 
 /** Yuqori panel (prototip): «Guruh / Sahifa», filial chipi (kod bilan), qidiruv (oʻrtada), xabarlar (O12), bildirishnomalar, til, avatar. */
@@ -32,8 +34,10 @@ export function TopBar(props: TitleProps) {
   const t = useTranslations();
   const pathname = usePathname();
   const title = props.titleKey ? t(`pages.${props.titleKey}`) : props.title;
-  const group = navGroupFor(pathname);
+  const v2 = useFeature("new_features");
+  const group = navGroupFor(pathname, v2);
   return (
+    <>
     <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:gap-4 md:px-6 print:hidden">
       <MobileNav />
       <div className="flex min-w-0 items-center gap-2 text-body">
@@ -61,6 +65,8 @@ export function TopBar(props: TitleProps) {
         <UserAvatar />
       </div>
     </header>
+    {v2 ? <SectionTabs /> : null}
+    </>
   );
 }
 

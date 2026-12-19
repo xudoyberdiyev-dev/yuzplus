@@ -43,5 +43,9 @@
   "boxLabels": "Этикетки коробок",
   "kpi": "KPI операторов",
   "directorAnalytics": "Аналитика директора",
-  "avgSales": "Средние продажи"
+  "avgSales": "Средние продажи",
+  "monitoring": "Наблюдение",
+  "cashBank": "Касса и банк",
+  "debts": "Долги",
+  "staffRoles": "Сотрудники и роли"
 }

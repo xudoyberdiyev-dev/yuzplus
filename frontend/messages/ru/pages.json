@@ -70,5 +70,6 @@
   "reportsPlanFact": "План и факт",
   "directorAnalytics": "Аналитика директора",
   "avgSales": "Средние продажи",
-  "settingsMigration": "Мастер переноса данных"
+  "settingsMigration": "Мастер переноса данных",
+  "launch": "Запуск системы"
 }
