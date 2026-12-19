@@ -13580,6 +13580,8 @@ export interface components {
             /** @description Faqat xodim ko'ra oladigan filiallar */
             contracts: components["schemas"]["Contract"][];
             customer: boolean;
+            /** @description HT-1: tuman / shahar */
+            district?: components["schemas"]["Ref"];
             email?: string;
             /** Format: int64 */
             id: number;
@@ -13590,6 +13592,8 @@ export interface components {
             name: string;
             note?: string;
             phone?: string;
+            /** @description HT-1/HT-3: xaritadagi nuqta */
+            point?: components["schemas"]["GeoPoint"];
             region?: components["schemas"]["Ref"];
             supplier: boolean;
             /** @description Faqat xodim ko'ra oladigan filiallar */
@@ -15025,6 +15029,13 @@ export interface components {
             /** @enum {string} */
             kind: "WRITE_OFF" | "RETURN";
             note: string;
+        };
+        GeoPoint: {
+            /** Format: date-time */
+            at: string;
+            lat: string;
+            lng: string;
+            source: string;
         };
         /** @description Filiallararo qarz: debitor filial kreditor filialga qarzdor */
         GroupDebtRow: {

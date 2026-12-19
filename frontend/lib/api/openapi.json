@@ -30187,6 +30187,10 @@
           "customer" : {
             "type" : "boolean"
           },
+          "district" : {
+            "$ref" : "#/components/schemas/Ref",
+            "description" : "HT-1: tuman / shahar"
+          },
           "email" : {
             "type" : "string"
           },
@@ -30215,6 +30219,10 @@
           },
           "phone" : {
             "type" : "string"
+          },
+          "point" : {
+            "$ref" : "#/components/schemas/GeoPoint",
+            "description" : "HT-1/HT-3: xaritadagi nuqta"
           },
           "region" : {
             "$ref" : "#/components/schemas/Ref"
@@ -33928,6 +33936,25 @@
           }
         },
         "required" : [ "kind", "note" ]
+      },
+      "GeoPoint" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lat" : {
+            "type" : "string"
+          },
+          "lng" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "lat", "lng", "source" ]
       },
       "GroupDebtRow" : {
         "type" : "object",
