@@ -176,7 +176,7 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
     expect(groups).toMatchInlineSnapshot(`
       [
         [
-          "main",
+          "-",
           [
             "home→/",
             "messages→/messages",

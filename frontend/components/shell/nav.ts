@@ -411,8 +411,7 @@ export const navigation: NavGroup[] = [
  */
 export const navigationV2: NavGroup[] = [
   {
-    key: "main",
-    title: "Asosiy",
+    // Sarlavhasiz — doim ochiq (yigʻilmaydi)
     items: [
       { key: "home", label: "Bosh sahifa", href: "/", icon: House },
       { key: "messages", label: "Xabarlar", href: "/messages", icon: MessagesSquare, anyOf: ["messages.use"] },

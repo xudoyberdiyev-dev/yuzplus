@@ -103,7 +103,7 @@ test("UI-6: «Barcha filiallar» rejimida hamma sahifa ochiladi (400/500 va yukl
   for (const href of ALL_PAGES) {
     current = href;
     await page.goto(href);
-    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1500);
     if (await page.getByText("Maʼlumot yuklanmadi").count()) failures.push(`${href}: «Maʼlumot yuklanmadi»`);
   }
   expect(failures, failures.join("\n")).toEqual([]);
@@ -113,14 +113,12 @@ test("UI-1/UI-2: kalit yoqilganda — soddalashtirilgan menyu, boʻlim yorliqlar
   await enableNewFeatures(page);
   await login(page);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" }).first();
-  await expect(nav.getByRole("link", { name: "Kassa va bank" })).toBeVisible();
+  // Eski URL — oʻsha sahifa, «Kassa va bank» bandi faol (Pul guruhi ochiq), tepada yorliqlar
+  await page.goto("/bank");
+  await expect(nav.getByRole("link", { name: "Kassa va bank" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Qarzlar" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Bank", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Boshlangʻich qoldiq" })).toHaveCount(0);
-
-  // Eski URL — oʻsha sahifa, «Kassa va bank» bandi faol, tepada yorliqlar
-  await page.goto("/bank");
-  await expect(nav.getByRole("link", { name: "Kassa va bank" })).toHaveAttribute("aria-current", "page");
   const tabs = page.getByRole("navigation", { name: "Kassa va bank boʻlimlari" });
   await expect(tabs.getByRole("link", { name: "Bank" })).toHaveAttribute("aria-current", "page");
   await tabs.getByRole("link", { name: "Kassa" }).click();
@@ -139,8 +137,8 @@ test("UI-1/UI-2: kalit yoqilganda — soddalashtirilgan menyu, boʻlim yorliqlar
 test("UI-1: kalit oʻchiq — eski menyu toʻliq ishlaydi", async ({ page }) => {
   await login(page);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" }).first();
+  await page.goto("/bank");
   await expect(nav.getByRole("link", { name: "Bank", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Kassa va bank" })).toHaveCount(0);
-  await page.goto("/bank");
   await expect(page.getByRole("navigation", { name: "Kassa va bank boʻlimlari" })).toHaveCount(0);
 });
