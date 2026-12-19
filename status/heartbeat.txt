@@ -1,1 +1,1 @@
-19.12.2026 15:02 — backend+frontend CI yashil, e2e kutilmoqda
+19.12.2026 15:17 — e2e kutilmoqda; HT nuqta (qoʻlda) tayyor, keyin push
