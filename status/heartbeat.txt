@@ -1,1 +1,1 @@
-2026-12-17T01:40:35Z OQ skrinshotlar kutilmoqda
+19.12.2026 14:18 — UI-1/2/5 yozildi, CI (OpenAPI) kutilmoqda; UI-6 e2e tayyor
