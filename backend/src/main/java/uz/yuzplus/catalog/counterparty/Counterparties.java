@@ -20,6 +20,7 @@ import uz.yuzplus.catalog.counterparty.CounterpartyModels.Contact;
 import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.ContactRequest;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.Contract;
+import uz.yuzplus.catalog.counterparty.CounterpartyModels.GeoPoint;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.ContractRequest;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.CounterpartyDetail;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.CounterpartyRequest;
@@ -181,6 +182,16 @@ class Counterparties {
                 .stream()
                 .filter(t -> actor.canAccessBranch(t.branchId()))
                 .toList();
+        record Geo(Ref district, GeoPoint point) {}
+        Geo geo = jdbc.sql("""
+                SELECT c.district_id, d.name AS district, c.geo_lat, c.geo_lng, c.geo_source, c.geo_at
+                FROM counterparty c LEFT JOIN district d ON d.id = c.district_id WHERE c.id = :id""")
+                .param("id", id)
+                .query((rs, n) -> new Geo(ref(rs, "district_id", "district"),
+                        rs.getBigDecimal("geo_lat") == null ? null
+                                : new GeoPoint(rs.getBigDecimal("geo_lat").toPlainString(), rs.getBigDecimal("geo_lng").toPlainString(),
+                                        rs.getString("geo_source"), rs.getTimestamp("geo_at").toInstant())))
+                .single();
         List<Contact> contacts = jdbc.sql("""
                 SELECT name, job_title, phone FROM counterparty_contact WHERE counterparty_id = :id ORDER BY sort_order""")
                 .param("id", id)
@@ -190,7 +201,7 @@ class Counterparties {
                 b.kind() == null ? null : Kind.valueOf(b.kind()),
                 b.regionId() == null ? null : new Ref(b.regionId(), b.region()), b.address(), b.phone(), b.contactPerson(), b.email(),
                 b.bankName(), b.bankAccount(), b.bankMfo(), b.vatCode(), b.note(), b.blocked(), b.blockedReason(), b.active(),
-                licenses, contacts, contracts, terms, b.treasuryAccount(), b.treasuryTin()));
+                licenses, contacts, contracts, terms, b.treasuryAccount(), b.treasuryTin(), geo.district(), geo.point()));
     }
 
     // ===== Karta =====

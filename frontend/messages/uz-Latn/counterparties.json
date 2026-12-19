@@ -355,7 +355,15 @@
     "bonusPending": "Kutilayotgan",
     "bonusPendingN": "{n} ta kirim boʻyicha bonus",
     "treasuryAccount": "Gʻazna H/R",
-    "treasuryTin": "Gʻazna STIR"
+    "treasuryTin": "Gʻazna STIR",
+    "district": "Tuman / shahar",
+    "point": "Xaritadagi nuqta",
+    "pointValue": "{lat}, {lng} · {source}, {date}",
+    "pointSource": {
+      "DRIVER": "haydovchi GPS",
+      "AGENT": "agent",
+      "MANUAL": "qoʻlda"
+    }
   },
   "docs": {
     "tab": {

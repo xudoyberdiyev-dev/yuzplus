@@ -22,7 +22,8 @@ import { api, unwrap } from "@/lib/api/client";
 import { useMe } from "@/features/auth/session";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
+import { useFeature } from "@/features/auth/use-feature";
 
 import {
   canBlockCard,
@@ -153,6 +154,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
   const tl = useTranslations("counterparties.overview");
   const td = useTranslations("counterparties.docs");
   const me = useMe();
+  const v2 = useFeature("new_features");
   const customers = role === "CUSTOMER";
   const canEdit = canEditCard(me.data?.permissions, c.customer, c.supplier);
   const canBlock = canBlockCard(me.data?.permissions, c.customer, c.supplier);
@@ -313,6 +315,24 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
                 [t("tin"), fmtTin(c.tin), true],
                 [t("kind"), c.kind ? tl(`kind.${c.kind}`) : null],
                 [t("region"), c.region?.name],
+                // HT-1/HT-3 («Yangi imkoniyatlar» kaliti): tuman va xaritadagi nuqta
+                ...(v2 && c.customer
+                  ? ([
+                      [t("district"), c.district?.name],
+                      [
+                        t("point"),
+                        c.point
+                          ? t("pointValue", {
+                              lat: c.point.lat,
+                              lng: c.point.lng,
+                              source: t(`pointSource.${c.point.source as "DRIVER" | "AGENT" | "MANUAL"}`),
+                              date: formatDate(new Date(c.point.at)),
+                            })
+                          : null,
+                        true,
+                      ],
+                    ] as [string, ReactNode, boolean?][])
+                  : []),
                 [t("address"), c.address],
                 [t("phone"), c.phone, true],
                 [t("email"), c.email],

@@ -92,7 +92,12 @@ final class CounterpartyModels {
             @Schema(description = "Faqat xodim ko'ra oladigan filiallar") List<Contract> contracts,
             @Schema(description = "Faqat xodim ko'ra oladigan filiallar") List<Terms> terms,
             @Schema(nullable = true, description = "G'azna hisob raqami (byudjet tashkilotlari, FT6)") String treasuryAccount,
-            @Schema(nullable = true, description = "G'azna STIR (FT6)") String treasuryTin) {}
+            @Schema(nullable = true, description = "G'azna STIR (FT6)") String treasuryTin,
+            @Schema(nullable = true, description = "HT-1: tuman / shahar") Ref district,
+            @Schema(nullable = true, description = "HT-1/HT-3: xaritadagi nuqta") GeoPoint point) {}
+
+    /** HT: mijoz nuqtasi — kenglik/uzunlik (satr, 6 xona), manba (DRIVER / AGENT / MANUAL) va vaqti. */
+    record GeoPoint(String lat, String lng, String source, java.time.Instant at) {}
 
     record CounterpartyRequest(
             @NotBlank(message = "{validation.required}") @Pattern(regexp = "^([0-9]{9}|[0-9]{14})$", message = "{validation.counterpartyTin}") String tin,

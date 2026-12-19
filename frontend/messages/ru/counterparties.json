@@ -355,7 +355,15 @@
     "bonusPending": "Ожидается",
     "bonusPendingN": "Бонус по {n} приходам",
     "treasuryAccount": "Казначейский р/с",
-    "treasuryTin": "ИНН казначейства"
+    "treasuryTin": "ИНН казначейства",
+    "district": "Район / город",
+    "point": "Точка на карте",
+    "pointValue": "{lat}, {lng} · {source}, {date}",
+    "pointSource": {
+      "DRIVER": "GPS водителя",
+      "AGENT": "агент",
+      "MANUAL": "вручную"
+    }
   },
   "docs": {
     "tab": {

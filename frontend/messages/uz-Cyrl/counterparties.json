@@ -355,7 +355,15 @@
     "bonusPending": "Кутилаётган",
     "bonusPendingN": "{n} та кирим бўйича бонус",
     "treasuryAccount": "Ғазна Ҳ/Р",
-    "treasuryTin": "Ғазна СТИР"
+    "treasuryTin": "Ғазна СТИР",
+    "district": "Туман / шаҳар",
+    "point": "Харитадаги нуқта",
+    "pointValue": "{lat}, {lng} · {source}, {date}",
+    "pointSource": {
+      "DRIVER": "ҳайдовчи ГПС",
+      "AGENT": "агент",
+      "MANUAL": "қўлда"
+    }
   },
   "docs": {
     "tab": {
