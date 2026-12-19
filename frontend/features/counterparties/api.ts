@@ -127,6 +127,12 @@ export const useSaveCounterparty = () =>
       : unwrap(api.POST("/api/counterparties", { body })),
   );
 
+/** HT-1: xaritadagi nuqtani qoʻlda belgilash. */
+export const useSetCounterpartyPoint = () =>
+  useCpMutation(({ id, lat, lng }: { id: number; lat: string; lng: string }) =>
+    unwrap(api.PUT("/api/counterparties/{id}/point", { params: { path: { id } }, body: { lat: Number(lat), lng: Number(lng) } })),
+  );
+
 export const useBlockCounterparty = () =>
   useCpMutation(({ id, reason }: { id: number; reason: string | null }) =>
     reason === null

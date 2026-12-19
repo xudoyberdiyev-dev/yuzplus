@@ -363,7 +363,16 @@
       "DRIVER": "haydovchi GPS",
       "AGENT": "agent",
       "MANUAL": "qoʻlda"
-    }
+    },
+    "pointEmpty": "Hali belgilanmagan — haydovchi birinchi yetkazishda avtomatik toʻldiriladi",
+    "pointSet": "Qoʻlda belgilash",
+    "pointTitle": "Xaritadagi nuqta",
+    "pointSave": "Saqlash",
+    "pointSaved": "Nuqta saqlandi",
+    "pointFailed": "Nuqta saqlanmadi — qayta urinib koʻring",
+    "pointField": "Koordinata (kenglik, uzunlik)",
+    "pointHint": "Xaritadan nusxa oling, masalan: 39.654200, 66.959700",
+    "pointInvalid": "Koordinata notoʻgʻri — ikki son, masalan: 39.654200, 66.959700"
   },
   "docs": {
     "tab": {

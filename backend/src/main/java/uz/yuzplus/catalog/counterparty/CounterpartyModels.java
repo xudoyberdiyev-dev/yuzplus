@@ -96,6 +96,11 @@ final class CounterpartyModels {
             @Schema(nullable = true, description = "HT-1: tuman / shahar") Ref district,
             @Schema(nullable = true, description = "HT-1/HT-3: xaritadagi nuqta") GeoPoint point) {}
 
+    /** HT-1: nuqtani qoʻlda belgilash (mijoz kartasida). */
+    record PointRequest(
+            @jakarta.validation.constraints.NotNull(message = "{validation.required}") @jakarta.validation.constraints.DecimalMin("-90") @jakarta.validation.constraints.DecimalMax("90") java.math.BigDecimal lat,
+            @jakarta.validation.constraints.NotNull(message = "{validation.required}") @jakarta.validation.constraints.DecimalMin("-180") @jakarta.validation.constraints.DecimalMax("180") java.math.BigDecimal lng) {}
+
     /** HT: mijoz nuqtasi — kenglik/uzunlik (satr, 6 xona), manba (DRIVER / AGENT / MANUAL) va vaqti. */
     record GeoPoint(String lat, String lng, String source, java.time.Instant at) {}
 

@@ -382,6 +382,19 @@ class CounterpartyController {
         return detail(id);
     }
 
+    @PutMapping("/{id}/point")
+    @PreAuthorize("hasAuthority('clients.create')")
+    @Operation(summary = "HT-1: mijozning xaritadagi nuqtasini qoʻlda belgilash")
+    CounterpartyDetail setPoint(@PathVariable long id, @Valid @RequestBody CounterpartyModels.PointRequest r, Authentication auth) {
+        CounterpartyDetail current = detail(id);
+        if (!current.customer()) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        requireEdit(auth, true, false);
+        counterparties.setPoint(id, r.lat(), r.lng());
+        return detail(id);
+    }
+
     @PostMapping("/{id}/block")
     @PreAuthorize("hasAnyAuthority('clients.block', 'suppliers.block')")
     @Operation(summary = "Bloklash", description = "Bloklangan mijozga buyurtma kiritilmaydi.")

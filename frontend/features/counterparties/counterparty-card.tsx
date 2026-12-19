@@ -23,6 +23,9 @@ import { useMe } from "@/features/auth/session";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
+import { Modal } from "@/components/ui/modal";
+import { TextField } from "@/components/ui/text-field";
+import { mapHref, parseCoords } from "./point-model";
 import { useFeature } from "@/features/auth/use-feature";
 
 import {
@@ -31,6 +34,7 @@ import {
   formatIsoDate,
   useActivateCounterparty,
   useBlockCounterparty,
+  useSetCounterpartyPoint,
   useCounterparty,
   useCounterpartySummary,
   type CounterpartyDetail,
@@ -319,18 +323,7 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
                 ...(v2 && c.customer
                   ? ([
                       [t("district"), c.district?.name],
-                      [
-                        t("point"),
-                        c.point
-                          ? t("pointValue", {
-                              lat: c.point.lat,
-                              lng: c.point.lng,
-                              source: t(`pointSource.${c.point.source as "DRIVER" | "AGENT" | "MANUAL"}`),
-                              date: formatDate(new Date(c.point.at)),
-                            })
-                          : null,
-                        true,
-                      ],
+                      [t("point"), <PointValue key="point" c={c} canEdit={canEdit} />],
                     ] as [string, ReactNode, boolean?][])
                   : []),
                 [t("address"), c.address],
@@ -534,5 +527,75 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** HT-1/HT-3: xaritadagi nuqta — manba va sana, xaritada ochish; tahrirlash huquqi boʻlsa qoʻlda belgilash. */
+function PointValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean }) {
+  const t = useTranslations("counterparties.card");
+  const save = useSetCounterpartyPoint();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const parsed = parseCoords(text);
+  const p = c.point;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {p ? (
+        <a href={mapHref(p.lat, p.lng)} target="_blank" rel="noreferrer" className="text-link hover:underline">
+          {t("pointValue", {
+            lat: p.lat,
+            lng: p.lng,
+            source: t(`pointSource.${p.source as "DRIVER" | "AGENT" | "MANUAL"}`),
+            date: formatDate(new Date(p.at)),
+          })}
+        </a>
+      ) : (
+        <span className="text-text-secondary">{t("pointEmpty")}</span>
+      )}
+      {canEdit ? (
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => {
+            setText(p ? `${p.lat}, ${p.lng}` : "");
+            setOpen(true);
+          }}
+        >
+          {t("pointSet")}
+        </button>
+      ) : null}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("pointTitle")}
+        size="sm"
+        primaryAction={{
+          label: t("pointSave"),
+          loading: save.isPending,
+          disabled: !parsed,
+          onClick: () => {
+            if (!parsed) return;
+            save.mutate(
+              { id: c.id, ...parsed },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  toast({ tone: "success", title: t("pointSaved") });
+                },
+                onError: () => toast({ tone: "danger", title: t("pointFailed") }),
+              },
+            );
+          },
+        }}
+      >
+        <TextField
+          label={t("pointField")}
+          value={text}
+          onChange={setText}
+          hint={t("pointHint")}
+          error={text.trim() && !parsed ? t("pointInvalid") : undefined}
+        />
+      </Modal>
+    </span>
   );
 }

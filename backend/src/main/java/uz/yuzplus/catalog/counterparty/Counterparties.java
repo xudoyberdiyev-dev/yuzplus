@@ -224,6 +224,27 @@ class Counterparties {
         return id;
     }
 
+    /** HT-1: xaritadagi nuqtani qoʻlda belgilash (manba MANUAL) — avvalgi nuqta (haydovchi GPS ham) almashtiriladi, auditga yoziladi. */
+    @Transactional
+    void setPoint(long id, java.math.BigDecimal lat, java.math.BigDecimal lng) {
+        var before = jdbc.sql("SELECT geo_lat, geo_lng, geo_source FROM counterparty WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query((rs, n) -> {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("lat", rs.getBigDecimal("geo_lat") == null ? null : rs.getBigDecimal("geo_lat").toPlainString());
+                    m.put("lng", rs.getBigDecimal("geo_lng") == null ? null : rs.getBigDecimal("geo_lng").toPlainString());
+                    m.put("source", rs.getString("geo_source"));
+                    return m;
+                })
+                .single();
+        var la = lat.setScale(6, java.math.RoundingMode.HALF_UP);
+        var lo = lng.setScale(6, java.math.RoundingMode.HALF_UP);
+        jdbc.sql("UPDATE counterparty SET geo_lat = :lat, geo_lng = :lng, geo_source = 'MANUAL', geo_at = now() WHERE id = :id")
+                .param("lat", la).param("lng", lo).param("id", id).update();
+        audit.record(AuditEntry.of("counterparty.point", "counterparty", id)
+                .change(before, java.util.Map.of("lat", la.toPlainString(), "lng", lo.toPlainString(), "source", "MANUAL")));
+    }
+
     @Transactional
     void update(long id, CounterpartyRequest r) {
         Map<String, Object> before = lockCard(id);

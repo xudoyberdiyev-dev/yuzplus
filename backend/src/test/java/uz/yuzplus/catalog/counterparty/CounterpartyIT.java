@@ -213,6 +213,23 @@ class CounterpartyIT {
     }
 
     @Test
+    void ht1ManualPoint() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        long c = id(mvc.perform(json(post("/api/counterparties"), admin, "{\"tin\":\"" + tin() + "\",\"name\":\"Nuqta " + tag
+                + "\",\"customer\":true,\"supplier\":false}")).andExpect(status().isCreated()).andReturn());
+        long s = id(mvc.perform(json(post("/api/counterparties"), admin, "{\"tin\":\"" + tin() + "\",\"name\":\"Nuqta YB " + tag
+                + "\",\"customer\":false,\"supplier\":true}")).andExpect(status().isCreated()).andReturn());
+        mvc.perform(get("/api/counterparties/" + c).cookie(admin)).andExpect(jsonPath("$.point").doesNotExist());
+        mvc.perform(json(put("/api/counterparties/" + c + "/point"), admin, "{\"lat\":39.6542,\"lng\":66.9597}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.point.lat").value("39.654200"))
+                .andExpect(jsonPath("$.point.source").value("MANUAL"));
+        mvc.perform(json(put("/api/counterparties/" + c + "/point"), admin, "{\"lat\":91,\"lng\":66.9}")).andExpect(status().isBadRequest());
+        mvc.perform(json(put("/api/counterparties/" + s + "/point"), admin, "{\"lat\":39.6,\"lng\":66.9}")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void attachCustomersToPriceType() throws Exception {
         long own = branch();
         long other = branch();
