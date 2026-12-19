@@ -287,7 +287,7 @@
       "PRODUCT": "Mahsulot",
       "DAY": "Kun"
     },
-    "documents": "Mijozdan qaytarish hujjatlari",
+    "documents": "Qaytarish hujjatlari",
     "amount": "Qaytarish",
     "rate": "Ulushi",
     "totalRate": "Qaytarish ulushi: {rate}",

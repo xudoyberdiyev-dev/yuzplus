@@ -127,6 +127,10 @@ test("UI-1/UI-2: kalit yoqilganda — soddalashtirilgan menyu, boʻlim yorliqlar
   // Sozlamalar → Ishga tushirish: 8 qadam
   await page.goto("/settings/launch");
   await expect(page.getByRole("heading", { name: "Ishga tushirish", level: 1 })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Ishga tushirish" })).toBeVisible();
+  // Hammasi bajarilgan boʻlsa roʻyxat yigʻilgan — ochamiz
+  const show = page.getByRole("button", { name: "Qadamlarni koʻrsatish" });
+  if (await show.isVisible()) await show.click();
   await expect(page.locator("[data-step]")).toHaveCount(8);
   await expect(page.locator('[data-step="RESERVE_CODES"]')).toContainText("Ixtiyoriy");
   await expect(
