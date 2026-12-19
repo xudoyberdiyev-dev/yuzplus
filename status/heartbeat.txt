@@ -1,1 +1,1 @@
-19.12.2026 15:17 — e2e kutilmoqda; HT nuqta (qoʻlda) tayyor, keyin push
+19.12.2026 15:36 — HT nuqta: backend CI (OpenAPI) kutilmoqda
