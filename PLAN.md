@@ -342,7 +342,7 @@ Pastki menyu: Reys · Xarita · Xarajat · Chat · Yana (Tarix — Yana ichida).
 **Oʻz vaqtida belgilash (egasi 17.12.2026 00:58):** hozir haydovchi «Yetkazildi»ni kechiktirib (masalan kun oxirida hammasini birdan) bosishi mumkin — reys faqat hammasi belgilangach yakunlanadi, tartib majburiy emas, GPS faqat bosilgan paytda bir marta olinadi. Egasi tanladi: **faqat eslatma** — haydovchi mijoz nuqtasidan **100 m** ichida 5 daqiqadan koʻp tursa va bekat belgilanmagan boʻlsa, telefonga «<Apteka> yonidasiz — yetkazdingizmi?» bildirishnomasi (bosilganda Manzil ochiladi). Bloklash, doimiy GPS kuzatuv va aptekaga Telegram xabari — tanlanmadi (keyin qayta koʻrish mumkin). Talab: mijoz koordinatasi (HT-3) va reys faol paytda joylashuvni tekshirish (ilova ochiq/fon — texnik rejada aniqlanadi, batareyani tejash).
 Hozirgi ilova imkoniyatlarining hammasi saqlanadi (mobile/messages/uz-Latn.json dagi oqimlar). Kod — egasi dizaynni tasdiqlagach, reliz tartibida (APK + keyin do‘konlar).
 
-## 🗓 B2B — 100+ B2B (egasi 17.12.2026 01:03 «yaxshi»): V2 da faqat mijozlar Telegram boti (V2Q TGB — qarz, akt sverka, buyurtma holati, eslatma); toʻliq 100+ B2B (apteka oʻzi buyurtma beradi: jonli narx/qoldiq, aksiya, takrorlash, qarz limiti) — **V3, taxminan kuz 2027**, Agent’dan keyin. Shart: SA0 (tashqi foydalanuvchilar uchun xavfsiz kirish); B2B buyurtmasi aptekaga biriktirilgan agent rejasiga hisoblanadi. Hozir hech narsa qilinmaydi.
+## 🗓 B2B — 100+ B2B (egasi 17.12.2026 01:03 «yaxshi»): **mijozlar Telegram boti V2 dan OLIB TASHLANDI (egasi 19.12.2026 11:16) — B2B bilan birga V3 yoki V4 da** (qarz, akt sverka, buyurtma holati, eslatma, mijoz tasdigʻi); toʻliq 100+ B2B (apteka oʻzi buyurtma beradi: jonli narx/qoldiq, aksiya, takrorlash, qarz limiti) — **V3, taxminan kuz 2027**, Agent’dan keyin. Shart: SA0 (tashqi foydalanuvchilar uchun xavfsiz kirish); B2B buyurtmasi aptekaga biriktirilgan agent rejasiga hisoblanadi. Hozir hech narsa qilinmaydi.
 
 ## ⏸ AG — 100+ AGENT (savdo agenti ilovasi + supervayzer paneli) — ALOHIDA MAHSULOT, SHU REPODA, KODLASH ~APREL 2027
 Manba: loyiha hujjatlari `claude/100plus-crm/` (qarorlar.md, agent-taklif.md, agent-bir-kuni.md, ekranlar.md) — CRM suhbatida egasi bilan kelishilgan. Toʻliq dizayn (17.12.2026 tayyor, egasi koʻrib chiqmoqda): Claude Design https://claude.ai/artifact/Ndq6Zaew5cz4jNoG8nWbH9 — agent ilovasi (kunduzgi/tungi, 15 ekran) + supervayzer paneli.
@@ -379,7 +379,7 @@ Ombor va dori xavfsizligi:
 - TK-6 Kunlik kichik sanoq (har kuni 10–20 tasodifiy mahsulot, farq darhol).
 Pul:
 - TK-7 ★ pilotdan oldin — Kassa kunini yopish (tizim vs sanalgan, farq boʻlsa sabab majburiy).
-- TK-8 ★ Mijozga qarz eslatmasi Telegram orqali (V2Q TGB bilan birga; akt sverka PDF).
+- TK-8 ~~Mijozga qarz eslatmasi Telegram orqali~~ → **B2B (V3/V4) ga koʻchirildi** (egasi 19.12.2026 11:16).
 - TK-9 Tannarxdan past sotuv → direktor tasdigʻi. SPEC ruxsat/narx qoidasiga tegadi → egasi bilan kelishiladi.
 Rahbar:
 - TK-10 ★ pilotdan oldin — Ertalabki Telegram xulosa direktorga (08:00: savdo, tushum, muddati oʻtgan qarz, tugagan tovar, tasdiq kutayotganlar).
@@ -411,13 +411,13 @@ Dizayn (oldin/keyin): `design/ui-soddalashtirish/ui-1-direktor-menyu.png`, `ui-2
 
 ## ⏸ V2Q — V2 QOʻSHIMCHALARI (egasi 16.12.2026 14:00–14:04: «tasdiqlasam V2 da bajaramiz», «V2 rejaga olib qoʻy») — V2, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 - [ ] **TVM — TV monitor (televizor ekranlari).** Rasmlar: `design/tv-monitor/` — `tv-1-ombor.png` (ombor, ishchilar uchun) va **`tv-2-rahbar-sodda.png` (rahbar — egasi tanlagan sodda variant)**; `tv-2-ofis.png` — batafsil variant (ixtiyoriy 2-ekran). Talablar: butun ekran 1920×1080, katta shrift, qorongʻi fon, tugmasiz, real vaqt (SSE), bir necha ekran navbat bilan almashishi mumkin; **«ekran kaliti»** (faqat koʻrish, istalgan payt bekor qilinadi, audit); ombor ekraniga pul/tannarx CHIQMAYDI; «Kun yetakchilari» — faqat top 3 (yomonlar koʻrsatilmaydi); rahbar ekrani — 4 savol (bugun qancha sotdik / qancha pul keldi / oylik reja bajariladimi / nimaga eʼtibor), summalar «mln soʻm», har javob ostida yashil/qizil bitta jumla, muammo yoʻq boʻlsa «✅ Hammasi joyida». Kechikkan buyurtma — qizil karta miltillaydi. Filial boʻyicha yoki butun kompaniya.
-- [ ] **TGB — mijozlar uchun Telegram bot:** dorixona oʻz qarzini, akt sverkani, buyurtma holatini soʻraydi (100+ B2B ning birinchi qadami; V2-M4 akt sverka bilan).
+- [→ B2B V3/V4] **TGB — mijozlar uchun Telegram bot — V2 dan OLIB TASHLANDI (egasi 19.12.2026 11:16), B2B bilan birga qilinadi:** dorixona oʻz qarzini, akt sverkani, buyurtma holatini soʻraydi (100+ B2B ning birinchi qadami; V2-M4 akt sverka bilan).
 - [ ] **KOʻCH — SmartUp / 1C dan koʻchish ustasi:** mahsulot, mijoz, taʼminotchi, qoldiq, qarz — bir necha qadamda (mavjud import + BQ asosida), xatolar hisoboti. Sotuvdagi eng katta toʻsiqni olib tashlaydi.
 - [ ] **API — ochiq API + webhook’lar** (Korporativ tarif): kalitlar kompaniya boʻyicha, cheklovlar, hujjat.
 - [ ] **ETA — mijozga yetkazish xabari:** «Buyurtmangiz yoʻlda, ~14:30» (Telegram/SMS — SMS pullik provayder, egasi).
 - [ ] **TSD — ombor skaner terminallari** (Android TSD) uchun yigʻish/markirovka rejimi.
 - [ ] **MZ — manzilli saqlash:** javon/yacheyka, yigʻish yoʻnalishi.
-Ustuvorlik taklifi: KOʻCH → TVM → TGB → qolganlari.
+Ustuvorlik taklifi: KOʻCH ✅ → TVM → qolganlari (TGB — B2B ga, egasi 19.12).
 
 ## ⏸ V2 — MIJOZ TALABLARI (25.11.2026, egasi orqali) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
 Manba: `docs/notes/v2/mijoz-talablari-25-11.docx`. Egasi qarorlari: 25.11 23:50 soʻrovnoma. Egasi 25.11 23:56: M1–M6 tasdiq kutayotgan rejalarga qoʻshildi; **qaysi versiyada va qachon qilinishi keyin egasi bilan aniqlanadi**. M7 va M5 dagi «5 ta izoh» — mijozdan soʻraladi (javob kelguncha rejaga kiritilmaydi).
@@ -425,12 +425,12 @@ Manba: `docs/notes/v2/mijoz-talablari-25-11.docx`. Egasi qarorlari: 25.11 23:50 
 - [ ] **V2-M2 Mas'ul menejer** — mijozga doimiy menejer biriktiriladi, buyurtmada avtomatik qoʻyiladi, kerak boʻlsa oʻzgartiriladi (egasi qarori). Barcha savdo/qarz hisobotlarida «Menejer» filtri va ustuni.
 - [ ] **V2-M3 Buxgalteriya paneli** — shu oy: kirim qilingan mahsulot summasi, chiqim (sotuv) summasi, yuborilishi kerak boʻlgan hisob-fakturalar, yuborilgan fakturalar (mavjud `invoice-tasks` hisoblagichlari asosida).
 - [ ] **V2-M4 PUL ZANJIRI (mijozning eng katta muammosi)** — «tovar ketdi, pul kelmadi / qaytdi, lekin vozvrat qilinmadi / pul olindi, lekin mijozga kiritilmadi». Tamoyil: **har bir soʻm va har bir quti har lahzada kimningdir qoʻlida** — javobgarlik dalil bilan aniqlanadi, taxmin bilan emas:
-  1. *Yetkazishda mijoz tasdigʻi* — haydovchi ilovasida har nuqta yopilganda: toʻlandi (naqd/karta/oʻtkazma, summa) · qarzga · qaytarildi (qaysi tovar, qancha). Mijoz (dorixona) buni SMS/Telegram kodi yoki imzo+foto bilan tasdiqlaydi. Mijoz tasdiqlagan qarz — mijozniki (undirish menejerda); mijoz «haydovchiga toʻladim» desa — pul haydovchi javobgarligida.
+  1. *Yetkazishda mijoz tasdigʻi* — haydovchi ilovasida har nuqta yopilganda: toʻlandi (naqd/karta/oʻtkazma, summa) · qarzga · qaytarildi (qaysi tovar, qancha). Mijoz (dorixona) buni imzo+foto bilan tasdiqlaydi (haydovchi ilovasida; SMS/Telegram kod orqali mijoz tasdigʻi — B2B ga, V3/V4, egasi 19.12.2026 11:16). Mijoz tasdiqlagan qarz — mijozniki (undirish menejerda); mijoz «haydovchiga toʻladim» desa — pul haydovchi javobgarligida.
   2. *Safarni yopish* — har nuqta yopilmaguncha safar tugamaydi; olingan naqd kassirga topshiriladi (mavjud HD2), kamomad — haydovchiga.
   3. *Qaytarish* — «qaytarildi» belgisi avtomatik kutilayotgan vozvrat yaratadi; omborchi jismonan qabul qilmaguncha tovar haydovchi javobgarligida, farq — haydovchiga.
   4. *Karta/onlayn toʻlov* — haydovchi chek skrinshotini yuklaydi; bank/Payme koʻchirmasi bilan avtomatik solishtiriladi (V2 bank integratsiyasi); mos kelmaganlar «Tasdiqlanmagan toʻlovlar» navbatiga.
   5. *Bogʻlanmagan pul* — kassaga tushgan, lekin mijozga yozilmagan har summa «Taqsimlanmagan pullar» navbatida, necha kun turgani bilan; kim qabul qilgani koʻrinadi.
-  6. *Mijoz bilan solishtirish (akt sverka)* — har oy mijozga qarz qoldigʻi Telegram/SMS orqali yuboriladi; mijoz tasdiqlaydi yoki «men toʻlaganman» deb eʼtiroz bildiradi → ochiq ish (kim pul olgan, qachon, dalili). Eski «1 yil oldin toʻlagan» holatlar shu yerda chiqadi.
+  6. *Mijoz bilan solishtirish (akt sverka)* — har oy akt sverka PDF tayyorlanadi va menejer mijozga oʻzi yuboradi (Telegram/SMS orqali avtomatik yuborish va tasdiq — B2B ga, V3/V4, egasi 19.12.2026 11:16); mijoz tasdiqlaydi yoki «men toʻlaganman» deb eʼtiroz bildiradi → ochiq ish (kim pul olgan, qachon, dalili). Eski «1 yil oldin toʻlagan» holatlar shu yerda chiqadi.
   7. *Javobgarlik jurnali va paneli* — mijozning misolidagi jadval: mijoz turi · mijoz · menejer · kassir · haydovchi · qarz (naqd/oʻtkazma/onlayn) — **har yuk xati (yetkazish) alohida qator**, shuning uchun bitta mijoz bir necha qatorda chiqadi (kim qachon qarzga bergani koʻrinadi). Har odam boʻyicha: qoʻlidagi pul, tasdiqlanmagan qarzlar, muddati oʻtgan, ochiq eʼtirozlar.
   8. *Ogohlantirish va cheklov* — mijoz tasdigʻisiz qarz, N kundan oshgan taqsimlanmagan pul, qaytmagan vozvrat — qizil; tasdiqlanmagan qarzi limitdan oshgan haydovchiga yangi safar berilmaydi (sozlanadi).
 - [ ] **V2-M5 CRM (savdo menejerlari)** — oylik/kunlik reja (summa, yangi mijoz, qoʻngʻiroqlar soni), sovuq mijozlar roʻyxati, kunlik qoʻngʻiroq vazifalari, har qoʻngʻiroq natijasi (tayyor izohlar roʻyxati + erkin matn), savdo tahlili. ❓ «5 ta izoh» nimani anglatishini mijozdan aniqlash.
