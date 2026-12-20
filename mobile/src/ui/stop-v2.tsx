@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, Check, ChevronRight, CircleCheck, CircleX, PenLine, Phone, PieChart, TriangleAlert } from "lucide-react-native";
 import { useT } from "../i18n";
 import { ApiError } from "../lib/api";
-import { formatMoney, formatTiyinAuto, toTiyin } from "../lib/format";
+import { formatTiyinAuto, toTiyin } from "../lib/format";
 import { enqueue, isNetworkError, sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
 import { loadTrip } from "../lib/trip-source";
@@ -386,7 +386,7 @@ function LinesModal({ tripId, stop, onClose }: { tripId: number; stop: TripStop;
               <Card key={l.id} style={st.lineCard}>
                 <Text style={[v2text.strong, { color: p.text, fontSize: 14 }]}>{l.product}</Text>
                 <Text style={[v2text.lab, { color: p.text2 }]}>
-                  {t("hv.stop.lineSub", { qty: l.qty, price: formatMoney(l.price, true), batch: l.batch })}
+                  {t("hv.stop.lineSub", { qty: l.qty, price: formatTiyinAuto(toTiyin(l.price)), batch: l.batch })}
                 </Text>
               </Card>
             ))

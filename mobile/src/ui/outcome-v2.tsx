@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, Minus, Plus } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
 import { ApiError } from "../lib/api";
-import { formatMoney, formatTiyinAuto, toTiyin } from "../lib/format";
+import { formatTiyinAuto, toTiyin } from "../lib/format";
 import { parseReturned, returnedAmount, stepReturned } from "../lib/stop-view";
 import { sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
@@ -126,7 +126,7 @@ export function OutcomeV2({
                       <View style={st.row}>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={[v2text.strong, { color: p.text, fontSize: 14 }]}>{l.product}</Text>
-                          <Text style={[v2text.lab, { color: p.text2 }]}>{t("sheet.line", { qty: l.qty, price: formatMoney(l.price, true) })}</Text>
+                          <Text style={[v2text.lab, { color: p.text2 }]}>{t("sheet.line", { qty: l.qty, price: formatTiyinAuto(toTiyin(l.price)) })}</Text>
                         </View>
                         <View style={[st.row, { gap: 6 }]}>
                           <Pressable
