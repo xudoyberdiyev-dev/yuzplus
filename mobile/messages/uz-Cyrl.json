@@ -446,6 +446,27 @@
       "diffA11y": "{customer} — фарқ билан қабул қилинди",
       "screen": "Юклаш",
       "loading": "Рейс юкланмоқда…"
+    },
+    "stop": {
+      "title": "Манзил",
+      "goods": "Товар",
+      "goodsSub": "{boxes} қути · {lines} позиция",
+      "contents": "Таркиби",
+      "photoCount": "{count} та расм · камида 1 та мажбурий",
+      "pay": "Тўлов",
+      "payCash": "Нақд олинади",
+      "payOnline": "Онлайн олинади",
+      "payMixed": "Нақд + онлайн олинади",
+      "payDebt": "Мижоз қарзига",
+      "payEnter": "Киритиш",
+      "payCheck": "Тўловни текширинг",
+      "paySub": "{customer} · буюртма {amount}",
+      "paySave": "Сақлаш",
+      "signHint": "Ихтиёрий — мижоз экранга бармоғи билан имзо қўяди",
+      "sign": "Имзо",
+      "step": "{n}-қадам",
+      "stepDone": "{n}-қадам бажарилди",
+      "lineSub": "{qty} дона × {price} · партия {batch}"
     }
   }
 }

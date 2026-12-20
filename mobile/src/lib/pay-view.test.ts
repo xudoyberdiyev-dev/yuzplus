@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { debtApproval, defaultPay, planPayment, type PayInput } from "./pay-view.ts";
+import { payStepView, debtApproval, defaultPay, planPayment, type PayInput } from "./pay-view.ts";
 
 const due = 100_050n; // 1 000,50 soʻm
 const base: PayInput = {
@@ -106,4 +106,14 @@ test("boshlangʻich tanlov va naqd buyurtmada qarzga ruxsat", () => {
   assert.equal(debtApproval("CASH", "debt", "PENDING"), "pending");
   assert.equal(debtApproval("CASH", "debt", "APPROVED"), "approved");
   assert.equal(debtApproval("CASH", "debt", "REJECTED"), "rejected");
+});
+
+test("HV-5: toʻlov qadami xulosasi", () => {
+  const due = 240000000n;
+  assert.deepEqual(payStepView(planPayment(due, { mode: "full", method: "cash", cash: "", online: "", onlineMethod: null })), { label: "cash", amount: due });
+  assert.deepEqual(payStepView(planPayment(due, { mode: "full", method: "online", cash: "", online: "", onlineMethod: "CLICK" })), { label: "online", amount: due });
+  const mixed = payStepView(planPayment(due, { mode: "full", method: "mixed", cash: "1400000", online: "", onlineMethod: "CLICK" }));
+  assert.equal(mixed.label, "mixed");
+  assert.equal(mixed.amount, due);
+  assert.deepEqual(payStepView(planPayment(due, { mode: "debt", method: "cash", cash: "", online: "", onlineMethod: null })), { label: "debt", amount: due });
 });

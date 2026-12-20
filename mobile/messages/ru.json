@@ -446,6 +446,27 @@
       "diffA11y": "{customer} — принято с расхождением",
       "screen": "Погрузка",
       "loading": "Рейс загружается…"
+    },
+    "stop": {
+      "title": "Адрес",
+      "goods": "Товар",
+      "goodsSub": "{boxes} кор. · {lines} поз.",
+      "contents": "Состав",
+      "photoCount": "Фото: {count} · минимум 1 обязательно",
+      "pay": "Оплата",
+      "payCash": "Наличными",
+      "payOnline": "Онлайн",
+      "payMixed": "Наличные + онлайн",
+      "payDebt": "В долг клиента",
+      "payEnter": "Ввести",
+      "payCheck": "Проверьте оплату",
+      "paySub": "{customer} · заказ {amount}",
+      "paySave": "Сохранить",
+      "signHint": "Необязательно — клиент расписывается пальцем на экране",
+      "sign": "Подпись",
+      "step": "Шаг {n}",
+      "stepDone": "Шаг {n} выполнен",
+      "lineSub": "{qty} шт. × {price} · партия {batch}"
     }
   }
 }

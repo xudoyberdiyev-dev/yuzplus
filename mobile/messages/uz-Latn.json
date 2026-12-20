@@ -446,6 +446,27 @@
       "diffA11y": "{customer} — farq bilan qabul qilindi",
       "screen": "Yuklash",
       "loading": "Reys yuklanmoqda…"
+    },
+    "stop": {
+      "title": "Manzil",
+      "goods": "Tovar",
+      "goodsSub": "{boxes} quti · {lines} pozitsiya",
+      "contents": "Tarkibi",
+      "photoCount": "{count} ta rasm · kamida 1 ta majburiy",
+      "pay": "Toʻlov",
+      "payCash": "Naqd olinadi",
+      "payOnline": "Online olinadi",
+      "payMixed": "Naqd + online olinadi",
+      "payDebt": "Mijoz qarziga",
+      "payEnter": "Kiritish",
+      "payCheck": "Toʻlovni tekshiring",
+      "paySub": "{customer} · buyurtma {amount}",
+      "paySave": "Saqlash",
+      "signHint": "Ixtiyoriy — mijoz ekranga barmogʻi bilan imzo qoʻyadi",
+      "sign": "Imzo",
+      "step": "{n}-qadam",
+      "stepDone": "{n}-qadam bajarildi",
+      "lineSub": "{qty} dona × {price} · partiya {batch}"
     }
   }
 }
