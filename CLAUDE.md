@@ -2,7 +2,7 @@
 
 > **NOM (egasi qarori 18.11.2026):** loyiha nomi **«100+»**, kod/identifikatorlardagi texnik nomi **`yuzplus`**. Oldingi (O21 gacha ishlatilgan) nom **bizning nomimiz emas**: yangi kod, matn, hujjat, commit va hisobotda ISHLATMANG (O21 da olib tashlandi; faqat vaqtinchalik env/cookie fallback nomlari qolgan — PLAN.md → O21). Hisobot sarlavhasi: «100+ · DD.MM.YYYY HH:MM sessiya».
 
-Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + Claude. Kod avtonom **zanjir** sessiyalarida yoziladi (pastdagi «Zanjir rejimi»: har kuni 00:00–05:00, 06:00–11:00 va 14:00–18:00, ba'zan egasi so'rasa 20:00–22:30, Toshkent) va egasi ochgan sessiyalarda.
+Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + Claude. Kod avtonom **zanjir** sessiyalarida yoziladi (pastdagi «Zanjir rejimi»: har kuni 00:00–05:00, 06:00–11:00, 14:00–19:00 va 19:00–24:00 — kuniga 20 soat, Toshkent) va egasi ochgan sessiyalarda.
 
 ## Haqiqat manbalari (shu tartibda)
 1. `docs/SPEC.md` — loyihaning to'liq tavsifi (rollar, jarayonlar, biznes qoidalari, texnologiyalar, arxitektura). **Har sessiyada kerakli bo'limini o'qing.**
@@ -16,8 +16,8 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 |---|---|---|
 | Tungi | 00:00–05:00 | har kuni (egasi qarori 05.11; 08.11 dan 00:00 da boshlanadi) |
 | Ertalab | 06:00–11:00 | har kuni |
-| Kunduz | 14:00–18:00 | har kuni |
-| Kechki | 20:00–22:30 | **faqat egasi o'sha kuni so'rasa** (alohida bir martalik ishga tushirish) |
+| Kunduz | 14:00–19:00 | har kuni (egasi qarori 21.12.2026: kuniga 20 soat) |
+| Kechki | 19:00–23:55 | har kuni (egasi qarori 21.12.2026); 23:55 gacha hisobot commit qilinadi — 00:00 oynasi bilan toʻqnashmasin |
 
 **11:00–14:00 — tanaffus, QAT'IY ishlamaslik** (egasi limitni o'zi ishlatadi). Oynadan tashqarida yangi ish boshlanmaydi.
 
