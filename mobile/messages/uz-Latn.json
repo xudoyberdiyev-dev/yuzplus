@@ -467,6 +467,11 @@
       "step": "{n}-qadam",
       "stepDone": "{n}-qadam bajarildi",
       "lineSub": "{qty} dona × {price} · partiya {batch}"
+    },
+    "pay": {
+      "howMuch": "Mijoz qancha toʻlayapti?",
+      "how": "Qanday toʻlayapti?",
+      "som": "soʻm"
     }
   }
 }

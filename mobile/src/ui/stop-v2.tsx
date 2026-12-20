@@ -15,7 +15,7 @@ import { stops, telUri, type TripStop } from "../lib/trip-view";
 import { debtApproval, defaultPay, payStepView, planPayment, type PayInput } from "../lib/pay-view";
 import { useAsync } from "../lib/use-async";
 import { OutcomeSheet } from "./outcome-sheet";
-import { PaymentCard } from "./payment-card";
+import { PaymentV2 } from "./payment-v2";
 import { SignatureSheet } from "./signature-sheet";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
@@ -23,7 +23,7 @@ import { Btn, Card, Header, v2text } from "./v2";
 
 // HV-5 (1-qism): «Manzil» v2 — 4 qadam (dizayn: 07 Manzil). Faqat «Yangi imkoniyatlar» yoqilganda.
 // Mantiq eski bekat ekrani bilan bir xil: rasm majburiy, toʻlov (HD2), imzo ixtiyoriy, Yetkazildi / Qisman / Yetkazilmadi.
-// «Toʻlov» va «Qisman» oynalari hozircha mavjud komponentlar (PaymentCard, OutcomeSheet) bilan — v2 koʻrinishi HV-5 2-qismida.
+// «Toʻlov» oynasi — PaymentV2 (HV-5 2-qism); «Qisman»/«Yetkazilmadi» — hozircha OutcomeSheet.
 
 export function StopV2() {
   const { t } = useT();
@@ -258,8 +258,7 @@ export function StopV2() {
           <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
             <Header title={t("hv.stop.pay")} sub={t("hv.stop.paySub", { customer: stop.customer, amount: formatTiyin(due, true) })} back={() => setPayOpen(false)} statusBar={false} />
             <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-              <PaymentCard
-                due={due}
+              <PaymentV2
                 paymentType={stop.paymentType}
                 debtRequest={stop.debtRequest}
                 value={value}
