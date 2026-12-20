@@ -516,7 +516,8 @@
       "row": "{stops} адр. · {delivered} ✓",
       "failed": "{count} ✕",
       "loading": "Загрузка истории",
-      "monthHint": "Показатели — за этот месяц, без отменённых рейсов"
+      "monthHint": "{month} — без отменённых рейсов",
+      "rowA11y": "{stops} адр., доставлено {delivered}, не доставлено {failed}"
     }
   }
 }

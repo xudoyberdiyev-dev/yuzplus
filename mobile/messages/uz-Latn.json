@@ -516,7 +516,8 @@
       "row": "{stops} manzil · {delivered} ✓",
       "failed": "{count} ✕",
       "loading": "Tarix yuklanmoqda",
-      "monthHint": "Koʻrsatkichlar — shu oy, bekor qilingan reyslarsiz"
+      "monthHint": "{month} — bekor qilingan reyslarsiz",
+      "rowA11y": "{stops} manzil, {delivered} yetkazildi, {failed} yetkazilmadi"
     }
   }
 }

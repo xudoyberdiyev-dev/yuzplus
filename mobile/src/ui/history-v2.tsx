@@ -25,7 +25,7 @@ export function HistoryV2() {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       {/* HV-2: v2 da «Yana» ichidan ochiladi — orqaga «Yana»ga */}
-      <Header title={t("history.title")} sub={monthLabel(month, locale)} back={() => router.navigate("/more")} />
+      <Header title={t("history.title")} back={() => router.navigate("/more")} />
       <ScrollView
         contentContainerStyle={st.body}
         refreshControl={<RefreshControl refreshing={history.loading && ready} onRefresh={() => void history.reload()} tintColor={p.accent} />}
@@ -43,7 +43,8 @@ export function HistoryV2() {
         ) : null}
         {ready ? (
           <>
-            <View style={st.stats} accessible accessibilityLabel={t("hv.history.monthHint")}>
+            <Text style={[v2text.section, { color: p.text2 }]}>{t("hv.history.monthHint", { month: monthLabel(month, locale) })}</Text>
+            <View style={st.stats}>
               <Kpi label={t("hv.home.weekTrips")} value={String(stats.trips)} />
               <Kpi label={t("hv.home.weekStops")} value={String(stats.stops)} />
               <Kpi label={t("hv.history.sum")} value={formatTiyinAuto(stats.total)} small />
@@ -93,7 +94,12 @@ function TripRow({ s }: { s: TripSummary }) {
       </View>
       <Text style={[v2text.lab, { color: p.text2, marginTop: 2 }]}>{s.number}</Text>
       <View style={[st.between, { marginTop: 8 }]}>
-        <Text style={[v2text.lab, { color: p.text2, flex: 1 }]}>{counts}</Text>
+        <Text
+          style={[v2text.lab, { color: p.text2, flex: 1 }]}
+          accessibilityLabel={t("hv.history.rowA11y", { stops: c.stops, delivered: c.delivered, failed: c.failed })}
+        >
+          {counts}
+        </Text>
         <Text style={[v2text.strong, { color: p.text }]}>{formatTiyinAuto(toTiyin(s.total))}</Text>
       </View>
     </Card>

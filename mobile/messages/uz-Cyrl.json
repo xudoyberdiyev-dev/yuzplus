@@ -516,7 +516,8 @@
       "row": "{stops} манзил · {delivered} ✓",
       "failed": "{count} ✕",
       "loading": "Тарих юкланмоқда",
-      "monthHint": "Кўрсаткичлар — шу ой, бекор қилинган рейсларсиз"
+      "monthHint": "{month} — бекор қилинган рейсларсиз",
+      "rowA11y": "{stops} манзил, {delivered} етказилди, {failed} етказилмади"
     }
   }
 }

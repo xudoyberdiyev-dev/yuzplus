@@ -305,6 +305,8 @@ export function ExpenseRow({ x, withTrip = false }: { x: TripExpense; withTrip?:
   parts.push(t(`exp.src.${x.source}` as MessageKey));
   if (x.note) parts.push(x.note);
   if (x.kind === "FUEL") parts.push(noReceipt ? t("exp.noReceipt") : t("hv.exp.receiptOk"));
+  // Eski ekrandagi kabi — har xarajatda rasm soni (yoqilgʻida chek yoʻq boʻlsa, yuqoridagi «chek yoʻq» yetarli)
+  if (!noReceipt) parts.push(t("myexp.photos", { count: x.photos }));
   return (
     <Card style={st.rowCard}>
       <View style={st.row}>
