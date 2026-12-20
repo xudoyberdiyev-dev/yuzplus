@@ -518,6 +518,15 @@
       "loading": "Tarix yuklanmoqda",
       "monthHint": "{month} — bekor qilingan reyslarsiz",
       "rowA11y": "{stops} manzil, {delivered} yetkazildi, {failed} yetkazilmadi"
+    },
+    "chat": {
+      "loading": "Suhbatlar yuklanmoqda",
+      "loadingThread": "Xabarlar yuklanmoqda",
+      "file": "Fayl",
+      "voice": "Ovozli xabar",
+      "photo": "Rasm",
+      "sent": "Yuborildi",
+      "read": "Oʻqildi"
     }
   }
 }

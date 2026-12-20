@@ -9,9 +9,21 @@ import { formatDate, formatTime } from "../../lib/format";
 import { useAsync } from "../../lib/use-async";
 import { ErrorState, Loading } from "../../ui/blocks";
 import { color, font, radius, space, text } from "../../ui/theme";
+import { useTheme } from "../../ui/theme-context";
+import { ChatListV2 } from "../../ui/chat-v2";
+import { threadName } from "../../lib/chat-view";
+
+// HV-7: nom funksiyasi sof modulga koʻchdi (v2 ham ishlatadi); eski import yoʻli saqlanadi
+export { threadName };
 
 /** CHT-6: «Chat» — suhbatlar roʻyxati (oxirgi xabar boʻyicha), oʻqilmaganlar soni, yangi xabar. */
+/** HV-7: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 roʻyxat, aks holda eski ekran oʻzgarishsiz. */
 export default function Chat() {
+  const { newUi } = useTheme();
+  return newUi ? <ChatListV2 /> : <ChatV1 />;
+}
+
+function ChatV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const list = useAsync(threads);
@@ -60,14 +72,6 @@ export default function Chat() {
       )}
     </View>
   );
-}
-
-export function threadName(th: ThreadSummary, t: (k: "chat.group") => string): string {
-  if (th.audience === "PERSON") return th.others[0]?.fullName ?? "—";
-  if (th.doc) return th.doc.number;
-  if (th.audience === "ROLE") return th.audienceRoleName ?? t("chat.group");
-  if (th.audience === "BRANCH") return th.audienceBranchName ?? t("chat.group");
-  return th.others.map((p) => p.fullName).slice(0, 3).join(", ") || t("chat.group");
 }
 
 function when(iso: string): string {
