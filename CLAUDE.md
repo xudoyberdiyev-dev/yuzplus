@@ -35,6 +35,15 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
    - Flyway migratsiyalar relizda qoʻllanadi — orqaga mos (eski kod ham ishlay oladigan) boʻlishi shart. CI qizil boʻlsa — hech narsa main’ga chiqmaydi. Hech qachon main’ga toʻgʻridan-toʻgʻri push / force-push yoʻq. Sinov muhiti hozircha yoʻq (egasi 16.12).
 6. Limit tugasa sessiya o'zi yopiladi — zaxira ishga tushirishlar (har oyna ichida soatlik :30 da) zanjirni qayta ulaydi.
 
+## Tekshiruvchi agent (egasi qarori 21.12.2026 00:30: «1 quruvchi + 1 tekshiruvchi»)
+Har tugagan vazifa (yoki vazifaning commit qilinadigan qismi) **push’dan oldin** mustaqil tekshiruvdan oʻtadi:
+1. `Agent` vositasi bilan yangi agent (subagent_type `general-purpose`, ishni koʻrmagan, toza kontekst) ishga tushiriladi. Unga faqat: vazifa nomi va PLAN’dagi bandi, `git diff` diapazoni, tegishli SPEC boʻlimi va dizayn manbasi yoʻli beriladi.
+2. Tekshiruvchi koʻradi: SPEC/biznes qoidalariga moslik; pul va qoldiq qoidalari (BigDecimal, jurnal, bitta tranzaksiya, testlar bormi); filial filtri va `@PreAuthorize`; dizaynga moslik (tokenlar, matn, `ʻ/ʼ`, formatlar); uch tilda kalitlar; test yetarliligi; xavfsizlik. Natija — «QABUL» yoki aniq kamchiliklar roʻyxati (fayl:qator, nima notoʻgʻri, qanday tuzatish).
+3. Quruvchi kamchiliklarni tuzatadi; jiddiy kamchilik boʻlsa tekshiruv bir marta takrorlanadi. Kelishmovchilik qolsa — hisobotda yoziladi.
+4. Tekshiruvchi kod yozmaydi va commit qilmaydi. Kichik ishlar (hisobot, PLAN, heartbeat, matn tuzatish) tekshiruvsiz.
+5. Hisobotda: «🔍 Tekshiruv: N ta ish tekshirildi, M ta kamchilik topildi va tuzatildi».
+6. Keyingi qadam (egasi bilan kelishilgan): 3–4 kun limit sarfi kuzatiladi; joy boʻlsa — 2 quruvchi + 1 tekshiruvchi (alohida modullarda). Hozircha bitta sessiya qoidasi oʻzgarmaydi.
+
 ## Kontekstni tejash (sessiyani uzoqroq ishlatish uchun)
 - Buyruq chiqishini doim qisqartiring: `| tail -40`, `| grep -E "error|FAIL|Exception" | head -30`. CI logini to'liq o'qimang: `gh run view <id> --log-failed | grep -E -A5 "FAILED|error:|Exception" | head -60`.
 - Katta fayllarni to'liq o'qimang: avval `grep -n`, keyin `Read` da `offset/limit`. `docs/SPEC.md` dan faqat kerakli bo'limni.
