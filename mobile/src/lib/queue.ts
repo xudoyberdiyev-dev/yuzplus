@@ -142,7 +142,8 @@ export async function flush(): Promise<void> {
   if (flushing) return;
   flushing = true;
   // Navbat boʻsh boʻlsa (har 30 soniyada) — chip qayta chizilmaydi
-  const busy = (await load().catch(() => [])).length > 0;
+  // Oxirgi urinishda internet yoʻq edi — «Yuborilmoqda» ga oʻtib miltillamasin (chip «Internet yoʻq» da qoladi)
+  const busy = !offline && (await load().catch(() => [])).length > 0;
   if (busy) notify();
   try {
     for (;;) {

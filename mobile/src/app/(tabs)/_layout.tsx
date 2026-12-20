@@ -35,6 +35,8 @@ export default function TabsLayout() {
   if (newUi)
     return (
       <Tabs
+        // «Tarix» «Yana» ichidan ochiladi — Android «orqaga» tugmasi ham «Yana» ga qaytarsin
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: p.accent,
