@@ -14,6 +14,7 @@ import { MobileNav } from "./mobile-nav";
 import { isNavActive, navigation } from "./nav";
 import { NotificationBell } from "./notification-bell";
 import { SearchButton } from "./search-button";
+import { TestModeBanner } from "./test-mode-banner";
 import { ThemeButton } from "./theme-button";
 
 export type PageTitleKey = keyof typeof pages;
@@ -33,32 +34,35 @@ export function TopBar(props: TitleProps) {
   const title = props.titleKey ? t(`pages.${props.titleKey}`) : props.title;
   const group = navGroupFor(pathname);
   return (
-    <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:gap-4 md:px-6 print:hidden">
-      <MobileNav />
-      <div className="flex min-w-0 items-center gap-2 text-body">
-        {group ? (
-          <>
-            <span className="shrink-0 text-text-secondary max-md:hidden">{t(`navGroups.${group}`)}</span>
-            <span aria-hidden className="text-text-disabled max-md:hidden">
-              /
-            </span>
-          </>
-        ) : null}
-        <span className="truncate font-medium">{title}</span>
-      </div>
-      <BranchSwitcher />
-      <div className="flex flex-1 justify-end md:justify-center">
-        <SearchButton />
-      </div>
-      <div className="flex shrink-0 items-center gap-1 md:gap-3">
-        <LiveSync />
-        <MessagesButton />
-        <NotificationBell />
-        <ThemeButton />
-        <LanguageChip />
-        <UserAvatar />
-      </div>
-    </header>
+    <>
+      <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:gap-4 md:px-6 print:hidden">
+        <MobileNav />
+        <div className="flex min-w-0 items-center gap-2 text-body">
+          {group ? (
+            <>
+              <span className="shrink-0 text-text-secondary max-md:hidden">{t(`navGroups.${group}`)}</span>
+              <span aria-hidden className="text-text-disabled max-md:hidden">
+                /
+              </span>
+            </>
+          ) : null}
+          <span className="truncate font-medium">{title}</span>
+        </div>
+        <BranchSwitcher />
+        <div className="flex flex-1 justify-end md:justify-center">
+          <SearchButton />
+        </div>
+        <div className="flex shrink-0 items-center gap-1 md:gap-3">
+          <LiveSync />
+          <MessagesButton />
+          <NotificationBell />
+          <ThemeButton />
+          <LanguageChip />
+          <UserAvatar />
+        </div>
+      </header>
+      <TestModeBanner />
+    </>
   );
 }
 
