@@ -12,7 +12,7 @@
     "showPassword": "Parolni koʻrsatish",
     "hidePassword": "Parolni yashirish",
     "submit": "Kirish",
-    "forgot": "Parolni unutdingizmi? Ombor mudiri yoki Filial rahbariga murojaat qiling — ular yangi parol beradi.",
+    "forgot": "Parolni unutdingizmi? ombor mudiri yoki filial rahbariga murojaat qiling — ular yangi parol beradi.",
     "required": "Login va parolni kiriting.",
     "failed": "Login yoki parol notoʻgʻri. Qayta kiriting yoki Ombor mudiriga murojaat qiling.",
     "network": "Serverga ulanib boʻlmadi. Internetni tekshirib, qayta urinib koʻring.",
@@ -20,7 +20,7 @@
     "language": "Til",
     "locked": "Juda koʻp notoʻgʻri urinish. Birozdan keyin qayta urining yoki Ombor mudiriga murojaat qiling.",
     "passwordChange": "Vaqtinchalik parol bilan kirdingiz. Yangi parol oʻrnating — keyingi safar shu parol bilan kirasiz.",
-    "blocked": "Hisobingiz bloklangan. Ombor mudiri yoki Filial rahbariga murojaat qiling.",
+    "blocked": "Hisobingiz bloklangan. ombor mudiri yoki filial rahbariga murojaat qiling.",
     "newPassword": "Yangi parol",
     "repeatPassword": "Yangi parolni takrorlang",
     "passwordRules": "Kamida 8 belgi, kamida bitta harf va bitta raqam.",
@@ -364,5 +364,38 @@
     "done": "Bajarildi",
     "play": "Tinglash",
     "pause": "Toʻxtatish"
+  },
+  "hv": {
+    "brand": "Haydovchi",
+    "back": "Orqaga",
+    "sync": {
+      "ok": "Yuborildi",
+      "pending": "Navbatda · {count}"
+    },
+    "tabs": {
+      "trip": "Reys",
+      "map": "Xarita",
+      "spend": "Xarajat",
+      "chat": "Chat",
+      "more": "Yana"
+    },
+    "more": {
+      "title": "Yana",
+      "history": "Reyslar tarixi",
+      "historySub": "Oʻtgan reyslar va topshirilgan pullar",
+      "language": "Til",
+      "theme": "Koʻrinish",
+      "themeSystem": "Telefon boʻyicha",
+      "themeLight": "Kunduzgi",
+      "themeDark": "Tungi",
+      "help": "Yordam",
+      "helpSub": "Muammo boʻlsa — ombor mudiri yoki filial rahbariga yozing",
+      "profile": "Profil va xavfsizlik",
+      "profileSub": "PIN kod, parol, chiqish"
+    },
+    "soon": {
+      "title": "Tez kunda",
+      "map": "Xarita keyingi yangilanishda qoʻshiladi. Hozircha manzilni «Reys» ekranidan navigatorda oching."
+    }
   }
 }

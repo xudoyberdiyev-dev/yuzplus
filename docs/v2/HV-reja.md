@@ -1,0 +1,28 @@
+# HV — Haydovchi ilovasi qayta dizayni: texnik reja
+
+Manba: dizayn `design/haydovchi-v2/gen.py` (Claude Design https://claude.ai/artifact/FE2QuqHwMZR6iY4Nn5d2RD, tasdiqlangan 17.12.2026),
+PLAN.md → «HV». Boshlandi: egasi 20.12.2026 19:31.
+
+## Asosiy tamoyillar
+- Ilova `mobile/` (Expo SDK 58, expo-router). **Yangi koʻrinish faqat «Yangi imkoniyatlar» kaliti ortida**: `me.features` ichida `new_features` boʻlsa — v2 ekranlar; boʻlmasa — hozirgi ilova oʻzgarishsiz ishlaydi.
+- Hozirgi oqimlarning hammasi saqlanadi (oflayn navbat, toʻlov, qisman, imzo, rasm, xarajat, chat, PIN).
+- Biznes qoidalari va API oʻzgarmaydi (backend oʻzgarishi kerak boʻlsa — alohida bosqich, CI bilan).
+- Ranglar faqat tokenlardan: `mobile/src/ui/palette.ts` (kunduzgi + tungi, dizayndagi `THEME` bilan bir xil).
+- Yangi native modul (barmoq izi, fon joylashuvi) — APK qayta yigʻishni talab qiladi; shu sababli oxirgi bosqichlarga qoʻyilgan.
+
+## Bosqichlar
+| № | Nima | Holat |
+|---|---|---|
+| HV-1 | Poydevor: kunduzgi/tungi palitra, `ThemeProvider` (tizim / kunduzgi / tungi, SecureStore), `useNewUi()` kaliti, v2 sarlavha (100+ Haydovchi + yuborish holati chipi), chip/karta/tugma komponentlari; sof funksiyalar uchun testlar | ✅ 21.12 |
+| HV-2 | Yangi pastki menyu (Reys · Xarita · Xarajat · Chat · Yana) kalit yoqilganda; «Yana» ekrani (Tarix, til, tungi rejim, yordam, chiqish) | ⏭ |
+| HV-3 | «Bugun» / «Reys» ekrani v2: tayinlangan reys kartasi (manzil/quti/masofa, naqd olinadigan), reys davomida qoʻldagi naqd va keyingi manzil (Yoʻl / Qoʻngʻiroq / Yetib keldim) | ⏭ |
+| HV-4 | «Yuklash» v2 (qutilarni sanash, farq) | ⏭ |
+| HV-5 | «Manzil» 4 qadam (tovar, rasm, toʻlov, imzo ixtiyoriy) + «Toʻlov» (toʻliq/qisman/qarzga × naqd/online/aralash) + «Qisman» | ⏭ |
+| HV-6 | «Xarita»: manzillar tartibi + «Navigatorda ochish» (tashqi xarita ilovasi; ichki xarita kutubxonasi — native, keyingi APK bilan) | ⏭ |
+| HV-7 | «Reys yakuni» (kassirga topshirish, omborga qaytadi), «Yoʻl xarajatlari», «Chat», «Tarix», «Holatlar» v2 koʻrinishi | ⏭ |
+| HV-8 | «Kirish» va «PIN» v2 (barmoq izi — `expo-local-authentication`, yangi APK) | ⏭ |
+| HV-9 | Oʻz vaqtida belgilash eslatmasi: reys faol, mijoz nuqtasidan 100 m ichida 5 daqiqadan koʻp, bekat belgilanmagan → bildirishnoma (HT-3 koordinatalari; fon joylashuvi — yangi APK) | ⏭ |
+| HV-10 | Yakuniy tekshiruv: typecheck, testlar, APK (mobile-apk CI), qoʻllanma rasmlari | ⏭ |
+
+## Tekshiruv
+`cd mobile && npm ci && npm run typecheck && npm test`. Backend oʻzgarmasa CI faqat `mobile` ishini tekshiradi.

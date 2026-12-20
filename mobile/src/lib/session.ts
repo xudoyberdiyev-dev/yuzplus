@@ -11,6 +11,11 @@ export async function saveSession(token: string, me: Me): Promise<void> {
   await SecureStore.setItemAsync(K.me, JSON.stringify(me));
 }
 
+/** Haydovchi maʼlumotini yangilash (tokenga tegmaydi) — masalan, «Yangi imkoniyatlar» kaliti yoqilganda. */
+export async function saveMe(me: Me): Promise<void> {
+  await SecureStore.setItemAsync(K.me, JSON.stringify(me));
+}
+
 export function getToken(): Promise<string | null> {
   return SecureStore.getItemAsync(K.token);
 }

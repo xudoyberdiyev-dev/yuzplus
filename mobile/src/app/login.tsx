@@ -9,6 +9,7 @@ import { login, LoginError, loginWithNewPassword, type LoginErrorKind } from "..
 import { newPasswordProblem, type PasswordProblem } from "../lib/password-rules";
 import { Button, Logo } from "../ui/parts";
 import { color, font, radius, space, text, touch } from "../ui/theme";
+import { useTheme } from "../ui/theme-context";
 
 const LOGIN_ERROR = {
   credentials: "login.failed",
@@ -39,12 +40,16 @@ export default function Login() {
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
 
+  // HV-1: yangi kirishdan keyin «Yangi imkoniyatlar» kaliti qayta oʻqiladi
+  const { refreshFeatures } = useTheme();
+
   async function submit() {
     if (!user.trim() || !pass) return setError(t("login.required"));
     setBusy(true);
     setError(null);
     try {
       await login(user.trim(), pass);
+      refreshFeatures();
       router.replace("/pin-set");
     } catch (e) {
       const err = e instanceof LoginError ? e : new LoginError("network");
@@ -67,6 +72,7 @@ export default function Login() {
     setError(null);
     try {
       await loginWithNewPassword(user.trim(), pass, next);
+      refreshFeatures();
       router.replace("/pin-set");
     } catch (e) {
       const err = e instanceof LoginError ? e : new LoginError("network");

@@ -10,6 +10,7 @@ import { setOnSessionExpired } from "../lib/api";
 import { clearPin } from "../lib/pin-store";
 import { flush } from "../lib/queue";
 import { flushChat } from "../lib/chat";
+import { ThemeProvider } from "../ui/theme-context";
 import { color } from "../ui/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -39,9 +40,13 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <I18nProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.background } }} />
+        <ThemeProvider>
+          {/* Ildiz (holat paneli, Stack foni) eski koʻrinishda qoladi; tungi mavzu faqat v2 ekranlar ichida (HV-2 dan). */}
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.background } }} />
+        </ThemeProvider>
       </I18nProvider>
     </SafeAreaProvider>
   );
 }
+
