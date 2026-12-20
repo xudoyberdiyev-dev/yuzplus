@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, Check, ChevronRight, CircleCheck, CircleX, PenLine, Phone, PieChart, TriangleAlert } from "lucide-react-native";
 import { useT } from "../i18n";
 import { ApiError } from "../lib/api";
-import { formatMoney, formatTiyin, toTiyin } from "../lib/format";
+import { formatMoney, formatTiyinAuto, toTiyin } from "../lib/format";
 import { enqueue, isNetworkError, sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
 import { loadTrip } from "../lib/trip-source";
@@ -151,7 +151,7 @@ export function StopV2() {
             ? "hv.stop.payDebt"
             : "hv.stop.payCheck",
   );
-  const payAmount = payView.label === "check" ? "—" : formatTiyin(payView.amount, true);
+  const payAmount = payView.label === "check" ? "—" : formatTiyinAuto(payView.amount);
   const errorCard = error ? (
     <Card style={{ backgroundColor: p.dangerBg, borderColor: p.dangerBg }}>
       <Text accessibilityRole="alert" style={[v2text.body, { color: p.danger, fontSize: 14 }]}>
@@ -256,7 +256,7 @@ export function StopV2() {
       {payOpen ? (
         <Modal animationType="slide" onRequestClose={() => setPayOpen(false)}>
           <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-            <Header title={t("hv.stop.pay")} sub={t("hv.stop.paySub", { customer: stop.customer, amount: formatTiyin(due, true) })} back={() => setPayOpen(false)} statusBar={false} />
+            <Header title={t("hv.stop.pay")} sub={t("hv.stop.paySub", { customer: stop.customer, amount: formatTiyinAuto(due) })} back={() => setPayOpen(false)} statusBar={false} />
             <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
               <PaymentV2
                 paymentType={stop.paymentType}

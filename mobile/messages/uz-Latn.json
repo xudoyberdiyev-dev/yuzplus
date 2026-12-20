@@ -471,7 +471,12 @@
     "pay": {
       "howMuch": "Mijoz qancha toʻlayapti?",
       "how": "Qanday toʻlayapti?",
-      "som": "soʻm"
+      "som": "soʻm",
+      "mode": {
+        "full": "Toʻliq",
+        "partial": "Qisman",
+        "debt": "Qarzga"
+      }
     }
   }
 }

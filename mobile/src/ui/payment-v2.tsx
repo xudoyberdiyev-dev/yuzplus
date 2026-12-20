@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Camera, Check, CircleCheck, CircleX, Clock, RefreshCw } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
-import { formatTiyin } from "../lib/format";
+import { formatTiyinAuto } from "../lib/format";
 import { cashDigits, groupDigits } from "../lib/stop-view";
 import { debtApproval, ONLINE_METHODS, type PayInput, type PayMethod, type PayMode, type PayPlan } from "../lib/pay-view";
 import { font } from "./theme";
@@ -46,7 +46,7 @@ export function PaymentV2({
   return (
     <View style={{ gap: 8 }}>
       <Text style={[v2text.lab, { color: p.text2 }]}>{t("hv.pay.howMuch")}</Text>
-      <Segmented value={value.mode} options={MODES.map((m) => ({ value: m, label: t(`pay2.mode.${m}` as MessageKey) }))} onChange={(m) => onChange({ ...value, mode: m })} />
+      <Segmented value={value.mode} options={MODES.map((m) => ({ value: m, label: t(`hv.pay.mode.${m}` as MessageKey) }))} onChange={(m) => onChange({ ...value, mode: m })} />
       {value.mode !== "debt" ? (
         <>
           <Text style={[v2text.lab, { color: p.text2, marginTop: 4 }]}>{t("hv.pay.how")}</Text>
@@ -93,9 +93,9 @@ export function PaymentV2({
         </Pressable>
       ) : null}
       <View style={[st.sum, { backgroundColor: p.bg, borderColor: p.line }]}>
-        <Line label={t("pay2.cash")} value={formatTiyin(plan.cash, true)} />
-        <Line label={t("pay2.onlineWait")} value={formatTiyin(plan.online, true)} />
-        <Line label={t("pay2.debt")} value={formatTiyin(plan.debt, true)} warn={plan.debt > 0n} />
+        <Line label={t("pay2.cash")} value={formatTiyinAuto(plan.cash)} />
+        <Line label={t("pay2.onlineWait")} value={formatTiyinAuto(plan.online)} />
+        <Line label={t("pay2.debt")} value={formatTiyinAuto(plan.debt)} warn={plan.debt > 0n} />
       </View>
       {plan.error ? (
         <Text accessibilityRole="alert" style={[v2text.body, { color: p.danger, fontSize: 14 }]}>

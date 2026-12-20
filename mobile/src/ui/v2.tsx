@@ -208,7 +208,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           <Pressable
             key={o.value}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ checked: on }}
             onPress={() => onChange(o.value)}
             style={[s.segItem, on && { backgroundColor: p.card }]}
           >

@@ -79,3 +79,8 @@ export function initials(fullName: string | null | undefined): string {
     .map((w) => w[0]?.toUpperCase())
     .join("");
 }
+
+/** HV-5: soʻm butun boʻlsa qisqa («1 250 000»), tiyin boʻlsa toʻliq («1 250 000,50») — tiyin yashirilmasin. */
+export function formatTiyinAuto(v: bigint): string {
+  return formatTiyin(v, v % 100n === 0n);
+}

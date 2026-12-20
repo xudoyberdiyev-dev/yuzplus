@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDate, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
+import { formatDate, formatTiyinAuto, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
 import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
 
 function stop(p: Partial<TripStop> & { id: number; seq: number }): TripStop {
@@ -100,4 +100,9 @@ test("HV-4: yuklash qatori holati", () => {
   assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z" })), "ok");
   assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z", loadedPlaces: 3, loadNote: "1 quti omborda qoldi" })), "diff");
   assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z", loadedPlaces: 0, loadNote: "yoʻq" })), "diff");
+});
+
+test("HV-5: tiyin boʻlsa summa toʻliq koʻrsatiladi", () => {
+  assert.equal(formatTiyinAuto(125000000n), "1\u00a0250\u00a0000");
+  assert.equal(formatTiyinAuto(125000050n), "1\u00a0250\u00a0000,50");
 });
