@@ -443,7 +443,9 @@
       "taken": "Olindi {count} / {total} · «{reason}»",
       "startLeft": "Reysni boshlash · {count} ta qoldi",
       "acceptedA11y": "{customer} — qabul qilindi",
-      "diffA11y": "{customer} — farq bilan qabul qilindi"
+      "diffA11y": "{customer} — farq bilan qabul qilindi",
+      "screen": "Yuklash",
+      "loading": "Reys yuklanmoqda…"
     }
   }
 }

@@ -23,13 +23,13 @@ export function LoadV2() {
   if (trip.loading && trip.data === undefined)
     return (
       <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} />
+        <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />
       </View>
     );
   if (trip.error && trip.data === undefined)
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
-        <Header title={t("hv.load.sub")} back />
+        <Header title={t("hv.load.screen")} sub={t("hv.load.sub")} back />
         <View style={st.body}>
           <Card style={{ gap: 10 }}>
             <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
@@ -142,7 +142,7 @@ function LoadBody({ data, onChange, reload }: { data: TripDetail; onChange: (d: 
                     </Text>
                   ) : null}
                   {state === "wait" && !open ? (
-                    <Pressable accessibilityRole="button" onPress={() => setDiffOpen(stop.id)} disabled={busy !== null} hitSlop={6} style={st.diffLink}>
+                    <Pressable accessibilityRole="button" onPress={() => setDiffOpen(stop.id)} disabled={busy !== null} hitSlop={{ top: 6, bottom: 6, left: 6, right: 24 }} style={st.diffLink}>
                       <Text style={[st.diffText, { color: p.warn }]}>{t("load.diffOpen")}</Text>
                     </Pressable>
                   ) : null}
@@ -253,7 +253,7 @@ const st = StyleSheet.create({
   name: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20 },
   box: { width: 48, height: 48, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   boxWait: { borderWidth: 1.5 },
-  diffLink: { alignSelf: "flex-start", minHeight: 24, justifyContent: "center", marginTop: 2 },
+  diffLink: { alignSelf: "flex-start", minHeight: 36, justifyContent: "center", marginTop: 2 },
   diffText: { fontFamily: font.medium, fontSize: 12 },
   input: { flexDirection: "row", alignItems: "center", gap: 8, height: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14 },
   field: { flex: 1, fontFamily: font.semibold, fontSize: 20 },

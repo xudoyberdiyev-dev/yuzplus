@@ -443,7 +443,9 @@
       "taken": "Взято {count} / {total} · «{reason}»",
       "startLeft": "Начать рейс · осталось {count}",
       "acceptedA11y": "{customer} — принято",
-      "diffA11y": "{customer} — принято с расхождением"
+      "diffA11y": "{customer} — принято с расхождением",
+      "screen": "Погрузка",
+      "loading": "Рейс загружается…"
     }
   }
 }

@@ -443,7 +443,9 @@
       "taken": "Олинди {count} / {total} · «{reason}»",
       "startLeft": "Рейсни бошлаш · {count} та қолди",
       "acceptedA11y": "{customer} — қабул қилинди",
-      "diffA11y": "{customer} — фарқ билан қабул қилинди"
+      "diffA11y": "{customer} — фарқ билан қабул қилинди",
+      "screen": "Юклаш",
+      "loading": "Рейс юкланмоқда…"
     }
   }
 }
