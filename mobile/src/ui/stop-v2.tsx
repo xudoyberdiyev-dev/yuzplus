@@ -140,7 +140,25 @@ export function StopV2() {
     }
   }
 
-  const payLabel = t(payView.label === "cash" ? "hv.stop.payCash" : payView.label === "online" ? "hv.stop.payOnline" : payView.label === "mixed" ? "hv.stop.payMixed" : "hv.stop.payDebt");
+  const payLabel = t(
+    payView.label === "cash"
+      ? "hv.stop.payCash"
+      : payView.label === "online"
+        ? "hv.stop.payOnline"
+        : payView.label === "mixed"
+          ? "hv.stop.payMixed"
+          : payView.label === "debt"
+            ? "hv.stop.payDebt"
+            : "hv.stop.payCheck",
+  );
+  const payAmount = payView.label === "check" ? "—" : formatTiyin(payView.amount, true);
+  const errorCard = error ? (
+    <Card style={{ backgroundColor: p.dangerBg, borderColor: p.dangerBg }}>
+      <Text accessibilityRole="alert" style={[v2text.body, { color: p.danger, fontSize: 14 }]}>
+        {error}
+      </Text>
+    </Card>
+  ) : null;
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Header
@@ -191,14 +209,14 @@ export function StopV2() {
         <Step n={3} title={t("hv.stop.pay")} done={pay !== null && !blocked}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${payLabel} ${formatTiyin(payView.amount, true)} — ${t("hv.stop.payEnter")}`}
+            accessibilityLabel={`${payLabel} ${payAmount} — ${t("hv.stop.payEnter")}`}
             onPress={() => setPayOpen(true)}
             style={(s) => [st.payRow, { backgroundColor: p.bg }, s.pressed && { opacity: 0.8 }]}
           >
             <View style={{ flex: 1 }}>
               <Text style={[v2text.lab, { color: p.text2 }]}>{payLabel}</Text>
-              <Text style={[st.amount, { color: p.text }]}>{formatTiyin(payView.amount, true)}</Text>
-              {blocked ? (
+              <Text style={[st.amount, { color: p.text }]}>{payAmount}</Text>
+              {blocked && payView.label !== "check" ? (
                 <View style={[st.row, { gap: 4, marginTop: 2 }]}>
                   <TriangleAlert size={14} strokeWidth={1.5} color={p.warn} />
                   <Text style={[v2text.lab, { color: p.warn }]}>{t("hv.stop.payCheck")}</Text>
@@ -219,13 +237,7 @@ export function StopV2() {
           </View>
         </Step>
 
-        {error ? (
-          <Card style={{ backgroundColor: p.dangerBg, borderColor: p.dangerBg }}>
-            <Text accessibilityRole="alert" style={[v2text.body, { color: p.danger, fontSize: 14 }]}>
-              {error}
-            </Text>
-          </Card>
-        ) : null}
+        {payOpen ? null : errorCard}
       </ScrollView>
       <View style={[st.footer, { backgroundColor: p.card, borderTopColor: p.line, paddingBottom: insets.bottom + 16 }]}>
         <Btn
@@ -244,7 +256,7 @@ export function StopV2() {
       {payOpen ? (
         <Modal animationType="slide" onRequestClose={() => setPayOpen(false)}>
           <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-            <Header title={t("hv.stop.pay")} sub={t("hv.stop.paySub", { customer: stop.customer, amount: formatTiyin(due, true) })} back={() => setPayOpen(false)} />
+            <Header title={t("hv.stop.pay")} sub={t("hv.stop.paySub", { customer: stop.customer, amount: formatTiyin(due, true) })} back={() => setPayOpen(false)} statusBar={false} />
             <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
               <PaymentCard
                 due={due}
@@ -259,9 +271,16 @@ export function StopV2() {
                 onRefresh={() => void trip.reload()}
                 busy={busy !== null}
               />
+              {errorCard}
             </ScrollView>
             <View style={[st.footer, { backgroundColor: p.card, borderTopColor: p.line, paddingBottom: insets.bottom + 16 }]}>
-              <Btn label={t("hv.stop.paySave")} icon={Check} onPress={() => setPayOpen(false)} />
+              <Btn
+                label={t("hv.stop.paySave")}
+                icon={Check} onPress={() => {
+                  setPay(value);
+                  setPayOpen(false);
+                }}
+              />
             </View>
           </KeyboardAvoidingView>
         </Modal>
@@ -354,7 +373,7 @@ function LinesModal({ tripId, stop, onClose }: { tripId: number; stop: TripStop;
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: p.bg }}>
-        <Header title={t("hv.stop.contents")} sub={`${stop.customer} · ${stop.orderNumber}`} back={onClose} />
+        <Header title={t("hv.stop.contents")} sub={`${stop.customer} · ${stop.orderNumber}`} back={onClose} statusBar={false} />
         <ScrollView contentContainerStyle={st.body}>
           {lines.loading && lines.data === undefined ? (
             <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />

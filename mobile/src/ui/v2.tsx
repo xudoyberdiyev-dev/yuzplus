@@ -58,7 +58,20 @@ export function SyncChip() {
 }
 
 /** Toʻq sarlavha: brend yoki «Orqaga», oʻngda holat; ostida sarlavha va izoh. */
-export function Header({ title, sub, back, right }: { title: string; sub?: string; back?: boolean | (() => void); right?: ReactNode }) {
+export function Header({
+  title,
+  sub,
+  back,
+  right,
+  statusBar = true,
+}: {
+  title: string;
+  sub?: string;
+  back?: boolean | (() => void);
+  right?: ReactNode;
+  /** false — holat paneli rangini boshqarmaydi (Modal ichida: yopilganda orqadagi ekran sozlamasi buzilmasin) */
+  statusBar?: boolean;
+}) {
   const { p } = useTheme();
   const { t } = useT();
   const insets = useSafeAreaInsets();
@@ -66,9 +79,10 @@ export function Header({ title, sub, back, right }: { title: string; sub?: strin
   // Toʻq sarlavha — holat paneli yozuvi oq; ekrandan chiqilganda eski (qora) holatga qaytadi
   useFocusEffect(
     useCallback(() => {
+      if (!statusBar) return undefined;
       setStatusBarStyle("light");
       return () => setStatusBarStyle("dark");
-    }, []),
+    }, [statusBar]),
   );
   return (
     <View style={[s.header, { backgroundColor: p.head, paddingTop: insets.top + 10 }]}>
