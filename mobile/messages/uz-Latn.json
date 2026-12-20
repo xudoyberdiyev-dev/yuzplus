@@ -506,7 +506,17 @@
       "given": "berilgan {amount}",
       "liters": "{liters} l",
       "receiptOk": "chek bor",
-      "loading": "Xarajatlar yuklanmoqda"
+      "loading": "Xarajatlar yuklanmoqda",
+      "viewTrip": "Shu reys",
+      "viewMonth": "Oy boʻyicha",
+      "monthLoading": "Oy xarajatlari yuklanmoqda"
+    },
+    "history": {
+      "sum": "Summa",
+      "row": "{stops} manzil · {delivered} ✓",
+      "failed": "{count} ✕",
+      "loading": "Tarix yuklanmoqda",
+      "monthHint": "Koʻrsatkichlar — shu oy, bekor qilingan reyslarsiz"
     }
   }
 }

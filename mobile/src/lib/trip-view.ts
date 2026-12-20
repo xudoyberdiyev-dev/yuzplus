@@ -136,6 +136,29 @@ export function weekStats(history: readonly TripSummary[], monday: string): { tr
   return r;
 }
 
+/** HV-7: «Tarix» — tanlangan oy («YYYY-MM») reyslari, manzillari va reyslar summasi (bekor qilinganlar hisobga olinmaydi). */
+export function monthStats(history: readonly TripSummary[], month: string): { trips: number; stops: number; total: bigint } {
+  const r = { trips: 0, stops: 0, total: 0n };
+  for (const h of history) {
+    if (h.status === "CANCELLED" || h.tripDate.slice(0, 7) !== month) continue;
+    r.trips++;
+    r.stops += h.orders;
+    r.total += toTiyin(h.total);
+  }
+  return r;
+}
+
+/** HV-7: tarix qatori — manzillar, yetkazilgan (toʻliq yoki qisman — API ularni ajratmaydi), yetkazilmagan (belgilangan − yetkazilgan). */
+export function historyCounts(h: TripSummary): { stops: number; delivered: number; failed: number } {
+  return { stops: h.orders, delivered: h.delivered, failed: Math.max(0, h.marked - h.delivered) };
+}
+
+/** HV-7: «YYYY-MM-DD» sana → hafta kuni indeksi (0 — yakshanba), vaqt mintaqasidan qatʼi nazar. */
+export function dateWeekday(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
 /** HV-6: «Xarita» — manzillar navbati: avval belgilanmaganlar (tartib boʻyicha, birinchisi — keyingi), keyin belgilanganlar (tartib boʻyicha). */
 export function routeOrder(trip: TripDetail): TripStop[] {
   const all = stops(trip);

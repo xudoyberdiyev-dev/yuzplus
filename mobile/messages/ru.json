@@ -506,7 +506,17 @@
       "given": "выдано {amount}",
       "liters": "{liters} л",
       "receiptOk": "чек есть",
-      "loading": "Загрузка расходов"
+      "loading": "Загрузка расходов",
+      "viewTrip": "Этот рейс",
+      "viewMonth": "За месяц",
+      "monthLoading": "Загрузка расходов за месяц"
+    },
+    "history": {
+      "sum": "Сумма",
+      "row": "{stops} адр. · {delivered} ✓",
+      "failed": "{count} ✕",
+      "loading": "Загрузка истории",
+      "monthHint": "Показатели — за этот месяц, без отменённых рейсов"
     }
   }
 }

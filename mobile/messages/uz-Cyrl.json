@@ -506,7 +506,17 @@
       "given": "берилган {amount}",
       "liters": "{liters} л",
       "receiptOk": "чек бор",
-      "loading": "Харажатлар юкланмоқда"
+      "loading": "Харажатлар юкланмоқда",
+      "viewTrip": "Шу рейс",
+      "viewMonth": "Ой бўйича",
+      "monthLoading": "Ой харажатлари юкланмоқда"
+    },
+    "history": {
+      "sum": "Сумма",
+      "row": "{stops} манзил · {delivered} ✓",
+      "failed": "{count} ✕",
+      "loading": "Тарих юкланмоқда",
+      "monthHint": "Кўрсаткичлар — шу ой, бекор қилинган рейсларсиз"
     }
   }
 }

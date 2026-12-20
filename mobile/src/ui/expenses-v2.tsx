@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,7 +11,7 @@ import {
   View,
   type KeyboardTypeOptions,
 } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
@@ -32,7 +32,7 @@ import {
 } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
 import { ApiError } from "../lib/api";
-import { formatTiyinAuto, toTiyin } from "../lib/format";
+import { formatDayMonth, formatTiyinAuto, toTiyin } from "../lib/format";
 import {
   advanceLeft,
   advancePercent,
@@ -78,12 +78,28 @@ export const KIND_ICON: Record<ExpenseKind, LucideIcon> = {
   OTHER: CircleEllipsis,
 };
 
-export function ExpensesV2() {
+/**
+ * `tripId` berilmasa — URL parametri (`/expenses?trip=…`). `asTab` — pastki menyudagi «Xarajat» ichida (HV-7 3-qism):
+ * orqaga tugmasi yoʻq, ekranga qaytilganda roʻyxat yangilanadi. `top` — roʻyxat tepasidagi qoʻshimcha blok (koʻrinish tanlovi).
+ */
+export function ExpensesV2({ tripId: tripIdProp, asTab = false, top }: { tripId?: number; asTab?: boolean; top?: ReactNode } = {}) {
   const { t } = useT();
   const { p } = useTheme();
   const { trip } = useLocalSearchParams<{ trip: string }>();
-  const tripId = Number(trip);
+  const tripId = tripIdProp ?? Number(trip);
   const money = useAsync(() => tripMoney(tripId));
+  const reload = money.reload;
+  // Tab ichida: boshqa ekranda (masalan, «Yangi xarajat») qoʻshilgani qaytganda koʻrinsin; birinchi fokusda — useAsync oʻzi yuklaydi
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      if (asTab) void reload();
+    }, [asTab, reload]),
+  );
   const queue = useQueueInfo();
   const [form, setForm] = useState<ExpenseDraft | null>(null);
   const [amount, setAmount] = useState("");
@@ -162,8 +178,9 @@ export function ExpensesV2() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Header title={t("exp.title")} sub={data?.tripNumber} back />
+      <Header title={t("exp.title")} sub={data?.tripNumber} back={!asTab} />
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+        {top}
         {money.error && !data ? (
           <Card style={{ gap: 10 }}>
             <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
@@ -277,14 +294,15 @@ export function ExpensesV2() {
   );
 }
 
-/** Xarajat qatori (dizayn: ikonka · turi / manba · summa va holat). */
-function ExpenseRow({ x }: { x: TripExpense }) {
+/** Xarajat qatori (dizayn: ikonka · turi / manba · summa va holat). `withTrip` — oy roʻyxatida: sana va reys raqami (yoki «reyssiz»). */
+export function ExpenseRow({ x, withTrip = false }: { x: TripExpense; withTrip?: boolean }) {
   const { t } = useT();
   const { p } = useTheme();
   const Icon = KIND_ICON[x.kind];
   const noReceipt = x.kind === "FUEL" && x.photos === 0;
   const title = `${t(`exp.kind.${x.kind}` as MessageKey)}${x.kind === "FUEL" && x.liters ? ` · ${t("hv.exp.liters", { liters: litersText(x.liters) })}` : ""}`;
-  const parts = [t(`exp.src.${x.source}` as MessageKey)];
+  const parts = withTrip ? [formatDayMonth(x.spentAt), x.tripNumber ?? t("myexp.noTrip")] : [];
+  parts.push(t(`exp.src.${x.source}` as MessageKey));
   if (x.note) parts.push(x.note);
   if (x.kind === "FUEL") parts.push(noReceipt ? t("exp.noReceipt") : t("hv.exp.receiptOk"));
   return (

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatDate, formatTiyinAuto, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
-import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, routeOrder, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
+import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, routeOrder, stopState, telUri, weekStats, monthStats, historyCounts, dateWeekday, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
 
 function stop(p: Partial<TripStop> & { id: number; seq: number }): TripStop {
   return {
@@ -118,4 +118,20 @@ test("HV-6: xarita navbati — belgilanmaganlar avval, belgilanganlar oxirida", 
   assert.deepEqual(routeOrder(t).map((s) => s.id), [2, 3, 1, 4, 5]);
   assert.equal(routeOrder(t)[0]?.id, nextStop(t)?.id);
   assert.deepEqual(routeOrder(trip([])), []);
+});
+
+test("HV-7: «Tarix» — oy koʻrsatkichlari, qator sonlari, hafta kuni", () => {
+  const h = (tripDate: string, status: TripSummary["status"], orders: number, total: string) => ({ tripDate, status, orders, total }) as TripSummary;
+  const s = monthStats(
+    [h("2026-12-16", "DONE", 13, "11900000.00"), h("2026-12-15", "RETURN_WAIT", 12, "10250000.50"), h("2026-12-14", "CANCELLED", 5, "100.00"), h("2026-11-30", "DONE", 9, "7600000.00")],
+    "2026-12",
+  );
+  assert.deepEqual(s, { trips: 2, stops: 25, total: 2_215_000_050n });
+  assert.deepEqual(monthStats([], "2026-12"), { trips: 0, stops: 0, total: 0n });
+  const row = { orders: 9, delivered: 8, marked: 9 } as TripSummary;
+  assert.deepEqual(historyCounts(row), { stops: 9, delivered: 8, failed: 1 });
+  assert.deepEqual(historyCounts({ orders: 3, delivered: 2, marked: 1 } as TripSummary), { stops: 3, delivered: 2, failed: 0 });
+  assert.equal(dateWeekday("2026-12-16"), 3); // chorshanba
+  assert.equal(dateWeekday("2026-12-20"), 0); // yakshanba
+  assert.equal(dateWeekday("2027-01-01"), 5); // juma
 });
