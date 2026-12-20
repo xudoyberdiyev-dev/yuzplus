@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatDate, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
-import { allLoaded, cashInHand, cashToCollect, loadStates, mapUri, nextStop, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
+import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
 
 function stop(p: Partial<TripStop> & { id: number; seq: number }): TripStop {
   return {
@@ -93,4 +93,11 @@ test("HV-3: bekat holati va «Bu hafta»", () => {
   assert.equal(weekStart(new Date("2026-12-27T18:30:00Z")), "2026-12-21");
   assert.equal(weekStart(new Date("2026-12-27T19:10:00Z")), "2026-12-28");
   assert.equal(weekStart(new Date("2027-01-01T08:00:00Z")), "2026-12-28");
+});
+
+test("HV-4: yuklash qatori holati", () => {
+  assert.equal(loadRowState(stop({ id: 1, seq: 1 })), "wait");
+  assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z" })), "ok");
+  assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z", loadedPlaces: 3, loadNote: "1 quti omborda qoldi" })), "diff");
+  assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z", loadedPlaces: 0, loadNote: "yoʻq" })), "diff");
 });

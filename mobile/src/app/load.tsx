@@ -12,12 +12,20 @@ import { Card, Chip, ErrorState, Loading, Notice, StatusIcons, mono } from "../u
 import { Button } from "../ui/parts";
 import { Progress } from "../ui/trip-parts";
 import { color, font, radius, space, text } from "../ui/theme";
+import { useTheme } from "../ui/theme-context";
+import { LoadV2 } from "../ui/load-v2";
 
 /**
  * Yuklash (HD1, egasi 01.12.2026): har buyurtmada hujjatdagi joylar soni — haydovchi ✓ bosadi; «Hammasi toʻgʻri» hammasini belgilaydi;
  * son faqat farq boʻlsa yoziladi («Farq bor» → son va sabab). Hammasi ✓ boʻlgach — «Reysni boshlash».
  */
+/** HV-4: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function Load() {
+  const { newUi } = useTheme();
+  return newUi ? <LoadV2 /> : <LoadV1 />;
+}
+
+function LoadV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const trip = useAsync(myTrip);

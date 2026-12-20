@@ -116,6 +116,14 @@ export function stopState(stop: TripStop): StopState {
   return "wait";
 }
 
+/** HV-4: yuklash qatori holati — qabul qilindi / farq bilan qabul qilindi / kutilmoqda. */
+export type LoadRowState = "ok" | "diff" | "wait";
+
+export function loadRowState(stop: TripStop): LoadRowState {
+  if (!stop.loadedAt) return "wait";
+  return stop.loadedPlaces != null ? "diff" : "ok";
+}
+
 /** HV-3: «Bu hafta» — dushanbadan beri yakunlangan reyslar, manzillar va yetkazilganlar (bekor qilinganlar hisobga olinmaydi). */
 export function weekStats(history: readonly TripSummary[], monday: string): { trips: number; stops: number; delivered: number } {
   const r = { trips: 0, stops: 0, delivered: 0 };

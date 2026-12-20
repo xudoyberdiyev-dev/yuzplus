@@ -435,6 +435,15 @@
       "wait": "Navbatda",
       "restSub": "{boxes} quti · {payment}",
       "finishHint": "Barcha manzillar belgilangach — reysni yakunlaysiz"
+    },
+    "load": {
+      "title": "Yuklash · {done} / {total}",
+      "sub": "Har buyurtmaning qutilarini sanang",
+      "hint": "Soni hujjatdagidek boʻlsa — ✓ bosing. Kam yoki koʻp boʻlsa — «Farq bor».",
+      "taken": "Olindi {count} / {total} · «{reason}»",
+      "startLeft": "Reysni boshlash · {count} ta qoldi",
+      "acceptedA11y": "{customer} — qabul qilindi",
+      "diffA11y": "{customer} — farq bilan qabul qilindi"
     }
   }
 }
