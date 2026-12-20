@@ -105,3 +105,25 @@ export function paymentTotals(trip: TripDetail): { cash: bigint; onlinePending: 
   }
   return r;
 }
+
+/** HV-3: bekat holati (v2 chiplari): yetkazildi / qisman / yetkazilmadi / navbatda. */
+export type StopState = "ok" | "half" | "no" | "wait";
+
+export function stopState(stop: TripStop): StopState {
+  if (stop.outcome === "DELIVERED") return "ok";
+  if (stop.outcome === "PARTIAL") return "half";
+  if (stop.outcome === "UNDELIVERED") return "no";
+  return "wait";
+}
+
+/** HV-3: «Bu hafta» — dushanbadan beri yakunlangan reyslar, manzillar va yetkazilganlar (bekor qilinganlar hisobga olinmaydi). */
+export function weekStats(history: readonly TripSummary[], monday: string): { trips: number; stops: number; delivered: number } {
+  const r = { trips: 0, stops: 0, delivered: 0 };
+  for (const h of history) {
+    if (h.status === "CANCELLED" || h.tripDate < monday) continue;
+    r.trips++;
+    r.stops += h.orders;
+    r.delivered += h.delivered;
+  }
+  return r;
+}

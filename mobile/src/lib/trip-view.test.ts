@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDate, formatDayMonth, formatMoney, formatTime, toTiyin } from "./format.ts";
-import { allLoaded, cashInHand, cashToCollect, loadStates, mapUri, nextStop, telUri, type TripDetail, type TripStop } from "./trip-view.ts";
+import { formatDate, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
+import { allLoaded, cashInHand, cashToCollect, loadStates, mapUri, nextStop, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
 
 function stop(p: Partial<TripStop> & { id: number; seq: number }): TripStop {
   return {
@@ -78,4 +78,19 @@ test("HD6: reys yakuni — naqd / online / qarzga", async () => {
     ],
   } as unknown as TripDetail;
   assert.deepEqual(paymentTotals(t), { cash: 90_000n, onlinePending: 40_000n, onlineConfirmed: 0n, debt: 250_000n });
+});
+
+test("HV-3: bekat holati va «Bu hafta»", () => {
+  assert.equal(stopState(stop({ id: 1, seq: 1, outcome: "DELIVERED" })), "ok");
+  assert.equal(stopState(stop({ id: 1, seq: 1, outcome: "PARTIAL" })), "half");
+  assert.equal(stopState(stop({ id: 1, seq: 1, outcome: "UNDELIVERED" })), "no");
+  assert.equal(stopState(stop({ id: 1, seq: 1 })), "wait");
+  const h = (tripDate: string, status: TripSummary["status"], orders: number, delivered: number) => ({ tripDate, status, orders, delivered }) as TripSummary;
+  const s = weekStats([h("2026-12-21", "DONE", 12, 11), h("2026-12-22", "RETURN_WAIT", 3, 3), h("2026-12-22", "CANCELLED", 5, 0), h("2026-12-20", "DONE", 9, 9)], "2026-12-21");
+  assert.deepEqual(s, { trips: 2, stops: 15, delivered: 14 });
+  // 21.12.2026 — dushanba; yakshanba 27.12 23:30 Toshkent ham shu hafta; 28.12 00:10 Toshkent — keyingi
+  assert.equal(weekStart(new Date("2026-12-21T10:00:00Z")), "2026-12-21");
+  assert.equal(weekStart(new Date("2026-12-27T18:30:00Z")), "2026-12-21");
+  assert.equal(weekStart(new Date("2026-12-27T19:10:00Z")), "2026-12-28");
+  assert.equal(weekStart(new Date("2027-01-01T08:00:00Z")), "2026-12-28");
 });

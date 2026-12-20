@@ -1,5 +1,5 @@
 import { useCallback, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, CloudCheck, CloudOff, CloudUpload, type LucideIcon } from "lucide-react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -103,17 +103,19 @@ type BtnProps = Omit<PressableProps, "children" | "style"> & {
   icon?: LucideIcon;
   variant?: "primary" | "secondary" | "ghost";
   style?: StyleProp<ViewStyle>;
+  /** Amal bajarilmoqda — ikonka oʻrnida aylanuvchi belgi */
+  loading?: boolean;
 };
 
 /** Ekranda bitta asosiy tugma; matn — fe'l. */
-export function Btn({ label, icon: Icon, variant = "primary", disabled, style, ...rest }: BtnProps) {
+export function Btn({ label, icon: Icon, variant = "primary", disabled, style, loading, ...rest }: BtnProps) {
   const { p } = useTheme();
   const primary = variant === "primary";
   const fg = primary ? p.onPrimary : variant === "ghost" ? p.softText : p.text;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       disabled={disabled}
       style={(st) => [
         primary ? s.btn : s.btn2,
@@ -125,7 +127,7 @@ export function Btn({ label, icon: Icon, variant = "primary", disabled, style, .
       ]}
       {...rest}
     >
-      {Icon ? <Icon size={20} strokeWidth={1.5} color={fg} /> : null}
+      {loading ? <ActivityIndicator color={fg} /> : Icon ? <Icon size={20} strokeWidth={1.5} color={fg} /> : null}
       <Text style={[primary ? s.btnText : s.btn2Text, { color: fg }]}>{label}</Text>
     </Pressable>
   );

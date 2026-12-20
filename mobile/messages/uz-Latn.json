@@ -406,6 +406,35 @@
       "title": "Tez kunda",
       "map": "Xarita keyingi yangilanishda qoʻshiladi. Hozircha manzilni «Reys» ekranidan navigatorda oching.",
       "openTrip": "Reysni ochish"
+    },
+    "home": {
+      "ready": "Bugungi reys tayyor",
+      "planned": "Rejalashtirilgan",
+      "vehicle": "Mashina {plate}",
+      "stops": "Manzillar",
+      "boxes": "Qutilar",
+      "cash": "Naqd olinadigan",
+      "startLoad": "Yuklashni boshlash",
+      "continueLoad": "Yuklashni davom ettirish",
+      "loadHint": "Qutilarni sanab qabul qilasiz — keyin reys boshlanadi",
+      "week": "Bu hafta",
+      "history": "Tarix",
+      "weekTrips": "Reys",
+      "weekStops": "Manzil",
+      "weekDelivered": "Yetkazildi"
+    },
+    "route": {
+      "title": "Reys · {done} / {total}",
+      "started": "{number} · {time} da boshlangan",
+      "next": "Keyingi manzil · {seq}",
+      "boxes": "{count} quti",
+      "cash": "Naqd {amount}",
+      "toCollect": "Yana olinadi",
+      "stops": "Manzillar",
+      "progress": "{done} bajarildi · {partial} qisman",
+      "wait": "Navbatda",
+      "restSub": "{boxes} quti · {payment}",
+      "finishHint": "Barcha manzillar belgilangach — reysni yakunlaysiz"
     }
   }
 }
