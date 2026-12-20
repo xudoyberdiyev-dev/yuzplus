@@ -7,14 +7,16 @@ import { isComplete, popDigit, pushDigit } from "../lib/pin";
 import { logout } from "../lib/auth";
 import { checkPin } from "../lib/pin-store";
 import { Keypad, PinDots } from "../ui/parts";
-import { useTheme } from "../ui/theme-context";
+import { useFrozenNewUi } from "../ui/theme-context";
 import { PinEnterV2 } from "../ui/pin-v2";
 import { color, font, space, text } from "../ui/theme";
 
 /** HV-8: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish (barmoq izi bilan), aks holda eski ekran oʻzgarishsiz. */
 export default function PinEnter() {
-  const { newUi } = useTheme();
-  return newUi ? <PinEnterV2 /> : <PinEnterV1 />;
+  // Ekran ochilgandagi qiymat qotiriladi: refreshMe kalitni oʻzgartirsa ham kiritilayotgan PIN yoʻqolmaydi
+  const v2 = useFrozenNewUi();
+  if (v2 === null) return null;
+  return v2 ? <PinEnterV2 /> : <PinEnterV1 />;
 }
 
 function PinEnterV1() {

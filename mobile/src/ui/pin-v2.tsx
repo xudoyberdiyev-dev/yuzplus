@@ -7,7 +7,7 @@ import { Delete, Fingerprint } from "lucide-react-native";
 import { useT } from "../i18n";
 import { isComplete, PIN_LENGTH, popDigit, pushDigit } from "../lib/pin";
 import { logout } from "../lib/auth";
-import { checkPin, hasPin, savePin } from "../lib/pin-store";
+import { checkPin, hasPin, resetPinFailures, savePin } from "../lib/pin-store";
 import { getMe } from "../lib/session";
 import { authenticateBiometric, biometricAvailable } from "../lib/biometric";
 import { canOfferBiometric } from "../lib/biometric-core";
@@ -111,7 +111,7 @@ export function PinEnterV2() {
     });
   }
 
-  // Muvaffaqiyat — PIN toʻgʻri kiritilgandagi xuddi shu yoʻl. PIN oʻrnini bosmaydi: bekor qilinsa/xato — PIN bilan davom.
+  // Muvaffaqiyat — PIN toʻgʻri kiritilgandagi xuddi shu yoʻl (hisoblagich nolga, /home). PIN oʻrnini bosmaydi: bekor qilinsa/xato — PIN bilan davom.
   async function biometric() {
     if (bioBusy.current) return;
     bioBusy.current = true;
@@ -119,7 +119,14 @@ export function PinEnterV2() {
       // PIN bloklanib oʻchirilgan boʻlsa — barmoq izi ham ishlamaydi
       if (!(await hasPin())) return;
       const r = await authenticateBiometric({ prompt: t("hv.pin.biometricPrompt"), cancel: t("hv.pin.biometricCancel") });
-      if (r === "ok") return router.replace("/home");
+      if (r === "ok") {
+        // Tizim oynasi ochiq turganda PIN bloklanib chiqilgan boʻlishi mumkin — unda /home ga oʻtilmaydi
+        if (!(await hasPin())) return;
+        // Toʻgʻri PIN kabi: xato urinishlar hisoblagichi nolga tushadi (checkPin bilan bir xil), keyin oʻsha yoʻl
+        await resetPinFailures();
+        router.replace("/home");
+        return;
+      }
       if (r === "fail") setError(t("hv.pin.biometricFailed"));
     } finally {
       bioBusy.current = false;

@@ -7,14 +7,16 @@ import { useT } from "../i18n";
 import { isComplete, popDigit, pushDigit } from "../lib/pin";
 import { savePin } from "../lib/pin-store";
 import { Keypad, PinDots } from "../ui/parts";
-import { useTheme } from "../ui/theme-context";
+import { useFrozenNewUi } from "../ui/theme-context";
 import { PinSetV2 } from "../ui/pin-v2";
 import { color, space, text } from "../ui/theme";
 
 /** HV-8: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function PinSet() {
-  const { newUi } = useTheme();
-  return newUi ? <PinSetV2 /> : <PinSetV1 />;
+  // Ekran ochilgandagi qiymat qotiriladi: refreshMe kalitni oʻzgartirsa ham kiritilayotgan PIN yoʻqolmaydi
+  const v2 = useFrozenNewUi();
+  if (v2 === null) return null;
+  return v2 ? <PinSetV2 /> : <PinSetV1 />;
 }
 
 function PinSetV1() {

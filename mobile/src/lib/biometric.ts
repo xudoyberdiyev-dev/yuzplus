@@ -1,6 +1,7 @@
+import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import type * as LocalAuthentication from "expo-local-authentication";
-import { biometricOutcome, type BiometricOutcome } from "./biometric-core";
+import { biometricOutcome, enrolledEnough, type BiometricOutcome } from "./biometric-core";
 
 // HV-8: barmoq izi (expo-local-authentication). Bu native modul faqat yangi APK’da bor — eski APK OTA orqali
 // shu JS’ni oladi. Shuning uchun paket statik import qilinmaydi (uning JS’i yuklanishda requireNativeModule
@@ -23,13 +24,13 @@ async function load(): Promise<typeof LocalAuthentication | null> {
   }
 }
 
-/** Telefonda barmoq izi skaneri bor va kamida bitta barmoq izi yozilganmi (modul yoʻq — false). */
+/** Skaner bor va chaqiruvdagi darajaga mos biometriya yozilganmi (Android — strong; modul yoʻq — false). */
 export async function biometricAvailable(): Promise<boolean> {
   const la = await load();
   if (!la) return false;
   try {
-    const [hardware, enrolled] = await Promise.all([la.hasHardwareAsync(), la.isEnrolledAsync()]);
-    return hardware && enrolled;
+    const [hardware, enrolled, level] = await Promise.all([la.hasHardwareAsync(), la.isEnrolledAsync(), la.getEnrolledLevelAsync()]);
+    return hardware && enrolled && enrolledEnough(level, Platform.OS);
   } catch {
     return false;
   }

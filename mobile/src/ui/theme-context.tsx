@@ -27,6 +27,8 @@ type ThemeValue = {
   setPref: (v: ThemePref) => void;
   /** v2 koʻrinish yoqilganmi (me.features → new_features) */
   newUi: boolean;
+  /** Kalit telefondagi nusxadan kamida bir marta oʻqildimi (HV-8: shungacha newUi — boshlangʻich false) */
+  featuresReady: boolean;
   /** Kirish/maʼlumot yangilangandan keyin kalitni qayta oʻqish (force=false — 5 daqiqada bir marta) */
   refreshFeatures: (force?: boolean) => void;
 };
@@ -37,13 +39,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [pref, setPrefState] = useState<ThemePref>(savedPref);
   const [newUi, setNewUi] = useState(false);
+  const [featuresReady, setFeaturesReady] = useState(false);
 
   // Avval telefondagi nusxa (tez), keyin serverdan (kalitni egasi yoqqan/oʻchirgan boʻlishi mumkin).
   // Ketma-ket: telefondagi nusxa serverdan kelgan yangisining ustiga yozilmasin.
   const lastRemote = useRef(0);
   const refreshFeatures = useCallback((force = true) => {
     void (async () => {
-      setNewUi(hasNewUi(await getMe()));
+      try {
+        setNewUi(hasNewUi(await getMe()));
+      } finally {
+        setFeaturesReady(true);
+      }
       // Ilova har faollashganda (kamera/galereyadan qaytish ham) emas — 5 daqiqada bir marta
       if (!force && Date.now() - lastRemote.current < REMOTE_EVERY_MS) return;
       lastRemote.current = Date.now();
@@ -86,8 +93,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThemeValue>(() => {
     const scheme = effectiveScheme(newUi, pref, system);
-    return { p: palettes[scheme], scheme, pref, setPref, newUi, refreshFeatures };
-  }, [newUi, pref, system, setPref, refreshFeatures]);
+    return { p: palettes[scheme], scheme, pref, setPref, newUi, featuresReady, refreshFeatures };
+  }, [newUi, featuresReady, pref, system, setPref, refreshFeatures]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -96,4 +103,17 @@ export function useTheme(): ThemeValue {
   const v = useContext(Ctx);
   if (!v) throw new Error("useTheme: ThemeProvider yoʻq");
   return v;
+}
+
+/**
+ * HV-8: ekran ochilgandagi kalit qiymati — qotiriladi (keyin refreshMe/kirish kalitni oʻzgartirsa, ekran V1↔V2 almashib
+ * kiritilgan PIN/parol yoʻqolmasin). Telefondagi nusxa hali oʻqilmagan boʻlsa — null (bir lahza), oʻqilgach qotiriladi.
+ */
+export function useFrozenNewUi(): boolean | null {
+  const { newUi, featuresReady } = useTheme();
+  const [frozen, setFrozen] = useState<boolean | null>(featuresReady ? newUi : null);
+  useEffect(() => {
+    if (frozen === null && featuresReady) setFrozen(newUi);
+  }, [frozen, featuresReady, newUi]);
+  return frozen;
 }

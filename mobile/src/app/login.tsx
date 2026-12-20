@@ -10,17 +10,17 @@ import { newPasswordProblem } from "../lib/password-rules";
 import { LOGIN_ERROR, PASSWORD_PROBLEM } from "../lib/login-messages";
 import { Button, Logo } from "../ui/parts";
 import { color, font, radius, space, text, touch } from "../ui/theme";
-import { useTheme } from "../ui/theme-context";
+import { useFrozenNewUi, useTheme } from "../ui/theme-context";
 import { LoginV2 } from "../ui/login-v2";
 
 /**
  * HV-8: «Yangi imkoniyatlar» kaliti kirishdan oldin faqat telefondagi oxirgi nusxadan (SecureStore «yuzplus.me») maʼlum;
- * chiqishda u oʻchiriladi — odatda bu yerda eski koʻrinish. Qiymat ekran ochilganda qotiriladi: muvaffaqiyatli kirishdan
+ * chiqishda u oʻchiriladi — odatda bu yerda eski koʻrinish. Qiymat ekran ochilganda qotiriladi (useFrozenNewUi): muvaffaqiyatli kirishdan
  * keyin kalit yoqilib, chiqib ketayotgan ekran boshqa koʻrinishga sakramasin.
  */
 export default function Login() {
-  const { newUi } = useTheme();
-  const [v2] = useState(newUi);
+  const v2 = useFrozenNewUi();
+  if (v2 === null) return null;
   return v2 ? <LoginV2 /> : <LoginV1 />;
 }
 

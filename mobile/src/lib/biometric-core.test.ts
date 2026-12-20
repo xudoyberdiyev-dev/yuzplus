@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { biometricOutcome, canOfferBiometric } from "./biometric-core.ts";
+import { biometricOutcome, canOfferBiometric, enrolledEnough } from "./biometric-core.ts";
 
 test("barmoq izi faqat v2 + PIN + mavjud boʻlsa", () => {
   assert.equal(canOfferBiometric({ newUi: true, hasPin: true, available: true }), true);
@@ -15,4 +15,13 @@ test("natija: muvaffaqiyat / bekor / xato", () => {
   for (const e of ["user_cancel", "system_cancel", "app_cancel", "user_fallback"]) assert.equal(biometricOutcome({ success: false, error: e }), "cancel");
   for (const e of ["authentication_failed", "lockout", "not_enrolled", "unknown"]) assert.equal(biometricOutcome({ success: false, error: e }), "fail");
   assert.equal(biometricOutcome({ success: false }), "fail");
+});
+
+test("yozilgan daraja: Android — faqat strong, iOS — biometriya", () => {
+  assert.equal(enrolledEnough(3, "android"), true);
+  assert.equal(enrolledEnough(2, "android"), false); // faqat weak (2D yuz) — tugma yoʻq
+  assert.equal(enrolledEnough(1, "android"), false);
+  assert.equal(enrolledEnough(2, "ios"), true);
+  assert.equal(enrolledEnough(1, "ios"), false);
+  assert.equal(enrolledEnough(0, "ios"), false);
 });
