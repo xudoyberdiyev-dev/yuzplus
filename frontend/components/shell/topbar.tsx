@@ -17,6 +17,7 @@ import { SectionTabs } from "./hub-tabs";
 import { isNavActive, navigation, navigationV2 } from "./nav";
 import { NotificationBell } from "./notification-bell";
 import { SearchButton } from "./search-button";
+import { TestModeBanner } from "./test-mode-banner";
 import { ThemeButton } from "./theme-button";
 
 export type PageTitleKey = keyof typeof pages;
@@ -66,6 +67,7 @@ export function TopBar(props: TitleProps) {
         </div>
       </header>
       {v2 ? <SectionTabs /> : null}
+      <TestModeBanner />
     </>
   );
 }

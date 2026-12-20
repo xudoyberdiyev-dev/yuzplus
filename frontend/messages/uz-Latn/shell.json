@@ -71,5 +71,13 @@
   "sleepSaved": "Kiritgan maʼlumotlaringiz saqlangan.",
   "company": {
     "switch": "Kompaniyani almashtirish"
+  },
+  "testMode": {
+    "label": "Sinov rejimi",
+    "m1": "Dastur sinov rejimida ishlamoqda — baʼzan xatolar boʻlishi mumkin.",
+    "m2": "Xato koʻrsangiz, ekranni rasmga olib administratorga yuboring.",
+    "m3": "Pul va qoldiq hujjatlarini oʻtkazishdan oldin summalarni tekshirib oling.",
+    "show": "{n}-xabarni koʻrsatish",
+    "close": "Bugunga yopish"
   }
 }
