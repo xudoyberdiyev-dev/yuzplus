@@ -29,8 +29,11 @@ export function MapTabV2() {
 
   if (trip.loading && trip.data === undefined)
     return (
-      <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} />
+      <View style={{ flex: 1, backgroundColor: p.bg }}>
+        <Header title={t("hv.tabs.map")} />
+        <View style={st.center}>
+          <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />
+        </View>
       </View>
     );
   if (trip.error && trip.data === undefined)
@@ -131,7 +134,7 @@ const PAD = 28;
 /** Sxematik «xarita»: bekatlar tartib boʻyicha ilon izi shaklida (haqiqiy joylashuv emas — ochiq aytiladi). */
 function Scheme({ trip, nextId }: { trip: TripDetail; nextId: number | null }) {
   const { t } = useT();
-  const { p } = useTheme();
+  const { p, scheme } = useTheme();
   const [width, setWidth] = useState(0);
   const list = stops(trip);
   const rows = Math.ceil(list.length / COLS);
@@ -177,7 +180,7 @@ function Scheme({ trip, nextId }: { trip: TripDetail; nextId: number | null }) {
                     },
                   ]}
                 >
-                  <Text style={[st.pinText, { color: p.onPrimary, fontSize: kind === "next" ? 14 : 12 }]}>{s.seq}</Text>
+                  <Text style={[st.pinText, { color: scheme === "dark" ? p.bg : p.onPrimary, fontSize: kind === "next" ? 14 : 12 }]}>{s.seq}</Text>
                 </View>
               );
             })}
