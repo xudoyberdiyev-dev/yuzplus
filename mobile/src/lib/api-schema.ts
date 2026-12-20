@@ -1617,6 +1617,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparties/{id}/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** HT-1: mijozning xaritadagi nuqtasini qoʻlda belgilash */
+        put: operations["setPoint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/counterparties/{id}/products": {
         parameters: {
             query?: never;
@@ -9319,6 +9336,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup-checklist/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ishga tushirish roʻyxati: kompaniya → filiallar → omborlar → xodimlar → mahsulotlar → boshlangʻich qoldiq → mijozlar va eski qarz → zaxira kodlar */
+        get: operations["launch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup/branches": {
         parameters: {
             query?: never;
@@ -13563,6 +13597,8 @@ export interface components {
             /** @description Faqat xodim ko'ra oladigan filiallar */
             contracts: components["schemas"]["Contract"][];
             customer: boolean;
+            /** @description HT-1: tuman / shahar */
+            district?: components["schemas"]["Ref"];
             email?: string;
             /** Format: int64 */
             id: number;
@@ -13573,6 +13609,8 @@ export interface components {
             name: string;
             note?: string;
             phone?: string;
+            /** @description HT-1/HT-3: xaritadagi nuqta */
+            point?: components["schemas"]["GeoPoint"];
             region?: components["schemas"]["Ref"];
             supplier: boolean;
             /** @description Faqat xodim ko'ra oladigan filiallar */
@@ -15009,6 +15047,13 @@ export interface components {
             kind: "WRITE_OFF" | "RETURN";
             note: string;
         };
+        GeoPoint: {
+            /** Format: date-time */
+            at: string;
+            lat: string;
+            lng: string;
+            source: string;
+        };
         /** @description Filiallararo qarz: debitor filial kreditor filialga qarzdor */
         GroupDebtRow: {
             amount: string;
@@ -15908,6 +15953,31 @@ export interface components {
             /** Format: int64 */
             id: number;
             number: string;
+        };
+        LaunchChecklist: {
+            /** @description Barcha majburiy qadamlar bajarilgan */
+            complete: boolean;
+            /** Format: int32 */
+            donePercent: number;
+            items: components["schemas"]["LaunchItem"][];
+        };
+        LaunchItem: {
+            /**
+             * Format: int64
+             * @description Hozirgi soni (kompaniya — 0/1; mijozlar — mijozlar soni)
+             */
+            count: number;
+            done: boolean;
+            /**
+             * Format: int64
+             * @description Faqat CUSTOMERS: oʻtkazilgan eski qarz hujjatlari (boshlangʻich qarz + koʻchish)
+             */
+            extra: number;
+            link: string;
+            /** @description Ixtiyoriy qadam — yakunlanish foiziga kirmaydi */
+            optional: boolean;
+            /** @enum {string} */
+            step: "COMPANY" | "BRANCHES" | "WAREHOUSES" | "EMPLOYEES" | "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "RESERVE_CODES";
         };
         License: {
             controlledAllowed: boolean;
@@ -18527,19 +18597,8 @@ export interface components {
             mid: string;
         };
         PointRequest: {
-            /** Format: int32 */
-            accuracy?: number;
-            /** @enum {string} */
-            kind: "ARRIVED" | "DELIVERED" | "PARTIAL" | "UNDELIVERED";
             lat: number;
             lng: number;
-            /**
-             * Format: date-time
-             * @description Qurilma vaqti (oflayn navbat)
-             */
-            recordedAt?: string;
-            /** Format: int64 */
-            stopId?: number;
         };
         PossibleDuplicate: {
             a: components["schemas"]["DupSide"];
@@ -25118,6 +25177,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LicenseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartyDetail"];
+                };
+            };
+        };
+    };
+    setPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointRequest"];
             };
         };
         responses: {
@@ -35829,6 +35914,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupChecklist"];
+                };
+            };
+        };
+    };
+    launch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchChecklist"];
                 };
             };
         };
