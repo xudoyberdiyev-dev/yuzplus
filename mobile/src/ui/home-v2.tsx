@@ -31,7 +31,7 @@ import { useQueueInfo } from "../lib/use-queue";
 import type { Tone } from "./palette";
 import { useTheme } from "./theme-context";
 import { firstName } from "./trip-parts";
-import { TripSummary } from "./trip-summary";
+import { TripSummaryV2 } from "./summary-v2";
 import { Btn, Card, Chip, Header, Stat, v2text } from "./v2";
 
 // HV-3: «Reys» boʻlimi v2 (dizayn: 03 Bugun, 05 Reys). Faqat «Yangi imkoniyatlar» yoqilganda; mantiq eski ekran bilan bir xil.
@@ -72,9 +72,9 @@ export function TripTabV2() {
       </View>
     );
   const active = trip.data ?? null;
-  // Yakun ekrani — HV-7 da v2 koʻrinishga oʻtadi
-  if (summary && dismissed !== summary.id) return <TripSummary trip={summary} onHome={() => setDismissed(summary.id)} />;
-  if (active?.status === "RETURN_WAIT" && dismissed !== active.id) return <TripSummary trip={active} onHome={() => setDismissed(active.id)} />;
+  // Yakun ekrani — v2 (HV-7)
+  if (summary && dismissed !== summary.id) return <TripSummaryV2 trip={summary} onHome={() => setDismissed(summary.id)} />;
+  if (active?.status === "RETURN_WAIT" && dismissed !== active.id) return <TripSummaryV2 trip={active} onHome={() => setDismissed(active.id)} />;
   if (active?.status === "IN_TRANSIT")
     return (
       <RouteV2

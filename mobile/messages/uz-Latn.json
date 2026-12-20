@@ -497,6 +497,10 @@
       "order": "Manzillar tartibi",
       "planned": "Reys hali boshlanmagan. Yuklash tugagach «Yetib keldim» ochiladi.",
       "loadTrip": "Reysni ochish"
+    },
+    "summary": {
+      "returnPartial": "{customer} · qisman",
+      "returnWhole": "{customer} · butun buyurtma"
     }
   }
 }

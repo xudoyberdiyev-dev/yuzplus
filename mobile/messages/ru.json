@@ -497,6 +497,10 @@
       "order": "Порядок адресов",
       "planned": "Рейс ещё не начат. После погрузки откроется «Я на месте».",
       "loadTrip": "Открыть рейс"
+    },
+    "summary": {
+      "returnPartial": "{customer} · частично",
+      "returnWhole": "{customer} · весь заказ"
     }
   }
 }
