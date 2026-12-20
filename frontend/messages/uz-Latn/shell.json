@@ -37,5 +37,13 @@
   "sleepTitle": "Dastur uyqu rejimida",
   "sleepText": "Bugun, {date} kuni soat {time} gacha dasturda muhim texnik ishlar olib borilmoqda. {time} dan keyin ishni davom ettirishingiz mumkin.",
   "sleepLeft": "Ochilishiga qoldi:",
-  "sleepSaved": "Kiritgan maʼlumotlaringiz saqlangan."
+  "sleepSaved": "Kiritgan maʼlumotlaringiz saqlangan.",
+  "testMode": {
+    "label": "Sinov rejimi",
+    "m1": "Dastur sinov rejimida ishlamoqda — baʼzan xatolar boʻlishi mumkin.",
+    "m2": "Xato koʻrsangiz, ekranni rasmga olib administratorga yuboring.",
+    "m3": "Pul va qoldiq hujjatlarini oʻtkazishdan oldin summalarni tekshirib oling.",
+    "show": "{n}-xabarni koʻrsatish",
+    "close": "Bugunga yopish"
+  }
 }
