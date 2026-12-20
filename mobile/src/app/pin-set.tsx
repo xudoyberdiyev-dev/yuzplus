@@ -7,9 +7,17 @@ import { useT } from "../i18n";
 import { isComplete, popDigit, pushDigit } from "../lib/pin";
 import { savePin } from "../lib/pin-store";
 import { Keypad, PinDots } from "../ui/parts";
+import { useTheme } from "../ui/theme-context";
+import { PinSetV2 } from "../ui/pin-v2";
 import { color, space, text } from "../ui/theme";
 
+/** HV-8: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function PinSet() {
+  const { newUi } = useTheme();
+  return newUi ? <PinSetV2 /> : <PinSetV1 />;
+}
+
+function PinSetV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const [first, setFirst] = useState<string | null>(null);

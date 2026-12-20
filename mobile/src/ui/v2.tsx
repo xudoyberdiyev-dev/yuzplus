@@ -27,6 +27,21 @@ export function BrandMark() {
   );
 }
 
+/** Katta «100+ Haydovchi» belgisi (HV-8: Kirish — toʻq fonda, PIN — oddiy fonda). */
+export function BrandLarge({ size = "lg", onHead }: { size?: "lg" | "md"; onHead?: boolean }) {
+  const { p } = useTheme();
+  const { t } = useT();
+  const lg = size === "lg";
+  return (
+    <View style={[s.row, { gap: 8 }]} accessible accessibilityLabel={`100+ ${t("hv.brand")}`}>
+      <View style={[lg ? s.brandLg : s.brandMd, { backgroundColor: p.brand }]}>
+        <Text style={[s.brandBigText, { color: p.onPrimary, fontSize: lg ? 20 : 16 }]}>100+</Text>
+      </View>
+      <Text style={[s.brandRole, { color: onHead ? p.headText : p.text, fontSize: lg ? 18 : 15 }]}>{t("hv.brand")}</Text>
+    </View>
+  );
+}
+
 /** Holat chipi: ikonka + soʻz + rang. */
 export function Chip({ label, tone = "neutral", icon: Icon }: { label: string; tone?: Tone; icon?: LucideIcon }) {
   const { p } = useTheme();
@@ -237,6 +252,9 @@ const s = StyleSheet.create({
   brand: { borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 },
   brandText: { fontFamily: font.semibold, fontSize: 13 },
   brandRole: { fontFamily: font.semibold, fontSize: 13 },
+  brandLg: { borderRadius: 10, paddingHorizontal: 11, paddingVertical: 6 },
+  brandMd: { borderRadius: 9, paddingHorizontal: 9, paddingVertical: 4 },
+  brandBigText: { fontFamily: font.bold },
   chip: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   chipText: { fontFamily: font.medium, fontSize: 11 },
   header: { paddingLeft: 16, paddingRight: 12, paddingBottom: 14 },

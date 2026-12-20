@@ -532,6 +532,13 @@
       "errorTitle": "Yuklab boʻlmadi",
       "linesLoading": "Buyurtma tarkibi yuklanmoqda…",
       "errorHint": "Internetni tekshirib, qayta urinib koʻring."
+    },
+    "pin": {
+      "hello": "Salom, {name}",
+      "biometric": "Barmoq izi bilan kirish",
+      "biometricPrompt": "100+ Haydovchi ilovasiga kirish",
+      "biometricCancel": "PIN kodni kiritish",
+      "biometricFailed": "Barmoq izi tanilmadi. PIN kodni kiriting."
     }
   }
 }

@@ -74,6 +74,12 @@
           "microphonePermission": "100+ Haydovchi ombor va operatorga ovozli xabar yuborish uchun mikrofondan foydalanadi.",
           "recordAudioAndroid": true
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "100+ Haydovchi ilovasiga PIN kod oʻrniga Face ID bilan kirish uchun."
+        }
       ]
     ],
     "experiments": {
