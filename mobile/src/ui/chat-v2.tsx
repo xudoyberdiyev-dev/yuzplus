@@ -32,21 +32,24 @@ export function ChatListV2() {
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
       <Header title={t("chat.title")} />
+      {/* Har qanday holatda (yuklanish, xato, boʻsh) ham koʻrinadi */}
+      <View style={st.top}>
+        <Btn label={t("chat.new")} icon={MessageCirclePlus} onPress={() => router.push("/chat/new")} />
+      </View>
       {list.loading && !list.data ? (
         <View style={st.center}>
           <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.chat.loading")} />
         </View>
       ) : list.error && !list.data ? (
-        <View style={st.body}>
+        <View style={[st.body, { paddingTop: 0 }]}>
           <LoadError retry={() => void reload()} />
         </View>
       ) : (
         <FlatList
           data={items}
           keyExtractor={(th) => String(th.id)}
-          contentContainerStyle={st.body}
+          contentContainerStyle={[st.body, { paddingTop: 0 }]}
           refreshControl={<RefreshControl refreshing={list.loading} onRefresh={() => void reload()} tintColor={p.accent} />}
-          ListHeaderComponent={<Btn label={t("chat.new")} icon={MessageCirclePlus} onPress={() => router.push("/chat/new")} />}
           ListEmptyComponent={
             <View style={st.empty}>
               <MessagesSquare size={40} strokeWidth={1.5} color={p.text2} />
@@ -100,8 +103,12 @@ function ThreadRow({ th, onPress }: { th: ThreadSummary; onPress: () => void }) 
   const name = threadName(th, t);
   const badge = unreadBadge(th.unread);
   const sender = th.kind !== "DIRECT" && th.lastSenderName ? `${th.lastSenderName}: ` : "";
+  // Ekran oʻquvchi uchun bitta yorliq: nom, oxirgi xabar, oʻqilmaganlar soni
+  const a11y = [name, `${sender}${th.lastText ?? t("hv.chat.file")}`, listTime(th.lastMessageAt), th.unread > 0 ? t("chat.unread", { n: th.unread }) : null]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
       <Card style={st.row}>
         <Avatar name={name} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -224,6 +231,7 @@ export function NewChatV2() {
 
 const st = StyleSheet.create({
   body: { padding: 16, gap: 8, paddingBottom: 24 },
+  top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
   center: { flex: 1, paddingVertical: 32, alignItems: "center" },
   empty: { alignItems: "center", gap: 8, padding: 32, marginTop: 24 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },

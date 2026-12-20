@@ -128,7 +128,7 @@ export function ChatThreadV2() {
                 })()}
                 myId={myId}
                 headers={headers}
-                onDone={() => void taskDone(item.m.id).then(reload, () => setError(t("chat.sendFailed")))}
+                onDone={() => taskDone(item.m.id).then(reload, () => setError(t("chat.sendFailed")))}
               />
             )
           }
@@ -302,10 +302,24 @@ function Bubble({
   showDay: boolean;
   myId: number | null;
   headers: Record<string, string> | undefined;
-  onDone: () => void;
+  onDone: () => Promise<unknown>;
 }) {
   const { t } = useT();
   const { p } = useTheme();
+  // «Bajarildi» ikki marta bosilsa taskDone ikki marta chaqirilmasin
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  async function done() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await onDone();
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
   const deleted = Boolean(m.deletedAt);
   const my = m.assignees.find((a) => a.employeeId === myId);
   const fg = mine ? p.onPrimary : p.text;
@@ -350,8 +364,14 @@ function Bubble({
               ),
             )}
             {my && (my.status === "NEW" || my.status === "IN_PROGRESS") ? (
-              <Pressable accessibilityRole="button" onPress={onDone} style={[st.doneBtn, { backgroundColor: p.okBg, borderColor: p.ok }]}>
-                <CircleCheck size={18} strokeWidth={1.5} color={p.ok} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: busy, busy }}
+                disabled={busy}
+                onPress={() => void done()}
+                style={[st.doneBtn, { backgroundColor: p.okBg, borderColor: p.ok }, busy && { opacity: 0.6 }]}
+              >
+                {busy ? <ActivityIndicator color={p.ok} /> : <CircleCheck size={18} strokeWidth={1.5} color={p.ok} />}
                 <Text style={[v2text.section, { color: p.ok }]}>{t("chat.markDone")}</Text>
               </Pressable>
             ) : my?.status === "DONE" ? (

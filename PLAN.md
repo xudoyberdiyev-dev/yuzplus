@@ -1321,3 +1321,4 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 21.12 01:13–01:20: HV-7 1-qism «Reys yakuni» v2 ✅ (quruvchi + tekshiruvchi: QABUL, 2 kichik tuzatildi). Keyingi: HV-7 2-qism (Xarajat, Chat, Tarix, Holatlar v2).
 - 21.12 01:16–01:22: HV-7 2-qism «Yoʻl xarajatlari» v2 ✅. Tekshiruvchi JIDDIY kamchilik topdi: v2 `Btn` `loading` paytida bosiladigan edi → xarajat ikki marta yozilishi mumkin edi; `Btn` da `disabled || loading` qilib tuzatildi (barcha v2 ekranlarni himoya qiladi). Mobil 52 test.
 - 21.12 01:21–01:30: HV-7 3-qism «Tarix» + «Xarajat» tab v2 ✅ (quruvchi + tekshiruvchi: QABUL, 1 oʻrta a11y + 3 kichik tuzatildi). Mobil 53 test. Keyingi: HV-7 4-qism (Chat, Holatlar v2).
+- 21.12 01:27–01:37: HV-7 4-qism «Chat» v2 ✅ (quruvchi + tekshiruvchi: QABUL, 1 kichik + 2 eski kamchilik v2 da tuzatildi — «Bajarildi» takroriy bosish, xato holatida «Yangi xabar»). Mobil 58 test. Keyingi: HV-7 «Holatlar» (soʻng HV-8 PIN/Kirish).
