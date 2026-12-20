@@ -48,6 +48,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         setNewUi(hasNewUi(await getMe()));
+      } catch {
+        // Telefondagi nusxani oʻqib boʻlmadi — serverdan oʻqishga oʻtamiz
       } finally {
         setFeaturesReady(true);
       }
