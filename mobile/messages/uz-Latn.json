@@ -402,11 +402,6 @@
       "logout": "Chiqish",
       "logoutHint": "Chiqqandan keyin login, parol va yangi PIN soʻraladi"
     },
-    "soon": {
-      "title": "Tez kunda",
-      "map": "Xarita keyingi yangilanishda qoʻshiladi. Hozircha manzilni «Reys» ekranidan navigatorda oching.",
-      "openTrip": "Reysni ochish"
-    },
     "home": {
       "ready": "Bugungi reys tayyor",
       "planned": "Rejalashtirilgan",
@@ -491,6 +486,17 @@
       "returned": "Qaytgan qism",
       "pays": "Mijoz toʻlaydi (taxminiy)",
       "note": "Qaytgan qism omborga karantinga qaytadi. Aniq summani tizim hisoblaydi."
+    },
+    "map": {
+      "sub": "{total} manzil · {done} bajarildi",
+      "navigate": "Navigatorda ochish",
+      "navigateA11y": "{customer} — navigatorda ochish",
+      "scheme": "Sxema",
+      "schemeHint": "Bu xarita emas — manzillar tartibi. Yoʻlni navigatorda oching.",
+      "legendNext": "Keyingi",
+      "order": "Manzillar tartibi",
+      "planned": "Reys hali boshlanmagan. Yuklash tugagach «Yetib keldim» ochiladi.",
+      "loadTrip": "Reysni ochish"
     }
   }
 }

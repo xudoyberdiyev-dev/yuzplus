@@ -135,3 +135,9 @@ export function weekStats(history: readonly TripSummary[], monday: string): { tr
   }
   return r;
 }
+
+/** HV-6: «Xarita» — manzillar navbati: avval belgilanmaganlar (tartib boʻyicha, birinchisi — keyingi), keyin belgilanganlar (tartib boʻyicha). */
+export function routeOrder(trip: TripDetail): TripStop[] {
+  const all = stops(trip);
+  return [...all.filter((s) => !s.outcome), ...all.filter((s) => !!s.outcome)];
+}

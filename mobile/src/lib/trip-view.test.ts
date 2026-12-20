@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatDate, formatTiyinAuto, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
-import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
+import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, routeOrder, stopState, telUri, weekStats, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
 
 function stop(p: Partial<TripStop> & { id: number; seq: number }): TripStop {
   return {
@@ -105,4 +105,17 @@ test("HV-4: yuklash qatori holati", () => {
 test("HV-5: tiyin boʻlsa summa toʻliq koʻrsatiladi", () => {
   assert.equal(formatTiyinAuto(125000000n), "1\u00a0250\u00a0000");
   assert.equal(formatTiyinAuto(125000050n), "1\u00a0250\u00a0000,50");
+});
+
+test("HV-6: xarita navbati — belgilanmaganlar avval, belgilanganlar oxirida", () => {
+  const t = trip([
+    stop({ id: 3, seq: 3 }),
+    stop({ id: 1, seq: 1, outcome: "DELIVERED" }),
+    stop({ id: 4, seq: 4, outcome: "UNDELIVERED" }),
+    stop({ id: 2, seq: 2 }),
+    stop({ id: 5, seq: 5, outcome: "PARTIAL" }),
+  ]);
+  assert.deepEqual(routeOrder(t).map((s) => s.id), [2, 3, 1, 4, 5]);
+  assert.equal(routeOrder(t)[0]?.id, nextStop(t)?.id);
+  assert.deepEqual(routeOrder(trip([])), []);
 });
