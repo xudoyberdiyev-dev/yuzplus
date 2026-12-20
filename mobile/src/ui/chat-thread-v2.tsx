@@ -22,6 +22,7 @@ import { getMe, getToken } from "../lib/session";
 import { useAsync } from "../lib/use-async";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateLoading } from "./states-v2";
 import { ErrorNote, LoadError } from "./chat-v2";
 import { Chip, Header, v2text } from "./v2";
 
@@ -100,8 +101,8 @@ export function ChatThreadV2() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Header back title={th ? threadName(th, t) : ""} sub={th?.audience === "PERSON" && th.others[0]?.roleName ? th.others[0].roleName : undefined} />
       {data.loading && !data.data ? (
-        <View style={st.center}>
-          <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.chat.loadingThread")} />
+        <View style={st.list}>
+          <StateLoading label={t("hv.chat.loadingThread")} />
         </View>
       ) : data.error && !data.data ? (
         <View style={[st.list, { flex: 1 }]}>
@@ -427,7 +428,6 @@ function VoiceBubble({ uri, headers, mine }: { uri: string; headers: Record<stri
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, paddingVertical: 32, alignItems: "center" },
   list: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
   bubble: { maxWidth: "78%", paddingHorizontal: 12, paddingVertical: 9, gap: 4 },
   mine: { alignSelf: "flex-end", borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 4 },

@@ -1,4 +1,4 @@
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { CircleCheck, CircleX, Clock } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
@@ -9,7 +9,8 @@ import { dateWeekday, historyCounts, monthStats, type TripSummary } from "../lib
 import { useAsync } from "../lib/use-async";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
-import { Btn, Card, Chip, Header, v2text } from "./v2";
+import { StateError, StateLoading } from "./states-v2";
+import { Card, Chip, Header, v2text } from "./v2";
 
 // HV-7 (3-qism): «Reyslar tarixi» v2 (dizayn: 14 Tarix). Maʼlumot eski ekran bilan bir xil (myHistory — oxirgi 100 ta reys).
 // Dizayndagi boshlanish–tugash vaqti va «qisman» soni API’da yoʻq — qoʻyilmadi; «Topshirildi» oʻrnida — reyslar summasi.
@@ -31,15 +32,10 @@ export function HistoryV2() {
         refreshControl={<RefreshControl refreshing={history.loading && ready} onRefresh={() => void history.reload()} tintColor={p.accent} />}
       >
         {history.loading && !ready ? (
-          <View style={st.center}>
-            <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.history.loading")} />
-          </View>
+          <StateLoading label={t("hv.history.loading")} />
         ) : null}
         {history.error && !ready ? (
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void history.reload()} />
-          </Card>
+          <StateError retry={() => void history.reload()} />
         ) : null}
         {ready ? (
           <>
@@ -108,7 +104,6 @@ function TripRow({ s }: { s: TripSummary }) {
 
 const st = StyleSheet.create({
   body: { padding: 16, gap: 8, paddingBottom: 24 },
-  center: { paddingVertical: 32, alignItems: "center" },
   stats: { flexDirection: "row", gap: 8 },
   kpi: { flex: 1, paddingHorizontal: 12, paddingVertical: 10 },
   kpiBig: { fontFamily: font.semibold, fontSize: 18, lineHeight: 24 },

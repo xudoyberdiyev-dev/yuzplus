@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -51,6 +50,7 @@ import { useAsync } from "../lib/use-async";
 import { useQueueInfo } from "../lib/use-queue";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateError, StateLoading, StateScreen } from "./states-v2";
 import { Btn, Card, Chip, Header, v2text } from "./v2";
 
 // HV-7 (2-qism): «Yoʻl xarajatlari» v2 (dizayn: 11 Xarajat). Mantiq eski ExpensesScreen (HD2) bilan AYNAN bir xil —
@@ -110,9 +110,9 @@ export function ExpensesV2({ tripId: tripIdProp, asTab = false, top }: { tripId?
 
   if (money.loading && money.data === undefined)
     return (
-      <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.exp.loading")} />
-      </View>
+      <StateScreen>
+        <StateLoading label={t("hv.exp.loading")} />
+      </StateScreen>
     );
   const data: TripMoney | undefined = money.data;
   const queued = queue.items.filter((q) => q.kind === "expense" && q.tripId === tripId);
@@ -182,10 +182,7 @@ export function ExpensesV2({ tripId: tripIdProp, asTab = false, top }: { tripId?
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
         {top}
         {money.error && !data ? (
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void money.reload()} />
-          </Card>
+          <StateError retry={() => void money.reload()} />
         ) : null}
         {data ? (
           <Card style={st.advance}>
@@ -422,7 +419,6 @@ export function useBottomPad(): number {
 }
 
 export const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { padding: 16, gap: 8, paddingBottom: 24 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   advance: { padding: 14 },

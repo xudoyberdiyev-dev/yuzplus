@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react-native";
 import { useT } from "../i18n";
@@ -11,6 +11,7 @@ import { useAsync } from "../lib/use-async";
 import { useQueueInfo } from "../lib/use-queue";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateError, StateLoading, StateScreen } from "./states-v2";
 import { ExpenseRow, ExpensesV2, Info, Pill } from "./expenses-v2";
 import { Btn, Card, Header, v2text } from "./v2";
 
@@ -20,7 +21,6 @@ import { Btn, Card, Header, v2text } from "./v2";
 type View2 = "trip" | "month";
 
 export function SpendV2() {
-  const { p } = useTheme();
   const { t } = useT();
   const active = useAsync(loadTrip);
   const [view, setView] = useState<View2>("trip");
@@ -38,9 +38,9 @@ export function SpendV2() {
   );
   if (active.loading && active.data === undefined && !active.error)
     return (
-      <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.exp.loading")} />
-      </View>
+      <StateScreen>
+        <StateLoading label={t("hv.exp.loading")} />
+      </StateScreen>
     );
   // Reysni olishda xato — oy roʻyxati baribir koʻrsatiladi (oʻzining yuklanish/xato holati bor)
   const trip = active.data ?? null;
@@ -98,15 +98,10 @@ function MonthExpensesV2({ top }: { top: ReactNode }) {
           <NavBtn label={t("myexp.nextMonth")} onPress={() => setMonth((m) => shiftMonth(m, 1))} icon="next" disabled={last} />
         </Card>
         {list.loading && !data ? (
-          <View style={st.loading}>
-            <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.exp.monthLoading")} />
-          </View>
+          <StateLoading label={t("hv.exp.monthLoading")} />
         ) : null}
         {list.error && !data ? (
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void reload()} />
-          </Card>
+          <StateError retry={() => void reload()} />
         ) : null}
         {data ? (
           <View style={st.kpis}>
@@ -155,12 +150,10 @@ function NavBtn({ label, onPress, icon, disabled }: { label: string; onPress: ()
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { padding: 16, gap: 8, paddingBottom: 24 },
   pick: { flexDirection: "row", gap: 8 },
   monthRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 4, paddingVertical: 2 },
   nav: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  loading: { paddingVertical: 24, alignItems: "center" },
   kpis: { flexDirection: "row", gap: 8 },
   kpi: { flex: 1, paddingHorizontal: 12, paddingVertical: 10 },
   kpiValue: { fontFamily: font.bold, fontSize: 20, lineHeight: 26 },

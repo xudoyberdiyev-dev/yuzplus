@@ -19,6 +19,7 @@ import { PaymentV2 } from "./payment-v2";
 import { SignatureSheet } from "./signature-sheet";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateError, StateLoading, StateScreen } from "./states-v2";
 import { Btn, Card, Header, v2text } from "./v2";
 
 // HV-5 (1-qism): «Manzil» v2 — 4 qadam (dizayn: 07 Manzil). Faqat «Yangi imkoniyatlar» yoqilganda.
@@ -42,19 +43,16 @@ export function StopV2() {
 
   if (trip.loading && trip.data === undefined)
     return (
-      <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />
-      </View>
+      <StateScreen>
+        <StateLoading label={t("hv.load.loading")} />
+      </StateScreen>
     );
   if (trip.error && trip.data === undefined)
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Header title={t("hv.stop.title")} back />
         <View style={st.body}>
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void trip.reload()} />
-          </Card>
+          <StateError retry={() => void trip.reload()} />
         </View>
       </View>
     );
@@ -375,12 +373,9 @@ function LinesModal({ tripId, stop, onClose }: { tripId: number; stop: TripStop;
         <Header title={t("hv.stop.contents")} sub={`${stop.customer} · ${stop.orderNumber}`} back={onClose} statusBar={false} />
         <ScrollView contentContainerStyle={st.body}>
           {lines.loading && lines.data === undefined ? (
-            <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />
+            <StateLoading label={t("hv.state.linesLoading")} />
           ) : lines.error && lines.data === undefined ? (
-            <Card style={{ gap: 10 }}>
-              <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-              <Btn label={t("common.retry")} variant="secondary" onPress={() => void lines.reload()} />
-            </Card>
+            <StateError retry={() => void lines.reload()} />
           ) : (
             (lines.data ?? []).map((l) => (
               <Card key={l.id} style={st.lineCard}>
@@ -398,7 +393,6 @@ function LinesModal({ tripId, stop, onClose }: { tripId: number; stop: TripStop;
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { padding: 16, gap: 8, paddingBottom: 24 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },

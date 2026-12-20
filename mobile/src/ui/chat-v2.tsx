@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleAlert, MessageCirclePlus, MessagesSquare, Paperclip, Send } from "lucide-react-native";
@@ -10,6 +10,7 @@ import { initials, listTime, threadName, unreadBadge } from "../lib/chat-view";
 import { useAsync } from "../lib/use-async";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateEmpty, StateError, StateLoading } from "./states-v2";
 import { Btn, Card, Header, v2text } from "./v2";
 
 // HV-7 (4-qism): «Chat» v2 — suhbatlar roʻyxati va yangi xabar (dizayn: 12 Chat). Mantiq eski ekranlar bilan aynan bir xil:
@@ -37,8 +38,8 @@ export function ChatListV2() {
         <Btn label={t("chat.new")} icon={MessageCirclePlus} onPress={() => router.push("/chat/new")} />
       </View>
       {list.loading && !list.data ? (
-        <View style={st.center}>
-          <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.chat.loading")} />
+        <View style={[st.body, { paddingTop: 0 }]}>
+          <StateLoading label={t("hv.chat.loading")} />
         </View>
       ) : list.error && !list.data ? (
         <View style={[st.body, { paddingTop: 0 }]}>
@@ -51,11 +52,7 @@ export function ChatListV2() {
           contentContainerStyle={[st.body, { paddingTop: 0 }]}
           refreshControl={<RefreshControl refreshing={list.loading} onRefresh={() => void reload()} tintColor={p.accent} />}
           ListEmptyComponent={
-            <View style={st.empty}>
-              <MessagesSquare size={40} strokeWidth={1.5} color={p.text2} />
-              <Text style={[v2text.strong, { color: p.text }]}>{t("chat.emptyTitle")}</Text>
-              <Text style={[v2text.lab, { color: p.text2, textAlign: "center" }]}>{t("chat.emptyHint")}</Text>
-            </View>
+            <StateEmpty icon={MessagesSquare} title={t("chat.emptyTitle")} text={t("chat.emptyHint")} />
           }
           renderItem={({ item }) => <ThreadRow th={item} onPress={() => router.push(`/chat/${item.id}`)} />}
         />
@@ -76,14 +73,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
 
 /** Yuklash xatosi: nima boʻldi + qayta urinish. */
 export function LoadError({ retry }: { retry: () => void }) {
-  const { t } = useT();
-  const { p } = useTheme();
-  return (
-    <Card style={{ gap: 10 }}>
-      <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-      <Btn label={t("common.retry")} variant="secondary" onPress={retry} />
-    </Card>
-  );
+  return <StateError retry={retry} />;
 }
 
 /** Xato xabari (yuborilmadi va h.k.): ikonka + matn, xavf rangida. */
@@ -176,8 +166,8 @@ export function NewChatV2() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Header title={t("chat.new")} back />
       {people.loading && !people.data ? (
-        <View style={st.center}>
-          <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.chat.loading")} />
+        <View style={st.body}>
+          <StateLoading label={t("hv.chat.loading")} />
         </View>
       ) : people.error ? (
         <View style={[st.body, { flex: 1 }]}>
@@ -232,8 +222,6 @@ export function NewChatV2() {
 const st = StyleSheet.create({
   body: { padding: 16, gap: 8, paddingBottom: 24 },
   top: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
-  center: { flex: 1, paddingVertical: 32, alignItems: "center" },
-  empty: { alignItems: "center", gap: 8, padding: 32, marginTop: 24 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64 },
   line: { flexDirection: "row", alignItems: "center", gap: 8 },
   avatar: { alignItems: "center", justifyContent: "center" },

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 import { Banknote, Box, CircleCheck, CircleX, Clock, MapPin, Navigation, PieChart, Truck, type LucideIcon } from "lucide-react-native";
@@ -11,6 +11,7 @@ import { mapUri, markedCount, nextStop, routeOrder, stopState, stopToCollect, st
 import { useAsync } from "../lib/use-async";
 import type { Palette, Tone } from "./palette";
 import { useTheme } from "./theme-context";
+import { StateEmpty, StateError, StateLoading } from "./states-v2";
 import { Btn, Card, Chip, Header, v2text } from "./v2";
 
 // HV-6: «Xarita» v2 (dizayn: 06 Xarita). Ichki xarita (native kutubxona) — keyingi APK bilan; hozircha
@@ -31,8 +32,8 @@ export function MapTabV2() {
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Header title={t("hv.tabs.map")} />
-        <View style={st.center}>
-          <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />
+        <View style={st.body}>
+          <StateLoading label={t("hv.load.loading")} />
         </View>
       </View>
     );
@@ -41,10 +42,7 @@ export function MapTabV2() {
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Header title={t("hv.tabs.map")} />
         <View style={st.body}>
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void trip.reload()} />
-          </Card>
+          <StateError retry={() => void trip.reload()} />
         </View>
       </View>
     );
@@ -54,13 +52,7 @@ export function MapTabV2() {
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Header title={t("hv.tabs.map")} />
         <ScrollView contentContainerStyle={st.body} refreshControl={<RefreshControl refreshing={trip.loading} onRefresh={() => void trip.reload()} />}>
-          <Card style={st.empty}>
-            <View style={[st.emptyIcon, { backgroundColor: p.soft }]}>
-              <Truck size={26} strokeWidth={1.5} color={p.softText} />
-            </View>
-            <Text style={[v2text.strong, { color: p.text, fontSize: 17 }]}>{t("home.noTrip")}</Text>
-            <Text style={[v2text.body, { color: p.text2, textAlign: "center", fontSize: 14 }]}>{t("home.noTripHint")}</Text>
-          </Card>
+          <StateEmpty icon={Truck} title={t("home.noTrip")} text={t("home.noTripHint")} />
         </ScrollView>
       </View>
     );
@@ -293,14 +285,12 @@ function StopRow({ stop }: { stop: TripStop }) {
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { padding: 16, gap: 8, paddingBottom: 24 },
   row: { flexDirection: "row", alignItems: "center" },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 6 },
   kicker: { fontFamily: v2text.section.fontFamily, fontSize: 12, lineHeight: 16 },
   customer: { fontFamily: v2text.section.fontFamily, fontSize: 19, lineHeight: 25, marginTop: 4 },
   empty: { alignItems: "center", gap: 8, paddingVertical: 24 },
-  emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   pin: { position: "absolute", alignItems: "center", justifyContent: "center" },
   pinText: { fontFamily: v2text.section.fontFamily },
   legendBox: { paddingHorizontal: 14, paddingVertical: 12, gap: 8 },

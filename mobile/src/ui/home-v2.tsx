@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Banknote, Box, CloudOff, CircleCheck, CircleX, Clock, MapPin, Navigation, Phone, PieChart, Truck, X, type LucideIcon } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
@@ -30,6 +30,7 @@ import { useAsync } from "../lib/use-async";
 import { useQueueInfo } from "../lib/use-queue";
 import type { Tone } from "./palette";
 import { useTheme } from "./theme-context";
+import { StateEmpty, StateError, StateLoading, StateScreen } from "./states-v2";
 import { firstName } from "./trip-parts";
 import { TripSummaryV2 } from "./summary-v2";
 import { Btn, Card, Chip, Header, Stat, v2text } from "./v2";
@@ -55,19 +56,16 @@ export function TripTabV2() {
 
   if (trip.loading && trip.data === undefined)
     return (
-      <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} />
-      </View>
+      <StateScreen>
+        <StateLoading label={t("hv.load.loading")} />
+      </StateScreen>
     );
   if (trip.error && trip.data === undefined)
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Header title={t("hv.tabs.trip")} />
         <View style={st.body}>
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void trip.reload()} />
-          </Card>
+          <StateError retry={() => void trip.reload()} />
         </View>
       </View>
     );
@@ -136,13 +134,7 @@ function Today({ me, trip, refreshing, onRefresh }: { me: Me | null; trip: TripD
             <Text style={[v2text.lab, { color: p.text2, textAlign: "center", marginTop: 8 }]}>{t("hv.home.loadHint")}</Text>
           </Card>
         ) : (
-          <Card style={st.empty}>
-            <View style={[st.emptyIcon, { backgroundColor: p.soft }]}>
-              <Truck size={26} strokeWidth={1.5} color={p.softText} />
-            </View>
-            <Text style={[v2text.strong, { color: p.text, fontSize: 17 }]}>{t("home.noTrip")}</Text>
-            <Text style={[v2text.body, { color: p.text2, textAlign: "center", fontSize: 14 }]}>{t("home.noTripHint")}</Text>
-          </Card>
+          <StateEmpty icon={Truck} title={t("home.noTrip")} text={t("home.noTripHint")} />
         )}
         <View style={st.between}>
           <Text style={[v2text.strong, { color: p.text, fontSize: 14 }]}>{t("hv.home.week")}</Text>
@@ -156,10 +148,7 @@ function Today({ me, trip, refreshing, onRefresh }: { me: Me | null; trip: TripD
           <WeekStat label={t("hv.home.weekDelivered")} value={weekReady ? week.delivered : null} />
         </View>
         {history.error && history.data === undefined ? (
-          <Card style={{ gap: 8 }}>
-            <Text style={[v2text.lab, { color: p.text2 }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void history.reload()} />
-          </Card>
+          <StateError retry={() => void history.reload()} />
         ) : null}
       </ScrollView>
     </View>
@@ -358,7 +347,6 @@ function Finish({ trip, queued, onFinished }: { trip: TripDetail; queued: number
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   body: { padding: 16, gap: 8, paddingBottom: 24 },
   row: { flexDirection: "row", alignItems: "center" },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
@@ -368,7 +356,6 @@ const st = StyleSheet.create({
   stats: { flexDirection: "row", gap: 8, marginVertical: 6 },
   dashed: { borderTopWidth: 1, borderStyle: "dashed", paddingVertical: 10, marginBottom: 4 },
   empty: { alignItems: "center", gap: 8, paddingVertical: 24 },
-  emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   link: { minHeight: 36, justifyContent: "center" },
   linkText: { fontFamily: v2text.section.fontFamily, fontSize: 13 },
   weekStat: { flex: 1, paddingHorizontal: 12, paddingVertical: 10 },

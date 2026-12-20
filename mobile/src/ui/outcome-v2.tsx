@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, Minus, Plus } from "lucide-react-native";
 import { useT, type MessageKey } from "../i18n";
@@ -15,6 +15,7 @@ import { useAsync } from "../lib/use-async";
 import { PaymentV2 } from "./payment-v2";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateError, StateLoading } from "./states-v2";
 import { Btn, Card, Header, Segmented, v2text } from "./v2";
 
 // HV-5 (3-qism): «Qisman yetkazish» / «Yetkazilmadi» v2 (dizayn: 09 Qisman). Mantiq — OutcomeSheet bilan aynan bir xil:
@@ -112,12 +113,9 @@ export function OutcomeV2({
                 <Text style={[v2text.lab, { color: p.text2 }]}>{t("hv.outcome.qtyCol")}</Text>
               </View>
               {lines.loading && !lines.data ? (
-                <ActivityIndicator color={p.accent} style={{ marginVertical: 16 }} />
+                <StateLoading label={t("hv.state.linesLoading")} />
               ) : lines.error && !lines.data ? (
-                <Card style={{ gap: 10 }}>
-                  <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-                  <Btn label={t("common.retry")} variant="secondary" onPress={() => void lines.reload()} />
-                </Card>
+                <StateError retry={() => void lines.reload()} />
               ) : (
                 (lines.data ?? []).map((l) => {
                   const n = returned[l.id] ?? 0;

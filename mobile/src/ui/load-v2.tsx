@@ -10,6 +10,7 @@ import { allLoaded, loadedCount, loadRowState, stops, type TripDetail, type Trip
 import { useAsync } from "../lib/use-async";
 import { font } from "./theme";
 import { useTheme } from "./theme-context";
+import { StateError, StateLoading, StateScreen } from "./states-v2";
 import { Btn, Card, Chip, Header, v2text } from "./v2";
 
 // HV-4: «Yuklash» v2 (dizayn: 04 Yuklash). Faqat «Yangi imkoniyatlar» yoqilganda; mantiq eski ekran (HD1) bilan bir xil:
@@ -22,19 +23,16 @@ export function LoadV2() {
 
   if (trip.loading && trip.data === undefined)
     return (
-      <View style={[st.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.accent} accessibilityLabel={t("hv.load.loading")} />
-      </View>
+      <StateScreen>
+        <StateLoading label={t("hv.load.loading")} />
+      </StateScreen>
     );
   if (trip.error && trip.data === undefined)
     return (
       <View style={{ flex: 1, backgroundColor: p.bg }}>
         <Header title={t("hv.load.screen")} sub={t("hv.load.sub")} back />
         <View style={st.body}>
-          <Card style={{ gap: 10 }}>
-            <Text style={[v2text.body, { color: p.text }]}>{t("common.loadError")}</Text>
-            <Btn label={t("common.retry")} variant="secondary" onPress={() => void trip.reload()} />
-          </Card>
+          <StateError retry={() => void trip.reload()} />
         </View>
       </View>
     );
@@ -242,7 +240,6 @@ function LoadBody({ data, onChange, reload }: { data: TripDetail; onChange: (d: 
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, alignItems: "center", justifyContent: "center" },
   top: { paddingHorizontal: 16, paddingTop: 12 },
   bar: { height: 8, borderRadius: 4, overflow: "hidden" },
   barFill: { height: "100%", borderRadius: 4 },
