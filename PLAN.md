@@ -276,7 +276,7 @@ Mobil (`mobile/`) + veb haydovchi paneli + backend. Pul kodi — testlar bilan (
 - [ ] HQ5 Railway: `YUZPLUS_API_DOCS=false`; zaxira (repo private / Railway PITR) qarori.
 - ⚠️ 27.11 13:40: Railway hisobi (25.11, 30,93 $) toʻlanmagan — kartada mablagʻ yetmagan; egasi toʻlaydi. TZ2 (frontend → Railway) toʻlovdan keyin.
 
-## ⏸ KS — KOʻP SOHALILIK (egasi 15.12.2026 23:39: «V2 rejasiga kiritib qoʻy») — V2, EGASI «BOSHLA» DEMAGUNCHA QILMANG
+## 🟢 KS — KOʻP SOHALILIK (egasi 15.12.2026 23:39: «V2 rejasiga kiritib qoʻy»; **TASDIQLANDI 21.12.2026 00:10 — NAVBAT 3-oʻrin, HV, TK★, M4 dan keyin**) — V2
 Gʻoya: alohida dasturlar EMAS — bitta umumiy yadro + sohaga xos modullar. Super admin kompaniya yaratishda **sohani** tanlaydi → modullar, atama va standart sozlamalar avtomatik; xodimlar faqat yoqilgan modullarni koʻradi (menyu, panel, maydon, hisobot). Rasmlar: `design/kop-sohalilik/` (1 — «Yangi kompaniya ustasi»da 2-qadam «Soha»; 2 — uch kompaniya natijasi).
 Hozirgi V1 cheklovlari (15.12 tekshiruv): `expiry_date NOT NULL` (V10/V11/V12 — partiya muddati majburiy), miqdor faqat butun son (SPEC), UI’da ~50 joyda «dori», bitta kompaniya = bitta nusxa (SA0 yoʻq), soha modullari yoʻq (tara, oʻlcham/rang, seriya raqami).
 Tartib (SA0 va SA bilan birga):
@@ -288,7 +288,7 @@ Tartib (SA0 va SA bilan birga):
 - [ ] **KS6 Keyingi soha modullari — faqat haqiqiy mijoz chiqqanda:** ichimliklar — tara hisobi; kiyim — oʻlcham/rang (variantlar); texnika — seriya raqami.
 Birinchi ikkinchi soha — Oziq-ovqat/FMCG (partiya, muddat, markirovka bilan deyarli tayyor).
 
-## ⏸ SA — SUPER ADMIN PANELI — **V2 DA** (egasi 27.11 14:00) (dizayn 27.11.2026: `design/superadmin/`, ~250 freym, 16 ekran + planshet) — TASDIQ KUTMOQDA, EGASI «BOSHLA» DEMAGUNCHA QILMANG
+## ⏸ SA — SUPER ADMIN PANELI — **V2 DA** (egasi 27.11 14:00) (dizayn 27.11.2026: `design/superadmin/`, ~250 freym, 16 ekran + planshet) — **TASDIQLANDI 21.12.2026 00:10 — NAVBAT 4-oʻrin (KS dan keyin)**
 Biznes qoidalari: `design/superadmin/Qoidalar.dc.html` (tariflar Start/Biznes/Korporativ, 14 kun → avto-toʻxtatish, sinov 14–30 kun, 4 rol, 2FA, SLA, audit 3 yil).
 - [ ] SA0 — **batafsil reja tayyor 17.12: `docs/v2/SA0-reja.md` (rasmlar `design/v2-sa0/`), egasi tasdigʻini kutmoqda; reja boʻyicha `company_id` emas, kompaniya sxemasi tavsiya qilingan.** Avvalgi tavsif: Koʻp kompaniyali poydevor (eng katta xavf): hozir `company` — bitta qator (`company_single_row`), filial → company. Barcha filialsiz jadvallar (katalog, mijoz, taʼminotchi, narx turlari, sozlamalar…) ga `company_id`, server filtri, hujjat raqamlari kompaniya boʻyicha, izolyatsiya testlari; mavjud maʼlumot → 1-kompaniya.
 - [ ] SA1 Platforma xodimlari: alohida login, 4 rol (Egasi/Qoʻllab-quvvatlash/Sotuv/Buxgalter), TOTP 2FA + zaxira kodlar, bloklash, parol tiklash.
@@ -342,6 +342,16 @@ Pastki menyu: Reys · Xarita · Xarajat · Chat · Yana (Tarix — Yana ichida).
 **Oʻz vaqtida belgilash (egasi 17.12.2026 00:58):** hozir haydovchi «Yetkazildi»ni kechiktirib (masalan kun oxirida hammasini birdan) bosishi mumkin — reys faqat hammasi belgilangach yakunlanadi, tartib majburiy emas, GPS faqat bosilgan paytda bir marta olinadi. Egasi tanladi: **faqat eslatma** — haydovchi mijoz nuqtasidan **100 m** ichida 5 daqiqadan koʻp tursa va bekat belgilanmagan boʻlsa, telefonga «<Apteka> yonidasiz — yetkazdingizmi?» bildirishnomasi (bosilganda Manzil ochiladi). Bloklash, doimiy GPS kuzatuv va aptekaga Telegram xabari — tanlanmadi (keyin qayta koʻrish mumkin). Talab: mijoz koordinatasi (HT-3) va reys faol paytda joylashuvni tekshirish (ilova ochiq/fon — texnik rejada aniqlanadi, batareyani tejash).
 Hozirgi ilova imkoniyatlarining hammasi saqlanadi (mobile/messages/uz-Latn.json dagi oqimlar). Kod — egasi dizaynni tasdiqlagach, reliz tartibida (APK + keyin do‘konlar).
 
+## 🔴 NAVBAT — HV DAN KEYIN (egasi 21.12.2026 00:10: «1 dan 4 gacha tasdiqlayman, qilaver; qolganlari haqida keyin javob beraman; hammasi boʻlgach menga ayt»)
+HV tugagach oynalar shu tartibda ishlaydi (har biri tugamaguncha keyingisiga oʻtilmaydi; HT-1 yakuni/HT-2 va DOP — egasi maʼlumoti kelsa, navbatdan oldin qoʻshiladi):
+1. **TK ★ (pilotdan oldingilar)** — faqat: TK-7 kassa kunini yopish → TK-4 seriyani qaytarib olish → TK-1 «bu hafta olmagan» mijozlar → TK-2 muddati yaqinini avval sotish (FEFO) → TK-5 harorat jurnali. Boshqa TK’lar ⏸ qoladi.
+2. **V2-M4 pul zanjiri** (pastdagi V2Q boʻlimidagi «V2-M4» bandi toʻliq: mijoz tasdigʻi, haydovchi/kassir/omborchi javobgarligi, taqsimlanmagan pullar, akt sverka PDF, javobgarlik paneli). Pul kodi — faqat testlar bilan (CLAUDE.md).
+3. **KS — koʻp sohalilik** (pastdagi KS boʻlimi). Pul/qoldiqqa tegadi → kichik bosqichlar, har biri testlar + CI yashil bilan.
+4. **SA — super admin paneli** (pastdagi SA boʻlimi, dizayn `design/superadmin/`).
+- Katta oʻzgarishlar «Yangi imkoniyatlar» kaliti ortida, reliz tartibi (6a) amal qiladi. SPEC biznes qoidasi/ruxsatlari oʻzgarsa — egasiga savol.
+- Qolganlar (MK, AI1/AI2, M1–M3, V2Q, INT, boshqa TK, TK-3/TK-9) — egasi keyin javob beradi, QILMANG.
+- **Hammasi (1–4) tugaganda:** oʻsha oyna hisobotining birinchi qatori «✅ NAVBAT 1–4 TUGADI — egasidan keyingi ishlar boʻyicha javob kerak» boʻlsin va PushNotification bilan ham yuborilsin; keyin «Egasiga savollar» ga qolganlar roʻyxatini qoʻying.
+
 ## ⏸ DOP — DOPOSTAVKA / YIL YAKUNI BONUSLARI («yilni yopish») (mijoz taklifi, egasi 20.12.2026 23:55: «rejaga olib qoʻy, ertaga mijozdan soʻrab aniqlashtiraman») — V2, EGASI ANIQLASHTIRIB «BOSHLA» DEMAGUNCHA QILMANG
 Mijoz: «dopostavka — mijozlarga tekin tovar berish, yilni yopish uchun». Taxminiy maʼno: yil yakuni boʻyicha shartnoma rejasi bajarilganda **pul oʻrniga beriladigan bonus tovar**. Ikki yoʻnalish boʻlishi mumkin: **A** — taʼminotchi (zavod) bizga beradi; **B** — biz dorixonalarga beramiz (yoki ikkalasi). Kamomadni toʻldirish (yetkazilmagan tovarni keyin olib borish) ham «dopostavka» deyiladi — mijozdan aniqlanadi.
 Hozir: kirimdagi aksiya (10+1, «-B» partiya, tannarx 0) ✅; taʼminotchi chegirmasi = bonus balans (pulda, BNS) ✅; **bonus balansni TOVAR bilan olish — yoʻq; mijozga yil yakuni bonus tovari — yoʻq** (hozir nol narxli kirim/chegirmali sotuv bilan aylanib oʻtiladi → foyda va akt sverka notoʻgʻri).
@@ -378,7 +388,7 @@ Xarita maʼlumoti: 14 viloyat + 199 tuman chegaralari — npm `react-uzbekistan-
 - Xavfsizlik: hamma soʻrovlar filial ruxsati bilan (filial filtri serverda), tannarx/foyda faqat ruxsat bilan; xarita faqat oʻqish.
 - Tartib: HT-1…HT-3 — V2 1-faza (SA0/KOʻCH bilan); HT-4…HT-7 — 2-faza (pilot davomida, haqiqiy maʼlumot toʻplangach). Har bosqich oldidan batafsil reja egasiga.
 
-## ⏸ TK — 20 TA QOʻSHIMCHA TAKLIF (egasi 16.12.2026 14:48: «rejaga olib qoʻy, lekin tasdigʻimni kutsin; qachon boshlaymiz desam, shuni boshlaymiz») — V2, EGASI ANIQ «BOSHLA» DEMAGUNCHA HECH BIRINI QILMANG
+## ⏸ TK — 20 TA QOʻSHIMCHA TAKLIF (**21.12.2026 00:10: TK-7, TK-4, TK-1, TK-2, TK-5 TASDIQLANDI — NAVBAT 1-oʻrin; qolganlari kutadi**) (egasi 16.12.2026 14:48: «rejaga olib qoʻy, lekin tasdigʻimni kutsin; qachon boshlaymiz desam, shuni boshlaymiz») — V2, EGASI ANIQ «BOSHLA» DEMAGUNCHA HECH BIRINI QILMANG
 Holat: **egasi tasdigʻini kutmoqda.** Egasi qaysi raqamlarni tanlasa, faqat oʻshalar bajariladi; tanlanmaganlari rejada qoladi. Dizayn (oldin → keyin → foyda): `design/takliflar-20/taklif-1-savdo.png` … `taklif-6-xavfsizlik-sotuv.png`.
 Savdo:
 - TK-1 ★ «Odatda oladi, lekin bu hafta olmadi» roʻyxati (mijozning odatiy buyurtma oraligʻidan oʻtganlar → operatorga qoʻngʻiroq roʻyxati, «Qoʻngʻiroq qildim» belgisi).
