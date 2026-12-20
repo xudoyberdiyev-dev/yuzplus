@@ -1318,3 +1318,4 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 21.12 01:03–01:12 (tungi oyna, shu sessiya davomi — fire_trigger shu sessiyaga qaytdi): HV-5 2-qism «Toʻlov» v2 ✅ (`PaymentV2`); tekshiruvchi: QABUL, 3 kichik tuzatildi (tiyin yashirilmaydi, qisqa yorliqlar, Segmented a11y). Mobil 49 test. Keyingi: «Qisman/Yetkazilmadi» v2 (OutcomeSheet).
 - 21.12 01:06–01:15: HV-5 3-qism «Qisman/Yetkazilmadi» v2 ✅ (quruvchi agent + tekshiruvchi: QABUL, 1 kichik tuzatildi — narx tiyini). HV-5 tugadi. Mobil 50 test. Keyingi: HV-6 «Xarita».
 - 21.12 01:09–01:18: HV-6 «Xarita» v2 ✅ (quruvchi + tekshiruvchi agent: QABUL, 1 oʻrta — tungi rejimda pin raqami kontrasti — va 1 kichik tuzatildi). Mobil 51 test. Keyingi: HV-7 (Reys yakuni, Xarajat, Chat, Tarix, Holatlar v2).
+- 21.12 01:13–01:20: HV-7 1-qism «Reys yakuni» v2 ✅ (quruvchi + tekshiruvchi: QABUL, 2 kichik tuzatildi). Keyingi: HV-7 2-qism (Xarajat, Chat, Tarix, Holatlar v2).

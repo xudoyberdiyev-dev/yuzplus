@@ -89,12 +89,14 @@ export function TripSummaryV2({ trip, onHome }: { trip: TripDetail; onHome: () =
 function Count({ value, label, color }: { value: number; label: string; color: string }) {
   const { p } = useTheme();
   return (
-    <Card style={st.count}>
-      <Text style={[st.big, { color }]}>{value}</Text>
-      <Text style={[v2text.lab, { color: p.text2 }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Card>
+    <View accessible accessibilityLabel={`${value} ${label}`} style={{ flex: 1 }}>
+      <Card style={[st.count, { flex: 1 }]}>
+        <Text style={[st.big, { color }]}>{value}</Text>
+        <Text style={[v2text.lab, { color: p.text2 }]} numberOfLines={2}>
+          {label}
+        </Text>
+      </Card>
+    </View>
   );
 }
 
