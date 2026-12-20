@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AppState, useColorScheme } from "react-native";
+import { Appearance, AppState, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
-import { getMe } from "../lib/session";
+import * as SystemUI from "expo-system-ui";
+import { getMe, onSessionChange } from "../lib/session";
 import { refreshMe } from "../lib/auth";
 import { hasNewUi } from "../lib/features";
-import { effectiveScheme, palettes, parseThemePref, type Palette, type ThemePref } from "./palette";
+import { appearanceOverride, effectiveScheme, palettes, parseThemePref, type Palette, type ThemePref } from "./palette";
 
 // HV-1: v2 mavzusi (kunduzgi/tungi) va «Yangi imkoniyatlar» kaliti — butun ilova uchun bitta kontekst.
 const PREF_KEY = "yuzplus.theme";
@@ -55,13 +56,33 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener("change", (st) => {
       if (st === "active") refreshFeatures(false);
     });
-    return () => sub.remove();
+    // HV-2: chiqish/boshqa haydovchi kirishi — kalit telefondagi nusxadan darhol qayta oʻqiladi
+    const off = onSessionChange(() => void getMe().then((me) => setNewUi(hasNewUi(me))));
+    return () => {
+      sub.remove();
+      off();
+    };
   }, [refreshFeatures]);
+
+  // HV-2: ilova koʻrinishi (app.json: automatic). Kalit oʻchiq — doim kunduzgi (eski ilova oʻzgarmaydi);
+  // yoqilgan — tanlov boʻyicha (tizim dialoglari, klaviatura ham shunga ergashadi).
+  useEffect(() => {
+    try {
+      Appearance.setColorScheme(appearanceOverride(newUi, pref));
+    } catch {
+      // eski Android — eʼtiborsiz
+    }
+  }, [newUi, pref]);
 
   const setPref = useCallback((v: ThemePref) => {
     setPrefState(v);
     void SecureStore.setItemAsync(PREF_KEY, v).catch(() => undefined);
   }, []);
+
+  const bg = palettes[effectiveScheme(newUi, pref, system)].bg;
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(bg).catch(() => undefined);
+  }, [bg]);
 
   const value = useMemo<ThemeValue>(() => {
     const scheme = effectiveScheme(newUi, pref, system);

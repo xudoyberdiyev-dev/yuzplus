@@ -370,7 +370,9 @@
     "back": "Orqaga",
     "sync": {
       "ok": "Yuborildi",
-      "pending": "Navbatda · {count}"
+      "pending": "Navbatda · {count}",
+      "sending": "Yuborilmoqda · {count}",
+      "offline": "Internet yoʻq · {count} navbatda"
     },
     "tabs": {
       "trip": "Reys",
@@ -391,11 +393,19 @@
       "help": "Yordam",
       "helpSub": "Muammo boʻlsa — ombor mudiri yoki filial rahbariga yozing",
       "profile": "Profil va xavfsizlik",
-      "profileSub": "PIN kod, parol, chiqish"
+      "profileSub": "PIN kod, parol, chiqish",
+      "queue": "Yuborish navbati",
+      "queueEmpty": "Hammasi yuborilgan",
+      "queueCount": "{count} ta",
+      "pin": "PIN kodni oʻzgartirish",
+      "vehicle": "Mashina: {plate}",
+      "logout": "Chiqish",
+      "logoutHint": "Chiqqandan keyin login, parol va yangi PIN soʻraladi"
     },
     "soon": {
       "title": "Tez kunda",
-      "map": "Xarita keyingi yangilanishda qoʻshiladi. Hozircha manzilni «Reys» ekranidan navigatorda oching."
+      "map": "Xarita keyingi yangilanishda qoʻshiladi. Hozircha manzilni «Reys» ekranidan navigatorda oching.",
+      "openTrip": "Reysni ochish"
     }
   }
 }

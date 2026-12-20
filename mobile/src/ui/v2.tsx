@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft, CloudCheck, CloudOff, type LucideIcon } from "lucide-react-native";
-import { router } from "expo-router";
+import { ChevronLeft, CloudCheck, CloudOff, CloudUpload, type LucideIcon } from "lucide-react-native";
+import { router, useFocusEffect } from "expo-router";
+import { setStatusBarStyle } from "expo-status-bar";
 import { useT } from "../i18n";
 import { useQueueInfo } from "../lib/use-queue";
+import { syncView } from "../lib/queue-core";
 import { font } from "./theme";
 import { toneColors, type Tone } from "./palette";
 import { useTheme } from "./theme-context";
@@ -39,15 +41,20 @@ export function Chip({ label, tone = "neutral", icon: Icon }: { label: string; t
   );
 }
 
-/** Oflayn navbat holati: hammasi yuborilgan yoki N ta navbatda. */
+/** Oflayn navbat holati (HV-2): Yuborildi / Yuborilmoqda / Internet yoʻq / Navbatda. */
 export function SyncChip() {
-  const { count } = useQueueInfo();
+  const { count, flushing, offline } = useQueueInfo();
   const { t } = useT();
-  return count > 0 ? (
-    <Chip tone="warn" icon={CloudOff} label={t("hv.sync.pending", { count })} />
-  ) : (
-    <Chip tone="accent" icon={CloudCheck} label={t("hv.sync.ok")} />
-  );
+  switch (syncView(count, flushing, offline)) {
+    case "sending":
+      return <Chip tone="info" icon={CloudUpload} label={t("hv.sync.sending", { count })} />;
+    case "offline":
+      return <Chip tone="warn" icon={CloudOff} label={t("hv.sync.offline", { count })} />;
+    case "pending":
+      return <Chip tone="warn" icon={CloudOff} label={t("hv.sync.pending", { count })} />;
+    default:
+      return <Chip tone="accent" icon={CloudCheck} label={t("hv.sync.ok")} />;
+  }
 }
 
 /** Toʻq sarlavha: brend yoki «Orqaga», oʻngda holat; ostida sarlavha va izoh. */
@@ -56,6 +63,13 @@ export function Header({ title, sub, back, right }: { title: string; sub?: strin
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const onBack = typeof back === "function" ? back : () => router.back();
+  // Toʻq sarlavha — holat paneli yozuvi oq; ekrandan chiqilganda eski (qora) holatga qaytadi
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle("light");
+      return () => setStatusBarStyle("dark");
+    }, []),
+  );
   return (
     <View style={[s.header, { backgroundColor: p.head, paddingTop: insets.top + 10 }]}>
       <View style={s.between}>
@@ -129,15 +143,37 @@ export function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Roʻyxat qatori (Yana ekrani): ikonka, sarlavha, izoh, oʻngda qiymat/strelka. */
-export function ListRow({ icon: Icon, title, sub, right, onPress }: { icon: LucideIcon; title: string; sub?: string; right?: ReactNode; onPress?: () => void }) {
+export function ListRow({
+  icon: Icon,
+  title,
+  sub,
+  right,
+  onPress,
+  danger,
+  disabled,
+}: {
+  icon: LucideIcon;
+  title: string;
+  sub?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
   const { p } = useTheme();
   return (
-    <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={onPress} style={(st) => [s.listRow, st.pressed && { opacity: 0.7 }]}>
-      <View style={[s.listIcon, { backgroundColor: p.soft }]}>
-        <Icon size={20} strokeWidth={1.5} color={p.softText} />
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityState={onPress ? { disabled: !!disabled } : undefined}
+      disabled={!onPress || disabled}
+      onPress={onPress}
+      style={(st) => [s.listRow, (st.pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <View style={[s.listIcon, { backgroundColor: danger ? p.dangerBg : p.soft }]}>
+        <Icon size={20} strokeWidth={1.5} color={danger ? p.danger : p.softText} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[s.listTitle, { color: p.text }]}>{title}</Text>
+        <Text style={[s.listTitle, { color: danger ? p.danger : p.text }]}>{title}</Text>
         {sub ? <Text style={[s.lab, { color: p.text2 }]}>{sub}</Text> : null}
       </View>
       {right}

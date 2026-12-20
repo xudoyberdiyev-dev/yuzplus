@@ -73,3 +73,12 @@ export function hasPendingFor(queue: Queued[], tripId: number, stopId: number): 
 export function dropFirst(queue: Queued[], id: string): Queued[] {
   return queue.filter((q) => q.id !== id);
 }
+
+/** HV-2: yuborish chipi holati — «Yuborildi» / «Yuborilmoqda · N» / «Internet yoʻq · N navbatda» / «Navbatda · N». */
+export type SyncView = "ok" | "sending" | "offline" | "pending";
+
+export function syncView(count: number, flushing: boolean, offline: boolean): SyncView {
+  if (count <= 0) return "ok";
+  if (flushing) return "sending";
+  return offline ? "offline" : "pending";
+}

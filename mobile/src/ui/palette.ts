@@ -114,6 +114,12 @@ export function effectiveScheme(newUi: boolean, pref: ThemePref, system: string 
   return newUi ? resolveScheme(pref, system) : "light";
 }
 
+/** HV-2: Appearance.setColorScheme qiymati. Kalit oʻchiq — «light»; tizim boʻyicha — «auto» (override yoʻq). */
+export function appearanceOverride(newUi: boolean, pref: ThemePref): "light" | "dark" | "auto" {
+  if (!newUi) return "light";
+  return pref === "system" ? "auto" : pref;
+}
+
 /** Holat chipi turlari → (fon, matn) juftligi. */
 export type Tone = "ok" | "warn" | "danger" | "accent" | "neutral" | "info";
 

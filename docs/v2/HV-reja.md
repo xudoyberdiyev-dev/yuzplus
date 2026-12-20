@@ -14,7 +14,7 @@ PLAN.md → «HV». Boshlandi: egasi 20.12.2026 19:31.
 | № | Nima | Holat |
 |---|---|---|
 | HV-1 | Poydevor: kunduzgi/tungi palitra, `ThemeProvider` (tizim / kunduzgi / tungi, SecureStore), `useNewUi()` kaliti, v2 sarlavha (100+ Haydovchi + yuborish holati chipi), chip/karta/tugma komponentlari; sof funksiyalar uchun testlar | ✅ 21.12 |
-| HV-2 | (+ HV-1 tekshiruvidan: app.json `userInterfaceStyle: automatic` + `expo-system-ui` — tungi rejim faqat yangi APK bilan; logout’da `refreshFeatures`; SyncChip «Yuborilmoqda»/«Internet yoʻq») Yangi pastki menyu (Reys · Xarita · Xarajat · Chat · Yana) kalit yoqilganda; «Yana» ekrani (Tarix, til, tungi rejim, yordam, chiqish) | ⏭ |
+| HV-2 | Yangi pastki menyu (Reys · Xarita · Xarajat · Chat · Yana) kalit yoqilganda; «Yana» (profil kartasi, tarix, yuborish navbati, PIN, til, koʻrinish, yordam → chat, chiqish); «Xarita» oʻrni (HV-6 gacha); SyncChip: Yuborildi / Yuborilmoqda / Internet yoʻq / Navbatda; app.json `automatic` + `expo-system-ui` (kalit oʻchiq — `Appearance` «light», eski ilova oʻzgarmaydi; tungi rejim yangi APK bilan); chiqish/kirishda kalit qayta oʻqiladi (`onSessionChange`) | ✅ 21.12 |
 | HV-3 | «Bugun» / «Reys» ekrani v2: tayinlangan reys kartasi (manzil/quti/masofa, naqd olinadigan), reys davomida qoʻldagi naqd va keyingi manzil (Yoʻl / Qoʻngʻiroq / Yetib keldim) | ⏭ |
 | HV-4 | «Yuklash» v2 (qutilarni sanash, farq) | ⏭ |
 | HV-5 | «Manzil» 4 qadam (tovar, rasm, toʻlov, imzo ixtiyoriy) + «Toʻlov» (toʻliq/qisman/qarzga × naqd/online/aralash) + «Qisman» | ⏭ |

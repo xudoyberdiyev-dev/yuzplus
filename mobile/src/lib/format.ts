@@ -61,3 +61,13 @@ export function formatTime(value: string | Date): string {
 export function weekday(value: Date): number {
   return tashkent(value).getUTCDay();
 }
+
+/** HV-2: «Rahimov Bekzod» → «RB» (avatar). */
+export function initials(fullName: string | null | undefined): string {
+  return (fullName ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+}
