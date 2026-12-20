@@ -26,6 +26,8 @@ import { useAsync } from "../lib/use-async";
 import { Card, Chip, Notice } from "../ui/blocks";
 import { Button } from "../ui/parts";
 import { color, font, radius, space, text } from "../ui/theme";
+import { useTheme } from "../ui/theme-context";
+import { NewExpenseV2 } from "../ui/expense-new-v2";
 
 async function where(): Promise<{ lat: number; lng: number } | null> {
   try {
@@ -42,7 +44,13 @@ async function where(): Promise<{ lat: number; lng: number } | null> {
  * T8-1: «Yangi xarajat» — reys ixtiyoriy (reyssiz — oʻz pulidan), bir nechta rasm kameradan yoki galereyadan,
  * oflayn navbat (internet yoʻq boʻlsa ham yoʻqolmaydi).
  */
+/** HV-7: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function NewExpense() {
+  const { newUi } = useTheme();
+  return newUi ? <NewExpenseV2 /> : <NewExpenseV1 />;
+}
+
+function NewExpenseV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const active = useAsync(myTrip);

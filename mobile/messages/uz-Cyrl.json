@@ -501,6 +501,12 @@
     "summary": {
       "returnPartial": "{customer} · қисман",
       "returnWhole": "{customer} · бутун буюртма"
+    },
+    "exp": {
+      "given": "берилган {amount}",
+      "liters": "{liters} л",
+      "receiptOk": "чек бор",
+      "loading": "Харажатлар юкланмоқда"
     }
   }
 }

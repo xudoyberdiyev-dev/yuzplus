@@ -501,6 +501,12 @@
     "summary": {
       "returnPartial": "{customer} · частично",
       "returnWhole": "{customer} · весь заказ"
+    },
+    "exp": {
+      "given": "выдано {amount}",
+      "liters": "{liters} л",
+      "receiptOk": "чек есть",
+      "loading": "Загрузка расходов"
     }
   }
 }

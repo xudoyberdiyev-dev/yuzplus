@@ -501,6 +501,12 @@
     "summary": {
       "returnPartial": "{customer} · qisman",
       "returnWhole": "{customer} · butun buyurtma"
+    },
+    "exp": {
+      "given": "berilgan {amount}",
+      "liters": "{liters} l",
+      "receiptOk": "chek bor",
+      "loading": "Xarajatlar yuklanmoqda"
     }
   }
 }
