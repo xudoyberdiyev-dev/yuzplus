@@ -126,17 +126,19 @@ export function Btn({ label, icon: Icon, variant = "primary", disabled, style, l
   const { p } = useTheme();
   const primary = variant === "primary";
   const fg = primary ? p.onPrimary : variant === "ghost" ? p.softText : p.text;
+  // Amal ketayotganda ikkinchi bosish yoʻq (takroriy saqlash / yuborish boʻlmasin) — eski Button kabi
+  const off = !!disabled || !!loading;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      disabled={disabled}
+      accessibilityState={{ disabled: off, busy: !!loading }}
+      disabled={off}
       style={(st) => [
         primary ? s.btn : s.btn2,
         primary && { backgroundColor: p.primary },
         variant === "secondary" && { backgroundColor: p.card, borderColor: p.line, borderWidth: 1 },
         disabled && { opacity: 0.45 },
-        st.pressed && !disabled && { opacity: 0.85 },
+        st.pressed && !off && { opacity: 0.85 },
         style,
       ]}
       {...rest}

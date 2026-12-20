@@ -194,7 +194,7 @@ export function ExpensesV2() {
             <Text accessibilityRole="header" style={[v2text.strong, { color: p.text }]}>
               {t("exp.new")}
             </Text>
-            <View style={st.pills}>
+            <View style={st.pills} accessibilityRole="radiogroup">
               {EXPENSE_KINDS.map((k) => (
                 <Pill key={k} label={t(`exp.kind.${k}` as MessageKey)} on={form.kind === k} onPress={() => setForm({ ...form, kind: k as ExpenseKind })} />
               ))}
@@ -214,7 +214,7 @@ export function ExpensesV2() {
               />
             </Field>
             <Text style={[v2text.lab, { color: p.text2 }]}>{t("exp.source")}</Text>
-            <View style={st.pills}>
+            <View style={st.pills} accessibilityRole="radiogroup">
               {EXPENSE_SOURCES.map((s) => (
                 <Pill key={s} label={t(`exp.src.${s}` as MessageKey)} on={form.source === s} onPress={() => setForm({ ...form, source: s })} />
               ))}
