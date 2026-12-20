@@ -35,6 +35,7 @@ export function StateCard({ icon: Icon, tone, title, text, action, extra, role, 
         style={s.info}
         accessible
         accessibilityRole={role}
+        accessibilityLiveRegion={role === "alert" ? "assertive" : undefined}
         accessibilityLabel={text ? `${title}. ${text}` : title}
         accessibilityState={role === "progressbar" ? { busy: true } : undefined}
       >
@@ -78,7 +79,7 @@ export function StateError({ retry, text, style }: { retry: () => void; text?: s
       icon={CircleAlert}
       tone="danger"
       title={t("hv.state.errorTitle")}
-      text={text ?? t("common.loadError")}
+      text={text ?? t("hv.state.errorHint")}
       role="alert"
       action={{ label: t("common.retry"), onPress: retry }}
       style={style}

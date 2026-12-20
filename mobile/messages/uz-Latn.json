@@ -530,7 +530,8 @@
     },
     "state": {
       "errorTitle": "Yuklab boʻlmadi",
-      "linesLoading": "Buyurtma tarkibi yuklanmoqda…"
+      "linesLoading": "Buyurtma tarkibi yuklanmoqda…",
+      "errorHint": "Internetni tekshirib, qayta urinib koʻring."
     }
   }
 }
