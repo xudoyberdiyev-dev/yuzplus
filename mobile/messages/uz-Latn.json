@@ -477,6 +477,20 @@
         "partial": "Qisman",
         "debt": "Qarzga"
       }
+    },
+    "outcome": {
+      "partialTitle": "Qisman yetkazish",
+      "undeliveredTitle": "Yetkazilmadi",
+      "partialSub": "{customer} · mijoz olmagan miqdorni kiriting",
+      "undeliveredSub": "{customer} · sababni tanlang",
+      "qtyTitle": "Qaytadigan miqdor",
+      "qtyCol": "qaytdi",
+      "qtyInput": "Qaytgan miqdor: {product}",
+      "dec": "Kamaytirish: {product}",
+      "inc": "Koʻpaytirish: {product}",
+      "returned": "Qaytgan qism",
+      "pays": "Mijoz toʻlaydi (taxminiy)",
+      "note": "Qaytgan qism omborga karantinga qaytadi. Aniq summani tizim hisoblaydi."
     }
   }
 }

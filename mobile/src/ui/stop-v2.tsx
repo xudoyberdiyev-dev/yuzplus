@@ -14,7 +14,7 @@ import { deliver, requestDebt, stopLines, uploadPhoto } from "../lib/trips";
 import { stops, telUri, type TripStop } from "../lib/trip-view";
 import { debtApproval, defaultPay, payStepView, planPayment, type PayInput } from "../lib/pay-view";
 import { useAsync } from "../lib/use-async";
-import { OutcomeSheet } from "./outcome-sheet";
+import { OutcomeV2 } from "./outcome-v2";
 import { PaymentV2 } from "./payment-v2";
 import { SignatureSheet } from "./signature-sheet";
 import { font } from "./theme";
@@ -23,7 +23,7 @@ import { Btn, Card, Header, v2text } from "./v2";
 
 // HV-5 (1-qism): «Manzil» v2 — 4 qadam (dizayn: 07 Manzil). Faqat «Yangi imkoniyatlar» yoqilganda.
 // Mantiq eski bekat ekrani bilan bir xil: rasm majburiy, toʻlov (HD2), imzo ixtiyoriy, Yetkazildi / Qisman / Yetkazilmadi.
-// «Toʻlov» oynasi — PaymentV2 (HV-5 2-qism); «Qisman»/«Yetkazilmadi» — hozircha OutcomeSheet.
+// «Toʻlov» oynasi — PaymentV2 (HV-5 2-qism); «Qisman»/«Yetkazilmadi» — OutcomeV2 (HV-5 3-qism).
 
 export function StopV2() {
   const { t } = useT();
@@ -307,7 +307,7 @@ export function StopV2() {
         />
       ) : null}
       {sheet ? (
-        <OutcomeSheet
+        <OutcomeV2
           tripId={tripId}
           stop={stop}
           initialTab={sheet}
