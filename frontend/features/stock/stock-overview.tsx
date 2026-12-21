@@ -31,6 +31,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
@@ -89,6 +90,8 @@ const PRODUCT_COLUMN_KEYS = [
   "flags",
 ] as const;
 type StockRow = components["schemas"]["StockRow"];
+/** KPI kartalari soni boʻyicha (Tailwind sinflari toʻliq yozilishi shart) */
+const XL_COLS: Record<number, string> = { 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5", 6: "xl:grid-cols-6" };
 type Facet = components["schemas"]["Facet"];
 
 function KpiTile({
@@ -171,6 +174,8 @@ function BatchKids({
   onOpen: (batchId: number, zoneId: number) => void;
 }) {
   const t = useTranslations("stock");
+  const me = useMe();
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const rows = useQuery({
     queryKey: ["stock", "kids", product.productId, branchId],
     queryFn: () =>
@@ -199,7 +204,7 @@ function BatchKids({
             <th className="py-1.5 pr-3 font-medium">{t("ov.c.zone")}</th>
             <th className="py-1.5 pr-3 font-medium">{t("ov.c.batch")}</th>
             <th className="py-1.5 pr-3 font-medium">{t("ov.c.mfg")}</th>
-            <th className="py-1.5 pr-3 font-medium">{t("ov.c.exp")}</th>
+            {expiryOn ? <th className="py-1.5 pr-3 font-medium">{t("ov.c.exp")}</th> : null}
             <th className="py-1.5 pr-3 text-right font-medium">{t("ov.c.qty")}</th>
             <th className="py-1.5 pr-3 text-right font-medium">{t("ov.c.reserved")}</th>
             <th className="py-1.5 pr-3 text-right font-medium">{t("ov.c.available")}</th>
@@ -227,9 +232,11 @@ function BatchKids({
                 </td>
                 <td className="py-1.5 pr-3 font-mono text-mono">{r.batchNumber}</td>
                 <td className="py-1.5 pr-3">{r.producedOn ? day(r.producedOn) : <span className="text-text-secondary">—</span>}</td>
-                <td className="py-1.5 pr-3">
-                  <ExpiryCell date={r.expiryDate} days={r.daysLeft} />
-                </td>
+                {expiryOn ? (
+                  <td className="py-1.5 pr-3">
+                    <ExpiryCell date={r.expiryDate} days={r.daysLeft} />
+                  </td>
+                ) : null}
                 <td className="tabular py-1.5 pr-3 text-right font-medium">{formatQuantity(r.qty)}</td>
                 <td className={cn("tabular py-1.5 pr-3 text-right", !r.reserved && "text-text-secondary")}>{formatQuantity(r.reserved)}</td>
                 <td className={cn("tabular py-1.5 pr-3 text-right font-medium", !avail && "text-text-secondary")}>
@@ -304,6 +311,9 @@ export function StockOverview() {
   });
   const pPrefs = useColumnPrefs("yuzplus-stock-pcols-v1", PRODUCT_COLUMN_KEYS);
   const bPrefs = useColumnPrefs("yuzplus-stock-bcols-v1", BATCH_COLUMN_KEYS);
+  // KS4: «Partiya va muddat» moduli oʻchiq — muddat ustunlari va filtri yoʻq (maʼlumot oʻchmaydi)
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
+  const bCols = expiryOn ? bPrefs.cols : bPrefs.cols.filter((c) => c.key !== "exp");
 
   if (me.data && !allowed) return <ForbiddenState description={t("forbidden")} />;
 
@@ -386,12 +396,16 @@ export function StockOverview() {
       render: (r) => <span className={cn(!r.shipping && "text-text-secondary")}>{formatQuantity(r.shipping)}</span>,
     },
     { key: "batches", title: t("ov.c.batches"), align: "right", sortable: true, render: (r) => formatQuantity(r.batches) },
-    {
-      key: "nearestExpiry",
-      title: t("ov.c.near"),
-      sortable: true,
-      render: (r) => <ExpiryCell date={r.nearestExpiry} days={r.nearestDays} />,
-    },
+    ...(expiryOn
+      ? [
+          {
+            key: "nearestExpiry",
+            title: t("ov.c.near"),
+            sortable: true,
+            render: (r: ProductRow) => <ExpiryCell date={r.nearestExpiry} days={r.nearestDays} />,
+          },
+        ]
+      : []),
     ...(showCost
       ? [
           {
@@ -431,7 +445,7 @@ export function StockOverview() {
         label={t("ov.columns")}
         hint={t("ov.colsHint")}
         resetLabel={t("ov.colsReset")}
-        columns={bPrefs.cols.filter((c) => showBatchCost || !BATCH_COST_KEYS.includes(c.key as (typeof BATCH_COST_KEYS)[number]))}
+        columns={bCols.filter((c) => showBatchCost || !BATCH_COST_KEYS.includes(c.key as (typeof BATCH_COST_KEYS)[number]))}
         labels={bLabels}
         onChange={(next) => bPrefs.update([...next, ...bPrefs.cols.filter((c) => !next.some((x) => x.key === c.key))])}
         onReset={bPrefs.reset}
@@ -492,27 +506,31 @@ export function StockOverview() {
         />
       </div>
 
-      <div className={cn("mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2", showCost ? "xl:grid-cols-6" : "xl:grid-cols-5")}>
+      <div className={cn("mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2", XL_COLS[(showCost ? 4 : 3) + (expiryOn ? 2 : 0)])}>
         <KpiTile label={t("ov.k.products")} value={s ? formatQuantity(s.products) : err ? "—" : "…"} note={t("ov.k.productsN")} />
         {showCost && s?.value ? <KpiTile label={t("ov.k.value")} value={formatMoney(s.value)} note={t("ov.k.som")} /> : null}
-        <KpiTile
-          label={t("ov.k.near")}
-          value={s ? String(s.near) : "—"}
-          unit={t("ov.k.batchUnit")}
-          note={t("ov.k.nearN")}
-          icon={TriangleAlert}
-          tone="warning"
-          {...kpi("near")}
-        />
-        <KpiTile
-          label={t("ov.k.expired")}
-          value={s ? String(s.expired) : "—"}
-          unit={t("ov.k.batchUnit")}
-          note={t("ov.k.expiredN")}
-          icon={CircleX}
-          tone="danger"
-          {...kpi("expired")}
-        />
+        {expiryOn ? (
+          <>
+            <KpiTile
+              label={t("ov.k.near")}
+              value={s ? String(s.near) : "—"}
+              unit={t("ov.k.batchUnit")}
+              note={t("ov.k.nearN")}
+              icon={TriangleAlert}
+              tone="warning"
+              {...kpi("near")}
+            />
+            <KpiTile
+              label={t("ov.k.expired")}
+              value={s ? String(s.expired) : "—"}
+              unit={t("ov.k.batchUnit")}
+              note={t("ov.k.expiredN")}
+              icon={CircleX}
+              tone="danger"
+              {...kpi("expired")}
+            />
+          </>
+        ) : null}
         <KpiTile
           label={t("ov.k.quar")}
           value={s ? String(s.quarantine) : "—"}
@@ -609,12 +627,14 @@ export function StockOverview() {
               selected={f.zones}
               onChange={(v) => apply({ zones: v })}
             />
-            <MultiFilter
-              label={t("ov.f.exp")}
-              options={EXPIRY_BUCKETS.map((e) => ({ value: e, label: t(`ov.exp.${e}`), count: countOf(s?.expiry, e) ?? 0 }))}
-              selected={f.expiry}
-              onChange={(v) => apply({ expiry: v })}
-            />
+            {expiryOn ? (
+              <MultiFilter
+                label={t("ov.f.exp")}
+                options={EXPIRY_BUCKETS.map((e) => ({ value: e, label: t(`ov.exp.${e}`), count: countOf(s?.expiry, e) ?? 0 }))}
+                selected={f.expiry}
+                onChange={(v) => apply({ expiry: v })}
+              />
+            ) : null}
             <MultiFilter
               label={t("ov.f.stock")}
               options={STOCK_STATES.map((x) => ({ value: x, label: t(`ov.st.${x}`) }))}
@@ -687,7 +707,7 @@ export function StockOverview() {
               loading={batches.isPending}
               error={Boolean(batches.error)}
               onRetry={() => batches.refetch()}
-              cols={bPrefs.cols}
+              cols={bCols}
               apply={apply}
               onOpen={(batchId, zoneId) => setPanel({ batchId, zoneId })}
               onClearFilters={() => (setSearch(""), apply({ ...DEFAULT_OVERVIEW, view: "batch" }))}

@@ -15,6 +15,7 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { canAny } from "@/features/auth/can";
 import { useMe, useScopeBranchId } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { useWarehouses, useWarehouseOptions } from "@/features/organization/api";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -156,7 +157,10 @@ export function StockPage({
         </span>
       ),
     },
-    { key: "expiryDate", title: t("expiry"), sortable: true, render: (r) => <ExpiryBadge row={r} /> },
+    // KS4: «Partiya va muddat» moduli oʻchiq — muddat ustuni yoʻq
+    ...(moduleShown(me.data, "mod_batch_expiry")
+      ? [{ key: "expiryDate", title: t("expiry"), sortable: true, render: (r: StockRow) => <ExpiryBadge row={r} /> }]
+      : []),
     { key: "warehouse", title: t("warehouse"), sortable: true },
     {
       key: "zone",
