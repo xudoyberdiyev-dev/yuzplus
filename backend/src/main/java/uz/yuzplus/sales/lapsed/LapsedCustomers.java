@@ -198,8 +198,11 @@ class LapsedCustomers {
         if (!actor.canAccessBranch(branchId)) {
             throw YuzplusException.forbidden("auth.forbidden");
         }
-        boolean customer = jdbc.sql("SELECT is_customer FROM counterparty WHERE id = :id").param("id", customerId).query(Boolean.class)
-                .optional().orElse(false);
+        // mijoz shu filialda xizmat koʻrsatiladigan, faol mijoz boʻlishi kerak
+        boolean customer = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM counterparty c JOIN counterparty_branch_terms t ON t.counterparty_id = c.id AND t.branch_id = :b
+                               WHERE c.id = :id AND c.is_customer AND c.active)""")
+                .param("id", customerId).param("b", branchId).query(Boolean.class).single();
         if (!customer) {
             throw YuzplusException.notFound("error.notFound");
         }
