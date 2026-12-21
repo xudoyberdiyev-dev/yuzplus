@@ -1,7 +1,7 @@
 // HV-9: «<Mijoz> yonidasiz — yetkazdingizmi?» eslatmasi. Faqat ilova ochiq paytda (fon kuzatuvi yoʻq — batareya va
 // Android fon-joylashuv ruxsati talab qilinmaydi). Joylashuv ruxsati berilmagan boʻlsa jim turadi (ruxsat bu yerda soʻralmaydi).
 import { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { useT } from "../i18n";
@@ -44,7 +44,8 @@ export function useArrivalReminder(enabled: boolean): void {
             body: t("hv.remind.body"),
             data: { stopId: r.remind.id, tripId: trip.id },
           },
-          trigger: null,
+          // Android: «default» kanali (push.ts, HIGH) — ekranda banner chiqsin
+          trigger: Platform.OS === "android" ? { channelId: "default" } : null,
         });
       } catch {
         // eslatma ixtiyoriy — ilova ishini toʻxtatmaydi
@@ -60,7 +61,9 @@ export function useArrivalReminder(enabled: boolean): void {
         const need = perm.granted && AppState.currentState === "active" && arrivalTargets(await cachedTrip()).length > 0;
         if (!alive) return;
         if (!need) {
+          // fonda yoki ruxsat olingan — qaytganda eski «turgan vaqt» hisoblanmasin
           last = null;
+          state = { ...state, stopId: null, since: 0 };
           return stopWatch();
         }
         if (watch) return void evaluate();

@@ -21,7 +21,7 @@ export default function TabsLayout() {
   useEffect(() => {
     void registerPush();
     // CHT-6: chat bildirishnomasi bosilsa — suhbat ochiladi
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+    const open = (r: Notifications.NotificationResponse) => {
       const data = r.notification.request.content.data as { link?: string; stopId?: number; tripId?: number } | undefined;
       // HV-9: «… yonidasiz» eslatmasi — manzil ochiladi
       if (typeof data?.stopId === "number" && typeof data.tripId === "number") {
@@ -31,7 +31,17 @@ export default function TabsLayout() {
       const link = data?.link ?? "";
       const m = /\/messages\?thread=(\d+)/.exec(link);
       if (m) router.push(`/chat/${m[1]}`);
-    });
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    // Ilova bildirishnoma bosilib (yopiq holatdan) ochilgan boʻlsa — oʻsha javob ham ishlanadi (bir marta)
+    void Notifications.getLastNotificationResponseAsync()
+      .then((r) => {
+        if (r) {
+          open(r);
+          void Notifications.clearLastNotificationResponseAsync?.();
+        }
+      })
+      .catch(() => undefined);
     return () => sub.remove();
   }, []);
   // HV-9: oʻz vaqtida belgilash eslatmasi — faqat «Yangi imkoniyatlar» yoqilganda
