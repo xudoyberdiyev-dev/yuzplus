@@ -971,7 +971,7 @@ class Trips {
                        s.loaded_at, s.outcome, s.outcome_reason, s.cash_collected, s.loaded_places, s.load_note,
                        (SELECT count(*) FROM delivery_photo ph WHERE ph.stop_id = s.id AND ph.kind = 'PHOTO')::int AS photos,
                        EXISTS (SELECT 1 FROM delivery_photo ph WHERE ph.stop_id = s.id AND ph.kind = 'SIGNATURE') AS signed,
-                       q.number AS return_number, q.total AS return_total, rg.name AS region,
+                       q.number AS return_number, q.total AS return_total, rg.name AS region, c.geo_lat, c.geo_lng,
                        (SELECT count(*) FROM sales_order_line l WHERE l.order_id = o.id)::int AS lines,
                        (SELECT coalesce(sum(l.qty), 0) FROM sales_order_line l WHERE l.order_id = o.id)::int AS qty
                 FROM trip_stop s LEFT JOIN sales_return q ON q.order_id = s.order_id AND q.trip_id = s.trip_id JOIN sales_order o ON o.id = s.order_id JOIN counterparty c ON c.id = o.customer_id
@@ -987,7 +987,9 @@ class Trips {
                         rs.getInt("photos"), rs.getString("return_number"),
                         rs.getBigDecimal("return_total") == null ? null : money(rs.getBigDecimal("return_total")), rs.getBoolean("signed"),
                         rs.getInt("lines"), rs.getInt("qty"), rs.getString("region"), rs.getObject("loaded_places", Integer.class),
-                        rs.getString("load_note"), online.get(rs.getLong("id")), debtRequests.get(rs.getLong("id"))))
+                        rs.getString("load_note"), online.get(rs.getLong("id")), debtRequests.get(rs.getLong("id")),
+                        rs.getBigDecimal("geo_lat") == null ? null : rs.getBigDecimal("geo_lat").toPlainString(),
+                        rs.getBigDecimal("geo_lng") == null ? null : rs.getBigDecimal("geo_lng").toPlainString()))
                 .list());
         return new TripDetail(head.id(), head.number(), head.branchId(), head.tripDate(), head.status(), head.vehicleId(), head.vehicle(),
                 head.driverId(), head.driver(), head.note(), head.places(), head.total(), head.createdBy(), head.createdAt(),

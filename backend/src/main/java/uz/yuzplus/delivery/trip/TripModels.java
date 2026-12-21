@@ -72,7 +72,9 @@ final class TripModels {
             @Schema(nullable = true, description = "HD1: yuklashda farq — haqiqiy joylar soni") Integer loadedPlaces,
             @Schema(nullable = true, description = "HD1: farq sababi") String loadNote,
             @Schema(nullable = true, description = "HD5: online to'lov (tasdiq holati bilan)") TripPayments.StopOnline online,
-            @Schema(nullable = true, description = "HD4: «Toʻliq qarzga» so'rovi holati: PENDING, APPROVED, REJECTED") String debtRequest) {}
+            @Schema(nullable = true, description = "HD4: «Toʻliq qarzga» so'rovi holati: PENDING, APPROVED, REJECTED") String debtRequest,
+            @Schema(nullable = true, description = "HV-9: mijoz nuqtasi — kenglik (HT-3)") String lat,
+            @Schema(nullable = true, description = "HV-9: mijoz nuqtasi — uzunlik (HT-3)") String lng) {}
 
     record TripSummary(long id, String number, long branchId, LocalDate tripDate, TripStatus status, String vehicle,
             String driver, int orders, int places, String total, Instant createdAt,

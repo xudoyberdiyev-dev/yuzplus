@@ -50632,10 +50632,18 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "lat" : {
+            "type" : "string",
+            "description" : "HV-9: mijoz nuqtasi — kenglik (HT-3)"
+          },
           "lines" : {
             "type" : "integer",
             "format" : "int32",
             "description" : "Buyurtma qatorlari soni"
+          },
+          "lng" : {
+            "type" : "string",
+            "description" : "HV-9: mijoz nuqtasi — uzunlik (HT-3)"
           },
           "loadNote" : {
             "type" : "string",

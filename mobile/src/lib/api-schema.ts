@@ -21960,11 +21960,15 @@ export interface components {
             debtRequest?: string;
             /** Format: int64 */
             id: number;
+            /** @description HV-9: mijoz nuqtasi — kenglik (HT-3) */
+            lat?: string;
             /**
              * Format: int32
              * @description Buyurtma qatorlari soni
              */
             lines: number;
+            /** @description HV-9: mijoz nuqtasi — uzunlik (HT-3) */
+            lng?: string;
             /** @description HD1: farq sababi */
             loadNote?: string;
             /** Format: date-time */

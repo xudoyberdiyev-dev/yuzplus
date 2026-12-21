@@ -3748,6 +3748,11 @@ class OrderIT {
         send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"DELIVERED\",\"lat\":41.311081,\"lng\":69.240562,\"accuracy\":15}")
                 .andExpect(status().isNoContent());
         assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("41.311081,69.240562,DRIVER");
+        // HV-9: haydovchi reysida bekatning mijoz nuqtasi koʻrinadi (eslatma uchun)
+        mvc.perform(get("/api/trips/mine").cookie(ct.driverSession()))
+                .andExpect(jsonPath("$.id").value(ct.trip()))
+                .andExpect(jsonPath("$.stops[?(@.id == " + ct.stops()[0] + ")].lat").value("41.311081"))
+                .andExpect(jsonPath("$.stops[?(@.id == " + ct.stops()[0] + ")].lng").value("69.240562"));
         send(post(points), ct.driverSession(), "{\"stopId\":" + ct.stops()[0] + ",\"kind\":\"PARTIAL\",\"lat\":40.1,\"lng\":68.1,\"accuracy\":5}")
                 .andExpect(status().isNoContent());
         assertThat(jdbc.sql(geo).param("c", customer).query(String.class).single()).isEqualTo("41.311081,69.240562,DRIVER");
