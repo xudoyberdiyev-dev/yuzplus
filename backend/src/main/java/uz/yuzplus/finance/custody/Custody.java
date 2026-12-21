@@ -71,8 +71,8 @@ class Custody implements CustodyJournal {
                                                  trip_id, order_id, created_by)
                 SELECT o.branch_id, 'RETURN_TO_CARRY', :ft, CASE WHEN :ft = 'CUSTOMER' THEN o.customer_id ELSE r.warehouse_id END, 'DRIVER', :d,
                        r.id, r.product_id, r.batch_id, r.qty,
-                       round(coalesce((SELECT max(l.price) FROM sales_return_line l WHERE l.return_id = r.return_id AND l.batch_id = r.batch_id),
-                                      (SELECT max(l.price) FROM sale_line l WHERE l.sale_id = r.sale_id AND l.batch_id = r.batch_id), 0) * r.qty, 2),
+                       coalesce((SELECT sum(l.amount) FROM sales_return_line l WHERE l.return_id = r.return_id AND l.batch_id = r.batch_id),
+                                      (SELECT sum(l.amount) FROM sale_line l WHERE l.sale_id = r.sale_id AND l.batch_id = r.batch_id), 0),
                        :t, r.order_id, :by
                 FROM sales_return_pending r JOIN sales_order o ON o.id = r.order_id
                 WHERE r.order_id = :o AND r.received_at IS NULL
@@ -121,9 +121,11 @@ class Custody implements CustodyJournal {
         }
         return jdbc.sql("""
                 SELECT g.pending_id, g.branch_id, g.to_id AS driver_id, e.full_name AS driver, g.order_id, o.number AS order_number, p.name AS product,
-                       b.number AS batch, g.qty, g.value, g.created_at, r.received_qty AS received, r.received_at
+                       b.number AS batch, g.qty, g.value - coalesce(rc.value, 0) AS open_value, g.created_at, r.received_qty AS received,
+                       r.received_at
                 FROM custody_goods_entry g JOIN employee e ON e.id = g.to_id JOIN sales_order o ON o.id = g.order_id
                 JOIN product p ON p.id = g.product_id JOIN batch b ON b.id = g.batch_id JOIN sales_return_pending r ON r.id = g.pending_id
+                LEFT JOIN custody_goods_entry rc ON rc.pending_id = g.pending_id AND rc.event = 'RETURN_RECEIVED'
                 -- Qabul qilingani — jurnaldagi RETURN_RECEIVED bilan bir xil (0 ta kelsa yozuv yoʻq — hammasi haydovchida qoladi)
                 WHERE g.to_type = 'DRIVER' AND g.qty > coalesce(r.received_qty, 0)
                   AND (CAST(:b AS BIGINT) IS NULL OR g.branch_id = :b) AND (CAST(:d AS BIGINT) IS NULL OR g.to_id = :d)
@@ -136,8 +138,7 @@ class Custody implements CustodyJournal {
                     int qty = rs.getInt("qty");
                     Integer received = rs.getObject("received", Integer.class);
                     int open = qty - (received == null ? 0 : received);
-                    Money value = new Money(rs.getBigDecimal("value").multiply(java.math.BigDecimal.valueOf(open))
-                            .divide(java.math.BigDecimal.valueOf(qty), 2, java.math.RoundingMode.HALF_UP));
+                    Money value = new Money(rs.getBigDecimal("open_value"));
                     return new CustodyGoods(rs.getLong("pending_id"), rs.getLong("branch_id"), rs.getLong("driver_id"), rs.getString("driver"),
                             rs.getLong("order_id"), rs.getString("order_number"), rs.getString("product"), rs.getString("batch"), qty, received, open,
                             value.toString(), rs.getTimestamp("created_at").toInstant(),

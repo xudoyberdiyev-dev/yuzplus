@@ -33,8 +33,8 @@ CREATE TRIGGER custody_goods_entry_no_truncate BEFORE TRUNCATE ON custody_goods_
 -- Boshlangʻich holat: hali qabul qilinmagan vozvratlar — oxirgi reys haydovchisida (OPENING; keyingi qabul RETURN_RECEIVED bilan yopadi)
 INSERT INTO custody_goods_entry (branch_id, event, from_type, from_id, to_type, to_id, pending_id, product_id, batch_id, qty, value, trip_id, order_id)
 SELECT o.branch_id, 'OPENING', 'OPENING', o.branch_id, 'DRIVER', st.driver_id, r.id, r.product_id, r.batch_id, r.qty,
-       round(coalesce((SELECT max(l.price) FROM sales_return_line l WHERE l.return_id = r.return_id AND l.batch_id = r.batch_id),
-                      (SELECT max(l.price) FROM sale_line l WHERE l.sale_id = r.sale_id AND l.batch_id = r.batch_id), 0) * r.qty, 2),
+       coalesce((SELECT sum(l.amount) FROM sales_return_line l WHERE l.return_id = r.return_id AND l.batch_id = r.batch_id),
+               (SELECT sum(l.amount) FROM sale_line l WHERE l.sale_id = r.sale_id AND l.batch_id = r.batch_id), 0),
        st.trip_id, r.order_id
 FROM sales_return_pending r JOIN sales_order o ON o.id = r.order_id
 JOIN LATERAL (SELECT t.driver_id, t.id AS trip_id FROM trip_stop s JOIN trip t ON t.id = s.trip_id
