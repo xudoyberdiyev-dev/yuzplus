@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatMoney, formatQuantity } from "./format";
+import { NO_EXPIRY, formatDate, formatDateTime, formatMoney, formatQuantity } from "./format";
 
 describe("formatMoney", () => {
   it.each([
@@ -54,5 +54,12 @@ describe("formatMoneyOrDash (U8)", () => {
     expect(formatMoneyOrDash("0")).toBe("—");
     expect(formatMoneyOrDash("0.004")).toBe("—");
     expect(formatMoneyOrDash("1250.5")).toBe("1\u00a0250,50");
+  });
+});
+
+describe("KS4 muddatsiz partiya", () => {
+  it("9999-12-31 — «—»", () => {
+    expect(formatDate(new Date(`${NO_EXPIRY}T00:00:00+05:00`))).toBe("—");
+    expect(formatDate(new Date("2028-06-30T00:00:00+05:00"))).toBe("30.06.2028");
   });
 });

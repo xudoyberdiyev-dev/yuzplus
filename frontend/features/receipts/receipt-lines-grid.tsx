@@ -6,6 +6,8 @@ import { useRef, type KeyboardEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import type { Zone } from "@/features/organization/api";
 import { useThresholds } from "@/features/settings/thresholds";
@@ -96,7 +98,8 @@ export function ReceiptLinesGrid({
   const tr = useTranslations("receipts");
   const root = useRef<HTMLDivElement>(null);
   const hasFact = server.some((l) => l.receivedQty != null);
-  const keys = gridKeys(mode, hasFact, pricesVisible);
+  const me = useMe();
+  const keys = gridKeys(mode, hasFact, pricesVisible, moduleShown(me.data, "mod_batch_expiry"));
   const editKeys = EDIT_KEYS.filter((k) => keys.includes(k));
   const editable = mode === "edit";
   const grid = `44px ${keys.map((k) => WIDTH[k]).join(" ")}${editable ? " 40px" : ""}`;

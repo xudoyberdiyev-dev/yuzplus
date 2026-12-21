@@ -30,3 +30,11 @@ describe("kirim qatorlar jadvali", () => {
     expect(nextCell(EDIT_KEYS, 2, 1, "batch", -1)).toEqual({ row: 0, key: "price" });
   });
 });
+
+describe("KS4 muddatsiz partiya", () => {
+  it("«Partiya va muddat» moduli oʻchiq — yaroqlilik ustuni yoʻq", () => {
+    expect(gridKeys("edit", false, true, false)).not.toContain("exp");
+    expect(gridKeys("read", true, false, false)).toEqual(["product", "batch", "mfg", "zone", "qty", "fact", "diff", "bonusQty"]);
+    expect(gridKeys("edit", false, true)).toContain("exp");
+  });
+});

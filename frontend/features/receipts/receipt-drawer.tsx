@@ -34,6 +34,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { PRICES_REFERENCE, useReceiptRefWarnings } from "@/features/reference-prices/api";
 import {
   PAYMENT_TYPE_VALUES,
@@ -213,6 +214,8 @@ function Editor({
   const tcp = useTranslations("counterparties");
   const paymentTypes = PAYMENT_TYPE_VALUES.map((value) => ({ value, label: tcp(`paymentType.${value}`) }));
   const me = useMe();
+  // KS4: «Partiya va muddat» moduli oʻchiq — partiya muddatsiz (server 9999-12-31 yozadi)
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const router = useRouter();
   const warehouses = useWarehouses();
   const employees = useEmployeeOptions();
@@ -392,8 +395,8 @@ function Editor({
     const out: ReceiptRequest["lines"] = [];
     for (const [i, l] of lines.entries()) {
       const where = t("errors.where", { n: i + 1, name: l.productName });
-      const expiry = parseUzDate(l.expiryDate);
-      if (!expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
+      const expiry = expiryOn ? parseUzDate(l.expiryDate) : undefined;
+      if (expiryOn && !expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
       const produced = parseUzDate(l.producedOn);
       if (produced === null) return (setLocal(t("errors.lineProduced", { where })), null);
       if (!isInt(l.qty) || Number(l.qty) < 1) return (setLocal(t("errors.lineQty", { where })), null);
@@ -404,7 +407,7 @@ function Editor({
         productId: l.productId,
         batchNumber: l.batchNumber.trim(),
         producedOn: produced,
-        expiryDate: expiry,
+        expiryDate: expiry ?? undefined,
         zoneId: l.zoneId,
         qty: Number(l.qty),
         bonusQty: l.bonusQty ? Number(l.bonusQty) : 0,
@@ -461,7 +464,7 @@ function Editor({
     const label = adding.product ? seen.current.get(adding.product) : undefined;
     if (!adding.product || !label) return setLocal(t("errors.product"));
     if (!adding.batch.trim()) return setLocal(t("errors.batch"));
-    if (!parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
+    if (expiryOn && !parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
     if (!adding.zone) return setLocal(t("errors.zone"));
     if (!isInt(adding.qty) || Number(adding.qty) < 1) return setLocal(t("errors.qty"));
     if (adding.bonus && !isInt(adding.bonus)) return setLocal(t("errors.bonus"));
@@ -753,13 +756,15 @@ function Editor({
             onChange={(v) => setAdding((a) => ({ ...a, produced: v }))}
             placeholder={dp}
           />
-          <TextField
-            variant="date"
-            label={t("field.expiry")}
-            value={adding.expiry}
-            onChange={(v) => setAdding((a) => ({ ...a, expiry: v }))}
-            placeholder={dp}
-          />
+          {expiryOn ? (
+            <TextField
+              variant="date"
+              label={t("field.expiry")}
+              value={adding.expiry}
+              onChange={(v) => setAdding((a) => ({ ...a, expiry: v }))}
+              placeholder={dp}
+            />
+          ) : null}
           <TextField
             label={t("field.qty")}
             value={adding.qty}

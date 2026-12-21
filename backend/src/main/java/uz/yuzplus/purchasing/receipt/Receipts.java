@@ -44,6 +44,9 @@ import uz.yuzplus.purchasing.receipt.ReceiptModels.Resolution;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Expiry;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
@@ -75,8 +78,11 @@ class Receipts {
     private final SupplierBonuses bonuses;
     private final Notifications notifications;
 
+    private final Features features;
+
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
-            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings) {
+            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features) {
+        this.features = features;
         this.settings = settings;
         this.kkLinks = kkLinks;
         this.bonuses = bonuses;
@@ -530,6 +536,7 @@ class Receipts {
     }
 
     private void insertLines(long id, long warehouseId, List<ReceiptLineRequest> lines, boolean pricesVisible) {
+        boolean batchExpiry = features.isOn(CompanyModule.BATCH_EXPIRY);
         Map<Long, ZoneRef> zones = zones(warehouseId);
         Map<Long, Boolean> products = new HashMap<>();
         List<Long> ids = lines.stream().map(ReceiptLineRequest::productId).distinct().toList();
@@ -548,7 +555,15 @@ class Receipts {
                 throw YuzplusException.badRequest("receipt.productUnknown", no);
             }
             checkTargetZone(zones.get(l.zoneId()), controlled, no);
-            if (l.producedOn() != null && l.producedOn().isAfter(l.expiryDate())) {
+            // KS4: muddat majburiy; «Partiya va muddat» moduli oʻchiq kompaniyada — muddatsiz partiya (Expiry.NONE)
+            LocalDate expiry = l.expiryDate();
+            if (expiry == null) {
+                if (batchExpiry) {
+                    throw YuzplusException.badRequest("receipt.expiryRequired", no);
+                }
+                expiry = Expiry.NONE;
+            }
+            if (l.producedOn() != null && l.producedOn().isAfter(expiry)) {
                 throw YuzplusException.badRequest("receipt.producedAfterExpiry", no);
             }
             if (!seen.add(l.productId() + "|" + l.batchNumber().strip().toUpperCase(Locale.ROOT))) {
@@ -564,7 +579,7 @@ class Receipts {
                     .param("p", l.productId())
                     .param("bn", l.batchNumber().strip())
                     .param("prod", l.producedOn() == null ? null : Date.valueOf(l.producedOn()))
-                    .param("exp", Date.valueOf(l.expiryDate()))
+                    .param("exp", Date.valueOf(expiry))
                     .param("z", l.zoneId())
                     .param("q", l.qty())
                     .param("bq", l.bonusQty())

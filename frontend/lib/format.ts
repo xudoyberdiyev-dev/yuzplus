@@ -69,8 +69,12 @@ function parts(date: Date): Record<string, string> {
 }
 
 /** → "04.10.2026" (Asia/Tashkent) */
+/** KS4: muddatsiz partiya («Partiya va muddat» moduli oʻchiq kompaniya) — bazada 9999-12-31, ekranda «—». */
+export const NO_EXPIRY = "9999-12-31";
+
 export function formatDate(date: Date): string {
   const p = parts(date);
+  if (p.year === "9999") return "—";
   return `${p.day}.${p.month}.${p.year}`;
 }
 

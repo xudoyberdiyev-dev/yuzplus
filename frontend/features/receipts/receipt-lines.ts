@@ -9,14 +9,16 @@ export type GridKey = "product" | "batch" | "mfg" | "exp" | "zone" | "qty" | "fa
 const PRICE_KEYS: GridKey[] = ["price", "sum"];
 
 /** Ustunlar tartibi — prototip `KEYS` (vat, vatSum yashirin; «Ishlab chiq.» ixtiyoriy ustun — egasi 13.11, O4). */
-export function gridKeys(mode: GridMode, hasFact: boolean, pricesVisible: boolean): GridKey[] {
+export function gridKeys(mode: GridMode, hasFact: boolean, pricesVisible: boolean, expiryOn = true): GridKey[] {
   const keys: GridKey[] =
     mode === "edit"
       ? ["product", "batch", "mfg", "exp", "zone", "qty", "bonusQty", "price", "sum"]
       : hasFact
         ? ["product", "batch", "mfg", "exp", "zone", "qty", "fact", "diff", "bonusQty", "price", "sum"]
         : ["product", "batch", "mfg", "exp", "zone", "qty", "bonusQty", "price", "sum"];
-  return pricesVisible ? keys : keys.filter((k) => !PRICE_KEYS.includes(k));
+  // KS4: «Partiya va muddat» moduli oʻchiq — yaroqlilik ustuni yoʻq (partiya muddatsiz)
+  const visible = expiryOn ? keys : keys.filter((k) => k !== "exp");
+  return pricesVisible ? visible : visible.filter((k) => !PRICE_KEYS.includes(k));
 }
 
 /** Tahrirlanadigan ustunlar (Enter/Tab shu tartibda yuradi). */

@@ -349,6 +349,34 @@ class ReceiptIT {
     }
 
     @Test
+    void batchExpiryModuleOffAllowsReceiptWithoutExpiry() throws Exception {
+        // KS4: muddat majburiy; «Partiya va muddat» moduli oʻchiq — muddatsiz partiya (9999-12-31), qoldiq va qarz odatdagidek
+        Place p = place();
+        long sup = supplier(p.branchId(), null);
+        long a = product("KS4 muddatsiz", false);
+        Cookie admin = loginAs("ADMIN", null);
+        String noExpiry = line(a, "B-0", p.main(), 4, 0, "1000").replace("\"expiryDate\":\"2028-06-30\",", "");
+        send(post("/api/receipts"), admin, doc(p, sup, false, noExpiry))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("receipt.expiryRequired"));
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_batch_expiry'").update();
+        try {
+            MvcResult created = send(post("/api/receipts"), admin, doc(p, sup, false, noExpiry)).andExpect(status().isCreated()).andReturn();
+            long doc = id(created);
+            send(post("/api/receipts/" + doc + "/accept"), admin,
+                    "{\"lines\":[{\"lineId\":" + lineIds(created).getFirst() + ",\"receivedQty\":4,\"damagedQty\":0}]}")
+                    .andExpect(status().isOk());
+            send(post("/api/receipts/" + doc + "/post"), admin, "{}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.debtAmount").value("4000.00"));
+            assertThat(stock(p.main(), a)).isEqualTo(4);
+            assertThat(jdbc.sql("SELECT expiry_date FROM batch WHERE product_id = :p").param("p", a).query(LocalDate.class).single())
+                    .isEqualTo(LocalDate.of(9999, 12, 31));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
+        }
+    }
+
+    @Test
     void cancelPostedReversesStockAndDebt() throws Exception {
         Place p = place();
         long sup = supplier(p.branchId(), null);
