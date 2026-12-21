@@ -28,6 +28,7 @@ class MeFactory {
         MeResponse.CompanyRef company = all.stream().filter(m -> m.tenant().companyId() == current).findFirst()
                 .map(m -> new MeResponse.CompanyRef(m.tenant().companyId(), m.companyName()))
                 .orElse(null);
-        return MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys(), features.enabledModules(), company, all.size());
+        return MeResponse.of(p, roles.home(p.roleCode()), features.enabledKeys(), features.enabledModules(), features.term(), company,
+                all.size());
     }
 }

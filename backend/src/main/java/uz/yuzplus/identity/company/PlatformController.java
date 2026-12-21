@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantRoles;
@@ -81,6 +82,12 @@ class PlatformController {
 
     record ModuleChange(@NotNull Boolean enabled) {}
 
+    record CompanyTerm(@Schema(nullable = true, description = "Oʻrnatilgan atama; null — avtomatik (farmatsevtika moduli boʻyicha)",
+            allowableValues = {"dori", "tovar", "mahsulot"}) String term,
+            @Schema(description = "Amaldagi atama", allowableValues = {"dori", "tovar", "mahsulot"}) String effective) {}
+
+    record TermChange(@Schema(nullable = true, description = "null — avtomatik", allowableValues = {"dori", "tovar", "mahsulot"}) String term) {}
+
     record StatusChange(@NotNull Status status) {
         enum Status { ACTIVE, SUSPENDED }
     }
@@ -92,9 +99,11 @@ class PlatformController {
     private final Tenants tenants;
     private final Clock clock;
     private final TenantRoles roles;
+    private final Features features;
 
     PlatformController(PlatformAdmins admins, PasswordEncoder encoder, CompanyProvisioner provisioner, JdbcClient jdbc, Tenants tenants,
-            Clock clock, TenantRoles roles) {
+            Clock clock, TenantRoles roles, Features features) {
+        this.features = features;
         this.roles = roles;
         this.admins = admins;
         this.encoder = encoder;
@@ -302,6 +311,38 @@ class PlatformController {
     @Operation(summary = "KS1: kompaniya modullari", description = "Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.")
     List<CompanyModuleRow> modules(@PathVariable long id) {
         return moduleRows(tenantOf(id));
+    }
+
+    // ===== KS3: kompaniya atamasi =====
+
+    private CompanyTerm termOf(Tenant tenant) {
+        return TenantContext.callAs(tenant, () -> new CompanyTerm(
+                jdbc.sql("SELECT term FROM company").query(String.class).optional().orElse(null), features.term()));
+    }
+
+    @GetMapping("/companies/{id}/term")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "KS3: kompaniya atamasi", description = "«Dori» / «Tovar» / «Mahsulot» — ilova matnlarida.")
+    CompanyTerm term(@PathVariable long id) {
+        return termOf(tenantOf(id));
+    }
+
+    @PutMapping("/companies/{id}/term")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "KS3: kompaniya atamasini oʻrnatish", description = "null — avtomatik. Platforma auditiga yoziladi.")
+    CompanyTerm termSet(@PathVariable long id, @RequestBody TermChange body, HttpServletRequest request) {
+        String value = body.term();
+        if (value != null && !Features.TERMS.contains(value)) {
+            throw YuzplusException.badRequest("company.termUnknown");
+        }
+        Tenant tenant = tenantOf(id);
+        boolean changed = TenantContext.callAs(tenant, () -> jdbc.sql("UPDATE company SET term = CAST(:t AS text) WHERE term IS DISTINCT FROM CAST(:t AS text)")
+                .param("t", value).update() > 0);
+        if (changed) {
+            admins.audit(admins.currentAccountId(), "platform.companyTerm", id, Map.of("term", value == null ? "auto" : value),
+                    request.getRemoteAddr());
+        }
+        return termOf(tenant);
     }
 
     @PutMapping("/companies/{id}/modules/{key}")

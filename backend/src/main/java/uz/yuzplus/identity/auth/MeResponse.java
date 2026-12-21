@@ -16,6 +16,8 @@ record MeResponse(
         List<String> permissions,
         @Schema(description = "SA0-1: kompaniyada yoqilgan kalitlar (masalan «new_features») — frontend useFeature()") List<String> features,
         @Schema(description = "KS1: kompaniyada yoqilgan modullar (masalan «mod_marking») — frontend useModule()") List<String> modules,
+        @Schema(description = "KS3: kompaniya atamasi — matnlardagi «dori» shu soʻzga almashadi", allowableValues = {"dori", "tovar",
+                "mahsulot"}) String term,
         @Schema(nullable = true, description = "SA0-3: joriy kompaniya") CompanyRef company,
         @Schema(description = "SA0-3: «100+ ID» faol aʼzoliklari soni; 2 va undan koʻp — kompaniya tanlash/almashtirish") int companies) {
 
@@ -25,9 +27,10 @@ record MeResponse(
             @Schema(description = "Bosh sahifa turi (Rollar matritsasidan)", allowableValues = {"director", "branch", "operator", "purchase",
                     "keeper", "cashier", "accountant", "picker", "marker", "driver"}) String home) {}
 
-    static MeResponse of(YuzplusPrincipal p, String home, List<String> features, List<String> modules, CompanyRef company, int companies) {
+    static MeResponse of(YuzplusPrincipal p, String home, List<String> features, List<String> modules, String term, CompanyRef company,
+            int companies) {
         return new MeResponse(p.id(), p.login(), p.fullName(), new RoleRef(p.roleCode(), p.roleName(), home), p.branchId(),
                 p.mustChangePassword(), p.allBranches(), p.permissions().stream().sorted().toList(),
-                List.copyOf(features), List.copyOf(modules), company, companies);
+                List.copyOf(features), List.copyOf(modules), term, company, companies);
     }
 }

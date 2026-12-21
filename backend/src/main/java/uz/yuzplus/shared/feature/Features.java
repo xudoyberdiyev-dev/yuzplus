@@ -50,6 +50,18 @@ public class Features {
                 .filter(known::contains).toList();
     }
 
+    /** KS3: atamalar. */
+    public static final List<String> TERMS = List.of("dori", "tovar", "mahsulot");
+
+    /**
+     * KS3: kompaniya atamasi ({@code /api/auth/me} → {@code term}): oʻrnatilgan boʻlsa — shu, aks holda farmatsevtika moduli yoqiq
+     * boʻlsa «dori», oʻchiq boʻlsa «tovar».
+     */
+    public String term() {
+        String set = jdbc.sql("SELECT term FROM company").query(String.class).optional().orElse(null);
+        return set != null ? set : isOn(CompanyModule.PHARMA) ? "dori" : "tovar";
+    }
+
     /** Yoqilgan kalitlar ({@code /api/auth/me} → frontend {@code useFeature()}); faqat maʼlum kalitlar. */
     public List<String> enabledKeys() {
         Set<String> known = Arrays.stream(Feature.values()).map(Feature::key).collect(Collectors.toSet());

@@ -150,6 +150,30 @@ class PlatformAdminIT {
             mvc.perform(put("/api/platform/companies/" + id + "/modules/mod_marking").with(csrf())
                     .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
                     .andExpect(status().is4xxClientError());
+            // KS3: atama — avtomatik (farmatsevtika → «dori»), oʻrnatish, nomaʼlum qiymat, avtomatikka qaytish
+            mvc.perform(get("/api/platform/companies/" + id + "/term").cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.term").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.effective").value("dori"));
+            mvc.perform(put("/api/platform/companies/" + id + "/term").with(csrf()).cookie(admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"term\":\"mahsulot\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.term").value("mahsulot"))
+                    .andExpect(jsonPath("$.effective").value("mahsulot"));
+            mvc.perform(get("/api/platform/audit?companyId=" + id).cookie(admin))
+                    .andExpect(jsonPath("$.items[0].action").value("platform.companyTerm"));
+            mvc.perform(put("/api/platform/companies/" + id + "/term").with(csrf()).cookie(admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"term\":\"dorixona\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("company.termUnknown"));
+            mvc.perform(put("/api/platform/companies/" + id + "/modules/mod_pharma").with(csrf()).cookie(admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                    .andExpect(status().isOk());
+            mvc.perform(put("/api/platform/companies/" + id + "/term").with(csrf()).cookie(admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"term\":null}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.term").value(org.hamcrest.Matchers.nullValue()))
+                    .andExpect(jsonPath("$.effective").value("tovar"));
             mvc.perform(get("/api/platform/companies/1").cookie(admin))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.schema").value("public"))

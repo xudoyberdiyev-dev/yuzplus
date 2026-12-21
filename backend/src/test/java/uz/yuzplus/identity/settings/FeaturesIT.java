@@ -86,6 +86,7 @@ class FeaturesIT {
                     .andExpect(jsonPath("$[0].enabled").value(false));
             mvc.perform(get("/api/auth/me").cookie(director)).andExpect(jsonPath("$.features", not(hasItem("new_features"))));
             mvc.perform(get("/api/auth/me").cookie(director)).andExpect(jsonPath("$.modules", hasItem("mod_batch_expiry")))
+                    .andExpect(jsonPath("$.term").value("dori"))
                     .andExpect(jsonPath("$.modules", not(hasItem("mod_tara"))));
             assertThat(features.isOn(Feature.NEW_FEATURES)).isFalse();
             assertThatThrownBy(() -> features.require(Feature.NEW_FEATURES)).isInstanceOf(YuzplusException.class);
