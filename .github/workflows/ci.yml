@@ -7,6 +7,10 @@ on:
     paths-ignore: ["status/**", "reports/**", "PLAN.md", "docs/**", "design/**", "mobile/**", "**/*.md"]
   pull_request:
   workflow_dispatch:
+  # XH-7: E2E har kecha develop’da (23:30 Toshkent — tungi oynadan oldin natija tayyor). Schedule main’da ishga
+  # tushadi, shuning uchun e2e develop’ni checkout qiladi; backend/frontend joblari kechasi ishlamaydi.
+  schedule:
+    - cron: "30 18 * * *"
 
 # XV-6: GITHUB_TOKEN — minimal huquq
 permissions:
@@ -19,6 +23,7 @@ concurrency:
 jobs:
   backend:
     name: Backend (Java 25, Gradle)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -62,6 +67,7 @@ jobs:
 
   frontend:
     name: Frontend (Next.js)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -89,7 +95,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright, backend + frontend)
-    # XH-7: E2E faqat PR (oyna oxiridagi develop → main) va qoʻlda ishga tushirishda — har push’da emas
+    # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -112,6 +118,8 @@ jobs:
       E2E_CEO_PASSWORD: Boshlangich-parol-2026
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
