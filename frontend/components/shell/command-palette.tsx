@@ -150,7 +150,7 @@ export function localHits(
     .filter((i) => matchesSearch(query, [i.label, i.base, i.group]))
     .slice(0, LOCAL_LIMIT)
     .map<PaletteHit>((i) => ({ key: `page-${i.key}`, kind: "PAGE", title: i.label, subtitle: i.group || null, link: i.href }));
-  const reports = visibleReports(permissions)
+  const reports = visibleReports(permissions, modules)
     .filter((r): r is typeof r & { href: string } => r.href !== null)
     .filter((r) => matchesSearch(query, [r.title, r.description]))
     .slice(0, LOCAL_LIMIT)

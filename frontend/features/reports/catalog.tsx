@@ -29,6 +29,7 @@ import { useTranslations } from "next-intl";
 import { EmptyState, ForbiddenState } from "@/components/ui/system-states";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown, type ModuleKey } from "@/features/auth/use-feature";
 import { toast } from "@/components/ui/toast";
 import { favoriteEntries } from "@/lib/report-prefs";
 import { useReportPrefs, useToggleFavorite } from "./prefs-api";
@@ -80,6 +81,8 @@ export interface ReportEntry {
   /** «Tannarx» belgisi (qulf) — faqat prices.cost bilan ochiladi. */
   cost?: boolean;
   section?: ReportSection;
+  /** KS1: kompaniya moduli oʻchiq boʻlsa hisobot koʻrsatilmaydi. */
+  module?: ModuleKey;
 }
 
 const REPORT_KEYS = ["reports.all", "reports.view"];
@@ -258,6 +261,7 @@ export const REPORTS: ReportEntry[] = [
     description: "Har markirovkachi boʻyicha: skanerlangan va olib tashlangan kodlar; vaqtida / kechikkan.",
     href: "/reports/markers",
     anyOf: ["reports.markers"],
+    module: "mod_marking",
     section: "wh",
   },
   {
@@ -268,6 +272,7 @@ export const REPORTS: ReportEntry[] = [
     description: "Davr, mijoz, mahsulot, egasi (mijoz / zaxira) va holat boʻyicha kodlar; Excel.",
     href: "/reports/marking-codes",
     anyOf: ["marking.view", "zcodes.view", "invoices.view"],
+    module: "mod_marking",
     section: "wh",
   },
   {
@@ -308,6 +313,7 @@ export const REPORTS: ReportEntry[] = [
     description: "Muddati yaqin va oʻtgan partiyalar.",
     href: "/expiry",
     anyOf: ["expiry.view"],
+    module: "mod_batch_expiry",
     section: "wh",
   },
   {
@@ -324,13 +330,19 @@ export const REPORTS: ReportEntry[] = [
 
 export const REPORT_GROUPS: ReportGroup[] = ["sales", "group", "staff", "other"];
 
-export function visibleReports(perms: string[]): ReportEntry[] {
-  return REPORTS.filter((r) => r.anyOf.some((k) => perms.includes(k)) && (r.allOf ?? []).every((k) => perms.includes(k)));
+/** `modules` — `/api/auth/me` → `modules`; nomaʼlum (undefined) boʻlsa modul cheklovi qoʻllanmaydi. */
+export function visibleReports(perms: string[], modules?: string[]): ReportEntry[] {
+  return REPORTS.filter(
+    (r) =>
+      r.anyOf.some((k) => perms.includes(k)) &&
+      (r.allOf ?? []).every((k) => perms.includes(k)) &&
+      (!r.module || moduleShown({ modules }, r.module)),
+  );
 }
 
 /** Koʻrinadigan hisobotlar guruhlar boʻyicha (boʻsh guruh tashlanadi). */
-export function groupedReports(perms: string[]): { group: ReportGroup; items: ReportEntry[] }[] {
-  const list = visibleReports(perms);
+export function groupedReports(perms: string[], modules?: string[]): { group: ReportGroup; items: ReportEntry[] }[] {
+  const list = visibleReports(perms, modules);
   return REPORT_GROUPS.map((group) => ({ group, items: list.filter((r) => r.group === group) })).filter((g) => g.items.length > 0);
 }
 
@@ -340,17 +352,18 @@ export function ReportsCatalog() {
   return (
     <Catalog
       perms={me.data.permissions}
+      modules={me.data.modules}
       forbidden={!can(me.data, "reports.all") && !can(me.data, "reports.view") && !can(me.data, "reports.own")}
     />
   );
 }
 
-function Catalog({ perms, forbidden }: { perms: string[]; forbidden: boolean }) {
+function Catalog({ perms, modules, forbidden }: { perms: string[]; modules?: string[]; forbidden: boolean }) {
   const t = useTranslations("reports.catalog");
   const prefs = useReportPrefs();
   const favorites = prefs.data?.favorites ?? [];
-  const groups = groupedReports(perms);
-  const favs = favoriteEntries(visibleReports(perms), favorites);
+  const groups = groupedReports(perms, modules);
+  const favs = favoriteEntries(visibleReports(perms, modules), favorites);
   if (forbidden && groups.length === 0) return <ForbiddenState description={t("forbidden")} />;
   return (
     <div className="flex flex-col gap-6">

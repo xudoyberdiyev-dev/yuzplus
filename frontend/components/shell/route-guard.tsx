@@ -30,6 +30,8 @@ export const PAGE_MODULE: [prefix: string, module: ModuleKey][] = [
   ["/marking", "mod_marking"],
   ["/reserve-codes", "mod_marking"],
   ["/expiry", "mod_batch_expiry"],
+  ["/reports/markers", "mod_marking"],
+  ["/reports/marking-codes", "mod_marking"],
 ];
 
 export function pageModuleOff(modules: string[] | undefined, pathname: string): boolean {
