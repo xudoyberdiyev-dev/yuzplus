@@ -1,0 +1,98 @@
+name: security
+
+# XH-2 (egasi 21.12.2026 14:17: «kiber hujumlarga uchramasligi uchun yaxshilab himoyalash kerak»): kod xavfsizlik tekshiruvi.
+# - gitleaks — maxfiy kalit/parol (har push va PR; faqat yangi commitlar tekshiriladi);
+# - Semgrep (OSS qoidalar: Java, TypeScript/React, umumiy xavfsizlik) — faqat yangi topilma yiqitadi (`--baseline-commit`);
+# - haftalik toʻliq skan — maʼlumot uchun (yiqitmaydi), natija logda.
+# Bogʻliqliklar: `pnpm audit --prod` (ci.yml) va `npm audit --omit=dev` (mobile.yml) — high+ yiqitadi.
+# Yopiq repoda ham ishlaydi (CodeQL emas — u yopiq repoda pullik).
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore: ["status/**", "reports/**", "PLAN.md"]
+  pull_request:
+  schedule:
+    - cron: "17 21 * * 0" # yakshanba 02:17 (Toshkent)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: Maxfiy kalitlar (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Tekshiruv doirasi
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "opts=--all" >> "$GITHUB_OUTPUT"            # toʻliq tarix
+          elif [ "$EVENT" = "pull_request" ]; then
+            echo "opts=$BASE..$HEAD" >> "$GITHUB_OUTPUT"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "opts=$BEFORE..$HEAD" >> "$GITHUB_OUTPUT"
+          else
+            echo "opts=$HEAD~1..$HEAD" >> "$GITHUB_OUTPUT"
+          fi
+      - name: gitleaks
+        env:
+          OPTS: ${{ steps.range.outputs.opts }}
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.18.4 \
+            detect --source /repo --config /repo/.gitleaks.toml --log-opts="$OPTS" --redact --verbose --no-banner --exit-code 1
+
+  semgrep:
+    name: Kod tahlili (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Semgrep oʻrnatish
+        run: python3 -m pip install --quiet --user "semgrep==1.95.0" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Bazaviy commit
+        id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            echo "sha=$BASE" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "sha=$BEFORE" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "push" ]; then
+            echo "sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Semgrep (yangi topilmalar yiqitadi)
+        if: steps.base.outputs.sha != ''
+        env:
+          BASELINE: ${{ steps.base.outputs.sha }}
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          semgrep scan --config p/java --config p/typescript --config p/react --config p/secrets --config p/security-audit \
+            --baseline-commit "$BASELINE" --error --metrics off --timeout 60
+      - name: Semgrep toʻliq skan (maʼlumot uchun)
+        if: steps.base.outputs.sha == ''
+        continue-on-error: true
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          semgrep scan --config p/java --config p/typescript --config p/react --config p/secrets --config p/security-audit \
+            --metrics off --timeout 60 | tail -200

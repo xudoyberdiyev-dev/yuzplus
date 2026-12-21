@@ -1,0 +1,19 @@
+# XH-2: gitleaks sozlamasi — standart qoidalar + maʼlum sinov qiymatlari (haqiqiy maxfiy emas).
+title = "100+ gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Sinov parollari (CI/IT bazasi, productionda ishlatilmaydi) va avtomatik yasalgan API tavsifi"
+regexes = [
+  '''Boshlangich-parol-2026''',
+  '''Sinov-parol-2026''',
+]
+paths = [
+  '''frontend/lib/api/openapi\.json''',
+  '''frontend/lib/api/schema\.ts''',
+  '''mobile/src/lib/api-schema\.ts''',
+  '''pnpm-lock\.yaml''',
+  '''package-lock\.json''',
+]
