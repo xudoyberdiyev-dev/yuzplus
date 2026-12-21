@@ -41,11 +41,13 @@
     "remaining": "Mijozda",
     "reason": "Sabab",
     "by": "Kim",
-    "status": "Holat"
+    "status": "Holat",
+    "pending": "Qaytarishda",
+    "total": "Summa"
   },
   "sellableYes": "Sotuvda",
   "sellableNo": "Sotuvga yopiq",
-  "next": "Keyingi bosqich: aptekalardan qaytarish (har sotuv uchun QM loyihasi) va rekolkatsiyani yopish.",
+  "next": "Keyingi bosqich: rekolkatsiyani yopish (hammasi qaytgach yoki taʼminotchiga qaytarilgach) va hisobot.",
   "stockEmptyHint": "Hammasi sotilgan yoki qaytarilgan.",
   "reservedEmptyHint": "Hech bir buyurtma bu seriyani kutmayapti.",
   "customersEmptyHint": "Aptekalardan qaytarib olish kerak emas.",
@@ -70,5 +72,22 @@
   "failed": "Qaytarib olib boʻlmadi",
   "doneTitle": "{number} yaratildi",
   "doneText": "Karantinga {qty} dona koʻchirildi, {docs} ta hujjat zahirasi boʻshatildi.",
-  "activeLeft": "Sotuv zonalarida yana {qty} dona turibdi (inventarizatsiya ketayotgan yoki boshqa filial ombori) — u sotuvga berilmaydi, ZK bilan Karantinga koʻchiring."
+  "activeLeft": "Sotuv zonalarida yana {qty} dona turibdi (inventarizatsiya ketayotgan yoki boshqa filial ombori) — u sotuvga berilmaydi, ZK bilan Karantinga koʻchiring.",
+  "returnsTitle": "Aptekalardan qaytarish",
+  "returnsLead": "Har yetkazilgan sotuv uchun QM loyihasi («Qabul kutilmoqda», sabab «Seriya qaytarib olindi») yaratiladi. Aptekalarga telefon qilib xabar bering; tovar kelganda ombor QM ni sanab qabul qiladi — mijoz qarzi kamayadi, tovar Karantinga tushadi.",
+  "returnsAction": "QM loyihalarini yaratish",
+  "returnsEmpty": "Hali QM yaratilmagan",
+  "returnsEmptyHint": "«QM loyihalarini yaratish» tugmasini bosing — aptekalardagi qoldiq uchun hujjatlar tayyorlanadi.",
+  "returnsDone": "{n} ta QM loyihasi yaratildi",
+  "returnsDoneText": "Ombor tovarni qabul qilganda holat «Qaytdi» boʻladi.",
+  "returnsNone": "Yangi QM kerak emas",
+  "returnsNoneText": "Aptekalardagi qoldiq uchun hujjatlar allaqachon bor.",
+  "returnsInTransit": "Yoʻldagi {n} ta sotuv yetkazilgach yana bosing.",
+  "returnsFailed": "QM yaratib boʻlmadi",
+  "rstatus": {
+    "PENDING": "Qabul kutilmoqda",
+    "POSTED": "Qaytdi",
+    "REJECTED": "Rad etildi",
+    "CANCELLED": "Bekor qilingan"
+  }
 }

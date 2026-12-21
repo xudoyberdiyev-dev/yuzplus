@@ -18,7 +18,8 @@
     "DAMAGED": "Shikastlangan",
     "WRONG_ITEM": "Notoʻgʻri yuborilgan",
     "REFUSED": "Mijoz rad etdi",
-    "OTHER": "Boshqa"
+    "OTHER": "Boshqa",
+    "RECALL": "Seriya qaytarib olindi"
   },
   "filter": {
     "status": "Holat",

@@ -1,8 +1,22 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CircleCheck, Lock, PackageSearch, SearchX, ShieldAlert, ShoppingCart, Undo2 } from "lucide-react";
+import {
+  Ban,
+  CircleCheck,
+  Clock,
+  FilePlus2,
+  Lock,
+  PackageSearch,
+  PhoneCall,
+  SearchX,
+  ShieldAlert,
+  ShoppingCart,
+  Undo2,
+  XCircle,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -23,7 +37,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { recallKpis } from "./recall-model";
 
 type Trace = components["schemas"]["RecallTrace"];
@@ -31,6 +45,7 @@ type StockRow = components["schemas"]["RecallStock"];
 type ReservationRow = components["schemas"]["RecallReservation"];
 type CustomerRow = components["schemas"]["RecallCustomer"];
 type RecallRow = components["schemas"]["RecallSummary"];
+type ReturnRow = components["schemas"]["RecallCustomerReturn"];
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -343,6 +358,7 @@ function TraceView({ data, loading }: { data: Trace | undefined; loading: boolea
     { key: "series", title: t("col.series"), mono: true, hideBelow: "xl" },
     { key: "sold", title: t("col.sold"), align: "right", render: (r) => formatQuantity(r.sold) },
     { key: "returned", title: t("col.returned"), align: "right", render: (r) => (r.returned ? formatQuantity(r.returned) : "—") },
+    { key: "pending", title: t("col.pending"), align: "right", render: (r) => (r.pending ? formatQuantity(r.pending) : "—") },
     {
       key: "remaining",
       title: t("col.remaining"),
@@ -413,7 +429,110 @@ function TraceView({ data, loading }: { data: Trace | undefined; loading: boolea
           emptyState={<EmptyState icon={PackageSearch} title={t("customersEmpty")} description={t("customersEmptyHint")} />}
         />
       </Card>
+      {data?.activeRecall ? <RecallReturns recallId={data.activeRecall.id} /> : null}
       <p className="text-[13px] text-text-secondary">{t("next")}</p>
     </div>
+  );
+}
+
+const RETURN_STATUS: Record<ReturnRow["status"], { tone: "warning" | "success" | "danger" | "neutral"; icon: typeof Clock }> = {
+  PENDING: { tone: "warning", icon: Clock },
+  POSTED: { tone: "success", icon: CircleCheck },
+  REJECTED: { tone: "danger", icon: XCircle },
+  CANCELLED: { tone: "neutral", icon: Ban },
+};
+
+/** TK-4/3: rekolkatsiya boʻyicha aptekalardan qaytarish — har yetkazilgan sotuv uchun QM loyihasi; holat «Qaytdi» = QM qabul qilingan. */
+function RecallReturns({ recallId }: { recallId: number }) {
+  const t = useTranslations("recall");
+  const qc = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const list = useQuery({
+    queryKey: ["recall-returns", recallId],
+    queryFn: () => unwrap(api.GET("/api/recalls/{id}/customer-returns", { params: { path: { id: recallId } } })),
+  });
+
+  async function create() {
+    setPending(true);
+    setError(null);
+    try {
+      await ensureCsrf();
+      const r = await unwrap(api.POST("/api/recalls/{id}/customer-returns", { params: { path: { id: recallId } } }));
+      qc.setQueryData(["recall-returns", recallId], r.all);
+      await qc.invalidateQueries({ queryKey: ["recall-trace"] });
+      const transit = r.inTransit > 0 ? t("returnsInTransit", { n: r.inTransit }) : "";
+      toast(
+        r.created.length > 0
+          ? { tone: "success", title: t("returnsDone", { n: r.created.length }), description: `${t("returnsDoneText")} ${transit}`.trim() }
+          : { tone: "info", title: t("returnsNone"), description: `${t("returnsNoneText")} ${transit}`.trim() },
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const err = describeError(error);
+  const cols: TableColumn<ReturnRow>[] = [
+    {
+      key: "number",
+      title: t("col.doc"),
+      mono: true,
+      render: (r) => (
+        <Link href={`/customer-returns?open=${r.id}`} className="text-link hover:underline">
+          {r.number}
+        </Link>
+      ),
+    },
+    { key: "customer", title: t("col.customer"), wrap: true },
+    { key: "phone", title: t("col.phone"), render: (r) => r.phone ?? "—" },
+    { key: "saleNumber", title: t("col.sale"), mono: true, hideBelow: "xl" },
+    { key: "qty", title: t("col.qty"), align: "right", render: (r) => formatQuantity(r.qty) },
+    { key: "total", title: t("col.total"), align: "right", hideBelow: "xl", render: (r) => formatMoney(r.total) },
+    {
+      key: "status",
+      title: t("col.status"),
+      render: (r) => (
+        <Badge tone={RETURN_STATUS[r.status].tone} icon={RETURN_STATUS[r.status].icon}>
+          {t(`rstatus.${r.status}`)}
+        </Badge>
+      ),
+    },
+  ];
+  return (
+    <Card
+      title={t("returnsTitle")}
+      flush
+      actions={
+        <Button variant="secondary" icon={FilePlus2} onClick={() => void create()} loading={pending}>
+          {t("returnsAction")}
+        </Button>
+      }
+    >
+      <div className="flex items-start gap-2 px-4 py-3 text-[13px] text-text-secondary">
+        <PhoneCall className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+        <p>{t("returnsLead")}</p>
+      </div>
+      {error ? (
+        <Alert tone="danger" title={t("returnsFailed")} className="mx-4 mb-3">
+          {err.message}
+        </Alert>
+      ) : null}
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : (
+        <Table
+          caption={t("returnsTitle")}
+          columns={cols}
+          rows={list.data ?? []}
+          rowKey={(r) => String(r.id)}
+          loading={list.isLoading}
+          density="compact"
+          emptyState={<EmptyState icon={FilePlus2} title={t("returnsEmpty")} description={t("returnsEmptyHint")} />}
+        />
+      )}
+    </Card>
   );
 }
