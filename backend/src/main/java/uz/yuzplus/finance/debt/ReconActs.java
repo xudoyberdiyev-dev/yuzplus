@@ -41,7 +41,8 @@ class ReconActs {
     record ReconCreateRequest(@NotNull Side side, long counterpartyId, long branchId, @NotNull LocalDate from, @NotNull LocalDate to) {}
 
     record ReconStatusRequest(@NotNull Status status, @Schema(nullable = true) String theirBalance,
-            @Schema(nullable = true) @Size(max = 500) String note) {}
+            @Schema(nullable = true) @Size(max = 500) String note,
+            @Schema(nullable = true, description = "Farq dalili (hujjat, xat, qoʻngʻiroq) — ochiq ishga yoziladi") @Size(max = 500) String evidence) {}
 
     private static final String SELECT = """
             SELECT a.id, a.number, a.side, a.counterparty_id, c.name AS cname, c.tin, a.branch_id, b.name AS bname, a.period_from,
@@ -54,12 +55,14 @@ class ReconActs {
     private final Debts debts;
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
+    private final ReconCases cases;
 
-    ReconActs(JdbcClient jdbc, Debts debts, DocumentSequenceService numbers, AuditLog audit) {
+    ReconActs(JdbcClient jdbc, Debts debts, DocumentSequenceService numbers, AuditLog audit, ReconCases cases) {
         this.jdbc = jdbc;
         this.debts = debts;
         this.numbers = numbers;
         this.audit = audit;
+        this.cases = cases;
     }
 
     @Transactional(readOnly = true)
@@ -161,6 +164,13 @@ class ReconActs {
                 .param("by", actor.employeeId())
                 .param("i", id)
                 .update();
+        // V2-M4-6: mijoz eʼtirozi → ochiq ish; imzolansa — ish avtomatik yopiladi
+        if (head.side() == Side.CUSTOMER && r.status() == Status.DIFF) {
+            cases.onDiff(actor, id, head.branchId(), head.counterpartyId(), new BigDecimal(head.closing()), theirs.amount(), note,
+                    r.evidence() == null || r.evidence().isBlank() ? null : r.evidence().strip());
+        } else if (r.status() == Status.SIGNED) {
+            cases.onSigned(actor, id);
+        }
         audit.record(AuditEntry.of("recon.status", "reconciliation_act", id)
                 .change(Map.of("status", from.name()), theirs == null ? Map.of("status", r.status().name())
                         : Map.of("status", r.status().name(), "theirBalance", theirs.toString(), "note", note)), actor);

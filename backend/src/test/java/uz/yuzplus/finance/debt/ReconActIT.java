@@ -151,11 +151,48 @@ class ReconActIT {
         mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"DIFF\",\"theirBalance\":\"500.00\"}")).andExpect(status().isBadRequest());
         mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"DIFF\",\"theirBalance\":\"500.00\",\"note\":\"Qaytarish hisobga olinmagan\"}"))
+                .content("{\"status\":\"DIFF\",\"theirBalance\":\"500.00\",\"note\":\"Qaytarish hisobga olinmagan\",\"evidence\":\"VZ-12 xati\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.head.status").value("DIFF"))
                 .andExpect(jsonPath("$.head.theirBalance").value("500.00"))
                 .andExpect(jsonPath("$.head.diffNote").value("Qaytarish hisobga olinmagan"));
+        // V2-M4-6: eʼtiroz → ochiq ish (bizda 600, mijozda 500, farq 100); qayta DIFF — ikkinchi ish ochilmaydi
+        mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DIFF\",\"theirBalance\":\"500.00\",\"note\":\"Qaytarish hisobga olinmagan\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).cookie(acc))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].actId").value(id))
+                .andExpect(jsonPath("$[0].status").value("OPEN"))
+                .andExpect(jsonPath("$[0].ourBalance").value("600.00"))
+                .andExpect(jsonPath("$[0].theirBalance").value("500.00"))
+                .andExpect(jsonPath("$[0].difference").value("100.00"))
+                .andExpect(jsonPath("$[0].claim").value("Qaytarish hisobga olinmagan"))
+                .andExpect(jsonPath("$[0].evidence").value("VZ-12 xati"))
+                .andExpect(jsonPath("$[0].days").value(0));
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).cookie(stranger)).andExpect(status().isNotFound());
+        long caseId = jdbc.sql("SELECT id FROM recon_case WHERE act_id = :a").param("a", id).query(Long.class).single();
+        mvc.perform(post("/api/recon-cases/" + caseId + "/resolve").with(csrf()).cookie(cashier).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolution\":\"x\"}")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/recon-cases/" + caseId + "/resolve").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolution\":\" \"}")).andExpect(status().isBadRequest());
+        // Yozuvni bazada ham oʻzgartirib/oʻchirib boʻlmaydi (yopilmagan ishda boshqa ustun)
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("UPDATE recon_case SET claim = 'boshqa' WHERE id = :i")
+                .param("i", caseId).update()).isInstanceOf(Exception.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("DELETE FROM recon_case WHERE id = :i")
+                .param("i", caseId).update()).isInstanceOf(Exception.class);
+        mvc.perform(post("/api/recon-cases/" + caseId + "/resolve").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolution\":\"Vozvrat VZ-12 kiritildi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.resolvedHow").value("MANUAL"))
+                .andExpect(jsonPath("$.resolution").value("Vozvrat VZ-12 kiritildi"));
+        // Mijoz yana eʼtiroz bildirdi — yangi ish
+        mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DIFF\",\"theirBalance\":\"550.00\",\"note\":\"Qaytarish hisobga olinmagan\"}"))
+                .andExpect(status().isOk());
+        long caseId2 = jdbc.sql("SELECT id FROM recon_case WHERE act_id = :a AND status = 'OPEN'").param("a", id).query(Long.class).single();
         // O17: egasi shablonida PDF — raqam, hujjat matnlari, «выявлены расхождения», summa so'z bilan
         byte[] pdf = mvc.perform(get("/api/reconciliations/" + id + "/pdf").cookie(acc)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
@@ -167,6 +204,15 @@ class ReconActIT {
         mvc.perform(get("/api/reconciliations/" + id + "/pdf").cookie(stranger)).andExpect(status().isNotFound());
         mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"SIGNED\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.head.status").value("SIGNED"));
+        // Akt imzolandi → ish avtomatik yopildi; qayta yopib boʻlmaydi
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).param("status", "RESOLVED").cookie(acc))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.id == " + caseId2 + ")].resolvedHow").value(org.hamcrest.Matchers.hasItem("SIGNED")))
+                .andExpect(jsonPath("$[?(@.id == " + caseId + ")].resolvedHow").value(org.hamcrest.Matchers.hasItem("MANUAL")));
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).param("status", "OPEN").cookie(acc))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(post("/api/recon-cases/" + caseId2 + "/resolve").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolution\":\"Kech\"}")).andExpect(status().isConflict());
         // Imzolangan akt oʻzgarmaydi
         mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"DIFF\",\"theirBalance\":\"1.00\",\"note\":\"x\"}")).andExpect(status().isBadRequest());
