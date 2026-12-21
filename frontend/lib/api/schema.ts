@@ -666,7 +666,7 @@ export interface paths {
          * Filiallararo qarz
          * @description Guruh ichidagi qarz qoldiqlari (mijoz / YB qarzi jamiga kirmaydi).
          */
-        get: operations["balances"];
+        get: operations["balances_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1702,6 +1702,46 @@ export interface paths {
         put?: never;
         /** Blokdan chiqarish */
         post: operations["unblock_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kim qoʻlida qancha
+         * @description type boʻyicha (standart DRIVER) 0 dan farqli qoldiqlar, kattasi avval. Faqat jurnaldan.
+         */
+        get: operations["balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Javobgarlik jurnali
+         * @description Egasi (type + holderId) yoki reys boʻyicha; yangilari avval, 500 tagacha.
+         */
+        get: operations["entries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14136,6 +14176,49 @@ export interface components {
             headerName: string;
             token: string;
         };
+        CustodyBalance: {
+            balance: string;
+            /** Format: int64 */
+            branchId: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastAt: string;
+            name: string;
+            /** @enum {string} */
+            type: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+        };
+        CustodyEntry: {
+            amount: string;
+            /** Format: int64 */
+            branchId: number;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy?: string;
+            /** @enum {string} */
+            event: "CASH_COLLECTED" | "ONLINE_PENDING" | "ONLINE_CONFIRMED" | "ONLINE_REJECTED" | "CASH_HANDOVER" | "CASH_UNPAID" | "CASH_OVERAGE" | "DRIVER_SHORTAGE" | "SHORTAGE_REPAID" | "SHORTAGE_WRITTEN_OFF" | "DEBT_CLAIMED_PAID" | "OPENING";
+            /** Format: int64 */
+            fromId: number;
+            fromName: string;
+            /** @enum {string} */
+            fromType: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** Format: int64 */
+            orderId?: number;
+            orderNumber?: string;
+            /** Format: int64 */
+            stopId?: number;
+            /** Format: int64 */
+            toId: number;
+            toName: string;
+            /** @enum {string} */
+            toType: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+            /** Format: int64 */
+            tripId?: number;
+            tripNumber?: string;
+        };
         CustomerCredit: {
             blocked: boolean;
             /** @description Nazoratdagi preparatlar litsenziyasi amal qiladi */
@@ -24523,7 +24606,7 @@ export interface operations {
             };
         };
     };
-    balances: {
+    balances_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -26080,6 +26163,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CounterpartyDetail"];
+                };
+            };
+        };
+    };
+    balances: {
+        parameters: {
+            query?: {
+                type?: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyBalance"][];
+                };
+            };
+        };
+    };
+    entries: {
+        parameters: {
+            query?: {
+                type?: "CUSTOMER" | "DRIVER" | "CASHBOX" | "ONLINE" | "LOSS" | "OPENING";
+                holderId?: number;
+                branchId?: number;
+                tripId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyEntry"][];
                 };
             };
         };

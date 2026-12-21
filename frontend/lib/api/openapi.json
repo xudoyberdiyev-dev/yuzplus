@@ -141,6 +141,9 @@
     "description" : "Kirim",
     "name" : "receipts"
   }, {
+    "description" : "Javobgarlik jurnali (V2-M4)",
+    "name" : "custody"
+  }, {
     "description" : "Rollar va ruxsatlar",
     "name" : "roles"
   }, {
@@ -1663,7 +1666,7 @@
     "/api/branch-sales/balances" : {
       "get" : {
         "description" : "Guruh ichidagi qarz qoldiqlari (mijoz / YB qarzi jamiga kirmaydi).",
-        "operationId" : "balances",
+        "operationId" : "balances_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -3999,6 +4002,103 @@
         },
         "summary" : "Blokdan chiqarish",
         "tags" : [ "counterparties" ]
+      }
+    },
+    "/api/custody/balances" : {
+      "get" : {
+        "description" : "type boʻyicha (standart DRIVER) 0 dan farqli qoldiqlar, kattasi avval. Faqat jurnaldan.",
+        "operationId" : "balances",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "DRIVER",
+            "enum" : [ "CUSTOMER", "DRIVER", "CASHBOX", "ONLINE", "LOSS", "OPENING" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CustodyBalance"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kim qoʻlida qancha",
+        "tags" : [ "custody" ]
+      }
+    },
+    "/api/custody/entries" : {
+      "get" : {
+        "description" : "Egasi (type + holderId) yoki reys boʻyicha; yangilari avval, 500 tagacha.",
+        "operationId" : "entries",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "DRIVER", "CASHBOX", "ONLINE", "LOSS", "OPENING" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "holderId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tripId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CustodyEntry"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Javobgarlik jurnali",
+        "tags" : [ "custody" ]
       }
     },
     "/api/customer-returns" : {
@@ -31521,6 +31621,105 @@
           }
         },
         "required" : [ "headerName", "token" ]
+      },
+      "CustodyBalance" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "DRIVER", "CASHBOX", "ONLINE", "LOSS", "OPENING" ]
+          }
+        },
+        "required" : [ "balance", "branchId", "id", "lastAt", "name", "type" ]
+      },
+      "CustodyEntry" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "event" : {
+            "type" : "string",
+            "enum" : [ "CASH_COLLECTED", "ONLINE_PENDING", "ONLINE_CONFIRMED", "ONLINE_REJECTED", "CASH_HANDOVER", "CASH_UNPAID", "CASH_OVERAGE", "DRIVER_SHORTAGE", "SHORTAGE_REPAID", "SHORTAGE_WRITTEN_OFF", "DEBT_CLAIMED_PAID", "OPENING" ]
+          },
+          "fromId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fromName" : {
+            "type" : "string"
+          },
+          "fromType" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "DRIVER", "CASHBOX", "ONLINE", "LOSS", "OPENING" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "stopId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "toId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "toName" : {
+            "type" : "string"
+          },
+          "toType" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "DRIVER", "CASHBOX", "ONLINE", "LOSS", "OPENING" ]
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "branchId", "createdAt", "event", "fromId", "fromName", "fromType", "id", "toId", "toName", "toType" ]
       },
       "CustomerCredit" : {
         "type" : "object",
