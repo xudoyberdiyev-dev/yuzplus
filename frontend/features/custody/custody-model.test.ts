@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTODY_TABS, daysTone, entrySign, formatIsoDay, MIN_DAYS } from "./custody-model";
+import { CUSTODY_TABS, daysTone, entrySign, formatIsoDay, hasDebt, inHand, MIN_DAYS } from "./custody-model";
 
 describe("custody-model", () => {
   it("tabs and filter", () => {
@@ -26,5 +26,15 @@ describe("custody-model", () => {
   it("formatIsoDay", () => {
     expect(formatIsoDay("2026-12-21")).toBe("21.12.2026");
     expect(formatIsoDay("x")).toBe("x");
+  });
+
+  it("inHand / hasDebt", () => {
+    expect(inHand("1000.00")).toBe(true);
+    expect(inHand("0.01")).toBe(true);
+    expect(inHand("-300.00")).toBe(false);
+    expect(inHand("0.00")).toBe(false);
+    expect(hasDebt("0")).toBe(false);
+    expect(hasDebt("500.00")).toBe(true);
+    expect(hasDebt("-1500.00")).toBe(false);
   });
 });

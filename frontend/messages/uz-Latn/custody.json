@@ -1,6 +1,6 @@
 {
   "title": "Javobgarlik",
-  "subtitle": "Har soʻm va har quti hozir kimning qoʻlida — haydovchi, ombor, kassa. Maʼlumot faqat qoʻshiladigan jurnaldan.",
+  "subtitle": "Har soʻm va har quti hozir kimning qoʻlida — haydovchi, ombor, kassa. Maʼlumot harakatlar jurnalidan.",
   "tab": {
     "drivers": "Haydovchilardagi pul",
     "goods": "Qaytgan tovar",
@@ -57,5 +57,8 @@
   "minDays": "Necha kundan",
   "minDaysAll": "Hammasi",
   "minDaysOver": "{n} kundan koʻp",
-  "close": "Yopish"
+  "close": "Yopish",
+  "journalEmptyHint": "Bu haydovchida hali harakat yozilmagan.",
+  "goodsEmptyHint": "Hamma qaytgan tovar omborga qabul qilingan.",
+  "unallocatedEmptyHint": "Mijozlardan olingan hamma pul qarz hujjatlariga yopilgan."
 }

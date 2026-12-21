@@ -25,3 +25,15 @@ export function formatIsoDay(day: string): string {
   const [y, m, d] = day.split("-");
   return y && m && d ? `${d}.${m}.${y}` : day;
 }
+
+/** Summa noldan katta (satr pul: «1250.00», «-3.50», «0»). */
+function positive(amount: string): boolean {
+  const t = amount.trim();
+  return !t.startsWith("-") && /[1-9]/.test(t);
+}
+
+/** Haydovchi qoʻlida pul bor (musbat qoldiq — qizil); manfiy — oʻz choʻntagidan ortiqcha topshirgan. */
+export const inHand = positive;
+
+/** Mijozning ochiq qarzi bor (avansni hisobga olish bilan yopish mumkin). */
+export const hasDebt = positive;

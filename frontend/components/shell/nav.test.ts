@@ -275,6 +275,11 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
     // Filial rahbari: Monitor — «Kuzatuv» ichida
     expect(v2keys(["orders.queue", "panels.monitor"], "branch")).toEqual(["home", "monitoring", "orders"]);
     expect(hubTabsFor("monitoring", ["orders.queue", "panels.monitor"]).map((t) => t.href)).toEqual(["/warehouse", "/panel-monitor"]);
+    // V2-M4-5: «Javobgarlik» — Qarzlar hub’ining varagʻi (kamomad/kassa nazoratchisi yoki Direktor)
+    expect(hubTabsFor("debts", ["shortage.view"]).map((t) => t.href)).toEqual(["/custody"]);
+    expect(hubTabsFor("debts", ["cdebt.view", "approvals.director"]).map((t) => t.href)).toEqual(["/debts/customers", "/custody"]);
+    const debts = navigationV2.flatMap((g) => g.items).find((i) => i.key === "debts");
+    expect(debts && isNavActive("/custody", debts)).toBe(true);
     const cashier = navigationFor(["cash.view", "payments.view"], "cashier", true).flatMap((g) => g.items);
     expect(cashier.map((i) => i.key)).toEqual(["home", "cashBank"]);
     expect(hubTabsFor("cashBank", ["cash.view", "payments.view"]).map((t) => t.key)).toEqual(["cashBankCash", "cashBankPayments"]);

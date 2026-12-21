@@ -19,7 +19,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { CUSTODY_TABS, type CustodyTab, daysTone, entrySign, formatIsoDay, MIN_DAYS } from "./custody-model";
+import { CUSTODY_TABS, type CustodyTab, daysTone, entrySign, formatIsoDay, hasDebt, inHand, MIN_DAYS } from "./custody-model";
 
 type Balance = components["schemas"]["CustodyBalance"];
 type Entry = components["schemas"]["CustodyEntry"];
@@ -89,7 +89,7 @@ function DriversTab({ branchId }: { branchId: number | null }) {
       key: "balance",
       title: t("cInHand"),
       align: "right",
-      render: (r) => <span className={r.balance.startsWith("-") ? undefined : "font-semibold text-danger"}>{formatMoney(r.balance)}</span>,
+      render: (r) => <span className={inHand(r.balance) ? "font-semibold text-danger" : undefined}>{formatMoney(r.balance)}</span>,
     },
     { key: "lastAt", title: t("cLastMove"), render: (r) => formatDateTime(new Date(r.lastAt)) },
   ];
@@ -155,6 +155,7 @@ function JournalDialog({ holder, onClose }: { holder: Balance; onClose: () => vo
       size="lg"
       title={t("journalTitle", { name: holder.name, sum: formatMoney(holder.balance) })}
       primaryAction={{ label: t("close"), onClick: onClose }}
+      hideSecondary
     >
       {q.isError ? (
         <ErrorState onRetry={() => void q.refetch()} />
@@ -166,7 +167,7 @@ function JournalDialog({ holder, onClose }: { holder: Balance; onClose: () => vo
           rowKey={(r) => String(r.id)}
           loading={q.isLoading}
           density="compact"
-          emptyState={<EmptyState icon={History} title={t("journalEmpty")} description={t("subtitle")} />}
+          emptyState={<EmptyState icon={History} title={t("journalEmpty")} description={t("journalEmptyHint")} />}
         />
       )}
     </Modal>
@@ -222,7 +223,7 @@ function GoodsTab({ branchId }: { branchId: number | null }) {
         rows={q.data ?? []}
         rowKey={(r) => String(r.pendingId)}
         loading={q.isLoading}
-        emptyState={<EmptyState icon={CircleCheck} title={t("goodsEmpty")} description={t("goodsHint")} />}
+        emptyState={<EmptyState icon={CircleCheck} title={t("goodsEmpty")} description={t("goodsEmptyHint")} />}
       />
     </section>
   );
@@ -268,7 +269,7 @@ function UnallocatedTab({ branchId }: { branchId: number | null }) {
       key: "customerDebt",
       title: t("cCustomerDebt"),
       align: "right",
-      render: (r) => (r.customerDebt === "0.00" ? "—" : <span className="text-warning">{formatMoney(r.customerDebt)}</span>),
+      render: (r) => (hasDebt(r.customerDebt) ? <span className="text-warning">{formatMoney(r.customerDebt)}</span> : "—"),
     },
   ];
   return (
@@ -289,7 +290,7 @@ function UnallocatedTab({ branchId }: { branchId: number | null }) {
             options={MIN_DAYS.map((d) => ({ value: String(d), label: d === 0 ? t("minDaysAll") : t("minDaysOver", { n: d }) }))}
           />
         }
-        emptyState={<EmptyState icon={CircleCheck} title={t("unallocatedEmpty")} description={t("unallocatedHint")} />}
+        emptyState={<EmptyState icon={CircleCheck} title={t("unallocatedEmpty")} description={t("unallocatedEmptyHint")} />}
       />
     </section>
   );
