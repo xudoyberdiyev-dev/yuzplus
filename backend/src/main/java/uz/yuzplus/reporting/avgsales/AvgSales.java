@@ -380,7 +380,7 @@ class AvgSales {
                 ORDER BY last.product_id, last.receipt_date DESC, cp.name""")
                 .param("b", b).param("ids", ids).param("since", Date.valueOf(today.minusMonths(SUPPLIER_MONTHS)))
                 .query((rs, n) -> {
-                    Integer lead = (Integer) rs.getObject("lead");
+                    Integer lead = Rows.intOrNull(rs, "lead");
                     return new Raw(rs.getLong("product_id"), rs.getLong("supplier_id"), rs.getString("name"),
                             rs.getDate("receipt_date").toLocalDate(), rs.getBigDecimal("price"), rs.getInt("last_qty"), rs.getInt("total"),
                             lead == null ? leadDefault() : lead);
@@ -442,7 +442,7 @@ class AvgSales {
                 SELECT p.id, p.name, mf.name AS mf, p.per_pack FROM product p LEFT JOIN manufacturer mf ON mf.id = p.manufacturer_id
                 WHERE p.id IN (:ids)""")
                 .param("ids", ids)
-                .query((rs, n) -> new Info(rs.getLong("id"), rs.getString("name"), rs.getString("mf"), (Integer) rs.getObject("per_pack")))
+                .query((rs, n) -> new Info(rs.getLong("id"), rs.getString("name"), rs.getString("mf"), Rows.intOrNull(rs, "per_pack")))
                 .list().forEach(i -> infos.put(i.id(), i));
         Map<Long, Map<LocalDate, AvgSalesMath.Day>> days = new HashMap<>();
         jdbc.sql("""
@@ -511,7 +511,7 @@ class AvgSales {
                 ORDER BY rl.product_id, r.receipt_date DESC, r.id DESC""")
                 .param("b", b).param("ids", ids)
                 .query((RowCallbackHandler) rs -> {
-                    Integer lead = (Integer) rs.getObject("supplier_delivery_days");
+                    Integer lead = Rows.intOrNull(rs, "supplier_delivery_days");
                     m.put(rs.getLong("product_id"), new Supply(rs.getLong("supplier_id"), rs.getString("name"),
                             lead == null ? leadDefault() : lead, rs.getBigDecimal("price")));
                 });

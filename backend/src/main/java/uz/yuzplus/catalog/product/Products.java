@@ -903,7 +903,7 @@ public class Products {
         BigDecimal price = rs.getBigDecimal("price");
         return new ProductRow(rs.getLong("id"), rs.getString("code"), rs.getString("name"), rs.getString("contract_name"),
                 rs.getString("classifier_name"), rs.getString("manufacturer"), rs.getString("category"), rs.getString("country"),
-                form == null ? null : DosageForm.valueOf(form), rs.getString("dose"), rs.getString("unit"), (Integer) rs.getObject("pack_qty"),
+                form == null ? null : DosageForm.valueOf(form), rs.getString("dose"), rs.getString("unit"), Rows.intOrNull(rs, "pack_qty"),
                 rs.getString("barcode"), rs.getString("ikpu"), rs.getString("farm_id"), rs.getString("supply_employee"),
                 rs.getBoolean("controlled"), rs.getBoolean("marked"), rs.getBoolean("prescription"), vat(rs.getBigDecimal("vat_rate")),
                 Rows.intOrNull(rs, "min_qty"), Rows.intOrNull(rs, "max_qty"), rs.getLong("stock"),

@@ -54,6 +54,7 @@ import uz.yuzplus.sales.order.OrderModels.PreviousOrder;
 import uz.yuzplus.sales.order.OrderModels.StatusCount;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -503,7 +504,7 @@ class Orders {
                         rs.getTimestamp("status_changed_at").toInstant(),
                         holderText(OrderStatus.valueOf(rs.getString("status")), DeliveryType.valueOf(rs.getString("delivery_type")),
                                 rs.getString("created_by"), rs.getString("picker"), rs.getString("marker"), rs.getString("driver")),
-                        rs.getString("region"), (Integer) rs.getObject("pick_minutes"), instant(rs.getTimestamp("pick_started_at")),
+                        rs.getString("region"), Rows.intOrNull(rs, "pick_minutes"), instant(rs.getTimestamp("pick_started_at")),
                         instant(rs.getTimestamp("pick_finished_at")), null, null))
                 .list();
         Map<Long, OrderQueue.QueueInfo> queueInfos = orderQueue.infos(items.stream().map(OrderSummary::id).toList());

@@ -33,6 +33,7 @@ import uz.yuzplus.sales.order.MarkingModels.ScanResult;
 import uz.yuzplus.sales.order.OrderModels.OrderStatus;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
@@ -134,7 +135,7 @@ class OrderMarking {
                         return null;
                     }
                     Instant started = instant(rs.getTimestamp("mark_started_at"));
-                    Integer minutes = (Integer) rs.getObject("mark_minutes");
+                    Integer minutes = Rows.intOrNull(rs, "mark_minutes");
                     return new MarkQueueItem(rs.getLong("id"), rs.getString("number"), rs.getString("customer"), rs.getInt("lines"),
                             rs.getLong("total_qty"), rs.getInt("unmarked"), minutes, rs.getString("marker"), (Long) rs.getObject("marker_id"), started,
                             deadline(started, minutes), rs.getTimestamp("status_changed_at").toInstant(), rs.getLong("boxes"), rs.getLong("units"),
@@ -468,7 +469,7 @@ class OrderMarking {
                         }
                     }
                     return new Target(rs.getLong("id"), rs.getLong("product_id"), rs.getInt("qty"), gtin == null ? "" : gtin,
-                            rs.getString("name"), (Integer) rs.getObject("box_size"));
+                            rs.getString("name"), Rows.intOrNull(rs, "box_size"));
                 })
                 .list();
         Target t;
@@ -819,7 +820,7 @@ class OrderMarking {
                 FROM sales_order o JOIN counterparty c ON c.id = o.customer_id LEFT JOIN employee mk ON mk.id = o.marker_id WHERE o.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> new HeadRow(rs.getLong("id"), rs.getString("number"), rs.getString("customer"), rs.getString("status"),
-                        rs.getLong("branch_id"), (Integer) rs.getObject("mark_minutes"), rs.getString("marker"), (Long) rs.getObject("marker_id"),
+                        rs.getLong("branch_id"), Rows.intOrNull(rs, "mark_minutes"), rs.getString("marker"), (Long) rs.getObject("marker_id"),
                         instant(rs.getTimestamp("mark_started_at")), instant(rs.getTimestamp("mark_exported_at"))))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))

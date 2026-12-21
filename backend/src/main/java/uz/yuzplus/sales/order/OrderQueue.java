@@ -22,6 +22,7 @@ import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.sales.order.OrderModels.OrderStatus;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.SystemErrors;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
@@ -292,7 +293,7 @@ public class OrderQueue {
                 FOR UPDATE""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"),
-                        OrderStatus.valueOf(rs.getString("status")), (Integer) rs.getObject("pick_minutes"), rs.getBoolean("urgent"),
+                        OrderStatus.valueOf(rs.getString("status")), Rows.intOrNull(rs, "pick_minutes"), rs.getBoolean("urgent"),
                         rs.getString("hold_reason"), (Long) rs.getObject("assigned_picker_id")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))

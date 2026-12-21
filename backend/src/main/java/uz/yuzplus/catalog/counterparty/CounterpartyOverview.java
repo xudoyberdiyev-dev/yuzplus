@@ -18,6 +18,7 @@ import uz.yuzplus.catalog.counterparty.CounterpartyModels.Kind;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.PaymentType;
 import uz.yuzplus.finance.DebtSummaries;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -192,7 +193,7 @@ class CounterpartyOverview {
                 .param("side", side.name())
                 .query((rs, n) -> new Br(rs.getLong("id"), rs.getString("code"), rs.getString("name"), rs.getBoolean("has_terms"),
                         rs.getBigDecimal("credit_limit"), rs.getString("price_type"), rs.getString("operator"),
-                        rs.getObject("payment_days", Integer.class)))
+                        Rows.intOrNull(rs, "payment_days")))
                 .list()
                 .stream()
                 .filter(b -> actor.canAccessBranch(b.id()))

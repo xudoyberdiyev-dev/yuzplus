@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -187,7 +188,7 @@ class Debts {
                     info.put(rs.getLong("id"), new Info(rs.getString("name"), rs.getString("tin"), rs.getString("phone"),
                             side == Side.CUSTOMER ? rs.getBigDecimal("credit_limit") : null,
                             rs.getDate("last_pay") == null ? null : rs.getDate("last_pay").toLocalDate(), rs.getString("region"),
-                            side == Side.CUSTOMER ? rs.getString("operator") : null, rs.getObject("pay_days", Integer.class),
+                            side == Side.CUSTOMER ? rs.getString("operator") : null, Rows.intOrNull(rs, "pay_days"),
                             side == Side.CUSTOMER ? rs.getString("zone") : null));
                     return 0;
                 })

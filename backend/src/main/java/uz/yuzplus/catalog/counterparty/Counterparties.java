@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.Contact;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.ContactRequest;
 import uz.yuzplus.catalog.counterparty.CounterpartyModels.Contract;
@@ -170,14 +171,14 @@ class Counterparties {
                 .param("id", id)
                 .query((rs, n) -> new Terms(rs.getLong("branch_id"),
                         Optional.ofNullable(rs.getBigDecimal("credit_limit")).map(v -> new Money(v).toString()).orElse(null),
-                        (Integer) rs.getObject("payment_days"), ref(rs, "price_type_id", "price_type"),
-                        (Integer) rs.getObject("min_shelf_life_days"), ref(rs, "operator_employee_id", "operator"),
-                        (Integer) rs.getObject("supplier_payment_days"),
+                        Rows.intOrNull(rs, "payment_days"), ref(rs, "price_type_id", "price_type"),
+                        Rows.intOrNull(rs, "min_shelf_life_days"), ref(rs, "operator_employee_id", "operator"),
+                        Rows.intOrNull(rs, "supplier_payment_days"),
                         Optional.ofNullable(rs.getString("default_payment_type")).map(PaymentType::valueOf).orElse(null),
                         ref(rs, "supply_employee_id", "supply_employee"),
                         Optional.ofNullable(rs.getBigDecimal("discount_pct")).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString())
                                 .orElse(null),
-                        (Integer) rs.getObject("supplier_delivery_days"), ref(rs, "sales_zone_id", "sales_zone")))
+                        Rows.intOrNull(rs, "supplier_delivery_days"), ref(rs, "sales_zone_id", "sales_zone")))
                 .list()
                 .stream()
                 .filter(t -> actor.canAccessBranch(t.branchId()))

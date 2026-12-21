@@ -17,6 +17,7 @@ import uz.yuzplus.finance.TripMoney;
 import uz.yuzplus.finance.TripMoney.Kind;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -414,7 +415,7 @@ public class TripExpenses {
                         new Money(rs.getBigDecimal("amount")).toString(), Source.valueOf(rs.getString("source")), rs.getString("note"),
                         rs.getBigDecimal("liters") == null ? null : rs.getBigDecimal("liters").toPlainString(),
                         rs.getBigDecimal("price") == null ? null : new Money(rs.getBigDecimal("price")).toString(),
-                        rs.getObject("odometer", Integer.class), rs.getBigDecimal("lat"), rs.getBigDecimal("lng"),
+                        Rows.intOrNull(rs, "odometer"), rs.getBigDecimal("lat"), rs.getBigDecimal("lng"),
                         rs.getTimestamp("spent_at").toInstant(), Status.valueOf(rs.getString("status")), rs.getString("reject_reason"),
                         rs.getString("decided_by"), rs.getObject("accept_id") != null || (rs.getObject("trip_id") == null
                                 && !"PENDING".equals(rs.getString("status"))), rs.getString("ko"), rs.getInt("photos"),

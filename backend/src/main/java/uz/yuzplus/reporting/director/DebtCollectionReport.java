@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.DebtSummaries;
 import uz.yuzplus.finance.PartyLedger.Side;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -316,7 +317,7 @@ class DebtCollectionReport {
                 .query((rs, i) -> {
                     Date since = rs.getDate("since");
                     out.put(rs.getLong("id"), new Info(rs.getString("name"), rs.getString("phone"), rs.getBigDecimal("lim"),
-                            rs.getObject("days", Integer.class),
+                            Rows.intOrNull(rs, "days"),
                             since == null ? null : (int) Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(since.toLocalDate(), today))));
                     return 0;
                 })

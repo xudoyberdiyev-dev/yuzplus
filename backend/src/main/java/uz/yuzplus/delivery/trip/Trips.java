@@ -27,6 +27,7 @@ import uz.yuzplus.sales.OrderDispatch;
 import uz.yuzplus.sales.OrderDispatch.DispatchOrder;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -1032,7 +1033,7 @@ class Trips {
                         rs.getString("outcome_reason"), rs.getBigDecimal("cash_collected") == null ? null : money(rs.getBigDecimal("cash_collected")),
                         rs.getInt("photos"), rs.getString("return_number"),
                         rs.getBigDecimal("return_total") == null ? null : money(rs.getBigDecimal("return_total")), rs.getBoolean("signed"),
-                        rs.getInt("lines"), rs.getInt("qty"), rs.getString("region"), rs.getObject("loaded_places", Integer.class),
+                        rs.getInt("lines"), rs.getInt("qty"), rs.getString("region"), Rows.intOrNull(rs, "loaded_places"),
                         rs.getString("load_note"), online.get(rs.getLong("id")), debtRequests.get(rs.getLong("id")),
                         rs.getBigDecimal("geo_lat") == null ? null : rs.getBigDecimal("geo_lat").toPlainString(),
                         rs.getBigDecimal("geo_lng") == null ? null : rs.getBigDecimal("geo_lng").toPlainString()))
@@ -1047,7 +1048,7 @@ class Trips {
         return jdbc.sql("SELECT stop_id, kind, lat, lng, accuracy_m, recorded_at FROM trip_point WHERE trip_id = :t ORDER BY recorded_at, id")
                 .param("t", tripId)
                 .query((rs, n) -> new TripModels.TripPoint(rs.getObject("stop_id", Long.class), TripModels.PointKind.valueOf(rs.getString("kind")),
-                        rs.getBigDecimal("lat").toPlainString(), rs.getBigDecimal("lng").toPlainString(), rs.getObject("accuracy_m", Integer.class),
+                        rs.getBigDecimal("lat").toPlainString(), rs.getBigDecimal("lng").toPlainString(), Rows.intOrNull(rs, "accuracy_m"),
                         rs.getTimestamp("recorded_at").toInstant()))
                 .list();
     }

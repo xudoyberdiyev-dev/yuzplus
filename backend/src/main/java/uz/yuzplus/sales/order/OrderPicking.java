@@ -25,6 +25,7 @@ import uz.yuzplus.sales.order.OrderModels.PickLineConfirm;
 import uz.yuzplus.sales.order.OrderModels.PickQueueItem;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.CompanyModule;
 import uz.yuzplus.shared.feature.Features;
@@ -64,7 +65,7 @@ class OrderPicking {
         return jdbc.sql("SELECT id, number, branch_id, warehouse_id, status, pick_minutes, picker_id FROM sales_order WHERE id = :id FOR UPDATE")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),
-                        OrderStatus.valueOf(rs.getString("status")), (Integer) rs.getObject("pick_minutes"), (Long) rs.getObject("picker_id")))
+                        OrderStatus.valueOf(rs.getString("status")), Rows.intOrNull(rs, "pick_minutes"), (Long) rs.getObject("picker_id")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -120,7 +121,7 @@ class OrderPicking {
                         return null;
                     }
                     Instant started = instant(rs.getTimestamp("pick_started_at"));
-                    Integer minutes = (Integer) rs.getObject("pick_minutes");
+                    Integer minutes = Rows.intOrNull(rs, "pick_minutes");
                     return new PickQueueItem(rs.getLong("id"), rs.getString("number"), rs.getString("customer"),
                             OrderStatus.valueOf(rs.getString("status")), rs.getInt("lines"), rs.getLong("total_qty"), rs.getBoolean("marked"),
                             minutes, rs.getString("picker"), (Long) rs.getObject("picker_id"), started,
@@ -182,7 +183,7 @@ class OrderPicking {
                 .query((rs, n) -> {
                     Instant started = instant(rs.getTimestamp("pick_started_at"));
                     Instant finished = instant(rs.getTimestamp("pick_finished_at"));
-                    Integer minutes = (Integer) rs.getObject("pick_minutes");
+                    Integer minutes = Rows.intOrNull(rs, "pick_minutes");
                     boolean onTime = minutes == null || started == null || !finished.isAfter(started.plusSeconds(minutes * 60L));
                     return new PickDoneItem(rs.getLong("id"), rs.getString("number"), rs.getString("customer"),
                             OrderStatus.valueOf(rs.getString("status")), rs.getInt("lines"), rs.getLong("total_qty"), started, finished, minutes,

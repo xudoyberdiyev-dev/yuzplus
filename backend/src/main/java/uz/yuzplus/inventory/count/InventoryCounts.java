@@ -39,6 +39,7 @@ import uz.yuzplus.inventory.count.InventoryCountModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -219,7 +220,7 @@ class InventoryCounts {
                 .param("id", id)
                 .query((rs, n) -> {
                     int book = rs.getInt("book_qty");
-                    Integer counted = rs.getObject("counted_qty", Integer.class);
+                    Integer counted = Rows.intOrNull(rs, "counted_qty");
                     Integer diff = counted == null ? null : counted - book;
                     Money cost = new Money(rs.getBigDecimal("cost"));
                     return new InventoryCountLine(rs.getLong("id"), new ZoneRef(rs.getLong("zone_id"), rs.getString("zone_name"),

@@ -19,6 +19,7 @@ import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -72,7 +73,7 @@ class OrderSales {
                 WHERE o.id = :id FOR UPDATE OF o""")
                 .param("id", orderId)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getString("code"),
-                        rs.getLong("warehouse_id"), rs.getLong("customer_id"), rs.getString("status"), (Integer) rs.getObject("payment_days")))
+                        rs.getLong("warehouse_id"), rs.getLong("customer_id"), rs.getString("status"), Rows.intOrNull(rs, "payment_days")))
                 .single();
         if (!actor.canAccessBranch(h.branchId())) {
             throw YuzplusException.notFound("error.notFound");

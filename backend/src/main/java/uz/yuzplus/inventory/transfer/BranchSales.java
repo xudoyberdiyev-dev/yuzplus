@@ -36,6 +36,7 @@ import uz.yuzplus.inventory.transfer.ZoneTransferModels.ZoneRef;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
@@ -157,7 +158,7 @@ class BranchSales {
                 .param("id", id)
                 .query((rs, n) -> new BranchSaleLine(rs.getLong("id"), rs.getInt("line_no"), rs.getLong("batch_id"),
                         rs.getString("batch_number"), rs.getDate("expiry_date").toLocalDate(), rs.getLong("product_id"), rs.getString("code"),
-                        rs.getString("name"), rs.getInt("qty"), (Integer) rs.getObject("received_qty"),
+                        rs.getString("name"), rs.getInt("qty"), Rows.intOrNull(rs, "received_qty"),
                         canSeeCost ? money(rs.getBigDecimal("unit_cost")) : null, canSeeCost ? money(rs.getBigDecimal("amount")) : null,
                         rate(rs.getBigDecimal("vat_rate")), canSeeCost ? money(rs.getBigDecimal("vat_amount")) : null))
                 .list();

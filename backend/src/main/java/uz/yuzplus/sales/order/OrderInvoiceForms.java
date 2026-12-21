@@ -39,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 
@@ -235,7 +236,7 @@ class OrderInvoiceForms {
                 .param("w", warehouseId)
                 .query((rs, n) -> new Raw(rs.getLong("id"), rs.getInt("line_no"), rs.getString("area"), rs.getString("farm_id"), rs.getString("name"),
                         rs.getString("manufacturer"), rs.getString("unit"), rs.getInt("qty"), rs.getBigDecimal("price"), rs.getString("series"),
-                        rs.getDate("expiry_date"), (Integer) rs.getObject("picked")))
+                        rs.getDate("expiry_date"), Rows.intOrNull(rs, "picked")))
                 .list();
         List<FormRow> out = new ArrayList<>();
         for (Raw r : raw) {

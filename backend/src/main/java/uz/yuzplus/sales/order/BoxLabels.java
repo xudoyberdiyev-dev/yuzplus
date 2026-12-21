@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 
@@ -87,13 +88,13 @@ class BoxLabels {
             LEFT JOIN employee le ON le.id = lp.printed_by""";
 
     private LabelOrder row(java.sql.ResultSet rs) throws java.sql.SQLException {
-        Integer o = rs.getObject("original", Integer.class);
+        Integer o = Rows.intOrNull(rs, "original");
         String contract = rs.getString("contract");
         // Faktura №: hisob-faktura (sotuv) bo'lsa — shu, aks holda hisob varaq-faktura raqami (shartnoma raqami, FT6)
         String invoice = rs.getString("invoice_number") != null ? rs.getString("invoice_number") : contract;
         return new LabelOrder(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getString("status"),
                 rs.getTimestamp("checked_at") == null ? null : rs.getTimestamp("checked_at").toInstant(), rs.getString("customer"),
-                rs.getString("address"), contract, invoice, rs.getObject("places", Integer.class),
+                rs.getString("address"), contract, invoice, Rows.intOrNull(rs, "places"),
                 o == null ? null : new BoxSplit(o, rs.getInt("sbor"), rs.getInt("bag")), rs.getInt("printed"),
                 rs.getTimestamp("last_at") == null ? null : rs.getTimestamp("last_at").toInstant(), rs.getString("last_by"), rs.getBoolean("editable"));
     }

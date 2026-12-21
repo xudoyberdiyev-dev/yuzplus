@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.CustodyJournal;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -150,7 +151,7 @@ class Custody implements CustodyJournal {
                         return null;
                     }
                     int qty = rs.getInt("qty");
-                    Integer received = rs.getObject("received", Integer.class);
+                    Integer received = Rows.intOrNull(rs, "received");
                     int open = qty - (received == null ? 0 : received);
                     Money value = new Money(rs.getBigDecimal("open_value"));
                     return new CustodyGoods(rs.getLong("pending_id"), rs.getLong("branch_id"), rs.getLong("driver_id"), rs.getString("driver"),
