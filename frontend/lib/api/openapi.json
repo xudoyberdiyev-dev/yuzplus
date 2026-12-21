@@ -14631,6 +14631,72 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/companies/{id}/term" : {
+      "get" : {
+        "description" : "«Dori» / «Tovar» / «Mahsulot» — ilova matnlarida.",
+        "operationId" : "term",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyTerm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "KS3: kompaniya atamasi",
+        "tags" : [ "platform" ]
+      },
+      "put" : {
+        "description" : "null — avtomatik. Platforma auditiga yoziladi.",
+        "operationId" : "termSet",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TermChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyTerm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "KS3: kompaniya atamasini oʻrnatish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/login" : {
       "post" : {
         "description" : "Login + parol + telefon ilovasi kodi. Birinchi marta — SETUP: ilovaga ulash.",
@@ -31023,6 +31089,22 @@
         },
         "required" : [ "companyId" ]
       },
+      "CompanyTerm" : {
+        "type" : "object",
+        "properties" : {
+          "effective" : {
+            "type" : "string",
+            "description" : "Amaldagi atama",
+            "enum" : [ "dori", "tovar", "mahsulot" ]
+          },
+          "term" : {
+            "type" : "string",
+            "description" : "Oʻrnatilgan atama; null — avtomatik (farmatsevtika moduli boʻyicha)",
+            "enum" : [ "dori", "tovar", "mahsulot" ]
+          }
+        },
+        "required" : [ "effective" ]
+      },
       "CompareDetail" : {
         "type" : "object",
         "properties" : {
@@ -38918,9 +39000,14 @@
           },
           "role" : {
             "$ref" : "#/components/schemas/RoleRef"
+          },
+          "term" : {
+            "type" : "string",
+            "description" : "KS3: kompaniya atamasi — matnlardagi «dori» shu soʻzga almashadi",
+            "enum" : [ "dori", "tovar", "mahsulot" ]
           }
         },
-        "required" : [ "allBranches", "companies", "features", "fullName", "id", "login", "modules", "mustChangePassword", "permissions", "role" ]
+        "required" : [ "allBranches", "companies", "features", "fullName", "id", "login", "modules", "mustChangePassword", "permissions", "role", "term" ]
       },
       "MemberRef" : {
         "type" : "object",
@@ -52158,6 +52245,16 @@
           }
         },
         "required" : [ "branchId", "branchName", "id", "name" ]
+      },
+      "TermChange" : {
+        "type" : "object",
+        "properties" : {
+          "term" : {
+            "type" : "string",
+            "description" : "null — avtomatik",
+            "enum" : [ "dori", "tovar", "mahsulot" ]
+          }
+        }
       },
       "Terms" : {
         "type" : "object",

@@ -3,10 +3,12 @@ import { MESSAGES } from "@/i18n/messages";
 import { applyTerm, replaceTerm, termFor } from "./term";
 
 describe("KS3 kompaniya atamasi", () => {
-  it("atama modullardan: farmatsevtika yoqiq yoki nomaʼlum — «dori», aks holda «tovar»", () => {
+  it("atama: serverdan; boʻlmasa modullardan (farmatsevtika yoqiq yoki nomaʼlum — «dori», aks holda «tovar»)", () => {
     expect(termFor(undefined)).toBe("dori");
-    expect(termFor(["mod_pharma", "mod_marking"])).toBe("dori");
-    expect(termFor(["mod_marking"])).toBe("tovar");
+    expect(termFor({ modules: ["mod_pharma", "mod_marking"] })).toBe("dori");
+    expect(termFor({ modules: ["mod_marking"] })).toBe("tovar");
+    expect(termFor({ term: "mahsulot", modules: ["mod_pharma"] })).toBe("mahsulot");
+    expect(termFor({ term: "nomalum", modules: [] })).toBe("tovar");
   });
 
   it("uz-Latn: qoʻshimchalar va bosh harf saqlanadi; dorixona va misol nomi oʻzgarmaydi", () => {
@@ -33,7 +35,8 @@ describe("KS3 kompaniya atamasi", () => {
     ] as const) {
       const out = applyTerm(MESSAGES[locale], locale, "tovar");
       expect(Object.keys(out)).toEqual(Object.keys(MESSAGES[locale]));
-      expect(JSON.stringify(out)).not.toMatch(word);
+      const values = (n: unknown): string[] => (typeof n === "string" ? [n] : Object.values(n as object).flatMap(values));
+      expect(values(out).filter((v) => word.test(v))).toEqual([]);
     }
     expect(applyTerm(MESSAGES["uz-Latn"], "uz-Latn", "dori")).toBe(MESSAGES["uz-Latn"]);
   });

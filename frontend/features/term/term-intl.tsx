@@ -12,7 +12,7 @@ export function TermIntl({ children }: { children: ReactNode }) {
   const locale = useLocale() as Locale;
   const messages = useMessages();
   const timeZone = useTimeZone();
-  const term = termFor(me.data?.modules);
+  const term = termFor(me.data);
   const out = useMemo(() => applyTerm(messages, locale, term), [messages, locale, term]);
   if (term === "dori") return <>{children}</>;
   return (

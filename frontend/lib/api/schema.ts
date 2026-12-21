@@ -6736,6 +6736,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/companies/{id}/term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KS3: kompaniya atamasi
+         * @description «Dori» / «Tovar» / «Mahsulot» — ilova matnlarida.
+         */
+        get: operations["term"];
+        /**
+         * KS3: kompaniya atamasini oʻrnatish
+         * @description null — avtomatik. Platforma auditiga yoziladi.
+         */
+        put: operations["termSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/login": {
         parameters: {
             query?: never;
@@ -14011,6 +14035,18 @@ export interface components {
             /** Format: int64 */
             companyId: number;
         };
+        CompanyTerm: {
+            /**
+             * @description Amaldagi atama
+             * @enum {string}
+             */
+            effective: "dori" | "tovar" | "mahsulot";
+            /**
+             * @description Oʻrnatilgan atama; null — avtomatik (farmatsevtika moduli boʻyicha)
+             * @enum {string}
+             */
+            term?: "dori" | "tovar" | "mahsulot";
+        };
         CompareDetail: {
             lines: components["schemas"]["CompareLine"][];
             skippedRows: number[];
@@ -17169,6 +17205,11 @@ export interface components {
             mustChangePassword: boolean;
             permissions: string[];
             role: components["schemas"]["RoleRef"];
+            /**
+             * @description KS3: kompaniya atamasi — matnlardagi «dori» shu soʻzga almashadi
+             * @enum {string}
+             */
+            term: "dori" | "tovar" | "mahsulot";
         };
         MemberRef: {
             /** Format: int64 */
@@ -22712,6 +22753,13 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        TermChange: {
+            /**
+             * @description null — avtomatik
+             * @enum {string}
+             */
+            term?: "dori" | "tovar" | "mahsulot";
         };
         Terms: {
             /** Format: int64 */
@@ -33545,6 +33593,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyList"];
+                };
+            };
+        };
+    };
+    term: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTerm"];
+                };
+            };
+        };
+    };
+    termSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyTerm"];
                 };
             };
         };

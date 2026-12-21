@@ -11,9 +11,13 @@ const UZ_LATN: Record<Exclude<Term, "dori">, string> = { tovar: "tovar", mahsulo
 const UZ_CYRL: Record<Exclude<Term, "dori">, string> = { tovar: "товар", mahsulot: "маҳсулот" };
 const RU: Record<Exclude<Term, "dori">, string> = { tovar: "товар", mahsulot: "продукт" };
 
-/** Yoqilgan modullardan atama: farmatsevtika moduli oʻchiq — «Tovar». Modullar nomaʼlum — «Dori» (oʻzgarishsiz). */
-export function termFor(modules: string[] | undefined): Term {
-  return modules === undefined || modules.includes("mod_pharma") ? "dori" : "tovar";
+/**
+ * Atama: server bergan (`/api/auth/me` → `term`, super admin oʻrnatadi yoki farmatsevtika moduli boʻyicha avtomatik);
+ * eski server — modullardan (farmatsevtika moduli oʻchiq — «Tovar»); hech narsa nomaʼlum — «Dori» (oʻzgarishsiz).
+ */
+export function termFor(me: { term?: string; modules?: string[] } | undefined): Term {
+  if (me?.term === "dori" || me?.term === "tovar" || me?.term === "mahsulot") return me.term;
+  return me?.modules === undefined || me.modules.includes("mod_pharma") ? "dori" : "tovar";
 }
 
 function cased(sample: string, word: string): string {

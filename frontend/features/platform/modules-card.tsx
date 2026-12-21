@@ -6,12 +6,22 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Consequences, Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/selection-controls";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { toast } from "@/components/ui/toast";
 import type { ModuleKey } from "@/features/auth/use-feature";
 import { ApiError } from "@/lib/api/client";
-import { isKnownModule, MODULE_KEYS, useCompanyModules, useSetCompanyModule } from "./api";
+import {
+  isKnownModule,
+  MODULE_KEYS,
+  TERMS,
+  type TermValue,
+  useCompanyModules,
+  useCompanyTerm,
+  useSetCompanyModule,
+  useSetCompanyTerm,
+} from "./api";
 
 /**
  * KS1: kompaniya kartasidagi «Modullar» (dizayn `design/kop-sohalilik/`): umumiy yadro — doim; har modul alohida yoqiladi/oʻchiriladi.
@@ -23,6 +33,19 @@ export function ModulesCard({ companyId }: { companyId: number }) {
   const q = useCompanyModules(companyId, true);
   const set = useSetCompanyModule();
   const [offKey, setOffKey] = useState<ModuleKey | null>(null);
+  const term = useCompanyTerm(companyId, true);
+  const setTerm = useSetCompanyTerm();
+
+  function changeTerm(value: string | null) {
+    const next = value === "auto" || value === null ? null : (value as TermValue);
+    setTerm.mutate(
+      { id: companyId, term: next },
+      {
+        onSuccess: () => toast({ tone: "success", title: t("termSaved") }),
+        onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("modulesError") }),
+      },
+    );
+  }
   const rows = (q.data ?? [])
     .filter((r) => isKnownModule(r.key))
     .sort((a, b) => MODULE_KEYS.indexOf(a.key as ModuleKey) - MODULE_KEYS.indexOf(b.key as ModuleKey));
@@ -79,6 +102,18 @@ export function ModulesCard({ companyId }: { companyId: number }) {
           })}
         </ul>
       )}
+      {term.data ? (
+        <div className="mt-[12px] border-t border-border pt-[12px]" data-testid="company-term">
+          <Select
+            label={t("term")}
+            hint={t("termHint", { effective: t(`term_${term.data.effective}`) })}
+            options={[{ value: "auto", label: t("termAuto") }, ...TERMS.map((v) => ({ value: v, label: t(`term_${v}`) }))]}
+            value={term.data.term ?? "auto"}
+            onChange={changeTerm}
+            disabled={setTerm.isPending}
+          />
+        </div>
+      ) : null}
       {offKey && (
         <Modal
           open

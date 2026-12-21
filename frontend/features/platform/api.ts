@@ -29,6 +29,7 @@ export const PLATFORM_COMPANIES_KEY = ["platform", "companies"] as const;
 export const platformCompanyKey = (id: number) => ["platform", "company", id] as const;
 export const PLATFORM_AUDIT_KEY = ["platform", "audit"] as const;
 export const platformModulesKey = (id: number) => ["platform", "company", id, "modules"] as const;
+export const platformTermKey = (id: number) => ["platform", "company", id, "term"] as const;
 
 const AUDIT_ACTION_KEYS = {
   "platform.login": "auditLogin",
@@ -37,6 +38,7 @@ const AUDIT_ACTION_KEYS = {
   "platform.companyCreate": "auditCompanyCreate",
   "platform.companyStatus": "auditCompanyStatus",
   "platform.companyModule": "auditCompanyModule",
+  "platform.companyTerm": "auditCompanyTerm",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -180,7 +182,35 @@ export function useSetCompanyModule() {
     },
     onSuccess: (rows, { id }) => {
       qc.setQueryData(platformModulesKey(id), rows);
+      void qc.invalidateQueries({ queryKey: platformTermKey(id) }); // avtomatik atama farmatsevtika moduliga bogʻliq
       void qc.invalidateQueries({ queryKey: platformCompanyKey(id), exact: true });
+      void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}
+
+/** KS3: kompaniya atamasi (super admin, «Modullar» kartasi). `term: null` — avtomatik. */
+export type CompanyTerm = components["schemas"]["CompanyTerm"];
+export type TermValue = CompanyTerm["effective"];
+export const TERMS: readonly TermValue[] = ["dori", "tovar", "mahsulot"];
+
+export function useCompanyTerm(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: platformTermKey(id),
+    queryFn: () => unwrap(api.GET("/api/platform/companies/{id}/term", { params: { path: { id } } })),
+    enabled,
+  });
+}
+
+export function useSetCompanyTerm() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, term }: { id: number; term: TermValue | null }) => {
+      await ensureCsrf();
+      return unwrap(api.PUT("/api/platform/companies/{id}/term", { params: { path: { id } }, body: { term: term ?? undefined } })); // undefined → {} → avtomatik
+    },
+    onSuccess: (row, { id }) => {
+      qc.setQueryData(platformTermKey(id), row);
       void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
     },
   });
