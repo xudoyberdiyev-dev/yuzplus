@@ -65,7 +65,11 @@ jobs:
         with:
           fetch-depth: 0
       - name: Semgrep oʻrnatish
-        run: python3 -m pip install --quiet --user "semgrep==1.95.0" && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        # Runner Python 3.14 da semgrep (protobuf/upb) ishga tushmaydi → uv bilan Python 3.12 izolyatsiyasida.
+        run: |
+          python3 -m pip install --quiet --user --break-system-packages "uv==0.14.0"
+          "$HOME/.local/bin/uv" tool install --quiet --python 3.12 --with "setuptools<81" "semgrep==1.95.0"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Bazaviy commit
         id: base
         env:
