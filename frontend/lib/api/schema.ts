@@ -6676,6 +6676,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/companies/{id}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KS1: kompaniya modullari
+         * @description Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.
+         */
+        get: operations["modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/modules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * KS1: modulni yoqish yoki oʻchirish
+         * @description Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. Platforma auditiga yoziladi.
+         */
+        put: operations["moduleSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies/{id}/status": {
         parameters: {
             query?: never;
@@ -13905,6 +13945,13 @@ export interface components {
             /** @description Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish */
             secondLayer: boolean;
         };
+        CompanyModuleRow: {
+            /** @description false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi */
+            available: boolean;
+            enabled: boolean;
+            /** @description Modul kaliti, masalan «mod_marking» */
+            key: string;
+        };
         CompanyNameRequest: {
             name: string;
         };
@@ -17117,6 +17164,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             login: string;
+            /** @description KS1: kompaniyada yoqilgan modullar (masalan «mod_marking») — frontend useModule() */
+            modules: string[];
             mustChangePassword: boolean;
             permissions: string[];
             role: components["schemas"]["RoleRef"];
@@ -17394,6 +17443,9 @@ export interface components {
             device?: string;
             login: string;
             newPassword: string;
+        };
+        ModuleChange: {
+            enabled: boolean;
         };
         MonitorBoard: {
             cards: components["schemas"]["MonitorCard"][];
@@ -33418,6 +33470,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyCard"];
+                };
+            };
+        };
+    };
+    modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyModuleRow"][];
+                };
+            };
+        };
+    };
+    moduleSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyModuleRow"][];
                 };
             };
         };

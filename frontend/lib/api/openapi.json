@@ -14511,6 +14511,87 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/companies/{id}/modules" : {
+      "get" : {
+        "description" : "Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.",
+        "operationId" : "modules",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CompanyModuleRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "KS1: kompaniya modullari",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/modules/{key}" : {
+      "put" : {
+        "description" : "Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. Platforma auditiga yoziladi.",
+        "operationId" : "moduleSet",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModuleChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CompanyModuleRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "KS1: modulni yoqish yoki oʻchirish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies/{id}/status" : {
       "post" : {
         "description" : "1-kompaniyani toʻxtatib boʻlmaydi.",
@@ -30765,6 +30846,23 @@
         },
         "required" : [ "companies", "secondLayer" ]
       },
+      "CompanyModuleRow" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "boolean",
+            "description" : "false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "key" : {
+            "type" : "string",
+            "description" : "Modul kaliti, masalan «mod_marking»"
+          }
+        },
+        "required" : [ "available", "enabled", "key" ]
+      },
       "CompanyNameRequest" : {
         "type" : "object",
         "properties" : {
@@ -38802,6 +38900,13 @@
           "login" : {
             "type" : "string"
           },
+          "modules" : {
+            "type" : "array",
+            "description" : "KS1: kompaniyada yoqilgan modullar (masalan «mod_marking») — frontend useModule()",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "mustChangePassword" : {
             "type" : "boolean"
           },
@@ -38815,7 +38920,7 @@
             "$ref" : "#/components/schemas/RoleRef"
           }
         },
-        "required" : [ "allBranches", "companies", "features", "fullName", "id", "login", "mustChangePassword", "permissions", "role" ]
+        "required" : [ "allBranches", "companies", "features", "fullName", "id", "login", "modules", "mustChangePassword", "permissions", "role" ]
       },
       "MemberRef" : {
         "type" : "object",
@@ -39497,6 +39602,15 @@
           }
         },
         "required" : [ "currentPassword", "login", "newPassword" ]
+      },
+      "ModuleChange" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled" ]
       },
       "MonitorBoard" : {
         "type" : "object",

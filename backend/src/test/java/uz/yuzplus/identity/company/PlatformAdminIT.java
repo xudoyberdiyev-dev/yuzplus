@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -116,6 +117,39 @@ class PlatformAdminIT {
                     .andExpect(jsonPath("$.recentAudit[0].action").value("platform.companyStatus"))
                     .andExpect(jsonPath("$.recentAudit[0].details").value("status=SUSPENDED"));
             mvc.perform(get("/api/platform/companies/999999").cookie(admin)).andExpect(status().isNotFound());
+            // KS1: modullar — standart (farmatsevtika) hammasi yoqiq, «tez orada» oʻchiq va yoqilmaydi; oʻzgarish auditda
+            mvc.perform(get("/api/platform/companies/" + id + "/modules").cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.key == 'mod_marking')].enabled").value(org.hamcrest.Matchers.contains(true)))
+                    .andExpect(jsonPath("$[?(@.key == 'mod_tara')].enabled").value(org.hamcrest.Matchers.contains(false)))
+                    .andExpect(jsonPath("$[?(@.key == 'mod_tara')].available").value(org.hamcrest.Matchers.contains(false)));
+            mvc.perform(put("/api/platform/companies/" + id + "/modules/mod_tara").with(csrf()).cookie(admin)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("module.soon"));
+            mvc.perform(put("/api/platform/companies/" + id + "/modules/mod_nomalum").with(csrf()).cookie(admin)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(put("/api/platform/companies/999999/modules/mod_marking").with(csrf()).cookie(admin)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(put("/api/platform/companies/" + id + "/modules/mod_marking").with(csrf()).cookie(admin)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.key == 'mod_marking')].enabled").value(org.hamcrest.Matchers.contains(false)))
+                    .andExpect(jsonPath("$[?(@.key == 'mod_batch_expiry')].enabled").value(org.hamcrest.Matchers.contains(true)));
+            assertThat(uz.yuzplus.shared.tenant.TenantContext.callAs(new uz.yuzplus.shared.tenant.Tenant(id,
+                    uz.yuzplus.shared.tenant.Tenant.schemaFor(id)), () -> jdbc.sql("SELECT enabled FROM company_feature WHERE key = 'mod_marking'")
+                    .query(Boolean.class).single())).isFalse();
+            // 1-kompaniyaga taʼsir qilmaydi
+            mvc.perform(get("/api/platform/companies/1/modules").cookie(admin))
+                    .andExpect(jsonPath("$[?(@.key == 'mod_marking')].enabled").value(org.hamcrest.Matchers.contains(true)));
+            mvc.perform(get("/api/platform/audit?companyId=" + id).cookie(admin))
+                    .andExpect(jsonPath("$.items[0].action").value("platform.companyModule"))
+                    .andExpect(jsonPath("$.items[0].details").value("enabled=false, module=mod_marking"));
+            // oddiy kompaniya xodimi / sessiyasiz — modullarni oʻzgartira olmaydi
+            mvc.perform(put("/api/platform/companies/" + id + "/modules/mod_marking").with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                    .andExpect(status().is4xxClientError());
             mvc.perform(get("/api/platform/companies/1").cookie(admin))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.schema").value("public"))

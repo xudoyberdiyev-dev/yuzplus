@@ -30,6 +30,26 @@ public class Features {
         }
     }
 
+    /** KS1: modul yoqilganmi (yozuv yoʻq boʻlsa — oʻchiq). */
+    public boolean isOn(CompanyModule m) {
+        return jdbc.sql("SELECT enabled FROM company_feature WHERE key = :k").param("k", m.key()).query(Boolean.class).optional()
+                .orElse(false);
+    }
+
+    /** KS1: modul oʻchiq boʻlsa — ruxsat xatosi (modul API’si ishlamaydi, maʼlumot oʻchmaydi). */
+    public void require(CompanyModule m) {
+        if (!isOn(m)) {
+            throw YuzplusException.forbidden("module.off");
+        }
+    }
+
+    /** KS1: yoqilgan modullar ({@code /api/auth/me} → {@code modules} → frontend {@code useModule()}); faqat maʼlum kalitlar. */
+    public List<String> enabledModules() {
+        Set<String> known = Arrays.stream(CompanyModule.values()).map(CompanyModule::key).collect(Collectors.toSet());
+        return jdbc.sql("SELECT key FROM company_feature WHERE enabled ORDER BY key").query(String.class).list().stream()
+                .filter(known::contains).toList();
+    }
+
     /** Yoqilgan kalitlar ({@code /api/auth/me} → frontend {@code useFeature()}); faqat maʼlum kalitlar. */
     public List<String> enabledKeys() {
         Set<String> known = Arrays.stream(Feature.values()).map(Feature::key).collect(Collectors.toSet());

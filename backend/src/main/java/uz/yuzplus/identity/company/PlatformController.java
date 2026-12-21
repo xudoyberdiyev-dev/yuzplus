@@ -18,12 +18,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantRoles;
@@ -73,6 +75,11 @@ class PlatformController {
     record CompanyCard(CompanyRow company, String schema, @Schema(nullable = true) String createdBy,
             @Schema(nullable = true, description = "Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)") Long branches,
             @Schema(nullable = true) Long activeBranches, List<PlatformAuditRow> recentAudit) {}
+
+    record CompanyModuleRow(@Schema(description = "Modul kaliti, masalan «mod_marking»") String key, boolean enabled,
+            @Schema(description = "false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi") boolean available) {}
+
+    record ModuleChange(@NotNull Boolean enabled) {}
 
     record StatusChange(@NotNull Status status) {
         enum Status { ACTIVE, SUSPENDED }
@@ -268,5 +275,60 @@ class PlatformController {
         request.changeSessionId();
         request.getSession().setAttribute(PlatformAdmins.SESSION_ATTR, accountId);
         admins.audit(accountId, "platform.login", null, Map.of(), request.getRemoteAddr());
+    }
+
+    // ===== KS1: kompaniya modullari =====
+
+    private Tenant tenantOf(long id) {
+        String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c").param("c", id)
+                .query(String.class).optional().orElse(null));
+        if (schema == null) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        return new Tenant(id, schema);
+    }
+
+    private List<CompanyModuleRow> moduleRows(Tenant tenant) {
+        Map<String, Boolean> on = TenantContext.callAs(tenant, () -> jdbc.sql("SELECT key, enabled FROM company_feature WHERE left(key, 4) = 'mod_'")
+                .query((rs, n) -> Map.entry(rs.getString(1), rs.getBoolean(2))).list().stream()
+                .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+        return java.util.Arrays.stream(CompanyModule.values())
+                .map(m -> new CompanyModuleRow(m.key(), m.available() && on.getOrDefault(m.key(), false), m.available()))
+                .toList();
+    }
+
+    @GetMapping("/companies/{id}/modules")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "KS1: kompaniya modullari", description = "Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.")
+    List<CompanyModuleRow> modules(@PathVariable long id) {
+        return moduleRows(tenantOf(id));
+    }
+
+    @PutMapping("/companies/{id}/modules/{key}")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "KS1: modulni yoqish yoki oʻchirish", description = "Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. "
+            + "Platforma auditiga yoziladi.")
+    List<CompanyModuleRow> moduleSet(@PathVariable long id, @PathVariable String key, @Valid @RequestBody ModuleChange body,
+            HttpServletRequest request) {
+        CompanyModule m = CompanyModule.byKey(key).orElseThrow(() -> YuzplusException.notFound("module.unknown"));
+        boolean value = body.enabled();
+        if (value && !m.available()) {
+            throw YuzplusException.conflict("module.soon");
+        }
+        Tenant tenant = tenantOf(id);
+        Boolean old = TenantContext.callAs(tenant, () -> {
+            Boolean before = jdbc.sql("SELECT enabled FROM company_feature WHERE key = :k").param("k", m.key()).query(Boolean.class)
+                    .optional().orElse(null);
+            jdbc.sql("""
+                    INSERT INTO company_feature (key, enabled, updated_at) VALUES (:k, :v, now())
+                    ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = NULL, updated_at = now()""")
+                    .param("k", m.key()).param("v", value).update();
+            return before;
+        });
+        if (old == null || old != value) {
+            admins.audit(admins.currentAccountId(), "platform.companyModule", id, Map.of("module", m.key(), "enabled", value),
+                    request.getRemoteAddr());
+        }
+        return moduleRows(tenant);
     }
 }

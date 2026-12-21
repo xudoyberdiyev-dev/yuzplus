@@ -17,3 +17,16 @@ export function useFeature(key: FeatureKey): boolean {
   const me = useMe();
   return hasFeature(me.data, key);
 }
+
+/** KS1: kompaniya modullari (`/api/auth/me` → `modules`). Umumiy yadro — modul emas. Yoqish/oʻchirish — faqat super admin. */
+export type ModuleKey = "mod_batch_expiry" | "mod_marking" | "mod_driver_app" | "mod_pharma" | "mod_fractional_qty" | "mod_tara";
+
+export function hasModule(me: { modules?: string[] } | undefined, key: ModuleKey): boolean {
+  return Boolean(me?.modules?.includes(key));
+}
+
+/** Modul yoqilganmi. Oʻchiq modulning menyu/sahifa/maydonlari koʻrsatilmaydi; server ham `module.off` qaytaradi. */
+export function useModule(key: ModuleKey): boolean {
+  const me = useMe();
+  return hasModule(me.data, key);
+}

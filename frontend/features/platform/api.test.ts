@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "@/i18n/messages";
 import { ApiError } from "@/lib/api/client";
-import { INDUSTRIES, auditActionKey, credentialsOutcome, isAuditWarning, isValidTin, normalizeCode } from "./api";
+import {
+  INDUSTRIES,
+  MODULE_KEYS,
+  auditActionKey,
+  isKnownModule,
+  credentialsOutcome,
+  isAuditWarning,
+  isValidTin,
+  normalizeCode,
+} from "./api";
 
 describe("platform", () => {
   it("kod — faqat raqamlar, koʻpi bilan 6 ta (joylashtirilgan matndan ham)", () => {
@@ -41,6 +50,7 @@ describe("platform", () => {
       "platform.totpEnrolled",
       "platform.companyCreate",
       "platform.companyStatus",
+      "platform.companyModule",
     ]) {
       const key = auditActionKey(a);
       expect(key).not.toBeNull();
@@ -52,5 +62,19 @@ describe("platform", () => {
     expect(auditActionKey("toString")).toBeNull();
     expect(isAuditWarning("platform.loginCodeWrong")).toBe(true);
     expect(isAuditWarning("platform.login")).toBe(false);
+  });
+});
+
+describe("KS1 modullar", () => {
+  it("har modulning nomi va izohi uch tilda bor; nomaʼlum kalit — yoʻq", () => {
+    for (const k of MODULE_KEYS) {
+      expect(isKnownModule(k)).toBe(true);
+      for (const locale of Object.keys(MESSAGES) as (keyof typeof MESSAGES)[]) {
+        const m = MESSAGES[locale].platform as Record<string, string>;
+        expect(m[`m_${k}`]).toBeTruthy();
+        expect(m[`m_${k}_d`]).toBeTruthy();
+      }
+    }
+    expect(isKnownModule("new_features")).toBe(false);
   });
 });

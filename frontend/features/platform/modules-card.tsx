@@ -1,0 +1,77 @@
+"use client";
+
+import { Lock } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Card } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
+import { Switch } from "@/components/ui/selection-controls";
+import { ErrorState, Skeleton } from "@/components/ui/system-states";
+import { toast } from "@/components/ui/toast";
+import type { ModuleKey } from "@/features/auth/use-feature";
+import { ApiError } from "@/lib/api/client";
+import { isKnownModule, MODULE_KEYS, useCompanyModules, useSetCompanyModule } from "./api";
+
+/**
+ * KS1: kompaniya kartasidagi «Modullar» (dizayn `design/kop-sohalilik/`): umumiy yadro — doim; har modul alohida yoqiladi/oʻchiriladi.
+ * Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. «Tez orada» modullar yoqilmaydi.
+ */
+export function ModulesCard({ companyId }: { companyId: number }) {
+  const t = useTranslations("platform");
+  const q = useCompanyModules(companyId, true);
+  const set = useSetCompanyModule();
+  const rows = (q.data ?? [])
+    .filter((r) => isKnownModule(r.key))
+    .sort((a, b) => MODULE_KEYS.indexOf(a.key as ModuleKey) - MODULE_KEYS.indexOf(b.key as ModuleKey));
+
+  function change(key: string, enabled: boolean) {
+    set.mutate(
+      { id: companyId, key, enabled },
+      {
+        onSuccess: () => toast({ tone: "success", title: enabled ? t("moduleOn") : t("moduleOff") }),
+        onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("modulesError") }),
+      },
+    );
+  }
+
+  return (
+    <Card title={t("modules")}>
+      <p className="mb-[12px] text-caption text-text-secondary">{t("modulesHint")}</p>
+      <div className="flex items-start justify-between gap-[12px] border-b border-border pb-[12px]">
+        <div className="flex flex-col gap-[2px]">
+          <span className="text-body text-text-primary">{t("moduleCore")}</span>
+          <span className="text-caption text-text-secondary">{t("moduleCoreText")}</span>
+        </div>
+        <span className="inline-flex items-center gap-[4px] text-caption text-text-secondary">
+          <Icon icon={Lock} size={14} />
+          {t("moduleAlways")}
+        </span>
+      </div>
+      {q.isPending ? (
+        <div className="flex flex-col gap-[10px] pt-[12px]" aria-busy>
+          <Skeleton className="h-[36px] w-full" />
+          <Skeleton className="h-[36px] w-full" />
+          <Skeleton className="h-[36px] w-full" />
+        </div>
+      ) : q.isError ? (
+        <ErrorState title={t("modulesError")} error={q.error} onRetry={() => void q.refetch()} />
+      ) : (
+        <ul className="flex flex-col">
+          {rows.map((r) => {
+            const key = r.key as ModuleKey;
+            return (
+              <li key={r.key} className="border-b border-border py-[8px] last:border-b-0" data-testid={`module-${r.key}`}>
+                <Switch
+                  label={t(`m_${key}`)}
+                  description={r.available ? t(`m_${key}_d`) : `${t(`m_${key}_d`)} · ${t("moduleSoon")}`}
+                  checked={r.enabled}
+                  disabled={!r.available || (set.isPending && set.variables?.key === r.key)}
+                  onChange={(v) => change(r.key, v)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}

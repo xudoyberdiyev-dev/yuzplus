@@ -15,6 +15,7 @@ import { toast } from "@/components/ui/toast";
 import { MAIN_COMPANY_ID, useCompanyCard, useCompanyStatus, usePlatformMe } from "@/features/platform/api";
 import { AuditTable } from "@/features/platform/audit-table";
 import { industryLabel } from "@/features/platform/industry";
+import { ModulesCard } from "@/features/platform/modules-card";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { formatDateTime, formatQuantity } from "@/lib/format";
@@ -128,6 +129,8 @@ export function CompanyCardScreen({ id }: { id: number }) {
               </dl>
               <p className="mt-[16px] text-caption text-text-secondary">{t("privacyNote")}</p>
             </Card>
+
+            <ModulesCard companyId={c.id} />
 
             <Card
               title={t("recentAudit")}
