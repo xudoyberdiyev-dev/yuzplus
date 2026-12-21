@@ -33,6 +33,7 @@ import { AvgSalesProductTab } from "@/features/avg-sales/product-tab";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { useDictionary, type Entry } from "@/features/dictionaries/api";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { daysLeft, isDocType, moveHref } from "@/features/stock/batch-panel";
@@ -176,12 +177,17 @@ function Card({
           },
         ]
       : []),
-    {
-      label: t("sNearest"),
-      value: s?.nearestExpiry ? day(s.nearestExpiry) : "—",
-      note: nearDays !== null ? daysNote(nearDays) : undefined,
-      warn: nearDays !== null && nearDays <= SOON_DAYS,
-    },
+    // KS4: «Partiya va muddat» moduli oʻchiq — eng yaqin muddat kartasi yoʻq
+    ...(moduleShown(me.data, "mod_batch_expiry")
+      ? [
+          {
+            label: t("sNearest"),
+            value: s?.nearestExpiry ? day(s.nearestExpiry) : "—",
+            note: nearDays !== null ? daysNote(nearDays) : undefined,
+            warn: nearDays !== null && nearDays <= SOON_DAYS,
+          },
+        ]
+      : []),
     ...(s && s.avgCost !== undefined && s.avgCost !== null
       ? [{ label: t("sAvgCost"), value: formatMoney(s.avgCost) }]
       : s && s.total === 0 && can(me.data, "prices.cost")
@@ -383,19 +389,26 @@ function Card({
 }
 
 type CardT = ReturnType<typeof useTranslations<"products.card">>;
+/** Qoldiq jadvali ustunlari: c — tannarx, e — muddat (KS4: modul oʻchiq boʻlsa yoʻq). Tailwind sinflari toʻliq yoziladi. */
+const GRID: Record<string, string> = {
+  ce: "grid-cols-[minmax(0,1.2fr)_150px_130px_130px_110px_100px_90px_100px]",
+  e: "grid-cols-[minmax(0,1.2fr)_150px_130px_130px_100px_90px_100px]",
+  c: "grid-cols-[minmax(0,1.2fr)_150px_130px_110px_100px_90px_100px]",
+  "": "grid-cols-[minmax(0,1.2fr)_150px_130px_100px_90px_100px]",
+};
 type StockQuery = ReturnType<typeof useProductStockCard>;
 
 function StockTab({ t, card, unit, productCode }: { t: CardT; card: StockQuery; unit: string; productCode: string }) {
   const [now] = useState(() => Date.now());
+  const me = useMe();
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   if (card.error) return <ErrorState error={card.error} onRetry={() => card.refetch()} />;
   if (!card.data) return <Skeleton className="h-64 w-full" />;
   const lines = card.data.lines;
   if (lines.length === 0) return <EmptyState icon={PackageOpen} title={t("noStockT")} description={t("noStock")} />;
   const showCost = lines.some((l) => l.cost !== null && l.cost !== undefined);
   const groups = [...new Set(lines.map((l) => l.branchId))].map((b) => lines.filter((l) => l.branchId === b));
-  const grid = showCost
-    ? "grid-cols-[minmax(0,1.2fr)_150px_130px_130px_110px_100px_90px_100px]"
-    : "grid-cols-[minmax(0,1.2fr)_150px_130px_130px_100px_90px_100px]";
+  const grid = GRID[`${showCost ? "c" : ""}${expiryOn ? "e" : ""}`];
   return (
     <div className="overflow-x-auto rounded-card border border-border bg-surface">
       <div className="min-w-[940px] text-[13px] leading-[18px]">
@@ -408,7 +421,7 @@ function StockTab({ t, card, unit, productCode }: { t: CardT; card: StockQuery; 
           <span className="px-4">{t("qWh")}</span>
           <span className="px-3">{t("qZone")}</span>
           <span className="px-3">{t("qBatch")}</span>
-          <span className="px-3">{t("qExp")}</span>
+          {expiryOn ? <span className="px-3">{t("qExp")}</span> : null}
           {showCost ? <span className="px-3 text-right">{t("qCost")}</span> : null}
           <span className="px-3 text-right">{t("qQty")}</span>
           <span className="px-3 text-right">{t("qReserved")}</span>
@@ -438,14 +451,16 @@ function StockTab({ t, card, unit, productCode }: { t: CardT; card: StockQuery; 
                     </Badge>
                   </span>
                   <span className="px-3 font-mono text-[12.5px]">{r.batch}</span>
-                  <span className="flex flex-col px-3">
-                    <span>{day(r.expiryDate)}</span>
-                    {d <= SOON_DAYS ? (
-                      <span className={cn("text-caption", d < 0 ? "text-danger" : "text-warning")}>
-                        {d < 0 ? t("expired") : t("daysLeft", { count: d })}
-                      </span>
-                    ) : null}
-                  </span>
+                  {expiryOn ? (
+                    <span className="flex flex-col px-3">
+                      <span>{day(r.expiryDate)}</span>
+                      {d <= SOON_DAYS ? (
+                        <span className={cn("text-caption", d < 0 ? "text-danger" : "text-warning")}>
+                          {d < 0 ? t("expired") : t("daysLeft", { count: d })}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                   {showCost ? <span className="px-3 text-right tabular-nums">{r.cost ? formatMoney(r.cost) : "—"}</span> : null}
                   <span className="px-3 text-right font-medium tabular-nums">{formatQuantity(r.qty)}</span>
                   <span className="px-3 text-right text-text-secondary tabular-nums">{formatQuantity(r.reserved)}</span>

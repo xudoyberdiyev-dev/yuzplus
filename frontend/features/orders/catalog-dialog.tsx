@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { MultiFilter, type FilterOption } from "@/components/ui/multi-filter";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
-import { useFeature } from "@/features/auth/use-feature";
+import { moduleShown, useFeature, type ModuleKey } from "@/features/auth/use-feature";
+import { useMe } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -24,6 +25,13 @@ type Flag = "MARKED" | "CONTROLLED" | "PRESCRIPTION" | "NEAR_EXPIRY";
 const FLAGS: Flag[] = ["MARKED", "CONTROLLED", "PRESCRIPTION"];
 /** TK-2: «Muddati yaqin» filtri — faqat «Yangi imkoniyatlar» yoqilganda. */
 const FLAGS_V2: Flag[] = [...FLAGS, "NEAR_EXPIRY"];
+/** KS1/KS4: belgi qaysi modulga tegishli — modul oʻchiq boʻlsa filtrda koʻrsatilmaydi */
+const FLAG_MODULE: Record<Flag, ModuleKey> = {
+  MARKED: "mod_marking",
+  CONTROLLED: "mod_pharma",
+  PRESCRIPTION: "mod_pharma",
+  NEAR_EXPIRY: "mod_batch_expiry",
+};
 const FLAG_COUNT = { MARKED: "marked", CONTROLLED: "controlled", PRESCRIPTION: "prescription", NEAR_EXPIRY: "nearExpiry" } as const;
 
 /** Variantlar: qidiruv natijasidagilar + tanlangan, lekin hozir roʻyxatda yoʻqlari (nomi eslab qolingan). */
@@ -63,6 +71,8 @@ export function CatalogView({
 }) {
   const t = useTranslations("orders");
   const v2 = useFeature("new_features");
+  const me = useMe();
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [inStockOnly, setInStockOnly] = useState(true);
@@ -197,11 +207,13 @@ export function CatalogView({
         />
         <MultiFilter
           label={t("catalog.f.flags")}
-          options={(v2 ? FLAGS_V2 : FLAGS).map((f) => ({
-            value: f,
-            label: t(`catalog.flag.${f}`),
-            count: facets ? facets.flags[FLAG_COUNT[f]] : undefined,
-          }))}
+          options={(v2 ? FLAGS_V2 : FLAGS)
+            .filter((f) => moduleShown(me.data, FLAG_MODULE[f]))
+            .map((f) => ({
+              value: f,
+              label: t(`catalog.flag.${f}`),
+              count: facets ? facets.flags[FLAG_COUNT[f]] : undefined,
+            }))}
           selected={fFlags}
           onChange={setFFlags}
         />
@@ -237,7 +249,7 @@ export function CatalogView({
                 <th className="px-3 py-3 font-medium">{t("catalog.col.manufacturer")}</th>
                 <th className="px-3 py-3 text-right font-medium">{t("catalog.col.available")}</th>
                 <th className="px-3 py-3 text-right font-medium">{t("catalog.col.price")}</th>
-                <th className="px-3 py-3 font-medium">{t("catalog.col.nearestExpiry")}</th>
+                {expiryOn ? <th className="px-3 py-3 font-medium">{t("catalog.col.nearestExpiry")}</th> : null}
                 <th className="px-3 py-3 text-right font-medium">{t("catalog.col.minMax")}</th>
                 <th className="px-3 py-3 text-right font-medium">{t("catalog.col.qty")}</th>
               </tr>
@@ -245,7 +257,7 @@ export function CatalogView({
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-text-secondary">
+                  <td colSpan={expiryOn ? 8 : 7} className="px-3 py-8 text-center text-text-secondary">
                     {inStockOnly ? t("catalog.emptyInStock") : t("catalog.empty")}
                   </td>
                 </tr>
@@ -279,16 +291,18 @@ export function CatalogView({
                       <td className="px-3 py-2.5 text-right tabular-nums">
                         {r.price ? formatMoney(r.price) : <span className="text-text-disabled">{t("catalog.noPrice")}</span>}
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums">
-                        {r.nearestExpiry ? day(r.nearestExpiry) : "—"}
-                        {v2 && r.fefo?.near ? (
-                          <span className="block">
-                            <Badge tone="warning" icon={CalendarClock}>
-                              {t("catalog.nearBadge", { qty: formatQuantity(r.fefo.qty) })}
-                            </Badge>
-                          </span>
-                        ) : null}
-                      </td>
+                      {expiryOn ? (
+                        <td className="px-3 py-2.5 tabular-nums">
+                          {r.nearestExpiry ? day(r.nearestExpiry) : "—"}
+                          {v2 && r.fefo?.near ? (
+                            <span className="block">
+                              <Badge tone="warning" icon={CalendarClock}>
+                                {t("catalog.nearBadge", { qty: formatQuantity(r.fefo.qty) })}
+                              </Badge>
+                            </span>
+                          ) : null}
+                        </td>
+                      ) : null}
                       <td className="px-3 py-2.5 text-right tabular-nums text-text-secondary">
                         {r.minQty ?? "—"} / {r.maxQty ?? "∞"}
                       </td>
