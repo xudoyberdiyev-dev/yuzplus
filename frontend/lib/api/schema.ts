@@ -16526,8 +16526,11 @@ export interface components {
             batchNumber: string;
             /** Format: int64 */
             expectedLineId: number;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
+             */
+            expiryDate?: string;
             /** Format: date */
             producedOn?: string;
             /** Format: int32 */
@@ -18075,8 +18078,11 @@ export interface components {
             batchNumber: string;
             bonus: boolean;
             cost: string;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
+             */
+            expiryDate?: string;
             /** Format: date */
             producedOn?: string;
             /** Format: int64 */
@@ -20607,8 +20613,11 @@ export interface components {
             batchNumber: string;
             /** Format: int32 */
             bonusQty: number;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)
+             */
+            expiryDate?: string;
             /** @description Faktura narxi (1 dona, QQS bilan). Ombor mudiri kiritmaydi. */
             price?: string;
             /** Format: date */

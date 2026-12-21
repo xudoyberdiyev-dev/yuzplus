@@ -37497,7 +37497,8 @@
           },
           "expiryDate" : {
             "type" : "string",
-            "format" : "date"
+            "format" : "date",
+            "description" : "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)"
           },
           "producedOn" : {
             "type" : "string",
@@ -37514,7 +37515,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "batchNumber", "expectedLineId", "expiryDate", "qty", "zoneId" ]
+        "required" : [ "batchNumber", "expectedLineId", "qty", "zoneId" ]
       },
       "KkReceiveRequest" : {
         "type" : "object",
@@ -41051,7 +41052,8 @@
           },
           "expiryDate" : {
             "type" : "string",
-            "format" : "date"
+            "format" : "date",
+            "description" : "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)"
           },
           "producedOn" : {
             "type" : "string",
@@ -41072,7 +41074,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "batchNumber", "bonus", "cost", "expiryDate", "productId", "qty", "zoneId" ]
+        "required" : [ "batchNumber", "bonus", "cost", "productId", "qty", "zoneId" ]
       },
       "OpeningLockRequest" : {
         "type" : "object",
@@ -46996,7 +46998,8 @@
           },
           "expiryDate" : {
             "type" : "string",
-            "format" : "date"
+            "format" : "date",
+            "description" : "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)"
           },
           "price" : {
             "type" : "string",
@@ -47022,7 +47025,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "batchNumber", "bonusQty", "expiryDate", "productId", "qty", "zoneId" ]
+        "required" : [ "batchNumber", "bonusQty", "productId", "qty", "zoneId" ]
       },
       "ReceiptPage" : {
         "type" : "object",
