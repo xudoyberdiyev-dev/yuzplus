@@ -180,6 +180,9 @@
     "description" : "Qoldiqlar",
     "name" : "stock"
   }, {
+    "description" : "Harorat jurnali — sovutkich va xonalar",
+    "name" : "temperature"
+  }, {
     "description" : "Bildirishnomalar",
     "name" : "notifications"
   }, {
@@ -22427,6 +22430,224 @@
         },
         "summary" : "Brauzerdagi sekin soʻrovlar va Web Vitals qaydlari (faqat log)",
         "tags" : [ "telemetry" ]
+      }
+    },
+    "/api/temperature/points" : {
+      "get" : {
+        "description" : "TK-5: ombor tanlanmasa — xodim filialining birinchi ombori. Har nuqta: meʼyor, bugungi oʻlchovlar, ertalabki (12:00 gacha) va kunduzgi (12:00 dan keyin) oʻlchov bor-yoʻqligi, hozir kerakligi.",
+        "operationId" : "temperaturePoints",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "warehouseId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TempPointsView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Nuqtalar va bugungi oʻlchovlar",
+        "tags" : [ "temperature" ]
+      },
+      "post" : {
+        "description" : "TK-5: sovutkich yoki xona, meʼyor (°C, min < max); omborda nomi takrorlanmaydi.",
+        "operationId" : "temperaturePointCreate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TempPointRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TempPoint"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Nuqta qoʻshish",
+        "tags" : [ "temperature" ]
+      }
+    },
+    "/api/temperature/points/{id}" : {
+      "put" : {
+        "description" : "TK-5: nom, meʼyor, faol/nofaol. Oldingi oʻlchovlar oʻz meʼyori bilan qoladi.",
+        "operationId" : "temperaturePointUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TempPointRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TempPoint"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Nuqtani tahrirlash",
+        "tags" : [ "temperature" ]
+      }
+    },
+    "/api/temperature/points/{id}/readings" : {
+      "post" : {
+        "description" : "TK-5: harorat −40…+60 °C. Meʼyordan tashqarida sabab va chora majburiy — Direktor va Ombor mudiriga xabar ketadi. Yozuv oʻzgartirilmaydi va oʻchirilmaydi.",
+        "operationId" : "temperatureReading",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TempReadingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TempReading"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Oʻlchov yozish",
+        "tags" : [ "temperature" ]
+      }
+    },
+    "/api/temperature/readings" : {
+      "get" : {
+        "description" : "TK-5: ombor boʻyicha davrdagi oʻlchovlar (yangisi birinchi, ≤ 2000). Davr ≤ 366 kun; boʻsh — oxirgi 30 kun.",
+        "operationId" : "temperatureReadings",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "warehouseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TempReadingsView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Harorat jurnali",
+        "tags" : [ "temperature" ]
+      }
+    },
+    "/api/temperature/readings/export" : {
+      "get" : {
+        "description" : "TK-5: tekshiruv (GDP) uchun — sana, nuqta, harorat, meʼyor, holat, sabab, chora, xodim.",
+        "operationId" : "temperatureReadingsExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "warehouseId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Harorat jurnali .xlsx",
+        "tags" : [ "temperature" ]
       }
     },
     "/api/transfers/overview" : {
@@ -50598,6 +50819,227 @@
         },
         "required" : [ "available", "linked" ]
       },
+      "TempPoint" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "afternoon" : {
+            "type" : "boolean",
+            "description" : "Kunduzgi oʻlchov (12:00 dan keyin) bor"
+          },
+          "due" : {
+            "type" : "boolean",
+            "description" : "Hozir oʻlchov kerak: ertalab — ertalabkisi yoʻq; kunduz — kunduzgisi yoʻq"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maxC" : {
+            "type" : "string"
+          },
+          "minC" : {
+            "type" : "string",
+            "description" : "Meʼyor, °C («2.0»)"
+          },
+          "morning" : {
+            "type" : "boolean",
+            "description" : "Ertalabki oʻlchov (12:00 gacha) bor"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "today" : {
+            "type" : "array",
+            "description" : "Bugungi oʻlchovlar (vaqt boʻyicha)",
+            "items" : {
+              "$ref" : "#/components/schemas/TempReading"
+            }
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "active", "afternoon", "due", "id", "maxC", "minC", "morning", "name", "today", "warehouseId" ]
+      },
+      "TempPointRequest" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean",
+            "description" : "Boʻsh — faol"
+          },
+          "maxC" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^\\s*[-+−]?\\d{1,2}([.,]\\d)?\\s*$"
+          },
+          "minC" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^\\s*[-+−]?\\d{1,2}([.,]\\d)?\\s*$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "maxC", "minC", "name", "warehouseId" ]
+      },
+      "TempPointsView" : {
+        "type" : "object",
+        "properties" : {
+          "due" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "missedMorning" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Ertalabki oʻlchovi qilinmagan faol nuqtalar (12:00 dan keyin)"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TempPoint"
+            }
+          },
+          "slot" : {
+            "type" : "string",
+            "description" : "Hozirgi navbat: MORNING yoki AFTERNOON"
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tanlangan ombor (omborlar yoʻq boʻlsa — boʻsh)"
+          },
+          "warehouses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TempWarehouse"
+            }
+          }
+        },
+        "required" : [ "due", "missedMorning", "points", "slot", "today", "warehouses" ]
+      },
+      "TempReading" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maxC" : {
+            "type" : "string"
+          },
+          "measuredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "minC" : {
+            "type" : "string",
+            "description" : "Meʼyor (oʻlchov paytida), °C"
+          },
+          "outOfRange" : {
+            "type" : "boolean"
+          },
+          "point" : {
+            "type" : "string"
+          },
+          "pointId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "valueC" : {
+            "type" : "string",
+            "description" : "Harorat, °C («4.5»)"
+          },
+          "warehouse" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "by", "id", "maxC", "measuredAt", "minC", "outOfRange", "point", "pointId", "valueC", "warehouse", "warehouseId" ]
+      },
+      "TempReadingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "description" : "Koʻrilgan chora — meʼyordan tashqarida majburiy",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Meʼyordan tashqarida — majburiy",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "valueC" : {
+            "type" : "string",
+            "description" : "Harorat, °C: −40…+60, bitta kasr xona («4.5» yoki «4,5»)",
+            "minLength" : 1,
+            "pattern" : "^\\s*[-+−]?\\d{1,2}([.,]\\d)?\\s*$"
+          }
+        },
+        "required" : [ "valueC" ]
+      },
+      "TempReadingsView" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "outOfRange" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TempReading"
+            }
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "from", "outOfRange", "rows", "to", "truncated", "warehouseId" ]
+      },
       "TempRequest" : {
         "type" : "object",
         "properties" : {
@@ -50620,6 +51062,26 @@
           }
         },
         "required" : [ "employeeId", "validFrom", "validTo" ]
+      },
+      "TempWarehouse" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "branchName", "id", "name" ]
       },
       "Terms" : {
         "type" : "object",

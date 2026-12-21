@@ -10162,6 +10162,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/temperature/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nuqtalar va bugungi oʻlchovlar
+         * @description TK-5: ombor tanlanmasa — xodim filialining birinchi ombori. Har nuqta: meʼyor, bugungi oʻlchovlar, ertalabki (12:00 gacha) va kunduzgi (12:00 dan keyin) oʻlchov bor-yoʻqligi, hozir kerakligi.
+         */
+        get: operations["temperaturePoints"];
+        put?: never;
+        /**
+         * Nuqta qoʻshish
+         * @description TK-5: sovutkich yoki xona, meʼyor (°C, min < max); omborda nomi takrorlanmaydi.
+         */
+        post: operations["temperaturePointCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/points/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Nuqtani tahrirlash
+         * @description TK-5: nom, meʼyor, faol/nofaol. Oldingi oʻlchovlar oʻz meʼyori bilan qoladi.
+         */
+        put: operations["temperaturePointUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/points/{id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oʻlchov yozish
+         * @description TK-5: harorat −40…+60 °C. Meʼyordan tashqarida sabab va chora majburiy — Direktor va Ombor mudiriga xabar ketadi. Yozuv oʻzgartirilmaydi va oʻchirilmaydi.
+         */
+        post: operations["temperatureReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Harorat jurnali
+         * @description TK-5: ombor boʻyicha davrdagi oʻlchovlar (yangisi birinchi, ≤ 2000). Davr ≤ 366 kun; boʻsh — oxirgi 30 kun.
+         */
+        get: operations["temperatureReadings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temperature/readings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Harorat jurnali .xlsx
+         * @description TK-5: tekshiruv (GDP) uchun — sana, nuqta, harorat, meʼyor, holat, sabab, chora, xodim.
+         */
+        get: operations["temperatureReadingsExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transfers/overview": {
         parameters: {
             query?: never;
@@ -22018,6 +22122,95 @@ export interface components {
             url?: string;
             username?: string;
         };
+        TempPoint: {
+            active: boolean;
+            /** @description Kunduzgi oʻlchov (12:00 dan keyin) bor */
+            afternoon: boolean;
+            /** @description Hozir oʻlchov kerak: ertalab — ertalabkisi yoʻq; kunduz — kunduzgisi yoʻq */
+            due: boolean;
+            /** Format: int64 */
+            id: number;
+            maxC: string;
+            /** @description Meʼyor, °C («2.0») */
+            minC: string;
+            /** @description Ertalabki oʻlchov (12:00 gacha) bor */
+            morning: boolean;
+            name: string;
+            /** @description Bugungi oʻlchovlar (vaqt boʻyicha) */
+            today: components["schemas"]["TempReading"][];
+            /** Format: int64 */
+            warehouseId: number;
+        };
+        TempPointRequest: {
+            /** @description Boʻsh — faol */
+            active?: boolean;
+            maxC: string;
+            minC: string;
+            name: string;
+            /** Format: int64 */
+            warehouseId: number;
+        };
+        TempPointsView: {
+            /** Format: int32 */
+            due: number;
+            /**
+             * Format: int32
+             * @description Ertalabki oʻlchovi qilinmagan faol nuqtalar (12:00 dan keyin)
+             */
+            missedMorning: number;
+            points: components["schemas"]["TempPoint"][];
+            /** @description Hozirgi navbat: MORNING yoki AFTERNOON */
+            slot: string;
+            /** Format: date */
+            today: string;
+            /**
+             * Format: int64
+             * @description Tanlangan ombor (omborlar yoʻq boʻlsa — boʻsh)
+             */
+            warehouseId?: number;
+            warehouses: components["schemas"]["TempWarehouse"][];
+        };
+        TempReading: {
+            action?: string;
+            by: string;
+            /** Format: int64 */
+            id: number;
+            maxC: string;
+            /** Format: date-time */
+            measuredAt: string;
+            /** @description Meʼyor (oʻlchov paytida), °C */
+            minC: string;
+            outOfRange: boolean;
+            point: string;
+            /** Format: int64 */
+            pointId: number;
+            reason?: string;
+            /** @description Harorat, °C («4.5») */
+            valueC: string;
+            warehouse: string;
+            /** Format: int64 */
+            warehouseId: number;
+        };
+        TempReadingRequest: {
+            /** @description Koʻrilgan chora — meʼyordan tashqarida majburiy */
+            action?: string;
+            /** @description Meʼyordan tashqarida — majburiy */
+            reason?: string;
+            /** @description Harorat, °C: −40…+60, bitta kasr xona («4.5» yoki «4,5») */
+            valueC: string;
+        };
+        TempReadingsView: {
+            /** Format: date */
+            from: string;
+            /** Format: int32 */
+            outOfRange: number;
+            rows: components["schemas"]["TempReading"][];
+            /** Format: date */
+            to: string;
+            truncated: boolean;
+            /** Format: int64 */
+            warehouseId: number;
+        };
         TempRequest: {
             /** Format: int64 */
             employeeId: number;
@@ -22026,6 +22219,14 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo: string;
+        };
+        TempWarehouse: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         Terms: {
             /** Format: int64 */
@@ -37569,6 +37770,150 @@ export interface operations {
         responses: {
             /** @description No Content */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    temperaturePoints: {
+        parameters: {
+            query?: {
+                warehouseId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempPointsView"];
+                };
+            };
+        };
+    };
+    temperaturePointCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempPoint"];
+                };
+            };
+        };
+    };
+    temperaturePointUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempPointRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempPoint"];
+                };
+            };
+        };
+    };
+    temperatureReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TempReadingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempReading"];
+                };
+            };
+        };
+    };
+    temperatureReadings: {
+        parameters: {
+            query: {
+                warehouseId: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TempReadingsView"];
+                };
+            };
+        };
+    };
+    temperatureReadingsExport: {
+        parameters: {
+            query: {
+                warehouseId: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
