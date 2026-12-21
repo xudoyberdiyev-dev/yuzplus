@@ -8037,7 +8037,7 @@ export interface paths {
          * Oylik akt toʻplami
          * @description Filialda oy davomida harakati boʻlgan yoki oy oxirida qoldigʻi bor har mijozga akt; shu davrga akti borlar oʻtkazib yuboriladi.
          */
-        post: operations["batch_1"];
+        post: operations["batch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9950,7 +9950,7 @@ export interface paths {
          * Partiya kartasi (BatchPanel)
          * @description Partiya × zona: muddat, taqsimot (mavjud / band / yopiq), tafsilotlar, kirim hujjati va shu zonadagi barcha harakatlar (qoldiq bilan). Filial doirasida.
          */
-        get: operations["batch"];
+        get: operations["batch_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20627,7 +20627,7 @@ export interface components {
         };
         ReconBatchRequest: {
             /** Format: int64 */
-            branchId?: number;
+            branchId: number;
             /**
              * @description Oy: YYYY-MM
              * @example 2026-11
@@ -35267,7 +35267,7 @@ export interface operations {
             };
         };
     };
-    batch_1: {
+    batch: {
         parameters: {
             query?: never;
             header?: never;
@@ -37879,7 +37879,7 @@ export interface operations {
             };
         };
     };
-    batch: {
+    batch_1: {
         parameters: {
             query: {
                 batchId: number;

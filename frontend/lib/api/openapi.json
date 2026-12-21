@@ -17574,7 +17574,7 @@
     "/api/reconciliations/batch" : {
       "post" : {
         "description" : "Filialda oy davomida harakati boʻlgan yoki oy oxirida qoldigʻi bor har mijozga akt; shu davrga akti borlar oʻtkazib yuboriladi.",
-        "operationId" : "batch_1",
+        "operationId" : "batch",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -21684,7 +21684,7 @@
     "/api/stock/batch" : {
       "get" : {
         "description" : "Partiya × zona: muddat, taqsimot (mavjud / band / yopiq), tafsilotlar, kirim hujjati va shu zonadagi barcha harakatlar (qoldiq bilan). Filial doirasida.",
-        "operationId" : "batch",
+        "operationId" : "batch_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "batchId",
@@ -47064,7 +47064,7 @@
             "example" : "2026-11"
           }
         },
-        "required" : [ "month" ]
+        "required" : [ "branchId", "month" ]
       },
       "ReconBatchResult" : {
         "type" : "object",
