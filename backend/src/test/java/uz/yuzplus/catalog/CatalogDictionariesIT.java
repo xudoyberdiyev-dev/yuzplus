@@ -153,6 +153,54 @@ class CatalogDictionariesIT {
     }
 
     @Test
+    void unitScaleNeedsModuleAndUnusedUnit() throws Exception {
+        // KS5-1: birlik aniqligi 0..3; noldan katta — faqat «Kasr miqdor» moduli bilan; mahsulotda ishlatilgan birlikda oʻzgarmaydi
+        Cookie admin = loginAs("ADMIN", branch());
+        String name = "Kilogramm " + UUID.randomUUID().toString().substring(0, 4);
+        long id = id(mvc.perform(json(post("/api/dictionaries/UNIT"), admin, "{\"name\":\"" + name + "\",\"shortName\":\"kg\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.scale").value(0))
+                .andReturn());
+        mvc.perform(json(post("/api/dictionaries/UNIT"), admin, "{\"name\":\"X " + name + "\",\"scale\":3}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("dictionary.unitScaleModule"));
+        jdbc.sql("INSERT INTO company_feature (key, enabled) VALUES ('mod_fractional_qty', true) ON CONFLICT (key) DO UPDATE SET enabled = true")
+                .update();
+        try {
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"scale\":4}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("dictionary.unitScale"));
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"scale\":3}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scale").value(3));
+            // scale yuborilmasa — oʻzgarmaydi
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"shortName\":\"kg\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scale").value(3));
+            // Boshqa turlarda har doim 0
+            mvc.perform(json(post("/api/dictionaries/CATEGORY"), admin, "{\"name\":\"Kat " + name + "\",\"scale\":2}"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.scale").value(0));
+            jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n))")
+                    .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                    .param("n", "Shakar " + name)
+                    .param("u", id)
+                    .update();
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + "\",\"scale\":0}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("dictionary.unitScaleUsed"));
+            // Nomni oʻzgartirish (scale oʻsha) — mumkin
+            mvc.perform(json(put("/api/dictionaries/UNIT/" + id), admin, "{\"name\":\"" + name + " (kg)\",\"scale\":3}"))
+                    .andExpect(status().isOk());
+            // Bazada ham himoya (trigger)
+            org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+                    () -> jdbc.sql("UPDATE unit SET scale = 0 WHERE id = :id").param("id", id).update());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_fractional_qty'").update();
+        }
+    }
+
+    @Test
     void vehiclesAreBranchScoped() throws Exception {
         long own = branch();
         long other = branch();
