@@ -25,11 +25,10 @@ export function pageAllowed(permissions: string[] | undefined, pathname: string)
   return !rule || canAny(permissions ? { permissions } : undefined, rule[1]);
 }
 
-/** KS1-2: kompaniya moduliga tegishli sahifalar — modul oʻchiq boʻlsa «Modul yoqilmagan» (server ham `module.off` qaytaradi). */
+/** KS1-2: kompaniya moduliga tegishli sahifalar («Reysim» veb-paneli — haydovchi ilovasi moduliga bogʻlanmaydi: yetkazish faqat haydovchi orqali) — modul oʻchiq boʻlsa «Modul yoqilmagan» (server ham `module.off` qaytaradi). */
 export const PAGE_MODULE: [prefix: string, module: ModuleKey][] = [
   ["/marking", "mod_marking"],
   ["/reserve-codes", "mod_marking"],
-  ["/driver", "mod_driver_app"],
   ["/expiry", "mod_batch_expiry"],
 ];
 

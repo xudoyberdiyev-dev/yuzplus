@@ -270,7 +270,7 @@ export const navigation: NavGroup[] = [
         panel: "marker",
         module: "mod_marking",
       },
-      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver", module: "mod_driver_app" },
+      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
       // V1Y-3 (K3): rahbarga panellar kuzatuvi (faqat koʻrish) — Direktor, Bosh admin, Filial rahbari
       { key: "panelMonitor", label: "Panellar kuzatuvi", href: "/panel-monitor", icon: Eye, anyOf: ["panels.monitor"] },
     ],
@@ -456,7 +456,7 @@ export const navigationV2: NavGroup[] = [
         panel: "marker",
         module: "mod_marking",
       },
-      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver", module: "mod_driver_app" },
+      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
     ],
   },
   {

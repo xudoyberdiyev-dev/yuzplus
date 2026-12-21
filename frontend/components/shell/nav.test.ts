@@ -311,11 +311,11 @@ describe("KS1-2 kompaniya modullari", () => {
     for (const v2 of [false, true]) {
       const off = keys([], v2);
       expect(off).not.toContain("marking");
-      expect(off).not.toContain("driver");
+      expect(off).toContain("driver"); // «Reysim» veb-paneli — ilova moduliga bogʻliq emas
       expect(off).not.toContain("expiry");
       expect(off).toContain("stock");
       const on = keys(["mod_marking", "mod_driver_app", "mod_batch_expiry"], v2);
-      expect(on).toEqual(expect.arrayContaining(["marking", "driver", "expiry", "stock"]));
+      expect(on).toEqual(expect.arrayContaining(["marking", "expiry", "stock"]));
     }
   });
 
