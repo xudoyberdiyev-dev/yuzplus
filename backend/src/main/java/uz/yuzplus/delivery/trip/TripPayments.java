@@ -56,8 +56,11 @@ class TripPayments {
     private final CustomerPayments payments;
     private final Notifications notifications;
     private final AuditLog audit;
+    private final DebtConfirmations confirmations;
 
-    TripPayments(JdbcClient jdbc, PartyLedger ledger, CustomerPayments payments, Notifications notifications, AuditLog audit) {
+    TripPayments(JdbcClient jdbc, PartyLedger ledger, CustomerPayments payments, Notifications notifications, AuditLog audit,
+            DebtConfirmations confirmations) {
+        this.confirmations = confirmations;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.payments = payments;
@@ -66,17 +69,18 @@ class TripPayments {
     }
 
     private record StopInfo(long branchId, String tripNumber, long driverId, long customerId, String customer, String paymentType, String orderNumber,
-            long orderCreatedBy) {}
+            long orderCreatedBy, long orderId) {}
 
     private StopInfo info(long stopId) {
         return jdbc.sql("""
                 SELECT t.branch_id, t.number AS trip, t.driver_id, o.customer_id, c.name AS customer, o.payment_type, o.number AS order_number,
-                       o.created_by
+                       o.created_by, o.id AS order_id
                 FROM trip_stop s JOIN trip t ON t.id = s.trip_id JOIN sales_order o ON o.id = s.order_id JOIN counterparty c ON c.id = o.customer_id
                 WHERE s.id = :s""")
                 .param("s", stopId)
                 .query((rs, n) -> new StopInfo(rs.getLong("branch_id"), rs.getString("trip"), rs.getLong("driver_id"), rs.getLong("customer_id"),
-                        rs.getString("customer"), rs.getString("payment_type"), rs.getString("order_number"), rs.getLong("created_by")))
+                        rs.getString("customer"), rs.getString("payment_type"), rs.getString("order_number"), rs.getLong("created_by"),
+                        rs.getLong("order_id")))
                 .single();
     }
 
@@ -132,6 +136,8 @@ class TripPayments {
             // Online summa tasdiqlanmaguncha qarzni kamaytirmaydi — limit faqat naqd bilan tekshiriladi
             checkLimit(s, c);
         }
+        // V2-M4-1: qarzga qolgan summa — mijoz tasdigʻi (imzo bor/yoʻq)
+        confirmations.record(s.branchId(), stopId, tripId, s.orderId(), s.customerId(), s.driverId(), debt);
         audit.record(AuditEntry.of("trip.payment", "trip", tripId).change(null, Map.of("stop", stopId, "cash", c.toString(), "online", o.toString(),
                 "method", method == null ? "-" : method.name(), "debt", debt.toString())));
         return new StopPay(c, o, debt);

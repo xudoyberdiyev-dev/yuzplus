@@ -4563,6 +4563,11 @@ class OrderIT {
         for (long s : stops) {
             photo(trip, s, driverSession);
         }
+        // V2-M4-1: 2-bekatda mijoz imzosi bor — qarz tasdiqlangan boʻladi
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stops[1] + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "s.png", "image/png", new byte[] {4, 5}))
+                        .param("signature", "true").with(csrf()).cookie(driverSession))
+                .andExpect(status().isCreated());
 
         // HD2: aralash (naqd 600 + online 400 Click) — to'liq; usulsiz online / ortiqcha summa taqiqlanadi
         String d1 = base + "/stops/" + stops[0] + "/deliver";
@@ -4604,6 +4609,34 @@ class OrderIT {
                 .andExpect(jsonPath("$.stops[2].debtRequest").value("APPROVED"))
                 .andExpect(jsonPath("$.stops[2].cashCollected").doesNotExist());
         assertThat(debt(c3)).isEqualTo("1000.00");
+
+        // V2-M4-1: qarz tasdigʻi — toʻliq toʻlangan bekatda yozuv yoʻq; imzoli — CONFIRMED; faqat rasm — UNCONFIRMED
+        assertThat(jdbc.sql("SELECT count(*) FROM debt_confirmation WHERE stop_id = :s").param("s", stops[0]).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT status || ':' || evidence || ':' || amount FROM debt_confirmation WHERE stop_id = :s").param("s", stops[1])
+                .query(String.class).single()).isEqualTo("CONFIRMED:SIGNATURE:1700.00");
+        long dc3 = jdbc.sql("SELECT id FROM debt_confirmation WHERE stop_id = :s AND status = 'UNCONFIRMED' AND evidence = 'PHOTO' AND amount = 1000")
+                .param("s", stops[2]).query(Long.class).single();
+        mvc.perform(get("/api/debt-confirmations").cookie(driverSession)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/debt-confirmations").param("branchId", String.valueOf(p.branchId())).param("status", "UNCONFIRMED").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + dc3 + ")].orderId").value(hasItem((int) o3)))
+                .andExpect(jsonPath("$[?(@.stopId == " + stops[1] + ")]").isEmpty());
+        String dcUrl = "/api/debt-confirmations/" + dc3 + "/decide";
+        send(post(dcUrl), driverSession, "{\"decision\":\"CONFIRMED\",\"note\":\"x\"}").andExpect(status().isForbidden());
+        send(post(dcUrl), manager, "{\"decision\":\"CUSTOMER_CLAIMS_PAID\",\"note\":\" \"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.debtConfirmNoteRequired"));
+        send(post(dcUrl), manager, "{\"decision\":\"CUSTOMER_CLAIMS_PAID\",\"note\":\"Dorixona mudiri: naqd haydovchiga berdik\"}")
+                .andExpect(status().isNoContent());
+        send(post(dcUrl), manager, "{\"decision\":\"CONFIRMED\",\"note\":\"Telefonda tasdiqladi\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.debtConfirmDecided"));
+        assertThat(notificationsOf(driver, "trip.debtClaimPaid")).isEqualTo(1);
+        // Mijoz qarzi oʻzgarmaydi (javobgarlik qatlami); yozuv oʻchirilmaydi va qaror qayta yozilmaydi
+        assertThat(debt(c3)).isEqualTo("1000.00");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE debt_confirmation SET status = 'CONFIRMED', evidence = 'MANAGER' WHERE id = :i")
+                .param("i", dc3).update()).hasMessageContaining("oʻzgartirilmaydi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM debt_confirmation WHERE id = :i").param("i", dc3).update())
+                .hasMessageContaining("oʻchirilmaydi");
+
         // Naqd bor — kassir qabul qilguncha «Qaytish kutilmoqda»
         send(post(base + "/finish"), driverSession, "").andExpect(jsonPath("$.status").value("RETURN_WAIT"));
 
