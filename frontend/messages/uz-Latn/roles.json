@@ -345,6 +345,7 @@
     "kpi_view": "Operatorlar KPI: koʻrish va eksport",
     "kpi_plan": "Savdo rejalari: yaratish va tahrirlash",
     "opening_lock": "Boshlangʻich qoldiqni yakunlash (qulflash)",
-    "products_merge": "Mahsulotlar: dublikat kartalarni birlashtirish"
+    "products_merge": "Mahsulotlar: dublikat kartalarni birlashtirish",
+    "recall_manage": "Seriyani qaytarib olish (rekolkatsiya)"
   }
 }

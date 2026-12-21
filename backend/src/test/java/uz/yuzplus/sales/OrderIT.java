@@ -3721,6 +3721,48 @@ class OrderIT {
     }
 
     @Test
+    void recallTraceShowsStockAndCustomersOfSeries() throws Exception {
+        // TK-4/1: seriya izi — qoldiq (zona boʻyicha), mijozlarga ketgani; filial filtri, ruxsat, kalit
+        Place p = place();
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        CashTrip ct = cashTrip(p, 2, "2000", "2000");
+        record Sold(long product, long batch, String number) {}
+        Sold sold = jdbc.sql("""
+                SELECT l.product_id, l.batch_id, b.number FROM sale_line l JOIN sale s ON s.id = l.sale_id JOIN batch b ON b.id = l.batch_id
+                WHERE s.customer_id = :c LIMIT 1""")
+                .param("c", ct.customers()[0])
+                .query((rs, n) -> new Sold(rs.getLong(1), rs.getLong(2), rs.getString(3))).single();
+        int stock = jdbc.sql("SELECT coalesce(sum(qty), 0)::int FROM stock_balance WHERE batch_id = :b").param("b", sold.batch())
+                .query(Integer.class).single();
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        String url = "/api/recalls/trace?productId=" + sold.product() + "&series=";
+        mvc.perform(get(url + " " + sold.number().toLowerCase(java.util.Locale.ROOT) + " ").cookie(keeper))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.batches[0].series").value(sold.number()))
+                .andExpect(jsonPath("$.totals.stock").value(stock))
+                .andExpect(jsonPath("$.totals.sold").value(4))
+                .andExpect(jsonPath("$.totals.returned").value(0))
+                .andExpect(jsonPath("$.totals.atCustomers").value(4))
+                .andExpect(jsonPath("$.totals.customers").value(2))
+                .andExpect(jsonPath("$.customers[*].customerId", hasItem((int) ct.customers()[1])));
+        // boshqa filial xodimi bu filial sotuvlarini koʻrmaydi
+        Place other = place();
+        mvc.perform(get(url + sold.number()).cookie(loginAs("WAREHOUSE_MANAGER", other.branchId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.sold").value(0))
+                .andExpect(jsonPath("$.totals.stock").value(0));
+        mvc.perform(get(url + "  ").cookie(keeper)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("recall.seriesRequired"));
+        mvc.perform(get(url + sold.number()).cookie(loginAs("OPERATOR", p.branchId()))).andExpect(status().isForbidden());
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        try {
+            mvc.perform(get(url + sold.number()).cookie(keeper)).andExpect(status().isForbidden());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        }
+    }
+
+    @Test
     void tripCashOverageGoesToChosenCustomerAndParallelAcceptIsSingle() throws Exception {
         Place p = place();
         CashTrip ct = cashTrip(p, 1, "1000", "1000");
