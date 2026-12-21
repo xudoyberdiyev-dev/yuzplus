@@ -398,9 +398,6 @@ class Recalls {
         if (!"ACTIVE".equals(h.status())) {
             throw YuzplusException.conflict("recall.closed");
         }
-        if (actor.employeeId() == null) {
-            throw YuzplusException.forbidden("auth.forbidden");
-        }
         // Seriya qoldiq satrlari qulflanadi (ZK/QM qabuli/chiqim bilan parallel holatda tekshiruv eskirmasin); tartib — (zona, partiya)
         jdbc.sql("SELECT 1 FROM stock_balance WHERE batch_id IN" + SERIES_BATCHES + "ORDER BY zone_id, batch_id FOR UPDATE")
                 .param("id", id).query(Integer.class).list();
