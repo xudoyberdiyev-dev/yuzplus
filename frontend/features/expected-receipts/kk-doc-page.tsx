@@ -17,6 +17,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { parseUzDate } from "@/features/counterparties/api";
 import { useWarehouses, zoneLabel } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
@@ -68,6 +69,8 @@ function View({ doc }: { doc: KkDetail }) {
   const t = useTranslations("expectedReceipts");
   const td = useTranslations("expectedReceipts.doc");
   const me = useMe();
+  // KS4: «Partiya va muddat» moduli oʻchiq — qabulda muddat soʻralmaydi (partiya muddatsiz)
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const approve = useApproveExpectedReceipt();
   const cancel = useCancelExpectedReceipt();
   const close = useCloseExpectedReceipt();
@@ -119,11 +122,11 @@ function View({ doc }: { doc: KkDetail }) {
       const r = recv[l.id];
       if (!r || r.qty.trim() === "" || r.qty.trim() === "0") continue;
       const qty = Number(r.qty);
-      const expiry = parseUzDate(r.expiry);
+      const expiry = expiryOn ? parseUzDate(r.expiry) : undefined;
       if (!Number.isInteger(qty) || qty <= 0 || qty > l.remainingQty)
         return setRecvError(td("errQty", { n: l.lineNo, max: l.remainingQty }));
-      if (!r.batch.trim() || !expiry) return setRecvError(td("errBatch", { n: l.lineNo }));
-      lines.push({ expectedLineId: l.id, qty, batchNumber: r.batch.trim(), expiryDate: expiry, zoneId: Number(zone) });
+      if (!r.batch.trim() || (expiryOn && !expiry)) return setRecvError(td("errBatch", { n: l.lineNo }));
+      lines.push({ expectedLineId: l.id, qty, batchNumber: r.batch.trim(), expiryDate: expiry ?? undefined, zoneId: Number(zone) });
     }
     if (!zone) return setRecvError(td("errZone"));
     if (lines.length === 0) return setRecvError(td("errNothing"));
@@ -448,14 +451,16 @@ function View({ doc }: { doc: KkDetail }) {
                 value={recv[l.id]?.batch ?? ""}
                 onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], batch: v } }))}
               />
-              <TextField
-                label={td("rExpiry")}
-                size="sm"
-                variant="date"
-                value={recv[l.id]?.expiry ?? ""}
-                placeholder={td("datePlaceholder")}
-                onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], expiry: v } }))}
-              />
+              {expiryOn ? (
+                <TextField
+                  label={td("rExpiry")}
+                  size="sm"
+                  variant="date"
+                  value={recv[l.id]?.expiry ?? ""}
+                  placeholder={td("datePlaceholder")}
+                  onChange={(v) => setRecv((r) => ({ ...r, [l.id]: { ...r[l.id], expiry: v } }))}
+                />
+              ) : null}
             </div>
           ))}
         </div>
