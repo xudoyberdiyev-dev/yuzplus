@@ -33,6 +33,19 @@ class MoneyTest {
     }
 
     @Test
+    void fractionalQuantityRoundsOnceHalfUp() {
+        // KS5: 1,250 kg × 12 345,67 = 15 432,0875 → 15 432,09
+        assertThat(Money.of("12345.67").times(1250, 3)).isEqualTo(Money.of("15432.09"));
+        // 0,5 l × 0,01 = 0,005 → 0,01 (HALF_UP)
+        assertThat(Money.of("0.01").times(500, 3)).isEqualTo(Money.of("0.01"));
+        // 0,4 × 0,01 = 0,004 → 0,00
+        assertThat(Money.of("0.01").times(4, 1)).isEqualTo(Money.ZERO);
+        // scale 0 — oddiy koʻpaytirish bilan bir xil
+        assertThat(Money.of("12500.50").times(3, 0)).isEqualTo(Money.of("12500.50").times(3));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of(1).times(1, 4)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void arithmeticKeepsScale() {
         Money price = Money.of("12500.50");
         assertThat(price.times(3)).isEqualTo(Money.of("37501.50"));

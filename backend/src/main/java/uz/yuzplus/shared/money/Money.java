@@ -40,6 +40,18 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
         return new Money(amount.multiply(BigDecimal.valueOf(quantity)));
     }
 
+    /**
+     * KS5: kasr miqdorga koʻpaytirish. {@code quantity} — bazadagi butun «kichik birlik» (haqiqiy × 10^{@code qtyScale}),
+     * masalan 1,250 kg = 1250 (scale 3). Summa = narx × quantity / 10^scale, bitta yaxlitlash HALF_UP (tiyingacha).
+     * scale 0 boʻlsa — {@link #times(long)} bilan bir xil.
+     */
+    public Money times(long quantity, int qtyScale) {
+        if (qtyScale < 0 || qtyScale > 3) {
+            throw new IllegalArgumentException("qtyScale 0..3: " + qtyScale);
+        }
+        return new Money(amount.multiply(BigDecimal.valueOf(quantity, qtyScale)));
+    }
+
     public boolean isNegative() {
         return amount.signum() < 0;
     }

@@ -31,6 +31,7 @@ import uz.yuzplus.catalog.product.ProductModels.Ref;
 import uz.yuzplus.catalog.product.ProductModels.ViewCounts;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -905,7 +906,7 @@ public class Products {
                 form == null ? null : DosageForm.valueOf(form), rs.getString("dose"), rs.getString("unit"), (Integer) rs.getObject("pack_qty"),
                 rs.getString("barcode"), rs.getString("ikpu"), rs.getString("farm_id"), rs.getString("supply_employee"),
                 rs.getBoolean("controlled"), rs.getBoolean("marked"), rs.getBoolean("prescription"), vat(rs.getBigDecimal("vat_rate")),
-                (Integer) rs.getObject("min_qty"), (Integer) rs.getObject("max_qty"), rs.getLong("stock"),
+                Rows.intOrNull(rs, "min_qty"), Rows.intOrNull(rs, "max_qty"), rs.getLong("stock"),
                 price == null ? null : new uz.yuzplus.shared.money.Money(price).toString(), rs.getString("note"), rs.getBoolean("active"), null,
                 rs.getString("location"), rs.getString("mnn"));
     }

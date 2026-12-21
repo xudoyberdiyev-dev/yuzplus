@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -450,7 +451,7 @@ class AvgSales {
                 .param("b", b).param("ids", ids).param("f", Date.valueOf(start)).param("t", Date.valueOf(today))
                 .query((RowCallbackHandler) rs -> {
                     days.computeIfAbsent(rs.getLong("product_id"), k -> new HashMap<>()).put(rs.getDate("day").toLocalDate(),
-                            new AvgSalesMath.Day(rs.getInt("sold"), rs.getInt("returned"), (Integer) rs.getObject("closing_stock")));
+                            new AvgSalesMath.Day(rs.getInt("sold"), rs.getInt("returned"), Rows.intOrNull(rs, "closing_stock")));
                 });
         Map<Long, Integer> opening = new HashMap<>();
         jdbc.sql("""
@@ -460,7 +461,7 @@ class AvgSales {
                 FROM product i WHERE i.id IN (:ids)""")
                 .param("b", b).param("ids", ids).param("f", Date.valueOf(start))
                 .query((RowCallbackHandler) rs -> {
-                    opening.put(rs.getLong("id"), (Integer) rs.getObject("c"));
+                    opening.put(rs.getLong("id"), Rows.intOrNull(rs, "c"));
                 });
         Map<Long, Supply> supplies = supplies(b, ids);
         Map<Long, Stock> stock = stock(b, ids);
