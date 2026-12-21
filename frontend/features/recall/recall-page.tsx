@@ -57,7 +57,7 @@ export function RecallPage() {
         <p className="mt-1 text-[13px] text-text-secondary">{t("lead")}</p>
       </div>
 
-      <form onSubmit={submit} className="mb-6 flex flex-wrap items-end gap-3">
+      <form onSubmit={submit} className="mb-6 flex flex-wrap items-start gap-3">
         <div className="w-full max-w-md">
           <Select
             label={t("product")}
@@ -73,12 +73,15 @@ export function RecallPage() {
             required
           />
         </div>
-        <div className="w-56">
+        <div className="w-72">
           <TextField label={t("series")} value={series} onChange={setSeries} hint={t("seriesHint")} required />
         </div>
-        <Button type="submit" disabled={!product || !series.trim()} loading={trace.isFetching}>
-          {t("find")}
-        </Button>
+        {/* maydon yorligʻi balandligida — tugma maydonlar bilan bir qatorda */}
+        <div className="pt-6">
+          <Button type="submit" disabled={!product || !series.trim()} loading={trace.isFetching}>
+            {t("find")}
+          </Button>
+        </div>
       </form>
 
       {query === null ? (
