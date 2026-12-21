@@ -34,8 +34,6 @@ class Custody implements CustodyJournal {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
-    @Override
     @Transactional(readOnly = true)
     public Money driverBalance(long driverId) {
         return new Money(jdbc.sql("""
@@ -47,6 +45,8 @@ class Custody implements CustodyJournal {
                 .single());
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void move(Actor actor, long branchId, Event event, Party from, Party to, Money amount, Ref ref, String note) {
         Objects.requireNonNull(event);
         Objects.requireNonNull(from);
