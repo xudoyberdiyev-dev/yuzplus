@@ -19,7 +19,7 @@ import { useBranchList, useWarehouses, zoneLabel } from "@/features/organization
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatQuantity, hasExpiry } from "@/lib/format";
 import { TRANSFER_RECEIVE, useReceiveWarehouseTransfer, useWarehouseTransfer, type WarehouseTransferDetail } from "./api";
 import { okSteps } from "./doc-model";
 import { RECEIVE_REASONS, receivePlan, type ReceiveReason, type ReceiveRow, type RowError } from "./receive-model";
@@ -192,7 +192,8 @@ function Receive({ doc }: { doc: WarehouseTransferDetail }) {
                     <td className="px-4 py-3">
                       <p className="font-medium text-text-primary">{l.productName}</p>
                       <p className="font-mono text-caption text-text-secondary">
-                        {l.batchNumber} · {day(l.expiryDate)}
+                        {l.batchNumber}
+                        {hasExpiry(l.expiryDate) ? ` · ${day(l.expiryDate)}` : ""}
                       </p>
                     </td>
                     <td className="px-2 py-3 text-right tabular-nums">{formatQuantity(l.qty)}</td>

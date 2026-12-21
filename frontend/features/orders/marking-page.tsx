@@ -55,7 +55,7 @@ import { makeBundle } from "@/lib/api/bundle";
 import { ApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatQuantity, hasExpiry } from "@/lib/format";
 import { GS, parseGs1 } from "@/lib/gs1";
 import { useLivePoll } from "@/lib/live";
 import { scanFeedback } from "@/lib/scan-feedback";
@@ -789,7 +789,10 @@ function ActiveMarking({ work }: { work: MarkWork }) {
                 </div>
                 <div className="text-caption text-text-secondary">
                   {l.batches
-                    .map((b) => `${b.batch} · ${day(b.expiryDate)} — ${formatQuantity(b.scanned)} / ${formatQuantity(b.qty)}`)
+                    .map(
+                      (b) =>
+                        `${b.batch}${hasExpiry(b.expiryDate) ? ` · ${day(b.expiryDate)}` : ""} — ${formatQuantity(b.scanned)} / ${formatQuantity(b.qty)}`,
+                    )
                     .join("; ")}
                 </div>
               </li>

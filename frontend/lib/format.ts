@@ -72,6 +72,11 @@ function parts(date: Date): Record<string, string> {
 /** KS4: muddatsiz partiya («Partiya va muddat» moduli oʻchiq kompaniya) — bazada 9999-12-31, ekranda «—». */
 export const NO_EXPIRY = "9999-12-31";
 
+/** KS4: partiyada haqiqiy muddat bormi (muddatsiz partiyada qatorlarda «· —» oʻrniga muddat qismi tushib qoladi). */
+export function hasExpiry(iso: string | null | undefined): iso is string {
+  return Boolean(iso) && iso !== NO_EXPIRY;
+}
+
 export function formatDate(date: Date): string {
   const p = parts(date);
   if (p.year === "9999") return "—";

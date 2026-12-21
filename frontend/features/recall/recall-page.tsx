@@ -37,7 +37,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney, formatQuantity, hasExpiry } from "@/lib/format";
 import { recallKpis } from "./recall-model";
 
 type Trace = components["schemas"]["RecallTrace"];
@@ -390,7 +390,9 @@ function TraceView({ data, loading, onClosed }: { data: Trace | undefined; loadi
             <p className="text-[13px] text-text-secondary">
               <span className="font-medium text-text-primary">{data.product}</span>
               {" · "}
-              {t("batches", { list: data.batches.map((b) => `${b.series} (${day(b.expiryDate)})`).join(", ") })}
+              {t("batches", {
+                list: data.batches.map((b) => (hasExpiry(b.expiryDate) ? `${b.series} (${day(b.expiryDate)})` : b.series)).join(", "),
+              })}
             </p>
             {data.activeRecall ? null : <RecallAction data={data} />}
           </div>

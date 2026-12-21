@@ -32,7 +32,7 @@ import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { formatDate, formatQuantity, hasExpiry } from "@/lib/format";
 import { AddFound } from "./add-found";
 import {
   IN_COUNT,
@@ -241,7 +241,7 @@ function Screen({ doc }: { doc: InventoryCountDetail }) {
                       <span className="flex flex-wrap items-center gap-2 text-[13px] text-text-secondary">
                         {l.location ? <span className="font-medium text-text-primary">{l.location} ·</span> : null}
                         <span className="font-mono text-text-primary">{l.batchNumber}</span>
-                        <span className={expired ? "text-danger" : undefined}>{day(l.expiryDate)}</span>
+                        {hasExpiry(l.expiryDate) ? <span className={expired ? "text-danger" : undefined}>{day(l.expiryDate)}</span> : null}
                         {expired ? <span className="text-danger">{t("doc.toQuar")}</span> : null}
                         {open && l.bookQty != null ? <span>· {t("doc.bookN", { n: formatQuantity(l.bookQty) })}</span> : null}
                         {l.added ? <span>· {t("doc.foundTag")}</span> : null}

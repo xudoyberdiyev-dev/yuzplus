@@ -9,7 +9,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useWarehouses, ZONE_LABELS, zoneLabel } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
-import { formatDate } from "@/lib/format";
+import { formatDate, hasExpiry } from "@/lib/format";
 import { useInventoryBatches, useSaveCounts, type InventoryCountDetail } from "./api";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
@@ -69,7 +69,7 @@ export function AddFound({ doc, onClose }: { doc: InventoryCountDetail; onClose:
           placeholder={hits.isFetching ? t("addFound.searching") : (hits.data ?? []).length ? t("addFound.pick") : t("addFound.notFound")}
           options={(hits.data ?? []).map((h) => ({
             value: String(h.batchId),
-            label: `${h.productName} · ${h.batchNumber} · ${day(h.expiryDate)}`,
+            label: `${h.productName} · ${h.batchNumber}${hasExpiry(h.expiryDate) ? ` · ${day(h.expiryDate)}` : ""}`,
           }))}
           required
         />

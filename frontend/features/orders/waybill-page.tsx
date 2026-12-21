@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/u
 import { PAYMENT_TYPES } from "@/features/counterparties/api";
 import { useBranchList } from "@/features/organization/api";
 import { ApiError } from "@/lib/api/client";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, hasExpiry } from "@/lib/format";
 import { useOrder } from "./api";
 import { day } from "./orders-page";
 import { parseIds } from "./pick-sheet";
@@ -125,7 +125,9 @@ export function WaybillPage() {
               </td>
               <td className="py-1.5 pr-2 text-caption">
                 {l.reserved.length > 0
-                  ? l.reserved.map((r) => `${r.batch} · ${day(r.expiryDate)} — ${formatQuantity(r.qty)}`).join("; ")
+                  ? l.reserved
+                      .map((r) => `${r.batch}${hasExpiry(r.expiryDate) ? ` · ${day(r.expiryDate)}` : ""} — ${formatQuantity(r.qty)}`)
+                      .join("; ")
                   : "—"}
               </td>
               <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">{formatQuantity(l.qty)}</td>

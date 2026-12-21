@@ -45,7 +45,7 @@ import { useWarehouses, useWarehouseOptions } from "@/features/organization/api"
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatMoney, formatQuantity, hasExpiry } from "@/lib/format";
 import {
   APPROVE_BRANCH,
   APPROVE_DIRECTOR,
@@ -921,7 +921,12 @@ function Editor({
                           {s && s.reserved.length > 0 ? (
                             <span className="mt-1 block text-caption text-text-secondary">
                               {t("drawer.reserve")}{" "}
-                              {s.reserved.map((r) => `${r.batch} × ${formatQuantity(r.qty)} · ${day(r.expiryDate)} · ${r.zone}`).join("; ")}
+                              {s.reserved
+                                .map(
+                                  (r) =>
+                                    `${r.batch} × ${formatQuantity(r.qty)}${hasExpiry(r.expiryDate) ? ` · ${day(r.expiryDate)}` : ""} · ${r.zone}`,
+                                )
+                                .join("; ")}
                             </span>
                           ) : null}
                         </td>

@@ -43,7 +43,7 @@ import { makeBundle } from "@/lib/api/bundle";
 import type { components } from "@/lib/api/schema";
 import { MobileActionBar, usePhone } from "@/components/ui/mobile-action-bar";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatQuantity, hasExpiry } from "@/lib/format";
 import { useOrder } from "./api";
 import { IssueButton } from "./issues";
 import { batchLabel, OtherBatchModal, type PickBatch } from "./other-batch-modal";
@@ -343,7 +343,7 @@ function PlanLine({ line, t }: { line: PlanLineData; t: OrdersT }) {
       {line.reserved.map((r) => (
         <div key={`${r.batch}-${r.zone}`} className="mt-1 flex flex-wrap gap-x-3 text-caption text-text-secondary">
           <span className="font-mono">{r.batch}</span>
-          <span>{t("picking.exp", { date: day(r.expiryDate) })}</span>
+          {hasExpiry(r.expiryDate) ? <span>{t("picking.exp", { date: day(r.expiryDate) })}</span> : null}
           <span>{r.zone}</span>
           <span className="tabular-nums">{t("picking.qty", { qty: formatQuantity(r.qty) })}</span>
         </div>
