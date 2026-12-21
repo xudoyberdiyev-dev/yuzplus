@@ -69,5 +69,6 @@
   "cancel": "Bekor qilish",
   "failed": "Qaytarib olib boʻlmadi",
   "doneTitle": "{number} yaratildi",
-  "doneText": "Karantinga {qty} dona koʻchirildi, {docs} ta hujjat zahirasi boʻshatildi."
+  "doneText": "Karantinga {qty} dona koʻchirildi, {docs} ta hujjat zahirasi boʻshatildi.",
+  "activeLeft": "Sotuv zonalarida yana {qty} dona turibdi (inventarizatsiya ketayotgan yoki boshqa filial ombori) — u sotuvga berilmaydi, ZK bilan Karantinga koʻchiring."
 }

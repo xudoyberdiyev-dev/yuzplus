@@ -3836,6 +3836,9 @@ class OrderIT {
                 .param("r", String.valueOf(recall)).query(Integer.class).single()).isEqualTo(1);
         // blok: yangi buyurtma faqat toza seriyadan zahiralanadi; qaytgan (sotuv zonasiga kelgan) qoldiq ham sotuvga berilmaydi
         addStockTo(p, bad, 3);
+        // shu seriya rekolkatsiyadan keyin yana kirim qilinsa (yangi partiya) — u ham bloklanadi (blok seriya boʻyicha)
+        long again = addBatch(p, prod, series, 1, 6);
+        assertThat(again).isNotEqualTo(bad);
         assertThat(tx.execute(s -> reservations.plan(p.warehouseId(), today(), java.util.Map.of(prod, 10))).get(prod))
                 .extracting(x -> x.batchId() + ":" + x.qty()).containsExactly(good + ":5");
         long o2 = draft(operator, order(p, c, new long[][] {{prod, 5}}));

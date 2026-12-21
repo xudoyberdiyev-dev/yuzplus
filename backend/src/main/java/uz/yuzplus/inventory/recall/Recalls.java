@@ -152,8 +152,8 @@ class Recalls {
         long productId = r.productId();
         String product = jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", productId).query(String.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        // (1) qulf — zahira bilan bir xil (zona, partiya) tartibi
-        jdbc.sql("SELECT 1 FROM stock_balance WHERE product_id = :p ORDER BY zone_id, batch_id FOR UPDATE").param("p", productId)
+        // Bir mahsulotga parallel ikki rekolkatsiya — navbat bilan (takror 409 boʻlsin, unique xatosi emas)
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('batch_recall'), hashtext(:p::text))").param("p", String.valueOf(productId))
                 .query((rs, n) -> 1).list();
         String typed = input.toUpperCase(Locale.ROOT);
         record Found(long id, String number) {}
@@ -167,9 +167,15 @@ class Recalls {
         // Hujjatda seriya — partiyadagi yozilishi (bonus «-B» siz)
         String series = found.stream().map(Found::number).filter(n -> n.toUpperCase(Locale.ROOT).equals(typed)).findFirst()
                 .orElseGet(() -> found.getFirst().number().substring(0, typed.length()));
-        boolean already = jdbc.sql("SELECT EXISTS (SELECT 1 FROM batch_recall_batch WHERE batch_id IN (:b) AND active)")
-                .param("b", batchIds).query(Boolean.class).single();
+        boolean already = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM batch_recall WHERE status = 'ACTIVE' AND product_id = :p AND upper(series) = upper(:s))""")
+                .param("p", productId).param("s", series).query(Boolean.class).single();
         if (already) throw YuzplusException.conflict("recall.alreadyActive", series);
+        // (1) qulf: avval bogʻliq buyurtmalar (savdo moduli, id tartibida), keyin qoldiq satrlari — zahira/yigʻish bilan bir xil
+        // «buyurtma → qoldiq» va (zona, partiya) tartibi
+        events.publishEvent(new BatchRecalled.Starting(batchIds));
+        jdbc.sql("SELECT 1 FROM stock_balance WHERE product_id = :p ORDER BY zone_id, batch_id FOR UPDATE").param("p", productId)
+                .query((rs, n) -> 1).list();
 
         long branchId = actor.branchId() != null ? actor.branchId()
                 : jdbc.sql("SELECT id FROM branch ORDER BY id LIMIT 1").query(Long.class).single();
@@ -231,6 +237,10 @@ class Recalls {
         String note = clip(number + " · " + reason, 500);
         int moved = 0;
         for (var w : byWarehouse.entrySet()) {
+            // Inventarizatsiya ketayotgan omborda harakat yoʻq — qoldiq joyida qoladi (sotuvdan bloklangan), sanoqdan keyin koʻchiriladi
+            boolean counting = jdbc.sql("SELECT EXISTS (SELECT 1 FROM inventory_count WHERE warehouse_id = :w AND status IN ('COUNTING', 'CHECK'))")
+                    .param("w", w.getKey()).query(Boolean.class).single();
+            if (counting) continue;
             long quarantine = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'QUARANTINE' AND active")
                     .param("w", w.getKey()).query(Long.class).optional()
                     .orElseThrow(() -> YuzplusException.conflict("recall.noQuarantine", warehouseNames.get(w.getKey())));
@@ -242,8 +252,12 @@ class Recalls {
             }
         }
 
+        branches.addAll(jdbc.sql("""
+                SELECT DISTINCT w.branch_id FROM stock_balance s JOIN warehouse w ON w.id = s.warehouse_id WHERE s.batch_id IN (:b) AND s.qty > 0
+                UNION SELECT DISTINCT w.branch_id FROM batch_recall_release x JOIN warehouse w ON w.id = x.warehouse_id WHERE x.recall_id = :r""")
+                .param("b", batchIds).param("r", id).query(Long.class).list());
         // (5) savdo moduli — buyurtmalarga «Muammo»
-        events.publishEvent(new BatchRecalled(id, number, product, series, actor.employeeId(), List.copyOf(docs.values())));
+        events.publishEvent(new BatchRecalled(id, number, product, series, actor.employeeId(), batchIds, List.copyOf(docs.values())));
         // (6) bildirishnoma va audit
         for (long b : branches) {
             notifications.notify("recall.manage", b, List.of(), notifications.message("recall", "recall.created", "/recall?id=" + id,
@@ -268,6 +282,10 @@ class Recalls {
         RecallSummary s = summaries(" r.id = :id ", Map.of("id", id)).stream().findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         long own = actor.branchId() == null ? -1L : actor.branchId();
+        // Faol rekolkatsiya — hamma filialga (blok umumiy); yopilgani — faqat oʻz filialiga (roʻyxat bilan bir xil)
+        boolean visible = jdbc.sql("SELECT status = 'ACTIVE' OR :all OR branch_id = :own FROM batch_recall WHERE id = :id")
+                .param("all", actor.allBranches()).param("own", own).param("id", id).query(Boolean.class).single();
+        if (!visible) throw YuzplusException.notFound("error.notFound");
         List<RecallBatch> batches = jdbc.sql("""
                 SELECT b.id, b.number, b.expiry_date, b.produced_on, b.bonus FROM batch_recall_batch rb JOIN batch b ON b.id = rb.batch_id
                 WHERE rb.recall_id = :id ORDER BY b.expiry_date, b.id""")

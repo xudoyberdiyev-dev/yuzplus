@@ -218,6 +218,9 @@ function RecallAction({ data }: { data: Trace }) {
             })}
           </p>
         ) : null}
+        {data.totals.sellable > 0 ? (
+          <p className="mt-1 font-medium">{t("activeLeft", { qty: formatQuantity(data.totals.sellable) })}</p>
+        ) : null}
       </Alert>
     );
   }
@@ -252,7 +255,15 @@ function RecallAction({ data }: { data: Trace }) {
 
   return (
     <>
-      <Button variant="danger" icon={Undo2} onClick={() => setOpen(true)}>
+      <Button
+        variant="danger"
+        icon={Undo2}
+        onClick={() => {
+          setError(null);
+          setTried(false);
+          setOpen(true);
+        }}
+      >
         {t("recallAction")}
       </Button>
       <Modal
@@ -267,7 +278,7 @@ function RecallAction({ data }: { data: Trace }) {
         <ul className="mt-2 list-disc pl-5 text-body text-text-secondary">
           <li>{t("confirm1")}</li>
           <li>{t("confirm2", { qty: formatQuantity(data.totals.sellable) })}</li>
-          <li>{t("confirm3", { n: data.reservations.length })}</li>
+          <li>{t("confirm3", { n: new Set(data.reservations.map((x) => `${x.docType}-${x.docId}`)).size })}</li>
         </ul>
         <label className="mt-4 flex flex-col gap-1.5">
           <span className="text-caption font-medium">

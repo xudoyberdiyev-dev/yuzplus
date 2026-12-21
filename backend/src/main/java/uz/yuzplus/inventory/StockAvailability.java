@@ -20,10 +20,11 @@ public class StockAvailability {
     public record Available(int qty, LocalDate nearestExpiry) {}
 
     /**
-     * TK-4/2: faol rekolkatsiyadagi partiya sotuvga berilmaydi (FEFO zahira, mavjudlik, boshqa partiya tanlash). Soʻrovda partiya
-     * {@code b} taxallusi bilan boʻlishi kerak.
+     * TK-4/2: faol rekolkatsiyadagi seriya sotuvga berilmaydi (FEFO zahira, mavjudlik, boshqa partiya tanlash). Seriya boʻyicha
+     * (partiya id emas): rekolkatsiyadan keyin shu seriya yana kirim qilinsa ham bloklanadi. Soʻrovda partiya {@code b} taxallusi bilan.
      */
-    public static final String NOT_RECALLED = " NOT EXISTS (SELECT 1 FROM batch_recall_batch rb WHERE rb.batch_id = b.id AND rb.active) ";
+    public static final String NOT_RECALLED = " NOT EXISTS (SELECT 1 FROM batch_recall rr WHERE rr.status = 'ACTIVE'"
+            + " AND rr.product_id = b.product_id AND upper(b.number) IN (upper(rr.series), upper(rr.series) || '-B')) ";
 
     private final JdbcClient jdbc;
 
