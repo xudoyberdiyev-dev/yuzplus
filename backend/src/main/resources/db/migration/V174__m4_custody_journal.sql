@@ -34,6 +34,8 @@ END;
 $$;
 CREATE TRIGGER custody_entry_guard BEFORE UPDATE OR DELETE ON custody_entry
     FOR EACH ROW EXECUTE FUNCTION yuzplus_custody_entry_guard();
+CREATE TRIGGER custody_entry_no_truncate BEFORE TRUNCATE ON custody_entry
+    FOR EACH STATEMENT EXECUTE FUNCTION yuzplus_custody_entry_guard();
 
 -- Boshlangʻich qoldiq (jurnal yoqilgan paytdagi holat), toki qoldiqlar birinchi kundan toʻgʻri boʻlsin:
 -- 1) haydovchidagi naqd — bekatda olingan, kassaga hali topshirilmagan;

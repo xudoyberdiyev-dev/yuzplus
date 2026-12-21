@@ -884,14 +884,15 @@ class Trips {
             }
             jdbc.sql("UPDATE trip_stop SET cash_payment_id = :p, cash_accept_id = :a WHERE id = :s")
                     .param("p", paymentId).param("a", acceptId).param("s", s.id()).update();
-            // V2-M4-2: «mijoz toʻlamagan» — mijoz qarziga qaytdi; qolgani — kassaga; ortiqcha — mijoz toʻlovi (kamomad — Shortages’da)
+            // V2-M4-2: «mijoz toʻlamagan» — mijoz qarziga qaytdi; qolgani — kassaga; ortiqcha — haydovchidan kassaga (kamomad — Shortages’da)
             CustodyJournal.Ref ref = CustodyJournal.Ref.stop(tripId, s.id(), s.orderId());
             custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_UNPAID, CustodyJournal.Party.driver(s.driverId()),
                     CustodyJournal.Party.customer(s.customerId()), notPaid, ref, n);
             custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_HANDOVER, CustodyJournal.Party.driver(s.driverId()),
                     CustodyJournal.Party.cashbox(accountId), own.minus(notPaid), ref, null);
             if (s.id() == overageStop) {
-                custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_OVERAGE, CustodyJournal.Party.customer(s.customerId()),
+                // Ortiqcha naqd jismonan haydovchidan keldi (masalan, «mijoz haydovchiga toʻladim dedi» summasi) — haydovchi qoldigʻi kamayadi
+                custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_OVERAGE, CustodyJournal.Party.driver(s.driverId()),
                         CustodyJournal.Party.cashbox(accountId), overage, ref, n);
             }
         }

@@ -4172,6 +4172,16 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT count(*) FROM employee_shortage WHERE employee_id = :e").param("e", ct.driver()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT overage_stop_id FROM trip_cash_accept WHERE trip_id = :t").param("t", ct.trip()).query(Long.class).single())
                 .isEqualTo(ct.stops()[0]);
+        // V2-M4-2: ortiqcha 300 jismonan haydovchidan keldi — haydovchi qoldigʻi 2 000 − 2 000 − 300 = −300 (oʻz choʻntagidan bergan)
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || amount, ',' ORDER BY id) FROM custody_entry
+                WHERE trip_id = :t AND event IN ('CASH_HANDOVER', 'CASH_OVERAGE')""").param("t", ct.trip()).query(String.class).single())
+                .isEqualTo("CASH_HANDOVER:DRIVER>CASHBOX:1000.00,CASH_OVERAGE:DRIVER>CASHBOX:300.00,CASH_HANDOVER:DRIVER>CASHBOX:1000.00");
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'DRIVER' THEN amount ELSE -amount END), 0) FROM custody_entry
+                WHERE trip_id = :t AND ((from_type = 'DRIVER' AND from_id = :e) OR (to_type = 'DRIVER' AND to_id = :e))""")
+                .param("t", ct.trip()).param("e", ct.driver()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("-300");
     }
 
     // ===== T8-1: haydovchi ilovasi «Xarajatlar» — reyssiz xarajat =====

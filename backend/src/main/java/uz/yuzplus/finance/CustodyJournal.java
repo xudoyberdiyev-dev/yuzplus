@@ -24,7 +24,7 @@ public interface CustodyJournal {
         CASH_HANDOVER,
         /** Kassir: «mijoz toʻlamagan» — summa mijoz qarziga qaytdi. */
         CASH_UNPAID,
-        /** Kassir: ortiqcha qabul — mijoz toʻlovi. */
+        /** Kassir: ortiqcha qabul — haydovchidan kassaga (mijozga toʻlov boʻlib yoziladi). */
         CASH_OVERAGE,
         /** Kassaga tushmagan farq — haydovchi kamomadi. */
         DRIVER_SHORTAGE,
