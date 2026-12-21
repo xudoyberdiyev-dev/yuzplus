@@ -111,6 +111,16 @@ class RecallReturns {
                 .params(scope)
                 .query(Integer.class)
                 .single();
+        // Qulf tartibi (deadlock yoʻq): barcha sotuvlar id tartibida — raqam ketma-ketligi (document_sequence) qulfidan OLDIN;
+        // qulfdan keyin holat qayta tekshiriladi (oraliqda bekor qilingan sotuv tashlab ketiladi, butun tranzaksiya yiqilmaydi)
+        if (!sales.isEmpty()) {
+            sales = jdbc.sql("""
+                    SELECT s.id FROM sale s JOIN sales_order o ON o.id = s.order_id
+                    WHERE s.id IN (:ids) AND s.status = 'POSTED' AND o.status = 'DELIVERED' ORDER BY s.id FOR UPDATE OF s""")
+                    .param("ids", sales)
+                    .query(Long.class)
+                    .list();
+        }
         String note = rq.number() + ": " + rq.reason().strip();
         List<Long> created = new ArrayList<>();
         for (long saleId : sales) {

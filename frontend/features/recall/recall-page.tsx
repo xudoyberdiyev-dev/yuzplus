@@ -445,6 +445,8 @@ const RETURN_STATUS: Record<ReturnRow["status"], { tone: "warning" | "success" |
 /** TK-4/3: rekolkatsiya boʻyicha aptekalardan qaytarish — har yetkazilgan sotuv uchun QM loyihasi; holat «Qaytdi» = QM qabul qilingan. */
 function RecallReturns({ recallId }: { recallId: number }) {
   const t = useTranslations("recall");
+  const me = useMe();
+  const canOpen = !!me.data && can(me.data, "qm.view");
   const qc = useQueryClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -480,11 +482,14 @@ function RecallReturns({ recallId }: { recallId: number }) {
       key: "number",
       title: t("col.doc"),
       mono: true,
-      render: (r) => (
-        <Link href={`/customer-returns?open=${r.id}`} className="text-link hover:underline">
-          {r.number}
-        </Link>
-      ),
+      render: (r) =>
+        canOpen ? (
+          <Link href={`/customer-returns?open=${r.id}`} className="text-link hover:underline">
+            {r.number}
+          </Link>
+        ) : (
+          r.number
+        ),
     },
     { key: "customer", title: t("col.customer"), wrap: true },
     { key: "phone", title: t("col.phone"), render: (r) => r.phone ?? "—" },

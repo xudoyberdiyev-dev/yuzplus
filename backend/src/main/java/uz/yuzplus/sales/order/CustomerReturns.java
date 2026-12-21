@@ -356,10 +356,9 @@ class CustomerReturns {
         if (req.isEmpty()) {
             return Optional.empty();
         }
-        int limit = returnDays();
-        boolean late = limit > 0 && ChronoUnit.DAYS.between(sale.deliveredOn(), LocalDate.now(clock.withZone(TASHKENT))) > limit;
         String n = note.length() > 500 ? note.substring(0, 500) : note;
-        return Optional.of(insert(actor, sale, req, n, late, recallId, false));
+        // rekolkatsiyada qaytarish muddati qoʻllanmaydi — «kech» belgisi qoʻyilmaydi
+        return Optional.of(insert(actor, sale, req, n, false, recallId, false));
     }
 
     private long insert(Actor actor, SaleHead sale, List<CustomerReturnLineRequest> requested, String note, boolean late, Long recallId,

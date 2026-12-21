@@ -27,7 +27,7 @@ type Row = components["schemas"]["ReturnsRow"];
 export type ReturnsGroupBy = components["schemas"]["ReturnsView"]["groupBy"];
 const NO_ROWS: Row[] = [];
 /** QM qator sabablari (kod) — hisobotda tarjima qilinadi; erkin matn oʻzicha. */
-const QM_REASON_CODES = ["EXPIRING", "DAMAGED", "WRONG_ITEM", "REFUSED", "OTHER"] as const;
+const QM_REASON_CODES = ["EXPIRING", "DAMAGED", "WRONG_ITEM", "REFUSED", "OTHER", "RECALL"] as const;
 type QmReasonCode = (typeof QM_REASON_CODES)[number];
 const isQmReason = (v: string): v is QmReasonCode => (QM_REASON_CODES as readonly string[]).includes(v);
 
