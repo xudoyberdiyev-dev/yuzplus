@@ -106,6 +106,8 @@ class Recalls {
                        sum(l.qty)::int AS sold,
                        coalesce(sum((SELECT sum(rl.qty) FROM customer_return_line rl JOIN customer_return cr ON cr.id = rl.customer_return_id
                                      WHERE rl.sale_line_id = l.id AND cr.status = 'POSTED')), 0)::int AS returned
+                       , coalesce(sum((SELECT sum(rl.qty) FROM customer_return_line rl JOIN customer_return cr ON cr.id = rl.customer_return_id
+                                     WHERE rl.sale_line_id = l.id AND cr.status = 'PENDING')), 0)::int AS pending
                 FROM sale_line l JOIN sale sa ON sa.id = l.sale_id JOIN batch b ON b.id = l.batch_id JOIN counterparty c ON c.id = sa.customer_id
                 WHERE sa.status = 'POSTED' AND l.product_id = :p AND (:all OR sa.branch_id = :own) AND""" + batchFilter + """
                  GROUP BY c.id, c.name, c.phone, sa.id, sa.number, sa.invoice_number, sa.sale_date, b.number
@@ -116,7 +118,7 @@ class Recalls {
                     int returned = rs.getInt("returned");
                     return new RecallCustomer(rs.getLong("cid"), rs.getString("customer"), rs.getString("phone"), rs.getLong("sid"),
                             rs.getString("number"), rs.getString("invoice_number"), rs.getDate("sale_date").toLocalDate(),
-                            rs.getString("series"), sold, returned, Math.max(0, sold - returned));
+                            rs.getString("series"), sold, returned, Math.max(0, sold - returned), rs.getInt("pending"));
                 })
                 .list();
 

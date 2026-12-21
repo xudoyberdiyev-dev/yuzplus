@@ -334,14 +334,43 @@ class CustomerReturns {
         if (late && !canLate) {
             throw YuzplusException.forbidden("qm.lateReturn", limit);
         }
+        if (r.lines().stream().anyMatch(l -> l.reason() == Reason.RECALL)) {
+            throw YuzplusException.badRequest("qm.recallReasonManual");
+        }
+        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
+        return insert(actor, sale, r.lines(), note, late, null, canApprove);
+    }
+
+    /**
+     * TK-4/3: rekolkatsiya boʻyicha QM loyihasi — sotuvning shu partiyalardagi qaytarilmagan hamma qatorlari (qolgan miqdor), sabab
+     * RECALL, hujjat rekolkatsiyaga bogʻlanadi. Qaytarish muddati (O8) toʻsiq emas; darhol qabul qilinmaydi — ombor tovarni sanab
+     * qabul qiladi («Qabul kutilmoqda»). Qaytariladigan qator qolmagan boʻlsa — boʻsh.
+     */
+    @Transactional
+    Optional<Long> createForRecall(Actor actor, long saleId, long recallId, String note, Set<Long> batchIds) {
+        SaleHead sale = saleHead(actor, saleId, true);
+        List<CustomerReturnLineRequest> req = lines(sale).stream()
+                .filter(l -> batchIds.contains(l.batchId()) && l.left() > 0)
+                .map(l -> new CustomerReturnLineRequest(l.saleLineId(), l.left(), Reason.RECALL))
+                .toList();
+        if (req.isEmpty()) {
+            return Optional.empty();
+        }
+        int limit = returnDays();
+        boolean late = limit > 0 && ChronoUnit.DAYS.between(sale.deliveredOn(), LocalDate.now(clock.withZone(TASHKENT))) > limit;
+        String n = note.length() > 500 ? note.substring(0, 500) : note;
+        return Optional.of(insert(actor, sale, req, n, late, recallId, false));
+    }
+
+    private long insert(Actor actor, SaleHead sale, List<CustomerReturnLineRequest> requested, String note, boolean late, Long recallId,
+            boolean canApprove) {
         Map<Long, ReturnableLine> avail = lines(sale).stream()
                 .collect(Collectors.toMap(ReturnableLine::saleLineId, l -> l, (a, b) -> a, LinkedHashMap::new));
         Set<Long> seen = new HashSet<>();
-        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
         Money total = Money.ZERO;
         record P(CustomerReturnLineRequest req, ReturnableLine line, Money amount) {}
         List<P> priced = new ArrayList<>();
-        for (CustomerReturnLineRequest l : r.lines()) {
+        for (CustomerReturnLineRequest l : requested) {
             ReturnableLine a = avail.get(l.saleLineId());
             if (a == null || !seen.add(l.saleLineId())) {
                 throw YuzplusException.badRequest("qm.lineInvalid");
@@ -359,9 +388,10 @@ class CustomerReturns {
         String number = numbers.next(DocumentPrefix.QM, sale.branchCode()).toString();
         long id = jdbc.sql("""
                 INSERT INTO customer_return (number, branch_id, sale_id, order_id, customer_id, warehouse_id, return_date, note, total, created_by,
-                                             late)
-                VALUES (:n, :b, :s, :o, :c, :w, :d, :note, :t, :by, :late) RETURNING id""")
+                                             late, recall_id)
+                VALUES (:n, :b, :s, :o, :c, :w, :d, :note, :t, :by, :late, :rq) RETURNING id""")
                 .param("late", late)
+                .param("rq", recallId)
                 .param("n", number)
                 .param("b", sale.branchId())
                 .param("s", sale.id())
@@ -393,7 +423,10 @@ class CustomerReturns {
             qty += p.req().qty();
         }
         audit.record(AuditEntry.of("qm.create", "customer_return", id)
-                .change(null, Map.of("number", number, "sale", sale.number(), "lines", priced.size(), "total", total.toString(), "late", late)),
+                .change(null, recallId == null
+                        ? Map.of("number", number, "sale", sale.number(), "lines", priced.size(), "total", total.toString(), "late", late)
+                        : Map.of("number", number, "sale", sale.number(), "lines", priced.size(), "total", total.toString(), "late", late,
+                                "recall", recallId)),
                 actor);
         if (canApprove) {
             doPost(actor, id);

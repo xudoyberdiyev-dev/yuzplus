@@ -26,7 +26,8 @@ final class RecallModels {
     record RecallCustomer(long customerId, String customer, @Schema(nullable = true) String phone, long saleId, String saleNumber,
             String invoiceNumber, LocalDate saleDate, String series, int sold,
             @Schema(description = "Mijozdan qaytgan (tasdiqlangan QM)") int returned,
-            @Schema(description = "Mijozda qolgan = sotilgan − qaytgan") int remaining) {}
+            @Schema(description = "Mijozda qolgan = sotilgan − qaytgan") int remaining,
+            @Schema(description = "TK-4/3: shundan qaytarish hujjatida (QM «Qabul kutilmoqda»)") int pending) {}
 
     record RecallTotals(@Schema(description = "Omborlardagi qoldiq (barcha zonalar)") int stock,
             @Schema(description = "Shundan sotuvga ochiq zonalarda") int sellable,

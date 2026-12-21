@@ -3767,6 +3767,80 @@ class OrderIT {
     }
 
     @Test
+    void recallCreatesCustomerReturnDraftsPerDeliveredSale() throws Exception {
+        // TK-4/3: rekolkatsiyadan har yetkazilgan sotuv uchun QM loyihasi (RECALL, qolgan miqdor); takror — yangi yoʻq; qabul — «Qaytdi»
+        Place p = place();
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallCustomerReturns(p);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private void recallCustomerReturns(Place p) throws Exception {
+        long c1 = customer(p.branchId(), null);
+        long c2 = customer(p.branchId(), null);
+        long prod = product(p, "RQ Mijozdan qaytarish", "1000", 30, null, null);
+        String series = "S-" + prod;
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long o1 = delivered(p, c1, prod, 5, operator, keeper, picker);
+        delivered(p, c2, prod, 3, operator, keeper, picker);
+        long sale1 = jdbc.sql("SELECT id FROM sale WHERE order_id = :o").param("o", o1).query(Long.class).single();
+        long line1 = jdbc.sql("SELECT id FROM sale_line WHERE sale_id = :s").param("s", sale1).query(Long.class).single();
+        String qmBody = "{\"saleId\":" + sale1 + ",\"lines\":[{\"saleLineId\":" + line1 + ",\"qty\":1,\"reason\":\"%s\"}]}";
+        // RECALL sababi qoʻlda qoʻyilmaydi; oddiy QM (1 dona) — kutilmoqda, rekolkatsiya qolgan 4 tani oladi
+        send(post("/api/customer-returns"), operator, qmBody.formatted("RECALL")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("qm.recallReasonManual"));
+        send(post("/api/customer-returns"), operator, qmBody.formatted("DAMAGED")).andExpect(jsonPath("$.status").value("PENDING"));
+
+        MvcResult created = send(post("/api/recalls"), keeper, "{\"productId\":" + prod + ",\"series\":\"" + series
+                + "\",\"reason\":\"Xat 9\"}").andExpect(status().isOk()).andReturn();
+        long recall = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.recall.id")).longValue();
+        String rqNumber = JsonPath.read(created.getResponse().getContentAsString(), "$.recall.number");
+        String url = "/api/recalls/" + recall + "/customer-returns";
+        send(post(url), operator, "").andExpect(status().isForbidden());
+        send(post(url), keeper, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created.length()").value(2))
+                .andExpect(jsonPath("$.created[*].status", everyItem(is("PENDING"))))
+                .andExpect(jsonPath("$.created[*].qty", org.hamcrest.Matchers.containsInAnyOrder(4, 3)))
+                .andExpect(jsonPath("$.inTransit").value(0))
+                .andExpect(jsonPath("$.all.length()").value(2));
+        assertThat(jdbc.sql("""
+                SELECT count(*)::int FROM customer_return_line l JOIN customer_return h ON h.id = l.customer_return_id
+                WHERE h.recall_id = :r AND l.reason = 'RECALL' AND h.note LIKE :n""")
+                .param("r", recall).param("n", rqNumber + ": Xat 9").query(Integer.class).single()).isEqualTo(2);
+        // takror bosish — yangi hujjat yoʻq (kutilayotgan QM qolgandan ayriladi)
+        send(post(url), keeper, "").andExpect(jsonPath("$.created.length()").value(0)).andExpect(jsonPath("$.all.length()").value(2));
+        // izda: kutilmoqda
+        String trace = "/api/recalls/trace?productId=" + prod + "&series=" + series;
+        mvc.perform(get(trace).cookie(keeper))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c1 + ")].pending", hasItem(5)))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c2 + ")].pending", hasItem(3)));
+
+        // ombor qabul qiladi — «Qaytdi» (POSTED), mijozda 0
+        long qm2 = jdbc.sql("SELECT id FROM customer_return WHERE recall_id = :r AND customer_id = :c").param("r", recall).param("c", c2)
+                .query(Long.class).single();
+        send(post("/api/customer-returns/" + qm2 + "/approve"), keeper, "").andExpect(jsonPath("$.status").value("POSTED"));
+        mvc.perform(get(url).cookie(keeper))
+                .andExpect(jsonPath("$[?(@.id == " + qm2 + ")].status", hasItem("POSTED")));
+        mvc.perform(get(trace).cookie(keeper))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c2 + ")].remaining", hasItem(0)))
+                .andExpect(jsonPath("$.customers[?(@.customerId == " + c2 + ")].pending", hasItem(0)));
+        // boshqa filial — hujjatlarni koʻrmaydi va yaratmaydi
+        Cookie foreign = loginAs("WAREHOUSE_MANAGER", place().branchId());
+        mvc.perform(get(url).cookie(foreign)).andExpect(jsonPath("$.length()").value(0));
+        send(post(url), foreign, "").andExpect(jsonPath("$.created.length()").value(0));
+        // yopilgan rekolkatsiya — 409
+        jdbc.sql("UPDATE batch_recall SET status = 'CLOSED', closed_at = now(), closed_by = (SELECT min(id) FROM employee) WHERE id = :r")
+                .param("r", recall).update();
+        send(post(url), keeper, "").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.closed"));
+    }
+
+    @Test
     void recallBlocksSeriesReleasesReservationsAndMovesStockToQuarantine() throws Exception {
         // TK-4/2: rekolkatsiya — blok + zahira boʻshatish (buyurtmaga muammo) + Karantinga ZK, bitta tranzaksiyada; parallel zahira
         Place p = place();

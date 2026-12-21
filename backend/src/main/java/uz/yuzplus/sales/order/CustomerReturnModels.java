@@ -22,8 +22,11 @@ final class CustomerReturnModels {
 
     enum Status { PENDING, POSTED, REJECTED, CANCELLED }
 
-    /** Sabab (prototip QM_REASONS): muddati yaqin, shikastlangan, noto'g'ri yuborilgan, mijoz rad etdi, boshqa (izoh majburiy). */
-    enum Reason { EXPIRING, DAMAGED, WRONG_ITEM, REFUSED, OTHER }
+    /**
+     * Sabab (prototip QM_REASONS): muddati yaqin, shikastlangan, noto'g'ri yuborilgan, mijoz rad etdi, boshqa (izoh majburiy);
+     * RECALL — seriya qaytarib olindi (TK-4/3, faqat rekolkatsiya orqali yaratiladi).
+     */
+    enum Reason { EXPIRING, DAMAGED, WRONG_ITEM, REFUSED, OTHER, RECALL }
 
     record CustomerReturnLineRequest(
             @NotNull(message = "{validation.required}") Long saleLineId,

@@ -22,7 +22,8 @@ class CustomerReturnPdf {
 
     static final Map<Status, String> STATUS = Map.of(Status.PENDING, "Ombor qabulida", Status.POSTED, "Oʻtkazildi", Status.REJECTED, "Rad etildi");
     static final Map<Reason, String> REASON = Map.of(Reason.EXPIRING, "Muddati yaqin", Reason.DAMAGED, "Shikastlangan",
-            Reason.WRONG_ITEM, "Notoʻgʻri mahsulot", Reason.REFUSED, "Mijoz rad etdi", Reason.OTHER, "Boshqa");
+            Reason.WRONG_ITEM, "Notoʻgʻri mahsulot", Reason.REFUSED, "Mijoz rad etdi", Reason.OTHER, "Boshqa", Reason.RECALL,
+            "Seriya qaytarib olindi");
 
     private final CustomerReturns returns;
     private final PdfRenderer pdf;
