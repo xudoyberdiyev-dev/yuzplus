@@ -829,9 +829,11 @@
     "flag": {
       "MARKED": "Маркировкали",
       "CONTROLLED": "Назоратдаги",
-      "PRESCRIPTION": "Рецептли"
+      "PRESCRIPTION": "Рецептли",
+      "NEAR_EXPIRY": "Муддати яқин"
     },
-    "clearFilters": "Филтрларни тозалаш"
+    "clearFilters": "Филтрларни тозалаш",
+    "nearBadge": "Муддати яқин · {qty} дона"
   },
   "returns": {
     "accepted": "Қайтган товар Карантинга қабул қилинди",
@@ -920,7 +922,8 @@
     "probTitle": "Муаммолар",
     "probSub": "{errors} та хато · {warnings} та огоҳлантириш",
     "probOk": "Муаммо йўқ",
-    "linesPh": "Маҳсулот"
+    "linesPh": "Маҳсулот",
+    "fefoNear": "Муддати {days} кун қолди: {series} ({date}). Аввал шу серияни сотинг — {qty} дона бор."
   },
   "card": {
     "steps": "Буюртма босқичлари",

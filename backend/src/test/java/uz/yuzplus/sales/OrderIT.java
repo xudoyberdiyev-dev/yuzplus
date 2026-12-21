@@ -3721,6 +3721,54 @@ class OrderIT {
     }
 
     @Test
+    void fefoHintShowsNearExpirySeriesFirst() throws Exception {
+        // TK-2: buyurtma qatori va katalogda FEFO boʻyicha birinchi seriya; muddati yaqin (≤ expiryWarnDays = 90) — «near»,
+        // katalogda «Muddati yaqin» filtri va soni; minimal qoldiq muddati boʻyicha mijozga yaroqsiz seriya chiqmaydi
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long near = product(p, "FEFO Paratsetamol " + UUID.randomUUID().toString().substring(0, 4), "1000", 0, null, null);
+        long far = product(p, "FEFO Ibuprofen " + UUID.randomUUID().toString().substring(0, 4), "1000", 0, null, null);
+        tx.executeWithoutResult(st -> {
+            long b1 = ledger.createBatch(near, "PR-2291", null, today().plusDays(40), Money.of("100"), false, "BQ", null);
+            long b2 = ledger.createBatch(near, "PR-3000", null, today().plusDays(400), Money.of("100"), false, "BQ", null);
+            long b3 = ledger.createBatch(far, "IB-1", null, today().plusDays(300), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", near, "BQ-TST-F" + near), List.of(Move.in(p.main(), b1, 240), Move.in(p.main(), b2, 100),
+                    Move.in(p.main(), b3, 50)));
+        });
+        MvcResult created = send(post("/api/orders"), operator, order(p, c, new long[][] {{near, 5}, {far, 2}}))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].fefo.series").value("PR-2291"))
+                .andExpect(jsonPath("$.lines[0].fefo.qty").value(240))
+                .andExpect(jsonPath("$.lines[0].fefo.daysLeft").value(40))
+                .andExpect(jsonPath("$.lines[0].fefo.near").value(true))
+                .andExpect(jsonPath("$.lines[1].fefo.series").value("IB-1"))
+                .andExpect(jsonPath("$.lines[1].fefo.near").value(false))
+                .andReturn();
+        String w = String.valueOf(p.warehouseId());
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", w).param("q", "fefo").cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.facets.flags.nearExpiry").value(1))
+                .andExpect(jsonPath("$.items[?(@.productId == " + near + ")].fefo.series").value(hasItem("PR-2291")));
+        mvc.perform(get("/api/orders/catalog").param("warehouseId", w).param("q", "fefo").param("flags", "NEAR_EXPIRY").cookie(operator))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].productId").value((int) near));
+        // Mijoz kamida 60 kunlik muddat talab qilsa — 40 kunlik seriya unga sotilmaydi: birinchi seriya PR-3000
+        jdbc.sql("UPDATE counterparty_branch_terms SET min_shelf_life_days = 60 WHERE counterparty_id = :c").param("c", c).update();
+        mvc.perform(get("/api/orders/" + id(created)).cookie(operator))
+                .andExpect(jsonPath("$.lines[0].fefo.series").value("PR-3000"))
+                .andExpect(jsonPath("$.lines[0].fefo.near").value(false));
+        // Zahiralangan qism boʻsh qoldiqqa kirmaydi (boshqa buyurtma 200 tani zahiraladi)
+        jdbc.sql("UPDATE counterparty_branch_terms SET min_shelf_life_days = NULL WHERE counterparty_id = :c").param("c", c).update();
+        long other = customer(p.branchId(), null);
+        long o2 = draft(operator, order(p, other, new long[][] {{near, 200}}));
+        send(post("/api/orders/" + o2 + "/submit"), operator, "").andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + id(created)).cookie(operator))
+                .andExpect(jsonPath("$.lines[0].fefo.series").value("PR-2291"))
+                .andExpect(jsonPath("$.lines[0].fefo.qty").value(40));
+    }
+
+    @Test
     void recallTraceShowsStockAndCustomersOfSeries() throws Exception {
         // TK-4/1: seriya izi — qoldiq (zona boʻyicha), mijozlarga ketgani; filial filtri, ruxsat, kalit
         Place p = place();

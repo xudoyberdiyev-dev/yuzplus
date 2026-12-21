@@ -10885,7 +10885,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "MARKED", "CONTROLLED", "PRESCRIPTION" ]
+              "enum" : [ "MARKED", "CONTROLLED", "PRESCRIPTION", "NEAR_EXPIRY" ]
             }
           }
         }, {
@@ -29434,12 +29434,17 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "nearExpiry" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "TK-2: muddati yaqin (expiryWarnDays) qoldigʻi bor"
+          },
           "prescription" : {
             "type" : "integer",
             "format" : "int64"
           }
         },
-        "required" : [ "controlled", "marked", "prescription" ]
+        "required" : [ "controlled", "marked", "nearExpiry", "prescription" ]
       },
       "CatalogPage" : {
         "type" : "object",
@@ -29480,6 +29485,10 @@
           },
           "controlled" : {
             "type" : "boolean"
+          },
+          "fefo" : {
+            "$ref" : "#/components/schemas/FefoHint",
+            "description" : "TK-2: FEFO boʻyicha birinchi sotiladigan seriya"
           },
           "manufacturer" : {
             "type" : "string"
@@ -33913,6 +33922,32 @@
           }
         },
         "required" : [ "enabled" ]
+      },
+      "FefoHint" : {
+        "type" : "object",
+        "properties" : {
+          "daysLeft" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Yaroqlilik muddatigacha qolgan kun"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "near" : {
+            "type" : "boolean"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Shu seriyaning boʻsh qoldigʻi (zahiradan tashqari)"
+          },
+          "series" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "daysLeft", "expiryDate", "near", "qty", "series" ]
       },
       "File" : {
         "type" : "object",
@@ -40683,6 +40718,10 @@
           "discountPct" : {
             "type" : "string",
             "description" : "Chegirma, %"
+          },
+          "fefo" : {
+            "$ref" : "#/components/schemas/FefoHint",
+            "description" : "TK-2: loyihada — FEFO boʻyicha birinchi sotiladigan seriya"
           },
           "id" : {
             "type" : "integer",

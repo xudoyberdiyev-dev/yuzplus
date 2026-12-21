@@ -3,13 +3,15 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { inTransitOf, useInTransit } from "@/features/expected-receipts/api";
 import { InTransitNote } from "@/features/expected-receipts/supplier-transit";
-import { ArrowLeft, Check, Lock, ScanBarcode, ToggleLeft, ToggleRight } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Lock, ScanBarcode, ToggleLeft, ToggleRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MultiFilter, type FilterOption } from "@/components/ui/multi-filter";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
+import { useFeature } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -18,8 +20,11 @@ import { day } from "./orders-page";
 
 type CatalogRow = components["schemas"]["CatalogRow"];
 type CatalogFacet = components["schemas"]["CatalogFacet"];
-type Flag = "MARKED" | "CONTROLLED" | "PRESCRIPTION";
+type Flag = "MARKED" | "CONTROLLED" | "PRESCRIPTION" | "NEAR_EXPIRY";
 const FLAGS: Flag[] = ["MARKED", "CONTROLLED", "PRESCRIPTION"];
+/** TK-2: «Muddati yaqin» filtri — faqat «Yangi imkoniyatlar» yoqilganda. */
+const FLAGS_V2: Flag[] = [...FLAGS, "NEAR_EXPIRY"];
+const FLAG_COUNT = { MARKED: "marked", CONTROLLED: "controlled", PRESCRIPTION: "prescription", NEAR_EXPIRY: "nearExpiry" } as const;
 
 /** Variantlar: qidiruv natijasidagilar + tanlangan, lekin hozir roʻyxatda yoʻqlari (nomi eslab qolingan). */
 function facetOptions(facets: CatalogFacet[] | undefined, selected: number[], names: ReadonlyMap<number, string>): FilterOption<number>[] {
@@ -57,6 +62,7 @@ export function CatalogView({
   onAdd: (lines: PickedLine[]) => void;
 }) {
   const t = useTranslations("orders");
+  const v2 = useFeature("new_features");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [inStockOnly, setInStockOnly] = useState(true);
@@ -191,10 +197,10 @@ export function CatalogView({
         />
         <MultiFilter
           label={t("catalog.f.flags")}
-          options={FLAGS.map((f) => ({
+          options={(v2 ? FLAGS_V2 : FLAGS).map((f) => ({
             value: f,
             label: t(`catalog.flag.${f}`),
-            count: facets ? facets.flags[f === "MARKED" ? "marked" : f === "CONTROLLED" ? "controlled" : "prescription"] : undefined,
+            count: facets ? facets.flags[FLAG_COUNT[f]] : undefined,
           }))}
           selected={fFlags}
           onChange={setFFlags}
@@ -273,7 +279,16 @@ export function CatalogView({
                       <td className="px-3 py-2.5 text-right tabular-nums">
                         {r.price ? formatMoney(r.price) : <span className="text-text-disabled">{t("catalog.noPrice")}</span>}
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums">{r.nearestExpiry ? day(r.nearestExpiry) : "—"}</td>
+                      <td className="px-3 py-2.5 tabular-nums">
+                        {r.nearestExpiry ? day(r.nearestExpiry) : "—"}
+                        {v2 && r.fefo?.near ? (
+                          <span className="block">
+                            <Badge tone="warning" icon={CalendarClock}>
+                              {t("catalog.nearBadge", { qty: formatQuantity(r.fefo.qty) })}
+                            </Badge>
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-text-secondary">
                         {r.minQty ?? "—"} / {r.maxQty ?? "∞"}
                       </td>

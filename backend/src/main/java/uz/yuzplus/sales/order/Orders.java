@@ -651,6 +651,10 @@ class Orders {
         Map<Long, Integer> shipped = draft ? Map.of() : shippedByLine(id);
         List<OrderLine> lines = new ArrayList<>();
         Map<Long, String> locations = locations(h.warehouseId(), rows.stream().map(LineRow::productId).toList());
+        // TK-2: loyihada — qaysi seriya birinchi sotiladi va muddati yaqinmi (buyurtmadan keyin zahira koʻrinadi)
+        Map<Long, OrderModels.FefoHint> fefo = draft
+                ? fefoHints(h.warehouseId(), rows.stream().map(LineRow::productId).distinct().toList(), minExpiry(h.customerId(), h.branchId()))
+                : Map.of();
         Money vatTotal = Money.ZERO;
         Money storedGross = Money.ZERO;
         for (LineRow r : rows) {
@@ -678,7 +682,7 @@ class Orders {
                     pct(r.discountPct()).setScale(2, RoundingMode.HALF_UP).toPlainString(), list == null ? null : list.toString(),
                     amount == null ? null : amount.toString(), vat == null ? null : vat.toString(), r.priceType(), a == null ? 0 : a.qty(),
                     a == null ? null : a.nearestExpiry(), p.minQty(), p.maxQty(), p.controlled(), p.marked(), List.of(),
-                    picked.get(r.id()), shipped.get(r.id()), locations.get(r.productId())));
+                    picked.get(r.id()), shipped.get(r.id()), locations.get(r.productId()), fefo.get(r.productId())));
         }
         Map<Long, List<OrderModels.ReservedBatch>> reserved = new HashMap<>();
         for (Allocation a : reservations.active(DOC_TYPE, id)) {
@@ -857,6 +861,7 @@ class Orders {
         Map<String, Object> params = new HashMap<>();
         params.put("w", warehouseId);
         params.put("min", Date.valueOf(minExpiry));
+        params.put("nearDay", Date.valueOf(today().plusDays(settings.intValue(SettingKey.expiryWarnDays))));
         String nq = uz.yuzplus.shared.text.SearchText.normalize(q);
         if (!nq.isEmpty()) {
             String[] parts = nq.split(" ");
@@ -913,6 +918,7 @@ class Orders {
                     case MARKED -> " OR p.marked";
                     case CONTROLLED -> " OR p.controlled";
                     case PRESCRIPTION -> " OR p.prescription";
+                    case NEAR_EXPIRY -> " OR a.nearest <= :nearDay";
                 });
             }
             where.append(")");
@@ -932,10 +938,29 @@ class Orders {
         Map<Long, Integer> one = new HashMap<>();
         rows.forEach(r -> one.put(r.id(), 1));
         Map<Long, Quote> quotes = prices.quotes(place.branchId(), t.priceTypeId(), batchShares(warehouseId, minExpiry, one), today());
+        Map<Long, OrderModels.FefoHint> fefo = fefoHints(warehouseId, one.keySet(), minExpiry);
         List<OrderModels.CatalogRow> items = rows.stream().map(r -> new OrderModels.CatalogRow(r.id(), r.code(), r.name(), r.manufacturer(),
                 r.qty() == null ? 0 : r.qty(), Optional.ofNullable(quotes.get(r.id())).map(x -> x.price().toString()).orElse(null),
-                localDate(r.nearest()), r.minQty(), r.maxQty(), r.controlled(), r.marked())).toList();
+                localDate(r.nearest()), r.minQty(), r.maxQty(), r.controlled(), r.marked(), fefo.get(r.id()))).toList();
         return new OrderModels.CatalogPage(items, total, page, size, facets);
+    }
+
+    /** TK-2: FEFO boʻyicha birinchi seriya va «muddati yaqin» belgisi ({@code expiryWarnDays} — «Muddat nazorati» chegarasi). */
+    private Map<Long, OrderModels.FefoHint> fefoHints(long warehouseId, java.util.Collection<Long> productIds, LocalDate minExpiry) {
+        LocalDate today = today();
+        int warn = settings.intValue(SettingKey.expiryWarnDays);
+        Map<Long, OrderModels.FefoHint> out = new HashMap<>();
+        availability.fefoSeries(warehouseId, productIds, minExpiry).forEach((id, f) -> {
+            int left = (int) java.time.temporal.ChronoUnit.DAYS.between(today, f.expiryDate());
+            out.put(id, new OrderModels.FefoHint(f.series(), f.expiryDate(), left, f.qty(), left <= warn));
+        });
+        return out;
+    }
+
+    /** Mijozning eng kam qoldiq muddati boʻyicha sotiladigan eng erta yaroqlilik sanasi (zahira bilan bir xil). */
+    private LocalDate minExpiry(long customerId, long branchId) {
+        Integer days = terms(customerId, branchId).minShelfLifeDays();
+        return today().plusDays(days == null ? 0 : days);
     }
 
     private record FacetResult(OrderModels.CatalogFacets facets, long total) {}
@@ -945,17 +970,17 @@ class Orders {
      * skan: {@code GROUPING SETS} (har toʻplam alohida guruhlanadi, {@code ()} — umumiy qator; boʻsh natijada ham bitta qator).
      */
     private FacetResult facets(String base, Map<String, Object> params) {
-        record G(String kind, Long id, String name, long n, long marked, long controlled, long prescription) {}
+        record G(String kind, Long id, String name, long n, long marked, long controlled, long prescription, long near) {}
         List<G> rows = jdbc.sql("WITH g AS MATERIALIZED (SELECT GROUPING(p.manufacturer_id) AS gm, GROUPING(p.category_id) AS gc,"
                         + " GROUPING(p.country_id) AS gk, p.manufacturer_id AS m, p.category_id AS c, p.country_id AS k, count(*) AS n,"
                         + " count(*) FILTER (WHERE p.marked) AS marked, count(*) FILTER (WHERE p.controlled) AS controlled,"
-                        + " count(*) FILTER (WHERE p.prescription) AS prescription" + base
+                        + " count(*) FILTER (WHERE p.prescription) AS prescription, count(*) FILTER (WHERE a.nearest <= :nearDay) AS near" + base
                         + " GROUP BY GROUPING SETS ((p.manufacturer_id), (p.category_id), (p.country_id), ())) " + """
-                        SELECT 'a' AS kind, NULL::bigint AS id, NULL AS name, NULL AS sort_name, n, marked, controlled, prescription
+                        SELECT 'a' AS kind, NULL::bigint AS id, NULL AS name, NULL AS sort_name, n, marked, controlled, prescription, near
                         FROM g WHERE gm = 1 AND gc = 1 AND gk = 1
-                        UNION ALL SELECT 'm', d.id, d.name, lower(d.name), g.n, 0, 0, 0 FROM g JOIN manufacturer d ON d.id = g.m WHERE g.gm = 0
-                        UNION ALL SELECT 'c', d.id, d.name, lower(d.name), g.n, 0, 0, 0 FROM g JOIN category d ON d.id = g.c WHERE g.gc = 0
-                        UNION ALL SELECT 'k', d.id, d.name, lower(d.name), g.n, 0, 0, 0 FROM g JOIN country d ON d.id = g.k WHERE g.gk = 0
+                        UNION ALL SELECT 'm', d.id, d.name, lower(d.name), g.n, 0, 0, 0, 0 FROM g JOIN manufacturer d ON d.id = g.m WHERE g.gm = 0
+                        UNION ALL SELECT 'c', d.id, d.name, lower(d.name), g.n, 0, 0, 0, 0 FROM g JOIN category d ON d.id = g.c WHERE g.gc = 0
+                        UNION ALL SELECT 'k', d.id, d.name, lower(d.name), g.n, 0, 0, 0, 0 FROM g JOIN country d ON d.id = g.k WHERE g.gk = 0
                         ORDER BY kind, sort_name, id""")
                 .params(params)
                 .query(G.class)
@@ -963,7 +988,7 @@ class Orders {
         List<OrderModels.CatalogFacet> m = new java.util.ArrayList<>();
         List<OrderModels.CatalogFacet> c = new java.util.ArrayList<>();
         List<OrderModels.CatalogFacet> k = new java.util.ArrayList<>();
-        G all = new G("a", null, null, 0, 0, 0, 0);
+        G all = new G("a", null, null, 0, 0, 0, 0, 0);
         for (G g : rows) {
             switch (g.kind()) {
                 case "m" -> m.add(new OrderModels.CatalogFacet(g.id(), g.name(), g.n()));
@@ -973,7 +998,7 @@ class Orders {
             }
         }
         return new FacetResult(new OrderModels.CatalogFacets(m, c, k, new OrderModels.CatalogFlagCounts(all.marked(), all.controlled(),
-                all.prescription())), all.n());
+                all.prescription(), all.near())), all.n());
     }
 
     /** Mijozning oxirgi 5 ta buyurtmasi («Oldingi buyurtmani takrorlash»). */

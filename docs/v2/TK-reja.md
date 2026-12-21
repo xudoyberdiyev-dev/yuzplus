@@ -21,4 +21,11 @@ Dizayn: `design/takliflar-20/taklif-1-savdo.png` (1-karta). Rasm (mock): `report
 - Ruxsat `clients.lapsed` (Operator, Filial rahbari, Direktor, Bosh admin). Frontend: Savdo → «Qoʻngʻiroq roʻyxati» (`/lapsed-customers`, faqat «Yangi imkoniyatlar»). Testlar: `LapsedMathTest`, `LapsedCustomersIT`.
 - Keyin (taklif): operator bosh sahifasida «Bugun qoʻngʻiroq: N ta» kartasi; mijoz kartasidan buyurtma ochish.
 
-## TK-2, TK-5 — TK-1 dan keyin batafsil yoziladi.
+## TK-2 Muddati yaqin dorilarni avval sotish (FEFO) — ✅ (21.12 14:00 oyna)
+Dizayn: `design/takliflar-20/taklif-1-savdo.png` (2-karta). Zahira va yigʻish allaqachon FEFO (`StockReservations`: `ORDER BY expiry_date`) — yangi biznes qoidasi yoʻq, faqat koʻrinish va mavjud narx oqimi.
+- **Buyurtmada ogohlantirish:** loyiha qatorida `fefo` (`StockAvailability.fefoSeries` — zahira bilan bir xil qoida: sotuvga ochiq zona, mijozning minimal qoldiq muddati, rekolkatsiyada emas): birinchi seriya, muddati, boʻsh qoldigʻi; muddati «Muddat nazorati» chegarasidan (`expiryWarnDays`, standart 90) kam boʻlsa — «Muddati N kun qoldi: SERIYA (sana). Avval shu seriyani soting — X dona bor.»
+- **Katalogda:** «Muddati yaqin · X dona» belgisi va «Belgilar» filtrida «Muddati yaqin» (`NEAR_EXPIRY`, soni bilan) — operator mijozga avval shularni taklif qiladi.
+- **«Chegirmaga qoʻyish» (Muddat nazorati):** kirimdan kelgan partiya uchun «Narx oʻrnatish → Kirim boʻyicha» sahifasi shu kirim bilan ochiladi va aynan shu partiyaning narxi joriydan 15% past (butun soʻm, HALF_UP) qilib toʻldiriladi; foydalanuvchi tekshirib saqlaydi — mavjud NO hujjati, tannarxdan past boʻlsa mavjud Direktor tasdigʻi. Partiya narxi buyurtmada FEFO ulushi boʻyicha avtomatik qoʻllanadi (`PriceMath`).
+- Hammasi «Yangi imkoniyatlar» kaliti ortida (frontend). Testlar: `OrderIT.fefoHintShowsNearExpirySeriesFirst`, `expiry-actions.test.ts`, `price-set.test.ts`.
+
+## TK-5 — TK-2 dan keyin batafsil yoziladi.

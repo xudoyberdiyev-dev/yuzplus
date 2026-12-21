@@ -829,9 +829,11 @@
     "flag": {
       "MARKED": "Markirovkali",
       "CONTROLLED": "Nazoratdagi",
-      "PRESCRIPTION": "Retseptli"
+      "PRESCRIPTION": "Retseptli",
+      "NEAR_EXPIRY": "Muddati yaqin"
     },
-    "clearFilters": "Filtrlarni tozalash"
+    "clearFilters": "Filtrlarni tozalash",
+    "nearBadge": "Muddati yaqin · {qty} dona"
   },
   "returns": {
     "accepted": "Qaytgan tovar Karantinga qabul qilindi",
@@ -920,7 +922,8 @@
     "probTitle": "Muammolar",
     "probSub": "{errors} ta xato · {warnings} ta ogohlantirish",
     "probOk": "Muammo yoʻq",
-    "linesPh": "Mahsulot"
+    "linesPh": "Mahsulot",
+    "fefoNear": "Muddati {days} kun qoldi: {series} ({date}). Avval shu seriyani soting — {qty} dona bor."
   },
   "card": {
     "steps": "Buyurtma bosqichlari",

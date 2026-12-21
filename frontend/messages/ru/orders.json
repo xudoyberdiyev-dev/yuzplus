@@ -829,9 +829,11 @@
     "flag": {
       "MARKED": "Маркируемый",
       "CONTROLLED": "Контролируемый",
-      "PRESCRIPTION": "Рецептурный"
+      "PRESCRIPTION": "Рецептурный",
+      "NEAR_EXPIRY": "Срок на исходе"
     },
-    "clearFilters": "Сбросить фильтры"
+    "clearFilters": "Сбросить фильтры",
+    "nearBadge": "Срок на исходе · {qty} шт."
   },
   "returns": {
     "accepted": "Возвращённый товар принят в Карантин",
@@ -920,7 +922,8 @@
     "probTitle": "Проблемы",
     "probSub": "ошибок: {errors} · предупреждений: {warnings}",
     "probOk": "Проблем нет",
-    "linesPh": "Товар"
+    "linesPh": "Товар",
+    "fefoNear": "До конца срока {days} дн.: {series} ({date}). Сначала продайте эту серию — есть {qty} шт."
   },
   "card": {
     "steps": "Этапы заказа",

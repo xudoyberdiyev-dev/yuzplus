@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { expiryActions, freeQty, parseHcPreset, parseQyPreset, parseZkPreset, type ExpiryActionRow } from "./expiry-actions";
+import {
+  FEFO_DISCOUNT_PCT,
+  expiryActions,
+  freeQty,
+  parseDiscountPreset,
+  parseHcPreset,
+  parseQyPreset,
+  parseZkPreset,
+  type ExpiryActionRow,
+} from "./expiry-actions";
 
 const row: ExpiryActionRow = {
   batchId: 7,
@@ -72,5 +81,32 @@ describe("Muddat nazorati — partiya amallari (K4)", () => {
     expect(parseQyPreset(new URLSearchParams("receipt=abc"))).toBeUndefined();
     expect(parseZkPreset(new URLSearchParams("wh=-1"))).toBeNull();
     expect(parseHcPreset(new URLSearchParams("wh=2&batch=1.5&qty=3"))?.lines).toEqual({});
+  });
+});
+
+describe("TK-2 «Chegirmaga qoʻyish» — partiya chegirmasi", () => {
+  it("kalit yoqilganda — «Kirim boʻyicha» rejimi, kirim, partiya va 15%", () => {
+    const price = expiryActions(row, all, { batchDiscount: true }).find((a) => a.key === "price")!;
+    const p = params(price.href);
+    expect(p.get("mode")).toBe("receipt");
+    expect(parseDiscountPreset(p)).toEqual({ receiptId: 55, receiptNo: "KR-TSH-000055", batchId: 7, pct: FEFO_DISCOUNT_PCT });
+  });
+
+  it("kalit oʻchiq yoki kirimsiz partiya — eski havola (mahsulot nomi bilan)", () => {
+    expect(expiryActions(row, all).find((a) => a.key === "price")!.href).toBe("/prices/set?q=Paracetamol+500");
+    const noReceipt = expiryActions({ ...row, receiptId: undefined }, all, { batchDiscount: true }).find((a) => a.key === "price")!;
+    expect(parseDiscountPreset(params(noReceipt.href))).toBeNull();
+  });
+
+  it("notoʻgʻri parametrlar — preset yoʻq", () => {
+    expect(parseDiscountPreset(new URLSearchParams("receipt=5&batch=7&discount=95"))).toBeNull();
+    expect(parseDiscountPreset(new URLSearchParams("receipt=5&batch=7&discount=1.5"))).toBeNull();
+    expect(parseDiscountPreset(new URLSearchParams("receipt=5&discount=10"))).toBeNull();
+    expect(parseDiscountPreset(new URLSearchParams("receipt=5&batch=7&discount=10"))).toEqual({
+      receiptId: 5,
+      receiptNo: null,
+      batchId: 7,
+      pct: 10,
+    });
   });
 });

@@ -19,6 +19,9 @@ public class StockAvailability {
     /** Mavjud miqdor va eng yaqin yaroqlilik sanasi. */
     public record Available(int qty, LocalDate nearestExpiry) {}
 
+    /** TK-2: FEFO boʻyicha birinchi sotiladigan seriya — raqami, yaroqlilik sanasi va boʻsh (zahiradan tashqari) qoldigʻi. */
+    public record FefoSeries(String series, LocalDate expiryDate, int qty) {}
+
     /**
      * TK-4/2: faol rekolkatsiyadagi seriya sotuvga berilmaydi (FEFO zahira, mavjudlik, boshqa partiya tanlash). Seriya boʻyicha
      * (partiya id emas): rekolkatsiyadan keyin shu seriya yana kirim qilinsa ham bloklanadi. Soʻrovda partiya {@code b} taxallusi bilan.
@@ -50,6 +53,34 @@ public class StockAvailability {
                 .param("min", Date.valueOf(minExpiry))
                 .param("ids", productIds)
                 .query((rs, n) -> m.put(rs.getLong("product_id"), new Available(rs.getInt("qty"), rs.getDate("nearest").toLocalDate())))
+                .list();
+        return m;
+    }
+
+    /**
+     * TK-2: har mahsulot uchun FEFO tartibida birinchi seriya (zahira bilan bir xil qoida: sotuvga ochiq faol zona, {@code minExpiry}
+     * dan keyin, rekolkatsiyada emas). Bir seriya bir necha zonada boʻlsa — qoldiq jamlanadi.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, FefoSeries> fefoSeries(long warehouseId, Collection<Long> productIds, LocalDate minExpiry) {
+        Map<Long, FefoSeries> m = new HashMap<>();
+        if (productIds.isEmpty()) {
+            return m;
+        }
+        jdbc.sql("""
+                SELECT DISTINCT ON (x.product_id) x.product_id, x.number, x.expiry_date, x.qty FROM (
+                    SELECT s.product_id, b.number, b.expiry_date, min(b.id) AS bid, sum(s.qty - coalesce(r.qty, 0)) AS qty
+                    FROM stock_balance s JOIN batch b ON b.id = s.batch_id JOIN zone z ON z.id = s.zone_id
+                    LEFT JOIN (SELECT zone_id, batch_id, sum(qty) AS qty FROM stock_reservation WHERE status = 'ACTIVE'
+                               GROUP BY zone_id, batch_id) r ON r.zone_id = s.zone_id AND r.batch_id = s.batch_id
+                    WHERE s.warehouse_id = :w AND s.qty > coalesce(r.qty, 0) AND z.sellable AND z.active AND b.expiry_date >= :min
+                      AND s.product_id IN (:ids) AND""" + NOT_RECALLED + """
+                    GROUP BY s.product_id, b.number, b.expiry_date) x
+                ORDER BY x.product_id, x.expiry_date, x.bid""")
+                .param("w", warehouseId)
+                .param("min", Date.valueOf(minExpiry))
+                .param("ids", productIds)
+                .query((rs, n) -> m.put(rs.getLong(1), new FefoSeries(rs.getString(2), rs.getDate(3).toLocalDate(), rs.getInt(4))))
                 .list();
         return m;
     }

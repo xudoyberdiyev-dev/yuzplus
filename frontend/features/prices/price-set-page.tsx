@@ -31,6 +31,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { formatIsoDate, parseMoneyInput, parseUzDate, todayTashkent, usePriceTypes } from "@/features/counterparties/api";
 import { useBranchList } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
@@ -66,6 +67,7 @@ import {
   type SetView,
 } from "./price-set";
 import { ReceiptPriceSet } from "./receipt-price-set";
+import { parseDiscountPreset } from "@/features/stock/expiry-actions";
 
 type GridRow = components["schemas"]["PriceGridRow"];
 
@@ -104,6 +106,9 @@ export function PriceSetPage() {
   const t = useTranslations("prices.set");
   const router = useRouter();
   const params = useSearchParams();
+  const v2 = useFeature("new_features");
+  // TK-2: «Muddat nazorati» → «Chegirmaga qoʻyish» (kirim + partiya + %) — bir marta oʻqiladi
+  const [discountPreset] = useState(() => parseDiscountPreset(params));
   const me = useMe();
   const types = usePriceTypes();
   const branches = useBranchList();
@@ -386,6 +391,7 @@ export function PriceSetPage() {
             typeName={typeName}
             vatByProduct={vatByProduct}
             onDirtyChange={onRcDirty}
+            preset={v2 ? discountPreset : null}
           />
         </>
       ) : (

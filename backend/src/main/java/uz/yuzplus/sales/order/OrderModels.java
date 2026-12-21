@@ -109,13 +109,21 @@ final class OrderModels {
             @Schema(description = "FEFO zahira (Navbatda va keyin)") List<ReservedBatch> reserved,
             @Schema(nullable = true, description = "Yig'ilgan (yig'ishga qaytarilgani ayirilgan); yig'ish boshlanmagan — null") Integer picked,
             @Schema(nullable = true, description = "Jo'natilgan (o'tkazilgan sotuv bo'yicha); sotuv yo'q — null") Integer shipped,
-            @Schema(nullable = true, description = "Mahsulotning buyurtma omboridagi joyi (O13)") String location) {
+            @Schema(nullable = true, description = "Mahsulotning buyurtma omboridagi joyi (O13)") String location,
+            @Schema(nullable = true, description = "TK-2: loyihada — FEFO boʻyicha birinchi sotiladigan seriya") FefoHint fefo) {
 
         OrderLine withReserved(List<ReservedBatch> r) {
             return new OrderLine(id, lineNo, productId, productCode, productName, manufacturer, qty, price, currentPrice, discountPct, listPrice, amount, vatAmount, priceType,
-                    available, nearestExpiry, minQty, maxQty, controlled, marked, r, picked, shipped, location);
+                    available, nearestExpiry, minQty, maxQty, controlled, marked, r, picked, shipped, location, fefo);
         }
     }
+
+    /**
+     * TK-2 «Muddati yaqinini avval soting»: FEFO boʻyicha birinchi seriya. {@code near} — muddati «Muddat nazorati» chegarasidan
+     * ({@code expiryWarnDays}) kam qolgan: buyurtmada «avval shu seriyani soting» ogohlantirishi.
+     */
+    record FefoHint(String series, LocalDate expiryDate, @Schema(description = "Yaroqlilik muddatigacha qolgan kun") int daysLeft,
+            @Schema(description = "Shu seriyaning boʻsh qoldigʻi (zahiradan tashqari)") int qty, boolean near) {}
 
     record ReservedBatch(String batch, LocalDate expiryDate, String zone, int qty) {}
 
@@ -253,18 +261,20 @@ final class OrderModels {
             @Schema(nullable = true) Integer minQty,
             @Schema(nullable = true) Integer maxQty,
             boolean controlled,
-            boolean marked) {}
+            boolean marked,
+            @Schema(nullable = true, description = "TK-2: FEFO boʻyicha birinchi sotiladigan seriya") FefoHint fefo) {}
 
     /** Katalog filtri varianti (prototip `ProductPicker`: Ishlab chiqaruvchi / Kategoriya / Davlat) — qidiruv natijasidagi soni bilan. */
     record CatalogFacet(long id, String name, long count) {}
 
     /** «Belgilar» filtri: markirovkali / nazoratdagi / retseptli mahsulotlar soni. */
-    record CatalogFlagCounts(long marked, long controlled, long prescription) {}
+    record CatalogFlagCounts(long marked, long controlled, long prescription,
+            @Schema(description = "TK-2: muddati yaqin (expiryWarnDays) qoldigʻi bor") long nearExpiry) {}
 
     record CatalogFacets(List<CatalogFacet> manufacturers, List<CatalogFacet> categories, List<CatalogFacet> countries, CatalogFlagCounts flags) {}
 
     /** «Belgilar» filtri qiymatlari (bir nechtasi — «yoki»). */
-    enum CatalogFlag { MARKED, CONTROLLED, PRESCRIPTION }
+    enum CatalogFlag { MARKED, CONTROLLED, PRESCRIPTION, NEAR_EXPIRY }
 
     /**
      * Katalog filtrlari (bo'sh ro'yxat — filtr yo'q). productIds — faqat shu mahsulotlar (U11: tanlangan/qoʻshilgan

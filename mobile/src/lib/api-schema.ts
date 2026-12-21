@@ -13319,6 +13319,11 @@ export interface components {
             controlled: number;
             /** Format: int64 */
             marked: number;
+            /**
+             * Format: int64
+             * @description TK-2: muddati yaqin (expiryWarnDays) qoldigʻi bor
+             */
+            nearExpiry: number;
             /** Format: int64 */
             prescription: number;
         };
@@ -13337,6 +13342,8 @@ export interface components {
             available: number;
             code: string;
             controlled: boolean;
+            /** @description TK-2: FEFO boʻyicha birinchi sotiladigan seriya */
+            fefo?: components["schemas"]["FefoHint"];
             manufacturer?: string;
             marked: boolean;
             /** Format: int32 */
@@ -15055,6 +15062,22 @@ export interface components {
         };
         FeatureUpdate: {
             enabled: boolean;
+        };
+        FefoHint: {
+            /**
+             * Format: int32
+             * @description Yaroqlilik muddatigacha qolgan kun
+             */
+            daysLeft: number;
+            /** Format: date */
+            expiryDate: string;
+            near: boolean;
+            /**
+             * Format: int32
+             * @description Shu seriyaning boʻsh qoldigʻi (zahiradan tashqari)
+             */
+            qty: number;
+            series: string;
         };
         File: {
             fileName: string;
@@ -17877,6 +17900,8 @@ export interface components {
             currentPrice?: string;
             /** @description Chegirma, % */
             discountPct: string;
+            /** @description TK-2: loyihada — FEFO boʻyicha birinchi sotiladigan seriya */
+            fefo?: components["schemas"]["FefoHint"];
             /** Format: int64 */
             id: number;
             /** Format: int32 */
@@ -30343,7 +30368,7 @@ export interface operations {
                 manufacturerIds?: number[];
                 categoryIds?: number[];
                 countryIds?: number[];
-                flags?: ("MARKED" | "CONTROLLED" | "PRESCRIPTION")[];
+                flags?: ("MARKED" | "CONTROLLED" | "PRESCRIPTION" | "NEAR_EXPIRY")[];
                 productIds?: number[];
                 page?: number;
                 size?: number;

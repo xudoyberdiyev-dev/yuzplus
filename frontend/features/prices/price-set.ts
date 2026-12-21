@@ -243,3 +243,9 @@ export function orderTypes<T extends TypeLike>(types: readonly T[], mode: "prod"
 export function defaultTypeId(types: readonly TypeLike[], mode: "prod" | "rc"): number | null {
   return orderTypes(types, mode).find((x) => x.active !== false)?.id ?? null;
 }
+
+/** TK-2: chegirmali narx — joriy narxdan `pct`% past, butun soʻmgacha (HALF_UP). Masalan 12 345,00 − 15% → 10 493,00. */
+export function discountCents(cur: bigint, pct: number): bigint {
+  const v = cur * BigInt(100 - pct);
+  return ((v + 5000n) / 10000n) * 100n;
+}

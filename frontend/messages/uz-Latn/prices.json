@@ -316,7 +316,9 @@
       "empty": "Bu kirimda partiya yoʻq",
       "foot": "{n} ta narx oʻzgartirildi · {m} ta tannarxdan past",
       "dReceipt": "Kirim: {r} · narx turi: {t}",
-      "dBatches": "Narx faqat shu kirim partiyalariga qoʻyiladi; boshqa partiyalar narxi oʻzgarmaydi"
+      "dBatches": "Narx faqat shu kirim partiyalariga qoʻyiladi; boshqa partiyalar narxi oʻzgarmaydi",
+      "discountPreset": "Muddati yaqin {batch} seriyasi: narx joriy narxdan {pct}% past qilib toʻldirildi. Tekshiring va «Saqlash»ni bosing.",
+      "discountNoPrice": "Bu partiyaning joriy narxi topilmadi — yangi narxni qoʻlda kiriting."
     },
     "typeBatch": "partiya boʻyicha",
     "typeInactive": "faol emas",

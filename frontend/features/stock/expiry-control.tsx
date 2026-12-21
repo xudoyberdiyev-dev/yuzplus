@@ -368,7 +368,7 @@ export function ExpiryControl() {
           rowActions={
             canFix || Object.values(perms).some(Boolean)
               ? (r) => {
-                  const acts = expiryActions(r, perms);
+                  const acts = expiryActions(r, perms, { batchDiscount: v2 });
                   if (!canFix && acts.length === 0) return null;
                   return (
                     // qator bosilishi (partiya kartasi) amallarga tegmasin

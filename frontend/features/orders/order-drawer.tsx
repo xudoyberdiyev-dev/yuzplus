@@ -37,6 +37,7 @@ import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { useFeature } from "@/features/auth/use-feature";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
@@ -179,6 +180,7 @@ function Editor({
 }) {
   const t = useTranslations("orders");
   const me = useMe();
+  const v2 = useFeature("new_features");
   const warehouses = useWarehouses();
   const save = useSaveOrder();
   const submit = useSubmitOrder();
@@ -904,6 +906,17 @@ function Editor({
                             <Badge tone="warning" className="ml-2">
                               {t("drawer.controlled")}
                             </Badge>
+                          ) : null}
+                          {v2 && s?.fefo?.near && doc?.status === "DRAFT" ? (
+                            <span className="mt-1 flex items-start gap-1.5 rounded-control bg-warning-bg px-2 py-1 text-caption text-warning">
+                              <TriangleAlert size={14} strokeWidth={1.5} className="mt-px shrink-0" aria-hidden />
+                              {t("entry.fefoNear", {
+                                days: s.fefo.daysLeft,
+                                series: s.fefo.series,
+                                date: day(s.fefo.expiryDate),
+                                qty: formatQuantity(s.fefo.qty),
+                              })}
+                            </span>
                           ) : null}
                           {s && s.reserved.length > 0 ? (
                             <span className="mt-1 block text-caption text-text-secondary">
