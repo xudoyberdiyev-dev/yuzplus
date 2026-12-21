@@ -8,7 +8,7 @@ import { type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { cn } from "@/lib/cn";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, NO_EXPIRY } from "@/lib/format";
 import { useAvgSalesDetail, type AvgFilter, type AvgSalesDetail, type AvgSalesRow } from "./api";
 import { coverOverYear, expiryTone, formatDaily, levelTone, monthsLeft } from "./logic";
 
@@ -16,6 +16,8 @@ const q = formatQuantity;
 
 /** ISO sana → «22.01.2027». */
 export function dmy(iso: string): string {
+  // KS4: muddatsiz partiya (9999-12-31) — «—»
+  if (iso === NO_EXPIRY) return "—";
   const [y, m, d] = iso.split("-");
   return `${d}.${m}.${y}`;
 }
