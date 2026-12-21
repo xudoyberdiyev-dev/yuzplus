@@ -22,6 +22,9 @@ import uz.yuzplus.shared.security.Actor;
 @Service
 public class AuthService {
 
+    /** XH-3: yangi qurilmadan kirsa direktorlarga xabar boriladigan rollar (barcha filiallar, toʻliq huquq). */
+    private static final java.util.Set<String> PRIVILEGED = java.util.Set.of("DIRECTOR", "ADMIN");
+
     /** Login topilmasa ham parol tekshiruvi bajariladi — javob vaqti bo'yicha loginni taxmin qilib bo'lmasin. */
     private final String dummyHash;
 
@@ -85,6 +88,11 @@ public class AuthService {
             throw YuzplusException.forbidden("auth.blocked");
         }
         throttle.reset(login);
+        var dev = device();
+        if (PRIVILEGED.contains(a.roleCode()) && dev != null && accounts.isNewDevice(a.id(), dev.get("device"))) {
+            alerts.toDirectors("ℹ️ 100+ xavfsizlik: «" + a.fullName() + "» (" + login + ") yangi qurilmadan kirdi."
+                    + " Agar bu u boʻlmasa — parolni almashtiring va seanslarni yoping." + where(ip), "/settings/employees/" + a.id());
+        }
         accounts.recordSuccessfulLogin(a.id(), now);
         audit.record(AuditEntry.of("auth.login", "employee", a.id()).change(null, device()), actor);
         return authenticationFor(a);

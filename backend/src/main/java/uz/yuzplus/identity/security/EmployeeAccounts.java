@@ -63,6 +63,26 @@ class EmployeeAccounts {
                 .list();
     }
 
+    /**
+     * XH-3: shu qurilmadan (User-Agent, versiya raqamlarisiz — brauzer yangilanishi «yangi qurilma» boʻlmasin) oxirgi 180 kunda
+     * kirilmaganmi. Oldin umuman kirmagan boʻlsa (birinchi kirish) — {@code false}.
+     */
+    boolean isNewDevice(long id, String device) {
+        if (device == null || device.isBlank()) {
+            return false;
+        }
+        return jdbc.sql("""
+                SELECT count(*) > 0 AND count(*) FILTER (WHERE regexp_replace(coalesce(new_value->>'device', ''), '[0-9._]+', '', 'g')
+                                                            = regexp_replace(:d, '[0-9._]+', '', 'g')) = 0
+                FROM audit_log
+                WHERE entity_type = 'employee' AND entity_id = :id AND action = 'auth.login'
+                  AND occurred_at > now() - interval '180 days'""")
+                .param("id", String.valueOf(id))
+                .param("d", device)
+                .query(Boolean.class)
+                .single();
+    }
+
     void recordSuccessfulLogin(long id, Instant at) {
         jdbc.sql("UPDATE employee SET failed_login_count = 0, last_login_at = :at WHERE id = :id")
                 .param("at", java.sql.Timestamp.from(at))
