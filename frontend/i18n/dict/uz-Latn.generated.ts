@@ -55,6 +55,7 @@ import m_shell from "@/messages/uz-Latn/shell.json";
 import m_staff from "@/messages/uz-Latn/staff.json";
 import m_stock from "@/messages/uz-Latn/stock.json";
 import m_supplierReturns from "@/messages/uz-Latn/supplierReturns.json";
+import m_temperature from "@/messages/uz-Latn/temperature.json";
 import m_transfers from "@/messages/uz-Latn/transfers.json";
 import m_ui from "@/messages/uz-Latn/ui.json";
 import m_warehousePanel from "@/messages/uz-Latn/warehousePanel.json";
@@ -119,6 +120,7 @@ export const uzLatn = {
   "staff": m_staff,
   "stock": m_stock,
   "supplierReturns": m_supplierReturns,
+  "temperature": m_temperature,
   "transfers": m_transfers,
   "ui": m_ui,
   "warehousePanel": m_warehousePanel,

@@ -44,7 +44,8 @@
     "messages": "Xabarlar",
     "kk": "Kutilayotgan kirim",
     "avgsales": "Oʻrtacha sotuv",
-    "kpi": "Operatorlar KPI"
+    "kpi": "Operatorlar KPI",
+    "temperature": "Harorat jurnali"
   },
   "forbidden": "Rollar va ruxsatlarni Direktor va Bosh administrator boshqaradi.",
   "title": "Rollar va ruxsatlar",
@@ -347,6 +348,8 @@
     "opening_lock": "Boshlangʻich qoldiqni yakunlash (qulflash)",
     "products_merge": "Mahsulotlar: dublikat kartalarni birlashtirish",
     "recall_manage": "Seriyani qaytarib olish (rekolkatsiya)",
-    "clients_lapsed": "Mijozlar: «bu hafta olmagan» qoʻngʻiroq roʻyxati"
+    "clients_lapsed": "Mijozlar: «bu hafta olmagan» qoʻngʻiroq roʻyxati",
+    "temp_log": "Harorat jurnali: oʻlchov yozish va koʻrish",
+    "temp_manage": "Harorat jurnali: nuqtalar va meʼyorlarni sozlash"
   }
 }

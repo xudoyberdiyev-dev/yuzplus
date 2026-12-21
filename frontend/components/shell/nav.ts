@@ -39,6 +39,7 @@ import {
   Tags,
   Target,
   Tag,
+  Thermometer,
   TrendingUp,
   Truck,
   Users,
@@ -482,6 +483,8 @@ export const navigationV2: NavGroup[] = [
       },
       { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
       { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"] },
+      // TK-5 (egasi 21.12.2026): harorat jurnali (GDP) — sovutkich va xonalar, kuniga 2 marta (faqat «Yangi imkoniyatlar»)
+      { key: "temperature", label: "Harorat jurnali", href: "/temperature", icon: Thermometer, anyOf: ["temp.log", "temp.manage"] },
       {
         key: "transfers",
         label: "Koʻchirish",
