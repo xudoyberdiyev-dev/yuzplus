@@ -153,7 +153,7 @@ class Recalls {
         String product = jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", productId).query(String.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         // Bir mahsulotga parallel ikki rekolkatsiya — navbat bilan (takror 409 boʻlsin, unique xatosi emas)
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('batch_recall'), hashtext(:p::text))").param("p", String.valueOf(productId))
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('batch_recall'), hashtext(:p))").param("p", String.valueOf(productId))
                 .query((rs, n) -> 1).list();
         String typed = input.toUpperCase(Locale.ROOT);
         record Found(long id, String number) {}
