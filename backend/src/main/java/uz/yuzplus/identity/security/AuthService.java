@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.identity.telegram.SecurityAlerts;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -30,12 +31,14 @@ public class AuthService {
     private final AuditLog audit;
     private final LoginThrottle throttle;
     private final LoginIpThrottle ipThrottle;
+    private final SecurityAlerts alerts;
 
     private final PasswordPolicy passwords;
 
     AuthService(EmployeeAccounts accounts, PasswordEncoder encoder, Clock clock, AuditLog audit, LoginThrottle throttle,
-            LoginIpThrottle ipThrottle, PasswordPolicy passwords) {
+            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords) {
         this.passwords = passwords;
+        this.alerts = alerts;
         this.ipThrottle = ipThrottle;
         this.accounts = accounts;
         this.throttle = throttle;
@@ -60,7 +63,7 @@ public class AuthService {
         var account = accounts.findByLogin(login);
         if (account.isEmpty()) {
             encoder.matches(password, dummyHash);
-            ipThrottle.fail(ip, login);
+            ipFailed(ip, login);
             throw throttle.fail(login, now);
         }
         var a = account.get();
@@ -68,8 +71,14 @@ public class AuthService {
         if (!encoder.matches(password, a.passwordHash())) {
             accounts.recordFailedLogin(a.id());
             audit.record(AuditEntry.of("auth.loginFailed", "employee", a.id()).change(null, device()), actor);
-            ipThrottle.fail(ip, login);
-            throw throttle.fail(login, now);
+            ipFailed(ip, login);
+            YuzplusException failure = throttle.fail(login, now);
+            if ("auth.locked".equals(failure.getMessage())) {
+                alerts.toDirectors("⚠️ 100+ xavfsizlik: «" + a.fullName() + "» (" + login + ") hisobiga " + LoginThrottle.MAX_ATTEMPTS
+                        + " marta notoʻgʻri parol kiritildi — kirish " + LoginThrottle.LOCK.toMinutes() + " daqiqaga yopildi."
+                        + where(ip), "/settings/employees/" + a.id());
+            }
+            throw failure;
         }
         if (a.blocked()) {
             audit.record(AuditEntry.of("auth.loginBlocked", "employee", a.id()).change(null, device()), actor);
@@ -79,6 +88,19 @@ public class AuthService {
         accounts.recordSuccessfulLogin(a.id(), now);
         audit.record(AuditEntry.of("auth.login", "employee", a.id()).change(null, device()), actor);
         return authenticationFor(a);
+    }
+
+    /** IP boʻyicha xatoni yozadi; manzil shu urinish bilan yopilsa — direktorga xabar. */
+    private void ipFailed(String ip, String login) {
+        if (ipThrottle.fail(ip, login)) {
+            alerts.toDirectors("⚠️ 100+ xavfsizlik: bitta tarmoqdan turli loginlarga koʻp notoʻgʻri kirish urinishi (parol terish)."
+                    + " Bu manzildan kirish " + LoginIpThrottle.LOCK.toMinutes() + " daqiqaga yopildi." + where(ip), "/settings/employees");
+        }
+    }
+
+    private static String where(String ip) {
+        var d = device();
+        return (ip == null ? "" : "\nIP: " + ip) + (d == null ? "" : "\nQurilma: " + d.get("device"));
     }
 
     /** Kirish qurilmasi (User-Agent, qisqartirilgan) — xodim kartasidagi «Kirishlar» uchun. */
