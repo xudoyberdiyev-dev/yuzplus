@@ -3,6 +3,7 @@ package uz.yuzplus.identity.telegram;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import uz.yuzplus.shared.tenant.TenantContext;
@@ -17,15 +18,17 @@ public class SecurityAlerts {
     private static final Logger log = LoggerFactory.getLogger(SecurityAlerts.class);
 
     private final JdbcClient jdbc;
-    private final TelegramApprovals telegram;
+    /** Kechiktirilgan: {@link TelegramApprovals} → AuthService → SecurityAlerts halqasi boʻlmasin. */
+    private final ObjectProvider<TelegramApprovals> telegramProvider;
 
-    SecurityAlerts(JdbcClient jdbc, TelegramApprovals telegram) {
+    SecurityAlerts(JdbcClient jdbc, ObjectProvider<TelegramApprovals> telegram) {
         this.jdbc = jdbc;
-        this.telegram = telegram;
+        this.telegramProvider = telegram;
     }
 
     /** Joriy kompaniyaning faol direktorlariga {@code text} (ochiladigan sahifa — {@code path}). */
     public void toDirectors(String text, String path) {
+        TelegramApprovals telegram = telegramProvider.getObject();
         if (!telegram.botEnabled()) {
             return;
         }
