@@ -388,6 +388,11 @@ class Trips {
         if (busyTrip != null) {
             throw YuzplusException.conflict("trip.driverBusy", busyTrip);
         }
+        // V2-M4-7: yangi haydovchiga reys berishda ham javobgarlik limiti (oʻsha haydovchi qolsa — tekshirilmaydi)
+        long currentDriver = jdbc.sql("SELECT driver_id FROM trip WHERE id = :t").param("t", tripId).query(Long.class).single();
+        if (currentDriver != r.driverId()) {
+            driverLimitCheck(r.driverId());
+        }
         if (r.tripDate().isBefore(LocalDate.now(TASHKENT))) {
             throw YuzplusException.badRequest("trip.datePast");
         }

@@ -2417,6 +2417,26 @@ class OrderIT {
                 .andExpect(jsonPath("$.expeditor").value("Ali Valiyev"))
                 .andExpect(jsonPath("$.tripDate").value(today().plusDays(1).toString()))
                 .andExpect(jsonPath("$.plateNumber").isNotEmpty());
+        // V2-M4-7: haydovchini almashtirishda ham javobgarlik limiti; oʻsha haydovchi qolsa — tekshirilmaydi
+        loginAs("DRIVER", p.branchId());
+        long driver2 = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        for (long d : new long[] {driver, driver2}) {
+            jdbc.sql("""
+                    INSERT INTO custody_entry (branch_id, event, from_type, from_id, to_type, to_id, amount)
+                    VALUES (:b, 'OPENING', 'OPENING', :b, 'DRIVER', :d, 500)""").param("b", p.branchId()).param("d", d).update();
+        }
+        jdbc.sql("UPDATE app_setting SET value = 400 WHERE key = 'driverLimit'").update();
+        try {
+            send(put("/api/trips/" + t), keeper, head.replace("\"driverId\":" + driver, "\"driverId\":" + driver2).formatted(today().plusDays(1)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("trip.driverLimit"));
+            send(put("/api/trips/" + t), keeper, head.formatted(today().plusDays(1))).andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'driverLimit'").update();
+        }
+        send(put("/api/trips/" + t), keeper, head.replace("\"driverId\":" + driver, "\"driverId\":" + driver2).formatted(today().plusDays(1)))
+                .andExpect(status().isOk());
 
         // Bekor qilingan reys o'zgarmaydi
         send(post("/api/trips/" + t + "/cancel"), keeper, "{\"reason\":\"Mashina buzildi\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
