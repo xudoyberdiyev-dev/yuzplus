@@ -16,7 +16,7 @@ Pul kodi faqat testlar bilan (birlik + Testcontainers IT, parallel holat). Katta
 | 8. Ogohlantirish/cheklov | — | Qizil belgilar; tasdiqlanmagan qarz limiti oshgan haydovchiga yangi safar bermaslik (Sozlamalarda, standart oʻchiq) |
 
 ## Bosqichlar (har biri alohida commit, CI yashil)
-1. **M4-1 Qarz tasdigʻi:** bekatda qarzga berilganda `debt_confirmation` (stop_id, order_id, customer, summa, holat: TASDIQLANGAN imzo/foto bilan · TASDIQLANMAGAN · MIJOZ_TOʻLADIM_DEDI → haydovchi javobgarligi). Migratsiya + servis + IT (parallel bekat yopish). Mobil va veb bekat oynasida tanlov.
+1. ✅ (21.12) **M4-1 Qarz tasdigʻi:** bekatda qarzga berilganda `debt_confirmation` (stop_id, order_id, customer, summa, holat: TASDIQLANGAN imzo/foto bilan · TASDIQLANMAGAN · MIJOZ_TOʻLADIM_DEDI → haydovchi javobgarligi). Migratsiya + servis + IT (parallel bekat yopish). Mobil va veb bekat oynasida tanlov. **Bajarildi:** holat avtomatik (imzo → tasdiqlangan); «toʻladim dedi»ni menejer belgilaydi (`/approvals` bloki) — mobil/veb bekatda alohida tanlov qoʻshilmadi (haydovchi oʻzi oʻziga javobgarlik belgilamaydi).
 2. **M4-2 Javobgarlik jurnali** (qoʻshiladigan): kim qoʻlida — mijoz/haydovchi/kassir/omborchi; har harakat (yetkazildi, naqd olindi, topshirildi, qaytarildi, qabul qilindi) jurnalga. Qoldiq jurnaldan.
 3. **M4-3 Qaytarish zanjiri:** «qaytarildi» → kutilayotgan vozvrat; omborchi qabul qilganda farq → haydovchi kamomadi (`Shortages`).
 4. **M4-4 Taqsimlanmagan pullar** navbati (backend soʻrov + sahifa, kunlar soni, qabul qilgan).
