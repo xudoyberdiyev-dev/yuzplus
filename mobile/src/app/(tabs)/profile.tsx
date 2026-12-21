@@ -7,6 +7,7 @@ import { ChevronRight, Info, KeyRound, Languages, LogOut, Smartphone, Truck, typ
 import { LOCALES, useT, type MessageKey } from "../../i18n";
 import { logout } from "../../lib/auth";
 import { readJson } from "../../lib/queue";
+import { initials as initialsOf } from "../../lib/format";
 import { getMe, type Me } from "../../lib/session";
 import { myHistory } from "../../lib/trips";
 import type { TripDetail } from "../../lib/trip-view";
@@ -33,12 +34,7 @@ export default function Profile() {
       }
     });
   }, []);
-  const initials = (me?.fullName ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
+  const initials = initialsOf(me?.fullName);
   const nextLocale = LOCALES[(LOCALES.indexOf(locale) + 1) % LOCALES.length];
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>

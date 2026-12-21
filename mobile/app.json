@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "uz.yuzplus.haydovchi",
       "versionCode": 1,
@@ -36,6 +36,7 @@
       "expo-secure-store",
       "expo-localization",
       "expo-font",
+      "expo-system-ui",
       [
         "expo-splash-screen",
         {
@@ -72,6 +73,12 @@
         {
           "microphonePermission": "100+ Haydovchi ombor va operatorga ovozli xabar yuborish uchun mikrofondan foydalanadi.",
           "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "100+ Haydovchi ilovasiga PIN kod oʻrniga Face ID bilan kirish uchun."
         }
       ]
     ],

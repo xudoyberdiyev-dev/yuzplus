@@ -99,3 +99,13 @@ export function debtApproval(
   if (debtRequest === "REJECTED") return "rejected";
   return "ask";
 }
+
+/** HV-5: «Toʻlov» qadami xulosasi — mijozdan nima olinadi (naqd / online / aralash), hammasi qarzga yoki kiritish xato. */
+export function payStepView(plan: PayPlan): { label: "cash" | "online" | "mixed" | "debt" | "check"; amount: bigint } {
+  // Kiritish xato (ortiqcha, nol, usul tanlanmagan …) — summa koʻrsatilmaydi, «Toʻlovni tekshiring»
+  if (plan.error) return { label: "check", amount: 0n };
+  if (plan.cash > 0n && plan.online > 0n) return { label: "mixed", amount: plan.cash + plan.online };
+  if (plan.cash > 0n) return { label: "cash", amount: plan.cash };
+  if (plan.online > 0n) return { label: "online", amount: plan.online };
+  return { label: "debt", amount: plan.debt };
+}

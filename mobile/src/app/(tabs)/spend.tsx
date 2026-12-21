@@ -12,9 +12,17 @@ import { useQueueInfo } from "../../lib/use-queue";
 import { Card, Chip, ErrorState, Loading, Notice } from "../../ui/blocks";
 import { Button } from "../../ui/parts";
 import { color, font, space, text } from "../../ui/theme";
+import { useTheme } from "../../ui/theme-context";
+import { SpendV2 } from "../../ui/spend-v2";
 
 /** T8-1: «Xarajatlar» boʻlimi — oy jami, tasdiq kutayotgan, roʻyxat (reysli va reyssiz, holati bilan), yangi xarajat. */
+/** HV-7: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 «Xarajat» (faol reys xarajatlari + oy boʻyicha), aks holda eski ekran oʻzgarishsiz. */
 export default function Spend() {
+  const { newUi } = useTheme();
+  return newUi ? <SpendV2 /> : <SpendV1 />;
+}
+
+function SpendV1() {
   const { t, locale } = useT();
   const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(thisMonth());

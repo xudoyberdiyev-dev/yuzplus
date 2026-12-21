@@ -18,9 +18,17 @@ import { Card, Chip, ErrorState, Loading, Notice, SectionLabel, StatusIcons, mon
 import { Button } from "../../ui/parts";
 import { firstName, Progress, TripList } from "../../ui/trip-parts";
 import { color, font, radius, space, text } from "../../ui/theme";
+import { useTheme } from "../../ui/theme-context";
+import { TripTabV2 } from "../../ui/home-v2";
 
-/** «Reys» bo'limi: faol reys yo'q → bosh sahifa; yuklash → /load; yo'lda → keyingi manzil. */
+/** «Reys» bo'limi: HV-3 — «Yangi imkoniyatlar» yoqilgan boʻlsa v2 koʻrinish, aks holda eski ekran oʻzgarishsiz. */
 export default function TripTab() {
+  const { newUi } = useTheme();
+  return newUi ? <TripTabV2 /> : <TripTabV1 />;
+}
+
+/** Eski «Reys»: faol reys yo'q → bosh sahifa; yuklash → /load; yo'lda → keyingi manzil. */
+function TripTabV1() {
   const { t } = useT();
   const trip = useAsync(loadTrip);
   // Yakunlangan reys xulosasi: DONE boʻlsa server uni «faol» deb qaytarmaydi — mahalliy nusxa

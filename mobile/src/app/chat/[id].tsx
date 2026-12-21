@@ -32,6 +32,8 @@ import { useAsync } from "../../lib/use-async";
 import { ErrorState, Loading, Notice } from "../../ui/blocks";
 import { color, font, radius, space, text } from "../../ui/theme";
 import { threadName } from "../(tabs)/chat";
+import { useTheme } from "../../ui/theme-context";
+import { ChatThreadV2 } from "../../ui/chat-thread-v2";
 
 type Row = { kind: "msg"; m: MessageItem } | { kind: "out"; o: Outgoing };
 
@@ -39,7 +41,13 @@ type Row = { kind: "msg"; m: MessageItem } | { kind: "out"; o: Outgoing };
  * CHT-6: suhbat — xabarlar, rasm (kamera/galereya), ovozli xabar (bosib turib yozish, ≤ 2 daqiqa), topshiriqni «Bajarildi».
  * Internet yoʻq boʻlsa xabar telefonda navbatda turadi («Navbatda») va keyin oʻzi yuboriladi.
  */
+/** HV-7: «Yangi imkoniyatlar» yoqilgan boʻlsa — v2 suhbat, aks holda eski ekran oʻzgarishsiz. */
 export default function ChatThread() {
+  const { newUi } = useTheme();
+  return newUi ? <ChatThreadV2 /> : <ChatThreadV1 />;
+}
+
+function ChatThreadV1() {
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();

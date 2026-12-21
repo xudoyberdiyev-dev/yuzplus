@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDate, formatDayMonth, formatMoney, formatTime, toTiyin } from "./format.ts";
-import { allLoaded, cashInHand, cashToCollect, loadStates, mapUri, nextStop, telUri, type TripDetail, type TripStop } from "./trip-view.ts";
+import { formatDate, formatTiyinAuto, formatDayMonth, formatMoney, formatTime, toTiyin, weekStart } from "./format.ts";
+import { allLoaded, cashInHand, cashToCollect, loadRowState, loadStates, mapUri, nextStop, routeOrder, stopState, telUri, weekStats, monthStats, historyCounts, dateWeekday, type TripDetail, type TripStop, type TripSummary } from "./trip-view.ts";
 
 function stop(p: Partial<TripStop> & { id: number; seq: number }): TripStop {
   return {
@@ -78,4 +78,60 @@ test("HD6: reys yakuni — naqd / online / qarzga", async () => {
     ],
   } as unknown as TripDetail;
   assert.deepEqual(paymentTotals(t), { cash: 90_000n, onlinePending: 40_000n, onlineConfirmed: 0n, debt: 250_000n });
+});
+
+test("HV-3: bekat holati va «Bu hafta»", () => {
+  assert.equal(stopState(stop({ id: 1, seq: 1, outcome: "DELIVERED" })), "ok");
+  assert.equal(stopState(stop({ id: 1, seq: 1, outcome: "PARTIAL" })), "half");
+  assert.equal(stopState(stop({ id: 1, seq: 1, outcome: "UNDELIVERED" })), "no");
+  assert.equal(stopState(stop({ id: 1, seq: 1 })), "wait");
+  const h = (tripDate: string, status: TripSummary["status"], orders: number, delivered: number) => ({ tripDate, status, orders, delivered }) as TripSummary;
+  const s = weekStats([h("2026-12-21", "DONE", 12, 11), h("2026-12-22", "RETURN_WAIT", 3, 3), h("2026-12-22", "CANCELLED", 5, 0), h("2026-12-20", "DONE", 9, 9)], "2026-12-21");
+  assert.deepEqual(s, { trips: 2, stops: 15, delivered: 14 });
+  // 21.12.2026 — dushanba; yakshanba 27.12 23:30 Toshkent ham shu hafta; 28.12 00:10 Toshkent — keyingi
+  assert.equal(weekStart(new Date("2026-12-21T10:00:00Z")), "2026-12-21");
+  assert.equal(weekStart(new Date("2026-12-27T18:30:00Z")), "2026-12-21");
+  assert.equal(weekStart(new Date("2026-12-27T19:10:00Z")), "2026-12-28");
+  assert.equal(weekStart(new Date("2027-01-01T08:00:00Z")), "2026-12-28");
+});
+
+test("HV-4: yuklash qatori holati", () => {
+  assert.equal(loadRowState(stop({ id: 1, seq: 1 })), "wait");
+  assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z" })), "ok");
+  assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z", loadedPlaces: 3, loadNote: "1 quti omborda qoldi" })), "diff");
+  assert.equal(loadRowState(stop({ id: 1, seq: 1, loadedAt: "2026-12-21T05:00:00Z", loadedPlaces: 0, loadNote: "yoʻq" })), "diff");
+});
+
+test("HV-5: tiyin boʻlsa summa toʻliq koʻrsatiladi", () => {
+  assert.equal(formatTiyinAuto(125000000n), "1\u00a0250\u00a0000");
+  assert.equal(formatTiyinAuto(125000050n), "1\u00a0250\u00a0000,50");
+});
+
+test("HV-6: xarita navbati — belgilanmaganlar avval, belgilanganlar oxirida", () => {
+  const t = trip([
+    stop({ id: 3, seq: 3 }),
+    stop({ id: 1, seq: 1, outcome: "DELIVERED" }),
+    stop({ id: 4, seq: 4, outcome: "UNDELIVERED" }),
+    stop({ id: 2, seq: 2 }),
+    stop({ id: 5, seq: 5, outcome: "PARTIAL" }),
+  ]);
+  assert.deepEqual(routeOrder(t).map((s) => s.id), [2, 3, 1, 4, 5]);
+  assert.equal(routeOrder(t)[0]?.id, nextStop(t)?.id);
+  assert.deepEqual(routeOrder(trip([])), []);
+});
+
+test("HV-7: «Tarix» — oy koʻrsatkichlari, qator sonlari, hafta kuni", () => {
+  const h = (tripDate: string, status: TripSummary["status"], orders: number, total: string) => ({ tripDate, status, orders, total }) as TripSummary;
+  const s = monthStats(
+    [h("2026-12-16", "DONE", 13, "11900000.00"), h("2026-12-15", "RETURN_WAIT", 12, "10250000.50"), h("2026-12-14", "CANCELLED", 5, "100.00"), h("2026-11-30", "DONE", 9, "7600000.00")],
+    "2026-12",
+  );
+  assert.deepEqual(s, { trips: 2, stops: 25, total: 2_215_000_050n });
+  assert.deepEqual(monthStats([], "2026-12"), { trips: 0, stops: 0, total: 0n });
+  const row = { orders: 9, delivered: 8, marked: 9 } as TripSummary;
+  assert.deepEqual(historyCounts(row), { stops: 9, delivered: 8, failed: 1 });
+  assert.deepEqual(historyCounts({ orders: 3, delivered: 2, marked: 1 } as TripSummary), { stops: 3, delivered: 2, failed: 0 });
+  assert.equal(dateWeekday("2026-12-16"), 3); // chorshanba
+  assert.equal(dateWeekday("2026-12-20"), 0); // yakshanba
+  assert.equal(dateWeekday("2027-01-01"), 5); // juma
 });

@@ -39,6 +39,20 @@ export function defaultSource(left: bigint, amount: bigint): ExpenseSource {
   return left > 0n && left >= amount ? "ADVANCE" : "COLLECTED";
 }
 
+/** HV-7: avans qoldigʻi chizigʻi — berilgan avansning necha foizi qoldi (0–100, butun; avans yoʻq yoki tugagan — 0). */
+export function advancePercent(left: bigint, advance: bigint): number {
+  if (advance <= 0n || left <= 0n) return 0;
+  if (left >= advance) return 100;
+  return Number((left * 100n) / advance);
+}
+
+/** HV-7: API’dagi litr («30.000», «12.50») — koʻrsatish uchun «30», «12,5». */
+export function litersText(liters: string): string {
+  const v = liters.trim();
+  if (!v.includes(".")) return v;
+  return v.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
+}
+
 /* ── T8-1: «Xarajatlar» boʻlimi ── */
 
 const TASHKENT_MS = 5 * 60 * 60 * 1000;
