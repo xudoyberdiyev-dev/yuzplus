@@ -230,6 +230,9 @@
   }, {
     "description" : "Kassa, Terminal va bank hisoblari",
     "name" : "money-accounts"
+  }, {
+    "description" : "Akt sverka eʼtirozlari — ochiq ishlar (V2-M4)",
+    "name" : "recon-cases"
   } ],
   "paths" : {
     "/api/advance-offsets/customer" : {
@@ -17431,6 +17434,85 @@
         },
         "summary" : "O'tkazish",
         "tags" : [ "receipts" ]
+      }
+    },
+    "/api/recon-cases" : {
+      "get" : {
+        "description" : "status boʻsh — hammasi; ochiqlari va eskisi avval, 500 tagacha.",
+        "operationId" : "list_44",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "RESOLVED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReconCase"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Akt sverka eʼtirozlari",
+        "tags" : [ "recon-cases" ]
+      }
+    },
+    "/api/recon-cases/{id}/resolve" : {
+      "post" : {
+        "description" : "Natija matni majburiy; bir marta. Akt imzolanganda ish avtomatik yopiladi.",
+        "operationId" : "resolve_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReconCaseResolveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ishni yopish",
+        "tags" : [ "recon-cases" ]
       }
     },
     "/api/reconciliations" : {
@@ -46939,6 +47021,103 @@
         },
         "required" : [ "branches", "canBroadcast", "people", "roles" ]
       },
+      "ReconCase" : {
+        "type" : "object",
+        "properties" : {
+          "actFrom" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "actId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "actNumber" : {
+            "type" : "string"
+          },
+          "actTo" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "claim" : {
+            "type" : "string",
+            "description" : "Mijoz daʼvosi"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Ochiq turgan (yoki yopilgunicha turgan) kunlar"
+          },
+          "difference" : {
+            "type" : "string",
+            "description" : "Farq: bizdagi − mijozdagi"
+          },
+          "evidence" : {
+            "type" : "string",
+            "description" : "Dalil (hujjat, xat, qoʻngʻiroq)"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "openedBy" : {
+            "type" : "string"
+          },
+          "ourBalance" : {
+            "type" : "string",
+            "description" : "Bizdagi qoldiq (akt oxiri)"
+          },
+          "resolution" : {
+            "type" : "string"
+          },
+          "resolvedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resolvedBy" : {
+            "type" : "string"
+          },
+          "resolvedHow" : {
+            "type" : "string",
+            "enum" : [ "MANUAL", "SIGNED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "RESOLVED" ]
+          },
+          "theirBalance" : {
+            "type" : "string",
+            "description" : "Mijoz aytgan qoldiq"
+          }
+        },
+        "required" : [ "actFrom", "actId", "actNumber", "actTo", "branchId", "claim", "customer", "customerId", "days", "difference", "id", "openedAt", "openedBy", "ourBalance", "status", "theirBalance" ]
+      },
+      "ReconCaseResolveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "resolution" : {
+            "type" : "string",
+            "description" : "Natija majburiy: nima aniqlandi, qanday hal qilindi",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        }
+      },
       "ReconCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -47127,6 +47306,12 @@
       "ReconStatusRequest" : {
         "type" : "object",
         "properties" : {
+          "evidence" : {
+            "type" : "string",
+            "description" : "Farq dalili (hujjat, xat, qoʻngʻiroq) — ochiq ishga yoziladi",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
           "note" : {
             "type" : "string",
             "maxLength" : 500,

@@ -14,7 +14,7 @@ import {
 
 describe("custody-model", () => {
   it("tabs and filter", () => {
-    expect(CUSTODY_TABS).toEqual(["waybills", "drivers", "goods", "unallocated"]);
+    expect(CUSTODY_TABS).toEqual(["waybills", "drivers", "goods", "unallocated", "disputes"]);
     expect(MIN_DAYS[0]).toBe(0);
   });
 

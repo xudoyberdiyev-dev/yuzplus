@@ -7963,6 +7963,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recon-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Akt sverka eʼtirozlari
+         * @description status boʻsh — hammasi; ochiqlari va eskisi avval, 500 tagacha.
+         */
+        get: operations["list_44"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recon-cases/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ishni yopish
+         * @description Natija matni majburiy; bir marta. Akt imzolanganda ish avtomatik yopiladi.
+         */
+        post: operations["resolve_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reconciliations": {
         parameters: {
             query?: never;
@@ -20565,6 +20605,52 @@ export interface components {
             people: components["schemas"]["Person"][];
             roles: components["schemas"]["RoleOption"][];
         };
+        ReconCase: {
+            /** Format: date */
+            actFrom: string;
+            /** Format: int64 */
+            actId: number;
+            actNumber: string;
+            /** Format: date */
+            actTo: string;
+            /** Format: int64 */
+            branchId: number;
+            /** @description Mijoz daʼvosi */
+            claim: string;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /**
+             * Format: int32
+             * @description Ochiq turgan (yoki yopilgunicha turgan) kunlar
+             */
+            days: number;
+            /** @description Farq: bizdagi − mijozdagi */
+            difference: string;
+            /** @description Dalil (hujjat, xat, qoʻngʻiroq) */
+            evidence?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            openedAt: string;
+            openedBy: string;
+            /** @description Bizdagi qoldiq (akt oxiri) */
+            ourBalance: string;
+            resolution?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            resolvedBy?: string;
+            /** @enum {string} */
+            resolvedHow?: "MANUAL" | "SIGNED";
+            /** @enum {string} */
+            status: "OPEN" | "RESOLVED";
+            /** @description Mijoz aytgan qoldiq */
+            theirBalance: string;
+        };
+        ReconCaseResolveRequest: {
+            /** @description Natija majburiy: nima aniqlandi, qanday hal qilindi */
+            resolution?: string;
+        };
         ReconCreateRequest: {
             /** Format: int64 */
             branchId: number;
@@ -20636,6 +20722,8 @@ export interface components {
             to: string;
         };
         ReconStatusRequest: {
+            /** @description Farq dalili (hujjat, xat, qoʻngʻiroq) — ochiq ishga yoziladi */
+            evidence?: string;
             note?: string;
             /** @enum {string} */
             status: "MADE" | "SENT" | "SIGNED" | "DIFF";
@@ -35038,6 +35126,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptDetail"];
+                };
+            };
+        };
+    };
+    list_44: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                status?: "OPEN" | "RESOLVED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconCase"][];
+                };
+            };
+        };
+    };
+    resolve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconCaseResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconCase"];
                 };
             };
         };

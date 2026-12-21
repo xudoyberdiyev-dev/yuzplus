@@ -108,6 +108,9 @@
       "AH": "Avansni hisobga olish",
       "BQ": "Boshlangʻich qoldiq",
       "KK": "Kutilayotgan kirim (yuk xati)"
-    }
+    },
+    "evidence": "Dalil",
+    "evidencePlaceholder": "Masalan: VZ-12 xati, 18.12 qoʻngʻiroq",
+    "evidenceHint": "Farq «Javobgarlik → Eʼtirozlar»da ochiq ish boʻlib turadi — imzolanguncha yoki natija yozilguncha."
   }
 }

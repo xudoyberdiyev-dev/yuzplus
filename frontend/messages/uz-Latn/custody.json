@@ -5,7 +5,8 @@
     "waybills": "Yuk xatlari",
     "drivers": "Haydovchilardagi pul",
     "goods": "Qaytgan tovar",
-    "unallocated": "Taqsimlanmagan pullar"
+    "unallocated": "Taqsimlanmagan pullar",
+    "disputes": "Eʼtirozlar"
   },
   "driversHint": "Bekatda olingan, lekin kassaga topshirilmagan naqd, kamomad va «mijoz haydovchiga toʻladim dedi» summalari. Manfiy — haydovchi oʻz choʻntagidan ortiqcha topshirgan.",
   "driversEmpty": "Haydovchilarda pul yoʻq",
@@ -87,5 +88,27 @@
   "groupBy": "Kim boʻyicha",
   "scope": "Qarzlar",
   "scopeAll": "Hammasi",
-  "scopeOverdue": "Muddati oʻtganlar"
+  "scopeOverdue": "Muddati oʻtganlar",
+  "disputesHint": "Mijoz akt sverkada farq bildirgan — har biri ochiq ish: kim ochdi, qachon, dalil. Akt imzolansa ish oʻzi yopiladi.",
+  "disputesEmpty": "Ochiq eʼtiroz yoʻq",
+  "disputesEmptyHint": "Mijozlar hamma aktlarga rozi.",
+  "cAct": "Akt",
+  "cOurs": "Bizda",
+  "cTheirs": "Mijozda",
+  "cDiff": "Farq",
+  "cClaim": "Daʼvo",
+  "cOpened": "Kim ochdi",
+  "cState": "Holat",
+  "evidence": "Dalil: {e}",
+  "caseOpen": "Ochiq · {n, plural, other {# kun}}",
+  "caseSigned": "Akt imzolandi",
+  "caseResolved": "Hal qilindi",
+  "resolve": "Ishni yopish",
+  "resolved": "{n} boʻyicha ish yopildi",
+  "resolveTitle": "{n} · {c}: ishni yopish",
+  "resolution": "Natija",
+  "resolutionPlaceholder": "Nima aniqlandi va qanday hal qilindi",
+  "resolutionRequired": "Natijani yozing: nima aniqlandi va qanday hal qilindi.",
+  "scopeOpen": "Ochiqlar",
+  "scopeResolved": "Yopilganlar"
 }

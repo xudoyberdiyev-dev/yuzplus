@@ -1,6 +1,6 @@
 /** V2-M4-5: «Javobgarlik» paneli — sof yordamchilar (test qilinadi). */
 
-export const CUSTODY_TABS = ["waybills", "drivers", "goods", "unallocated"] as const;
+export const CUSTODY_TABS = ["waybills", "drivers", "goods", "unallocated", "disputes"] as const;
 export type CustodyTab = (typeof CUSTODY_TABS)[number];
 
 /** «Necha kundan koʻp turgan» filtri: 0 — hammasi. */

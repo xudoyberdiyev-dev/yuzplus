@@ -1,7 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, Clock, History, PackageOpen, Wallet } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, CircleCheck, Clock, History, PackageOpen, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -12,10 +12,11 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
-import { api, unwrap } from "@/lib/api/client";
+import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -42,6 +43,7 @@ type Entry = components["schemas"]["CustodyEntry"];
 type Goods = components["schemas"]["CustodyGoods"];
 type Unallocated = components["schemas"]["UnallocatedMoney"];
 type WaybillDebt = components["schemas"]["WaybillDebt"];
+type ReconCase = components["schemas"]["ReconCase"];
 
 /** Javobgarlik koʻrish huquqi: kamomad/kassa nazoratchilari yoki Direktor (backend bilan bir xil). */
 export const CUSTODY_ANY = ["shortage.view", "approvals.director"] as const;
@@ -71,13 +73,15 @@ export function CustodyPage() {
         aria-label={t("title")}
         value={tab}
         onChange={(v) => setTab(v as CustodyTab)}
-        items={CUSTODY_TABS.map((k) => ({ key: k, label: t(`tab.${k}`) }))}
+        items={CUSTODY_TABS.filter((k) => k !== "disputes" || can(me.data, "recon.view")).map((k) => ({ key: k, label: t(`tab.${k}`) }))}
       />
       {allowed ? (
         tab === "waybills" ? (
           <WaybillsTab branchId={branchId} />
         ) : tab === "drivers" ? (
           <DriversTab branchId={branchId} />
+        ) : tab === "disputes" ? (
+          <DisputesTab branchId={branchId} canResolve={can(me.data, "recon.create")} />
         ) : tab === "goods" ? (
           <GoodsTab branchId={branchId} />
         ) : (
@@ -415,5 +419,160 @@ function WaybillsTab({ branchId }: { branchId: number | null }) {
         emptyState={<EmptyState icon={CircleCheck} title={t("waybillsEmpty")} description={t("waybillsEmptyHint")} />}
       />
     </section>
+  );
+}
+
+function DisputesTab({ branchId, canResolve }: { branchId: number | null; canResolve: boolean }) {
+  const t = useTranslations("custody");
+  const [scope, setScope] = useState<string | null>("OPEN");
+  const [closing, setClosing] = useState<ReconCase | null>(null);
+  const status = scope === "OPEN" || scope === "RESOLVED" ? scope : undefined;
+  const q = useQuery({
+    queryKey: ["custody", "disputes", branchId, status],
+    queryFn: () => unwrap(api.GET("/api/recon-cases", { params: { query: { branchId: branchId ?? undefined, status } } })),
+  });
+  if (q.isError) {
+    return (
+      <Card>
+        <ErrorState onRetry={() => void q.refetch()} />
+      </Card>
+    );
+  }
+  const cols: TableColumn<ReconCase>[] = [
+    { key: "actNumber", title: t("cAct"), mono: true },
+    { key: "customer", title: t("cCustomer"), wrap: true },
+    { key: "ourBalance", title: t("cOurs"), align: "right", hideBelow: "xl", render: (r) => formatMoney(r.ourBalance) },
+    { key: "theirBalance", title: t("cTheirs"), align: "right", hideBelow: "xl", render: (r) => formatMoney(r.theirBalance) },
+    {
+      key: "difference",
+      title: t("cDiff"),
+      align: "right",
+      render: (r) => <span className="font-semibold text-danger">{formatMoney(r.difference)}</span>,
+    },
+    {
+      key: "claim",
+      title: t("cClaim"),
+      wrap: true,
+      render: (r) => (
+        <div className="flex flex-col">
+          <span>{r.claim}</span>
+          {r.evidence ? <span className="text-caption text-text-secondary">{t("evidence", { e: r.evidence })}</span> : null}
+        </div>
+      ),
+    },
+    {
+      key: "openedBy",
+      title: t("cOpened"),
+      wrap: true,
+      hideBelow: "xl",
+      render: (r) => `${r.openedBy} · ${formatDateTime(new Date(r.openedAt))}`,
+    },
+    {
+      key: "status",
+      title: t("cState"),
+      render: (r) =>
+        r.status === "OPEN" ? (
+          <Badge tone={daysTone(r.days)} icon={AlertTriangle}>
+            {t("caseOpen", { n: r.days })}
+          </Badge>
+        ) : (
+          <div className="flex flex-col">
+            <Badge tone="success" icon={CircleCheck}>
+              {t(r.resolvedHow === "SIGNED" ? "caseSigned" : "caseResolved")}
+            </Badge>
+            {r.resolution ? <span className="text-caption text-text-secondary">{r.resolution}</span> : null}
+          </div>
+        ),
+    },
+  ];
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="text-table text-text-secondary">{t("disputesHint")}</p>
+      <Table
+        caption={t("tab.disputes")}
+        columns={cols}
+        rows={q.data ?? []}
+        rowKey={(r) => String(r.id)}
+        loading={q.isLoading}
+        rowActions={
+          canResolve
+            ? (r) =>
+                r.status === "OPEN" ? (
+                  <Button size="sm" variant="secondary" icon={CircleCheck} onClick={() => setClosing(r)}>
+                    {t("resolve")}
+                  </Button>
+                ) : null
+            : undefined
+        }
+        toolbar={
+          <Select
+            label={t("cState")}
+            size="sm"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "OPEN", label: t("scopeOpen") },
+              { value: "RESOLVED", label: t("scopeResolved") },
+              { value: "ALL", label: t("scopeAll") },
+            ]}
+          />
+        }
+        emptyState={<EmptyState icon={CircleCheck} title={t("disputesEmpty")} description={t("disputesEmptyHint")} />}
+      />
+      {closing ? <ResolveDialog item={closing} onClose={() => setClosing(null)} /> : null}
+    </section>
+  );
+}
+
+function ResolveDialog({ item, onClose }: { item: ReconCase; onClose: () => void }) {
+  const t = useTranslations("custody");
+  const qc = useQueryClient();
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const m = useMutation({
+    mutationFn: (resolution: string) =>
+      unwrap(api.POST("/api/recon-cases/{id}/resolve", { params: { path: { id: item.id } }, body: { resolution } })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["custody", "disputes"] });
+      toast({ tone: "success", title: t("resolved", { n: item.actNumber }) });
+      onClose();
+    },
+    onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : String(e) }),
+  });
+  const submit = () => {
+    if (!text.trim()) {
+      setErr(t("resolutionRequired"));
+      return;
+    }
+    m.mutate(text.trim());
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("resolveTitle", { n: item.actNumber, c: item.customer })}
+      primaryAction={{ label: t("resolve"), onClick: submit, loading: m.isPending }}
+    >
+      <label className="flex flex-col gap-1.5">
+        <span className="text-table font-medium">
+          {t("resolution")} <span className="text-danger">*</span>
+        </span>
+        <textarea
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setErr(null);
+          }}
+          rows={3}
+          maxLength={500}
+          placeholder={t("resolutionPlaceholder")}
+          className={
+            "resize-y rounded-control border px-2.5 py-2 text-table outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/20 " +
+            (err ? "border-danger" : "border-border")
+          }
+        />
+        {err ? <span className="text-caption text-danger">{err}</span> : null}
+      </label>
+    </Modal>
   );
 }

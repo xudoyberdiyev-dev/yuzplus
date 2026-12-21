@@ -421,6 +421,7 @@ export function ReconViewPage({ id }: { id: number }) {
   const [diffOpen, setDiffOpen] = useState(false);
   const [theirs, setTheirs] = useState("");
   const [note, setNote] = useState("");
+  const [evidence, setEvidence] = useState("");
   const [errs, setErrs] = useState<{ theirs?: string; note?: string }>({});
   const step = useMutation({
     mutationFn: (body: components["schemas"]["ReconStatusRequest"]) =>
@@ -451,7 +452,7 @@ export function ReconViewPage({ id }: { id: number }) {
     const e = { theirs: theirs.trim() ? undefined : t("view.theirsRequired"), note: note.trim() ? undefined : t("view.noteRequired") };
     setErrs(e);
     if (e.theirs || e.note) return;
-    step.mutate({ status: "DIFF", theirBalance: theirs, note: note.trim() });
+    step.mutate({ status: "DIFF", theirBalance: theirs, note: note.trim(), evidence: evidence.trim() || undefined });
   };
   const liveDiff = /^-?\d+\.\d{2}$/.test(theirs) ? diffAmount(theirs, h.closing) : null;
   const our = d.ourName;
@@ -588,6 +589,19 @@ export function ReconViewPage({ id }: { id: number }) {
             />
             {errs.note ? <span className="text-caption text-danger">{errs.note}</span> : null}
           </label>
+          {h.side === "CUSTOMER" ? (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-table font-medium">{t("view.evidence")}</span>
+              <input
+                value={evidence}
+                onChange={(e) => setEvidence(e.target.value)}
+                maxLength={500}
+                placeholder={t("view.evidencePlaceholder")}
+                className="h-9 rounded-control border border-border px-2.5 text-table outline-none focus:border-primary focus:ring-[3px] focus:ring-primary/20"
+              />
+              <span className="text-caption text-text-secondary">{t("view.evidenceHint")}</span>
+            </label>
+          ) : null}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setDiffOpen(false)}>
               {t("view.cancel")}
