@@ -208,6 +208,18 @@ class PaymentIT {
                 .andExpect(jsonPath("$.docs[0].paid").value("3500.00"))
                 .andExpect(jsonPath("$.lastPayment.id").value(p2))
                 .andExpect(jsonPath("$.lastPayment.amount").value("3000.00"));
+        // V2-M4-4: «Taqsimlanmagan pullar» — MT dagi 1 500 hech bir hujjatga yopilmagan; mijozda 500 ochiq qarz (AH bilan yopish mumkin)
+        mvc.perform(get("/api/custody/unallocated").param("branchId", "" + b).cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/custody/unallocated").param("branchId", "" + b).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + " && @.docType == 'MT')].amount").value(org.hamcrest.Matchers.hasItem("1500.00")))
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + ")].customerDebt").value(org.hamcrest.Matchers.hasItem("500.00")))
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + ")].days").value(org.hamcrest.Matchers.hasItem(0)))
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + ")].source").value(org.hamcrest.Matchers.hasItem("MANUAL")))
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + ")].acceptedBy").value(org.hamcrest.Matchers.hasItem("Sinov CASHIER")))
+                .andExpect(jsonPath("$[?(@.docId == " + p1 + ")]").isEmpty());
+        mvc.perform(get("/api/custody/unallocated").param("branchId", "" + b).param("minDays", "3").cookie(manager))
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + ")]").isEmpty());
         mvc.perform(get("/api/payments/customer/doc").param("docType", "SV").param("docId", "9100001").cookie(cashier))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value("5000.00"))
@@ -228,6 +240,8 @@ class PaymentIT {
         send(post("/api/payments/customer/" + p2 + "/cancel"), cashier, "{\"reason\":\"Xato\"}").andExpect(status().isForbidden());
         send(post("/api/payments/customer/" + p2 + "/cancel"), manager, "{\"reason\":\"Xato summa\"}")
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(get("/api/custody/unallocated").param("branchId", "" + b).cookie(manager))
+                .andExpect(jsonPath("$[?(@.docId == " + p2 + " && @.docType == 'MT')]").isEmpty());
         assertThat(debtOf(b, c)).isEqualTo("2000.00");
         assertThat(balance(k)).isEqualTo("7000.00");
         mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + b).param("customerId", "" + c).cookie(cashier))

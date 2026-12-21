@@ -20,10 +20,12 @@ import uz.yuzplus.shared.security.CurrentActor;
 class CustodyController {
 
     private final Custody custody;
+    private final Unallocated unallocated;
     private final CurrentActor currentActor;
 
-    CustodyController(Custody custody, CurrentActor currentActor) {
+    CustodyController(Custody custody, Unallocated unallocated, CurrentActor currentActor) {
         this.custody = custody;
+        this.unallocated = unallocated;
         this.currentActor = currentActor;
     }
 
@@ -53,5 +55,13 @@ class CustodyController {
             description = "Omborga hali qabul qilinmagan yoki kam kelgan vozvrat qatorlari (miqdor, sotuv narxida qiymat), eskisi avval, 500 tagacha.")
     List<Custody.CustodyGoods> goods(@RequestParam(required = false) Long branchId, @RequestParam(required = false) Long driverId) {
         return custody.goods(actor(), branchId, driverId);
+    }
+
+    @GetMapping("/unallocated")
+    @PreAuthorize("hasAuthority('shortage.view') or hasAuthority('approvals.director')")
+    @Operation(summary = "Taqsimlanmagan pullar",
+            description = "Mijozdan qabul qilingan, lekin qarz hujjatiga yopilmagan summalar (har hujjat alohida), eskisi avval; minDays — shu kundan koʻp turganlari.")
+    List<Unallocated.UnallocatedMoney> unallocated(@RequestParam(required = false) Long branchId, @RequestParam(required = false) Integer minDays) {
+        return unallocated.list(actor(), branchId, minDays);
     }
 }
