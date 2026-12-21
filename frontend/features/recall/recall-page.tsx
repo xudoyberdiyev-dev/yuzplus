@@ -1,29 +1,36 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Lock, PackageSearch, SearchX, ShoppingCart } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, CircleCheck, Lock, PackageSearch, SearchX, ShieldAlert, ShoppingCart, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
+import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
-import { useMe } from "@/features/auth/session";
+import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { searchProducts } from "@/features/prices/api";
+import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 import { recallKpis } from "./recall-model";
 
 type Trace = components["schemas"]["RecallTrace"];
 type StockRow = components["schemas"]["RecallStock"];
 type ReservationRow = components["schemas"]["RecallReservation"];
 type CustomerRow = components["schemas"]["RecallCustomer"];
+type RecallRow = components["schemas"]["RecallSummary"];
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -36,14 +43,32 @@ export function RecallPage() {
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [series, setSeries] = useState("");
   const [query, setQuery] = useState<{ productId: number; series: string } | null>(null);
+  const allowed = !!me.data && v2 && can(me.data, "recall.manage");
+  const linkId = Number(useSearchParams().get("id") ?? "") || null;
+
+  const recalls = useQuery({
+    queryKey: ["recalls"],
+    enabled: allowed,
+    queryFn: () => unwrap(api.GET("/api/recalls")),
+  });
+  // Bildirishnoma havolasi (?id=) — qidiruv boʻlmasa, shu rekolkatsiyaning izi ochiladi
+  const linked = linkId && query === null ? recalls.data?.find((r) => r.id === linkId) : undefined;
+  const current = query ?? (linked ? { productId: linked.productId, series: linked.series } : null);
 
   const trace = useQuery({
-    queryKey: ["recall-trace", query],
-    enabled: query !== null,
-    queryFn: () => unwrap(api.GET("/api/recalls/trace", { params: { query: query! } })),
+    queryKey: ["recall-trace", current],
+    enabled: current !== null,
+    queryFn: () => unwrap(api.GET("/api/recalls/trace", { params: { query: current! } })),
   });
 
-  if (me.data && (!v2 || !can(me.data, "recall.manage"))) return <ForbiddenState />;
+  if (me.data && !allowed) return <ForbiddenState />;
+
+  function openRecall(r: RecallRow) {
+    setOptions((prev) => [{ value: String(r.productId), label: r.product }, ...prev.filter((o) => o.value !== String(r.productId))]);
+    setProduct(String(r.productId));
+    setSeries(r.series);
+    setQuery({ productId: r.productId, series: r.series });
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -84,7 +109,7 @@ export function RecallPage() {
         </div>
       </form>
 
-      {query === null ? (
+      {current === null ? (
         <EmptyState icon={PackageSearch} title={t("pick")} description={t("pickHint")} />
       ) : trace.isError ? (
         <ErrorState error={trace.error} onRetry={() => void trace.refetch()} />
@@ -93,6 +118,180 @@ export function RecallPage() {
       ) : (
         <TraceView data={trace.data} loading={trace.isLoading} />
       )}
+
+      <RecallList
+        rows={recalls.data}
+        loading={recalls.isLoading}
+        error={recalls.error}
+        onRetry={() => void recalls.refetch()}
+        onOpen={openRecall}
+      />
+    </>
+  );
+}
+
+function RecallList({
+  rows,
+  loading,
+  error,
+  onRetry,
+  onOpen,
+}: {
+  rows: RecallRow[] | undefined;
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  onOpen: (r: RecallRow) => void;
+}) {
+  const t = useTranslations("recall");
+  const cols: TableColumn<RecallRow>[] = [
+    { key: "number", title: t("col.doc"), mono: true },
+    { key: "product", title: t("product"), wrap: true },
+    { key: "series", title: t("col.series"), mono: true },
+    { key: "reason", title: t("col.reason"), wrap: true, hideBelow: "xl" },
+    { key: "createdAt", title: t("col.date"), render: (r) => formatDateTime(new Date(r.createdAt)) },
+    { key: "createdBy", title: t("col.by"), hideBelow: "xl" },
+    {
+      key: "status",
+      title: t("col.status"),
+      render: (r) =>
+        r.status === "ACTIVE" ? (
+          <Badge tone="danger" icon={Ban}>
+            {t("statusActive")}
+          </Badge>
+        ) : (
+          <Badge tone="success" icon={CircleCheck}>
+            {t("statusClosed")}
+          </Badge>
+        ),
+    },
+  ];
+  return (
+    <div className="mt-6">
+      <Card title={t("listTitle")} flush>
+        {error ? (
+          <ErrorState error={error} onRetry={onRetry} />
+        ) : (
+          <Table
+            caption={t("listTitle")}
+            columns={cols}
+            rows={rows ?? []}
+            rowKey={(r) => String(r.id)}
+            loading={loading}
+            density="compact"
+            onRowClick={onOpen}
+            emptyState={<EmptyState icon={ShieldAlert} title={t("listEmpty")} description={t("listEmptyHint")} />}
+          />
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** TK-4/2: faol rekolkatsiya — sotuvdan bloklangan; aks holda «Seriyani qaytarib olish» (sabab bilan, tasdiq oynasi). */
+function RecallAction({ data }: { data: Trace }) {
+  const t = useTranslations("recall");
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const active = data.activeRecall;
+  const detail = useQuery({
+    queryKey: ["recall", active?.id],
+    enabled: !!active,
+    queryFn: () => unwrap(api.GET("/api/recalls/{id}", { params: { path: { id: active!.id } } })),
+  });
+
+  if (active) {
+    const d = detail.data;
+    return (
+      <Alert tone="danger" icon={Ban} title={t("activeTitle", { number: active.number })}>
+        <p>{t("activeText", { at: formatDateTime(new Date(active.createdAt)), who: active.createdBy, reason: active.reason })}</p>
+        {d ? (
+          <p className="mt-1">
+            {t("activeMoves", {
+              qty: formatQuantity(d.quarantined),
+              zk: d.transfers.map((x) => x.number).join(", ") || "—",
+              docs: d.released.map((x) => x.docNumber).join(", ") || "—",
+            })}
+          </p>
+        ) : null}
+      </Alert>
+    );
+  }
+
+  const err = describeError(error);
+  const missing = tried && !reason.trim();
+
+  async function run() {
+    setTried(true);
+    if (!reason.trim()) return;
+    setPending(true);
+    setError(null);
+    try {
+      await ensureCsrf();
+      const r = await unwrap(api.POST("/api/recalls", { body: { productId: data.productId, series: data.series, reason: reason.trim() } }));
+      await qc.invalidateQueries({ queryKey: ["recall-trace"] });
+      await qc.invalidateQueries({ queryKey: ["recalls"] });
+      setOpen(false);
+      setReason("");
+      setTried(false);
+      toast({
+        tone: "success",
+        title: t("doneTitle", { number: r.recall.number }),
+        description: t("doneText", { qty: formatQuantity(r.quarantined), docs: r.released.length }),
+      });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="danger" icon={Undo2} onClick={() => setOpen(true)}>
+        {t("recallAction")}
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("confirmTitle", { series: data.series })}
+        tone="danger"
+        primaryAction={{ label: t("recallAction"), onClick: () => void run(), loading: pending }}
+        secondaryAction={{ label: t("cancel"), onClick: () => setOpen(false) }}
+      >
+        <p className="text-body">{t("confirmLead", { product: data.product })}</p>
+        <ul className="mt-2 list-disc pl-5 text-body text-text-secondary">
+          <li>{t("confirm1")}</li>
+          <li>{t("confirm2", { qty: formatQuantity(data.totals.sellable) })}</li>
+          <li>{t("confirm3", { n: data.reservations.length })}</li>
+        </ul>
+        <label className="mt-4 flex flex-col gap-1.5">
+          <span className="text-caption font-medium">
+            {t("reason")} <span className="text-danger">*</span>
+          </span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            maxLength={500}
+            placeholder={t("reasonHint")}
+            className={cn(
+              "resize-y rounded-control border bg-surface px-3 py-[7px] text-body outline-none focus:border-primary",
+              missing || err.fields.reason ? "border-danger" : "border-border",
+            )}
+          />
+          {missing ? <span className="text-caption text-danger">{t("reasonRequired")}</span> : null}
+        </label>
+        {err.message ? (
+          <Alert tone="danger" title={t("failed")} className="mt-3">
+            {err.message}
+          </Alert>
+        ) : null}
+      </Modal>
     </>
   );
 }
@@ -145,11 +344,19 @@ function TraceView({ data, loading }: { data: Trace | undefined; loading: boolea
     <div className="flex flex-col gap-6">
       {data ? (
         <div>
-          <p className="mb-3 text-[13px] text-text-secondary">
-            <span className="font-medium text-text-primary">{data.product}</span>
-            {" · "}
-            {t("batches", { list: data.batches.map((b) => `${b.series} (${day(b.expiryDate)})`).join(", ") })}
-          </p>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <p className="text-[13px] text-text-secondary">
+              <span className="font-medium text-text-primary">{data.product}</span>
+              {" · "}
+              {t("batches", { list: data.batches.map((b) => `${b.series} (${day(b.expiryDate)})`).join(", ") })}
+            </p>
+            {data.activeRecall ? null : <RecallAction data={data} />}
+          </div>
+          {data.activeRecall ? (
+            <div className="mb-3">
+              <RecallAction data={data} />
+            </div>
+          ) : null}
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             {recallKpis(data.totals).map((k) => (
               <div key={k.key} className="rounded-card border border-border bg-surface px-4 py-3">

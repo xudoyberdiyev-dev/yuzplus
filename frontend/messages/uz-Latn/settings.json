@@ -241,7 +241,8 @@
     "FS": "Filiallararo savdo",
     "IN": "Inventarizatsiya",
     "BQ": "Boshlangʻich qoldiq",
-    "KK": "Kutilayotgan kirim"
+    "KK": "Kutilayotgan kirim",
+    "RQ": "Seriyani qaytarib olish"
   },
   "bqLocked": "Tasdiqlangan boshlangʻich qoldiq hujjatlari bor. Kesish sanasini oʻzgartirish ular hisobini buzadi, shuning uchun maydon qulflangan.",
   "bqLockedShort": "Tasdiqlangan BQ hujjatlari bor — oʻzgartirib boʻlmaydi",
