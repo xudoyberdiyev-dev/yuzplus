@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Download, ShieldCheck, Smartphone } from "lucide-react";
 import { LoginLayout } from "@/features/auth/login-layout";
-import { APK_DEV_URL, APK_URL } from "./links";
+import { APK_DEV_PATH, APK_PATH } from "./links";
 
 const STEPS = ["s1", "s2", "s3", "s4"] as const;
 
@@ -28,14 +28,14 @@ export function AppDownload({ qrSvg }: { qrSvg: string }) {
           />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <a
-              href={APK_URL}
+              href={APK_PATH}
               className="inline-flex h-10 w-fit items-center gap-2 rounded-control bg-primary-button px-4 font-semibold text-white hover:bg-primary-button-hover"
             >
               <Download size={16} strokeWidth={1.5} aria-hidden />
               {t("download")}
             </a>
             <span className="text-caption text-text-secondary">{t("qrHint")}</span>
-            <a href={APK_DEV_URL} className="text-caption text-link hover:underline">
+            <a href={APK_DEV_PATH} className="text-caption text-link hover:underline">
               {t("dev")}
             </a>
           </div>

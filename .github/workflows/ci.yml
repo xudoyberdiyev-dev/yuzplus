@@ -3,7 +3,8 @@ name: CI
 on:
   push:
     branches: [main, develop]
-    paths-ignore: ["status/**", "reports/**", "PLAN.md"]
+    # XH-7: CI daqiqalarini tejash — hujjat/hisobot/dizayn va mobil (oʻz workflow’i bor) oʻzgarishlari CI ni ishga tushirmaydi
+    paths-ignore: ["status/**", "reports/**", "PLAN.md", "docs/**", "design/**", "mobile/**", "**/*.md"]
   pull_request:
   workflow_dispatch:
 
@@ -88,6 +89,8 @@ jobs:
 
   e2e:
     name: E2E (Playwright, backend + frontend)
+    # XH-7: E2E faqat PR (oyna oxiridagi develop → main) va qoʻlda ishga tushirishda — har push’da emas
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:

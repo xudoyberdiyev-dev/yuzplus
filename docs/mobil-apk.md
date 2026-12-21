@@ -87,7 +87,15 @@ Rahbar uchun nazorat: Profil ekranining pastida versiya raqami (#N) — hamma ha
 
 ## Yuklab olish sahifasi va push (HD1, 23.11)
 
-- **Yuklab olish:** `https://<sayt>/app` — ommaviy sahifa (kirishsiz): QR kod, «APK yuklab olish» tugmasi (GitHub Releases → oxirgi barqaror reliz `haydovchi-v…`), sinov versiyasi havolasi va oʻrnatish yoʻriqnomasi (uz-Latn / uz-Cyrl / ru). QR ni chop etib omborga osib qoʻyish mumkin.
+- **Yuklab olish:** `https://<sayt>/app` — ommaviy sahifa (kirishsiz): QR kod, «APK yuklab olish» tugmasi (`/app/apk` → oxirgi barqaror reliz `haydovchi-v…`; sinov — `/app/apk/sinov`), sinov versiyasi havolasi va oʻrnatish yoʻriqnomasi (uz-Latn / uz-Cyrl / ru). QR ni chop etib omborga osib qoʻyish mumkin.
 - **GPS:** «Yetib keldim» va bekat natijasi («Yetkazildi», «Qisman», «Yetkazilmadi») bosilganda **bir martalik** joylashuv olinadi (`POST /api/trips/{id}/points`, oflayn navbat bilan). Fon kuzatuvi yoʻq. Ruxsat berilmasa ilova ishlayveradi. Rahbar reys sahifasida «Reys kuzatuvi (GPS)» boʻlimida koʻradi (xaritada ochish havolasi).
 - **Push (Expo Notifications):** ilova kirgach qurilma tokenini `POST /api/devices` ga yozadi; chiqishda oʻchiradi. Bildirishnoma (yangi reys, reys oʻzgardi/bekor qilindi, haydovchi kamomadi va boshqalar) yozilganda backend Expo push xizmatiga yuboradi. Oʻchirish: `YUZPLUS_PUSH_ENABLED=false`.
 - **Android uchun FCM kaliti (egasi, bir marta):** Firebase konsolida loyiha → Android ilova `uz.yuzplus.haydovchi` → «Service account» JSON kalitini yuklab oling → `expo.dev` → loyiha `diriver-app` → Credentials → Android → «FCM V1 service account key» ga yuklang. Kalit yuklanmaguncha push telefonga yetmaydi, lekin ilova ichidagi va veb bildirishnomalar ishlayveradi. Kalit fayli repoga/chatga **qoʻyilmaydi**.
+
+## Repo yopilganda APK (XH-7, 21.12)
+QR va tugmalar endi oʻz saytimizga qaraydi: `https://<sayt>/app/apk` (barqaror) va `/app/apk/sinov` (develop). Server faylni shunday beradi:
+1. Vercel env `APK_DOWNLOAD_URL` / `APK_DEV_DOWNLOAD_URL` berilsa — oʻsha manzilga yoʻnaltiradi (oʻz fayl serverimiz boʻlsa).
+2. Aks holda `APK_GITHUB_TOKEN` berilsa — yopiq repo relizidagi `.apk` uchun GitHub bergan **qisqa muddatli imzolangan havolaga** yoʻnaltiradi (fayl Vercel orqali oʻtmaydi, token brauzerga chiqmaydi).
+3. Hech biri boʻlmasa — ochiq Releases sahifasi (repo public boʻlgan hozirgi holat).
+
+**Egasi repo’ni yopishdan oldin (1 marta, 3 daqiqa):** GitHub → Settings → Developer settings → Fine-grained tokens → yangi token: faqat `yuzplus` repo, **Contents: Read-only**, muddati 1 yil → Vercel → Project → Settings → Environment Variables → `APK_GITHUB_TOKEN` (Production) → Redeploy. Tekshirish: `https://<sayt>/app/apk` APK yuklab olishni boshlaydi. QR’dagi manzil `NEXT_PUBLIC_SITE_URL` dan (standart `https://app.100plus.uz`).
