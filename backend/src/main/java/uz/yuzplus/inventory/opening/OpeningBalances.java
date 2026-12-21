@@ -428,15 +428,6 @@ class OpeningBalances {
         }
     }
 
-    /**
-     * Qatorlar qoidalari. Qaytaradi: «N-qator: sabab» ko'rinishidagi xatolar (bo'sh — hammasi to'g'ri).
-     * <ul>
-     *   <li>mahsulot faol, zona shu omborning faol zonasi;</li>
-     *   <li>nazoratdagi mahsulot sotuvga ochiq zonada bo'lsa — faqat Seyf (SPEC 6-8);</li>
-     *   <li>ishlab chiqarilgan sana ≤ yaroqlilik;</li>
-     *   <li>bir hujjatda (mahsulot, partiya, zona) takrorlanmaydi; bir partiya — bitta yaroqlilik, tannarx va bonus belgisi.</li>
-     * </ul>
-     */
     /** KS4: «Partiya va muddat» moduli oʻchiq kompaniyada muddatsiz qator — {@link Expiry#NONE}; yoqiq boʻlsa muddat majburiy. */
     private List<OpeningLineRequest> withExpiry(List<OpeningLineRequest> lines) {
         if (lines.stream().allMatch(l -> l.expiryDate() != null) || features.isOn(CompanyModule.BATCH_EXPIRY)) {
@@ -446,6 +437,15 @@ class OpeningBalances {
                 l.producedOn(), Expiry.NONE, l.cost(), l.bonus(), l.qty())).toList();
     }
 
+    /**
+     * Qatorlar qoidalari. Qaytaradi: «N-qator: sabab» ko'rinishidagi xatolar (bo'sh — hammasi to'g'ri).
+     * <ul>
+     *   <li>mahsulot faol, zona shu omborning faol zonasi;</li>
+     *   <li>nazoratdagi mahsulot sotuvga ochiq zonada bo'lsa — faqat Seyf (SPEC 6-8);</li>
+     *   <li>ishlab chiqarilgan sana ≤ yaroqlilik;</li>
+     *   <li>bir hujjatda (mahsulot, partiya, zona) takrorlanmaydi; bir partiya — bitta yaroqlilik, tannarx va bonus belgisi.</li>
+     * </ul>
+     */
     List<String> validate(long warehouseId, List<OpeningLineRequest> requested) {
         List<OpeningLineRequest> lines = withExpiry(requested);
         List<String> errors = new ArrayList<>();
