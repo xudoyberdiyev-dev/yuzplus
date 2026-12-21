@@ -93,6 +93,9 @@
     "description" : "Reyslar",
     "name" : "trips"
   }, {
+    "description" : "Bu hafta olmagan mijozlar — qoʻngʻiroq roʻyxati",
+    "name" : "lapsed-customers"
+  }, {
     "description" : "Tezlik oʻlchovi (brauzer)",
     "name" : "telemetry"
   }, {
@@ -218,9 +221,6 @@
   }, {
     "description" : "Kassa, Terminal va bank hisoblari",
     "name" : "money-accounts"
-  }, {
-    "description" : "Bu hafta olmagan mijozlar — qoʻngʻiroq roʻyxati",
-    "name" : "lapsed-customers"
   } ],
   "paths" : {
     "/api/advance-offsets/customer" : {
