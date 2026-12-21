@@ -4101,6 +4101,86 @@
         "tags" : [ "custody" ]
       }
     },
+    "/api/custody/goods" : {
+      "get" : {
+        "description" : "Omborga hali qabul qilinmagan yoki kam kelgan vozvrat qatorlari (miqdor, sotuv narxida qiymat), eskisi avval, 500 tagacha.",
+        "operationId" : "goods",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "driverId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CustodyGoods"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Haydovchilardagi qaytgan tovar",
+        "tags" : [ "custody" ]
+      }
+    },
+    "/api/custody/unallocated" : {
+      "get" : {
+        "description" : "Mijozdan qabul qilingan, lekin qarz hujjatiga yopilmagan summalar (har hujjat alohida), eskisi avval; minDays — shu kundan koʻp turganlari.",
+        "operationId" : "unallocated",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minDays",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnallocatedMoney"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Taqsimlanmagan pullar",
+        "tags" : [ "custody" ]
+      }
+    },
     "/api/customer-returns" : {
       "get" : {
         "description" : "Qidiruv: raqam, mijoz, sotuv raqami.",
@@ -31721,6 +31801,65 @@
         },
         "required" : [ "amount", "branchId", "createdAt", "event", "fromId", "fromName", "fromType", "id", "toId", "toName", "toType" ]
       },
+      "CustodyGoods" : {
+        "type" : "object",
+        "properties" : {
+          "batch" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "driver" : {
+            "type" : "string"
+          },
+          "driverId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openQty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "openValue" : {
+            "type" : "string",
+            "description" : "Haydovchidagi qismning sotuv narxidagi qiymati"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "pendingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "received" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Omborga kelgan (qabul qilinmagan boʻlsa — yoʻq)"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "batch", "branchId", "driver", "driverId", "openQty", "openValue", "orderId", "orderNumber", "pendingId", "product", "qty", "since" ]
+      },
       "CustomerCredit" : {
         "type" : "object",
         "properties" : {
@@ -52680,6 +52819,61 @@
           }
         },
         "required" : [ "expiryWarnDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "receiptMinShelfDays", "vatRate" ]
+      },
+      "UnallocatedMoney" : {
+        "type" : "object",
+        "properties" : {
+          "acceptedBy" : {
+            "type" : "string",
+            "description" : "Kim qabul qilgan (MT)"
+          },
+          "account" : {
+            "type" : "string",
+            "description" : "Qaysi hisobga (MT)"
+          },
+          "amount" : {
+            "type" : "string",
+            "description" : "Taqsimlanmagan summa (musbat)"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "customerDebt" : {
+            "type" : "string",
+            "description" : "Mijozning ochiq qarzi (0 — yoʻq); musbat boʻlsa avansni hisobga olish (AH) bilan yopish mumkin"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "docId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "MANUAL — kassada, DRIVER — haydovchidan (MT)"
+          }
+        },
+        "required" : [ "amount", "branchId", "customer", "customerDebt", "customerId", "date", "days", "docId", "docNumber", "docType" ]
       },
       "UnassignedInfo" : {
         "type" : "object",

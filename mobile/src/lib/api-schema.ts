@@ -1748,6 +1748,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/custody/goods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Haydovchilardagi qaytgan tovar
+         * @description Omborga hali qabul qilinmagan yoki kam kelgan vozvrat qatorlari (miqdor, sotuv narxida qiymat), eskisi avval, 500 tagacha.
+         */
+        get: operations["goods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/custody/unallocated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Taqsimlanmagan pullar
+         * @description Mijozdan qabul qilingan, lekin qarz hujjatiga yopilmagan summalar (har hujjat alohida), eskisi avval; minDays — shu kundan koʻp turganlari.
+         */
+        get: operations["unallocated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customer-returns": {
         parameters: {
             query?: never;
@@ -14219,6 +14259,35 @@ export interface components {
             tripId?: number;
             tripNumber?: string;
         };
+        CustodyGoods: {
+            batch: string;
+            /** Format: int64 */
+            branchId: number;
+            driver: string;
+            /** Format: int64 */
+            driverId: number;
+            /** Format: int32 */
+            openQty: number;
+            /** @description Haydovchidagi qismning sotuv narxidagi qiymati */
+            openValue: string;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** Format: int64 */
+            pendingId: number;
+            product: string;
+            /** Format: int32 */
+            qty: number;
+            /**
+             * Format: int32
+             * @description Omborga kelgan (qabul qilinmagan boʻlsa — yoʻq)
+             */
+            received?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            since: string;
+        };
         CustomerCredit: {
             blocked: boolean;
             /** @description Nazoratdagi preparatlar litsenziyasi amal qiladi */
@@ -22924,6 +22993,31 @@ export interface components {
             /** @description Amaldagi QQS stavkasi (%) — yangi mahsulot standarti */
             vatRate: string;
         };
+        UnallocatedMoney: {
+            /** @description Kim qabul qilgan (MT) */
+            acceptedBy?: string;
+            /** @description Qaysi hisobga (MT) */
+            account?: string;
+            /** @description Taqsimlanmagan summa (musbat) */
+            amount: string;
+            /** Format: int64 */
+            branchId: number;
+            customer: string;
+            /** @description Mijozning ochiq qarzi (0 — yoʻq); musbat boʻlsa avansni hisobga olish (AH) bilan yopish mumkin */
+            customerDebt: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            days: number;
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** @description MANUAL — kassada, DRIVER — haydovchidan (MT) */
+            source?: string;
+        };
         /** @description Zonasiz yoki operatorsiz mijozlar soni (Direktor ogohlantirishi) */
         UnassignedInfo: {
             /** Format: int64 */
@@ -26211,6 +26305,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustodyEntry"][];
+                };
+            };
+        };
+    };
+    goods: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                driverId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustodyGoods"][];
+                };
+            };
+        };
+    };
+    unallocated: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                minDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnallocatedMoney"][];
                 };
             };
         };
