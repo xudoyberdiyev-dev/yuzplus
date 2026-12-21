@@ -345,12 +345,24 @@ Hozirgi ilova imkoniyatlarining hammasi saqlanadi (mobile/messages/uz-Latn.json 
 ## 🔴 NAVBAT — HV DAN KEYIN (egasi 21.12.2026 00:10: «1 dan 4 gacha tasdiqlayman, qilaver; qolganlari haqida keyin javob beraman; hammasi boʻlgach menga ayt»)
 HV tugagach oynalar shu tartibda ishlaydi (har biri tugamaguncha keyingisiga oʻtilmaydi; HT-1 yakuni/HT-2 va DOP — egasi maʼlumoti kelsa, navbatdan oldin qoʻshiladi):
 1. **TK ★ (pilotdan oldingilar)** — faqat: TK-7 kassa kunini yopish → TK-4 seriyani qaytarib olish → TK-1 «bu hafta olmagan» mijozlar → TK-2 muddati yaqinini avval sotish (FEFO) → TK-5 harorat jurnali. Boshqa TK’lar ⏸ qoladi.
+1b. **XH — xavfsizlik** (egasi 21.12.2026 14:17: «kiber hujumlarga uchramasligi uchun yaxshilab himoyalash kerak»; tartib — TK★ dan keyin, M4 dan oldin). Batafsil pastdagi «XH» boʻlimi.
 2. **V2-M4 pul zanjiri** (pastdagi V2Q boʻlimidagi «V2-M4» bandi toʻliq: mijoz tasdigʻi, haydovchi/kassir/omborchi javobgarligi, taqsimlanmagan pullar, akt sverka PDF, javobgarlik paneli). Pul kodi — faqat testlar bilan (CLAUDE.md).
 3. **KS — koʻp sohalilik** (pastdagi KS boʻlimi). Pul/qoldiqqa tegadi → kichik bosqichlar, har biri testlar + CI yashil bilan.
 4. **SA — super admin paneli** (pastdagi SA boʻlimi, dizayn `design/superadmin/`).
 - Katta oʻzgarishlar «Yangi imkoniyatlar» kaliti ortida, reliz tartibi (6a) amal qiladi. SPEC biznes qoidasi/ruxsatlari oʻzgarsa — egasiga savol.
 - Qolganlar (MK, AI1/AI2, M1–M3, V2Q, INT, boshqa TK, TK-3/TK-9) — egasi keyin javob beradi, QILMANG.
 - **Hammasi (1–4) tugaganda:** oʻsha oyna hisobotining birinchi qatori «✅ NAVBAT 1–4 TUGADI — egasidan keyingi ishlar boʻyicha javob kerak» boʻlsin va PushNotification bilan ham yuborilsin; keyin «Egasiga savollar» ga qolganlar roʻyxatini qoʻying.
+
+## 🔴 XH — XAVFSIZLIK (egasi 21.12.2026 14:17; NAVBAT 1b — TK★ dan keyin, M4 dan oldin)
+Holat (21.12 egasi chatida tekshirildi): XV (30.11) 🟠 5/6 tuzatilgan; tarixda maxfiy kalit topilmadi (git log -p skan; faqat CI test paroli «Boshlangich-parol-2026»). Repo **public**, main **himoyasiz**, secret scanning **oʻchiq** — bu sozlamalarni sessiya oʻzgartira olmaydi (proxy 403) → egasi qiladi (pastda «Egasidan»).
+- [ ] XH-1 XV-7…XV-21 🟢 (15 ta) yopish (`docs/audit/2026-11-30-xavfsizlik.md`).
+- [ ] XH-2 CI’da kod xavfsizlik tekshiruvi: Semgrep (OSS qoidalar, Java/TS) + gitleaks (har push, faqat yangi topilma yiqitadi) + `pnpm audit`/`npm audit` (high+). Repo yopiq boʻlsa ham ishlaydi (CodeQL emas — u yopiq repoda pullik).
+- [ ] XH-3 Kirish himoyasi: login va PIN uchun IP+login boʻyicha cheklov va vaqtincha bloklash (mavjud `RateLimits` kengaytiriladi), shubhali kirish (yangi qurilma/koʻp xato) — direktorga Telegram xabari, parol siyosati (≥10 belgi, eng koʻp sizdirilgan parollar roʻyxati), sessiya muddati. 2FA — faqat Super admin (egasi 21.12 yana tasdiqladi; SA1 da).
+- [ ] XH-4 Integratsiya xavfsizligi: `docs/xavfsizlik/integratsiya.md` + kod — har kompaniyaga alohida API kalit (bazada faqat xesh, ruxsat doirasi, muddat, almashtirish, oxirgi ishlatilgan vaqt), webhook’lar HMAC imzo + vaqt tamgʻasi (qayta yuborishdan himoya), tashqi xizmat kalitlari faqat env, loglarda shaxsiy maʼlumot/kalit yoʻq. V2Q «Ochiq API» shu qoidalar bilan quriladi.
+- [ ] XH-5 HTTP sarlavhalar va cookie (CSP, HSTS, X-Frame-Options/frame-ancestors, Referrer-Policy; cookie Secure/HttpOnly/SameSite) — frontend va backend; avtomatik test.
+- [ ] XH-6 Mobil: token faqat SecureStore, APK ichida kalit yoʻq, chiqishda tozalash, PIN xato urinishlari (HV-8 bilan solishtirish).
+- [ ] XH-7 Yopiq repo tayyorgarligi: APK’ni GitHub Releases o‘rniga o‘z serverimizdan berish (`frontend/features/mobile-app/links.ts` — hozir public Releases’ga bogʻliq), CI daqiqalarini kamaytirish (E2E faqat PR/kechasi, takroriy ishga tushishlarni bekor qilish). Egasi narxga rozi boʻlgach repo yopiladi.
+- Egasidan (sozlamalar, sessiya qila olmaydi): main himoyasi (PR + 3 ta CI tekshiruv majburiy, force-push/oʻchirish taqiqlangan); Secret scanning + push protection; Dependabot security updates; production bootstrap paroli almashtirilganini tasdiqlash; repo yopish (XH-7 dan keyin, narx kelishilgach); shaxsiy maʼlumotlarni Oʻzbekistonda saqlash talabi — yurist bilan; tashqi pentest — keng sotuvdan oldin (pullik).
 
 ## ⏸ DOP — DOPOSTAVKA / YIL YAKUNI BONUSLARI («yilni yopish») (mijoz taklifi, egasi 20.12.2026 23:55: «rejaga olib qoʻy, ertaga mijozdan soʻrab aniqlashtiraman») — V2, EGASI ANIQLASHTIRIB «BOSHLA» DEMAGUNCHA QILMANG
 Mijoz: «dopostavka — mijozlarga tekin tovar berish, yilni yopish uchun». Taxminiy maʼno: yil yakuni boʻyicha shartnoma rejasi bajarilganda **pul oʻrniga beriladigan bonus tovar**. Ikki yoʻnalish boʻlishi mumkin: **A** — taʼminotchi (zavod) bizga beradi; **B** — biz dorixonalarga beramiz (yoki ikkalasi). Kamomadni toʻldirish (yetkazilmagan tovarni keyin olib borish) ham «dopostavka» deyiladi — mijozdan aniqlanadi.
