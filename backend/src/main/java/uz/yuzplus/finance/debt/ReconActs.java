@@ -38,6 +38,11 @@ class ReconActs {
 
     record ReconDetail(ReconRow head, String ourName, String ourTin, Debts.Act act) {}
 
+    record ReconBatchRequest(long branchId, @NotNull @Schema(description = "Oy: YYYY-MM", example = "2026-11") String month) {}
+
+    record ReconBatchResult(@Schema(description = "Tuzilgan aktlar soni") int created,
+            @Schema(description = "Shu davrga akt allaqachon bor — oʻtkazib yuborildi") int skipped, List<String> numbers) {}
+
     record ReconCreateRequest(@NotNull Side side, long counterpartyId, long branchId, @NotNull LocalDate from, @NotNull LocalDate to) {}
 
     record ReconStatusRequest(@NotNull Status status, @Schema(nullable = true) String theirBalance,
@@ -89,6 +94,55 @@ class ReconActs {
                 .query((rs, n) -> new Our(rs.getString("n"), rs.getString("t")))
                 .single();
         return new ReconDetail(head, our.name(), our.tin(), debts.act(actor, head.side(), head.branchId(), head.counterpartyId(), head.from(), head.to()));
+    }
+
+    /**
+     * V2-M4-6 (2-qism): oylik akt toʻplami — filialda shu oyda harakati boʻlgan yoki oy oxirida qoldigʻi noldan farqli har mijozga
+     * akt (davr: oyning 1-kunidan oxirigacha). Shu davrga akti bor mijoz oʻtkazib yuboriladi (qayta bosish xavfsiz). Bitta tranzaksiya.
+     */
+    @Transactional
+    ReconBatchResult batch(Actor actor, ReconBatchRequest r) {
+        if (!actor.canAccessBranch(r.branchId())) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        java.time.YearMonth ym;
+        try {
+            ym = java.time.YearMonth.parse(r.month() == null ? "" : r.month().strip());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw YuzplusException.badRequest("recon.monthInvalid");
+        }
+        LocalDate from = ym.atDay(1);
+        LocalDate to = ym.atEndOfMonth();
+        if (from.isAfter(LocalDate.now(java.time.ZoneId.of("Asia/Tashkent")))) {
+            throw YuzplusException.badRequest("recon.monthInvalid");
+        }
+        record Cand(long id, boolean exists) {}
+        List<Cand> cands = jdbc.sql("""
+                SELECT p.counterparty_id AS id,
+                       EXISTS (SELECT 1 FROM reconciliation_act a WHERE a.side = 'CUSTOMER' AND a.counterparty_id = p.counterparty_id
+                               AND a.branch_id = :b AND a.period_from = :f AND a.period_to = :t) AS ex
+                FROM party_ledger p JOIN counterparty c ON c.id = p.counterparty_id AND c.is_customer
+                WHERE p.side = 'CUSTOMER' AND p.branch_id = :b AND (p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date <= :t
+                GROUP BY p.counterparty_id
+                HAVING sum(p.amount) <> 0 OR bool_or((p.occurred_at AT TIME ZONE 'Asia/Tashkent')::date >= :f)
+                ORDER BY p.counterparty_id
+                LIMIT 1000""")
+                .param("b", r.branchId())
+                .param("f", Date.valueOf(from))
+                .param("t", Date.valueOf(to))
+                .query((rs, n) -> new Cand(rs.getLong("id"), rs.getBoolean("ex")))
+                .list();
+        List<String> made = new java.util.ArrayList<>();
+        int skipped = 0;
+        for (Cand c : cands) {
+            if (c.exists()) {
+                skipped++;
+                continue;
+            }
+            long id = create(actor, new ReconCreateRequest(Side.CUSTOMER, c.id(), r.branchId(), from, to));
+            made.add(jdbc.sql("SELECT number FROM reconciliation_act WHERE id = :i").param("i", id).query(String.class).single());
+        }
+        return new ReconBatchResult(made.size(), skipped, made);
     }
 
     @Transactional

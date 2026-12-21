@@ -17571,6 +17571,36 @@
         "tags" : [ "reconciliations" ]
       }
     },
+    "/api/reconciliations/batch" : {
+      "post" : {
+        "description" : "Filialda oy davomida harakati boʻlgan yoki oy oxirida qoldigʻi bor har mijozga akt; shu davrga akti borlar oʻtkazib yuboriladi.",
+        "operationId" : "batch_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReconBatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReconBatchResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Oylik akt toʻplami",
+        "tags" : [ "reconciliations" ]
+      }
+    },
     "/api/reconciliations/{id}" : {
       "get" : {
         "operationId" : "get_23",
@@ -47020,6 +47050,43 @@
           }
         },
         "required" : [ "branches", "canBroadcast", "people", "roles" ]
+      },
+      "ReconBatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "Oy: YYYY-MM",
+            "example" : "2026-11"
+          }
+        },
+        "required" : [ "month" ]
+      },
+      "ReconBatchResult" : {
+        "type" : "object",
+        "properties" : {
+          "created" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tuzilgan aktlar soni"
+          },
+          "numbers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Shu davrga akt allaqachon bor — oʻtkazib yuborildi"
+          }
+        },
+        "required" : [ "created", "numbers", "skipped" ]
       },
       "ReconCase" : {
         "type" : "object",

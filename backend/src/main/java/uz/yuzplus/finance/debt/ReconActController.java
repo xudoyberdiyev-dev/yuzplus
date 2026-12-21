@@ -60,6 +60,14 @@ class ReconActController {
         return acts.get(a, acts.create(a, r));
     }
 
+    @PostMapping("/api/reconciliations/batch")
+    @PreAuthorize("hasAuthority('recon.create')")
+    @Operation(summary = "Oylik akt toʻplami",
+            description = "Filialda oy davomida harakati boʻlgan yoki oy oxirida qoldigʻi bor har mijozga akt; shu davrga akti borlar oʻtkazib yuboriladi.")
+    ReconActs.ReconBatchResult batch(@Valid @RequestBody ReconActs.ReconBatchRequest r) {
+        return acts.batch(actor(), r);
+    }
+
     @PostMapping("/api/reconciliations/{id}/status")
     @PreAuthorize("hasAuthority('recon.create')")
     @Operation(summary = "Holat: Yuborildi / Imzolandi / Farq bor (kontragent qoldigʻi + izoh)")

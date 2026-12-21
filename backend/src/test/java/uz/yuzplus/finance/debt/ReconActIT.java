@@ -219,6 +219,47 @@ class ReconActIT {
         assertThat(jdbc.sql("SELECT status FROM reconciliation_act WHERE id = :i").param("i", id).query(String.class).single()).isEqualTo("SIGNED");
     }
 
+    /** V2-M4-6: oylik akt toʻplami — qoldigʻi yoki oy ichida harakati bor mijozlarga; qayta bosish takror tuzmaydi. */
+    @Test
+    void monthlyBatchCreatesActsOnce() throws Exception {
+        long b = branch();
+        long withDebt = party(false);
+        long settled = party(false);
+        long supplier = party(true);
+        long quiet = party(false);
+        LocalDate t = today();
+        entry(b, withDebt, "CUSTOMER", "SV", 9_600_001L, "1000.00", t.plusDays(5), null, null);
+        entry(b, settled, "CUSTOMER", "SV", 9_600_002L, "500.00", t, null, null);
+        entry(b, settled, "CUSTOMER", "MT", 9_600_003L, "-500.00", null, "SV", 9_600_002L);
+        entry(b, supplier, "SUPPLIER", "KR", 9_600_004L, "-700.00", null, null, null);
+        Cookie acc = loginAs("ACCOUNTANT", b).cookie();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        String month = t.toString().substring(0, 7);
+        String body = "{\"branchId\":" + b + ",\"month\":\"" + month + "\"}";
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(cashier).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"branchId\":" + b + ",\"month\":\"2026-13\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"branchId\":" + b + ",\"month\":\"" + t.plusMonths(1).toString().substring(0, 7) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2))
+                .andExpect(jsonPath("$.skipped").value(0))
+                .andExpect(jsonPath("$.numbers[0]").value(org.hamcrest.Matchers.startsWith("AS-")));
+        assertThat(jdbc.sql("SELECT closing FROM reconciliation_act WHERE counterparty_id = :c").param("c", withDebt).query(String.class).single())
+                .isEqualTo("1000.00");
+        assertThat(jdbc.sql("SELECT period_from FROM reconciliation_act WHERE counterparty_id = :c").param("c", settled)
+                .query(LocalDate.class).single()).isEqualTo(t.withDayOfMonth(1));
+        assertThat(jdbc.sql("SELECT count(*) FROM reconciliation_act WHERE counterparty_id IN (:s, :q)").param("s", supplier).param("q", quiet)
+                .query(Long.class).single()).isZero();
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.skipped").value(2));
+    }
+
     /** O17: yetkazib beruvchi bilan (biz xaridor) — bizda kirim Кредит, to'lov Дебет; kontragent ustunlari — ko'zgu. */
     @Test
     void supplierActMirrorsColumns() throws Exception {

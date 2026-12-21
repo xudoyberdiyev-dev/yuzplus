@@ -8024,6 +8024,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reconciliations/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oylik akt toʻplami
+         * @description Filialda oy davomida harakati boʻlgan yoki oy oxirida qoldigʻi bor har mijozga akt; shu davrga akti borlar oʻtkazib yuboriladi.
+         */
+        post: operations["batch_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reconciliations/{id}": {
         parameters: {
             query?: never;
@@ -20604,6 +20624,28 @@ export interface components {
             canBroadcast: boolean;
             people: components["schemas"]["Person"][];
             roles: components["schemas"]["RoleOption"][];
+        };
+        ReconBatchRequest: {
+            /** Format: int64 */
+            branchId?: number;
+            /**
+             * @description Oy: YYYY-MM
+             * @example 2026-11
+             */
+            month: string;
+        };
+        ReconBatchResult: {
+            /**
+             * Format: int32
+             * @description Tuzilgan aktlar soni
+             */
+            created: number;
+            numbers: string[];
+            /**
+             * Format: int32
+             * @description Shu davrga akt allaqachon bor — oʻtkazib yuborildi
+             */
+            skipped: number;
         };
         ReconCase: {
             /** Format: date */
@@ -35221,6 +35263,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReconDetail"];
+                };
+            };
+        };
+    };
+    batch_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconBatchResult"];
                 };
             };
         };
