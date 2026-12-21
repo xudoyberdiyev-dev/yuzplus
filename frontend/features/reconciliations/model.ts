@@ -80,3 +80,26 @@ export function quickPeriods(todayIso: string): Record<"month" | "lastMonth" | "
     ytd: [iso(y, 1, 1), todayIso],
   };
 }
+
+/** Oylik akt toʻplami uchun oylar: «YYYY-MM», joriy oydan orqaga n ta (joriy oy birinchi). */
+export function recentMonths(todayIso: string, n: number): string[] {
+  const [y0, m0] = todayIso.split("-").map(Number);
+  const out: string[] = [];
+  let y = y0 ?? 1970;
+  let m = m0 ?? 1;
+  for (let i = 0; i < n; i++) {
+    out.push(`${y}-${String(m).padStart(2, "0")}`);
+    m -= 1;
+    if (m === 0) {
+      m = 12;
+      y -= 1;
+    }
+  }
+  return out;
+}
+
+/** «2026-11» → «11.2026». */
+export function formatMonth(ym: string): string {
+  const [y, m] = ym.split("-");
+  return y && m ? `${m}.${y}` : ym;
+}

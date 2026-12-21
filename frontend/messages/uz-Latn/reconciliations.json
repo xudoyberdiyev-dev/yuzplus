@@ -112,5 +112,14 @@
     "evidence": "Dalil",
     "evidencePlaceholder": "Masalan: VZ-12 xati, 18.12 qoʻngʻiroq",
     "evidenceHint": "Farq «Javobgarlik → Eʼtirozlar»da ochiq ish boʻlib turadi — imzolanguncha yoki natija yozilguncha."
+  },
+  "batch": {
+    "open": "Oylik toʻplam",
+    "title": "Oylik akt toʻplami",
+    "hint": "Tanlangan oyga qoldigʻi yoki oy ichida harakati bor har mijozga akt tuziladi. Shu davrga akti bor mijozlar oʻtkazib yuboriladi.",
+    "branch": "Filial",
+    "month": "Oy",
+    "run": "Aktlarni tuzish",
+    "done": "{n, plural, other {# ta akt tuzildi}}; oldindan bor: {s}"
   }
 }

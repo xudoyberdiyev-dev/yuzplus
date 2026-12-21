@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStep, diffAmount, favor, filterRecons, quickPeriods, tabCounts } from "./model";
+import { canStep, diffAmount, favor, filterRecons, formatMonth, quickPeriods, recentMonths, tabCounts } from "./model";
 
 const rows = [
   { number: "AS-TSH-000001", counterparty: "Shifo Dori", side: "CUSTOMER" as const, status: "MADE" as const },
@@ -50,5 +50,15 @@ describe("holat va hisob", () => {
     expect(p.lastQ).toEqual(["2026-07-01", "2026-09-30"]);
     expect(p.ytd).toEqual(["2026-01-01", "2026-11-09"]);
     expect(quickPeriods("2026-02-15").lastQ).toEqual(["2025-10-01", "2025-12-31"]);
+  });
+});
+
+describe("recentMonths / formatMonth", () => {
+  it("yil chegarasidan oʻtadi", () => {
+    expect(recentMonths("2026-02-15", 4)).toEqual(["2026-02", "2026-01", "2025-12", "2025-11"]);
+    expect(recentMonths("2026-12-21", 1)).toEqual(["2026-12"]);
+  });
+  it("formatMonth", () => {
+    expect(formatMonth("2026-11")).toBe("11.2026");
   });
 });

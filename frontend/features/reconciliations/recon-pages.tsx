@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, CircleCheck, FileCheck2, Plus, Send, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarRange, CircleCheck, FileCheck2, Plus, Send, type LucideIcon } from "lucide-react";
 import { ActFiles } from "@/features/debts/act-files";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type Tone } from "@/components/ui/badge";
+import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { MultiFilter } from "@/components/ui/multi-filter";
 import { Select } from "@/components/ui/select";
@@ -34,7 +35,9 @@ import {
   diffAmount,
   favor,
   filterRecons,
+  formatMonth,
   quickPeriods,
+  recentMonths,
   RECON_TABS,
   tabCounts,
   type ReconSide,
@@ -75,6 +78,7 @@ export function ReconListPage() {
   const allBranches = !!me.data?.allBranches && selectedBranch == null;
   const branchId = me.data?.allBranches ? (selectedBranch ?? undefined) : undefined;
   const allowed = can(me.data, "recon.view");
+  const [batchOpen, setBatchOpen] = useState(false);
   const q = useQuery({
     enabled: allowed,
     queryKey: ["reconciliations", branchId ?? null],
@@ -129,10 +133,16 @@ export function ReconListPage() {
           {q.data ? <span className="tabular text-body text-text-secondary">{formatQuantity(all.length)}</span> : null}
         </h1>
         {can(me.data, "recon.create") ? (
-          <Button icon={Plus} onClick={() => router.push("/reconciliations/new")}>
-            {t("create")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" icon={CalendarRange} onClick={() => setBatchOpen(true)}>
+              {t("batch.open")}
+            </Button>
+            <Button icon={Plus} onClick={() => router.push("/reconciliations/new")}>
+              {t("create")}
+            </Button>
+          </div>
         ) : null}
+        {batchOpen ? <BatchDialog onClose={() => setBatchOpen(false)} /> : null}
       </div>
       <div className="flex flex-col gap-3">
         <Tabs
@@ -210,6 +220,55 @@ export function ReconListPage() {
 }
 
 /** Yangi akt sverka: kontragent turi, kontragent, filial, davr (tezkor tanlov), oldindan hisob. */
+/** V2-M4-6: oylik akt toʻplami — tanlangan oyga qoldigʻi yoki harakati bor har mijozga akt (takror tuzilmaydi). */
+function BatchDialog({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("reconciliations");
+  const me = useMe();
+  const qc = useQueryClient();
+  const branches = useBranches();
+  const selectedBranch = useBranchStore((s) => s.branchId);
+  const months = recentMonths(todayTashkent(), 12);
+  const [month, setMonth] = useState<string | null>(months[1] ?? months[0] ?? null);
+  const [branch, setBranch] = useState<string | null>(null);
+  const fixed = me.data?.allBranches ? selectedBranch : (me.data?.branchId ?? null);
+  const branchId = fixed ?? (branch ? Number(branch) : null);
+  const m = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/reconciliations/batch", { body: { branchId: branchId as number, month: month as string } })),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: ["reconciliations"], exact: false });
+      toast({ tone: "success", title: t("batch.done", { n: d.created, s: d.skipped }) });
+      onClose();
+    },
+    onError: (e) => toast({ tone: "danger", title: errText(e) }),
+  });
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("batch.title")}
+      primaryAction={{ label: t("batch.run"), onClick: () => m.mutate(), loading: m.isPending, disabled: branchId == null || !month }}
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-table text-text-secondary">{t("batch.hint")}</p>
+        {fixed == null ? (
+          <Select
+            label={t("batch.branch")}
+            value={branch}
+            onChange={setBranch}
+            options={(branches.data ?? []).map((b) => ({ value: String(b.id), label: b.name }))}
+          />
+        ) : null}
+        <Select
+          label={t("batch.month")}
+          value={month}
+          onChange={setMonth}
+          options={months.map((v) => ({ value: v, label: formatMonth(v) }))}
+        />
+      </div>
+    </Modal>
+  );
+}
+
 export function ReconNewPage() {
   const t = useTranslations("reconciliations");
   const me = useMe();
