@@ -27,3 +27,9 @@ export async function loadTrip(): Promise<TripDetail | null> {
   }
   return trip ? applyQueue(trip, await pending()) : null;
 }
+
+/** HV-9: tarmoqsiz — oxirgi saqlangan reys + navbatdagi amallar (fon tekshiruvlari uchun; serverga soʻrov yoʻq). */
+export async function cachedTrip(): Promise<TripDetail | null> {
+  const trip = await readJson<TripDetail | null>(CACHE, null);
+  return trip ? applyQueue(trip, await pending()) : null;
+}

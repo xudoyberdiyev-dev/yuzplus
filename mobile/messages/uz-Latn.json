@@ -539,6 +539,10 @@
       "biometricPrompt": "100+ Haydovchi ilovasiga kirish",
       "biometricCancel": "PIN kodni kiritish",
       "biometricFailed": "Barmoq izi tanilmadi. PIN kodni kiriting."
+    },
+    "remind": {
+      "title": "{customer} yonidasiz — yetkazdingizmi?",
+      "body": "Bu yerda 5 daqiqadan koʻp turibsiz, manzil hali belgilanmagan. Bosing — manzil ochiladi."
     }
   }
 }

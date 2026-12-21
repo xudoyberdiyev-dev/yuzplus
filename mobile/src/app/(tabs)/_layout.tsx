@@ -6,6 +6,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useT } from "../../i18n";
 import { registerPush } from "../../lib/push";
+import { useArrivalReminder } from "../../lib/arrival";
 import { color, font } from "../../ui/theme";
 import { useTheme } from "../../ui/theme-context";
 
@@ -21,12 +22,20 @@ export default function TabsLayout() {
     void registerPush();
     // CHT-6: chat bildirishnomasi bosilsa — suhbat ochiladi
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      const link = (r.notification.request.content.data as { link?: string } | undefined)?.link ?? "";
+      const data = r.notification.request.content.data as { link?: string; stopId?: number; tripId?: number } | undefined;
+      // HV-9: «… yonidasiz» eslatmasi — manzil ochiladi
+      if (typeof data?.stopId === "number" && typeof data.tripId === "number") {
+        router.push({ pathname: "/stop/[id]", params: { id: String(data.stopId), trip: String(data.tripId) } });
+        return;
+      }
+      const link = data?.link ?? "";
       const m = /\/messages\?thread=(\d+)/.exec(link);
       if (m) router.push(`/chat/${m[1]}`);
     });
     return () => sub.remove();
   }, []);
+  // HV-9: oʻz vaqtida belgilash eslatmasi — faqat «Yangi imkoniyatlar» yoqilganda
+  useArrivalReminder(newUi);
   const icon = (Icon: typeof Truck) =>
     function TabIcon({ color: c }: { color: ColorValue }) {
       return <Icon size={24} strokeWidth={1.5} color={c} />;
