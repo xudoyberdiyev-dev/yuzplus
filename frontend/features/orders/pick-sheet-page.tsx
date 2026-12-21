@@ -5,6 +5,7 @@ import { ClipboardList } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { useMe } from "@/features/auth/session";
+import { useExpiryShown } from "@/features/auth/use-feature";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { formatDateTime, formatQuantity } from "@/lib/format";
 import { day } from "./orders-page";
@@ -13,6 +14,7 @@ import { PrintShell as Shell, Signatures } from "./print-shell";
 
 /** Terish varagʻi (/print/picking?ids=1,2): bir necha buyurtma bitta varaqda, zona boʻyicha. */
 export function PickSheetPage() {
+  const expiryOn = useExpiryShown();
   const params = useSearchParams();
   const ids = parseIds(params.get("ids"));
   const me = useMe();
@@ -115,7 +117,7 @@ export function PickSheetPage() {
               <th className="py-1 pr-2 font-medium">Hudud</th>
               <th className="py-1 pr-2 font-medium">Mahsulot</th>
               <th className="py-1 pr-2 font-medium">Partiya</th>
-              <th className="py-1 pr-2 font-medium">Muddati</th>
+              {expiryOn ? <th className="py-1 pr-2 font-medium">Muddati</th> : null}
               <th className="py-1 pr-2 text-right font-medium">Dona</th>
               <th className="py-1 font-medium">Buyurtmalarga</th>
             </tr>
@@ -132,7 +134,7 @@ export function PickSheetPage() {
                   <span className="font-mono text-text-secondary">{r.productCode}</span> {r.productName}
                 </td>
                 <td className="py-1.5 pr-2 font-mono">{r.batch || "—"}</td>
-                <td className="py-1.5 pr-2 tabular-nums">{r.expiryDate ? day(r.expiryDate) : "—"}</td>
+                {expiryOn ? <td className="py-1.5 pr-2 tabular-nums">{r.expiryDate ? day(r.expiryDate) : "—"}</td> : null}
                 <td className="py-1.5 pr-2 text-right text-subtitle tabular-nums">{formatQuantity(r.qty)}</td>
                 <td className="py-1.5 text-caption">
                   {r.orders.map((o) => `${o.number.slice(-6)} — ${formatQuantity(o.qty)}`).join("; ")}
