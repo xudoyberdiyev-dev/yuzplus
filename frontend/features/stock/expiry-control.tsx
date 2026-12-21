@@ -26,6 +26,7 @@ import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-s
 import { Table, type TableColumn } from "@/components/ui/table";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { useBranchStore } from "@/lib/stores/branch";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -125,6 +126,7 @@ const available = (r: StockRow) => (r.sellable && r.daysLeft >= 0 ? r.qty - r.re
 export function ExpiryControl() {
   const t = useTranslations("stock");
   const me = useMe();
+  const v2 = useFeature("new_features");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -281,6 +283,15 @@ export function ExpiryControl() {
               {" · "}
               <Link href="/settings" className="text-primary hover:underline">
                 {t("ex.settings")}
+              </Link>
+            </>
+          ) : null}
+          {/* TK-4: seriyani qaytarib olish — «Yangi imkoniyatlar» kaliti va recall.manage bilan */}
+          {v2 && can(me.data, "recall.manage") ? (
+            <>
+              {" · "}
+              <Link href="/recall" className="text-primary hover:underline">
+                {t("ex.recall")}
               </Link>
             </>
           ) : null}

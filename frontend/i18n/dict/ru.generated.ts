@@ -39,6 +39,7 @@ import m_platform from "@/messages/ru/platform.json";
 import m_prices from "@/messages/ru/prices.json";
 import m_products from "@/messages/ru/products.json";
 import m_profile from "@/messages/ru/profile.json";
+import m_recall from "@/messages/ru/recall.json";
 import m_receipts from "@/messages/ru/receipts.json";
 import m_reconciliations from "@/messages/ru/reconciliations.json";
 import m_referencePrices from "@/messages/ru/referencePrices.json";
@@ -101,6 +102,7 @@ export const ru = {
   "prices": m_prices,
   "products": m_products,
   "profile": m_profile,
+  "recall": m_recall,
   "receipts": m_receipts,
   "reconciliations": m_reconciliations,
   "referencePrices": m_referencePrices,

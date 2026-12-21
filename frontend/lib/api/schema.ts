@@ -7450,6 +7450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recalls/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seriya izi
+         * @description TK-4/1: seriya qoldigʻi (ombor, zona), faol zahiralar va mijozlarga ketgani (sotilgan − qaytgan). Filial xodimi — faqat oʻz filiali.
+         */
+        get: operations["trace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/receipts": {
         parameters: {
             query?: never;
@@ -19314,6 +19334,113 @@ export interface components {
         };
         ReasonRequest: {
             reason: string;
+        };
+        RecallBatch: {
+            /** Format: int64 */
+            batchId: number;
+            /** @description Bonus partiya («-B») */
+            bonus: boolean;
+            /** Format: date */
+            expiryDate: string;
+            /** Format: date */
+            producedOn?: string;
+            series: string;
+        };
+        RecallCustomer: {
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            invoiceNumber: string;
+            phone?: string;
+            /**
+             * Format: int32
+             * @description Mijozda qolgan = sotilgan − qaytgan
+             */
+            remaining: number;
+            /**
+             * Format: int32
+             * @description Mijozdan qaytgan (tasdiqlangan QM)
+             */
+            returned: number;
+            /** Format: date */
+            saleDate: string;
+            /** Format: int64 */
+            saleId: number;
+            saleNumber: string;
+            series: string;
+            /** Format: int32 */
+            sold: number;
+        };
+        RecallReservation: {
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** Format: int32 */
+            qty: number;
+            series: string;
+            warehouse: string;
+        };
+        RecallStock: {
+            /** Format: int64 */
+            batchId: number;
+            /** Format: int32 */
+            qty: number;
+            /**
+             * Format: int32
+             * @description Shundan faol zahirada (buyurtmalar)
+             */
+            reserved: number;
+            /** @description Sotuvga ochiq zona */
+            sellable: boolean;
+            series: string;
+            warehouse: string;
+            /** Format: int64 */
+            warehouseId: number;
+            zone: string;
+            /** Format: int64 */
+            zoneId: number;
+            /** @description RECEIVING, MAIN, QUARANTINE, SHIPPING, COLD, SAFE */
+            zoneType: string;
+        };
+        RecallTotals: {
+            /**
+             * Format: int32
+             * @description Mijozlarda qolgan
+             */
+            atCustomers: number;
+            /** Format: int32 */
+            customers: number;
+            /**
+             * Format: int32
+             * @description Shundan Karantinda
+             */
+            quarantine: number;
+            /** Format: int32 */
+            returned: number;
+            /**
+             * Format: int32
+             * @description Shundan sotuvga ochiq zonalarda
+             */
+            sellable: number;
+            /** Format: int32 */
+            sold: number;
+            /**
+             * Format: int32
+             * @description Omborlardagi qoldiq (barcha zonalar)
+             */
+            stock: number;
+        };
+        RecallTrace: {
+            batches: components["schemas"]["RecallBatch"][];
+            customers: components["schemas"]["RecallCustomer"][];
+            product: string;
+            /** Format: int64 */
+            productId: number;
+            reservations: components["schemas"]["RecallReservation"][];
+            series: string;
+            stock: components["schemas"]["RecallStock"][];
+            totals: components["schemas"]["RecallTotals"];
         };
         ReceiptBatch: {
             /** Format: int64 */
@@ -33338,6 +33465,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    trace: {
+        parameters: {
+            query: {
+                productId: number;
+                series: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallTrace"];
+                };
             };
         };
     };

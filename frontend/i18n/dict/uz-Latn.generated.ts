@@ -39,6 +39,7 @@ import m_platform from "@/messages/uz-Latn/platform.json";
 import m_prices from "@/messages/uz-Latn/prices.json";
 import m_products from "@/messages/uz-Latn/products.json";
 import m_profile from "@/messages/uz-Latn/profile.json";
+import m_recall from "@/messages/uz-Latn/recall.json";
 import m_receipts from "@/messages/uz-Latn/receipts.json";
 import m_reconciliations from "@/messages/uz-Latn/reconciliations.json";
 import m_referencePrices from "@/messages/uz-Latn/referencePrices.json";
@@ -101,6 +102,7 @@ export const uzLatn = {
   "prices": m_prices,
   "products": m_products,
   "profile": m_profile,
+  "recall": m_recall,
   "receipts": m_receipts,
   "reconciliations": m_reconciliations,
   "referencePrices": m_referencePrices,

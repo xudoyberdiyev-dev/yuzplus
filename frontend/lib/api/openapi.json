@@ -87,6 +87,9 @@
     "description" : "Kompaniya",
     "name" : "company"
   }, {
+    "description" : "Seriyani qaytarib olish (rekolkatsiya)",
+    "name" : "recalls"
+  }, {
     "description" : "Reyslar",
     "name" : "trips"
   }, {
@@ -16224,6 +16227,42 @@
         },
         "summary" : "Interfeys mavzusini saqlash",
         "tags" : [ "profile" ]
+      }
+    },
+    "/api/recalls/trace" : {
+      "get" : {
+        "description" : "TK-4/1: seriya qoldigʻi (ombor, zona), faol zahiralar va mijozlarga ketgani (sotilgan − qaytgan). Filial xodimi — faqat oʻz filiali.",
+        "operationId" : "trace",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "series",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecallTrace"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Seriya izi",
+        "tags" : [ "recalls" ]
       }
     },
     "/api/receipts" : {
@@ -44192,6 +44231,229 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "RecallBatch" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "bonus" : {
+            "type" : "boolean",
+            "description" : "Bonus partiya («-B»)"
+          },
+          "expiryDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "producedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "series" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "batchId", "bonus", "expiryDate", "series" ]
+      },
+      "RecallCustomer" : {
+        "type" : "object",
+        "properties" : {
+          "customer" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "invoiceNumber" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "remaining" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Mijozda qolgan = sotilgan − qaytgan"
+          },
+          "returned" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Mijozdan qaytgan (tasdiqlangan QM)"
+          },
+          "saleDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "saleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saleNumber" : {
+            "type" : "string"
+          },
+          "series" : {
+            "type" : "string"
+          },
+          "sold" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "customer", "customerId", "invoiceNumber", "remaining", "returned", "saleDate", "saleId", "saleNumber", "series", "sold" ]
+      },
+      "RecallReservation" : {
+        "type" : "object",
+        "properties" : {
+          "docId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "series" : {
+            "type" : "string"
+          },
+          "warehouse" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "docId", "docNumber", "docType", "qty", "series", "warehouse" ]
+      },
+      "RecallStock" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Shundan faol zahirada (buyurtmalar)"
+          },
+          "sellable" : {
+            "type" : "boolean",
+            "description" : "Sotuvga ochiq zona"
+          },
+          "series" : {
+            "type" : "string"
+          },
+          "warehouse" : {
+            "type" : "string"
+          },
+          "warehouseId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "zone" : {
+            "type" : "string"
+          },
+          "zoneId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "zoneType" : {
+            "type" : "string",
+            "description" : "RECEIVING, MAIN, QUARANTINE, SHIPPING, COLD, SAFE"
+          }
+        },
+        "required" : [ "batchId", "qty", "reserved", "sellable", "series", "warehouse", "warehouseId", "zone", "zoneId", "zoneType" ]
+      },
+      "RecallTotals" : {
+        "type" : "object",
+        "properties" : {
+          "atCustomers" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Mijozlarda qolgan"
+          },
+          "customers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quarantine" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Shundan Karantinda"
+          },
+          "returned" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sellable" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Shundan sotuvga ochiq zonalarda"
+          },
+          "sold" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Omborlardagi qoldiq (barcha zonalar)"
+          }
+        },
+        "required" : [ "atCustomers", "customers", "quarantine", "returned", "sellable", "sold", "stock" ]
+      },
+      "RecallTrace" : {
+        "type" : "object",
+        "properties" : {
+          "batches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecallBatch"
+            }
+          },
+          "customers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecallCustomer"
+            }
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reservations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecallReservation"
+            }
+          },
+          "series" : {
+            "type" : "string"
+          },
+          "stock" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecallStock"
+            }
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/RecallTotals"
+          }
+        },
+        "required" : [ "batches", "customers", "product", "productId", "reservations", "series", "stock", "totals" ]
       },
       "ReceiptBatch" : {
         "type" : "object",

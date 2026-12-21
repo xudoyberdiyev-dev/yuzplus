@@ -39,6 +39,7 @@ import m_platform from "@/messages/uz-Cyrl/platform.json";
 import m_prices from "@/messages/uz-Cyrl/prices.json";
 import m_products from "@/messages/uz-Cyrl/products.json";
 import m_profile from "@/messages/uz-Cyrl/profile.json";
+import m_recall from "@/messages/uz-Cyrl/recall.json";
 import m_receipts from "@/messages/uz-Cyrl/receipts.json";
 import m_reconciliations from "@/messages/uz-Cyrl/reconciliations.json";
 import m_referencePrices from "@/messages/uz-Cyrl/referencePrices.json";
@@ -101,6 +102,7 @@ export const uzCyrl = {
   "prices": m_prices,
   "products": m_products,
   "profile": m_profile,
+  "recall": m_recall,
   "receipts": m_receipts,
   "reconciliations": m_reconciliations,
   "referencePrices": m_referencePrices,

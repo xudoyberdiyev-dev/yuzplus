@@ -243,7 +243,8 @@
       "price": "Chegirmaga qoʻyish",
       "quarantine": "Karantinga",
       "writeOff": "Hisobdan chiqarish"
-    }
+    },
+    "recall": "Seriyani qaytarib olish"
   },
   "batchEdit": {
     "title": "Partiyalarni tahrirlash",
