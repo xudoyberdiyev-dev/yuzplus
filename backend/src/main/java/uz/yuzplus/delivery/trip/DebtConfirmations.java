@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.finance.CustodyJournal;
 import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
@@ -37,8 +38,10 @@ class DebtConfirmations {
     private final JdbcClient jdbc;
     private final Notifications notifications;
     private final AuditLog audit;
+    private final CustodyJournal custody;
 
-    DebtConfirmations(JdbcClient jdbc, Notifications notifications, AuditLog audit) {
+    DebtConfirmations(JdbcClient jdbc, Notifications notifications, AuditLog audit, CustodyJournal custody) {
+        this.custody = custody;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.audit = audit;
@@ -94,14 +97,17 @@ class DebtConfirmations {
     /** Tasdiqlanmagan qarz boʻyicha qaror (izoh majburiy, bir marta). «Toʻladim dedi» — haydovchiga bildirishnoma. */
     @Transactional
     void decide(Actor actor, long id, Decision decision, String note) {
-        record R(long branchId, long tripId, long driverId, String status, String customer, String order, java.math.BigDecimal amount) {}
+        record R(long branchId, long tripId, long driverId, String status, String customer, String order, java.math.BigDecimal amount,
+                long customerId, long stopId, long orderId) {}
         R r = jdbc.sql("""
-                SELECT dc.branch_id, dc.trip_id, dc.driver_id, dc.status, c.name AS customer, o.number AS order_number, dc.amount
+                SELECT dc.branch_id, dc.trip_id, dc.driver_id, dc.status, c.name AS customer, o.number AS order_number, dc.amount,
+                       dc.customer_id, dc.stop_id, dc.order_id
                 FROM debt_confirmation dc JOIN counterparty c ON c.id = dc.customer_id JOIN sales_order o ON o.id = dc.order_id
                 WHERE dc.id = :id FOR UPDATE OF dc""")
                 .param("id", id)
                 .query((rs, n) -> new R(rs.getLong("branch_id"), rs.getLong("trip_id"), rs.getLong("driver_id"), rs.getString("status"),
-                        rs.getString("customer"), rs.getString("order_number"), rs.getBigDecimal("amount")))
+                        rs.getString("customer"), rs.getString("order_number"), rs.getBigDecimal("amount"), rs.getLong("customer_id"),
+                        rs.getLong("stop_id"), rs.getLong("order_id")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -123,6 +129,9 @@ class DebtConfirmations {
                 .update();
         if (decision == Decision.CUSTOMER_CLAIMS_PAID) {
             Money amount = new Money(r.amount());
+            // V2-M4-2: summa mijozdan haydovchi javobgarligiga oʻtdi (mijoz qarzi buxgalteriyada oʻzgarmaydi)
+            custody.move(actor, r.branchId(), CustodyJournal.Event.DEBT_CLAIMED_PAID, CustodyJournal.Party.customer(r.customerId()),
+                    CustodyJournal.Party.driver(r.driverId()), amount, CustodyJournal.Ref.stop(r.tripId(), r.stopId(), r.orderId()), why);
             notifications.notifyEmployees(List.of(r.driverId()), notifications.message("trip.debtClaimPaid", "trip.debtClaimPaid", "/driver",
                     "trip.debtClaimPaid:" + id, r.customer(), r.order(), amount.format(), why));
         }

@@ -22,6 +22,7 @@ import uz.yuzplus.delivery.trip.TripModels.TripStatus;
 import uz.yuzplus.delivery.trip.TripModels.TripStop;
 import uz.yuzplus.delivery.trip.TripModels.TripSummary;
 import uz.yuzplus.delivery.trip.TripModels.VehicleOption;
+import uz.yuzplus.finance.CustodyJournal;
 import uz.yuzplus.sales.OrderDispatch;
 import uz.yuzplus.sales.OrderDispatch.DispatchOrder;
 import uz.yuzplus.shared.audit.AuditEntry;
@@ -53,10 +54,13 @@ class Trips {
     private final TripExpenses expenses;
     private final TripPayments stopPayments;
     private final uz.yuzplus.catalog.CustomerLocations customerLocations;
+    private final CustodyJournal custody;
 
     Trips(JdbcClient jdbc, OrderDispatch dispatch, DocumentSequenceService numbers, AuditLog audit, uz.yuzplus.finance.CustomerPayments payments,
             TripOrderListener settle, uz.yuzplus.finance.DriverShortages shortages, uz.yuzplus.notification.Notifications notifications,
-            TripExpenses expenses, TripPayments stopPayments, uz.yuzplus.catalog.CustomerLocations customerLocations) {
+            TripExpenses expenses, TripPayments stopPayments, uz.yuzplus.catalog.CustomerLocations customerLocations,
+            CustodyJournal custody) {
+        this.custody = custody;
         this.customerLocations = customerLocations;
         this.stopPayments = stopPayments;
         this.expenses = expenses;
@@ -737,15 +741,15 @@ class Trips {
         // Qulf tartibi reys bo'yicha qabul bilan bir xil: avval reys, keyin bekat (o'zaro qulflanish bo'lmasin)
         jdbc.sql("SELECT t.id FROM trip t JOIN trip_stop s ON s.trip_id = t.id WHERE s.id = :s FOR UPDATE OF t").param("s", stopId)
                 .query(Long.class).optional();
-        record C(long tripId, String trip, long branchId, long customerId, BigDecimal cash, String order) {}
+        record C(long tripId, String trip, long branchId, long customerId, BigDecimal cash, String order, long driverId, long orderId) {}
         C c = jdbc.sql("""
-                SELECT s.trip_id, t.number AS trip, t.branch_id, o.customer_id, s.cash_collected, o.number AS order_number
+                SELECT s.trip_id, t.number AS trip, t.branch_id, o.customer_id, s.cash_collected, o.number AS order_number, t.driver_id, o.id AS order_id
                 FROM trip_stop s JOIN trip t ON t.id = s.trip_id JOIN sales_order o ON o.id = s.order_id
                 WHERE s.id = :s AND s.active AND s.cash_collected > 0 AND s.cash_payment_id IS NULL AND s.cash_accept_id IS NULL AND t.status IN ('IN_TRANSIT', 'RETURN_WAIT')
                 FOR UPDATE OF s, t""")
                 .param("s", stopId)
                 .query((rs, n) -> new C(rs.getLong("trip_id"), rs.getString("trip"), rs.getLong("branch_id"), rs.getLong("customer_id"),
-                        rs.getBigDecimal("cash_collected"), rs.getString("order_number")))
+                        rs.getBigDecimal("cash_collected"), rs.getString("order_number"), rs.getLong("driver_id"), rs.getLong("order_id")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
                 .orElseThrow(() -> YuzplusException.conflict("trip.cashNotFound"));
@@ -755,6 +759,9 @@ class Trips {
         uz.yuzplus.finance.CustomerPayments.Posted p = payments.acceptDriverCash(actor, c.branchId(), c.customerId(), accountId, new Money(c.cash()),
                 c.trip(), "Haydovchidan: " + c.trip() + " · " + c.order());
         jdbc.sql("UPDATE trip_stop SET cash_payment_id = :p WHERE id = :s").param("p", p.id()).param("s", stopId).update();
+        // V2-M4-2: naqd haydovchidan kassaga oʻtdi
+        custody.move(actor, c.branchId(), CustodyJournal.Event.CASH_HANDOVER, CustodyJournal.Party.driver(c.driverId()),
+                CustodyJournal.Party.cashbox(accountId), new Money(c.cash()), CustodyJournal.Ref.stop(c.tripId(), stopId, c.orderId()), p.number());
         audit.record(AuditEntry.of("trip.cashAccepted", "trip", c.tripId()).change(null, Map.of("stop", stopId, "payment", p.number())));
         settle.closeIfSettled(c.tripId());
         return p.number();
@@ -778,9 +785,9 @@ class Trips {
                 .param("t", tripId).query(Long.class).optional()
                 .filter(actor::canAccessBranch)
                 .orElseThrow(() -> YuzplusException.conflict("trip.cashNotFound"));
-        record S(long id, long branchId, long customerId, BigDecimal cash, String order, String trip, long driverId) {}
+        record S(long id, long branchId, long customerId, BigDecimal cash, String order, String trip, long driverId, long orderId) {}
         List<S> stops = jdbc.sql("""
-                SELECT s.id, t.branch_id, o.customer_id, s.cash_collected, o.number AS order_number, t.number AS trip, t.driver_id
+                SELECT s.id, t.branch_id, o.customer_id, s.cash_collected, o.number AS order_number, t.number AS trip, t.driver_id, o.id AS order_id
                 FROM trip_stop s JOIN trip t ON t.id = s.trip_id JOIN sales_order o ON o.id = s.order_id
                 WHERE s.trip_id = :t AND s.active AND s.cash_collected > 0 AND s.cash_payment_id IS NULL AND s.cash_accept_id IS NULL
                   AND t.status IN ('IN_TRANSIT', 'RETURN_WAIT')
@@ -788,7 +795,7 @@ class Trips {
                 FOR UPDATE OF s""")
                 .param("t", tripId)
                 .query((rs, n) -> new S(rs.getLong("id"), rs.getLong("branch_id"), rs.getLong("customer_id"), rs.getBigDecimal("cash_collected"),
-                        rs.getString("order_number"), rs.getString("trip"), rs.getLong("driver_id")))
+                        rs.getString("order_number"), rs.getString("trip"), rs.getLong("driver_id"), rs.getLong("order_id")))
                 .list();
         List<TripExpenses.Decision> ds = decisions == null ? List.of() : decisions;
         TripExpenses.Open open = expenses.prepare(tripId, ds);
@@ -877,6 +884,16 @@ class Trips {
             }
             jdbc.sql("UPDATE trip_stop SET cash_payment_id = :p, cash_accept_id = :a WHERE id = :s")
                     .param("p", paymentId).param("a", acceptId).param("s", s.id()).update();
+            // V2-M4-2: «mijoz toʻlamagan» — mijoz qarziga qaytdi; qolgani — kassaga; ortiqcha — mijoz toʻlovi (kamomad — Shortages’da)
+            CustodyJournal.Ref ref = CustodyJournal.Ref.stop(tripId, s.id(), s.orderId());
+            custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_UNPAID, CustodyJournal.Party.driver(s.driverId()),
+                    CustodyJournal.Party.customer(s.customerId()), notPaid, ref, n);
+            custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_HANDOVER, CustodyJournal.Party.driver(s.driverId()),
+                    CustodyJournal.Party.cashbox(accountId), own.minus(notPaid), ref, null);
+            if (s.id() == overageStop) {
+                custody.move(actor, s.branchId(), CustodyJournal.Event.CASH_OVERAGE, CustodyJournal.Party.customer(s.customerId()),
+                        CustodyJournal.Party.cashbox(accountId), overage, ref, n);
+            }
         }
         // Kirimlardan keyin: avans qaytdi (KO kirim), tasdiqlangan xarajatlar (KO chiqim); so'ng kamomad
         TripExpenses.Settled settled = expenses.settle(actor, tripId, acceptId, accountId, open, ds);

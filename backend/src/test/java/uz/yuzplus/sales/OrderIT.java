@@ -3715,6 +3715,26 @@ class OrderIT {
         assertThat(jdbc.sql("SELECT string_agg(kind || ':' || amount::text, ',' ORDER BY id) FROM employee_shortage WHERE employee_id = :e")
                         .param("e", ct.driver()).query(String.class).single())
                 .isEqualTo("SHORTAGE:500.00,REPAID:300.00,WRITTEN_OFF:200.00");
+        // V2-M4-2: javobgarlik jurnali — 6 000 olindi; 1 000 «toʻlamagan» mijozga qaytdi; 5 000 kassaga; 500 kamomad haydovchida,
+        // 300 qaytardi, 200 hisobdan chiqarildi → haydovchi qoʻlida 0
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || amount, ',' ORDER BY id) FROM custody_entry
+                WHERE branch_id = :b AND ((from_type = 'DRIVER' AND from_id = :e) OR (to_type = 'DRIVER' AND to_id = :e))
+                  AND event IN ('CASH_UNPAID', 'DRIVER_SHORTAGE', 'SHORTAGE_REPAID', 'SHORTAGE_WRITTEN_OFF')""")
+                .param("b", p.branchId()).param("e", ct.driver()).query(String.class).single())
+                .isEqualTo("CASH_UNPAID:DRIVER>CUSTOMER:1000.00,DRIVER_SHORTAGE:CASHBOX>DRIVER:500.00,SHORTAGE_REPAID:DRIVER>CASHBOX:300.00,"
+                        + "SHORTAGE_WRITTEN_OFF:DRIVER>LOSS:200.00");
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'DRIVER' THEN amount ELSE -amount END), 0) FROM custody_entry
+                WHERE branch_id = :b AND ((from_type = 'DRIVER' AND from_id = :e) OR (to_type = 'DRIVER' AND to_id = :e))""")
+                .param("b", p.branchId()).param("e", ct.driver()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("0");
+        assertThat(jdbc.sql("SELECT coalesce(sum(amount), 0) FROM custody_entry WHERE branch_id = :b AND event = 'CASH_HANDOVER' AND from_id = :e")
+                .param("b", p.branchId()).param("e", ct.driver()).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("5000");
+        mvc.perform(get("/api/custody/balances").param("branchId", String.valueOf(p.branchId())).cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + ct.driver() + ")]").isEmpty());
         // Kamomad KO si qo'lda bekor qilinmaydi
         long ko = jdbc.sql("SELECT id FROM cash_op WHERE account_id = :a AND source = 'SHORTAGE' AND direction = 'OUT'").param("a", k).query(Long.class).single();
         send(post("/api/cash-ops/" + ko + "/cancel"), director, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.code").value("cash.shortageOp"));
@@ -4692,6 +4712,34 @@ class OrderIT {
         send(post(base + "/cash/accept"), cashier, "{\"accountId\":" + kassa(p.branchId()) + ",\"received\":\"600\"}").andExpect(status().isOk());
         assertThat(debt(c1)).isEqualTo("0.00");
         assertThat(jdbc.sql("SELECT status FROM trip WHERE id = :t").param("t", trip).query(String.class).single()).isEqualTo("DONE");
+
+        // V2-M4-2: javobgarlik jurnali — har harakat «kimdan → kimga»; qoldiq faqat jurnaldan
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || amount, ',' ORDER BY id) FROM custody_entry WHERE trip_id = :t""")
+                .param("t", trip).query(String.class).single())
+                .isEqualTo("ONLINE_PENDING:CUSTOMER>ONLINE:400.00,CASH_COLLECTED:CUSTOMER>DRIVER:600.00,ONLINE_PENDING:CUSTOMER>ONLINE:300.00,"
+                        + "DEBT_CLAIMED_PAID:CUSTOMER>DRIVER:1000.00,ONLINE_CONFIRMED:ONLINE>CASHBOX:400.00,ONLINE_REJECTED:ONLINE>CUSTOMER:300.00,"
+                        + "CASH_HANDOVER:DRIVER>CASHBOX:600.00");
+        assertThat(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'ONLINE' THEN amount ELSE -amount END), 0) FROM custody_entry
+                WHERE trip_id = :t AND (to_type = 'ONLINE' OR from_type = 'ONLINE')""").param("t", trip).query(java.math.BigDecimal.class).single())
+                .isEqualByComparingTo("0");
+        mvc.perform(get("/api/custody/balances").cookie(driverSession)).andExpect(status().isForbidden());
+        // Haydovchi qoʻlida: naqd 600 topshirildi, «mijoz haydovchiga toʻladim dedi» 1 000 — haydovchi javobgarligida
+        mvc.perform(get("/api/custody/balances").param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + driver + ")].balance").value(hasItem("1000.00")))
+                .andExpect(jsonPath("$[?(@.id == " + driver + ")].type").value(hasItem("DRIVER")));
+        mvc.perform(get("/api/custody/entries").param("type", "DRIVER").param("holderId", String.valueOf(driver))
+                        .param("branchId", String.valueOf(p.branchId())).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].event").value("CASH_HANDOVER"))
+                .andExpect(jsonPath("$[0].tripId").value((int) trip));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE custody_entry SET amount = 1 WHERE trip_id = :t").param("t", trip).update())
+                .hasMessageContaining("faqat qoʻshiladi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM custody_entry WHERE trip_id = :t").param("t", trip).update())
+                .hasMessageContaining("faqat qoʻshiladi");
     }
 
     // ===== ET (01.12.2026): quti etiketkalari =====

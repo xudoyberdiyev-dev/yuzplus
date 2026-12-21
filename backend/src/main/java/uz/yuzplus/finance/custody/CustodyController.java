@@ -1,0 +1,49 @@
+package uz.yuzplus.finance.custody;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.finance.CustodyJournal;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.CurrentActor;
+
+/** V2-M4-2: javobgarlik jurnali — kim qoʻlida qancha pul (haydovchi, online, kassa) va har harakat. Koʻrish — kamomad/kassa nazoratchilari. */
+@RestController
+@RequestMapping("/api/custody")
+@Tag(name = "custody", description = "Javobgarlik jurnali (V2-M4)")
+class CustodyController {
+
+    private final Custody custody;
+    private final CurrentActor currentActor;
+
+    CustodyController(Custody custody, CurrentActor currentActor) {
+        this.custody = custody;
+        this.currentActor = currentActor;
+    }
+
+    private Actor actor() {
+        return currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+    }
+
+    @GetMapping("/balances")
+    @PreAuthorize("hasAuthority('shortage.view') or hasAuthority('approvals.director')")
+    @Operation(summary = "Kim qoʻlida qancha", description = "type boʻyicha (standart DRIVER) 0 dan farqli qoldiqlar, kattasi avval. Faqat jurnaldan.")
+    List<Custody.CustodyBalance> balances(@RequestParam(defaultValue = "DRIVER") CustodyJournal.Holder type,
+            @RequestParam(required = false) Long branchId) {
+        return custody.balances(actor(), type, branchId);
+    }
+
+    @GetMapping("/entries")
+    @PreAuthorize("hasAuthority('shortage.view') or hasAuthority('approvals.director')")
+    @Operation(summary = "Javobgarlik jurnali", description = "Egasi (type + holderId) yoki reys boʻyicha; yangilari avval, 500 tagacha.")
+    List<Custody.CustodyEntry> entries(@RequestParam(required = false) CustodyJournal.Holder type, @RequestParam(required = false) Long holderId,
+            @RequestParam(required = false) Long branchId, @RequestParam(required = false) Long tripId) {
+        return custody.entries(actor(), type, holderId, branchId, tripId);
+    }
+}
