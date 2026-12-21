@@ -27,6 +27,7 @@ import {
   PackageMinus,
   PackagePlus,
   PackageSearch,
+  PhoneCall,
   Pill,
   ReceiptText,
   Scale,
@@ -453,6 +454,8 @@ export const navigationV2: NavGroup[] = [
         icon: Stamp,
         anyOf: ["approvals.view", "approvals.branch", "approvals.director"],
       },
+      // TK-1 (egasi 21.12.2026): «bu hafta olmagan» mijozlar — operatorga qoʻngʻiroq roʻyxati (faqat «Yangi imkoniyatlar»)
+      { key: "lapsed", label: "Qoʻngʻiroq roʻyxati", href: "/lapsed-customers", icon: PhoneCall, anyOf: ["clients.lapsed"] },
       {
         key: "shipments",
         label: "Joʻnatish",

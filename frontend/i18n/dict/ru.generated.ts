@@ -22,6 +22,7 @@ import m_inventoryCounts from "@/messages/ru/inventoryCounts.json";
 import m_invoices from "@/messages/ru/invoices.json";
 import m_kpi from "@/messages/ru/kpi.json";
 import m_language from "@/messages/ru/language.json";
+import m_lapsed from "@/messages/ru/lapsed.json";
 import m_login from "@/messages/ru/login.json";
 import m_migration from "@/messages/ru/migration.json";
 import m_mobileApp from "@/messages/ru/mobileApp.json";
@@ -85,6 +86,7 @@ export const ru = {
   "invoices": m_invoices,
   "kpi": m_kpi,
   "language": m_language,
+  "lapsed": m_lapsed,
   "login": m_login,
   "migration": m_migration,
   "mobileApp": m_mobileApp,

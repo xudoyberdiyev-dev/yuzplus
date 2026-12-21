@@ -346,6 +346,7 @@
     "kpi_plan": "Savdo rejalari: yaratish va tahrirlash",
     "opening_lock": "Boshlangʻich qoldiqni yakunlash (qulflash)",
     "products_merge": "Mahsulotlar: dublikat kartalarni birlashtirish",
-    "recall_manage": "Seriyani qaytarib olish (rekolkatsiya)"
+    "recall_manage": "Seriyani qaytarib olish (rekolkatsiya)",
+    "clients_lapsed": "Mijozlar: «bu hafta olmagan» qoʻngʻiroq roʻyxati"
   }
 }

@@ -1,0 +1,38 @@
+{
+  "title": "Qoʻngʻiroq roʻyxati",
+  "lead": "Odatda muntazam buyurtma beradigan, lekin odatiy muddatda olmagan aptekalar. Qoʻngʻiroq qiling va natijani belgilang.",
+  "how": "Oxirgi 180 kunda kamida 3 xil kunda buyurtma bergan mijozning odatiy oraligʻi olinadi; shu oraliqdan yarimiga yaqin koʻproq kun oʻtsa, mijoz roʻyxatga chiqadi.",
+  "dueTitle": "Bugun qoʻngʻiroq qilish kerak",
+  "doneTitle": "Qoʻngʻiroq qilinganlar",
+  "count": "{n} ta",
+  "rhythm": "odatda har {interval} kunda · oxirgisi {days} kun oldin",
+  "col": {
+    "customer": "Mijoz",
+    "phone": "Telefon",
+    "zone": "Zona",
+    "branch": "Filial",
+    "avg": "Oʻrtacha buyurtma",
+    "lastOrder": "Oxirgi buyurtma",
+    "call": "Oxirgi qoʻngʻiroq"
+  },
+  "outcome": {
+    "REACHED": "Gaplashdi",
+    "NO_ANSWER": "Javob bermadi"
+  },
+  "callBy": "{when} · {by}",
+  "noCall": "Hali qoʻngʻiroq qilinmagan",
+  "action": "Qoʻngʻiroq qildim",
+  "modalTitle": "Qoʻngʻiroq: {name}",
+  "outcomeLabel": "Natija",
+  "note": "Izoh",
+  "noteHint": "Masalan: «dushanba buyurtma beradi»",
+  "save": "Saqlash",
+  "saved": "Belgilandi: {name}",
+  "savedReached": "Odatiy muddat oʻtgach ham buyurtma boʻlmasa, yana roʻyxatga chiqadi.",
+  "savedNoAnswer": "Ertaga yana roʻyxatga chiqadi.",
+  "emptyTitle": "Hamma mijoz oʻz vaqtida olyapti",
+  "emptyText": "Odatiy muddatidan oʻtgan mijoz boʻlsa, shu yerda chiqadi.",
+  "doneEmptyText": "«Qoʻngʻiroq qildim» bosilgan mijozlar shu yerga oʻtadi.",
+  "doneEmpty": "Bugun hali qoʻngʻiroq belgilanmagan",
+  "truncated": "Roʻyxat uzun — birinchi {n} tasi koʻrsatildi. Filialni tanlab toraytiring."
+}
