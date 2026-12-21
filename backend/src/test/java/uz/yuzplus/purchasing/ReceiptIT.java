@@ -371,6 +371,8 @@ class ReceiptIT {
             assertThat(stock(p.main(), a)).isEqualTo(4);
             assertThat(jdbc.sql("SELECT expiry_date FROM batch WHERE product_id = :p").param("p", a).query(LocalDate.class).single())
                     .isEqualTo(LocalDate.of(9999, 12, 31));
+            // Boshqa testlarning eslatmalariga (muddati oʻtgan qarz, bonus) aralashmasin — kirim bekor qilinadi
+            send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"KS4 sinovi tugadi\"}").andExpect(status().isOk());
         } finally {
             jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
         }

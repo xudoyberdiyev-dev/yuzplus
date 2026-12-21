@@ -538,11 +538,14 @@ class AvgSalesIT {
         String tag = uid();
         List<Long> ids = jdbc.sql("""
                 INSERT INTO product (unit_id, code, name, manufacturer_id)
-                SELECT (SELECT id FROM unit ORDER BY id LIMIT 1), (90000000 + (random() * 9999999)::INT)::TEXT, 'Tezlik ' || :tag || ' ' || g,
+                SELECT (SELECT id FROM unit ORDER BY id LIMIT 1), (:base + g)::TEXT, 'Tezlik ' || :tag || ' ' || g,
                        CASE WHEN g <= 200 THEN :m END
                 FROM generate_series(1, 10000) g
                 ON CONFLICT DO NOTHING RETURNING id""")
-                .param("tag", tag).param("m", mk).query(Long.class).list();
+                .param("tag", tag).param("m", mk)
+                // tasodifiy kodlar toʻqnashsa (ON CONFLICT) birinchi 200 tadan biri tushib qolardi — bitta tasodifiy boshlanish + g
+                .param("base", 10_000_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(8_000) * 10_000)
+                .query(Long.class).list();
         try {
             assertThat(ids.size()).isGreaterThan(9900);
             jdbc.sql("""
