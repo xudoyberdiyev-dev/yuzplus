@@ -1,18 +1,35 @@
 package uz.yuzplus.inventory.recall;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.inventory.BatchRecalled;
 import uz.yuzplus.inventory.recall.RecallModels.RecallBatch;
+import uz.yuzplus.inventory.recall.RecallModels.RecallCreateRequest;
+import uz.yuzplus.inventory.recall.RecallModels.RecallDetail;
+import uz.yuzplus.inventory.recall.RecallModels.RecallReleased;
+import uz.yuzplus.inventory.recall.RecallModels.RecallSummary;
+import uz.yuzplus.inventory.recall.RecallModels.RecallTransferRef;
 import uz.yuzplus.inventory.recall.RecallModels.RecallCustomer;
 import uz.yuzplus.inventory.recall.RecallModels.RecallReservation;
 import uz.yuzplus.inventory.recall.RecallModels.RecallStock;
 import uz.yuzplus.inventory.recall.RecallModels.RecallTotals;
 import uz.yuzplus.inventory.recall.RecallModels.RecallTrace;
+import uz.yuzplus.inventory.transfer.ZoneTransfers;
+import uz.yuzplus.notification.Notifications;
+import uz.yuzplus.shared.audit.AuditEntry;
+import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.numbering.DocumentPrefix;
+import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -24,9 +41,20 @@ import uz.yuzplus.shared.security.Actor;
 class Recalls {
 
     private final JdbcClient jdbc;
+    private final ZoneTransfers zoneTransfers;
+    private final DocumentSequenceService numbers;
+    private final Notifications notifications;
+    private final AuditLog audit;
+    private final ApplicationEventPublisher events;
 
-    Recalls(JdbcClient jdbc) {
+    Recalls(JdbcClient jdbc, ZoneTransfers zoneTransfers, DocumentSequenceService numbers, Notifications notifications, AuditLog audit,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.zoneTransfers = zoneTransfers;
+        this.numbers = numbers;
+        this.notifications = notifications;
+        this.audit = audit;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -37,7 +65,7 @@ class Recalls {
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         Map<String, Object> params = new HashMap<>();
         params.put("p", productId);
-        params.put("s", series.toUpperCase(java.util.Locale.ROOT));
+        params.put("s", series.toUpperCase(Locale.ROOT));
         params.put("all", actor.allBranches());
         params.put("own", actor.branchId() == null ? -1L : actor.branchId());
         // boʻsh joylar bilan — matn bloklari chekkadagi boʻsh joyni olib tashlaydi
@@ -99,7 +127,193 @@ class Recalls {
         int returned = customers.stream().mapToInt(RecallCustomer::returned).sum();
         int at = customers.stream().mapToInt(RecallCustomer::remaining).sum();
         int buyers = (int) customers.stream().filter(c -> c.remaining() > 0).map(RecallCustomer::customerId).distinct().count();
+        RecallSummary active = summaries(" r.status = 'ACTIVE' AND r.product_id = :p AND upper(r.series) = :s ", params).stream()
+                .findFirst().orElse(null);
         return new RecallTrace(productId, product, series, batches, stock, reservations, customers,
-                new RecallTotals(total, sellable, quarantine, sold, returned, at, buyers));
+                new RecallTotals(total, sellable, quarantine, sold, returned, at, buyers), active);
+    }
+
+    // ===== TK-4/2 — rekolkatsiya hujjati (RQ) =====
+
+    /**
+     * Yaratish — bitta tranzaksiya: (1) mahsulotning qoldiq satrlari (zona, partiya) tartibida qulflanadi — {@code StockReservations}
+     * bilan bir xil tartib: parallel zahira yo oldin tugaydi (uning zahirasi pastda boʻshatiladi), yo qulfdan keyin bloklangan partiyani
+     * koʻrmaydi; (2) seriyaning barcha partiyalari sotuvdan bloklanadi ({@code batch_recall_batch.active}); (3) bu partiyalarning BARCHA
+     * faol zahiralari boʻshatiladi (blok butun kompaniya boʻyicha — xavfsizlik); (4) xodim filiali omborlaridagi sotuvga ochiq zonalardagi
+     * qoldiq har zona uchun ZK bilan Karantinga koʻchiriladi; (5) savdo moduli buyurtmalarga «Muammo» yozadi ({@link BatchRecalled});
+     * (6) {@code recall.manage} egalariga bildirishnoma; audit.
+     */
+    @Transactional
+    RecallDetail create(Actor actor, RecallCreateRequest r) {
+        String input = r.series().trim();
+        String reason = r.reason().trim();
+        if (input.isEmpty()) throw YuzplusException.badRequest("recall.seriesRequired");
+        if (reason.isEmpty()) throw YuzplusException.badRequest("recall.reasonRequired");
+        long productId = r.productId();
+        String product = jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", productId).query(String.class).optional()
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        // (1) qulf — zahira bilan bir xil (zona, partiya) tartibi
+        jdbc.sql("SELECT 1 FROM stock_balance WHERE product_id = :p ORDER BY zone_id, batch_id FOR UPDATE").param("p", productId)
+                .query((rs, n) -> 1).list();
+        String typed = input.toUpperCase(Locale.ROOT);
+        record Found(long id, String number) {}
+        List<Found> found = jdbc.sql("""
+                SELECT b.id, b.number FROM batch b WHERE b.product_id = :p AND (upper(b.number) = :s OR upper(b.number) = :s || '-B')
+                ORDER BY b.id""")
+                .param("p", productId).param("s", typed)
+                .query((rs, n) -> new Found(rs.getLong("id"), rs.getString("number"))).list();
+        if (found.isEmpty()) throw YuzplusException.badRequest("recall.seriesUnknown", input);
+        List<Long> batchIds = found.stream().map(Found::id).toList();
+        // Hujjatda seriya — partiyadagi yozilishi (bonus «-B» siz)
+        String series = found.stream().map(Found::number).filter(n -> n.toUpperCase(Locale.ROOT).equals(typed)).findFirst()
+                .orElseGet(() -> found.getFirst().number().substring(0, typed.length()));
+        boolean already = jdbc.sql("SELECT EXISTS (SELECT 1 FROM batch_recall_batch WHERE batch_id IN (:b) AND active)")
+                .param("b", batchIds).query(Boolean.class).single();
+        if (already) throw YuzplusException.conflict("recall.alreadyActive", series);
+
+        long branchId = actor.branchId() != null ? actor.branchId()
+                : jdbc.sql("SELECT id FROM branch ORDER BY id LIMIT 1").query(Long.class).single();
+        String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", branchId).query(String.class).single();
+        String number = numbers.next(DocumentPrefix.RQ, branchCode).toString();
+        long id = jdbc.sql("""
+                INSERT INTO batch_recall (number, branch_id, product_id, series, reason, created_by)
+                VALUES (:n, :b, :p, :s, :r, :by) RETURNING id""")
+                .param("n", number).param("b", branchId).param("p", productId).param("s", series).param("r", reason)
+                .param("by", actor.employeeId()).query(Long.class).single();
+        // (2) blok
+        for (long b : batchIds) {
+            jdbc.sql("INSERT INTO batch_recall_batch (recall_id, batch_id) VALUES (:r, :b)").param("r", id).param("b", b).update();
+        }
+
+        // (3) faol zahiralar
+        record Res(String docType, long docId, long lineId, String docNumber, long batchId, long warehouseId, int qty) {}
+        List<Res> res = jdbc.sql("""
+                UPDATE stock_reservation SET status = 'RELEASED', closed_at = now()
+                WHERE status = 'ACTIVE' AND batch_id IN (:b)
+                RETURNING doc_type, doc_id, doc_line_id, doc_number, batch_id, warehouse_id, qty""")
+                .param("b", batchIds)
+                .query((rs, n) -> new Res(rs.getString("doc_type"), rs.getLong("doc_id"), rs.getLong("doc_line_id"),
+                        rs.getString("doc_number"), rs.getLong("batch_id"), rs.getLong("warehouse_id"), rs.getInt("qty")))
+                .list();
+        Map<String, BatchRecalled.ReleasedDoc> docs = new LinkedHashMap<>();
+        for (Res x : res) {
+            jdbc.sql("""
+                    INSERT INTO batch_recall_release (recall_id, doc_type, doc_id, doc_line_id, doc_number, batch_id, warehouse_id, qty)
+                    VALUES (:r, :t, :d, :l, :n, :b, :w, :q)""")
+                    .param("r", id).param("t", x.docType()).param("d", x.docId()).param("l", x.lineId()).param("n", x.docNumber())
+                    .param("b", x.batchId()).param("w", x.warehouseId()).param("q", x.qty()).update();
+            docs.merge(x.docType() + ":" + x.docId(), new BatchRecalled.ReleasedDoc(x.docType(), x.docId(), x.docNumber(), x.qty()),
+                    (a, c) -> new BatchRecalled.ReleasedDoc(a.docType(), a.docId(), a.docNumber(), a.qty() + c.qty()));
+        }
+
+        // (4) sotuv zonalaridan Karantinga (xodim koʻra oladigan omborlar)
+        record Cell(long warehouseId, String warehouse, long branchId, long zoneId, long batchId, int qty) {}
+        List<Cell> cells = jdbc.sql("""
+                SELECT w.id AS wid, w.name AS warehouse, w.branch_id, s.zone_id, s.batch_id, s.qty
+                FROM stock_balance s JOIN zone z ON z.id = s.zone_id JOIN warehouse w ON w.id = s.warehouse_id
+                WHERE s.batch_id IN (:b) AND s.qty > 0 AND z.sellable AND w.active AND (:all OR w.branch_id = :own)
+                ORDER BY w.id, s.zone_id, s.batch_id""")
+                .param("b", batchIds).param("all", actor.allBranches()).param("own", actor.branchId() == null ? -1L : actor.branchId())
+                .query((rs, n) -> new Cell(rs.getLong("wid"), rs.getString("warehouse"), rs.getLong("branch_id"), rs.getLong("zone_id"),
+                        rs.getLong("batch_id"), rs.getInt("qty")))
+                .list();
+        Map<Long, Map<Long, Map<Long, Integer>>> byWarehouse = new LinkedHashMap<>();
+        Map<Long, String> warehouseNames = new HashMap<>();
+        Set<Long> branches = new LinkedHashSet<>();
+        branches.add(branchId);
+        for (Cell c : cells) {
+            warehouseNames.put(c.warehouseId(), c.warehouse());
+            branches.add(c.branchId());
+            byWarehouse.computeIfAbsent(c.warehouseId(), k -> new LinkedHashMap<>())
+                    .computeIfAbsent(c.zoneId(), k -> new LinkedHashMap<>())
+                    .merge(c.batchId(), c.qty(), Integer::sum);
+        }
+        String note = clip(number + " · " + reason, 500);
+        int moved = 0;
+        for (var w : byWarehouse.entrySet()) {
+            long quarantine = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'QUARANTINE' AND active")
+                    .param("w", w.getKey()).query(Long.class).optional()
+                    .orElseThrow(() -> YuzplusException.conflict("recall.noQuarantine", warehouseNames.get(w.getKey())));
+            for (var z : w.getValue().entrySet()) {
+                long zk = zoneTransfers.postToQuarantine(actor, z.getKey(), quarantine, z.getValue(), note);
+                jdbc.sql("INSERT INTO batch_recall_transfer (recall_id, zone_transfer_id) VALUES (:r, :z)").param("r", id).param("z", zk)
+                        .update();
+                moved += z.getValue().values().stream().mapToInt(Integer::intValue).sum();
+            }
+        }
+
+        // (5) savdo moduli — buyurtmalarga «Muammo»
+        events.publishEvent(new BatchRecalled(id, number, product, series, actor.employeeId(), List.copyOf(docs.values())));
+        // (6) bildirishnoma va audit
+        for (long b : branches) {
+            notifications.notify("recall.manage", b, List.of(), notifications.message("recall", "recall.created", "/recall?id=" + id,
+                    "recall.created:" + id + ":" + b, number, product, series, moved, docs.size()));
+        }
+        audit.record(AuditEntry.of("recall.create", "batch_recall", id).change(null, Map.of("number", number, "series", series,
+                "batches", batchIds.size(), "quarantined", moved, "released", res.size())).withReason(reason), actor);
+        return detail(actor, id);
+    }
+
+    @Transactional(readOnly = true)
+    List<RecallSummary> list(Actor actor) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("all", actor.allBranches());
+        params.put("own", actor.branchId() == null ? -1L : actor.branchId());
+        // Blok butun kompaniya boʻyicha — faol rekolkatsiyalarni hamma koʻradi; yopilganlari — oʻz filialiniki
+        return summaries(" (r.status = 'ACTIVE' OR :all OR r.branch_id = :own) ", params);
+    }
+
+    @Transactional(readOnly = true)
+    RecallDetail detail(Actor actor, long id) {
+        RecallSummary s = summaries(" r.id = :id ", Map.of("id", id)).stream().findFirst()
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        long own = actor.branchId() == null ? -1L : actor.branchId();
+        List<RecallBatch> batches = jdbc.sql("""
+                SELECT b.id, b.number, b.expiry_date, b.produced_on, b.bonus FROM batch_recall_batch rb JOIN batch b ON b.id = rb.batch_id
+                WHERE rb.recall_id = :id ORDER BY b.expiry_date, b.id""")
+                .param("id", id)
+                .query((rs, n) -> new RecallBatch(rs.getLong("id"), rs.getString("number"), rs.getDate("expiry_date").toLocalDate(),
+                        rs.getDate("produced_on") == null ? null : rs.getDate("produced_on").toLocalDate(), rs.getBoolean("bonus")))
+                .list();
+        List<RecallTransferRef> transfers = jdbc.sql("""
+                SELECT t.id, t.number, w.name AS warehouse, zf.name AS from_zone, zt.name AS to_zone,
+                       (SELECT coalesce(sum(l.qty), 0) FROM zone_transfer_line l WHERE l.transfer_id = t.id)::int AS qty
+                FROM batch_recall_transfer rt JOIN zone_transfer t ON t.id = rt.zone_transfer_id JOIN warehouse w ON w.id = t.warehouse_id
+                JOIN zone zf ON zf.id = t.from_zone_id JOIN zone zt ON zt.id = t.to_zone_id
+                WHERE rt.recall_id = :id AND (:all OR t.branch_id = :own) ORDER BY t.id""")
+                .param("id", id).param("all", actor.allBranches()).param("own", own)
+                .query((rs, n) -> new RecallTransferRef(rs.getLong("id"), rs.getString("number"), rs.getString("warehouse"),
+                        rs.getString("from_zone"), rs.getString("to_zone"), rs.getInt("qty")))
+                .list();
+        List<RecallReleased> released = jdbc.sql("""
+                SELECT x.doc_type, x.doc_id, x.doc_number, w.name AS warehouse, b.number AS series, sum(x.qty)::int AS qty
+                FROM batch_recall_release x JOIN warehouse w ON w.id = x.warehouse_id JOIN batch b ON b.id = x.batch_id
+                WHERE x.recall_id = :id AND (:all OR w.branch_id = :own)
+                GROUP BY x.doc_type, x.doc_id, x.doc_number, w.name, b.number ORDER BY x.doc_number, b.number""")
+                .param("id", id).param("all", actor.allBranches()).param("own", own)
+                .query((rs, n) -> new RecallReleased(rs.getString("doc_type"), rs.getLong("doc_id"), rs.getString("doc_number"),
+                        rs.getString("warehouse"), rs.getString("series"), rs.getInt("qty")))
+                .list();
+        int quarantined = transfers.stream().mapToInt(RecallTransferRef::qty).sum();
+        return new RecallDetail(s, batches, transfers, released, quarantined);
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
+    private List<RecallSummary> summaries(String where, Map<String, ?> params) {
+        return jdbc.sql("""
+                SELECT r.id, r.number, r.product_id, p.name AS product, r.series, r.reason, r.status, e.full_name AS created_by,
+                       r.created_at, r.closed_at
+                FROM batch_recall r JOIN product p ON p.id = r.product_id JOIN employee e ON e.id = r.created_by
+                WHERE""" + where + """
+                 ORDER BY r.created_at DESC, r.id DESC LIMIT 200""")
+                .params(params)
+                .query((rs, n) -> new RecallSummary(rs.getLong("id"), rs.getString("number"), rs.getLong("product_id"),
+                        rs.getString("product"), rs.getString("series"), rs.getString("reason"), rs.getString("status"),
+                        rs.getString("created_by"), rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("closed_at") == null ? null : rs.getTimestamp("closed_at").toInstant()))
+                .list();
     }
 }

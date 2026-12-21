@@ -884,6 +884,7 @@ class Orders {
                            LEFT JOIN (SELECT zone_id, batch_id, sum(qty) AS qty FROM stock_reservation WHERE status = 'ACTIVE'
                                       GROUP BY zone_id, batch_id) r ON r.zone_id = s.zone_id AND r.batch_id = s.batch_id
                            WHERE s.warehouse_id = :w AND s.qty > coalesce(r.qty, 0) AND z.sellable AND z.active AND b.expiry_date >= :min
+                             AND""" + uz.yuzplus.inventory.StockAvailability.NOT_RECALLED + """
                            GROUP BY s.product_id) a ON a.product_id = p.id
                 """;
         // Filtr variantlari — qidiruv va «Faqat bor» bo'yicha (filtrlarning o'zisiz), soni bilan.

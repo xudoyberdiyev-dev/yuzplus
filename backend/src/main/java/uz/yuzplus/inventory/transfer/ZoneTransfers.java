@@ -41,7 +41,7 @@ import uz.yuzplus.shared.security.Actor;
  * qoldiq (StockLedger) + hujjat holati + audit.
  */
 @Service
-class ZoneTransfers {
+public class ZoneTransfers {
 
     static final String DOC_TYPE = "ZK";
 
@@ -201,6 +201,23 @@ class ZoneTransfers {
                 .change(null, Map.of("number", number, "lines", r.lines().size(), "approval", route.approval())), actor);
         postOrAsk(actor, id, number, route, canApprove);
         return id;
+    }
+
+    /**
+     * TK-4/2 (rekolkatsiya): sotuv zonasidan Karantinga darhol oʻtkaziladigan ZK — tasdiq talab qilinmaydi (Karantinga kirish).
+     * Chaqiruvchi tranzaksiyasiga qoʻshiladi; partiyalarning faol zahirasi oldindan boʻshatilgan boʻlishi kerak. Qaytaradi — hujjat id.
+     */
+    @Transactional
+    public long postToQuarantine(Actor actor, long fromZoneId, long quarantineZoneId, Map<Long, Integer> qtyByBatch, String note) {
+        ZoneInfo to = zone(actor, quarantineZoneId);
+        if (to.type() != ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("stock.zoneUnknown");
+        }
+        List<ZoneTransferLineRequest> lines = qtyByBatch.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(e -> new ZoneTransferLineRequest(e.getKey(), e.getValue()))
+                .toList();
+        return create(actor, new ZoneTransferRequest(fromZoneId, quarantineZoneId, note, lines), true);
     }
 
     /** Qoralama (prototip TransferDoc — avtomatik saqlanadi): tovar joyida qoladi, qoldiq yetishi qulfsiz tekshiriladi. */

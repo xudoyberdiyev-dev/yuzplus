@@ -3767,6 +3767,141 @@ class OrderIT {
     }
 
     @Test
+    void recallBlocksSeriesReleasesReservationsAndMovesStockToQuarantine() throws Exception {
+        // TK-4/2: rekolkatsiya — blok + zahira boʻshatish (buyurtmaga muammo) + Karantinga ZK, bitta tranzaksiyada; parallel zahira
+        Place p = place();
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallDocument(p);
+            recallVersusParallelReservations(place());
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private long addBatch(Place p, long product, String number, int years, int qty) {
+        return tx.execute(s -> {
+            long b = ledger.createBatch(product, number, null, LocalDate.now().plusYears(years), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", b, "BQ-TST-B" + b), List.of(Move.in(p.main(), b, qty)));
+            return b;
+        });
+    }
+
+    private int zoneQty(long zone, long batch) {
+        return jdbc.sql("SELECT coalesce(sum(qty), 0)::int FROM stock_balance WHERE zone_id = :z AND batch_id = :b")
+                .param("z", zone).param("b", batch).query(Integer.class).single();
+    }
+
+    private void recallDocument(Place p) throws Exception {
+        long c = customer(p.branchId(), null);
+        long prod = product(p, "RQ Rekolkatsiya", "1000", 30, null, null);
+        long bad = jdbc.sql("SELECT id FROM batch WHERE product_id = :p").param("p", prod).query(Long.class).single();
+        String series = "S-" + prod;
+        long good = addBatch(p, prod, "T-" + prod, 3, 5);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long o = draft(operator, order(p, c, new long[][] {{prod, 4}}));
+        send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        String reserved = "SELECT coalesce(sum(qty), 0)::int FROM stock_reservation WHERE doc_type = 'BY' AND doc_id = :o AND batch_id = :b AND status = 'ACTIVE'";
+        assertThat(jdbc.sql(reserved).param("o", o).param("b", bad).query(Integer.class).single()).isEqualTo(4);
+
+        String body = "{\"productId\":" + prod + ",\"series\":\" " + series.toLowerCase(java.util.Locale.ROOT) + " \",\"reason\":\"Ishlab chiqaruvchi xati 7\"}";
+        send(post("/api/recalls"), operator, body).andExpect(status().isForbidden());
+        send(post("/api/recalls"), keeper, "{\"productId\":" + prod + ",\"series\":\"YOQ-1\",\"reason\":\"x\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("recall.seriesUnknown"));
+        MvcResult created = send(post("/api/recalls"), keeper, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recall.number").value(matchesPattern("^RQ-[A-Z]{3}-\\d{6}$")))
+                .andExpect(jsonPath("$.recall.series").value(series))
+                .andExpect(jsonPath("$.recall.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.batches.length()").value(1))
+                .andExpect(jsonPath("$.quarantined").value(30))
+                .andExpect(jsonPath("$.transfers.length()").value(1))
+                .andExpect(jsonPath("$.released[0].docId").value(o))
+                .andExpect(jsonPath("$.released[0].qty").value(4))
+                .andReturn();
+        long recall = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.recall.id")).longValue();
+        // qoldiq Karantinda (ZK jurnali), toza seriya joyida; zahira boʻshadi, buyurtmaga muammo yozildi
+        assertThat(zoneQty(p.main(), bad)).isZero();
+        assertThat(zoneQty(p.quarantine(), bad)).isEqualTo(30);
+        assertThat(zoneQty(p.main(), good)).isEqualTo(5);
+        assertThat(jdbc.sql("""
+                SELECT count(*)::int FROM stock_move m JOIN batch_recall_transfer rt ON rt.zone_transfer_id = m.doc_id
+                WHERE m.doc_type = 'ZK' AND rt.recall_id = :r AND m.batch_id = :b""").param("r", recall).param("b", bad)
+                .query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql(reserved).param("o", o).param("b", bad).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT reason FROM sales_order_issue WHERE order_id = :o").param("o", o).query(String.class).list())
+                .containsExactly("WRONG_BATCH");
+        assertThat(jdbc.sql("SELECT count(*)::int FROM audit_log WHERE action = 'recall.create' AND entity_id = :r")
+                .param("r", String.valueOf(recall)).query(Integer.class).single()).isEqualTo(1);
+        // blok: yangi buyurtma faqat toza seriyadan zahiralanadi; qaytgan (sotuv zonasiga kelgan) qoldiq ham sotuvga berilmaydi
+        addStockTo(p, bad, 3);
+        assertThat(tx.execute(s -> reservations.plan(p.warehouseId(), today(), java.util.Map.of(prod, 10))).get(prod))
+                .extracting(x -> x.batchId() + ":" + x.qty()).containsExactly(good + ":5");
+        long o2 = draft(operator, order(p, c, new long[][] {{prod, 5}}));
+        send(post("/api/orders/" + o2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        assertThat(jdbc.sql(reserved).param("o", o2).param("b", good).query(Integer.class).single()).isEqualTo(5);
+        assertThat(jdbc.sql(reserved).param("o", o2).param("b", bad).query(Integer.class).single()).isZero();
+        // takror — 409; roʻyxat, karta, seriya izi
+        send(post("/api/recalls"), keeper, body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("recall.alreadyActive"));
+        mvc.perform(get("/api/recalls").cookie(keeper)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem((int) recall)));
+        mvc.perform(get("/api/recalls/" + recall).cookie(keeper)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.recall.reason").value("Ishlab chiqaruvchi xati 7"));
+        mvc.perform(get("/api/recalls/trace?productId=" + prod + "&series=" + series).cookie(keeper)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeRecall.id").value(recall))
+                .andExpect(jsonPath("$.totals.quarantine").value(30));
+        // hujjat oʻzgarmaydi (trigger)
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.sql("UPDATE batch_recall SET reason = 'x' WHERE id = :r")
+                .param("r", recall).update()).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    private void addStockTo(Place p, long batch, int qty) {
+        tx.executeWithoutResult(s -> ledger.post(new DocRef("BQ", batch + 7, "BQ-TST-A" + batch), List.of(Move.in(p.main(), batch, qty))));
+    }
+
+    /** Rekolkatsiya va parallel FEFO zahiralar: qaysi biri oldin boʻlmasin, oxirida qaytarilgan seriyada faol zahira qolmaydi. */
+    private void recallVersusParallelReservations(Place p) throws Exception {
+        long prod = product(p, "RQ Parallel", "1000", 40, null, null);
+        String series = "S-" + prod;
+        long bad = jdbc.sql("SELECT id FROM batch WHERE product_id = :p").param("p", prod).query(Long.class).single();
+        long good = addBatch(p, prod, "T-" + prod, 3, 40);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        var pool = uz.yuzplus.TestTenants.pool(7);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+        futures.add(pool.submit(() -> {
+            go.await();
+            send(post("/api/recalls"), keeper, "{\"productId\":" + prod + ",\"series\":\"" + series + "\",\"reason\":\"Parallel\"}")
+                    .andExpect(status().isOk());
+            return null;
+        }));
+        for (int i = 0; i < 6; i++) {
+            long doc = 910_000 + i;
+            futures.add(pool.submit(() -> {
+                go.await();
+                tx.executeWithoutResult(s -> reservations.reserve("TT", doc, "TT-" + doc, p.warehouseId(), today(),
+                        List.of(new uz.yuzplus.inventory.StockReservations.Request(doc, prod, 5, "RQ Parallel"))));
+                return null;
+            }));
+        }
+        go.countDown();
+        for (var f : futures) {
+            f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+        assertThat(jdbc.sql("SELECT count(*)::int FROM stock_reservation WHERE batch_id = :b AND status = 'ACTIVE'").param("b", bad)
+                .query(Integer.class).single()).isZero();
+        assertThat(zoneQty(p.main(), bad)).isZero();
+        assertThat(zoneQty(p.quarantine(), bad)).isEqualTo(40);
+        assertThat(jdbc.sql("SELECT count(*)::int FROM stock_balance WHERE product_id = :p AND qty < 0").param("p", prod)
+                .query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT coalesce(sum(qty), 0)::int FROM stock_reservation WHERE batch_id = :b AND status = 'ACTIVE'")
+                .param("b", good).query(Integer.class).single()).isLessThanOrEqualTo(40);
+    }
+
+    @Test
     void tripCashOverageGoesToChosenCustomerAndParallelAcceptIsSingle() throws Exception {
         Place p = place();
         CashTrip ct = cashTrip(p, 1, "1000", "1000");

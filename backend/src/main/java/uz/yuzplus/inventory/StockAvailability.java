@@ -19,6 +19,12 @@ public class StockAvailability {
     /** Mavjud miqdor va eng yaqin yaroqlilik sanasi. */
     public record Available(int qty, LocalDate nearestExpiry) {}
 
+    /**
+     * TK-4/2: faol rekolkatsiyadagi partiya sotuvga berilmaydi (FEFO zahira, mavjudlik, boshqa partiya tanlash). Soʻrovda partiya
+     * {@code b} taxallusi bilan boʻlishi kerak.
+     */
+    public static final String NOT_RECALLED = " NOT EXISTS (SELECT 1 FROM batch_recall_batch rb WHERE rb.batch_id = b.id AND rb.active) ";
+
     private final JdbcClient jdbc;
 
     StockAvailability(JdbcClient jdbc) {
@@ -37,7 +43,7 @@ public class StockAvailability {
                 LEFT JOIN (SELECT zone_id, batch_id, sum(qty) AS qty FROM stock_reservation WHERE status = 'ACTIVE' GROUP BY zone_id, batch_id) r
                        ON r.zone_id = s.zone_id AND r.batch_id = s.batch_id
                 WHERE s.warehouse_id = :w AND s.qty > coalesce(r.qty, 0) AND z.sellable AND z.active AND b.expiry_date >= :min
-                  AND s.product_id IN (:ids)
+                  AND s.product_id IN (:ids) AND""" + NOT_RECALLED + """
                 GROUP BY s.product_id""")
                 .param("w", warehouseId)
                 .param("min", Date.valueOf(minExpiry))

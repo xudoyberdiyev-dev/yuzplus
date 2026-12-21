@@ -1,6 +1,10 @@
 package uz.yuzplus.inventory.recall;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -30,5 +34,24 @@ final class RecallModels {
             @Schema(description = "Mijozlarda qolgan") int atCustomers, int customers) {}
 
     record RecallTrace(long productId, String product, String series, List<RecallBatch> batches, List<RecallStock> stock,
-            List<RecallReservation> reservations, List<RecallCustomer> customers, RecallTotals totals) {}
+            List<RecallReservation> reservations, List<RecallCustomer> customers, RecallTotals totals,
+            @Schema(nullable = true, description = "TK-4/2: shu seriya boʻyicha faol rekolkatsiya") RecallSummary activeRecall) {}
+
+    // ===== TK-4/2 — rekolkatsiya hujjati (RQ) =====
+
+    record RecallCreateRequest(
+            @NotNull(message = "{validation.required}") Long productId,
+            @NotBlank(message = "{validation.required}") @Size(max = 64) String series,
+            @NotBlank(message = "{validation.required}") @Size(max = 500) String reason) {}
+
+    record RecallSummary(long id, String number, long productId, String product, String series, String reason,
+            @Schema(description = "ACTIVE, CLOSED") String status, String createdBy, Instant createdAt,
+            @Schema(nullable = true) Instant closedAt) {}
+
+    record RecallTransferRef(long id, String number, String warehouse, String fromZone, String toZone, int qty) {}
+
+    record RecallReleased(String docType, long docId, String docNumber, String warehouse, String series, int qty) {}
+
+    record RecallDetail(RecallSummary recall, List<RecallBatch> batches, List<RecallTransferRef> transfers, List<RecallReleased> released,
+            @Schema(description = "Karantinga koʻchirilgan jami miqdor") int quarantined) {}
 }

@@ -52,6 +52,7 @@ public class StockReservations {
                                      WHERE x.zone_id = s.zone_id AND x.batch_id = s.batch_id AND x.status = 'ACTIVE'), 0) AS reserved
                     FROM stock_balance s JOIN batch b ON b.id = s.batch_id JOIN zone z ON z.id = s.zone_id
                     WHERE s.warehouse_id = :w AND s.product_id = :p AND s.qty > 0 AND z.sellable AND z.active AND b.expiry_date >= :min
+                      AND""" + StockAvailability.NOT_RECALLED + """
                     ORDER BY b.expiry_date, b.id, s.zone_id""")
                     .param("w", warehouseId)
                     .param("p", r.productId())
@@ -115,6 +116,7 @@ public class StockReservations {
                                                 AND x.zone_id IN (SELECT z2.id FROM zone z2 WHERE z2.warehouse_id = :w AND z2.sellable AND z2.active)), 0) AS free
                 FROM stock_balance s JOIN batch b ON b.id = s.batch_id JOIN zone z ON z.id = s.zone_id
                 WHERE s.warehouse_id = :w AND s.product_id IN (:p) AND s.qty > 0 AND z.sellable AND z.active AND b.expiry_date >= :min
+                  AND""" + StockAvailability.NOT_RECALLED + """
                 GROUP BY s.product_id, s.batch_id, b.expiry_date
                 ORDER BY s.product_id, b.expiry_date, s.batch_id""")
                 .param("w", warehouseId)
@@ -185,6 +187,7 @@ public class StockReservations {
                                                     WHERE x.zone_id = s.zone_id AND x.batch_id = s.batch_id AND x.status = 'ACTIVE'), 0) AS qty
                 FROM stock_balance s JOIN zone z ON z.id = s.zone_id JOIN batch b ON b.id = s.batch_id
                 WHERE s.warehouse_id = :w AND s.batch_id = :b AND z.sellable AND z.active AND s.qty > 0 AND b.expiry_date >= current_date
+                  AND""" + StockAvailability.NOT_RECALLED + """
                 ORDER BY s.zone_id""")
                 .param("w", warehouseId)
                 .param("b", batchId)
@@ -213,7 +216,7 @@ public class StockReservations {
                            WHERE s.warehouse_id = :w AND zn.sellable AND zn.active AND s.qty > 0)
                 SELECT b.id, b.number, b.expiry_date, b.bonus, sum(z.free)::int AS free, sum(z.mine)::int AS mine
                 FROM z JOIN batch b ON b.id = z.batch_id
-                WHERE b.product_id = :p AND b.expiry_date >= current_date
+                WHERE b.product_id = :p AND b.expiry_date >= current_date AND""" + StockAvailability.NOT_RECALLED + """
                 GROUP BY b.id, b.number, b.expiry_date, b.bonus
                 HAVING sum(z.free) > 0
                 ORDER BY b.expiry_date, b.id""")
