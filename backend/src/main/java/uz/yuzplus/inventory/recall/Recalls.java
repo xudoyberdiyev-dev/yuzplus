@@ -330,7 +330,7 @@ class Recalls {
      */
     private static final String SERIES_BATCHES = """
              (SELECT b2.id FROM batch b2 JOIN batch_recall r2 ON r2.id = :id
-              WHERE b2.product_id = r2.product_id AND upper(b2.number) IN (upper(r2.series), upper(r2.series) || '-B')) """;
+              WHERE b2.product_id = r2.product_id AND upper(b2.number) IN (upper(r2.series), upper(r2.series) || '-B'))\s""";
 
     private RecallReport report(Actor actor, long id) {
         return report(id, actor.allBranches(), actor.branchId() == null ? -1L : actor.branchId());
