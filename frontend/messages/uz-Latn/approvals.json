@@ -79,5 +79,21 @@
     "approved": "Ruxsat berildi: {customer}",
     "rejectTitle": "Qarzga ruxsat berilmaydi: {customer}",
     "reason": "Sabab (haydovchiga boradi)"
+  },
+  "confirm": {
+    "title": "Imzosiz qarzlar — mijoz tasdigʻi kerak",
+    "sub": "Haydovchi bekatda qarzga bergan, lekin mijoz imzosi yoʻq. Mijoz bilan gaplashib qaror qiling: tasdiqlasa — qarz uniki; «haydovchiga toʻladim» desa — summa haydovchi javobgarligiga oʻtadi.",
+    "meta": "{order} · reys {trip} · {driver} · {at}",
+    "noSignature": "Faqat rasm, imzo yoʻq",
+    "confirm": "Mijoz tasdiqladi",
+    "claimsPaid": "Haydovchiga toʻladim dedi",
+    "confirmTitle": "{customer}: {sum} soʻm qarzni tasdiqlash",
+    "claimsTitle": "{customer}: {sum} soʻm — «haydovchiga toʻladim»",
+    "confirmHint": "Mijoz bu qarzni tan oldi. Izohda kim bilan va qanday gaplashganingizni yozing.",
+    "claimsHint": "Summa haydovchi {driver} javobgarligiga oʻtadi, unga bildirishnoma boradi. Mijoz qarzi oʻzgarmaydi.",
+    "note": "Izoh (kim bilan gaplashdingiz, nima dedi)",
+    "doneConfirm": "Tasdiqlandi: {customer}",
+    "doneClaims": "Haydovchi javobgarligiga oʻtdi: {customer}",
+    "loadError": "Imzosiz qarzlar yuklanmadi. Sahifani yangilang."
   }
 }

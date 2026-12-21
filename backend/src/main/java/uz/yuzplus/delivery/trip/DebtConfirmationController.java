@@ -27,7 +27,7 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Tag(name = "debt-confirmations", description = "Qarz tasdigʻi (V2-M4)")
 class DebtConfirmationController {
 
-    record DecideRequest(@NotNull(message = "{validation.required}") DebtConfirmations.Decision decision,
+    record DebtConfirmDecideRequest(@NotNull(message = "{validation.required}") DebtConfirmations.Decision decision,
             @Schema(description = "Izoh majburiy: kim bilan gaplashildi, nima dedi") @Size(max = 300) String note) {}
 
     private final DebtConfirmations confirmations;
@@ -55,7 +55,7 @@ class DebtConfirmationController {
     @Operation(summary = "Tasdiqlanmagan qarz boʻyicha qaror",
             description = "CONFIRMED — mijoz tasdiqladi; CUSTOMER_CLAIMS_PAID — «haydovchiga toʻladim» dedi (haydovchi javobgarligi). Bir marta.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void decide(@PathVariable long id, @Valid @RequestBody DecideRequest r) {
+    void decide(@PathVariable long id, @Valid @RequestBody DebtConfirmDecideRequest r) {
         confirmations.decide(actor(), id, r.decision(), r.note());
     }
 }

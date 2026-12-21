@@ -21,6 +21,7 @@ import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
 import { chips, creditBar, fromTiyin, toMln, visibleOrders, waitLate, waitParts, type ApprovalTab } from "./model";
 import { useThresholds } from "@/features/settings/thresholds";
+import { DebtConfirmationsBlock } from "./debt-confirmations";
 import { DebtRequestsBlock } from "./debt-requests";
 
 type View = components["schemas"]["ApprovalsView"];
@@ -98,6 +99,7 @@ export function ApprovalsPage() {
       ) : (
         <>
           <DebtRequestsBlock branchId={branchId} />
+          <DebtConfirmationsBlock branchId={branchId} />
           {data.prices.length > 0 ? <PriceBlock prices={data.prices} /> : null}
           <div className="mb-4">
             <Tabs

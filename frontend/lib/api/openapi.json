@@ -210,6 +210,9 @@
     "description" : "Ichki xabarlar va topshiriqlar",
     "name" : "messages"
   }, {
+    "description" : "Qarz tasdigʻi (V2-M4)",
+    "name" : "debt-confirmations"
+  }, {
     "description" : "Ko'chirish — ZK, OK, FS bitta ro'yxatda",
     "name" : "transfer-overview"
   }, {
@@ -539,7 +542,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1284,7 +1287,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4338,6 +4341,78 @@
         },
         "summary" : "Rad etish",
         "tags" : [ "customer-return" ]
+      }
+    },
+    "/api/debt-confirmations" : {
+      "get" : {
+        "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
+        "operationId" : "list_41",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMED", "UNCONFIRMED", "CUSTOMER_CLAIMS_PAID" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DebtConfirmation"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qarzga berilgan summalar va mijoz tasdigʻi",
+        "tags" : [ "debt-confirmations" ]
+      }
+    },
+    "/api/debt-confirmations/{id}/decide" : {
+      "post" : {
+        "description" : "CONFIRMED — mijoz tasdiqladi; CUSTOMER_CLAIMS_PAID — «haydovchiga toʻladim» dedi (haydovchi javobgarligi). Bir marta.",
+        "operationId" : "decide_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DebtConfirmDecideRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Tasdiqlanmagan qarz boʻyicha qaror",
+        "tags" : [ "debt-confirmations" ]
       }
     },
     "/api/debts/customers" : {
@@ -32054,6 +32129,89 @@
           }
         },
         "required" : [ "aging", "customers", "debt", "driverTotal", "expected30", "insights", "operatorTotal", "otherTotal", "overdue", "overduePct", "rows", "today" ]
+      },
+      "DebtConfirmDecideRequest" : {
+        "type" : "object",
+        "properties" : {
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMED", "CUSTOMER_CLAIMS_PAID" ]
+          },
+          "note" : {
+            "type" : "string",
+            "description" : "Izoh majburiy: kim bilan gaplashildi, nima dedi",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "decision" ]
+      },
+      "DebtConfirmation" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "decidedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decidedBy" : {
+            "type" : "string"
+          },
+          "driver" : {
+            "type" : "string"
+          },
+          "driverId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "evidence" : {
+            "type" : "string",
+            "enum" : [ "SIGNATURE", "PHOTO", "MANAGER" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CONFIRMED", "UNCONFIRMED", "CUSTOMER_CLAIMS_PAID" ]
+          },
+          "stopId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "createdAt", "customer", "customerId", "driver", "driverId", "evidence", "id", "orderId", "orderNumber", "status", "stopId", "tripId", "tripNumber" ]
       },
       "DebtCustomer" : {
         "type" : "object",
