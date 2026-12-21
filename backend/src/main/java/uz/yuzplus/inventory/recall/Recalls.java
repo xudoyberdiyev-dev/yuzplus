@@ -324,9 +324,21 @@ class Recalls {
         return new RecallDetail(s, batches, transfers, released, quarantined, report(actor, id), closed.by(), closed.note());
     }
 
-    /** TK-4/4 hisobot: sotuv/qaytish — xodim filiali boʻyicha; kutilayotgan QM va qoldiq — butun kompaniya (yopish sharti). */
+    /**
+     * Seriya partiyalari — blok bilan bir xil predikat ({@code StockAvailability.NOT_RECALLED}): rekolkatsiyadan keyin shu seriya
+     * yana kirim qilingan boʻlsa ham hisobga olinadi (bonus «-B» bilan).
+     */
+    private static final String SERIES_BATCHES = """
+             (SELECT b2.id FROM batch b2 JOIN batch_recall r2 ON r2.id = :id
+              WHERE b2.product_id = r2.product_id AND upper(b2.number) IN (upper(r2.series), upper(r2.series) || '-B')) """;
+
     private RecallReport report(Actor actor, long id) {
-        Map<String, Object> p = Map.of("id", id, "all", actor.allBranches(), "own", actor.branchId() == null ? -1L : actor.branchId());
+        return report(id, actor.allBranches(), actor.branchId() == null ? -1L : actor.branchId());
+    }
+
+    /** TK-4/4 hisobot: sotuv/qaytish/chiqim — filial doirasida; kutilayotgan QM va qoldiq — butun kompaniya (yopish sharti). */
+    private RecallReport report(long id, boolean all, long own) {
+        Map<String, Object> p = Map.of("id", id, "all", all, "own", own);
         record Sales(int sold, int returned) {}
         Sales sales = jdbc.sql("""
                 SELECT coalesce(sum(l.qty), 0)::int AS sold,
@@ -334,7 +346,7 @@ class Recalls {
                                      WHERE rl.sale_line_id = l.id AND cr.status = 'POSTED')), 0)::int AS returned
                 FROM sale_line l JOIN sale sa ON sa.id = l.sale_id
                 WHERE sa.status = 'POSTED' AND (:all OR sa.branch_id = :own)
-                  AND l.batch_id IN (SELECT batch_id FROM batch_recall_batch WHERE recall_id = :id)""")
+                  AND l.batch_id IN""" + SERIES_BATCHES)
                 .params(p).query((rs, n) -> new Sales(rs.getInt("sold"), rs.getInt("returned"))).single();
         int customerReturned = jdbc.sql("""
                 SELECT coalesce(sum(l.qty), 0)::int FROM customer_return h JOIN customer_return_line l ON l.customer_return_id = h.id
@@ -342,19 +354,19 @@ class Recalls {
                 .params(p).query(Integer.class).single();
         int pending = jdbc.sql("""
                 SELECT coalesce(sum(l.qty), 0)::int FROM customer_return h JOIN customer_return_line l ON l.customer_return_id = h.id
-                WHERE h.recall_id = :id AND h.status = 'PENDING'""")
+                WHERE h.status = 'PENDING' AND l.batch_id IN""" + SERIES_BATCHES)
                 .params(p).query(Integer.class).single();
         int stockLeft = jdbc.sql("""
                 SELECT coalesce(sum(s.qty), 0)::int FROM stock_balance s
-                WHERE s.batch_id IN (SELECT batch_id FROM batch_recall_batch WHERE recall_id = :id)""")
+                WHERE s.batch_id IN""" + SERIES_BATCHES)
                 .params(p).query(Integer.class).single();
         List<RecallOutflow> outflows = jdbc.sql("""
                 SELECT m.doc_type, m.doc_id, m.doc_number, w.name AS warehouse, b.number AS series, (-sum(m.qty))::int AS qty,
                        max(m.occurred_at) AS at
                 FROM stock_move m JOIN batch b ON b.id = m.batch_id JOIN warehouse w ON w.id = m.warehouse_id
                 JOIN batch_recall r ON r.id = :id
-                WHERE m.batch_id IN (SELECT batch_id FROM batch_recall_batch WHERE recall_id = :id) AND m.occurred_at >= r.created_at
-                  AND m.doc_type NOT IN ('ZK', 'QM') AND (:all OR m.branch_id = :own)
+                WHERE m.batch_id IN""" + SERIES_BATCHES + """
+                  AND m.occurred_at >= r.created_at AND m.doc_type NOT IN ('ZK', 'QM') AND (:all OR m.branch_id = :own)
                 GROUP BY m.doc_type, m.doc_id, m.doc_number, w.name, b.number HAVING sum(m.qty) < 0
                 ORDER BY max(m.occurred_at), m.doc_number""")
                 .params(p)
@@ -386,8 +398,14 @@ class Recalls {
         if (!"ACTIVE".equals(h.status())) {
             throw YuzplusException.conflict("recall.closed");
         }
-        // QM qabuli Karantinga kirim qiladi — kutilayotgan QM boʻlsa yopilmaydi; qoldiq ham bloksiz qolmasin
-        RecallReport r = report(actor, id);
+        if (actor.employeeId() == null) {
+            throw YuzplusException.forbidden("auth.forbidden");
+        }
+        // Seriya qoldiq satrlari qulflanadi (ZK/QM qabuli/chiqim bilan parallel holatda tekshiruv eskirmasin); tartib — (zona, partiya)
+        jdbc.sql("SELECT 1 FROM stock_balance WHERE batch_id IN" + SERIES_BATCHES + "ORDER BY zone_id, batch_id FOR UPDATE")
+                .param("id", id).query(Integer.class).list();
+        // QM qabuli Karantinga kirim qiladi — seriya boʻyicha istalgan kutilayotgan QM boʻlsa yopilmaydi; qoldiq ham bloksiz qolmasin
+        RecallReport r = report(id, true, -1L);
         if (r.pendingReturns() > 0) {
             throw YuzplusException.conflict("recall.pendingReturns", r.pendingReturns());
         }

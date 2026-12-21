@@ -140,7 +140,7 @@ export function RecallPage() {
       ) : trace.data && trace.data.batches.length === 0 ? (
         <EmptyState icon={SearchX} title={t("notFound")} description={t("notFoundHint")} />
       ) : (
-        <TraceView data={trace.data} loading={trace.isLoading} />
+        <TraceView data={trace.data} loading={trace.isLoading} onClosed={setOpenedId} />
       )}
 
       <RecallList
@@ -213,7 +213,7 @@ function RecallList({
 }
 
 /** TK-4/2: faol rekolkatsiya — sotuvdan bloklangan; aks holda «Seriyani qaytarib olish» (sabab bilan, tasdiq oynasi). */
-function RecallAction({ data }: { data: Trace }) {
+function RecallAction({ data, onClosed }: { data: Trace; onClosed?: (id: number) => void }) {
   const t = useTranslations("recall");
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -248,7 +248,7 @@ function RecallAction({ data }: { data: Trace }) {
         {d ? <RecallReportLine report={d.report} /> : null}
         {d ? (
           <div className="mt-3">
-            <CloseRecall detail={d} />
+            <CloseRecall detail={d} onClosed={onClosed} />
           </div>
         ) : null}
       </Alert>
@@ -337,7 +337,7 @@ function RecallAction({ data }: { data: Trace }) {
   );
 }
 
-function TraceView({ data, loading }: { data: Trace | undefined; loading: boolean }) {
+function TraceView({ data, loading, onClosed }: { data: Trace | undefined; loading: boolean; onClosed?: (id: number) => void }) {
   const t = useTranslations("recall");
 
   const stockCols: TableColumn<StockRow>[] = [
@@ -396,7 +396,7 @@ function TraceView({ data, loading }: { data: Trace | undefined; loading: boolea
           </div>
           {data.activeRecall ? (
             <div className="mb-3">
-              <RecallAction data={data} />
+              <RecallAction data={data} onClosed={onClosed} />
             </div>
           ) : null}
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
@@ -478,6 +478,7 @@ function RecallReturns({ recallId }: { recallId: number }) {
       const r = await unwrap(api.POST("/api/recalls/{id}/customer-returns", { params: { path: { id: recallId } } }));
       qc.setQueryData(["recall-returns", recallId], r.all);
       await qc.invalidateQueries({ queryKey: ["recall-trace"] });
+      await qc.invalidateQueries({ queryKey: ["recall", recallId] });
       const transit = r.inTransit > 0 ? t("returnsInTransit", { n: r.inTransit }) : "";
       toast(
         r.created.length > 0
@@ -578,7 +579,7 @@ function Outflows({ report }: { report: Report }) {
   return (
     <ul className="list-disc pl-5 text-[13px]">
       {report.outflows.map((o) => (
-        <li key={`${o.docType}-${o.docId}-${o.series}`}>
+        <li key={`${o.docType}-${o.docId}-${o.warehouse}-${o.series}`}>
           <span className="font-mono">{o.docNumber}</span> · {o.warehouse} · {o.series} — {formatQuantity(o.qty)}
         </li>
       ))}
@@ -587,7 +588,7 @@ function Outflows({ report }: { report: Report }) {
 }
 
 /** TK-4/4: yopish — shartlar (kutilayotgan QM yoʻq, omborda qoldiq yoʻq), izoh; yopilgach seriya bloki olinadi. */
-function CloseRecall({ detail }: { detail: Detail }) {
+function CloseRecall({ detail, onClosed }: { detail: Detail; onClosed?: (id: number) => void }) {
   const t = useTranslations("recall");
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -610,6 +611,7 @@ function CloseRecall({ detail }: { detail: Detail }) {
       await qc.invalidateQueries({ queryKey: ["recall", detail.recall.id] });
       setOpen(false);
       setNote("");
+      onClosed?.(detail.recall.id);
       toast({ tone: "success", title: t("closedTitle", { number: res.recall.number }), description: t("closedText") });
     } catch (e) {
       setError(e);

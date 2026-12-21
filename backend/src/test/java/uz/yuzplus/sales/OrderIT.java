@@ -3840,10 +3840,16 @@ class OrderIT {
         long qm1 = jdbc.sql("SELECT id FROM customer_return WHERE recall_id = :r AND customer_id = :c").param("r", recall).param("c", c1)
                 .query(Long.class).single();
         send(post("/api/customer-returns/" + qm1 + "/approve"), keeper, "").andExpect(jsonPath("$.status").value("POSTED"));
+        // seriya boʻyicha oddiy (rekolkatsiyasiz) kutilayotgan QM ham yopishni toʻsadi
         mvc.perform(get("/api/recalls/" + recall).cookie(keeper))
                 .andExpect(jsonPath("$.report.customerReturned").value(7))
-                .andExpect(jsonPath("$.report.pendingReturns").value(0))
+                .andExpect(jsonPath("$.report.pendingReturns").value(1))
                 .andExpect(jsonPath("$.report.canClose").value(false));
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.pendingReturns"));
+        long manual = jdbc.sql("SELECT id FROM customer_return WHERE recall_id IS NULL AND sale_id = :s AND status = 'PENDING'")
+                .param("s", sale1).query(Long.class).single();
+        send(post("/api/customer-returns/" + manual + "/reject"), keeper, "{\"reason\":\"Rekolkatsiya QM bilan qaytdi\"}")
+                .andExpect(status().isOk());
         send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.stockLeft"));
         send(post(close), foreign, "{}").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("recall.closeForeign"));
         record Bal(long zone, long batch, int qty) {}
