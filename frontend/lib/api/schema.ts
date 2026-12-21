@@ -15249,12 +15249,22 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /**
+             * Format: int32
+             * @description KS5: faqat birlik — kasr xonalari soni (0 — butun, 3 — kg/l). Boshqa turlarda 0
+             */
+            scale: number;
             shortName?: string;
         };
         EntryRequest: {
             /** @description Faqat birlik — soliq klassifikatori kodi (raqam) */
             code?: string;
             name: string;
+            /**
+             * Format: int32
+             * @description KS5: faqat birlik — kasr xonalari soni 0..3 (yuborilmasa: yangida 0, tahrirda oʻzgarmaydi); noldan katta — «Kasr miqdor» moduli yoqiq boʻlsa; mahsulotda ishlatilgan birlikda oʻzgarmaydi
+             */
+            scale?: number;
             /** @description Birlik — qisqa yozuvi, davlat — ISO kodi (UZ) */
             shortName?: string;
         };

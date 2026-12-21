@@ -18,6 +18,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { useModule } from "@/features/auth/use-feature";
 import { useBranchList } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
 import { matchesSearch } from "@/lib/search";
@@ -162,11 +163,15 @@ function DictionaryTab({ meta, canEdit, creating, onCreated }: TabProps & { meta
   const toggle = useToggleEntry(meta.kind);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Entry | null>(null);
+  const fractional = useModule("mod_fractional_qty");
   const rows = (list.data ?? []).filter((e) => matchesSearch(query, [e.name, e.shortName]));
   const columns: TableColumn<Entry>[] = [
     { key: "name", title: t("entry.name") },
     ...(text.shortName ? [{ key: "shortName", title: text.shortName.label, mono: text.shortName.mono }] : []),
     ...(meta.kind === "UNIT" ? [{ key: "code", title: t("unitCode.label"), mono: true }] : []),
+    ...(meta.kind === "UNIT" && fractional
+      ? [{ key: "scale", title: t("unitScale.label"), render: (e: Entry) => scaleLabel(t, e.scale) }]
+      : []),
     { key: "active", title: t("entry.status"), render: (e: Entry) => <ActiveBadge active={e.active} /> },
   ];
 
@@ -214,6 +219,11 @@ function DictionaryTab({ meta, canEdit, creating, onCreated }: TabProps & { meta
   );
 }
 
+/** KS5: birlik aniqligi — «Butun» yoki «3 xona». */
+function scaleLabel(t: ReturnType<typeof useTranslations<"dictionaries">>, scale: number) {
+  return scale === 0 ? t("unitScale.whole") : t("unitScale.places", { n: scale });
+}
+
 function EntryDialog({ meta, entry, onClose }: { meta: DictionaryMeta; entry: Entry | null; onClose: () => void }) {
   const t = useTranslations("dictionaries.entry");
   const text = useMetaText()(meta);
@@ -221,6 +231,8 @@ function EntryDialog({ meta, entry, onClose }: { meta: DictionaryMeta; entry: En
   const [name, setName] = useState(entry?.name ?? "");
   const [shortName, setShortName] = useState(entry?.shortName ?? "");
   const [code, setCode] = useState(entry?.code ?? "");
+  const [scale, setScale] = useState(String(entry?.scale ?? 0));
+  const fractional = useModule("mod_fractional_qty");
   const td = useTranslations("dictionaries");
   const err = describeError(save.error);
   return (
@@ -234,7 +246,13 @@ function EntryDialog({ meta, entry, onClose }: { meta: DictionaryMeta; entry: En
         loading: save.isPending,
         onClick: () =>
           save.mutate(
-            { id: entry?.id, name, shortName, code: meta.kind === "UNIT" ? code : undefined },
+            {
+              id: entry?.id,
+              name,
+              shortName,
+              code: meta.kind === "UNIT" ? code : undefined,
+              scale: meta.kind === "UNIT" && fractional ? Number(scale) : undefined,
+            },
             { onSuccess: (e) => (toast({ tone: "success", title: entry ? t("saved") : t("created"), description: e.name }), onClose()) },
           ),
       }}
@@ -259,6 +277,16 @@ function EntryDialog({ meta, entry, onClose }: { meta: DictionaryMeta; entry: En
             error={err.fields.code}
             hint={td("unitCode.hint")}
             maxLength={10}
+          />
+        ) : null}
+        {meta.kind === "UNIT" && fractional ? (
+          <Select
+            label={td("unitScale.label")}
+            value={scale}
+            onChange={(v) => setScale(v ?? "0")}
+            error={err.fields.scale}
+            hint={td("unitScale.hint")}
+            options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: scaleLabel(td, n) }))}
           />
         ) : null}
         {err.message ? <Alert tone="danger" title={err.message} /> : null}

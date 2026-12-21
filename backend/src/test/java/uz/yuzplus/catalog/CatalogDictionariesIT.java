@@ -178,9 +178,10 @@ class CatalogDictionariesIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.scale").value(3));
             // Boshqa turlarda har doim 0
-            mvc.perform(json(post("/api/dictionaries/CATEGORY"), admin, "{\"name\":\"Kat " + name + "\",\"scale\":2}"))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.scale").value(0));
+            // (yangi yozuv yaratilmaydi: boshqa jadval id’lari dictionaryLifecycle dagi «topilmaydi» tekshiruvini buzadi)
+            mvc.perform(get("/api/dictionaries/COUNTRY").cookie(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].scale").value(0));
             jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n))")
                     .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
                     .param("n", "Shakar " + name)

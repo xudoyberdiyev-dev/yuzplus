@@ -80,12 +80,16 @@ export function useDictionary(kind: DictionaryKind) {
 }
 
 export const useSaveEntry = (kind: DictionaryKind) =>
-  useInvalidating(dictKey(kind), ({ id, name, shortName, code }: { id?: number; name: string; shortName?: string; code?: string }) => {
-    const body = { name, shortName: shortName?.trim() || undefined, code: code?.trim() || undefined };
-    return id
-      ? unwrap(api.PUT("/api/dictionaries/{kind}/{id}", { params: { path: { kind, id } }, body }))
-      : unwrap(api.POST("/api/dictionaries/{kind}", { params: { path: { kind } }, body }));
-  });
+  useInvalidating(
+    dictKey(kind),
+    ({ id, name, shortName, code, scale }: { id?: number; name: string; shortName?: string; code?: string; scale?: number }) => {
+      // KS5: scale faqat «Kasr miqdor» moduli yoqiq boʻlsa yuboriladi (aks holda server oʻzgartirmaydi)
+      const body = { name, shortName: shortName?.trim() || undefined, code: code?.trim() || undefined, scale };
+      return id
+        ? unwrap(api.PUT("/api/dictionaries/{kind}/{id}", { params: { path: { kind, id } }, body }))
+        : unwrap(api.POST("/api/dictionaries/{kind}", { params: { path: { kind } }, body }));
+    },
+  );
 
 export const useToggleEntry = (kind: DictionaryKind) =>
   useInvalidating(dictKey(kind), ({ id, active }: { id: number; active: boolean }) =>
