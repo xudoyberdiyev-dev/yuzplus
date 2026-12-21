@@ -55,12 +55,14 @@ class Trips {
     private final TripPayments stopPayments;
     private final uz.yuzplus.catalog.CustomerLocations customerLocations;
     private final CustodyJournal custody;
+    private final uz.yuzplus.shared.settings.SystemSettings settings;
 
     Trips(JdbcClient jdbc, OrderDispatch dispatch, DocumentSequenceService numbers, AuditLog audit, uz.yuzplus.finance.CustomerPayments payments,
             TripOrderListener settle, uz.yuzplus.finance.DriverShortages shortages, uz.yuzplus.notification.Notifications notifications,
             TripExpenses expenses, TripPayments stopPayments, uz.yuzplus.catalog.CustomerLocations customerLocations,
-            CustodyJournal custody) {
+            CustodyJournal custody, uz.yuzplus.shared.settings.SystemSettings settings) {
         this.custody = custody;
+        this.settings = settings;
         this.customerLocations = customerLocations;
         this.stopPayments = stopPayments;
         this.expenses = expenses;
@@ -158,6 +160,23 @@ class Trips {
 
     private record Vehicle(long id, long branchId, String plate, boolean active) {}
 
+    /** V2-M4-7: javobgarlik limiti (Sozlamalar, 0 — oʻchiq): qoʻlidagi pul + tasdiqlanmagan qarzlar limitdan oshsa — yangi reys yoʻq. */
+    private void driverLimitCheck(long driverId) {
+        Money limit = settings.money(uz.yuzplus.shared.settings.SettingKey.driverLimit);
+        if (limit.amount().signum() <= 0) {
+            return;
+        }
+        Money unconfirmed = new Money(jdbc.sql("""
+                SELECT coalesce(sum(amount), 0) FROM debt_confirmation WHERE driver_id = :d AND status = 'UNCONFIRMED'""")
+                .param("d", driverId)
+                .query(java.math.BigDecimal.class)
+                .single());
+        Money total = custody.driverBalance(driverId).plus(unconfirmed);
+        if (total.compareTo(limit) > 0) {
+            throw YuzplusException.conflict("trip.driverLimit", total.format(), limit.format());
+        }
+    }
+
     @Transactional
     long create(Actor actor, TripRequest r) {
         List<DispatchOrder> orders = dispatch.lockDocumenting(actor, r.orderIds());
@@ -192,6 +211,7 @@ class Trips {
         if (busyTrip != null) {
             throw YuzplusException.conflict("trip.driverBusy", busyTrip);
         }
+        driverLimitCheck(r.driverId());
         int places = orders.stream().mapToInt(DispatchOrder::places).sum();
         LocalDate today = LocalDate.now(TASHKENT);
         if (r.tripDate().isBefore(today)) {

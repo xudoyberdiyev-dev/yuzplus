@@ -49398,7 +49398,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -49408,7 +49408,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",

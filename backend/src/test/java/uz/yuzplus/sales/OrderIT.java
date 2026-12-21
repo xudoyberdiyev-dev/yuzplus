@@ -2314,6 +2314,18 @@ class OrderIT {
                 .andExpect(jsonPath("$.code").value("trip.driverBusy"));
         send(post("/api/trips/" + t1 + "/cancel"), keeper, "{\"reason\":\"Mashina buzildi\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(statusOf(o1)).isEqualTo("DOCUMENTING");
+        // V2-M4-7: javobgarlik limiti — haydovchida 500 (jurnal) + 0 tasdiqlanmagan qarz > 400 → reys berilmaydi; 0 — oʻchiq
+        jdbc.sql("""
+                INSERT INTO custody_entry (branch_id, event, from_type, from_id, to_type, to_id, amount)
+                VALUES (:b, 'OPENING', 'OPENING', :b, 'DRIVER', :d, 500)""").param("b", p.branchId()).param("d", driver).update();
+        jdbc.sql("UPDATE app_setting SET value = 400 WHERE key = 'driverLimit'").update();
+        try {
+            send(post("/api/trips"), keeper, body.replace("[" + o1 + "," + o2 + "]", "[" + o1 + "]"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("trip.driverLimit"));
+        } finally {
+            jdbc.sql("UPDATE app_setting SET value = 0 WHERE key = 'driverLimit'").update();
+        }
         long t2 = id(send(post("/api/trips"), keeper, body.replace("[" + o1 + "," + o2 + "]", "[" + o1 + "]")).andExpect(status().isCreated())
                 .andReturn());
         assertThat(jdbc.sql("SELECT waybill_number FROM sales_order WHERE id = :o").param("o", o1).query(String.class).single()).isEqualTo(nk1);

@@ -79,4 +79,7 @@ public interface CustodyJournal {
 
     /** V2-M4-3: omborchi sanab qabul qildi — kelgan miqdor haydovchidan omborga; kam kelgani haydovchida qoladi. */
     void returnReceived(Actor actor, long pendingId, int receivedQty);
+
+    /** V2-M4-7: haydovchi javobgarligidagi pul (barcha filiallar, jurnaldan): qoʻlidagi naqd, kamomad, «toʻladim dedi». */
+    uz.yuzplus.shared.money.Money driverBalance(long driverId);
 }

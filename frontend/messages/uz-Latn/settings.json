@@ -102,6 +102,10 @@
       "name": "Kunni yopish — izohsiz ruxsat etilgan farq",
       "desc": "Kassa kunini yopishda sanoq farqi shu summadan katta boʻlsa, kassir izoh yozishi shart. 0 — har qanday farqqa izoh."
     },
+    "driverLimit": {
+      "name": "Haydovchi javobgarligi limiti",
+      "desc": "Haydovchining qoʻlidagi pul va tasdiqlanmagan qarzlari shu summadan oshsa, unga yangi reys tuzilmaydi. 0 — oʻchiq."
+    },
     "receiptMinShelfDays": {
       "name": "Kirimda qisqa muddat chegarasi",
       "desc": "Kirimda partiyaning yaroqlilik muddati shuncha kundan kam qolgan boʻlsa — ogohlantirish (bloklamaydi)."

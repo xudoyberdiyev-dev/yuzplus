@@ -35,6 +35,18 @@ class Custody implements CustodyJournal {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    @Override
+    @Transactional(readOnly = true)
+    public Money driverBalance(long driverId) {
+        return new Money(jdbc.sql("""
+                SELECT coalesce(sum(CASE WHEN to_type = 'DRIVER' AND to_id = :d THEN amount ELSE 0 END), 0)
+                     - coalesce(sum(CASE WHEN from_type = 'DRIVER' AND from_id = :d THEN amount ELSE 0 END), 0)
+                FROM custody_entry WHERE (to_type = 'DRIVER' AND to_id = :d) OR (from_type = 'DRIVER' AND from_id = :d)""")
+                .param("d", driverId)
+                .query(java.math.BigDecimal.class)
+                .single());
+    }
+
     public void move(Actor actor, long branchId, Event event, Party from, Party to, Money amount, Ref ref, String note) {
         Objects.requireNonNull(event);
         Objects.requireNonNull(from);

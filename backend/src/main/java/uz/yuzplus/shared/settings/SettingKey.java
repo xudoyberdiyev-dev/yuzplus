@@ -40,6 +40,8 @@ public enum SettingKey {
     tripExpenseLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     /** Q12-3/Q12-5 (egasi 12.12.2026): kunni yopishda izohsiz ruxsat etilgan kassa farqi, soʻm (0 — har qanday farqqa izoh; standart 0). */
     cashCloseTolerance(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
+    /** V2-M4-7: haydovchi javobgarligidagi pul + tasdiqlanmagan qarzlar shu summadan oshsa — yangi reys berilmaydi; 0 — oʻchiq (standart). */
+    driverLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     /** Q12-5: ishga kelish vaqti, kun boshidan daqiqa (08:00 = 480) — xodimlar hisoboti uchun. */
     workStart(Section.STAFF, Kind.TIME, Scope.DIRECTOR),
     /** Q12-5: kechikish ruxsati, daqiqa (standart 10). */
