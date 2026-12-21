@@ -43,6 +43,7 @@ import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/u
 import { Tabs } from "@/components/ui/tabs";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { formatIsoDate, todayTashkent } from "@/features/counterparties/api";
 import { api, unwrap } from "@/lib/api/client";
 import type { uzLatn } from "@/i18n/messages.generated";
@@ -111,7 +112,7 @@ export interface AttentionRow {
 /** «Diqqat talab qiladi» qatorlari (SPEC 8): har biri tegishli sahifaga filtr bilan olib boradi; nol bo'lganlari yashiriladi. */
 export function attentionRows(
   a: Home["attention"],
-  perms: { director: boolean; branch: boolean } = { director: true, branch: true },
+  perms: { director: boolean; branch: boolean; expiry?: boolean } = { director: true, branch: true },
 ): AttentionRow[] {
   const rows: AttentionRow[] = [
     { key: "o1", value: a.overdue1to30, href: "/debts/customers", money: true },
@@ -217,7 +218,15 @@ export function attentionRows(
     },
     { key: "drv", value: a.driverCash, href: "/cash", money: true },
   ];
-  return rows.filter((r) => nonZero(r.value) && (r.key !== "dir" || perms.director) && (r.key !== "br" || perms.branch));
+  // KS4: «Partiya va muddat» moduli oʻchiq — muddat qatorlari yoʻq («Muddat nazorati» sahifasi ham yopiq)
+  const expiryKeys: AttentionKey[] = ["exp", "e1", "e2", "e3"];
+  return rows.filter(
+    (r) =>
+      nonZero(r.value) &&
+      (r.key !== "dir" || perms.director) &&
+      (r.key !== "br" || perms.branch) &&
+      (perms.expiry !== false || !expiryKeys.includes(r.key)),
+  );
 }
 
 const PT_TABS = ["sales", "customerDebt", "supplierDebt", "expenses"] as const;
@@ -863,7 +872,11 @@ export function Attention({ home, approvalKinds }: { home: Home; approvalKinds?:
   const t2 = useTranslations("home.db2");
   const me = useMe();
   const [expanded, setExpanded] = useState(false);
-  const all = attentionRows(home.attention, { director: can(me.data, "approvals.director"), branch: can(me.data, "approvals.branch") });
+  const all = attentionRows(home.attention, {
+    director: can(me.data, "approvals.director"),
+    branch: can(me.data, "approvals.branch"),
+    expiry: moduleShown(me.data, "mod_batch_expiry"),
+  });
   const director = approvalKinds !== undefined;
   const sorted = director ? directorAttention(all, approvalKinds) : all;
   const { shown: rows, more } = director ? splitAttention(sorted, expanded) : { shown: sorted, more: 0 };

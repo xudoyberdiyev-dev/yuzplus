@@ -68,6 +68,11 @@ describe("Diqqat talab qiladi", () => {
     expect(attentionRows(a, { director: false, branch: true }).map((r) => r.key)).toEqual(["br"]);
     expect(attentionRows(a, { director: true, branch: false }).map((r) => r.key)).toEqual(["dir"]);
   });
+  it("KS4: muddat moduli oʻchiq — muddat qatorlari yoʻq", () => {
+    const a = { ...zero, expiring: { ...zero.expiring, expired: 2, d0to30: 3 } };
+    expect(attentionRows(a).map((r) => r.key)).toEqual(["exp", "e1"]);
+    expect(attentionRows(a, { director: true, branch: true, expiry: false })).toEqual([]);
+  });
   it("nonZero", () => {
     expect(nonZero("0.00")).toBe(false);
     expect(nonZero("0.01")).toBe(true);
