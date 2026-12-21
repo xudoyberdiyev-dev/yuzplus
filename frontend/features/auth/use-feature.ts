@@ -30,3 +30,11 @@ export function useModule(key: ModuleKey): boolean {
   const me = useMe();
   return hasModule(me.data, key);
 }
+
+/**
+ * KS1-2: maydon/band koʻrinsinmi — modullar hali nomaʼlum (eski server yoki `me` yuklanmoqda) boʻlsa koʻrinadi,
+ * aks holda faqat modul yoqilgan boʻlsa. Yashirish faqat koʻrinish: maʼlumot oʻchmaydi.
+ */
+export function moduleShown(me: { modules?: string[] } | undefined, key: ModuleKey): boolean {
+  return me?.modules === undefined || me.modules.includes(key);
+}
