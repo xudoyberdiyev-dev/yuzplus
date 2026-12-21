@@ -107,7 +107,7 @@ class BatchEditIT {
 
     private static String body(long branch, String number, String produced, String expiry, String reason) {
         return "{\"branchId\":" + branch + ",\"number\":\"" + number + "\",\"producedOn\":" + (produced == null ? "null" : "\"" + produced + "\"")
-                + ",\"expiryDate\":\"" + expiry + "\",\"reason\":\"" + reason + "\"}";
+                + ",\"expiryDate\":" + (expiry == null ? "null" : "\"" + expiry + "\"") + ",\"reason\":\"" + reason + "\"}";
     }
 
     @Test
@@ -156,6 +156,29 @@ class BatchEditIT {
                         .content(body(br, "NEW-1", "2026-02-01", "2029-02-01", "Yana")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("batchEdit.nothingChanged"));
+    }
+
+    @Test
+    void expiryOptionalOnlyWhenModuleOff() throws Exception {
+        long br = branch();
+        long batch = stocked(br, "KS4 Sinov muddatsiz tahrir");
+        Cookie wm = loginAs("WAREHOUSE_MANAGER", br);
+        // modul yoqiq — muddat majburiy
+        mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(br, "KS4-1", null, null, "Raqam boshqacha")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("batchEdit.expiryRequired"));
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_batch_expiry'").update();
+        try {
+            // modul oʻchiq — muddat boʻsh kelsa avvalgisi saqlanadi (maʼlumot oʻchmaydi)
+            mvc.perform(put("/api/stock/batch-edit/" + batch).with(csrf()).cookie(wm).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(br, "KS4-1", null, null, "Raqam boshqacha")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.number").value("KS4-1"))
+                    .andExpect(jsonPath("$.expiryDate").value("2028-06-01"));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
+        }
     }
 
     @Test

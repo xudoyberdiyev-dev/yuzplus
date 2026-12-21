@@ -22,4 +22,9 @@ describe("partiya tahrirlash tekshiruvi (BG1 B1)", () => {
   it("ishlab chiqarilgan sanani olib tashlash — oʻzgarish", () => {
     expect(validateBatchEdit({ ...ok, number: "A1", produced: "" }, cur, parseUzDate)).toEqual({});
   });
+  it("KS4: modul oʻchiq — muddat maydoni yoʻq, avvalgisi solishtiriladi", () => {
+    expect(validateBatchEdit({ ...ok, expiry: "" }, cur, parseUzDate, false)).toEqual({});
+    expect(validateBatchEdit({ ...ok, number: "A1", expiry: "" }, cur, parseUzDate, false).number).toBe("nothing");
+    expect(validateBatchEdit({ ...ok, expiry: "", produced: "01.01.2030" }, cur, parseUzDate, false).produced).toBe("producedAfter");
+  });
 });

@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.text.SearchText;
@@ -50,7 +52,8 @@ class BatchEditController {
     record BatchEditRequest(@NotNull Long branchId,
             @NotBlank(message = "{validation.required}") @Size(max = 64) String number,
             @Schema(nullable = true) LocalDate producedOn,
-            @NotNull(message = "{validation.required}") LocalDate expiryDate,
+            @Schema(nullable = true, description = "KS4: «Partiya va muddat» moduli oʻchiq boʻlsa ixtiyoriy — boʻsh boʻlsa avvalgi muddat qoladi")
+            LocalDate expiryDate,
             @NotBlank(message = "{validation.required}") @Size(max = 300) String reason) {}
 
     record BatchEditRow(Instant at, @Schema(nullable = true) String employee, String oldNumber, String newNumber,
@@ -60,11 +63,13 @@ class BatchEditController {
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
     private final AuditLog audit;
+    private final Features features;
 
-    BatchEditController(JdbcClient jdbc, CurrentActor currentActor, AuditLog audit) {
+    BatchEditController(JdbcClient jdbc, CurrentActor currentActor, AuditLog audit, Features features) {
         this.jdbc = jdbc;
         this.currentActor = currentActor;
         this.audit = audit;
+        this.features = features;
     }
 
     private Actor actor(long branchId) {
@@ -130,21 +135,29 @@ class BatchEditController {
             throw YuzplusException.notFound("error.notFound");
         }
         String number = r.number().strip();
-        if (r.producedOn() != null && r.producedOn().isAfter(r.expiryDate())) {
+        // KS4: modul oʻchiq kompaniyada muddat koʻrsatilmaydi — boʻsh kelsa avvalgi muddat (yoki muddatsiz belgisi) saqlanadi
+        LocalDate expiry = r.expiryDate();
+        if (expiry == null) {
+            if (features.isOn(CompanyModule.BATCH_EXPIRY)) {
+                throw YuzplusException.badRequest("batchEdit.expiryRequired");
+            }
+            expiry = old.expiry();
+        }
+        if (r.producedOn() != null && r.producedOn().isAfter(expiry)) {
             throw YuzplusException.badRequest("batchEdit.producedAfterExpiry");
         }
-        if (number.equals(old.number()) && java.util.Objects.equals(r.producedOn(), old.produced()) && r.expiryDate().equals(old.expiry())) {
+        if (number.equals(old.number()) && java.util.Objects.equals(r.producedOn(), old.produced()) && expiry.equals(old.expiry())) {
             throw YuzplusException.badRequest("batchEdit.nothingChanged");
         }
         jdbc.sql("SELECT set_config('yuzplus.batch_edit', 'on', true)").query(String.class).single();
         jdbc.sql("UPDATE batch SET number = :n, produced_on = :p, expiry_date = :e WHERE id = :id")
-                .param("n", number).param("p", r.producedOn()).param("e", r.expiryDate()).param("id", batchId).update();
+                .param("n", number).param("p", r.producedOn()).param("e", expiry).param("id", batchId).update();
         jdbc.sql("SELECT set_config('yuzplus.batch_edit', 'off', true)").query(String.class).single();
         jdbc.sql("""
                 INSERT INTO batch_edit (batch_id, branch_id, old_number, new_number, old_produced, new_produced, old_expiry, new_expiry, reason, employee_id)
                 VALUES (:id, :b, :on, :nn, :op, :np, :oe, :ne, :r, :emp)""")
                 .param("id", batchId).param("b", r.branchId()).param("on", old.number()).param("nn", number)
-                .param("op", old.produced()).param("np", r.producedOn()).param("oe", old.expiry()).param("ne", r.expiryDate())
+                .param("op", old.produced()).param("np", r.producedOn()).param("oe", old.expiry()).param("ne", expiry)
                 .param("r", r.reason().strip()).param("emp", a.employeeId())
                 .update();
         Map<String, Object> before = new LinkedHashMap<>();
@@ -154,7 +167,7 @@ class BatchEditController {
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("number", number);
         after.put("producedOn", r.producedOn());
-        after.put("expiryDate", r.expiryDate());
+        after.put("expiryDate", expiry);
         audit.record(AuditEntry.of("batch.edit", "batch", batchId).change(before, after).withReason(r.reason().strip()));
         return jdbc.sql("""
                 SELECT b.id, p.id AS product_id, p.code, p.name, b.number, b.produced_on, b.expiry_date,

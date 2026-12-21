@@ -28287,7 +28287,8 @@
           },
           "expiryDate" : {
             "type" : "string",
-            "format" : "date"
+            "format" : "date",
+            "description" : "KS4: «Partiya va muddat» moduli oʻchiq boʻlsa ixtiyoriy — boʻsh boʻlsa avvalgi muddat qoladi"
           },
           "number" : {
             "type" : "string",
@@ -28304,7 +28305,7 @@
             "minLength" : 0
           }
         },
-        "required" : [ "branchId", "expiryDate", "number", "reason" ]
+        "required" : [ "branchId", "number", "reason" ]
       },
       "BatchEditRow" : {
         "type" : "object",

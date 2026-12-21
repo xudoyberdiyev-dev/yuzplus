@@ -12893,8 +12893,11 @@ export interface components {
         BatchEditRequest: {
             /** Format: int64 */
             branchId: number;
-            /** Format: date */
-            expiryDate: string;
+            /**
+             * Format: date
+             * @description KS4: «Partiya va muddat» moduli oʻchiq boʻlsa ixtiyoriy — boʻsh boʻlsa avvalgi muddat qoladi
+             */
+            expiryDate?: string;
             number: string;
             /** Format: date */
             producedOn?: string;
