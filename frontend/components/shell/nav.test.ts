@@ -299,3 +299,27 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
     expect(isTabActive("/bonuses", HUBS.debts[1]!)).toBe(true);
   });
 });
+
+describe("KS1-2 kompaniya modullari", () => {
+  const perms = ["marking.scan", "trip.driver", "expiry.view", "stock.view"];
+  const keys = (modules?: string[], v2 = false) =>
+    navigationFor(perms, undefined, v2, modules)
+      .flatMap((g) => g.items)
+      .map((i) => i.key);
+
+  it("modul oʻchiq — bandi yoʻq, qolganlari joyida", () => {
+    for (const v2 of [false, true]) {
+      const off = keys([], v2);
+      expect(off).not.toContain("marking");
+      expect(off).not.toContain("driver");
+      expect(off).not.toContain("expiry");
+      expect(off).toContain("stock");
+      const on = keys(["mod_marking", "mod_driver_app", "mod_batch_expiry"], v2);
+      expect(on).toEqual(expect.arrayContaining(["marking", "driver", "expiry", "stock"]));
+    }
+  });
+
+  it("modullar nomaʼlum (eski server) — filtr yoʻq", () => {
+    expect(keys(undefined)).toEqual(expect.arrayContaining(["marking", "driver", "expiry"]));
+  });
+});

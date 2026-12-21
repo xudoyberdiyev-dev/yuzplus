@@ -47,6 +47,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import type { ModuleKey } from "@/features/auth/use-feature";
 import type navGroups from "@/messages/uz-Latn/navGroups.json";
 import type nav from "@/messages/uz-Latn/nav.json";
 
@@ -71,6 +72,8 @@ export interface NavItem {
   hub?: HubKey;
   /** Faqat aynan shu manzilda faol (ichki sahifalarning oʻz bandi bor — masalan, Sozlamalar va Boshqaruv bandlari). */
   exact?: boolean;
+  /** KS1-2: band shu kompaniya moduliga tegishli — modul oʻchiq boʻlsa koʻrinmaydi. */
+  module?: ModuleKey;
 }
 
 export interface NavGroup {
@@ -258,8 +261,16 @@ export const navigation: NavGroup[] = [
       // Q12-2 (egasi 12.12.2026): Ombor monitori — Filial rahbariga ham
       { key: "warehouse", label: "Monitor", href: "/warehouse", icon: MonitorDot, anyOf: ["orders.queue"], panel: ["keeper", "branch"] },
       { key: "picking", label: "Yigʻish", href: "/picking", icon: ClipboardCheck, anyOf: ["picking.do"], panel: "picker" },
-      { key: "marking", label: "Markirovka", href: "/marking", icon: ScanLine, anyOf: ["marking.scan"], panel: "marker" },
-      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
+      {
+        key: "marking",
+        label: "Markirovka",
+        href: "/marking",
+        icon: ScanLine,
+        anyOf: ["marking.scan"],
+        panel: "marker",
+        module: "mod_marking",
+      },
+      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver", module: "mod_driver_app" },
       // V1Y-3 (K3): rahbarga panellar kuzatuvi (faqat koʻrish) — Direktor, Bosh admin, Filial rahbari
       { key: "panelMonitor", label: "Panellar kuzatuvi", href: "/panel-monitor", icon: Eye, anyOf: ["panels.monitor"] },
     ],
@@ -302,7 +313,7 @@ export const navigation: NavGroup[] = [
       // T8-4 (egasi 08.12.2026): Oʻrtacha sotuv va buyurtma tavsiyasi — Xarid, Direktor, Bosh admin, Filial rahbari
       { key: "avgSales", label: "Oʻrtacha sotuv", href: "/avg-sales", icon: TrendingUp, anyOf: ["avgsales.view"] },
       { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
-      { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"] },
+      { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"], module: "mod_batch_expiry" },
       {
         key: "transfers",
         label: "Koʻchirish",
@@ -436,8 +447,16 @@ export const navigationV2: NavGroup[] = [
     items: [
       { key: "warehouse", label: "Monitor", href: "/warehouse", icon: MonitorDot, anyOf: ["orders.queue"], panel: "keeper" },
       { key: "picking", label: "Yigʻish", href: "/picking", icon: ClipboardCheck, anyOf: ["picking.do"], panel: "picker" },
-      { key: "marking", label: "Markirovka", href: "/marking", icon: ScanLine, anyOf: ["marking.scan"], panel: "marker" },
-      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver" },
+      {
+        key: "marking",
+        label: "Markirovka",
+        href: "/marking",
+        icon: ScanLine,
+        anyOf: ["marking.scan"],
+        panel: "marker",
+        module: "mod_marking",
+      },
+      { key: "driver", label: "Reysim", href: "/driver", icon: Truck, anyOf: ["trip.driver"], panel: "driver", module: "mod_driver_app" },
     ],
   },
   {
@@ -485,7 +504,7 @@ export const navigationV2: NavGroup[] = [
         anyOf: hubAny("receipts"),
       },
       { key: "stock", label: "Qoldiqlar", href: "/stock", icon: Boxes, anyOf: ["stock.view"] },
-      { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"] },
+      { key: "expiry", label: "Muddat nazorati", href: "/expiry", icon: CalendarClock, anyOf: ["expiry.view"], module: "mod_batch_expiry" },
       // TK-5 (egasi 21.12.2026): harorat jurnali (GDP) — sovutkich va xonalar, kuniga 2 marta (faqat «Yangi imkoniyatlar»)
       { key: "temperature", label: "Harorat jurnali", href: "/temperature", icon: Thermometer, anyOf: ["temp.log", "temp.manage"] },
       {
@@ -612,7 +631,12 @@ export function isNavActive(pathname: string, item: Pick<NavItem, "href" | "also
 /** Ruxsatga qarab menyu (`home` — rolning bosh sahifasi; berilmasa panel bandlari ham qoladi — buyruqlar oynasi uchun): frontend faqat koʻrinishni boshqaradi, yakuniy ruxsat serverda. */
 const panelOf = (i: NavItem): readonly string[] => (typeof i.panel === "string" ? [i.panel] : (i.panel ?? []));
 
-export function navigationFor(permissions: string[] | undefined, home?: string, v2 = false): NavGroup[] {
+/** KS1-2: `modules` — yoqilgan kompaniya modullari (`/api/auth/me` → `modules`); berilmasa modul boʻyicha filtr yoʻq. */
+export function moduleVisible(item: Pick<NavItem, "module">, modules: string[] | undefined): boolean {
+  return !item.module || modules === undefined || modules.includes(item.module);
+}
+
+export function navigationFor(permissions: string[] | undefined, home?: string, v2 = false, modules?: string[]): NavGroup[] {
   if (!permissions) return [];
   return (v2 ? navigationV2 : navigation)
     .map((g) => ({
@@ -620,7 +644,9 @@ export function navigationFor(permissions: string[] | undefined, home?: string, 
       items: g.items
         .filter(
           (i) =>
-            (!i.panel || home === undefined || panelOf(i).includes(home)) && (!i.anyOf || i.anyOf.some((k) => permissions.includes(k))),
+            (!i.panel || home === undefined || panelOf(i).includes(home)) &&
+            (!i.anyOf || i.anyOf.some((k) => permissions.includes(k))) &&
+            moduleVisible(i, modules),
         )
         .map((i) => (i.hub ? { ...i, href: hubTabsFor(i.hub, permissions)[0]?.href ?? i.href } : i)),
     }))

@@ -60,7 +60,7 @@ export function SidebarContent({ variant, onNavigate }: { variant: "rail" | "she
   const { badges, company, logo } = useNavBadges(me.data ? (me.data.allBranches ? (selectedBranch ?? null) : null) : undefined);
   const rail = variant === "rail";
   const v2 = useFeature("new_features");
-  const groups = navigationFor(me.data?.permissions, me.data?.role.home ?? "", v2);
+  const groups = navigationFor(me.data?.permissions, me.data?.role.home ?? "", v2, me.data?.modules);
   const profile = useProfile();
   const toggleFav = useToggleFavorite();
   const favEnabled = Boolean(profile.data);

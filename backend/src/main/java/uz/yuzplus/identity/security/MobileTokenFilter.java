@@ -10,12 +10,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.tenant.PlatformDirectory;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * {@code Authorization: Bearer <qurilma tokeni>} — haydovchi mobil ilovasi (M2). Sessiya yaratilmaydi: kontekst faqat
  * shu soʻrov uchun. Token yaroqsiz boʻlsa — 401 {@code mobile.tokenInvalid} (ilova login ekraniga qaytadi).
+ * KS1-2: kompaniyada «Haydovchi ilovasi» moduli oʻchiq boʻlsa — 403 {@code module.off} (ochiq tokenlar ham ishlamaydi).
  */
 class MobileTokenFilter extends OncePerRequestFilter {
 
@@ -23,8 +26,10 @@ class MobileTokenFilter extends OncePerRequestFilter {
     private final HandlerExceptionResolver resolver;
 
     private final PlatformDirectory directory;
+    private final Features features;
 
-    MobileTokenFilter(MobileTokens tokens, HandlerExceptionResolver resolver, PlatformDirectory directory) {
+    MobileTokenFilter(MobileTokens tokens, HandlerExceptionResolver resolver, PlatformDirectory directory, Features features) {
+        this.features = features;
         this.directory = directory;
         this.tokens = tokens;
         this.resolver = resolver;
@@ -52,6 +57,10 @@ class MobileTokenFilter extends OncePerRequestFilter {
         var authentication = tokens.authenticate(token);
         if (authentication.isEmpty()) {
             resolver.resolveException(request, response, null, YuzplusException.unauthorized("mobile.tokenInvalid"));
+            return;
+        }
+        if (!features.isOn(CompanyModule.DRIVER_APP)) {
+            resolver.resolveException(request, response, null, YuzplusException.forbidden("module.off"));
             return;
         }
         var context = SecurityContextHolder.createEmptyContext();

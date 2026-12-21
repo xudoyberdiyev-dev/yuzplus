@@ -4,6 +4,8 @@
   "clearFilters": "Filtrlarni tozalash",
   "forbidden": "Ruxsat yoʻq",
   "forbiddenHint": "Bu boʻlimni koʻrish uchun ruxsatingiz yoʻq. Administratorga murojaat qiling.",
+  "moduleOff": "Modul yoqilmagan",
+  "moduleOffHint": "Bu boʻlim kompaniyangizda yoqilmagan. Kerak boʻlsa, 100+ qoʻllab-quvvatlash xizmatiga murojaat qiling.",
   "loadError": "Maʼlumot yuklanmadi",
   "loadErrorHint": "Internet aloqasini tekshirib, qayta urinib koʻring.",
   "retry": "Qayta urinish",

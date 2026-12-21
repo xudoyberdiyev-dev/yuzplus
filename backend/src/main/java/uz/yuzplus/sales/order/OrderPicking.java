@@ -26,6 +26,8 @@ import uz.yuzplus.sales.order.OrderModels.PickQueueItem;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -43,7 +45,11 @@ class OrderPicking {
     private final Orders orders;
     private final OrderQueue orderQueue;
 
-    OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders, OrderQueue orderQueue) {
+    private final Features features;
+
+    OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders, OrderQueue orderQueue,
+            Features features) {
+        this.features = features;
         this.orders = orders;
         this.orderQueue = orderQueue;
         this.jdbc = jdbc;
@@ -362,8 +368,9 @@ class OrderPicking {
                     .update();
         }
         stock.post(new DocRef(Orders.DOC_TYPE, id, h.number()), moves);
-        // E1 (07.11.2026): har bir buyurtma Markirovkachidan o'tadi — markirovkasiz qatorlar u yerda tasdiqlanadi
-        OrderStatus next = OrderStatus.MARKING;
+        // E1 (07.11.2026): har bir buyurtma Markirovkachidan o'tadi — markirovkasiz qatorlar u yerda tasdiqlanadi.
+        // KS1-2: «Markirovka» moduli oʻchiq kompaniyada bosqich yoʻq — yigʻishdan keyin darhol «Hisobdan oʻtkazish»ga.
+        OrderStatus next = features.isOn(CompanyModule.MARKING) ? OrderStatus.MARKING : OrderStatus.CHECKING;
         jdbc.sql("""
                 UPDATE sales_order SET status = :s, pick_finished_at = now(), fefo_deviation = :dev, status_changed_at = now(), updated_at = now(),
                        version = version + 1 WHERE id = :id""")

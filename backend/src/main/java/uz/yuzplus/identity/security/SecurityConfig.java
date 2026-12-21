@@ -49,6 +49,7 @@ class SecurityConfig {
             SessionPermStamp stamps,
             uz.yuzplus.shared.settings.SystemSettings settings,
             java.time.Clock clock,
+            uz.yuzplus.shared.feature.Features features,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
             throws Exception {
         http.securityContext(c -> c.securityContextRepository(contextRepository))
@@ -90,7 +91,7 @@ class SecurityConfig {
                                 ex instanceof CsrfException
                                         ? YuzplusException.forbidden("auth.csrf")
                                         : YuzplusException.forbidden("auth.forbidden"))))
-                .addFilterBefore(new MobileTokenFilter(mobileTokens, resolver, platformDirectory), BasicAuthenticationFilter.class)
+                .addFilterBefore(new MobileTokenFilter(mobileTokens, resolver, platformDirectory, features), BasicAuthenticationFilter.class)
                 // XV-4: mutlaq sessiya muddati va rol ruxsatlari oʻzgarsa — ochiq sessiyani yangilash (parol filtridan oldin)
                 .addFilterAfter(new SessionFreshnessFilter(authService, stamps, contextRepository, settings, clock), BasicAuthenticationFilter.class)
                 .addFilterAfter(new PasswordChangeRequiredFilter(resolver), SessionFreshnessFilter.class);

@@ -789,6 +789,33 @@ class OrderIT {
     }
 
     @Test
+    void markingModuleOffSkipsMarkingStageAndClosesMarkingApi() throws Exception {
+        // KS1-2: «Markirovka» moduli oʻchiq — yigʻishdan keyin darhol «Hisobdan oʻtkazish», markirovka API’si 403 module.off
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Modulsiz", "1000", 5, null, null);
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie marker = loginAs("MARKER", p.branchId());
+        long o = draft(operator, order(p, c, new long[][] {{a, 2}}));
+        send(post("/api/orders/" + o + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + o + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o + "/pick/start"), picker, "").andExpect(status().isOk());
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_marking'").update();
+        try {
+            mvc.perform(get("/api/marking/queue").cookie(marker))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            mvc.perform(get("/api/reserve-codes").cookie(keeper)).andExpect(status().isForbidden());
+            send(post("/api/orders/" + o + "/pick/finish"), picker, "{}").andExpect(jsonPath("$.status").value("CHECKING"));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_marking'").update();
+        }
+        mvc.perform(get("/api/marking/queue").cookie(marker)).andExpect(status().isOk());
+    }
+
+    @Test
     void returnToPickSelectedLinesOnly() throws Exception {
         Place p = place();
         long c = customer(p.branchId(), null);

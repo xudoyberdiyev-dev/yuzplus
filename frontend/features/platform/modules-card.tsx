@@ -2,8 +2,10 @@
 
 import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { Consequences, Modal } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/selection-controls";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { toast } from "@/components/ui/toast";
@@ -14,11 +16,13 @@ import { isKnownModule, MODULE_KEYS, useCompanyModules, useSetCompanyModule } fr
 /**
  * KS1: kompaniya kartasidagi «Modullar» (dizayn `design/kop-sohalilik/`): umumiy yadro — doim; har modul alohida yoqiladi/oʻchiriladi.
  * Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. «Tez orada» modullar yoqilmaydi.
+ * KS1-2: oʻchirishdan oldin tasdiq oynasi — nima yopilishi va maʼlumot saqlanishi aytiladi.
  */
 export function ModulesCard({ companyId }: { companyId: number }) {
   const t = useTranslations("platform");
   const q = useCompanyModules(companyId, true);
   const set = useSetCompanyModule();
+  const [offKey, setOffKey] = useState<ModuleKey | null>(null);
   const rows = (q.data ?? [])
     .filter((r) => isKnownModule(r.key))
     .sort((a, b) => MODULE_KEYS.indexOf(a.key as ModuleKey) - MODULE_KEYS.indexOf(b.key as ModuleKey));
@@ -27,7 +31,10 @@ export function ModulesCard({ companyId }: { companyId: number }) {
     set.mutate(
       { id: companyId, key, enabled },
       {
-        onSuccess: () => toast({ tone: "success", title: enabled ? t("moduleOn") : t("moduleOff") }),
+        onSuccess: () => {
+          setOffKey(null);
+          toast({ tone: "success", title: enabled ? t("moduleOn") : t("moduleOff") });
+        },
         onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("modulesError") }),
       },
     );
@@ -65,12 +72,24 @@ export function ModulesCard({ companyId }: { companyId: number }) {
                   description={r.available ? t(`m_${key}_d`) : `${t(`m_${key}_d`)} · ${t("moduleSoon")}`}
                   checked={r.enabled}
                   disabled={!r.available || (set.isPending && set.variables?.key === r.key)}
-                  onChange={(v) => change(r.key, v)}
+                  onChange={(v) => (v ? change(r.key, true) : setOffKey(key))}
                 />
               </li>
             );
           })}
         </ul>
+      )}
+      {offKey && (
+        <Modal
+          open
+          tone="danger"
+          size="sm"
+          onClose={() => setOffKey(null)}
+          title={t("moduleOffTitle", { name: t(`m_${offKey}`) })}
+          primaryAction={{ label: t("moduleOffConfirm"), onClick: () => change(offKey, false), loading: set.isPending }}
+        >
+          <Consequences items={[t("moduleOffHidden"), t("moduleOffData"), t("moduleOffBack")]} />
+        </Modal>
       )}
     </Card>
   );

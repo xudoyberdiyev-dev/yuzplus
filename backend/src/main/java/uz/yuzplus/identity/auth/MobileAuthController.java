@@ -23,6 +23,8 @@ import uz.yuzplus.identity.role.Roles;
 import uz.yuzplus.identity.security.AuthService;
 import uz.yuzplus.identity.security.MobileTokens;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.tenant.PlatformDirectory;
 import uz.yuzplus.shared.tenant.TenantContext;
 
@@ -59,7 +61,10 @@ class MobileAuthController {
 
     private final MeFactory meFactory;
 
-    MobileAuthController(MobileTokens tokens, Roles roles, PlatformDirectory directory, MeFactory meFactory) {
+    private final Features features;
+
+    MobileAuthController(MobileTokens tokens, Roles roles, PlatformDirectory directory, MeFactory meFactory, Features features) {
+        this.features = features;
         this.meFactory = meFactory;
         this.directory = directory;
         this.tokens = tokens;
@@ -71,6 +76,8 @@ class MobileAuthController {
     MobileLoginResponse login(@Valid @RequestBody MobileLoginRequest body, HttpServletRequest request) {
         // SA0-3: login → kompaniya; token shu kompaniyada yaratiladi (yoʻnaltirish — V159 trigger)
         return TenantContext.callAs(directory.forLogin(AuthService.normalizeLogin(body.login())), () -> {
+            // KS1-2: «Haydovchi ilovasi» moduli oʻchiq kompaniyaga ilovadan kirib boʻlmaydi
+            features.require(CompanyModule.DRIVER_APP);
             var issued = tokens.login(body.login(), body.password(), body.device());
             var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
             noSession(request);

@@ -141,9 +141,11 @@ export function localHits(
     item: (i) => i.label,
     group: (g) => g.title ?? "",
   },
+  /** KS1-2: yoqilgan modullar — oʻchiq modul sahifalari qidiruvda chiqmaydi. */
+  modules?: string[],
 ): PaletteHit[] {
   if (!permissions || query.trim().length < MIN_QUERY) return [];
-  const pages = navigationFor(permissions)
+  const pages = navigationFor(permissions, undefined, false, modules)
     .flatMap((g) => g.items.map((i) => ({ ...i, label: labels.item(i), base: i.label, group: labels.group(g) })))
     .filter((i) => matchesSearch(query, [i.label, i.base, i.group]))
     .slice(0, LOCAL_LIMIT)
@@ -208,10 +210,15 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     const perms = me.data?.permissions;
     const actions = actionHits(query, perms, (k) => t(`search.actions.${k}` as "search.actions.order"));
     if (query.trim().length === 0) return [...recentHits(recent, perms, (i) => t(`nav.${i.key}`)), ...actions];
-    const local = localHits(query, perms, {
-      item: (i) => t(`nav.${i.key}`),
-      group: (g) => (g.key ? t(`navGroups.${g.key}`) : ""),
-    });
+    const local = localHits(
+      query,
+      perms,
+      {
+        item: (i) => t(`nav.${i.key}`),
+        group: (g) => (g.key ? t(`navGroups.${g.key}`) : ""),
+      },
+      me.data?.modules,
+    );
     const remote =
       q.length >= MIN_QUERY
         ? (server.data?.hits ?? []).map<PaletteHit>((h) => ({
@@ -223,7 +230,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           }))
         : [];
     return [...local, ...actions, ...remote];
-  }, [query, q, me.data?.permissions, server.data, t, recent]);
+  }, [query, q, me.data?.permissions, me.data?.modules, server.data, t, recent]);
   const groups = groupHits(hits);
   const flat = groups.flatMap((g) => g.hits);
   const current = Math.min(active, Math.max(flat.length - 1, 0));

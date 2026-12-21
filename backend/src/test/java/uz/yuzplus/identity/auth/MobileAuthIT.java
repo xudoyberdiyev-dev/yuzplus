@@ -170,6 +170,26 @@ class MobileAuthIT {
     }
 
     @Test
+    void driverAppModuleOffRefusesLoginAndOpenTokens() throws Exception {
+        // KS1-2: «Haydovchi ilovasi» moduli oʻchiq — kirish ham, ochiq token ham 403 module.off; yoqilgach yana ishlaydi
+        String login = newEmployee("DRIVER", false);
+        String token = token(login);
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_driver_app'").update();
+        try {
+            mvc.perform(post("/api/mobile/auth/login").contentType(MediaType.APPLICATION_JSON).content(body(login, PASSWORD)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            assertThat(tokens(login)).isEqualTo(1);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_driver_app'").update();
+        }
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+    }
+
+    @Test
     void logoutRevokesOnlyThisDevice() throws Exception {
         String login = newEmployee("DRIVER", false);
         String phone1 = token(login);

@@ -316,16 +316,23 @@ class PlatformController {
             throw YuzplusException.conflict("module.soon");
         }
         Tenant tenant = tenantOf(id);
-        Boolean old = TenantContext.callAs(tenant, () -> {
-            Boolean before = jdbc.sql("SELECT enabled FROM company_feature WHERE key = :k").param("k", m.key()).query(Boolean.class)
-                    .optional().orElse(null);
-            jdbc.sql("""
+        boolean changed = TenantContext.callAs(tenant, () -> {
+            // KS1-2: markirovka bosqichidagi buyurtmalar bor ekan — modulni oʻchirib boʻlmaydi (ular toʻxtab qoladi)
+            if (!value && m == CompanyModule.MARKING) {
+                long busy = jdbc.sql("SELECT count(*) FROM sales_order WHERE status = 'MARKING'").query(Long.class).single();
+                if (busy > 0) {
+                    throw YuzplusException.conflict("module.markingBusy", busy);
+                }
+            }
+            // Bitta soʻrov: qator faqat yangi yozilganda yoki qiymat haqiqatan oʻzgarganda qaytadi (parallel bosishda audit takrorlanmaydi)
+            return !jdbc.sql("""
                     INSERT INTO company_feature (key, enabled, updated_at) VALUES (:k, :v, now())
-                    ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = NULL, updated_at = now()""")
-                    .param("k", m.key()).param("v", value).update();
-            return before;
+                    ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_by = NULL, updated_at = now()
+                    WHERE company_feature.enabled IS DISTINCT FROM EXCLUDED.enabled
+                    RETURNING key""")
+                    .param("k", m.key()).param("v", value).query(String.class).list().isEmpty();
         });
-        if (old == null || old != value) {
+        if (changed) {
             admins.audit(admins.currentAccountId(), "platform.companyModule", id, Map.of("module", m.key(), "enabled", value),
                     request.getRemoteAddr());
         }
