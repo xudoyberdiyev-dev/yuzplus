@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { NoTripExpensesSection } from "@/features/trip-expenses/no-trip-section";
-import { ArrowLeftRight, Banknote, Fuel, Landmark, LockKeyhole, Plus, Smartphone, UserRound, UserRoundX } from "lucide-react";
+import { ArrowLeftRight, Banknote, Fuel, Landmark, LockKeyhole, Plus, ShieldCheck, Smartphone, UserRound, UserRoundX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { can } from "@/features/auth/can";
+import { useFeature } from "@/features/auth/use-feature";
 import { useMe } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -34,6 +35,7 @@ import { PAYMENT_MT, useAccounts, useAllAccounts } from "./api";
 export function CashPage() {
   const t = useTranslations("cash.page");
   const me = useMe();
+  const v2 = useFeature("new_features");
   const branches = useBranchList();
   const selectedBranch = useBranchStore((s) => s.branchId);
   const allowed = can(me.data, "cash.view");
@@ -133,6 +135,11 @@ export function CashPage() {
           {can(me.data, "shortage.view") ? (
             <Button variant="secondary" icon={UserRoundX} onClick={() => router.push("/cash/shortages")}>
               {t("shortages")}
+            </Button>
+          ) : null}
+          {v2 && (can(me.data, "shortage.view") || can(me.data, "approvals.director")) ? (
+            <Button variant="secondary" icon={ShieldCheck} onClick={() => router.push("/cash/custody")}>
+              {t("custody")}
             </Button>
           ) : null}
           {canClose && !overall && kassas.length > 0 ? (
