@@ -218,6 +218,9 @@
   }, {
     "description" : "Kassa, Terminal va bank hisoblari",
     "name" : "money-accounts"
+  }, {
+    "description" : "Bu hafta olmagan mijozlar — qoʻngʻiroq roʻyxati",
+    "name" : "lapsed-customers"
   } ],
   "paths" : {
     "/api/advance-offsets/customer" : {
@@ -7650,6 +7653,74 @@
         },
         "summary" : "Bitta operator KPI kartasi (Direktor)",
         "tags" : [ "kpi" ]
+      }
+    },
+    "/api/lapsed-customers" : {
+      "get" : {
+        "description" : "TK-1: odatiy buyurtma oraligʻidan oʻtgan mijozlar (oxirgi 180 kun, kamida 3 xil buyurtma kuni, oraliq ≤ 45 kun; kechikish — oraliq + max(2, ⌈oraliq/2⌉) kundan koʻp). Avval bugun qoʻngʻiroq qilinishi kerak boʻlganlar, oylik savdosi kattasi birinchi. Filial xodimi — oʻz filiali; zona cheklovli operator — oʻz zonasi.",
+        "operationId" : "lapsedCustomers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LapsedView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qoʻngʻiroq roʻyxati",
+        "tags" : [ "lapsed-customers" ]
+      }
+    },
+    "/api/lapsed-customers/{customerId}/calls" : {
+      "post" : {
+        "description" : "TK-1: qoʻngʻiroq belgisi (gaplashdi / javob bermadi, izoh ixtiyoriy). Javob bermagan mijoz ertaga yana roʻyxatda; gaplashilgani — odatiy oraliq oʻtgach (shu orada buyurtma bermasa).",
+        "operationId" : "lapsedCall",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "customerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CallRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LapsedCall"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qoʻngʻiroq qildim",
+        "tags" : [ "lapsed-customers" ]
       }
     },
     "/api/marking/codes" : {
@@ -28911,6 +28982,26 @@
         },
         "required" : [ "date", "incoming", "outgoing" ]
       },
+      "CallRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Boʻsh — xodimning oʻz filiali"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "REACHED", "NO_ANSWER" ]
+          }
+        },
+        "required" : [ "note", "outcome" ]
+      },
       "CashAcceptRequest" : {
         "type" : "object",
         "properties" : {
@@ -36477,6 +36568,120 @@
           }
         },
         "required" : [ "boxes", "customer", "orderId", "orderNumber", "printedAt", "seller", "split", "total" ]
+      },
+      "LapsedCall" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "REACHED", "NO_ANSWER" ]
+          }
+        },
+        "required" : [ "at", "by", "outcome" ]
+      },
+      "LapsedRow" : {
+        "type" : "object",
+        "properties" : {
+          "avgOrder" : {
+            "type" : "string",
+            "description" : "Oʻrtacha buyurtma summasi («1250000.00»)"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "contactPerson" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "daysSince" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "due" : {
+            "type" : "boolean",
+            "description" : "Bugun qoʻngʻiroq qilish kerak (belgi yoʻq, javob bermagan yoki gaplashilganiga oraliq oʻtgan)"
+          },
+          "intervalDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Odatiy oraliq, kun (buyurtma kunlari orasidagi mediana)"
+          },
+          "lastCall" : {
+            "$ref" : "#/components/schemas/LapsedCall"
+          },
+          "lastOrderDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orders" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Oxirgi 180 kundagi buyurtmalar soni"
+          },
+          "overdueDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Odatiy oraliqdan necha kun oʻtdi"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "zone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "avgOrder", "branchId", "branchName", "customerId", "daysSince", "due", "intervalDays", "lastOrderDate", "name", "orders", "overdueDays" ]
+      },
+      "LapsedView" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "calledToday" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "due" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LapsedRow"
+            }
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "calledToday", "due", "rows", "today", "truncated" ]
       },
       "LastChange" : {
         "type" : "object",

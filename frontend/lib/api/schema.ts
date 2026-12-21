@@ -3415,6 +3415,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/lapsed-customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qoʻngʻiroq roʻyxati
+         * @description TK-1: odatiy buyurtma oraligʻidan oʻtgan mijozlar (oxirgi 180 kun, kamida 3 xil buyurtma kuni, oraliq ≤ 45 kun; kechikish — oraliq + max(2, ⌈oraliq/2⌉) kundan koʻp). Avval bugun qoʻngʻiroq qilinishi kerak boʻlganlar, oylik savdosi kattasi birinchi. Filial xodimi — oʻz filiali; zona cheklovli operator — oʻz zonasi.
+         */
+        get: operations["lapsedCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/lapsed-customers/{customerId}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qoʻngʻiroq qildim
+         * @description TK-1: qoʻngʻiroq belgisi (gaplashdi / javob bermadi, izoh ixtiyoriy). Javob bermagan mijoz ertaga yana roʻyxatda; gaplashilgani — odatiy oraliq oʻtgach (shu orada buyurtma bermasa).
+         */
+        post: operations["lapsedCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/codes": {
         parameters: {
             query?: never;
@@ -11788,38 +11828,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/lapsed-customers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["lapsedCustomers"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/lapsed-customers/{customerId}/calls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["lapsedCall"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13127,6 +13135,16 @@ export interface components {
             date: string;
             incoming: string;
             outgoing: string;
+        };
+        CallRequest: {
+            /**
+             * Format: int64
+             * @description Boʻsh — xodimning oʻz filiali
+             */
+            branchId?: number;
+            note: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER";
         };
         CashAcceptRequest: {
             /** Format: int64 */
@@ -16072,6 +16090,61 @@ export interface components {
             split: components["schemas"]["BoxSplit"];
             /** Format: int32 */
             total: number;
+        };
+        LapsedCall: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            note?: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER";
+        };
+        LapsedRow: {
+            /** @description Oʻrtacha buyurtma summasi («1250000.00») */
+            avgOrder: string;
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            contactPerson?: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: int32 */
+            daysSince: number;
+            /** @description Bugun qoʻngʻiroq qilish kerak (belgi yoʻq, javob bermagan yoki gaplashilganiga oraliq oʻtgan) */
+            due: boolean;
+            /**
+             * Format: int32
+             * @description Odatiy oraliq, kun (buyurtma kunlari orasidagi mediana)
+             */
+            intervalDays: number;
+            lastCall?: components["schemas"]["LapsedCall"];
+            /** Format: date */
+            lastOrderDate: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Oxirgi 180 kundagi buyurtmalar soni
+             */
+            orders: number;
+            /**
+             * Format: int32
+             * @description Odatiy oraliqdan necha kun oʻtdi
+             */
+            overdueDays: number;
+            phone?: string;
+            zone?: string;
+        };
+        LapsedView: {
+            /** Format: int64 */
+            branchId?: number;
+            /** Format: int32 */
+            calledToday: number;
+            /** Format: int32 */
+            due: number;
+            rows: components["schemas"]["LapsedRow"][];
+            /** Format: date */
+            today: string;
+            truncated: boolean;
         };
         LastChange: {
             /** Format: date-time */
@@ -23206,57 +23279,6 @@ export interface components {
             /** Format: int64 */
             warehouseId: number;
         };
-        LapsedCall: {
-            /** Format: date-time */
-            at: string;
-            by: string;
-            note?: string;
-            /** @enum {string} */
-            outcome: "REACHED" | "NO_ANSWER";
-        };
-        LapsedRow: {
-            avgOrder: string;
-            /** Format: int64 */
-            branchId: number;
-            branchName: string;
-            contactPerson?: string;
-            /** Format: int64 */
-            customerId: number;
-            /** Format: int32 */
-            daysSince: number;
-            due: boolean;
-            /** Format: int32 */
-            intervalDays: number;
-            lastCall?: components["schemas"]["LapsedCall"];
-            /** Format: date */
-            lastOrderDate: string;
-            name: string;
-            /** Format: int32 */
-            orders: number;
-            /** Format: int32 */
-            overdueDays: number;
-            phone?: string;
-            zone?: string;
-        };
-        LapsedView: {
-            /** Format: int64 */
-            branchId?: number;
-            /** Format: int32 */
-            calledToday: number;
-            /** Format: int32 */
-            due: number;
-            rows: components["schemas"]["LapsedRow"][];
-            /** Format: date */
-            today: string;
-            truncated: boolean;
-        };
-        CallRequest: {
-            /** Format: int64 */
-            branchId?: number;
-            note: string;
-            /** @enum {string} */
-            outcome: "REACHED" | "NO_ANSWER";
-        };
     };
     responses: never;
     parameters: never;
@@ -28127,6 +28149,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorKpiView"];
+                };
+            };
+        };
+    };
+    lapsedCustomers: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapsedView"];
+                };
+            };
+        };
+    };
+    lapsedCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapsedCall"];
                 };
             };
         };
@@ -39751,54 +39821,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
-                };
-            };
-        };
-    };
-    lapsedCustomers: {
-        parameters: {
-            query?: {
-                branchId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LapsedView"];
-                };
-            };
-        };
-    };
-    lapsedCall: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                customerId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CallRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LapsedCall"];
                 };
             };
         };
