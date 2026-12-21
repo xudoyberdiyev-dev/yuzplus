@@ -33,7 +33,8 @@ final class OpeningModels {
             @NotNull(message = "{validation.required}") Long zoneId,
             @NotBlank(message = "{validation.required}") @Size(max = 60) String batchNumber,
             @Schema(nullable = true) LocalDate producedOn,
-            @NotNull(message = "{validation.required}") LocalDate expiryDate,
+            @Schema(nullable = true, description = "KS4: majburiy; faqat «Partiya va muddat» moduli oʻchiq kompaniyada yuborilmaydi (muddatsiz)")
+                    LocalDate expiryDate,
             @NotBlank(message = "{validation.required}") @Pattern(regexp = "^\\d{1,16}(\\.\\d{1,2})?$", message = "{validation.money}")
                     String cost,
             boolean bonus,

@@ -136,7 +136,8 @@ class OpeningExcel {
                     throw new RowError("Partiya raqami 60 belgidan uzun.");
                 }
                 LocalDate produced = date(r.get("Ishlab chiqarilgan"), "Ishlab chiqarilgan", false);
-                LocalDate expiry = date(r.get("Yaroqlilik"), "Yaroqlilik", true);
+                // KS4: boʻsh boʻlsa — tekshiruv (validate) hal qiladi: modul yoqiq — xato, oʻchiq — muddatsiz partiya
+                LocalDate expiry = date(r.get("Yaroqlilik"), "Yaroqlilik", false);
                 boolean bonus = yes(text(r, "Bonus"));
                 String cost = money(text(r, "Tannarx"), bonus);
                 Integer qty = qty(text(r, "Soni"));

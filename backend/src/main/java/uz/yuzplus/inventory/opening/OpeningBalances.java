@@ -34,6 +34,9 @@ import uz.yuzplus.inventory.opening.OpeningModels.Status;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
+import uz.yuzplus.shared.feature.Expiry;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
@@ -56,7 +59,10 @@ class OpeningBalances {
     private final DocumentSequenceService numbers;
     private final Clock clock;
 
-    OpeningBalances(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Clock clock) {
+    private final Features features;
+
+    OpeningBalances(JdbcClient jdbc, StockLedger ledger, AuditLog audit, DocumentSequenceService numbers, Clock clock, Features features) {
+        this.features = features;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.audit = audit;
@@ -395,7 +401,8 @@ class OpeningBalances {
      * Qatorlarni tekshirish va yozish. Xato bo'lsa — {@link YuzplusException} (qator raqami bilan); chaqiruvchi tranzaksiyasi
      * qaytariladi. Import ham shu tekshiruvdan o'tadi.
      */
-    private void insertLines(long docId, long warehouseId, List<OpeningLineRequest> lines) {
+    private void insertLines(long docId, long warehouseId, List<OpeningLineRequest> requested) {
+        List<OpeningLineRequest> lines = withExpiry(requested);
         List<String> errors = validate(warehouseId, lines);
         if (!errors.isEmpty()) {
             throw YuzplusException.badRequest("opening.lineInvalid", errors.getFirst());
@@ -430,7 +437,17 @@ class OpeningBalances {
      *   <li>bir hujjatda (mahsulot, partiya, zona) takrorlanmaydi; bir partiya — bitta yaroqlilik, tannarx va bonus belgisi.</li>
      * </ul>
      */
-    List<String> validate(long warehouseId, List<OpeningLineRequest> lines) {
+    /** KS4: «Partiya va muddat» moduli oʻchiq kompaniyada muddatsiz qator — {@link Expiry#NONE}; yoqiq boʻlsa muddat majburiy. */
+    private List<OpeningLineRequest> withExpiry(List<OpeningLineRequest> lines) {
+        if (lines.stream().allMatch(l -> l.expiryDate() != null) || features.isOn(CompanyModule.BATCH_EXPIRY)) {
+            return lines;
+        }
+        return lines.stream().map(l -> l.expiryDate() != null ? l : new OpeningLineRequest(l.productId(), l.zoneId(), l.batchNumber(),
+                l.producedOn(), Expiry.NONE, l.cost(), l.bonus(), l.qty())).toList();
+    }
+
+    List<String> validate(long warehouseId, List<OpeningLineRequest> requested) {
+        List<OpeningLineRequest> lines = withExpiry(requested);
         List<String> errors = new ArrayList<>();
         if (lines.size() > OpeningModels.MAX_LINES) {
             errors.add("qatorlar soni " + OpeningModels.MAX_LINES + " dan oshmasin");

@@ -296,6 +296,30 @@ class OpeningBalanceIT {
     }
 
     @Test
+    void batchExpiryModuleOffAllowsOpeningWithoutExpiry() throws Exception {
+        // KS4: muddat majburiy; «Partiya va muddat» moduli oʻchiq — muddatsiz partiya (9999-12-31)
+        Place p = place();
+        Product a = product("BQ muddatsiz", false);
+        Cookie admin = loginAs("ADMIN", null);
+        String noExpiry = line(a.id(), p.main(), "M-0", "x", "100", false, 3).replace("\"expiryDate\":\"x\",", "");
+        send(post("/api/opening-balances"), admin, doc(p, noExpiry))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("opening.lineInvalid"));
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_batch_expiry'").update();
+        try {
+            long doc = id(send(post("/api/opening-balances"), admin, doc(p, noExpiry))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.lines[0].expiryDate").value("9999-12-31"))
+                    .andExpect(jsonPath("$.expiredLines").value(0))
+                    .andReturn());
+            send(post("/api/opening-balances/" + doc + "/post"), admin, "").andExpect(status().isOk());
+            assertThat(stock(p.main(), a.id())).isEqualTo(3);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_batch_expiry'").update();
+        }
+    }
+
+    @Test
     void rulesAreCheckedPerLine() throws Exception {
         Place p = place();
         Place other = place();

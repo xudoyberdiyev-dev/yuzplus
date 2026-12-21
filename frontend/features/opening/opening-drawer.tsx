@@ -21,6 +21,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { moduleShown } from "@/features/auth/use-feature";
 import { formatIsoDate, parseMoneyInput, parseUzDate, todayTashkent } from "@/features/counterparties/api";
 import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { useBranchList, useWarehouses, zoneLabel, useWarehouseOptions } from "@/features/organization/api";
@@ -141,6 +142,8 @@ function Editor({
   const t = useTranslations("opening");
   const KIND = t("title");
   const me = useMe();
+  // KS4: «Partiya va muddat» moduli oʻchiq — partiya muddatsiz (server 9999-12-31 yozadi)
+  const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const warehouses = useWarehouses();
   const branches = useBranchList();
   const save = useSaveOpening();
@@ -193,8 +196,8 @@ function Editor({
     const out = [];
     for (const [i, l] of lines.entries()) {
       const where = t("errors.where", { row: String(i + 1), name: l.productName });
-      const expiry = parseUzDate(l.expiryDate);
-      if (!expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
+      const expiry = expiryOn ? parseUzDate(l.expiryDate) : undefined;
+      if (expiryOn && !expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
       const produced = parseUzDate(l.producedOn);
       if (produced === null) return (setLocal(t("errors.lineProduced", { where })), null);
       const cost = l.bonus ? "0" : parseMoneyInput(l.cost);
@@ -206,7 +209,7 @@ function Editor({
         zoneId: l.zoneId,
         batchNumber: l.batchNumber.trim(),
         producedOn: produced,
-        expiryDate: expiry,
+        expiryDate: expiry ?? undefined,
         cost,
         bonus: l.bonus,
         qty,
@@ -236,7 +239,7 @@ function Editor({
     if (!adding.product || !label) return setLocal(t("errors.product"));
     if (!adding.zone) return setLocal(t("errors.zone"));
     if (!adding.batch.trim()) return setLocal(t("errors.batch"));
-    if (!parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
+    if (expiryOn && !parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
     if (!adding.bonus && !parseMoneyInput(adding.cost)) return setLocal(t("errors.cost"));
     if (!/^\d+$/.test(adding.qty.trim()) || Number(adding.qty) < 1) return setLocal(t("errors.qty"));
     const line: DraftLine = {
@@ -387,13 +390,15 @@ function Editor({
             onChange={(v) => setAdding((a) => ({ ...a, produced: v }))}
             placeholder="KK.OO.YYYY"
           />
-          <TextField
-            variant="date"
-            label={t("drawer.expiry")}
-            value={adding.expiry}
-            onChange={(v) => setAdding((a) => ({ ...a, expiry: v }))}
-            placeholder="KK.OO.YYYY"
-          />
+          {expiryOn ? (
+            <TextField
+              variant="date"
+              label={t("drawer.expiry")}
+              value={adding.expiry}
+              onChange={(v) => setAdding((a) => ({ ...a, expiry: v }))}
+              placeholder="KK.OO.YYYY"
+            />
+          ) : null}
           <TextField
             label={t("drawer.qty")}
             value={adding.qty}
@@ -452,7 +457,7 @@ function Editor({
               <th className="px-3 py-2 font-medium">{t("drawer.product")}</th>
               <th className="px-3 py-2 font-medium">{t("drawer.zone")}</th>
               <th className="px-3 py-2 font-medium">{t("drawer.batch")}</th>
-              <th className="px-3 py-2 font-medium">{t("drawer.expiry")}</th>
+              {expiryOn ? <th className="px-3 py-2 font-medium">{t("drawer.expiry")}</th> : null}
               <th className="px-3 py-2 text-right font-medium">{t("drawer.qty")}</th>
               {showCost ? <th className="px-3 py-2 text-right font-medium">{t("drawer.costColumn")}</th> : null}
               {editable ? <th className="w-10" /> : null}
@@ -481,15 +486,17 @@ function Editor({
                         {l.bonus ? <Badge tone="info">{t("drawer.bonus")}</Badge> : null}
                       </span>
                     </td>
-                    <td className="px-3 py-2 tabular-nums">
-                      {expired ? (
-                        <Badge tone="danger" icon={CircleAlert}>
-                          {t("drawer.expired", { date: l.expiryDate })}
-                        </Badge>
-                      ) : (
-                        l.expiryDate
-                      )}
-                    </td>
+                    {expiryOn ? (
+                      <td className="px-3 py-2 tabular-nums">
+                        {expired ? (
+                          <Badge tone="danger" icon={CircleAlert}>
+                            {t("drawer.expired", { date: l.expiryDate })}
+                          </Badge>
+                        ) : (
+                          l.expiryDate
+                        )}
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2 text-right tabular-nums">{/^\d+$/.test(l.qty) ? formatQuantity(Number(l.qty)) : l.qty}</td>
                     {showCost ? (
                       <td className="px-3 py-2 text-right tabular-nums">
