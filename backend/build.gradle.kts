@@ -61,6 +61,9 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     systemProperty("user.timezone", "Asia/Tashkent")
+    // 21.12: kontekstlar koʻpayib CI’da OutOfMemoryError (ApiDocsDisabledIT) — kesh chegarasi (LRU yopadi) va aniq heap
+    systemProperty("spring.test.context.cache.maxSize", "12")
+    maxHeapSize = "4g"
     // Testlarda xodim chegarasi oʻchiq (koʻp IT xodim yaratadi); chegara EmployeeLimitIT da alohida tekshiriladi
     systemProperty("yuzplus.employees.limit", "0")
     // SetupIT boʻsh bazani kutadi (kompaniya yoʻq) — @Order bilan birinchi ishlaydi; qolganlari topilish tartibida
