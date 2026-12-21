@@ -6389,6 +6389,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payments/customer/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** V2-M4-8: MT cheklari (skrinshot / bank hujjati) */
+        get: operations["receiptList"];
+        put?: never;
+        /**
+         * V2-M4-8: chek qoʻshish
+         * @description JPEG/PNG/WEBP/PDF, ≤ 5 MB, bitta MT ga ≤ 5 ta; bekor qilingan MT ga — yoʻq.
+         */
+        post: operations["receiptAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/payments/customer/{id}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** V2-M4-8: chek faylini koʻrish */
+        get: operations["receiptFile"];
+        put?: never;
+        post?: never;
+        /**
+         * V2-M4-8: chekni oʻchirish
+         * @description Faqat qoralama MT da.
+         */
+        delete: operations["receiptDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments/overview": {
         parameters: {
             query?: never;
@@ -18825,6 +18867,20 @@ export interface components {
         PaymentPostRequest: {
             /** @description Bo'sh — avtomatik (eng eski qarzdan); berilsa — qo'lda taqsimot, ortig'i avans */
             allocations?: components["schemas"]["PaymentAllocationRequest"][];
+        };
+        PaymentReceipt: {
+            contentType: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            sizeBytes: number;
+        };
+        PaymentReceiptAdded: {
+            /** Format: int64 */
+            id: number;
         };
         PaymentRequest: {
             /** Format: int64 */
@@ -32887,6 +32943,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaymentDetail"];
                 };
+            };
+        };
+    };
+    receiptList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReceipt"][];
+                };
+            };
+        };
+    };
+    receiptAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReceiptAdded"];
+                };
+            };
+        };
+    };
+    receiptFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                receiptId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    receiptDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                receiptId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

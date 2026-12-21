@@ -13817,6 +13817,145 @@
         "tags" : [ "payments" ]
       }
     },
+    "/api/payments/customer/{id}/receipts" : {
+      "get" : {
+        "operationId" : "receiptList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PaymentReceipt"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V2-M4-8: MT cheklari (skrinshot / bank hujjati)",
+        "tags" : [ "payments" ]
+      },
+      "post" : {
+        "description" : "JPEG/PNG/WEBP/PDF, ≤ 5 MB, bitta MT ga ≤ 5 ta; bekor qilingan MT ga — yoʻq.",
+        "operationId" : "receiptAdd",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentReceiptAdded"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "V2-M4-8: chek qoʻshish",
+        "tags" : [ "payments" ]
+      }
+    },
+    "/api/payments/customer/{id}/receipts/{receiptId}" : {
+      "delete" : {
+        "description" : "Faqat qoralama MT da.",
+        "operationId" : "receiptDelete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "receiptId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "V2-M4-8: chekni oʻchirish",
+        "tags" : [ "payments" ]
+      },
+      "get" : {
+        "operationId" : "receiptFile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "receiptId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V2-M4-8: chek faylini koʻrish",
+        "tags" : [ "payments" ]
+      }
+    },
     "/api/payments/overview" : {
       "get" : {
         "operationId" : "overview_3",
@@ -42740,6 +42879,40 @@
             "minItems" : 0
           }
         }
+      },
+      "PaymentReceipt" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "contentType", "createdAt", "createdBy", "id", "sizeBytes" ]
+      },
+      "PaymentReceiptAdded" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id" ]
       },
       "PaymentRequest" : {
         "type" : "object",

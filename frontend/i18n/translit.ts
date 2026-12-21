@@ -50,6 +50,8 @@ const ABBR: Record<string, string> = { YB: "ЕБ", Online: "Онлайн", onlin
 const KEEP = new Set([
   "PDF",
   "JPG",
+  "JPEG",
+  "WEBP",
   "PNG",
   "MB",
   "SVG",

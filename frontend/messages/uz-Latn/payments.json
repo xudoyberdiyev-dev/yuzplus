@@ -368,6 +368,24 @@
     "h_send": "tasdiqlashga yubordi",
     "h_post": "tasdiqladi",
     "h_return": "qoralamaga qaytardi",
-    "h_cancel": "bekor qildi"
+    "h_cancel": "bekor qildi",
+    "h_receiptAdd": "chek qoʻshdi",
+    "h_receiptDelete": "chekni oʻchirdi",
+    "rcTitle": "Chek va dalillar",
+    "rcHint": "Onlayn yoki bank orqali toʻlovda chek skrinshotini yoki bank hujjatini qoʻshing — akt sverkada dalil boʻladi.",
+    "rcEmpty": "Chek yuklanmagan",
+    "rcAdd": "Chek qoʻshish",
+    "rcImage": "Rasm",
+    "rcPdf": "PDF",
+    "rcOpen": "Ochish",
+    "rcDelete": "Oʻchirish",
+    "rcMeta": "{who} · {at}",
+    "rcAdded": "Chek qoʻshildi",
+    "rcDeleted": "Chek oʻchirildi",
+    "rcLimit": "Koʻpi bilan {n} ta chek",
+    "rcTooBig": "Fayl 5 MB dan katta. Kichikroq skrinshot yoki PDF tanlang.",
+    "rcBadType": "Faqat JPEG, PNG, WEBP rasm yoki PDF. Boshqa faylni tanlang.",
+    "rcLoadErr": "Cheklar yuklanmadi. Sahifani yangilang.",
+    "rcLocked": "Oʻtkazilgan toʻlovning chekini oʻchirib boʻlmaydi"
   }
 }

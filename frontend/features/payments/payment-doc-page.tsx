@@ -51,6 +51,8 @@ import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
+import { useFeature } from "@/features/auth/use-feature";
+import { PaymentReceipts } from "./payment-receipts";
 import {
   PAYMENT_CANCEL,
   PAYMENT_MT,
@@ -179,6 +181,7 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
   const status: Status = doc?.status ?? "DRAFT";
   const createPerm = kind === "mt" ? PAYMENT_MT : PAYMENT_YT;
   const editable = status === "DRAFT" && can(me.data, createPerm);
+  const v2 = useFeature("new_features");
   // Taqsimot jadvali: qoralamada va «Tasdiqlashda» (YT — taqsimot tasdiqlashda qilinadi; Filial rahbari oʻzgartira oladi)
   const allocMode = editable || status === "PENDING";
   const allocEditable = editable || (status === "PENDING" && can(me.data, PAYMENT_YT_APPROVE));
@@ -788,6 +791,9 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
               {t("pickParty")}
             </div>
           )}
+          {v2 && kind === "mt" && doc ? (
+            <PaymentReceipts paymentId={doc.id} status={doc.status} canEdit={can(me.data, PAYMENT_MT)} />
+          ) : null}
         </aside>
       </div>
 
@@ -915,13 +921,18 @@ function Editor({ kind, doc }: { kind: PayKind; doc: Doc | null }) {
   );
 }
 
-const HISTORY: Record<string, "h_create" | "h_change" | "h_send" | "h_post" | "h_return" | "h_cancel"> = {
+const HISTORY: Record<
+  string,
+  "h_create" | "h_change" | "h_send" | "h_post" | "h_return" | "h_cancel" | "h_receiptAdd" | "h_receiptDelete"
+> = {
   create: "h_create",
   update: "h_change",
   send: "h_send",
   post: "h_post",
   return: "h_return",
   cancel: "h_cancel",
+  receiptAdd: "h_receiptAdd",
+  receiptDelete: "h_receiptDelete",
 };
 
 /** «Tarix» yorligʻi (prototip `HistoryTimeline`): audit jurnalidan, kunlar boʻyicha. */

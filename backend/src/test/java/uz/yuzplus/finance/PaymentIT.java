@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -29,6 +31,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -519,5 +522,91 @@ class PaymentIT {
         mvc.perform(get("/api/payments/overview").param("branchId", "" + b).cookie(stranger))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rows.length()").value(0));
+    }
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+    private static final byte[] PDF = "%PDF-1.4 sinov".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    private ResultActions upload(long payment, Cookie who, String name, String type, byte[] data) throws Exception {
+        return mvc.perform(multipart("/api/payments/customer/" + payment + "/receipts").file(new MockMultipartFile("file", name, type, data))
+                .with(csrf()).cookie(who));
+    }
+
+    /** V2-M4-8: MT cheki — tur/hajm/mazmun tekshiruvi, 5 ta chegarasi, filial, oʻchirish faqat qoralamada, bekor qilinganga qoʻshilmaydi. */
+    @Test
+    void paymentReceiptsAreEvidenceOnlyDraftCanDelete() throws Exception {
+        long b = branch();
+        long other = branch();
+        long c = customer();
+        Cookie cashier = loginAs("CASHIER", b);
+        Cookie stranger = loginAs("CASHIER", other);
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        Cookie picker = loginAs("PICKER", b);
+        long k = kassa(cashier, b);
+        debt(b, c, 9_300_001L, "5000.00", today().minusDays(3));
+        long p = id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "3000")).andExpect(status().isCreated()).andReturn());
+
+        // Notoʻgʻri tur, mazmuni mos kelmaydigan fayl, boʻsh fayl
+        upload(p, cashier, "a.txt", "text/plain", "salom".getBytes()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.receiptInvalid"));
+        upload(p, cashier, "a.png", "image/png", "%PDF-soxta".getBytes()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.receiptInvalid"));
+        upload(p, cashier, "a.png", "image/png", new byte[0]).andExpect(status().isBadRequest());
+        upload(p, cashier, "a.jpg", "image/jpeg", PNG).andExpect(status().isBadRequest());
+        upload(p, cashier, "a.webp", "image/webp", PNG).andExpect(status().isBadRequest());
+        byte[] big = new byte[5 * 1024 * 1024 + 1];
+        System.arraycopy(PNG, 0, big, 0, PNG.length);
+        upload(p, cashier, "big.png", "image/png", big).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.receiptInvalid"));
+        // Boshqa filial — koʻrinmaydi; ruxsatsiz rol — 403
+        upload(p, stranger, "a.png", "image/png", PNG).andExpect(status().isNotFound());
+        upload(p, picker, "a.png", "image/png", PNG).andExpect(status().isForbidden());
+
+        long r1 = id(upload(p, cashier, "chek.png", "image/png", PNG).andExpect(status().isCreated()).andReturn());
+        long r2 = id(upload(p, cashier, "bank.pdf", "application/pdf", PDF).andExpect(status().isCreated()).andReturn());
+        mvc.perform(get("/api/payments/customer/" + p + "/receipts").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(r1))
+                .andExpect(jsonPath("$[0].contentType").value("image/png"))
+                .andExpect(jsonPath("$[1].contentType").value("application/pdf"))
+                .andExpect(jsonPath("$[1].sizeBytes").value(PDF.length));
+        mvc.perform(get("/api/payments/customer/" + p + "/receipts").cookie(stranger)).andExpect(status().isNotFound());
+        MvcResult f = mvc.perform(get("/api/payments/customer/" + p + "/receipts/" + r1).cookie(cashier))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(f.getResponse().getContentType()).isEqualTo("image/png");
+        assertThat(f.getResponse().getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(f.getResponse().getContentAsByteArray()).isEqualTo(PNG);
+        mvc.perform(get("/api/payments/customer/" + p + "/receipts/" + r1).cookie(stranger)).andExpect(status().isNotFound());
+
+        // 5 tadan ortigʻi — yoʻq
+        for (int i = 0; i < 3; i++) {
+            upload(p, cashier, "x.png", "image/png", PNG).andExpect(status().isCreated());
+        }
+        upload(p, cashier, "x.png", "image/png", PNG).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("payment.receiptTooMany"));
+
+        // Qoralamada oʻchirish mumkin (tarixda qoladi); faqat payments.mt bilan
+        mvc.perform(delete("/api/payments/customer/" + p + "/receipts/" + r2).with(csrf()).cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/payments/customer/" + p + "/receipts/" + r2).with(csrf()).cookie(cashier)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/payments/customer/" + p + "/receipts/" + r2).with(csrf()).cookie(cashier)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/" + p + "/history").cookie(manager))
+                .andExpect(jsonPath("$[?(@.action == 'payment.receiptAdd')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.action == 'payment.receiptDelete')]").isNotEmpty());
+
+        // Oʻtkazilgandan keyin oʻchirib boʻlmaydi (servis ham, baza trigger’i ham), lekin qoʻshish mumkin
+        send(post("/api/payments/customer/" + p + "/post"), cashier, "{}").andExpect(status().isOk());
+        mvc.perform(delete("/api/payments/customer/" + p + "/receipts/" + r1).with(csrf()).cookie(cashier)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("payment.receiptLocked"));
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM customer_payment_receipt WHERE id = :r").param("r", r1).update())
+                .hasMessageContaining("qoralama");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE customer_payment_receipt SET size_bytes = 1 WHERE id = :r").param("r", r1).update())
+                .hasMessageContaining("oʻzgartirib");
+
+        // Bekor qilingan MT ga yangi chek qoʻshilmaydi
+        long p2 = id(send(post("/api/payments/customer"), cashier, draft(b, c, k, "1000")).andReturn());
+        send(post("/api/payments/customer/" + p2 + "/cancel"), manager, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+        upload(p2, cashier, "c.png", "image/png", PNG).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("payment.receiptLocked"));
     }
 }
