@@ -44,5 +44,8 @@
     "i18n:cyrl": "node --experimental-strip-types --no-warnings scripts/i18n-cyrl.ts",
     "api:gen": "openapi-typescript ../frontend/lib/api/openapi.json -o src/lib/api-schema.ts"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "plist": "^5.0.1"
+  }
 }
