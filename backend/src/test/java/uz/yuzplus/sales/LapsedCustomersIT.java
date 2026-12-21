@@ -191,7 +191,8 @@ class LapsedCustomersIT {
                 .andExpect(jsonPath("$.rows[*].customerId", contains((int) foreign)));
 
         // Operator (clients.zoneOnly): faqat bugun oʻziga biriktirilgan zona mijozlari
-        Session operator = loginAs("OPERATOR", b);
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_LAPSED", "OPERATOR", "clients.zoneOnly");
+        Session operator = loginAs(zoneRole, b);
         mvc.perform(get(URL).cookie(operator.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$.rows").isEmpty());
         jdbc.sql("""
                 INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
@@ -209,7 +210,7 @@ class LapsedCustomersIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.outcome").value("NO_ANSWER"))
                 .andExpect(jsonPath("$.note").doesNotExist())
-                .andExpect(jsonPath("$.by").value("Sinov OPERATOR"));
+                .andExpect(jsonPath("$.by").value("Sinov " + zoneRole));
         mvc.perform(get(URL).cookie(manager.cookie()))
                 .andExpect(jsonPath("$.rows[*].customerId", contains((int) small, (int) big)))
                 .andExpect(jsonPath("$.due").value(1))
