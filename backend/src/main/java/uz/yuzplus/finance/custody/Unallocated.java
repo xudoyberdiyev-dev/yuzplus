@@ -42,6 +42,8 @@ class Unallocated {
         if (branchId != null && !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
+        // Filial filtri SQL’da (LIMIT dan oldin): bitta filialli xodim uchun — oʻz filiali
+        Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         LocalDate today = LocalDate.now(TASHKENT);
         return jdbc.sql("""
                 WITH own AS (
@@ -62,7 +64,7 @@ class Unallocated {
                     SELECT branch_id, counterparty_id, sum(open) FILTER (WHERE open > 0) AS debt FROM docs GROUP BY branch_id, counterparty_id
                 )
                 SELECT d.branch_id, d.counterparty_id, c.name AS customer, d.doc_type, d.doc_id, d.doc_number, -d.open AS amount,
-                       (d.at AT TIME ZONE 'Asia/Tashkent')::date AS day, coalesce(debt.debt, 0) AS customer_debt,
+                       coalesce(cp.payment_date, (d.at AT TIME ZONE 'Asia/Tashkent')::date) AS day, coalesce(debt.debt, 0) AS customer_debt,
                        e.full_name AS accepted_by, a.name AS account, cp.source
                 FROM docs d JOIN counterparty c ON c.id = d.counterparty_id
                 LEFT JOIN debt ON debt.branch_id = d.branch_id AND debt.counterparty_id = d.counterparty_id
@@ -72,7 +74,7 @@ class Unallocated {
                 WHERE d.open < 0
                 ORDER BY d.at, d.doc_id
                 LIMIT 500""")
-                .param("b", branchId)
+                .param("b", scope)
                 .query((rs, n) -> {
                     if (!actor.canAccessBranch(rs.getLong("branch_id"))) {
                         return null;

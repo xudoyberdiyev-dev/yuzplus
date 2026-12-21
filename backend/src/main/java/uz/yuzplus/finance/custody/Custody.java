@@ -119,6 +119,8 @@ class Custody implements CustodyJournal {
         if (branchId != null && !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
+        // Filial filtri SQL’da (LIMIT dan oldin): bitta filialli xodim uchun — oʻz filiali
+        Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         return jdbc.sql("""
                 SELECT g.pending_id, g.branch_id, g.to_id AS driver_id, e.full_name AS driver, g.order_id, o.number AS order_number, p.name AS product,
                        b.number AS batch, g.qty, g.value - coalesce(rc.value, 0) AS open_value, g.created_at, r.received_qty AS received,
@@ -130,7 +132,7 @@ class Custody implements CustodyJournal {
                 WHERE g.to_type = 'DRIVER' AND g.qty > coalesce(r.received_qty, 0)
                   AND (CAST(:b AS BIGINT) IS NULL OR g.branch_id = :b) AND (CAST(:d AS BIGINT) IS NULL OR g.to_id = :d)
                 ORDER BY g.created_at, g.id LIMIT 500""")
-                .param("b", branchId).param("d", driverId)
+                .param("b", scope).param("d", driverId)
                 .query((rs, n) -> {
                     if (!actor.canAccessBranch(rs.getLong("branch_id"))) {
                         return null;
@@ -167,6 +169,8 @@ class Custody implements CustodyJournal {
         if (branchId != null && !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
+        // Filial filtri SQL’da (LIMIT dan oldin): bitta filialli xodim uchun — oʻz filiali
+        Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         String sql = """
                 WITH m AS (
                     SELECT branch_id, to_id AS holder_id, amount, created_at FROM custody_entry
@@ -183,7 +187,7 @@ class Custody implements CustodyJournal {
                 ORDER BY g.balance DESC, g.holder_id""".formatted(NAME.formatted("g.h"));
         return jdbc.sql(sql)
                 .param("t", type.name())
-                .param("b", branchId)
+                .param("b", scope)
                 .query((rs, n) -> actor.canAccessBranch(rs.getLong("branch_id"))
                         ? new CustodyBalance(type, rs.getLong("holder_id"), rs.getString("name"), rs.getLong("branch_id"),
                                 new Money(rs.getBigDecimal("balance")).toString(), rs.getTimestamp("last_at").toInstant())
@@ -200,6 +204,8 @@ class Custody implements CustodyJournal {
         if (branchId != null && !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
         }
+        // Filial filtri SQL’da (LIMIT dan oldin): bitta filialli xodim uchun — oʻz filiali
+        Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         if (holderId != null && type == null) {
             throw YuzplusException.badRequest("validation.required");
         }
@@ -215,7 +221,7 @@ class Custody implements CustodyJournal {
                                                    OR (x.to_type = :t AND (CAST(:h AS BIGINT) IS NULL OR x.to_id = :h)))
                 ORDER BY x.id DESC LIMIT 500""".formatted(NAME.formatted("x.from"), NAME.formatted("x.to"));
         return jdbc.sql(sql)
-                .param("b", branchId)
+                .param("b", scope)
                 .param("trip", tripId)
                 .param("t", type == null ? null : type.name())
                 .param("h", holderId)
