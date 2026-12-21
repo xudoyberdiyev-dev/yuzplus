@@ -30,6 +30,7 @@ import {
   type WriteOffDetail,
 } from "./api";
 import { WriteOffStatusBadge } from "./write-offs-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 type Line = WriteOffDetail["lines"][number];
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
@@ -52,6 +53,7 @@ export function WriteOffDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: WriteOffDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("writeOffs");
   const td = useTranslations("writeOffs.doc");
   const tw = useTranslations("warehouseTransfers.doc");
@@ -88,7 +90,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "zone", title: tw("cFromZone"), render: () => <ZoneCell name={doc.zone.name} /> },
     {
       key: "qty",

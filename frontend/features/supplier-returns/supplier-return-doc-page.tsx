@@ -30,6 +30,7 @@ import {
 } from "./api";
 import { BonusBadge } from "./supplier-return-drawer";
 import { SupplierReturnStatusBadge } from "./supplier-returns-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 type Line = SupplierReturnDetail["lines"][number];
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
@@ -52,6 +53,7 @@ export function SupplierReturnDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: SupplierReturnDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("supplierReturns");
   const td = useTranslations("supplierReturns.doc");
   const tw = useTranslations("warehouseTransfers.doc");
@@ -90,7 +92,7 @@ function View({ doc }: { doc: SupplierReturnDetail }) {
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "zone", title: tw("cFromZone"), render: () => <ZoneCell name={doc.zone.name} /> },
     {
       key: "qty",

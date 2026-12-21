@@ -221,6 +221,19 @@ const columns: TableColumn<Row>[] = [
 ];
 
 describe("Table", () => {
+  it("KS4: hidden ustun koʻrsatilmaydi", () => {
+    render(
+      <Table
+        caption="Mahsulotlar"
+        columns={[...columns, { key: "exp", title: "Yaroqlilik", hidden: true, render: () => "31.12.2027" }]}
+        rows={rows}
+        rowKey={(r) => r.id}
+      />,
+    );
+    expect(screen.queryByRole("columnheader", { name: /Yaroqlilik/ })).toBeNull();
+    expect(screen.queryByText("31.12.2027")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /Qoldiq/ })).toBeInTheDocument();
+  });
   it("saralash, tanlash va ommaviy panel", async () => {
     const onSort = vi.fn();
     function Wrapper() {

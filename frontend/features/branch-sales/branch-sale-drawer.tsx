@@ -34,6 +34,7 @@ import {
   type BranchSaleLine,
 } from "./api";
 import { BranchSaleShortagePanel } from "./shortage-panel";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -58,6 +59,7 @@ export function BranchSaleDrawer(props: { id: number | null; onClose: () => void
 }
 
 function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("branchSales");
   const tw = useTranslations("warehouseTransfers");
   const fail = (e: unknown) => toast({ tone: "danger", title: tw("failed"), description: describeError(e).message ?? tw("retryHint") });
@@ -76,7 +78,7 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
     { key: "productCode", title: tw("col.code"), mono: true },
     { key: "productName", title: tw("col.product"), wrap: true },
     { key: "batchNumber", title: tw("col.batch"), mono: true },
-    { key: "expiryDate", title: tw("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: tw("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "qty", title: tw("col.sent"), align: "right", render: (l) => formatQuantity(l.qty) },
     ...(received
       ? [
@@ -332,6 +334,7 @@ export function BranchSaleReceiveModal({ doc, onClose }: { doc: BranchSaleDetail
 }
 
 function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("branchSales");
   const tw = useTranslations("warehouseTransfers");
   const lineError = useLineErrorText();
@@ -358,7 +361,7 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (i
   const columns: TableColumn<ZoneStockRow>[] = [
     { key: "productName", title: tw("col.product"), wrap: true },
     { key: "batchNumber", title: tw("col.batch"), mono: true },
-    { key: "expiryDate", title: tw("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: tw("col.expiry"), render: (r) => day(r.expiryDate) },
     { key: "qty", title: tw("col.stock"), align: "right", render: (r) => formatQuantity(r.qty) },
     { key: "reserved", title: tw("col.reserved"), align: "right", render: (r) => (r.reserved ? formatQuantity(r.reserved) : "—") },
     {

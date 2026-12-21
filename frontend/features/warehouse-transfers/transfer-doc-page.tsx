@@ -38,6 +38,7 @@ import { TRANSFER_FS } from "@/features/branch-sales/api";
 import { AutosaveNote, OkDraftForm, type SaveState } from "./ok-draft-form";
 import { ShortagePanel } from "./shortage-panel";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -89,6 +90,7 @@ export function WarehouseTransferDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: WarehouseTransferDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tr = useTranslations("warehouseTransfers.rcv");
@@ -131,7 +133,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
       ),
     },
     { key: "batchNumber", title: t("cBatch"), mono: true },
-    { key: "expiryDate", title: t("cExpiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("cExpiry"), render: (l) => day(l.expiryDate) },
     { key: "fromZone", title: t("cFromZone"), render: () => <ZoneCell name={doc.fromZone.name} /> },
     {
       key: "qty",

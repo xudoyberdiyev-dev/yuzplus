@@ -92,6 +92,7 @@ import {
   type StartError,
 } from "./doc-model";
 import { InventoryCountStatusBadge } from "./inventory-counts-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const ZONE_ICON: Record<string, LucideIcon> = {
   RECEIVING: PackageOpen,
@@ -697,6 +698,7 @@ function errText(t: T, e: StartError): string {
 // ===== Sanoq / Tekshirish / Yakunlangan =====
 
 function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("inventoryCounts");
   const me = useMe();
   const warehouses = useWarehouses("all");
@@ -853,6 +855,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
     { key: "b", title: t("doc.cBatch"), mono: true, render: (l) => l.batchNumber },
     {
       key: "e",
+      hidden: !expiryOn,
       title: t("doc.cExp"),
       render: (l) => <span className={l.expiryDate < todayIso() ? "text-danger" : "text-text-secondary"}>{day(l.expiryDate)}</span>,
     },

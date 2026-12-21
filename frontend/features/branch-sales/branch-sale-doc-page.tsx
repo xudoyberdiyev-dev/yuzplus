@@ -34,6 +34,7 @@ import {
 import { AutosaveNote, OkDraftForm, type SaveState } from "@/features/warehouse-transfers/ok-draft-form";
 import { BranchSaleReceiveModal } from "./branch-sale-drawer";
 import { BranchSaleShortagePanel } from "./shortage-panel";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -55,6 +56,7 @@ export function BranchSaleDocPage({ id }: { id: number }) {
 }
 
 function View({ doc }: { doc: BranchSaleDetail }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tb = useTranslations("branchSales");
@@ -98,7 +100,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
       ),
     },
     { key: "batchNumber", title: t("cBatch"), mono: true },
-    { key: "expiryDate", title: t("cExpiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("cExpiry"), render: (l) => day(l.expiryDate) },
     { key: "fromZone", title: t("cFromZone"), render: () => <ZoneCell name={doc.fromZone.name} /> },
     {
       key: "qty",

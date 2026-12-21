@@ -19,6 +19,7 @@ import { useBuyerWarehouses, useCreateBranchSale, useSellerZoneStock, useUpdateB
 import { useCreateWarehouseTransfer, useSourceZoneStock, useUpdateWarehouseTransfer } from "./api";
 import { draftKey, draftOf, fefo, type DraftDoc, type OkDraft } from "./doc-model";
 import { InfoRow, SideCard, ZoneCell } from "./transfer-doc-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -53,6 +54,7 @@ export function OkDraftForm({
   /** OK — filial ichida; FS — boshqa filial ombori (xaridor), hisob-faktura joʻnatishda. */
   kind?: "OK" | "FS";
 }) {
+  const expiryOn = useExpiryShown();
   const fs = kind === "FS";
   const tb = useTranslations("branchSales");
   const t = useTranslations("warehouseTransfers.edit");
@@ -149,7 +151,7 @@ export function OkDraftForm({
       ),
     },
     { key: "batchNumber", title: td("cBatch"), mono: true },
-    { key: "expiryDate", title: td("cExpiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: td("cExpiry"), render: (r) => day(r.expiryDate) },
     { key: "fromZone", title: td("cFromZone"), render: () => (from ? <ZoneCell name={from.name} /> : "—") },
     {
       key: "free",

@@ -37,6 +37,7 @@ import {
   type SupplierReturnReason,
 } from "./api";
 import { SupplierReturnStatusBadge } from "./supplier-returns-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 const zoneLabel = (z: { name: string; type: string }) => {
@@ -93,6 +94,7 @@ export function SupplierReturnDrawer(props: {
 }
 
 function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("supplierReturns");
   const me = useMe();
   const approve = useApproveSupplierReturn();
@@ -116,7 +118,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty) },
     ...(withAmount
       ? [
@@ -268,6 +270,7 @@ export function CreateForm({
   /** Toʻliq sahifa (prototip `StockDocs`, kind = qy, yangi hujjat). */
   page?: boolean;
 }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("supplierReturns");
   const lineError = useLineErrorText();
   const me = useMe();
@@ -315,7 +318,7 @@ export function CreateForm({
       ),
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (r) => day(r.expiryDate) },
     ...(withPrice
       ? [
           {

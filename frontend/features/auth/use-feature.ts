@@ -38,3 +38,9 @@ export function useModule(key: ModuleKey): boolean {
 export function moduleShown(me: { modules?: string[] } | undefined, key: ModuleKey): boolean {
   return me?.modules === undefined || me.modules.includes(key);
 }
+
+/** KS4: «Partiya va muddat» moduli — oʻchiq boʻlsa hujjat jadvallarida «Yaroqlilik» ustuni va muddat maydonlari koʻrsatilmaydi. */
+export function useExpiryShown(): boolean {
+  const me = useMe();
+  return moduleShown(me.data, "mod_batch_expiry");
+}

@@ -42,6 +42,7 @@ import {
 } from "./api";
 import { CustomerReturnStatusBadge } from "./customer-returns-page";
 import { QM_REASONS, qmLinesFrom, qmTotal, type QmLineError, type QmReason } from "./model";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -95,6 +96,7 @@ export function CustomerReturnDrawer(props: { id: number | null; onClose: () => 
 }
 
 function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClose: () => void; page?: boolean }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("customerReturns");
   const tc = useTranslations("common");
   const me = useMe();
@@ -113,7 +115,7 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
   const columns: TableColumn<Line>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty) },
     { key: "price", title: t("col.price"), align: "right", render: (l) => formatMoney(l.price) },
     { key: "amount", title: t("col.sum"), align: "right", render: (l) => formatMoney(l.amount) },
@@ -370,6 +372,7 @@ export function CreateForm({
   /** Toʻliq sahifa (prototip `StockDocs`, kind = qm, yangi hujjat). */
   page?: boolean;
 }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("customerReturns");
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
@@ -410,7 +413,7 @@ export function CreateForm({
   const columns: TableColumn<ReturnableLine>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (r) => day(r.expiryDate) },
     { key: "sold", title: t("col.sold"), align: "right", render: (r) => formatQuantity(r.sold) },
     { key: "returned", title: t("col.prior"), align: "right", render: (r) => formatQuantity(r.returned) },
     { key: "price", title: t("col.price"), align: "right", render: (r) => formatMoney(r.price) },

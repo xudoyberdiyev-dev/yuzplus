@@ -41,6 +41,7 @@ import {
 import { zkDraftKey, zkSteps, type ZkDraft } from "./doc-model";
 import { useLineErrorText } from "./line-error";
 import { ZoneTransferStatusBadge } from "./zone-transfers-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -61,6 +62,7 @@ export function NewZoneTransferFromUrl() {
 export type ZkPreset = ReturnType<typeof parseZkPreset>;
 
 export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneTransferDetail | null; preset?: ZkPreset }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("zoneTransfers");
   const td = useTranslations("warehouseTransfers.doc");
   const te = useTranslations("warehouseTransfers.edit");
@@ -190,7 +192,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
       ),
     },
     { key: "batchNumber", title: td("cBatch"), mono: true },
-    { key: "expiryDate", title: td("cExpiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: td("cExpiry"), render: (r) => day(r.expiryDate) },
     { key: "fromZone", title: td("cFromZone"), render: () => (from ? <ZoneCell name={from.name} /> : "—") },
     {
       key: "free",

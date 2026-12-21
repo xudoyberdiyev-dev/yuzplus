@@ -37,6 +37,7 @@ import {
   type WriteOffStockRow,
 } from "./api";
 import { WriteOffStatusBadge } from "./write-offs-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -61,6 +62,7 @@ export function WriteOffDrawer(props: { id: number | null; onClose: () => void; 
 }
 
 function View({ doc, onClose }: { doc: WriteOffDetail; onClose: () => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("writeOffs");
   const me = useMe();
   const approve = useApproveWriteOff();
@@ -74,7 +76,7 @@ function View({ doc, onClose }: { doc: WriteOffDetail; onClose: () => void }) {
     { key: "productCode", title: t("col.code"), mono: true },
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty) },
     ...(withCost
       ? [
@@ -234,6 +236,7 @@ export function CreateForm({
   /** Toʻliq sahifa (prototip `StockDocs`, kind = hc, yangi hujjat). */
   page?: boolean;
 }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("writeOffs");
   const lineError = useLineErrorText();
   const me = useMe();
@@ -264,6 +267,7 @@ export function CreateForm({
     { key: "batchNumber", title: t("col.batch"), mono: true },
     {
       key: "expiryDate",
+      hidden: !expiryOn,
       title: t("col.expiry"),
       render: (r) =>
         r.expired ? (

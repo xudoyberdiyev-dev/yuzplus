@@ -36,6 +36,7 @@ import {
 import { useReceiveErrorText } from "./receive-error";
 import { ShortagePanel } from "./shortage-panel";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
+import { useExpiryShown } from "@/features/auth/use-feature";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -60,6 +61,7 @@ export function WarehouseTransferDrawer(props: { id: number | null; onClose: () 
 }
 
 function View({ doc, onClose }: { doc: WarehouseTransferDetail; onClose: () => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers");
   const fail = (e: unknown) => toast({ tone: "danger", title: t("failed"), description: describeError(e).message ?? t("retryHint") });
   const me = useMe();
@@ -75,7 +77,7 @@ function View({ doc, onClose }: { doc: WarehouseTransferDetail; onClose: () => v
     { key: "productCode", title: t("col.code"), mono: true },
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (l) => day(l.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
     { key: "qty", title: t("col.sent"), align: "right", render: (l) => formatQuantity(l.qty) },
     ...(received
       ? [
@@ -289,6 +291,7 @@ export function ReceiveModal({ doc, onClose }: { doc: WarehouseTransferDetail; o
 }
 
 function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers");
   const lineError = useLineErrorText();
   const warehouses = useWarehouses();
@@ -313,7 +316,7 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (i
   const columns: TableColumn<ZoneStockRow>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
-    { key: "expiryDate", title: t("col.expiry"), render: (r) => day(r.expiryDate) },
+    { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (r) => day(r.expiryDate) },
     { key: "qty", title: t("col.stock"), align: "right", render: (r) => formatQuantity(r.qty) },
     { key: "reserved", title: t("col.reserved"), align: "right", render: (r) => (r.reserved ? formatQuantity(r.reserved) : "—") },
     {
