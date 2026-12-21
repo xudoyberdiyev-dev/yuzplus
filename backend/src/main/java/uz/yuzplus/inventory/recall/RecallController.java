@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.inventory.recall.RecallModels.RecallCloseRequest;
 import uz.yuzplus.inventory.recall.RecallModels.RecallCreateRequest;
 import uz.yuzplus.inventory.recall.RecallModels.RecallDetail;
 import uz.yuzplus.inventory.recall.RecallModels.RecallSummary;
@@ -66,6 +67,14 @@ class RecallController {
             + "(buyurtmalarga «Muammo»), sotuv zonalaridagi qoldiq Karantinga ZK bilan koʻchiriladi — bitta tranzaksiya.")
     RecallDetail create(@Valid @RequestBody RecallCreateRequest request) {
         return recalls.create(actor(), request);
+    }
+
+    @PostMapping("/{id}/close")
+    @PreAuthorize("hasAuthority('recall.manage')")
+    @Operation(summary = "Rekolkatsiyani yopish", description = "TK-4/4: kutilayotgan QM yoʻq va seriyadan omborlarda qoldiq qolmagan "
+            + "(QY bilan taʼminotchiga qaytarilgan yoki hisobdan chiqarilgan) boʻlsa — «Yopildi», seriya bloki olinadi.")
+    RecallDetail close(@PathVariable long id, @Valid @RequestBody RecallCloseRequest request) {
+        return recalls.close(actor(), id, request.note());
     }
 
     private Actor actor() {

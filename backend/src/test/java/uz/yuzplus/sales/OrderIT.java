@@ -3834,9 +3834,36 @@ class OrderIT {
         Cookie foreign = loginAs("WAREHOUSE_MANAGER", place().branchId());
         mvc.perform(get(url).cookie(foreign)).andExpect(jsonPath("$.length()").value(0));
         send(post(url), foreign, "").andExpect(jsonPath("$.created.length()").value(0));
-        // yopilgan rekolkatsiya — 409
-        jdbc.sql("UPDATE batch_recall SET status = 'CLOSED', closed_at = now(), closed_by = (SELECT min(id) FROM employee) WHERE id = :r")
-                .param("r", recall).update();
+        // TK-4/4 yopish: kutilayotgan QM → 409; qabul qilingach qoldiq bor → 409; begona filial → 403; hisobdan chiqarilgach → yopiladi
+        String close = "/api/recalls/" + recall + "/close";
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.pendingReturns"));
+        long qm1 = jdbc.sql("SELECT id FROM customer_return WHERE recall_id = :r AND customer_id = :c").param("r", recall).param("c", c1)
+                .query(Long.class).single();
+        send(post("/api/customer-returns/" + qm1 + "/approve"), keeper, "").andExpect(jsonPath("$.status").value("POSTED"));
+        mvc.perform(get("/api/recalls/" + recall).cookie(keeper))
+                .andExpect(jsonPath("$.report.customerReturned").value(7))
+                .andExpect(jsonPath("$.report.pendingReturns").value(0))
+                .andExpect(jsonPath("$.report.canClose").value(false));
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.stockLeft"));
+        send(post(close), foreign, "{}").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("recall.closeForeign"));
+        record Bal(long zone, long batch, int qty) {}
+        List<Bal> left = jdbc.sql("""
+                SELECT zone_id, batch_id, qty FROM stock_balance WHERE qty > 0
+                  AND batch_id IN (SELECT batch_id FROM batch_recall_batch WHERE recall_id = :r)""")
+                .param("r", recall).query((rs, n) -> new Bal(rs.getLong(1), rs.getLong(2), rs.getInt(3))).list();
+        tx.executeWithoutResult(st -> ledger.post(new DocRef("HS", recall, "HS-TST-" + recall),
+                left.stream().map(b -> Move.out(b.zone(), b.batch(), b.qty())).toList()));
+        send(post(close), keeper, "{\"note\":\" Hammasi yoʻq qilindi \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recall.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closeNote").value("Hammasi yoʻq qilindi"))
+                .andExpect(jsonPath("$.report.stockLeft").value(0))
+                .andExpect(jsonPath("$.report.outflows[*].docType", hasItem("HS")));
+        assertThat(jdbc.sql("SELECT count(*)::int FROM batch_recall_batch WHERE recall_id = :r AND active").param("r", recall)
+                .query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*)::int FROM audit_log WHERE action = 'recall.close' AND entity_id = :r")
+                .param("r", String.valueOf(recall)).query(Integer.class).single()).isEqualTo(1);
+        send(post(close), keeper, "{}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.closed"));
         send(post(url), keeper, "").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("recall.closed"));
     }
 

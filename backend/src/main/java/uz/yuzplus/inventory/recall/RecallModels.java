@@ -53,6 +53,21 @@ final class RecallModels {
 
     record RecallReleased(String docType, long docId, String docNumber, String warehouse, String series, int qty) {}
 
+    record RecallOutflow(String docType, long docId, String docNumber, String warehouse, String series, int qty, Instant at) {}
+
+    /** TK-4/4 — hisobot (xodim filiali doirasida; yopish shartlari — butun kompaniya boʻyicha). */
+    record RecallReport(@Schema(description = "Mijozlarga sotilgan (seriya)") int sold,
+            @Schema(description = "Mijozlardan qaytgan (tasdiqlangan QM)") int customerReturned,
+            @Schema(description = "Aptekalarda qolgan = sotilgan − qaytgan") int atCustomers,
+            @Schema(description = "Qabul kutilayotgan QM (rekolkatsiya)") int pendingReturns,
+            @Schema(description = "Omborlarda qolgan qoldiq (butun kompaniya) — yopish uchun 0 boʻlishi kerak") int stockLeft,
+            @Schema(description = "Rekolkatsiyadan keyin ombordan chiqishlar (QY — taʼminotchiga qaytarish, hisobdan chiqarish …)")
+            List<RecallOutflow> outflows,
+            @Schema(description = "Yopish mumkin: kutilayotgan QM yoʻq va qoldiq 0") boolean canClose) {}
+
+    record RecallCloseRequest(@Size(max = 500) String note) {}
+
     record RecallDetail(RecallSummary recall, List<RecallBatch> batches, List<RecallTransferRef> transfers, List<RecallReleased> released,
-            @Schema(description = "Karantinga koʻchirilgan jami miqdor") int quarantined) {}
+            @Schema(description = "Karantinga koʻchirilgan jami miqdor") int quarantined, RecallReport report,
+            @Schema(nullable = true) String closedBy, @Schema(nullable = true) String closeNote) {}
 }
