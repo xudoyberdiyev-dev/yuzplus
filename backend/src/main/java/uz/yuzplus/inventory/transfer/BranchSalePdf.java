@@ -75,7 +75,7 @@ class BranchSalePdf {
     }
 
     private static Map<String, Object> row(BranchSaleLine l) {
-        return Map.of("code", l.productCode(), "name", l.productName(), "batch", l.batchNumber(), "expiry", l.expiryDate().format(DATE),
+        return Map.of("code", l.productCode(), "name", l.productName(), "batch", l.batchNumber(), "expiry", uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()),
                 "qty", String.valueOf(l.qty()), "price", l.unitCost() == null ? "" : Money.of(l.unitCost()).format(),
                 "amount", l.amount() == null ? "" : Money.of(l.amount()).format(),
                 "vat", l.vatAmount() == null ? "" : Money.of(l.vatAmount()).format());

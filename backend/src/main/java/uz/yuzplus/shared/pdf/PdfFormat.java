@@ -16,8 +16,9 @@ public final class PdfFormat {
 
     private PdfFormat() {}
 
+    /** KS4: muddatsiz partiya ({@code 9999-12-31}) — «—». */
     public static String date(LocalDate d) {
-        return d == null ? DASH : d.format(DATE);
+        return d == null || uz.yuzplus.shared.feature.Expiry.isNone(d) ? DASH : d.format(DATE);
     }
 
     public static String dateTime(Instant t) {

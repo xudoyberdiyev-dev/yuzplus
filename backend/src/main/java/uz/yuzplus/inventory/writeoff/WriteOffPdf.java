@@ -72,7 +72,7 @@ class WriteOffPdf {
     }
 
     private static Map<String, Object> row(WriteOffLine l) {
-        return Map.of("code", l.productCode(), "name", l.productName(), "batch", l.batchNumber(), "expiry", l.expiryDate().format(DATE), "qty",
+        return Map.of("code", l.productCode(), "name", l.productName(), "batch", l.batchNumber(), "expiry", uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()), "qty",
                 String.valueOf(l.qty()), "cost", l.cost() == null ? "" : Money.of(l.cost()).format(), "amount",
                 l.amount() == null ? "" : Money.of(l.amount()).format());
     }

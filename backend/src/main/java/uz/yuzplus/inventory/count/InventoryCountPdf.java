@@ -88,7 +88,7 @@ class InventoryCountPdf {
         m.put("code", l.productCode());
         m.put("name", l.productName());
         m.put("batch", l.batchNumber());
-        m.put("expiry", l.expiryDate().format(DATE));
+        m.put("expiry", uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()));
         m.put("book", l.bookQty() == null ? "" : String.valueOf(l.bookQty()));
         // Sanoq varag'ida «Sanaldi» bo'sh — qo'lda yoziladi
         m.put("counted", sheet || l.countedQty() == null ? "" : String.valueOf(l.countedQty()));

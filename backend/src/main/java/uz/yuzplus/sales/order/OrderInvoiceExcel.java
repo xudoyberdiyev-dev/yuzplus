@@ -64,7 +64,7 @@ class OrderInvoiceExcel {
                 text(row, i++, l.unit(), null);
                 text(row, i++, l.unitCode(), null);
                 text(row, i++, l.batch(), null);
-                text(row, i++, l.expiryDate() == null ? null : DATE.format(l.expiryDate()), null);
+                text(row, i++, l.expiryDate() == null || uz.yuzplus.shared.feature.Expiry.isNone(l.expiryDate()) ? null : DATE.format(l.expiryDate()), null);
                 row.createCell(i++).setCellValue(l.qty());
                 num(row, i++, l.price(), null);
                 num(row, i++, l.netAmount(), null);

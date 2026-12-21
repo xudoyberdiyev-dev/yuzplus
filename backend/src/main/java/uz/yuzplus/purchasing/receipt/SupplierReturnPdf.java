@@ -81,7 +81,7 @@ class SupplierReturnPdf {
 
     private static Map<String, Object> row(SupplierReturnLine l) {
         return Map.of("code", l.productCode(), "name", l.productName(), "bonus", l.bonus(), "batch", l.batchNumber(), "expiry",
-                l.expiryDate().format(DATE), "qty", String.valueOf(l.qty()), "price", l.price() == null ? "" : Money.of(l.price()).format(),
+                uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()), "qty", String.valueOf(l.qty()), "price", l.price() == null ? "" : Money.of(l.price()).format(),
                 "amount", l.amount() == null ? "" : Money.of(l.amount()).format());
     }
 }
