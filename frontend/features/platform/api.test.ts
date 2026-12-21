@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "@/i18n/messages";
 import { ApiError } from "@/lib/api/client";
+import { INDUSTRY_TEMPLATES, industryTemplate } from "./industry";
 import {
   INDUSTRIES,
   MODULE_KEYS,
@@ -76,5 +77,15 @@ describe("KS1 modullar", () => {
       }
     }
     expect(isKnownModule("new_features")).toBe(false);
+  });
+});
+
+describe("KS2 soha shablonlari", () => {
+  it("har soha uchun shablon bor; tayyorlari — farmatsevtika, oziq-ovqat, xoʻjalik mollari", () => {
+    for (const i of INDUSTRIES) expect(INDUSTRY_TEMPLATES[i]).toBeDefined();
+    expect(INDUSTRIES.filter((i) => industryTemplate(i).ready)).toEqual(["PHARMA", "FMCG", "HOUSEHOLD"]);
+    expect(industryTemplate("PHARMA").modules).toContain("mod_pharma");
+    expect(industryTemplate("FMCG").modules).not.toContain("mod_pharma");
+    expect(industryTemplate("NOMALUM")).toEqual({ ready: false, modules: [] });
   });
 });

@@ -61,6 +61,29 @@ class TenantIsolationIT {
     Tenants tenants;
 
     @Test
+    void industryTemplateSetsModules() {
+        // KS2: oziq-ovqat shabloni — farmatsevtika moduli oʻchiq, qolgan tayyor modullar yoqiq
+        CompanyProvisioner.Created f = provisioner.create("FMCG shablon", null, CompanyProvisioner.Industry.FMCG,
+                "Shablon Direktor", null);
+        Tenant tf = new Tenant(f.companyId(), f.schema());
+        try {
+            assertThat(TenantContext.callAs(tf, () -> jdbc.sql("SELECT key FROM company_feature WHERE enabled AND left(key, 4) = 'mod_' ORDER BY key")
+                    .query(String.class).list())).containsExactly("mod_batch_expiry", "mod_driver_app", "mod_marking");
+            assertThat(TenantContext.callAs(tf, () -> jdbc.sql("SELECT enabled FROM company_feature WHERE key = 'mod_pharma'")
+                    .query(Boolean.class).single())).isFalse();
+            assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT industry FROM platform.company WHERE id = :c")
+                    .param("c", f.companyId()).query(String.class).single())).isEqualTo("FMCG");
+        } finally {
+            TenantContext.runPlatform(() -> {
+                jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", f.companyId()).update();
+                jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", f.companyId()).update();
+                jdbc.sql("DROP SCHEMA " + f.schema() + " CASCADE").update();
+            });
+            tenants.invalidate();
+        }
+    }
+
+    @Test
     void secondCompanySeesNothingOfTheFirst() throws Exception {
         String marker = "IZOLYATSIYA" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         // A (1-kompaniya): belgili xodimlar (ism va login) — xodimlar roʻyxati, chat, audit, hisobotlar orqali koʻrinishi mumkin
@@ -70,7 +93,8 @@ class TenantIsolationIT {
                 .param("l", marker.toLowerCase()).param("f", marker + " Direktor").param("h", encoder.encode(PASSWORD))
                 .query(Long.class).single();
 
-        assertThatThrownBy(() -> provisioner.create("B", null, CompanyProvisioner.Industry.FMCG, "B Direktor", null))
+        // KS2: qurilish va «boshqa» sohasi hali tayyor emas (partiya muddati ixtiyoriy — KS4)
+        assertThatThrownBy(() -> provisioner.create("B", null, CompanyProvisioner.Industry.BUILDING, "B Direktor", null))
                 .isInstanceOf(YuzplusException.class);
         String bName = "Ikkinchi" + UUID.randomUUID().toString().substring(0, 8);
         CompanyProvisioner.Created b = provisioner.create("B izolyatsiya", "123456789", CompanyProvisioner.Industry.PHARMA,
@@ -82,6 +106,9 @@ class TenantIsolationIT {
             assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT status FROM platform.company WHERE id = :c")
                     .param("c", b.companyId()).query(String.class).single())).isEqualTo("TRIAL");
             assertThat(TenantContext.callAs(tb, () -> jdbc.sql("SELECT count(*) FROM employee").query(Long.class).single())).isEqualTo(1L);
+            // KS2: farmatsevtika shabloni — barcha tayyor modullar yoqiq, «tez orada»lari oʻchiq
+            assertThat(TenantContext.callAs(tb, () -> jdbc.sql("SELECT key FROM company_feature WHERE enabled AND left(key, 4) = 'mod_' ORDER BY key")
+                    .query(String.class).list())).containsExactly("mod_batch_expiry", "mod_driver_app", "mod_marking", "mod_pharma");
 
             // B Direktori: vaqtinchalik parol → majburiy almashtirish → ish
             Cookie s = login(b.directorLogin(), b.temporaryPassword());

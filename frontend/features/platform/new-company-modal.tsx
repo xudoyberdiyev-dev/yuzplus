@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api/client";
 import { INDUSTRIES, isValidTin, useCreateCompany, type CreatedCompany, type Industry } from "./api";
-import { industryLabel } from "./industry";
+import { industryLabel, industryTemplate } from "./industry";
 
 type Errors = Partial<Record<"name" | "tin" | "directorName", string>>;
 
@@ -19,6 +19,7 @@ const EMPTY = { name: "", tin: "", industry: "PHARMA" as Industry, directorName:
 /**
  * «Yangi kompaniya» (SA0-5 minimal ustasi): nomi, STIR, soha, Direktor ismi → boʻsh kompaniya.
  * Natija — Direktor logini va vaqtinchalik parol, faqat shu oynada bir marta koʻrsatiladi.
+ * KS2: sohaga qarab yoqiladigan modullar koʻrsatiladi; tayyor boʻlmagan soha — «Tez kunda», yaratib boʻlmaydi.
  */
 export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("platform");
@@ -27,6 +28,7 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
   const [errors, setErrors] = useState<Errors>({});
   const [created, setCreated] = useState<CreatedCompany | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const template = industryTemplate(form.industry);
 
   function close() {
     setForm(EMPTY);
@@ -79,7 +81,7 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
       onClose={close}
       title={t("wizardTitle")}
       size="md"
-      primaryAction={{ label: t("create"), onClick: submit, loading: create.isPending }}
+      primaryAction={{ label: t("create"), onClick: submit, loading: create.isPending, disabled: !template.ready }}
       secondaryAction={{ label: t("back"), onClick: close }}
     >
       <div className="flex flex-col gap-[16px]">
@@ -111,6 +113,13 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
           onChange={(v) => setForm((f) => ({ ...f, industry: (v as Industry | null) ?? "OTHER" }))}
           required
         />
+        {template.ready ? (
+          <p className="-mt-[8px] text-caption text-text-secondary" data-testid="industry-modules">
+            {t("industryModules", { list: template.modules.map((m) => t(`m_${m}`)).join(" · ") })}
+          </p>
+        ) : (
+          <Alert tone="info" title={t("industrySoon")} />
+        )}
         <TextField
           label={t("directorName")}
           value={form.directorName}

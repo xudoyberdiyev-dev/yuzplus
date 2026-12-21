@@ -63,6 +63,8 @@
   "industryHOUSEHOLD": "Xoʻjalik mollari",
   "industryBUILDING": "Qurilish mollari",
   "industryOTHER": "Boshqa",
+  "industryModules": "Yoqiladigan modullar: {list}. Keyin kompaniya kartasida oʻzgartirish mumkin.",
+  "industrySoon": "Bu soha uchun 100+ tez kunda tayyor boʻladi: partiya muddatini ixtiyoriy qilish va kasr miqdor kerak. Hozircha «Farmatsevtika», «Oziq-ovqat va kundalik mahsulotlar» yoki «Xoʻjalik mollari»ni tanlang.",
   "wizardTitle": "Yangi kompaniya",
   "wizardSub": "Boʻsh kompaniya yaratiladi: Direktor logini va vaqtinchalik parolni dastur beradi.",
   "name": "Kompaniya nomi",

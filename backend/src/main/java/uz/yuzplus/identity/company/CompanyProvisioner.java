@@ -1,6 +1,7 @@
 package uz.yuzplus.identity.company;
 
 import java.security.SecureRandom;
+import java.util.Set;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.CompanyModule;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
@@ -25,7 +27,34 @@ import uz.yuzplus.shared.tenant.Tenants;
 @Service
 public class CompanyProvisioner {
 
-    public enum Industry { PHARMA, FMCG, HOUSEHOLD, BUILDING, OTHER }
+    /**
+     * KS2: soha shablonlari — yangi kompaniyada yoqiladigan modullar (qolgan modullar oʻchiq; umumiy yadro doim bor).
+     * {@code ready = false} — soha hali yaratilmaydi («Tez kunda»): qurilish va boshqa ulgurji uchun partiya muddatini
+     * ixtiyoriy qilish (KS4) va kasr miqdor (KS5) kerak. Frontend nusxasi: {@code features/platform/industry.ts}.
+     */
+    public enum Industry {
+        PHARMA(true, CompanyModule.BATCH_EXPIRY, CompanyModule.MARKING, CompanyModule.DRIVER_APP, CompanyModule.PHARMA),
+        FMCG(true, CompanyModule.BATCH_EXPIRY, CompanyModule.MARKING, CompanyModule.DRIVER_APP),
+        HOUSEHOLD(true, CompanyModule.BATCH_EXPIRY, CompanyModule.MARKING, CompanyModule.DRIVER_APP),
+        BUILDING(false, CompanyModule.DRIVER_APP),
+        OTHER(false, CompanyModule.DRIVER_APP);
+
+        private final boolean ready;
+        private final Set<CompanyModule> modules;
+
+        Industry(boolean ready, CompanyModule... modules) {
+            this.ready = ready;
+            this.modules = Set.of(modules);
+        }
+
+        public boolean ready() {
+            return ready;
+        }
+
+        public Set<CompanyModule> modules() {
+            return modules;
+        }
+    }
 
     /** Yaratilgan kompaniya: Direktorga bir marta koʻrsatiladigan login va vaqtinchalik parol (bazada faqat xeshi). */
     public record Created(long companyId, String schema, String directorLogin, String temporaryPassword) {}
@@ -53,8 +82,8 @@ public class CompanyProvisioner {
         if (clean.isEmpty() || directorName == null || directorName.isBlank()) {
             throw YuzplusException.badRequest("company.nameRequired");
         }
-        // SA0 da faqat farmatsevtika toʻliq ishlaydi; boshqa sohalar ustada «Tez kunda» (egasi 17.12, 3-javob)
-        if (industry != Industry.PHARMA) {
+        // SA0: faqat tayyor sohalar (egasi 17.12, 3-javob); KS2: farmatsevtika, oziq-ovqat, xoʻjalik mollari — tayyor
+        if (industry == null || !industry.ready()) {
             throw YuzplusException.badRequest("company.industrySoon");
         }
         long id = TenantContext.callPlatform(
@@ -79,6 +108,13 @@ public class CompanyProvisioner {
                         INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                         SELECT :l, :f, id, :h, true FROM role WHERE code = 'DIRECTOR'""")
                         .param("l", login).param("f", directorName.strip()).param("h", encoder.encode(password)).update();
+                // KS2: soha shabloni — modullar (V179 hammasini yoqadi; shablonda yoʻqlari oʻchiriladi)
+                for (CompanyModule m : CompanyModule.values()) {
+                    jdbc.sql("""
+                            INSERT INTO company_feature (key, enabled, updated_at) VALUES (:k, :v, now())
+                            ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()""")
+                            .param("k", m.key()).param("v", m.available() && industry.modules().contains(m)).update();
+                }
             });
         } catch (RuntimeException e) {
             log.error("Kompaniya {} yaratilmadi — orqaga qaytarilmoqda", id, e);
