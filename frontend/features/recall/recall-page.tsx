@@ -46,6 +46,8 @@ type ReservationRow = components["schemas"]["RecallReservation"];
 type CustomerRow = components["schemas"]["RecallCustomer"];
 type RecallRow = components["schemas"]["RecallSummary"];
 type ReturnRow = components["schemas"]["RecallCustomerReturn"];
+type Detail = components["schemas"]["RecallDetail"];
+type Report = components["schemas"]["RecallReport"];
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -58,6 +60,7 @@ export function RecallPage() {
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [series, setSeries] = useState("");
   const [query, setQuery] = useState<{ productId: number; series: string } | null>(null);
+  const [openedId, setOpenedId] = useState<number | null>(null);
   const allowed = !!me.data && v2 && can(me.data, "recall.manage");
   const linkId = Number(useSearchParams().get("id") ?? "") || null;
 
@@ -78,7 +81,10 @@ export function RecallPage() {
 
   if (me.data && !allowed) return <ForbiddenState />;
 
+  const opened = recalls.data?.find((r) => r.id === (openedId ?? (query === null ? linkId : null)));
+
   function openRecall(r: RecallRow) {
+    setOpenedId(r.id);
     setOptions((prev) => [{ value: String(r.productId), label: r.product }, ...prev.filter((o) => o.value !== String(r.productId))]);
     setProduct(String(r.productId));
     setSeries(r.series);
@@ -124,6 +130,9 @@ export function RecallPage() {
         </div>
       </form>
 
+      {opened && opened.status === "CLOSED" && current?.productId === opened.productId && current.series === opened.series ? (
+        <ClosedRecall id={opened.id} />
+      ) : null}
       {current === null ? (
         <EmptyState icon={PackageSearch} title={t("pick")} description={t("pickHint")} />
       ) : trace.isError ? (
@@ -220,7 +229,7 @@ function RecallAction({ data }: { data: Trace }) {
   });
 
   if (active) {
-    const d = detail.data;
+    const d: Detail | undefined = detail.data;
     return (
       <Alert tone="danger" icon={Ban} title={t("activeTitle", { number: active.number })}>
         <p>{t("activeText", { at: formatDateTime(new Date(active.createdAt)), who: active.createdBy, reason: active.reason })}</p>
@@ -235,6 +244,12 @@ function RecallAction({ data }: { data: Trace }) {
         ) : null}
         {data.totals.sellable > 0 ? (
           <p className="mt-1 font-medium">{t("activeLeft", { qty: formatQuantity(data.totals.sellable) })}</p>
+        ) : null}
+        {d ? <RecallReportLine report={d.report} /> : null}
+        {d ? (
+          <div className="mt-3">
+            <CloseRecall detail={d} />
+          </div>
         ) : null}
       </Alert>
     );
@@ -539,5 +554,159 @@ function RecallReturns({ recallId }: { recallId: number }) {
         />
       )}
     </Card>
+  );
+}
+
+/** TK-4/4: qisqa hisobot — aptekalardan qaytgan / aptekalarda qolgan / qabul kutilmoqda / omborda qolgan. */
+function RecallReportLine({ report }: { report: Report }) {
+  const t = useTranslations("recall");
+  return (
+    <p className="mt-1">
+      {t("reportLine", {
+        returned: formatQuantity(report.customerReturned),
+        at: formatQuantity(report.atCustomers),
+        pending: formatQuantity(report.pendingReturns),
+        stock: formatQuantity(report.stockLeft),
+      })}
+    </p>
+  );
+}
+
+function Outflows({ report }: { report: Report }) {
+  const t = useTranslations("recall");
+  if (report.outflows.length === 0) return <p className="text-caption text-text-secondary">{t("outflowsEmpty")}</p>;
+  return (
+    <ul className="list-disc pl-5 text-[13px]">
+      {report.outflows.map((o) => (
+        <li key={`${o.docType}-${o.docId}-${o.series}`}>
+          <span className="font-mono">{o.docNumber}</span> · {o.warehouse} · {o.series} — {formatQuantity(o.qty)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** TK-4/4: yopish — shartlar (kutilayotgan QM yoʻq, omborda qoldiq yoʻq), izoh; yopilgach seriya bloki olinadi. */
+function CloseRecall({ detail }: { detail: Detail }) {
+  const t = useTranslations("recall");
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const r = detail.report;
+  const err = describeError(error);
+
+  async function run() {
+    setPending(true);
+    setError(null);
+    try {
+      await ensureCsrf();
+      const res = await unwrap(
+        api.POST("/api/recalls/{id}/close", { params: { path: { id: detail.recall.id } }, body: { note: note.trim() } }),
+      );
+      await qc.invalidateQueries({ queryKey: ["recall-trace"] });
+      await qc.invalidateQueries({ queryKey: ["recalls"] });
+      await qc.invalidateQueries({ queryKey: ["recall", detail.recall.id] });
+      setOpen(false);
+      setNote("");
+      toast({ tone: "success", title: t("closedTitle", { number: res.recall.number }), description: t("closedText") });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const check = (ok: boolean, text: string) => (
+    <li className={cn("flex items-start gap-2", ok ? "text-success" : "text-danger")}>
+      {ok ? (
+        <CircleCheck className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+      ) : (
+        <XCircle className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+      )}
+      <span>{text}</span>
+    </li>
+  );
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        icon={Lock}
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        {t("closeAction")}
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("closeTitle", { number: detail.recall.number })}
+        primaryAction={{ label: t("closeAction"), onClick: () => void run(), loading: pending, disabled: !r.canClose }}
+        secondaryAction={{ label: t("cancel"), onClick: () => setOpen(false) }}
+      >
+        <ul className="flex flex-col gap-1 text-body">
+          {check(
+            r.pendingReturns === 0,
+            r.pendingReturns === 0 ? t("checkPendingOk") : t("checkPending", { qty: formatQuantity(r.pendingReturns) }),
+          )}
+          {check(r.stockLeft === 0, r.stockLeft === 0 ? t("checkStockOk") : t("checkStock", { qty: formatQuantity(r.stockLeft) }))}
+        </ul>
+        {r.atCustomers > 0 ? (
+          <Alert tone="warning" title={t("checkCustomers", { qty: formatQuantity(r.atCustomers) })} className="mt-3">
+            {t("checkCustomersHint")}
+          </Alert>
+        ) : null}
+        <p className="mt-3 text-[13px] font-medium">{t("outflowsTitle")}</p>
+        <Outflows report={r} />
+        <label className="mt-3 flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium">{t("closeNote")}</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder={t("closeNoteHint")}
+            className="resize-y rounded-control border border-border bg-surface px-3 py-[7px] text-body outline-none focus:border-primary"
+          />
+        </label>
+        <p className="mt-2 text-caption text-text-secondary">{t("closeEffect")}</p>
+        {err.message ? (
+          <Alert tone="danger" title={t("closeFailed")} className="mt-3">
+            {err.message}
+          </Alert>
+        ) : null}
+      </Modal>
+    </>
+  );
+}
+
+/** TK-4/4: yopilgan rekolkatsiya hisoboti (roʻyxatdan yoki bildirishnoma havolasidan ochilganda). */
+function ClosedRecall({ id }: { id: number }) {
+  const t = useTranslations("recall");
+  const detail = useQuery({
+    queryKey: ["recall", id],
+    queryFn: () => unwrap(api.GET("/api/recalls/{id}", { params: { path: { id } } })),
+  });
+  const d = detail.data;
+  if (detail.error) return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
+  if (!d) return null;
+  return (
+    <Alert tone="success" icon={CircleCheck} title={t("closedBanner", { number: d.recall.number })} className="mb-4">
+      <p>
+        {t("closedBy", {
+          at: d.recall.closedAt ? formatDateTime(new Date(d.recall.closedAt)) : "—",
+          who: d.closedBy ?? "—",
+          reason: d.recall.reason,
+        })}
+      </p>
+      {d.closeNote ? <p className="mt-1">{t("closedNote", { note: d.closeNote })}</p> : null}
+      <RecallReportLine report={d.report} />
+      <p className="mt-2 font-medium">{t("outflowsTitle")}</p>
+      <Outflows report={d.report} />
+    </Alert>
   );
 }

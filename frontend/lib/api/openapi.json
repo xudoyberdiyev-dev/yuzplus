@@ -2280,7 +2280,7 @@
       },
       "post" : {
         "description" : "Q12-3: kupyuralar sanogʻi → «Yopilmoqda»; tasdiq — faqat Direktor / Bosh administrator (cash.closeApprove; oʻzi yopsa — darhol). Farq chegaradan katta boʻlsa — izoh majburiy.",
-        "operationId" : "close_1",
+        "operationId" : "close_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6112,7 +6112,7 @@
     "/api/expected-receipts/{id}/close" : {
       "post" : {
         "description" : "Qisman holatida: qolgan kelmagan soni hisobdan chiqariladi («qarzga» — qarz kamayadi).",
-        "operationId" : "close",
+        "operationId" : "close_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -16342,6 +16342,45 @@
           }
         },
         "summary" : "Rekolkatsiya",
+        "tags" : [ "recalls" ]
+      }
+    },
+    "/api/recalls/{id}/close" : {
+      "post" : {
+        "description" : "TK-4/4: kutilayotgan QM yoʻq va seriyadan omborlarda qoldiq qolmagan (QY bilan taʼminotchiga qaytarilgan yoki hisobdan chiqarilgan) boʻlsa — «Yopildi», seriya bloki olinadi.",
+        "operationId" : "close",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecallCloseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecallDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Rekolkatsiyani yopish",
         "tags" : [ "recalls" ]
       }
     },
@@ -44396,6 +44435,17 @@
         },
         "required" : [ "batchId", "bonus", "expiryDate", "series" ]
       },
+      "RecallCloseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "note" ]
+      },
       "RecallCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -44527,6 +44577,12 @@
               "$ref" : "#/components/schemas/RecallBatch"
             }
           },
+          "closeNote" : {
+            "type" : "string"
+          },
+          "closedBy" : {
+            "type" : "string"
+          },
           "quarantined" : {
             "type" : "integer",
             "format" : "int32",
@@ -44541,6 +44597,9 @@
               "$ref" : "#/components/schemas/RecallReleased"
             }
           },
+          "report" : {
+            "$ref" : "#/components/schemas/RecallReport"
+          },
           "transfers" : {
             "type" : "array",
             "items" : {
@@ -44548,7 +44607,37 @@
             }
           }
         },
-        "required" : [ "batches", "quarantined", "recall", "released", "transfers" ]
+        "required" : [ "batches", "quarantined", "recall", "released", "report", "transfers" ]
+      },
+      "RecallOutflow" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "docId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "docType" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "series" : {
+            "type" : "string"
+          },
+          "warehouse" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "docId", "docNumber", "docType", "qty", "series", "warehouse" ]
       },
       "RecallReleased" : {
         "type" : "object",
@@ -44575,6 +44664,48 @@
           }
         },
         "required" : [ "docId", "docNumber", "docType", "qty", "series", "warehouse" ]
+      },
+      "RecallReport" : {
+        "type" : "object",
+        "properties" : {
+          "atCustomers" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Aptekalarda qolgan = sotilgan − qaytgan"
+          },
+          "canClose" : {
+            "type" : "boolean",
+            "description" : "Yopish mumkin: kutilayotgan QM yoʻq va qoldiq 0"
+          },
+          "customerReturned" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Mijozlardan qaytgan (tasdiqlangan QM)"
+          },
+          "outflows" : {
+            "type" : "array",
+            "description" : "Rekolkatsiyadan keyin ombordan chiqishlar (QY — taʼminotchiga qaytarish, hisobdan chiqarish …)",
+            "items" : {
+              "$ref" : "#/components/schemas/RecallOutflow"
+            }
+          },
+          "pendingReturns" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Qabul kutilayotgan QM (rekolkatsiya)"
+          },
+          "sold" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Mijozlarga sotilgan (seriya)"
+          },
+          "stockLeft" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Omborlarda qolgan qoldiq (butun kompaniya) — yopish uchun 0 boʻlishi kerak"
+          }
+        },
+        "required" : [ "atCustomers", "canClose", "customerReturned", "outflows", "pendingReturns", "sold", "stockLeft" ]
       },
       "RecallReservation" : {
         "type" : "object",

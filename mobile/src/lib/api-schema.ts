@@ -983,7 +983,7 @@ export interface paths {
          * Kunni yopish (tasdiqqa yuborish)
          * @description Q12-3: kupyuralar sanogʻi → «Yopilmoqda»; tasdiq — faqat Direktor / Bosh administrator (cash.closeApprove; oʻzi yopsa — darhol). Farq chegaradan katta boʻlsa — izoh majburiy.
          */
-        post: operations["close_1"];
+        post: operations["close_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2650,7 +2650,7 @@ export interface paths {
          * Yakuniy qabul
          * @description Qisman holatida: qolgan kelmagan soni hisobdan chiqariladi («qarzga» — qarz kamayadi).
          */
-        post: operations["close"];
+        post: operations["close_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7508,6 +7508,26 @@ export interface paths {
         get: operations["detail_2"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recalls/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rekolkatsiyani yopish
+         * @description TK-4/4: kutilayotgan QM yoʻq va seriyadan omborlarda qoldiq qolmagan (QY bilan taʼminotchiga qaytarilgan yoki hisobdan chiqarilgan) boʻlsa — «Yopildi», seriya bloki olinadi.
+         */
+        post: operations["close"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19414,6 +19434,9 @@ export interface components {
             producedOn?: string;
             series: string;
         };
+        RecallCloseRequest: {
+            note: string;
+        };
         RecallCreateRequest: {
             /** Format: int64 */
             productId: number;
@@ -19476,6 +19499,8 @@ export interface components {
         };
         RecallDetail: {
             batches: components["schemas"]["RecallBatch"][];
+            closeNote?: string;
+            closedBy?: string;
             /**
              * Format: int32
              * @description Karantinga koʻchirilgan jami miqdor
@@ -19483,7 +19508,20 @@ export interface components {
             quarantined: number;
             recall: components["schemas"]["RecallSummary"];
             released: components["schemas"]["RecallReleased"][];
+            report: components["schemas"]["RecallReport"];
             transfers: components["schemas"]["RecallTransferRef"][];
+        };
+        RecallOutflow: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            docId: number;
+            docNumber: string;
+            docType: string;
+            /** Format: int32 */
+            qty: number;
+            series: string;
+            warehouse: string;
         };
         RecallReleased: {
             /** Format: int64 */
@@ -19494,6 +19532,37 @@ export interface components {
             qty: number;
             series: string;
             warehouse: string;
+        };
+        RecallReport: {
+            /**
+             * Format: int32
+             * @description Aptekalarda qolgan = sotilgan − qaytgan
+             */
+            atCustomers: number;
+            /** @description Yopish mumkin: kutilayotgan QM yoʻq va qoldiq 0 */
+            canClose: boolean;
+            /**
+             * Format: int32
+             * @description Mijozlardan qaytgan (tasdiqlangan QM)
+             */
+            customerReturned: number;
+            /** @description Rekolkatsiyadan keyin ombordan chiqishlar (QY — taʼminotchiga qaytarish, hisobdan chiqarish …) */
+            outflows: components["schemas"]["RecallOutflow"][];
+            /**
+             * Format: int32
+             * @description Qabul kutilayotgan QM (rekolkatsiya)
+             */
+            pendingReturns: number;
+            /**
+             * Format: int32
+             * @description Mijozlarga sotilgan (seriya)
+             */
+            sold: number;
+            /**
+             * Format: int32
+             * @description Omborlarda qolgan qoldiq (butun kompaniya) — yopish uchun 0 boʻlishi kerak
+             */
+            stockLeft: number;
         };
         RecallReservation: {
             /** Format: int64 */
@@ -24509,7 +24578,7 @@ export interface operations {
             };
         };
     };
-    close_1: {
+    close_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -26940,7 +27009,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    close_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -33709,6 +33778,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallDetail"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallCloseRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
