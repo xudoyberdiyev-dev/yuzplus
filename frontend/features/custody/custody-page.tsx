@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, History, PackageOpen, Wallet } from "lucide-react";
+import { CircleCheck, Clock, History, PackageOpen, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -19,19 +19,36 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { CUSTODY_TABS, type CustodyTab, daysTone, entrySign, formatIsoDay, hasDebt, inHand, MIN_DAYS } from "./custody-model";
+import {
+  CUSTODY_TABS,
+  CUSTOMER_KINDS,
+  type CustodyTab,
+  DEBT_ROLES,
+  type DebtRole,
+  daysTone,
+  entrySign,
+  formatIsoDay,
+  groupDebts,
+  hasDebt,
+  inHand,
+  MIN_DAYS,
+  oneOf,
+  overdueTone,
+  PAYMENT_TYPES,
+} from "./custody-model";
 
 type Balance = components["schemas"]["CustodyBalance"];
 type Entry = components["schemas"]["CustodyEntry"];
 type Goods = components["schemas"]["CustodyGoods"];
 type Unallocated = components["schemas"]["UnallocatedMoney"];
+type WaybillDebt = components["schemas"]["WaybillDebt"];
 
 /** Javobgarlik koʻrish huquqi: kamomad/kassa nazoratchilari yoki Direktor (backend bilan bir xil). */
 export const CUSTODY_ANY = ["shortage.view", "approvals.director"] as const;
 
 /**
  * V2-M4-5: «Javobgarlik» paneli — har soʻm va har quti kimning qoʻlida: haydovchilardagi pul (M4-2 jurnalidan), haydovchilardagi
- * qaytgan tovar (M4-3), taqsimlanmagan pullar (M4-4). Faqat «Yangi imkoniyatlar» kaliti yoqilganda.
+ * qaytgan tovar (M4-3), taqsimlanmagan pullar (M4-4), yuk xati boʻyicha qarz va odam kartalari (M4-5 2-qism). Faqat «Yangi imkoniyatlar» kaliti yoqilganda.
  */
 export function CustodyPage() {
   const t = useTranslations("custody");
@@ -40,7 +57,7 @@ export function CustodyPage() {
   const selected = useBranchStore((s) => s.branchId);
   const allowed = !!me.data && v2 && CUSTODY_ANY.some((p) => can(me.data, p));
   const branchId = me.data?.allBranches ? (selected ?? null) : (me.data?.branchId ?? null);
-  const [tab, setTab] = useState<CustodyTab>("drivers");
+  const [tab, setTab] = useState<CustodyTab>("waybills");
 
   if (me.data && !allowed) return <ForbiddenState />;
 
@@ -57,7 +74,9 @@ export function CustodyPage() {
         items={CUSTODY_TABS.map((k) => ({ key: k, label: t(`tab.${k}`) }))}
       />
       {allowed ? (
-        tab === "drivers" ? (
+        tab === "waybills" ? (
+          <WaybillsTab branchId={branchId} />
+        ) : tab === "drivers" ? (
           <DriversTab branchId={branchId} />
         ) : tab === "goods" ? (
           <GoodsTab branchId={branchId} />
@@ -291,6 +310,109 @@ function UnallocatedTab({ branchId }: { branchId: number | null }) {
           />
         }
         emptyState={<EmptyState icon={CircleCheck} title={t("unallocatedEmpty")} description={t("unallocatedEmptyHint")} />}
+      />
+    </section>
+  );
+}
+
+function WaybillsTab({ branchId }: { branchId: number | null }) {
+  const t = useTranslations("custody");
+  const tk = useTranslations("counterparties.overview.kind");
+  const [role, setRole] = useState<DebtRole>("manager");
+  const [scope, setScope] = useState<string | null>("all");
+  const overdueOnly = scope === "overdue";
+  const q = useQuery({
+    queryKey: ["custody", "waybills", branchId, overdueOnly],
+    queryFn: () => unwrap(api.GET("/api/custody/waybills", { params: { query: { branchId: branchId ?? undefined, overdueOnly } } })),
+  });
+  if (q.isError) {
+    return (
+      <Card>
+        <ErrorState onRetry={() => void q.refetch()} />
+      </Card>
+    );
+  }
+  const kindLabel = (v?: string | null) => {
+    const k = oneOf(CUSTOMER_KINDS, v);
+    return k ? tk(k) : "—";
+  };
+  const payLabel = (v?: string | null) => {
+    const k = oneOf(PAYMENT_TYPES, v);
+    return k ? t(`pay.${k}`) : "—";
+  };
+  const rows = q.data ?? [];
+  const people = groupDebts(rows, role).slice(0, 8);
+  const cols: TableColumn<WaybillDebt>[] = [
+    { key: "waybillNumber", title: t("cWaybill"), mono: true, render: (r) => r.waybillNumber ?? r.docNumber },
+    { key: "customerKind", title: t("cKind"), hideBelow: "xl", render: (r) => kindLabel(r.customerKind) },
+    { key: "customer", title: t("cCustomer"), wrap: true },
+    { key: "manager", title: t("role.manager"), wrap: true, render: (r) => r.manager ?? "—" },
+    { key: "cashier", title: t("role.cashier"), wrap: true, hideBelow: "xl", render: (r) => r.cashier ?? "—" },
+    { key: "driver", title: t("role.driver"), wrap: true, render: (r) => r.driver ?? "—" },
+    { key: "paymentType", title: t("cPayment"), hideBelow: "xl", render: (r) => payLabel(r.paymentType) },
+    { key: "debt", title: t("cDebt"), align: "right", render: (r) => <span className="font-semibold">{formatMoney(r.debt)}</span> },
+    {
+      key: "overdueDays",
+      title: t("cOverdue"),
+      align: "right",
+      render: (r) =>
+        r.overdueDays > 0 ? (
+          <Badge tone={overdueTone(r.overdueDays)} icon={Clock}>
+            {t("days", { n: r.overdueDays })}
+          </Badge>
+        ) : r.dueDate ? (
+          formatIsoDay(r.dueDate)
+        ) : (
+          "—"
+        ),
+    },
+  ];
+  return (
+    <section className="flex flex-col gap-3">
+      <p className="text-table text-text-secondary">{t("waybillsHint")}</p>
+      {people.length > 0 ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={t("peopleTitle")}>
+          {people.map((p) => (
+            <Card key={p.id ?? "none"}>
+              <div className="flex flex-col gap-1">
+                <span className="text-table font-semibold">{p.name ?? t("noPerson")}</span>
+                <span className="text-table">{t("personDebt", { sum: formatMoney(p.debt), n: p.count })}</span>
+                <span className={hasDebt(p.overdue) ? "text-table text-danger" : "text-table text-text-secondary"}>
+                  {t("personOverdue", { sum: formatMoney(p.overdue) })}
+                </span>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : null}
+      <Table
+        caption={t("tab.waybills")}
+        columns={cols}
+        rows={rows}
+        rowKey={(r) => `${r.branchId}-${r.saleId}`}
+        loading={q.isLoading}
+        toolbar={
+          <div className="flex flex-wrap gap-2">
+            <Select
+              label={t("groupBy")}
+              size="sm"
+              value={role}
+              onChange={(v) => setRole((v as DebtRole | null) ?? "manager")}
+              options={DEBT_ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }))}
+            />
+            <Select
+              label={t("scope")}
+              size="sm"
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "all", label: t("scopeAll") },
+                { value: "overdue", label: t("scopeOverdue") },
+              ]}
+            />
+          </div>
+        }
+        emptyState={<EmptyState icon={CircleCheck} title={t("waybillsEmpty")} description={t("waybillsEmptyHint")} />}
       />
     </section>
   );

@@ -1788,6 +1788,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/custody/waybills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yuk xatlari boʻyicha qarz
+         * @description Ochiq qarzi bor har sotuv alohida: mijoz turi, mijoz, menejer, kassir, haydovchi, toʻlov turi, qarz; muddati koʻp oʻtgani avval, 500 tagacha.
+         */
+        get: operations["waybills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customer-returns": {
         parameters: {
             query?: never;
@@ -23394,6 +23414,45 @@ export interface components {
             /** @enum {string} */
             type: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
         };
+        WaybillDebt: {
+            /** Format: int64 */
+            branchId: number;
+            cashier?: string;
+            /** Format: int64 */
+            cashierId?: number;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** @description PHARMACY | CLINIC | HOSPITAL | DISTRIBUTOR | MAKER */
+            customerKind?: string;
+            /** Format: date */
+            date: string;
+            /** @description Ochiq qarz (musbat) */
+            debt: string;
+            /** @description Sotuv (SV) raqami */
+            docNumber: string;
+            driver?: string;
+            /** Format: int64 */
+            driverId?: number;
+            /** Format: date */
+            dueDate?: string;
+            manager?: string;
+            /** Format: int64 */
+            managerId?: number;
+            /**
+             * Format: int32
+             * @description Muddatidan oshgan kunlar (0 — muddati oʻtmagan)
+             */
+            overdueDays: number;
+            /** @description CASH | TRANSFER | ONLINE */
+            paymentType?: string;
+            /** Format: int64 */
+            saleId: number;
+            /** @description Hujjat summasi */
+            total: string;
+            /** @description Yuk xati (nakladnoy) raqami */
+            waybillNumber?: string;
+        };
         WorkerReportView: {
             /** Format: int64 */
             branchId?: number;
@@ -26351,6 +26410,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnallocatedMoney"][];
+                };
+            };
+        };
+    };
+    waybills: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                overdueOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaybillDebt"][];
                 };
             };
         };

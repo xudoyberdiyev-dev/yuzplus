@@ -1,6 +1,6 @@
 /** V2-M4-5: «Javobgarlik» paneli — sof yordamchilar (test qilinadi). */
 
-export const CUSTODY_TABS = ["drivers", "goods", "unallocated"] as const;
+export const CUSTODY_TABS = ["waybills", "drivers", "goods", "unallocated"] as const;
 export type CustodyTab = (typeof CUSTODY_TABS)[number];
 
 /** «Necha kundan koʻp turgan» filtri: 0 — hammasi. */
@@ -37,3 +37,71 @@ export const inHand = positive;
 
 /** Mijozning ochiq qarzi bor (avansni hisobga olish bilan yopish mumkin). */
 export const hasDebt = positive;
+
+/** Yuk xati qarzini kim boʻyicha guruhlash (odam kartalari). */
+export const DEBT_ROLES = ["manager", "driver", "cashier"] as const;
+export type DebtRole = (typeof DEBT_ROLES)[number];
+
+type DebtRow = {
+  debt: string;
+  overdueDays: number;
+  managerId?: number | null;
+  manager?: string | null;
+  driverId?: number | null;
+  driver?: string | null;
+  cashierId?: number | null;
+  cashier?: string | null;
+};
+
+export type PersonDebt = { id: number | null; name: string | null; count: number; debt: string; overdue: string };
+
+/** «1250.5» → tiyinlar (BigInt, HALF_UP 2 xonagacha). */
+function toCents(amount: string): bigint {
+  const t = amount.trim();
+  const neg = t.startsWith("-");
+  const [i = "0", f = ""] = (neg ? t.slice(1) : t).split(".");
+  const padded = (f + "000").slice(0, 3);
+  let c = BigInt(i || "0") * 100n + BigInt(padded.slice(0, 2));
+  if (Number(padded[2]) >= 5) c += 1n;
+  return neg ? -c : c;
+}
+
+function fromCents(c: bigint): string {
+  const neg = c < 0n;
+  const a = neg ? -c : c;
+  return `${neg ? "-" : ""}${a / 100n}.${(a % 100n).toString().padStart(2, "0")}`;
+}
+
+/** Qarzlarni odam boʻyicha yigʻish: soni, jami qarz, shundan muddati oʻtgani; eng katta qarz avval. Odami yoʻqlar — bitta «—» guruh. */
+export function groupDebts(rows: DebtRow[], role: DebtRole): PersonDebt[] {
+  const map = new Map<string, { id: number | null; name: string | null; count: number; debt: bigint; overdue: bigint }>();
+  for (const r of rows) {
+    const id = r[`${role}Id`] ?? null;
+    const name = r[role] ?? null;
+    const key = id == null ? "-" : String(id);
+    const g = map.get(key) ?? { id, name, count: 0, debt: 0n, overdue: 0n };
+    const c = toCents(r.debt);
+    g.count += 1;
+    g.debt += c;
+    if (r.overdueDays > 0) g.overdue += c;
+    map.set(key, g);
+  }
+  return [...map.values()]
+    .sort((a, b) => (b.debt > a.debt ? 1 : b.debt < a.debt ? -1 : a.count - b.count))
+    .map((g) => ({ id: g.id, name: g.name, count: g.count, debt: fromCents(g.debt), overdue: fromCents(g.overdue) }));
+}
+
+/** Muddati oʻtgan kunlar rangi: 0 — oddiy, 1–29 — ogohlantirish, 30+ — qizil. */
+export function overdueTone(days: number): "neutral" | "warning" | "danger" {
+  if (days >= 30) return "danger";
+  if (days > 0) return "warning";
+  return "neutral";
+}
+
+export const CUSTOMER_KINDS = ["PHARMACY", "CLINIC", "HOSPITAL", "DISTRIBUTOR", "MAKER"] as const;
+export const PAYMENT_TYPES = ["CASH", "TRANSFER", "ONLINE"] as const;
+
+/** Server satri maʼlum qiymatlardan birimi (tarjima kalitini xavfsiz tanlash uchun). */
+export function oneOf<T extends string>(list: readonly T[], v: string | null | undefined): T | null {
+  return v != null && (list as readonly string[]).includes(v) ? (v as T) : null;
+}

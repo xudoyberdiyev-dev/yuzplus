@@ -2,6 +2,7 @@
   "title": "Javobgarlik",
   "subtitle": "Har soʻm va har quti hozir kimning qoʻlida — haydovchi, ombor, kassa. Maʼlumot harakatlar jurnalidan.",
   "tab": {
+    "waybills": "Yuk xatlari",
     "drivers": "Haydovchilardagi pul",
     "goods": "Qaytgan tovar",
     "unallocated": "Taqsimlanmagan pullar"
@@ -60,5 +61,31 @@
   "close": "Yopish",
   "journalEmptyHint": "Bu haydovchida hali harakat yozilmagan.",
   "goodsEmptyHint": "Hamma qaytgan tovar omborga qabul qilingan.",
-  "unallocatedEmptyHint": "Mijozlardan olingan hamma pul qarz hujjatlariga yopilgan."
+  "unallocatedEmptyHint": "Mijozlardan olingan hamma pul qarz hujjatlariga yopilgan.",
+  "waybillsHint": "Ochiq qarzi bor har yuk xati alohida: kim sotgan, kim pulni oxirgi qabul qilgan, kim yetkazgan. Muddati koʻp oʻtgani tepada.",
+  "waybillsEmpty": "Ochiq qarz yoʻq",
+  "waybillsEmptyHint": "Hamma yuk xatlari toʻliq toʻlangan.",
+  "cWaybill": "Yuk xati",
+  "cKind": "Mijoz turi",
+  "cPayment": "Toʻlov",
+  "cDebt": "Qarz",
+  "cOverdue": "Muddati",
+  "role": {
+    "manager": "Menejer",
+    "cashier": "Kassir",
+    "driver": "Haydovchi"
+  },
+  "pay": {
+    "CASH": "Naqd",
+    "TRANSFER": "Oʻtkazma",
+    "ONLINE": "Onlayn"
+  },
+  "peopleTitle": "Odam boʻyicha qarz",
+  "noPerson": "Belgilanmagan",
+  "personDebt": "{sum} · {n, plural, other {# ta yuk xati}}",
+  "personOverdue": "Muddati oʻtgan: {sum}",
+  "groupBy": "Kim boʻyicha",
+  "scope": "Qarzlar",
+  "scopeAll": "Hammasi",
+  "scopeOverdue": "Muddati oʻtganlar"
 }

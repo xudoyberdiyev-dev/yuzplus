@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { CUSTODY_TABS, daysTone, entrySign, formatIsoDay, hasDebt, inHand, MIN_DAYS } from "./custody-model";
+import {
+  CUSTODY_TABS,
+  daysTone,
+  groupDebts,
+  oneOf,
+  overdueTone,
+  entrySign,
+  formatIsoDay,
+  hasDebt,
+  inHand,
+  MIN_DAYS,
+} from "./custody-model";
 
 describe("custody-model", () => {
   it("tabs and filter", () => {
-    expect(CUSTODY_TABS).toEqual(["drivers", "goods", "unallocated"]);
+    expect(CUSTODY_TABS).toEqual(["waybills", "drivers", "goods", "unallocated"]);
     expect(MIN_DAYS[0]).toBe(0);
   });
 
@@ -36,5 +47,33 @@ describe("custody-model", () => {
     expect(hasDebt("0")).toBe(false);
     expect(hasDebt("500.00")).toBe(true);
     expect(hasDebt("-1500.00")).toBe(false);
+  });
+
+  it("groupDebts — odam boʻyicha yigʻadi, tiyin aniqligida, katta qarz avval", () => {
+    const rows = [
+      { debt: "100.10", overdueDays: 0, driverId: 1, driver: "Ali" },
+      { debt: "0.20", overdueDays: 5, driverId: 1, driver: "Ali" },
+      { debt: "500.00", overdueDays: 31, driverId: 2, driver: "Vali" },
+      { debt: "50.00", overdueDays: 0, driverId: null, driver: null },
+    ];
+    expect(groupDebts(rows, "driver")).toEqual([
+      { id: 2, name: "Vali", count: 1, debt: "500.00", overdue: "500.00" },
+      { id: 1, name: "Ali", count: 2, debt: "100.30", overdue: "0.20" },
+      { id: null, name: null, count: 1, debt: "50.00", overdue: "0.00" },
+    ]);
+    expect(groupDebts([], "manager")).toEqual([]);
+  });
+
+  it("overdueTone", () => {
+    expect(overdueTone(0)).toBe("neutral");
+    expect(overdueTone(1)).toBe("warning");
+    expect(overdueTone(29)).toBe("warning");
+    expect(overdueTone(30)).toBe("danger");
+  });
+
+  it("oneOf", () => {
+    expect(oneOf(["CASH", "ONLINE"] as const, "CASH")).toBe("CASH");
+    expect(oneOf(["CASH"] as const, "X")).toBeNull();
+    expect(oneOf(["CASH"] as const, null)).toBeNull();
   });
 });
