@@ -1,1 +1,1 @@
-▶️ 100+: 14:00 sessiya boshlandi — reja: UI-1 (menyuni guruhlash), UI-2 («Ishga tushirish»), UI-5 (toʻliq nomlar), UI-6 («Barcha filiallar»), keyin HT-1…3
+▶️ 100+: 06:07 sessiya boshlandi — reja: HV-9 (TripStop koordinatalari backend + 100 m/5 daqiqa eslatmasi), so'ng HV-10 (APK, yakuniy tekshiruv). CI yashil; GitHub API eski medix nomi orqali ishlayapti.
