@@ -80,7 +80,7 @@ public class MobileTokens {
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");
         }
-        passwords.check(newPassword);
+        passwords.check(newPassword, p.login());
         auth.changePassword(p.id(), currentPassword, newPassword);
         return issue(auth.reload(p.id()), device);
     }

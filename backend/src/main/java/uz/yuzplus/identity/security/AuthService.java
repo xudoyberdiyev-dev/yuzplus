@@ -29,12 +29,14 @@ public class AuthService {
     private final Clock clock;
     private final AuditLog audit;
     private final LoginThrottle throttle;
+    private final LoginIpThrottle ipThrottle;
 
     private final PasswordPolicy passwords;
 
     AuthService(EmployeeAccounts accounts, PasswordEncoder encoder, Clock clock, AuditLog audit, LoginThrottle throttle,
-            PasswordPolicy passwords) {
+            LoginIpThrottle ipThrottle, PasswordPolicy passwords) {
         this.passwords = passwords;
+        this.ipThrottle = ipThrottle;
         this.accounts = accounts;
         this.throttle = throttle;
         this.encoder = encoder;
@@ -52,10 +54,13 @@ public class AuthService {
     public UsernamePasswordAuthenticationToken login(String rawLogin, String password) {
         String login = normalizeLogin(rawLogin);
         var now = clock.instant();
+        String ip = LoginIpThrottle.currentIp();
+        ipThrottle.checkNotLocked(ip);
         throttle.checkNotLocked(login, now);
         var account = accounts.findByLogin(login);
         if (account.isEmpty()) {
             encoder.matches(password, dummyHash);
+            ipThrottle.fail(ip, login);
             throw throttle.fail(login, now);
         }
         var a = account.get();
@@ -63,6 +68,7 @@ public class AuthService {
         if (!encoder.matches(password, a.passwordHash())) {
             accounts.recordFailedLogin(a.id());
             audit.record(AuditEntry.of("auth.loginFailed", "employee", a.id()).change(null, device()), actor);
+            ipThrottle.fail(ip, login);
             throw throttle.fail(login, now);
         }
         if (a.blocked()) {
@@ -107,7 +113,7 @@ public class AuthService {
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");
         }
-        passwords.check(newPassword);
+        passwords.check(newPassword, a.login());
         accounts.changePassword(employeeId, encoder.encode(newPassword), clock.instant());
         audit.record(AuditEntry.of("auth.passwordChanged", "employee", employeeId), new Actor(a.id(), a.branchId(), YuzplusPrincipal.allBranches(a.roleCode(), a.allBranches())));
     }

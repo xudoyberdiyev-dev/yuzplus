@@ -189,7 +189,7 @@ public class Employees {
     @Transactional
     public Employee resetPassword(Actor actor, long id, String temporaryPassword) {
         Employee e = accessible(actor, id);
-        passwords.check(temporaryPassword);
+        passwords.check(temporaryPassword, e.login());
         jdbc.sql("UPDATE employee SET password_hash = :h, must_change_password = true, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("h", encoder.encode(temporaryPassword))
                 .param("id", id)
@@ -379,7 +379,7 @@ public class Employees {
 
     @Transactional
     public Employee create(NewEmployee n, Grantor grantor) {
-        passwords.check(n.temporaryPassword());
+        passwords.check(n.temporaryPassword(), n.login());
         Long roleId = roleId(n.roleCode());
         checkAssignable(n.roleCode(), grantor);
         checkBranch(n.branchId());
