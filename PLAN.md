@@ -403,7 +403,7 @@ Xarita maʼlumoti: 14 viloyat + 199 tuman chegaralari — npm `react-uzbekistan-
 ## ⏸ TK — 20 TA QOʻSHIMCHA TAKLIF (**21.12.2026 00:10: TK-7, TK-4, TK-1, TK-2, TK-5 TASDIQLANDI — NAVBAT 1-oʻrin; qolganlari kutadi**) (egasi 16.12.2026 14:48: «rejaga olib qoʻy, lekin tasdigʻimni kutsin; qachon boshlaymiz desam, shuni boshlaymiz») — V2, EGASI ANIQ «BOSHLA» DEMAGUNCHA HECH BIRINI QILMANG
 Holat: **egasi tasdigʻini kutmoqda.** Egasi qaysi raqamlarni tanlasa, faqat oʻshalar bajariladi; tanlanmaganlari rejada qoladi. Dizayn (oldin → keyin → foyda): `design/takliflar-20/taklif-1-savdo.png` … `taklif-6-xavfsizlik-sotuv.png`.
 Savdo:
-- TK-1 ★ «Odatda oladi, lekin bu hafta olmadi» roʻyxati (mijozning odatiy buyurtma oraligʻidan oʻtganlar → operatorga qoʻngʻiroq roʻyxati, «Qoʻngʻiroq qildim» belgisi).
+- ✅ (21.12 14:00, `docs/v2/TK-reja.md`) TK-1 ★ «Odatda oladi, lekin bu hafta olmadi» roʻyxati (mijozning odatiy buyurtma oraligʻidan oʻtganlar → operatorga qoʻngʻiroq roʻyxati, «Qoʻngʻiroq qildim» belgisi).
 - TK-2 ★ Muddati yaqin dorilarni avval sotish (Muddat nazoratidan chegirma qoʻyish, buyurtmada «avval shu seriyani soting» ogohlantirishi; FEFO).
 - TK-3 Aksiya qoidalari (10+1, summa boʻyicha chegirma; buyurtmada avtomatik qoʻllanadi). SPEC narx qoidasiga tegadi → egasi bilan kelishiladi.
 Ombor va dori xavfsizligi:
@@ -1072,6 +1072,7 @@ _(07.11.2026 18:12 — 6 savolga javob berildi va 20:00–20:30 da joriy qilindi
 - 01.11.2026 — Spring Session REQUIRES_NEW tranzaksiyada ishlaydi: sessiyani o'zgartiradigan integratsion testlar `@Transactional` bo'lmaydi.
 
 ## Sessiya jurnali
+- 21.12 14:00– (kunduzgi oyna, 1-sessiya): TK-1 «bu hafta olmagan» qoʻngʻiroq roʻyxati — backend (V171, `sales/lapsed`, IT) + frontend sahifa (kalit ortida); tekshiruvchi QABUL, 2 ta kichik tuzatish.
 - 19.12 14:00–16:20 (kunduzgi oyna, 1 sessiya, egasi 11:19 «rejadan chiqmasdan ishlayver»): UI-1 (navigationV2 26 band + boʻlim yorliqlari), UI-2 (/settings/launch + API), UI-5 (qisqartmalar → toʻliq nom, uz/ru/kirill + server), UI-6 (e2e: 48 sahifa «Barcha filiallar»da), HT-1 qisman (V165, kartada tuman/nuqta, qoʻlda belgilash; tumanlar roʻyxati egasi tasdigʻida), HT-3 (haydovchi GPS → mijoz nuqtasi). develop CI yashil (447a5b96: backend, frontend, e2e 148).
 - 19.12 06:00–06:10 (ertalabki oyna, 1 sessiya): KOʻCH allaqachon tugagan — yangi ish yoʻq; develop CI 60baee3a (KOʻCH-6) yashil ekani tasdiqlandi; hisobot `reports/2026-12-19-0600.md`, oyna yopildi. main’ga oʻtkazilmadi (topshiriq).
 - 18.12 14:30–15:00 (kunduzgi oyna, 1 sessiya, egasi «KOʻCH ga oʻt»): KOʻCH-0 reja + 4 rasm; KOʻCH-1 frontend usta (manba → fayllar → tekshirish, kalit ortida). Backend kodi yozilmadi — sessiyada `gh api` yuzplus’ga yopiq (CI koʻrilmaydi), push eski `medix` manzili orqali.
