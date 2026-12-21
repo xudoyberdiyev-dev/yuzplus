@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.finance.CustodyJournal;
 import uz.yuzplus.finance.PartyLedger;
 import uz.yuzplus.inventory.StockLedger;
 import uz.yuzplus.shared.audit.AuditEntry;
@@ -42,9 +43,11 @@ class OrderSales {
     private final AuditLog audit;
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final CustodyJournal custody;
 
     OrderSales(JdbcClient jdbc, StockLedger stock, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock,
-            org.springframework.context.ApplicationEventPublisher events) {
+            org.springframework.context.ApplicationEventPublisher events, CustodyJournal custody) {
+        this.custody = custody;
         this.events = events;
         this.jdbc = jdbc;
         this.stock = stock;
@@ -300,6 +303,8 @@ class OrderSales {
                 .param("by", actor.employeeId())
                 .param("id", returnId)
                 .update();
+        // V2-M4-3: kelgan miqdor haydovchidan omborga; kam kelgani haydovchi javobgarligida qoladi
+        custody.returnReceived(actor, returnId, receivedQty);
         if (receivedQty < r.qty()) {
             jdbc.sql("""
                     INSERT INTO sales_order_issue (order_id, stage, reason, note, created_by) VALUES (:o, :st, 'SHORTAGE', :n, :by)""")

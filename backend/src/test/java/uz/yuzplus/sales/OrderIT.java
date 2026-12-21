@@ -2574,9 +2574,31 @@ class OrderIT {
                 .isEqualTo(1);
         long ret = jdbc.sql("SELECT id FROM sales_return_pending WHERE order_id = :o").param("o", o3).query(Long.class).single();
         mvc.perform(get("/api/orders/returns").cookie(keeper)).andExpect(jsonPath("$[*].id", hasItem((int) ret)));
+        // V2-M4-3: qaytgan tovar qabul qilinguncha haydovchi javobgarligida (ombordan olingan 2 ta, sotuv narxida 2 000)
+        assertThat(jdbc.sql("""
+                SELECT event || ':' || from_type || '>' || to_type || ':' || qty || ':' || value FROM custody_goods_entry WHERE pending_id = :r""")
+                .param("r", ret).query(String.class).single())
+                .isEqualTo("RETURN_TO_CARRY:WAREHOUSE>DRIVER:2:2000.00");
+        mvc.perform(get("/api/custody/goods").param("branchId", String.valueOf(p.branchId())).cookie(driver2)).andExpect(status().isForbidden());
+        Cookie goodsViewer = loginAs("BRANCH_MANAGER", p.branchId());
+        mvc.perform(get("/api/custody/goods").param("branchId", String.valueOf(p.branchId())).cookie(goodsViewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].openQty").value(hasItem(2)))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].driverId").value(hasItem((int) driver2Id)));
         send(post("/api/orders/returns/" + ret + "/accept"), keeper, "{\"receivedQty\":3}").andExpect(status().isBadRequest());
         send(post("/api/orders/returns/" + ret + "/accept"), keeper, "{\"receivedQty\":1}").andExpect(status().isOk());
         assertThat(qtyIn(p.quarantine(), prod)).isEqualTo(1);
+        // 1 tasi keldi — omborga; 1 tasi (1 000) haydovchida qoladi
+        assertThat(jdbc.sql("""
+                SELECT string_agg(event || ':' || from_type || '>' || to_type || ':' || qty || ':' || value, ',' ORDER BY id) FROM custody_goods_entry
+                WHERE pending_id = :r""").param("r", ret).query(String.class).single())
+                .isEqualTo("RETURN_TO_CARRY:WAREHOUSE>DRIVER:2:2000.00,RETURN_RECEIVED:DRIVER>WAREHOUSE:1:1000.00");
+        mvc.perform(get("/api/custody/goods").param("branchId", String.valueOf(p.branchId())).cookie(goodsViewer))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].openQty").value(hasItem(1)))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].received").value(hasItem(1)))
+                .andExpect(jsonPath("$[?(@.pendingId == " + ret + ")].openValue").value(hasItem("1000.00")));
+        assertThatThrownBy(() -> jdbc.sql("UPDATE custody_goods_entry SET qty = 2 WHERE pending_id = :r").param("r", ret).update())
+                .hasMessageContaining("faqat qoʻshiladi");
         assertThat(jdbc.sql("SELECT count(*) FROM sales_order_issue WHERE order_id = :o AND reason = 'SHORTAGE'").param("o", o3).query(Long.class)
                         .single())
                 .isEqualTo(1);

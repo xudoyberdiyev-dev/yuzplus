@@ -655,6 +655,8 @@ class Trips {
         OpenStop s = openStop(tripId, stopId);
         requirePhoto(stopId);
         OrderDispatch.PartialResult r = dispatch.partiallyDelivered(actor, s.orderId(), tripId, reason, returned);
+        // V2-M4-3: qaytgan qism omborchi qabul qilguncha haydovchi javobgarligida (lockOwn — actor shu reys haydovchisi)
+        custody.returnsToDriver(actor, s.orderId(), tripId, actor.employeeId(), true);
         Money collected = positive(stopPayments.record(actor, tripId, stopId, Money.of(r.netTotal()), cash, online, method).cash());
         jdbc.sql("""
                 UPDATE trip_stop SET outcome = 'PARTIAL', outcome_by = :by, outcome_at = now(), outcome_reason = :r, cash_collected = :c WHERE id = :s""")
@@ -675,6 +677,7 @@ class Trips {
         lockOwn(actor, tripId, TripStatus.IN_TRANSIT);
         OpenStop s = openStop(tripId, stopId);
         dispatch.undelivered(actor, s.orderId(), reason.strip());
+        custody.returnsToDriver(actor, s.orderId(), tripId, actor.employeeId(), false);
         jdbc.sql("""
                 UPDATE trip_stop SET outcome = 'UNDELIVERED', outcome_by = :by, outcome_at = now(), outcome_reason = :r WHERE id = :s""")
                 .param("by", actor.employeeId())

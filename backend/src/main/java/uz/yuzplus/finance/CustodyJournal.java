@@ -70,4 +70,13 @@ public interface CustodyJournal {
 
     /** Harakatni yozadi. Summa 0 boʻlsa — hech narsa; manfiy — xato. */
     void move(Actor actor, long branchId, Event event, Party from, Party to, Money amount, Ref ref, String note);
+
+    /**
+     * V2-M4-3: buyurtmaning hali qabul qilinmagan vozvrat qatorlari (sales_return_pending) — haydovchi javobgarligiga oʻtadi (miqdor va sotuv
+     * narxida qiymat). fromCustomer — «Qisman» (mijoz qaytardi), aks holda «Yetkazilmadi» (ombordan olingan tovar qaytmoqda).
+     */
+    void returnsToDriver(Actor actor, long orderId, long tripId, long driverId, boolean fromCustomer);
+
+    /** V2-M4-3: omborchi sanab qabul qildi — kelgan miqdor haydovchidan omborga; kam kelgani haydovchida qoladi. */
+    void returnReceived(Actor actor, long pendingId, int receivedQty);
 }

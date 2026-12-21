@@ -63,6 +63,92 @@ class Custody implements CustodyJournal {
                 .update();
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void returnsToDriver(Actor actor, long orderId, long tripId, long driverId, boolean fromCustomer) {
+        jdbc.sql("""
+                INSERT INTO custody_goods_entry (branch_id, event, from_type, from_id, to_type, to_id, pending_id, product_id, batch_id, qty, value,
+                                                 trip_id, order_id, created_by)
+                SELECT o.branch_id, 'RETURN_TO_CARRY', :ft, CASE WHEN :ft = 'CUSTOMER' THEN o.customer_id ELSE r.warehouse_id END, 'DRIVER', :d,
+                       r.id, r.product_id, r.batch_id, r.qty,
+                       round(coalesce((SELECT max(l.price) FROM sales_return_line l WHERE l.return_id = r.return_id AND l.batch_id = r.batch_id),
+                                      (SELECT max(l.price) FROM sale_line l WHERE l.sale_id = r.sale_id AND l.batch_id = r.batch_id), 0) * r.qty, 2),
+                       :t, r.order_id, :by
+                FROM sales_return_pending r JOIN sales_order o ON o.id = r.order_id
+                WHERE r.order_id = :o AND r.received_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM custody_goods_entry g WHERE g.pending_id = r.id AND g.to_type = 'DRIVER')""")
+                .param("ft", fromCustomer ? "CUSTOMER" : "WAREHOUSE")
+                .param("d", driverId).param("t", tripId).param("o", orderId)
+                .param("by", actor == null ? null : actor.employeeId())
+                .update();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void returnReceived(Actor actor, long pendingId, int receivedQty) {
+        if (receivedQty < 0) {
+            throw new IllegalArgumentException("Qabul miqdori manfiy boʻlmaydi");
+        }
+        if (receivedQty == 0) {
+            return;
+        }
+        // Haydovchiga oʻtgan yozuv boʻlmasa (reyssiz vozvrat) — jurnal yuritilmaydi
+        int n = jdbc.sql("""
+                INSERT INTO custody_goods_entry (branch_id, event, from_type, from_id, to_type, to_id, pending_id, product_id, batch_id, qty, value,
+                                                 trip_id, order_id, created_by)
+                SELECT g.branch_id, 'RETURN_RECEIVED', 'DRIVER', g.to_id, 'WAREHOUSE', r.warehouse_id, g.pending_id, g.product_id, g.batch_id, :q,
+                       round(g.value * :q / g.qty, 2), g.trip_id, g.order_id, :by
+                FROM custody_goods_entry g JOIN sales_return_pending r ON r.id = g.pending_id
+                WHERE g.pending_id = :p AND g.to_type = 'DRIVER' AND :q <= g.qty""")
+                .param("p", pendingId).param("q", receivedQty)
+                .param("by", actor == null ? null : actor.employeeId())
+                .update();
+        if (n > 1) {
+            throw new IllegalStateException("Vozvrat qatori bir nechta haydovchida: " + pendingId);
+        }
+    }
+
+    record CustodyGoods(long pendingId, long branchId, long driverId, String driver, long orderId, String orderNumber, String product, String batch,
+            int qty, @Schema(description = "Omborga kelgan (qabul qilinmagan boʻlsa — yoʻq)", nullable = true) Integer received, int openQty,
+            @Schema(description = "Haydovchidagi qismning sotuv narxidagi qiymati") String openValue, Instant since,
+            @Schema(nullable = true) Instant receivedAt) {}
+
+    /** Haydovchilardagi qaytgan tovar: qabul qilinmagan yoki kam kelgan qatorlar, eskisi avval. */
+    @Transactional(readOnly = true)
+    List<CustodyGoods> goods(Actor actor, Long branchId, Long driverId) {
+        if (branchId != null && !actor.canAccessBranch(branchId)) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        return jdbc.sql("""
+                SELECT g.pending_id, g.branch_id, g.to_id AS driver_id, e.full_name AS driver, g.order_id, o.number AS order_number, p.name AS product,
+                       b.number AS batch, g.qty, g.value, g.created_at, r.received_qty AS received, r.received_at
+                FROM custody_goods_entry g JOIN employee e ON e.id = g.to_id JOIN sales_order o ON o.id = g.order_id
+                JOIN product p ON p.id = g.product_id JOIN batch b ON b.id = g.batch_id JOIN sales_return_pending r ON r.id = g.pending_id
+                -- Qabul qilingani — jurnaldagi RETURN_RECEIVED bilan bir xil (0 ta kelsa yozuv yoʻq — hammasi haydovchida qoladi)
+                WHERE g.to_type = 'DRIVER' AND g.qty > coalesce(r.received_qty, 0)
+                  AND (CAST(:b AS BIGINT) IS NULL OR g.branch_id = :b) AND (CAST(:d AS BIGINT) IS NULL OR g.to_id = :d)
+                ORDER BY g.created_at, g.id LIMIT 500""")
+                .param("b", branchId).param("d", driverId)
+                .query((rs, n) -> {
+                    if (!actor.canAccessBranch(rs.getLong("branch_id"))) {
+                        return null;
+                    }
+                    int qty = rs.getInt("qty");
+                    Integer received = rs.getObject("received", Integer.class);
+                    int open = qty - (received == null ? 0 : received);
+                    Money value = new Money(rs.getBigDecimal("value").multiply(java.math.BigDecimal.valueOf(open))
+                            .divide(java.math.BigDecimal.valueOf(qty), 2, java.math.RoundingMode.HALF_UP));
+                    return new CustodyGoods(rs.getLong("pending_id"), rs.getLong("branch_id"), rs.getLong("driver_id"), rs.getString("driver"),
+                            rs.getLong("order_id"), rs.getString("order_number"), rs.getString("product"), rs.getString("batch"), qty, received, open,
+                            value.toString(), rs.getTimestamp("created_at").toInstant(),
+                            rs.getTimestamp("received_at") == null ? null : rs.getTimestamp("received_at").toInstant());
+                })
+                .list()
+                .stream()
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     /** Egasi nomi (koʻrsatish uchun). */
     private static final String NAME = """
             CASE %1$s_type

@@ -46,4 +46,12 @@ class CustodyController {
             @RequestParam(required = false) Long branchId, @RequestParam(required = false) Long tripId) {
         return custody.entries(actor(), type, holderId, branchId, tripId);
     }
+
+    @GetMapping("/goods")
+    @PreAuthorize("hasAuthority('shortage.view') or hasAuthority('approvals.director')")
+    @Operation(summary = "Haydovchilardagi qaytgan tovar",
+            description = "Omborga hali qabul qilinmagan yoki kam kelgan vozvrat qatorlari (miqdor, sotuv narxida qiymat), eskisi avval, 500 tagacha.")
+    List<Custody.CustodyGoods> goods(@RequestParam(required = false) Long branchId, @RequestParam(required = false) Long driverId) {
+        return custody.goods(actor(), branchId, driverId);
+    }
 }
