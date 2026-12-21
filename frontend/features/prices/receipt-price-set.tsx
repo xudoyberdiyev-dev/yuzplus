@@ -42,6 +42,7 @@ export function ReceiptPriceSet({
   vatByProduct,
   onDirtyChange,
   preset = null,
+  onPresetUsed,
 }: {
   branchId: number | null;
   priceTypeId: number | null;
@@ -50,6 +51,8 @@ export function ReceiptPriceSet({
   onDirtyChange: (dirty: boolean) => void;
   /** TK-2: «Muddat nazorati» → «Chegirmaga qoʻyish»: shu kirim ochiladi va partiya narxi chegirma bilan toʻldiriladi. */
   preset?: DiscountPreset | null;
+  /** Preset ishlatildi — sahifa uni unutadi (narx turi/filial oʻzgarsa qayta qoʻllanmaydi). */
+  onPresetUsed?: () => void;
 }) {
   const t = useTranslations("prices.set");
   const tr = useTranslations("prices.set.rc");
@@ -101,7 +104,7 @@ export function ReceiptPriceSet({
     try {
       const rb = await fetchReceiptBatches(Number(id));
       setBatches(rb.items);
-      setRaw(presetDone.current ? {} : presetRaw(rb.items));
+      setRaw(presetRaw(rb.items));
     } catch (e) {
       setBatches(null);
       setLoadErr(describeError(e).message ?? tr("loadFailed"));
@@ -112,8 +115,9 @@ export function ReceiptPriceSet({
 
   /** Oldindan toʻldirish (bir marta): partiya topilsa va joriy narxi boʻlsa — chegirmali narx va ogohlantirish. */
   function presetRaw(items: Batch[]): Record<number, string> {
-    if (!preset || priceTypeId == null) return {};
+    if (!preset || priceTypeId == null || presetDone.current) return {};
     presetDone.current = true;
+    onPresetUsed?.();
     const b = items.find((x) => x.batchId === preset.batchId);
     const cur = b ? toCents(current(b)) : null;
     if (!b || cur == null || cur <= 0n) {
@@ -126,9 +130,12 @@ export function ReceiptPriceSet({
 
   // TK-2: kirim oldindan tanlangan — partiyalar darhol yuklanadi (narx turi maʼlum boʻlgach; kalit oʻzgarsa komponent qayta yaratiladi)
   useEffect(() => {
-    if (preset && priceTypeId != null && !presetDone.current) void load(String(preset.receiptId));
+    if (!preset || priceTypeId == null || presetDone.current) return;
+    setReceipt(String(preset.receiptId));
+    setReceiptLabel(preset.receiptNo ?? `#${preset.receiptId}`);
+    void load(String(preset.receiptId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [priceTypeId]);
+  }, [priceTypeId, preset]);
 
   function apply() {
     const n = parsePercent(pct);

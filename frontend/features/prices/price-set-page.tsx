@@ -108,7 +108,7 @@ export function PriceSetPage() {
   const params = useSearchParams();
   const v2 = useFeature("new_features");
   // TK-2: «Muddat nazorati» → «Chegirmaga qoʻyish» (kirim + partiya + %) — bir marta oʻqiladi
-  const [discountPreset] = useState(() => parseDiscountPreset(params));
+  const [discountPreset, setDiscountPreset] = useState(() => parseDiscountPreset(params));
   const me = useMe();
   const types = usePriceTypes();
   const branches = useBranchList();
@@ -385,13 +385,14 @@ export function PriceSetPage() {
             />
           </section>
           <ReceiptPriceSet
-            key={`${branchId}:${priceTypeId}`}
+            key={`${branchId}:${priceTypeId}:${v2 ? 1 : 0}`}
             branchId={branchId}
             priceTypeId={priceTypeId}
             typeName={typeName}
             vatByProduct={vatByProduct}
             onDirtyChange={onRcDirty}
             preset={v2 ? discountPreset : null}
+            onPresetUsed={() => setDiscountPreset(null)}
           />
         </>
       ) : (
