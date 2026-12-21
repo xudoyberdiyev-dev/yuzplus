@@ -32144,7 +32144,7 @@
             "minLength" : 0
           }
         },
-        "required" : [ "decision" ]
+        "required" : [ "decision", "note" ]
       },
       "DebtConfirmation" : {
         "type" : "object",

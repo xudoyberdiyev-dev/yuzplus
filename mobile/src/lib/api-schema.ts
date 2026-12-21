@@ -14380,7 +14380,7 @@ export interface components {
             /** @enum {string} */
             decision: "CONFIRMED" | "CUSTOMER_CLAIMS_PAID";
             /** @description Izoh majburiy: kim bilan gaplashildi, nima dedi */
-            note?: string;
+            note: string;
         };
         DebtConfirmation: {
             amount: string;
