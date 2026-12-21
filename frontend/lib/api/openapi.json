@@ -72,6 +72,9 @@
     "description" : "Buxgalter faktura navbati",
     "name" : "invoice-tasks"
   }, {
+    "description" : "Akt sverka eʼtirozlari — ochiq ishlar (V2-M4)",
+    "name" : "recon-cases"
+  }, {
     "description" : "Tovar-transport yuk xati",
     "name" : "ttn"
   }, {
@@ -230,9 +233,6 @@
   }, {
     "description" : "Kassa, Terminal va bank hisoblari",
     "name" : "money-accounts"
-  }, {
-    "description" : "Akt sverka eʼtirozlari — ochiq ishlar (V2-M4)",
-    "name" : "recon-cases"
   } ],
   "paths" : {
     "/api/advance-offsets/customer" : {
@@ -548,7 +548,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1293,7 +1293,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -1977,7 +1977,7 @@
     "/api/branch-sales/{id}/shortage/resolve" : {
       "post" : {
         "description" : "WRITE_OFF + BUYER — HC xaridor zonasida, qarz o'zgarmaydi; WRITE_OFF + SELLER — HC sotuvchi zonasida, xaridor qarzi kamayadi; RETURN — topildi, sotuvchi zonaga qaytariladi, xaridor qarzi kamayadi. HC tasdiq qoidalari amal qiladi.",
-        "operationId" : "resolve_1",
+        "operationId" : "resolve_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4569,7 +4569,7 @@
     "/api/debt-confirmations" : {
       "get" : {
         "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -5548,7 +5548,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "responses" : {
           "200" : {
             "content" : {
@@ -7471,7 +7471,7 @@
     "/api/invoice-tasks" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.",
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -10141,7 +10141,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "responses" : {
           "200" : {
             "content" : {
@@ -17439,7 +17439,7 @@
     "/api/recon-cases" : {
       "get" : {
         "description" : "status boʻsh — hammasi; ochiqlari va eskisi avval, 500 tagacha.",
-        "operationId" : "list_44",
+        "operationId" : "list_38",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -17479,7 +17479,7 @@
     "/api/recon-cases/{id}/resolve" : {
       "post" : {
         "description" : "Natija matni majburiy; bir marta. Akt imzolanganda ish avtomatik yopiladi.",
-        "operationId" : "resolve_2",
+        "operationId" : "resolve_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -47116,7 +47116,8 @@
             "maxLength" : 500,
             "minLength" : 0
           }
-        }
+        },
+        "required" : [ "resolution" ]
       },
       "ReconCreateRequest" : {
         "type" : "object",
