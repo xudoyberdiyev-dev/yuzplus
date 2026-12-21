@@ -21,11 +21,13 @@ class CustodyController {
 
     private final Custody custody;
     private final Unallocated unallocated;
+    private final WaybillDebts waybillDebts;
     private final CurrentActor currentActor;
 
-    CustodyController(Custody custody, Unallocated unallocated, CurrentActor currentActor) {
+    CustodyController(Custody custody, Unallocated unallocated, WaybillDebts waybillDebts, CurrentActor currentActor) {
         this.custody = custody;
         this.unallocated = unallocated;
+        this.waybillDebts = waybillDebts;
         this.currentActor = currentActor;
     }
 
@@ -63,5 +65,13 @@ class CustodyController {
             description = "Mijozdan qabul qilingan, lekin qarz hujjatiga yopilmagan summalar (har hujjat alohida), eskisi avval; minDays — shu kundan koʻp turganlari.")
     List<Unallocated.UnallocatedMoney> unallocated(@RequestParam(required = false) Long branchId, @RequestParam(required = false) Integer minDays) {
         return unallocated.list(actor(), branchId, minDays);
+    }
+
+    @GetMapping("/waybills")
+    @PreAuthorize("hasAuthority('shortage.view') or hasAuthority('approvals.director')")
+    @Operation(summary = "Yuk xatlari boʻyicha qarz",
+            description = "Ochiq qarzi bor har sotuv alohida: mijoz turi, mijoz, menejer, kassir, haydovchi, toʻlov turi, qarz; muddati koʻp oʻtgani avval, 500 tagacha.")
+    List<WaybillDebts.WaybillDebt> waybills(@RequestParam(required = false) Long branchId, @RequestParam(defaultValue = "false") boolean overdueOnly) {
+        return waybillDebts.list(actor(), branchId, overdueOnly);
     }
 }

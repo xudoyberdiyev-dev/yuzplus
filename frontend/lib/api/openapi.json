@@ -4181,6 +4181,46 @@
         "tags" : [ "custody" ]
       }
     },
+    "/api/custody/waybills" : {
+      "get" : {
+        "description" : "Ochiq qarzi bor har sotuv alohida: mijoz turi, mijoz, menejer, kassir, haydovchi, toʻlov turi, qarz; muddati koʻp oʻtgani avval, 500 tagacha.",
+        "operationId" : "waybills",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "overdueOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/WaybillDebt"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Yuk xatlari boʻyicha qarz",
+        "tags" : [ "custody" ]
+      }
+    },
     "/api/customer-returns" : {
       "get" : {
         "description" : "Qidiruv: raqam, mijoz, sotuv raqami.",
@@ -53854,6 +53894,85 @@
           }
         },
         "required" : [ "active", "id", "name", "products", "qty", "sellable", "type" ]
+      },
+      "WaybillDebt" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cashier" : {
+            "type" : "string"
+          },
+          "cashierId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "customer" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "customerKind" : {
+            "type" : "string",
+            "description" : "PHARMACY | CLINIC | HOSPITAL | DISTRIBUTOR | MAKER"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "debt" : {
+            "type" : "string",
+            "description" : "Ochiq qarz (musbat)"
+          },
+          "docNumber" : {
+            "type" : "string",
+            "description" : "Sotuv (SV) raqami"
+          },
+          "driver" : {
+            "type" : "string"
+          },
+          "driverId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "manager" : {
+            "type" : "string"
+          },
+          "managerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "overdueDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Muddatidan oshgan kunlar (0 — muddati oʻtmagan)"
+          },
+          "paymentType" : {
+            "type" : "string",
+            "description" : "CASH | TRANSFER | ONLINE"
+          },
+          "saleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "total" : {
+            "type" : "string",
+            "description" : "Hujjat summasi"
+          },
+          "waybillNumber" : {
+            "type" : "string",
+            "description" : "Yuk xati (nakladnoy) raqami"
+          }
+        },
+        "required" : [ "branchId", "customer", "customerId", "date", "debt", "docNumber", "overdueDays", "saleId", "total" ]
       },
       "WorkerReportView" : {
         "type" : "object",

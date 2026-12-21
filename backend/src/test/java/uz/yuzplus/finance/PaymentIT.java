@@ -220,6 +220,14 @@ class PaymentIT {
                 .andExpect(jsonPath("$[?(@.docId == " + p1 + ")]").isEmpty());
         mvc.perform(get("/api/custody/unallocated").param("branchId", "" + b).param("minDays", "3").cookie(manager))
                 .andExpect(jsonPath("$[?(@.docId == " + p2 + ")]").isEmpty());
+        // V2-M4-5: yuk xati boʻyicha qarz — SV 9100002 da 500 ochiq, oxirgi toʻlovni kassir oʻtkazgan; 9100001 yopilgan — roʻyxatda yoʻq
+        mvc.perform(get("/api/custody/waybills").param("branchId", "" + b).cookie(picker)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/custody/waybills").param("branchId", "" + b).cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.saleId == 9100002)].debt").value(org.hamcrest.Matchers.hasItem("500.00")))
+                .andExpect(jsonPath("$[?(@.saleId == 9100002)].total").value(org.hamcrest.Matchers.hasItem("4000.00")))
+                .andExpect(jsonPath("$[?(@.saleId == 9100002)].cashier").value(org.hamcrest.Matchers.hasItem("Sinov CASHIER")))
+                .andExpect(jsonPath("$[?(@.saleId == 9100001)]").isEmpty());
         mvc.perform(get("/api/payments/customer/doc").param("docType", "SV").param("docId", "9100001").cookie(cashier))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value("5000.00"))
