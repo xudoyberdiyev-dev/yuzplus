@@ -153,7 +153,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_42"];
+        get: operations["list_43"];
         put?: never;
         post?: never;
         delete?: never;
@@ -498,7 +498,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_41"];
+        get: operations["list_42"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1860,6 +1860,46 @@ export interface paths {
          * @description Hech narsa o'zgarmaydi; qaytarish miqdori bo'shaydi.
          */
         post: operations["reject_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debt-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qarzga berilgan summalar va mijoz tasdigʻi
+         * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
+         */
+        get: operations["list_41"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/debt-confirmations/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tasdiqlanmagan qarz boʻyicha qaror
+         * @description CONFIRMED — mijoz tasdiqladi; CUSTOMER_CLAIMS_PAID — «haydovchiga toʻladim» dedi (haydovchi javobgarligi). Bir marta.
+         */
+        post: operations["decide_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14336,6 +14376,41 @@ export interface components {
             /** Format: date */
             today: string;
         };
+        DebtConfirmDecideRequest: {
+            /** @enum {string} */
+            decision: "CONFIRMED" | "CUSTOMER_CLAIMS_PAID";
+            /** @description Izoh majburiy: kim bilan gaplashildi, nima dedi */
+            note?: string;
+        };
+        DebtConfirmation: {
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            customer: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date-time */
+            decidedAt?: string;
+            decidedBy?: string;
+            driver: string;
+            /** Format: int64 */
+            driverId: number;
+            /** @enum {string} */
+            evidence: "SIGNATURE" | "PHOTO" | "MANAGER";
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "CONFIRMED" | "UNCONFIRMED" | "CUSTOMER_CLAIMS_PAID";
+            /** Format: int64 */
+            stopId: number;
+            /** Format: int64 */
+            tripId: number;
+            tripNumber: string;
+        };
         DebtCustomer: {
             /** @enum {string} */
             advice: "STOP_AND_RECONCILE" | "OVER_LIMIT" | "CALL" | "WATCH" | "RAISE_LIMIT";
@@ -23744,7 +23819,7 @@ export interface operations {
             };
         };
     };
-    list_42: {
+    list_43: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -24203,7 +24278,7 @@ export interface operations {
             };
         };
     };
-    list_41: {
+    list_42: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -26221,6 +26296,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CustomerReturnDetail"];
                 };
+            };
+        };
+    };
+    list_41: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                status?: "CONFIRMED" | "UNCONFIRMED" | "CUSTOMER_CLAIMS_PAID";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebtConfirmation"][];
+                };
+            };
+        };
+    };
+    decide_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebtConfirmDecideRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
