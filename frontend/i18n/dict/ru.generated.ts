@@ -11,6 +11,7 @@ import m_chat from "@/messages/ru/chat.json";
 import m_common from "@/messages/ru/common.json";
 import m_company from "@/messages/ru/company.json";
 import m_counterparties from "@/messages/ru/counterparties.json";
+import m_custody from "@/messages/ru/custody.json";
 import m_customerReturns from "@/messages/ru/customerReturns.json";
 import m_debts from "@/messages/ru/debts.json";
 import m_dictionaries from "@/messages/ru/dictionaries.json";
@@ -76,6 +77,7 @@ export const ru = {
   "common": m_common,
   "company": m_company,
   "counterparties": m_counterparties,
+  "custody": m_custody,
   "customerReturns": m_customerReturns,
   "debts": m_debts,
   "dictionaries": m_dictionaries,

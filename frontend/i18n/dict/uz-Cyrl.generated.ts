@@ -11,6 +11,7 @@ import m_chat from "@/messages/uz-Cyrl/chat.json";
 import m_common from "@/messages/uz-Cyrl/common.json";
 import m_company from "@/messages/uz-Cyrl/company.json";
 import m_counterparties from "@/messages/uz-Cyrl/counterparties.json";
+import m_custody from "@/messages/uz-Cyrl/custody.json";
 import m_customerReturns from "@/messages/uz-Cyrl/customerReturns.json";
 import m_debts from "@/messages/uz-Cyrl/debts.json";
 import m_dictionaries from "@/messages/uz-Cyrl/dictionaries.json";
@@ -76,6 +77,7 @@ export const uzCyrl = {
   "common": m_common,
   "company": m_company,
   "counterparties": m_counterparties,
+  "custody": m_custody,
   "customerReturns": m_customerReturns,
   "debts": m_debts,
   "dictionaries": m_dictionaries,

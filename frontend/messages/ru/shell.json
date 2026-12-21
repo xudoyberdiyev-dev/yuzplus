@@ -55,7 +55,8 @@
     "settingsCompany": "Компания",
     "settingsBranches": "Филиалы",
     "settingsWarehouses": "Склады и зоны",
-    "settingsAudit": "Журнал аудита"
+    "settingsAudit": "Журнал аудита",
+    "debtsCustody": "Ответственность"
   },
   "searchPlaceholder": "Товар, клиент или номер документа…",
   "themeToDark": "Включить тёмную тему",

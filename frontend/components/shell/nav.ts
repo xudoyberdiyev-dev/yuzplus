@@ -102,6 +102,7 @@ export type HubTabKey =
   | "debtsCustomers"
   | "debtsSuppliers"
   | "debtsRecon"
+  | "debtsCustody"
   | "pricesList"
   | "pricesReference"
   | "pricesZones"
@@ -191,6 +192,8 @@ export const HUBS = {
     { key: "debtsCustomers", href: "/debts/customers", anyOf: ["cdebt.view"] },
     { key: "debtsSuppliers", href: "/debts/suppliers", also: ["/bonuses"], anyOf: ["sdebt.view", "supplierBonus.confirm"] },
     { key: "debtsRecon", href: "/reconciliations", anyOf: ["recon.view"] },
+    // V2-M4-5: pul va qaytgan tovar kimning qoʻlida (Javobgarlik paneli; hub faqat «Yangi imkoniyatlar» menyusida)
+    { key: "debtsCustody", href: "/custody", anyOf: ["shortage.view", "approvals.director"] },
   ],
   prices: [
     { key: "pricesList", href: "/prices", anyOf: ["prices.view"] },

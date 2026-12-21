@@ -11,6 +11,7 @@ import m_chat from "@/messages/uz-Latn/chat.json";
 import m_common from "@/messages/uz-Latn/common.json";
 import m_company from "@/messages/uz-Latn/company.json";
 import m_counterparties from "@/messages/uz-Latn/counterparties.json";
+import m_custody from "@/messages/uz-Latn/custody.json";
 import m_customerReturns from "@/messages/uz-Latn/customerReturns.json";
 import m_debts from "@/messages/uz-Latn/debts.json";
 import m_dictionaries from "@/messages/uz-Latn/dictionaries.json";
@@ -76,6 +77,7 @@ export const uzLatn = {
   "common": m_common,
   "company": m_company,
   "counterparties": m_counterparties,
+  "custody": m_custody,
   "customerReturns": m_customerReturns,
   "debts": m_debts,
   "dictionaries": m_dictionaries,
