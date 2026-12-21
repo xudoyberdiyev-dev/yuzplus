@@ -3725,6 +3725,14 @@ class OrderIT {
         // TK-4/1: seriya izi — qoldiq (zona boʻyicha), mijozlarga ketgani; filial filtri, ruxsat, kalit
         Place p = place();
         jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            recallTrace(p);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
+    private void recallTrace(Place p) throws Exception {
         CashTrip ct = cashTrip(p, 2, "2000", "2000");
         record Sold(long product, long batch, String number) {}
         Sold sold = jdbc.sql("""
@@ -3755,11 +3763,7 @@ class OrderIT {
                 .andExpect(jsonPath("$.code").value("recall.seriesRequired"));
         mvc.perform(get(url + sold.number()).cookie(loginAs("OPERATOR", p.branchId()))).andExpect(status().isForbidden());
         jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
-        try {
-            mvc.perform(get(url + sold.number()).cookie(keeper)).andExpect(status().isForbidden());
-        } finally {
-            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
-        }
+        mvc.perform(get(url + sold.number()).cookie(keeper)).andExpect(status().isForbidden());
     }
 
     @Test

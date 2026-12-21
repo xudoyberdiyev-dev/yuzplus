@@ -66,7 +66,7 @@ class Recalls {
         List<RecallReservation> reservations = jdbc.sql("""
                 SELECT r.doc_type, r.doc_id, r.doc_number, w.name AS warehouse, b.number, sum(r.qty)::int AS qty
                 FROM stock_reservation r JOIN batch b ON b.id = r.batch_id JOIN warehouse w ON w.id = r.warehouse_id
-                WHERE r.status = 'ACTIVE' AND (:all OR w.branch_id = :own) AND""" + batchFilter + """
+                WHERE r.status = 'ACTIVE' AND r.product_id = :p AND (:all OR w.branch_id = :own) AND""" + batchFilter + """
                  GROUP BY r.doc_type, r.doc_id, r.doc_number, w.name, b.number ORDER BY r.doc_number, b.number""")
                 .params(params)
                 .query((rs, n) -> new RecallReservation(rs.getString("doc_type"), rs.getLong("doc_id"), rs.getString("doc_number"),
@@ -79,7 +79,7 @@ class Recalls {
                        coalesce(sum((SELECT sum(rl.qty) FROM customer_return_line rl JOIN customer_return cr ON cr.id = rl.customer_return_id
                                      WHERE rl.sale_line_id = l.id AND cr.status = 'POSTED')), 0)::int AS returned
                 FROM sale_line l JOIN sale sa ON sa.id = l.sale_id JOIN batch b ON b.id = l.batch_id JOIN counterparty c ON c.id = sa.customer_id
-                WHERE sa.status = 'POSTED' AND (:all OR sa.branch_id = :own) AND""" + batchFilter + """
+                WHERE sa.status = 'POSTED' AND l.product_id = :p AND (:all OR sa.branch_id = :own) AND""" + batchFilter + """
                  GROUP BY c.id, c.name, c.phone, sa.id, sa.number, sa.invoice_number, sa.sale_date, b.number
                 ORDER BY sa.sale_date DESC, sa.id DESC, b.number""")
                 .params(params)
