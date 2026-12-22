@@ -483,6 +483,11 @@ class ReceiptIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].total").value(1213))
                 .andExpect(jsonPath("$.items[0].costSum").value(value.toString()));
+        // Partiya qatorlari (asosiy 1,200 kg + karantin 0,013 kg) — har biri aniqlik bilan
+        mvc.perform(get("/api/stock/batches").param("q", sugarCode).param("branchId", String.valueOf(p.branchId())).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.qty == 1200)].costSum").value(contains(uz.yuzplus.shared.money.Money.of(cost).times(1200, 3).toString())))
+                .andExpect(jsonPath("$.items[?(@.qty == 13)].costSum").value(contains(uz.yuzplus.shared.money.Money.of(cost).times(13, 3).toString())));
     }
 
     @Test

@@ -382,7 +382,7 @@ class StockOverviewController {
         List<BatchStockRow> items = jdbc.sql(cte + "SELECT p.id AS product_id, p.code, p.name, m.name AS manufacturer, br.id AS branch_id,"
                         + " br.code AS branch_code, w.id AS warehouse_id, w.name AS warehouse, z.id AS zone_id, z.name AS zone, z.type AS zone_type,"
                         + " z.sellable, bal.batch_id, bal.batch_number, bal.produced_on, bal.expiry_date, bal.qty, bal.res, " + avail + " AS available,"
-                        + " bal.cost, coalesce(yuzplus_scaled_amount(bal.sale_price, bal.qty, bal.qscale), 0) AS sale_sum, bal.receipt_id, bal.receipt_number, bal.receipt_date,"
+                        + " bal.cost, bal.qscale, coalesce(yuzplus_scaled_amount(bal.sale_price, bal.qty, bal.qscale), 0) AS sale_sum, bal.receipt_id, bal.receipt_number, bal.receipt_date,"
                         + " cp.name AS supplier, p.marked, p.controlled, p.prescription, bal.bonus,"
                         + " (SELECT l.location FROM product_location l WHERE l.product_id = p.id AND l.warehouse_id = w.id) AS location"
                         + from + " ORDER BY " + batchOrderBy(sort, desc) + ", bal.zone_id, bal.batch_id LIMIT :l OFFSET :o")
@@ -401,7 +401,7 @@ class StockOverviewController {
                             rs.getLong("batch_id"), rs.getString("batch_number"), made == null ? null : made.toLocalDate(), exp,
                             ChronoUnit.DAYS.between(today, exp), qty, rs.getInt("res"), rs.getInt("available"),
                             showCost ? new Money(cost).toString() : null,
-                            showCost ? new Money(cost.multiply(BigDecimal.valueOf(qty))).toString() : null,
+                            showCost ? new Money(cost).times(qty, rs.getInt("qscale")).toString() : null,
                             new Money(rs.getBigDecimal("sale_sum")).toString(), rs.getObject("receipt_id", Long.class), rs.getString("receipt_number"),
                             rd == null ? null : rd.toLocalDate(), rs.getString("supplier"), rs.getBoolean("marked"), rs.getBoolean("controlled"),
                             rs.getBoolean("prescription"), rs.getBoolean("bonus"), rs.getString("location"));
@@ -600,6 +600,7 @@ class StockOverviewController {
         String cols = """
                 t.id AS doc_id, t.number, fb.code AS from_branch, fw.name AS from_wh, tb.code AS to_branch, tw.name AS to_wh,
                 l.product_id, p.name AS product_name, b.number AS batch_number, b.cost, t.sent_at, t.status, l.line_no,
+                coalesce((SELECT u.scale FROM unit u WHERE u.id = p.unit_id), 0) AS qscale,
                 CASE WHEN t.status = 'IN_TRANSIT' THEN l.qty ELSE l.qty - coalesce(l.received_qty, 0) END AS qty""";
         String joins = """
                 JOIN batch b ON b.id = l.batch_id JOIN product p ON p.id = l.product_id
@@ -633,7 +634,7 @@ class StockOverviewController {
             out.add(new TransitRow(rs.getString("kind"), rs.getLong("doc_id"), rs.getString("number"), rs.getString("from_branch"),
                     rs.getString("from_wh"), rs.getString("to_branch"), rs.getString("to_wh"), rs.getLong("product_id"),
                     rs.getString("product_name"), rs.getString("batch_number"), qty,
-                    showCost && cost != null ? new Money(cost.multiply(BigDecimal.valueOf(qty))).toString() : null, shortage,
+                    showCost && cost != null ? new Money(cost).times(qty, rs.getInt("qscale")).toString() : null, shortage,
                     sent == null ? null : sent.toInstant().atOffset(ZoneOffset.UTC)));
         });
         return out;
