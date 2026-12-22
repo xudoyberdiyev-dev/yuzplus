@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -108,7 +109,8 @@ class PlatformController {
 
     record TermChange(@Schema(nullable = true, description = "null — avtomatik", allowableValues = {"dori", "tovar", "mahsulot"}) String term) {}
 
-    record StatusChange(@NotNull Status status) {
+    record StatusChange(@NotNull Status status,
+            @Schema(nullable = true, description = "SA2-4: sabab (kartadan majburiy; auditga yoziladi)") @Size(max = 500) String reason) {
         enum Status { ACTIVE, SUSPENDED }
     }
 
@@ -282,7 +284,10 @@ class PlatformController {
             throw YuzplusException.notFound("error.notFound");
         }
         tenants.invalidate();
-        admins.audit(admins.currentAccountId(), "platform.companyStatus", id, Map.of("status", body.status().name()), request.getRemoteAddr());
+        String reason = body.reason() == null ? "" : body.reason().strip();
+        admins.audit(admins.currentAccountId(), "platform.companyStatus", id,
+                reason.isEmpty() ? Map.of("status", body.status().name()) : Map.of("status", body.status().name(), "reason", reason),
+                request.getRemoteAddr());
         return companies();
     }
 

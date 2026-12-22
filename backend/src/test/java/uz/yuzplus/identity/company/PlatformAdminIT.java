@@ -218,6 +218,13 @@ class PlatformAdminIT {
                         .update();
             }
 
+            // SA2-4: kartadan faollashtirish — sabab auditga yoziladi (tafsilot kalit boʻyicha tartiblangan)
+            mvc.perform(post("/api/platform/companies/" + id + "/status").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\":\"ACTIVE\",\"reason\":\" Toʻlov qabul qilindi \"}")).andExpect(status().isOk());
+            mvc.perform(get("/api/platform/companies/" + id).cookie(admin))
+                    .andExpect(jsonPath("$.company.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.recentAudit[0].details").value("reason=Toʻlov qabul qilindi, status=ACTIVE"));
+
             // chiqish — boshqa soʻrov yoʻq; qayta kirish — kod bilan
             mvc.perform(post("/api/platform/logout").with(csrf()).cookie(admin)).andExpect(status().isNoContent());
             mvc.perform(get("/api/platform/companies").cookie(admin)).andExpect(status().is4xxClientError());
