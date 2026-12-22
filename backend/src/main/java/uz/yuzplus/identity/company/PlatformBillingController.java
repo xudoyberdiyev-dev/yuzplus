@@ -44,7 +44,7 @@ class PlatformBillingController {
     record NewBillingRefund(@NotBlank @Schema(description = "Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin") String amount,
             @NotBlank @Size(max = 500) String reason) {}
 
-    record BillingDebtorList(@Schema(description = "Hisob sanasi (Toshkent)") LocalDate today, List<BillingDebtors.Debtor> debtors) {}
+    record BillingDebtorList(@Schema(description = "Hisob sanasi (Toshkent)") LocalDate today, List<BillingDebtors.BillingDebtor> debtors) {}
 
     private final PlatformBilling billing;
     private final PlatformAdmins admins;

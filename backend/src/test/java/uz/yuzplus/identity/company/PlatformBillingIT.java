@@ -416,7 +416,7 @@ class PlatformBillingIT {
                 .andExpect(status().isOk()).andReturn());
         assertThat(debtor(due, d)).isNull(); // muddat kuni — hali qarzdor emas
         assertThat(debtor(due.plusDays(1), d).stage()).isEqualTo("PAYMENT_AWAITED");
-        BillingDebtors.Debtor warn = debtor(due.plusDays(12), d);
+        BillingDebtors.BillingDebtor warn = debtor(due.plusDays(12), d);
         assertThat(warn.stage()).isEqualTo("WARNING");
         assertThat(warn.daysOverdue()).isEqualTo(12);
         assertThat(warn.suspendOn()).isEqualTo(due.plusDays(14));
@@ -454,7 +454,7 @@ class PlatformBillingIT {
                 SELECT details->>'invoice' || '|' || (details->>'daysOverdue') || '|' || (details->>'debt') || '|' || coalesce(account_id::text, '-')
                 FROM platform.platform_audit WHERE company_id = :c AND action = 'platform.autoSuspend'""").param("c", d).query(String.class).single())
                 .endsWith("|14|1200000.00|-");
-        BillingDebtors.Debtor stopped = debtor(due.plusDays(14), d);
+        BillingDebtors.BillingDebtor stopped = debtor(due.plusDays(14), d);
         assertThat(stopped.stage()).isEqualTo("SUSPENDED");
         assertThat(stopped.autoSuspendedAt()).isNotNull();
         // jurnal: yozuv oʻzgarmaydi
@@ -655,7 +655,7 @@ class PlatformBillingIT {
         summary(owner, c, "2400000.00", "2400000.00", "0.00");
     }
 
-    private BillingDebtors.Debtor debtor(LocalDate on, long company) {
+    private BillingDebtors.BillingDebtor debtor(LocalDate on, long company) {
         return debtors.debtors(on).stream().filter(x -> x.companyId() == company).findFirst().orElse(null);
     }
 

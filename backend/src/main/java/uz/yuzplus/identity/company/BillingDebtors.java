@@ -50,7 +50,7 @@ class BillingDebtors {
         SUSPENDED
     }
 
-    record Debtor(long companyId, String companyName,
+    record BillingDebtor(long companyId, String companyName,
             @Schema(allowableValues = {"ACTIVE", "TRIAL", "SUSPENDED"}) String companyStatus,
             @Schema(description = "Ochiq hisob-fakturalar qoldigʻi, soʻm («1200000.00»)") String debt,
             @Schema(description = "Shundan muddati oʻtgani") String overdueDebt,
@@ -86,7 +86,7 @@ class BillingDebtors {
     // ===== qarzdorlar =====
 
     /** Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar — eng uzoq kechikkan birinchi. */
-    List<Debtor> debtors(LocalDate today) {
+    List<BillingDebtor> debtors(LocalDate today) {
         record Raw(long id, String name, String status, Money debt, Money overdue, long invoiceId, String number, LocalDate due,
                 Instant suspendedAt) {}
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("WITH " + OPEN + """
@@ -108,7 +108,7 @@ class BillingDebtors {
                 .list());
         return raw.stream().map(r -> {
             long days = ChronoUnit.DAYS.between(r.due(), today);
-            return new Debtor(r.id(), r.name(), r.status(), r.debt().toString(), r.overdue().toString(), r.invoiceId(), r.number(), r.due(),
+            return new BillingDebtor(r.id(), r.name(), r.status(), r.debt().toString(), r.overdue().toString(), r.invoiceId(), r.number(), r.due(),
                     days, r.due().plusDays(SUSPEND_AFTER_DAYS), stage(r.status(), days).name(), r.suspendedAt());
         }).toList();
     }
