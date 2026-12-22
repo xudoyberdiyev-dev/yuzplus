@@ -72,6 +72,9 @@ class PlatformBillingIT {
     BillingDebtors debtors;
 
     @Autowired
+    BillingAutoInvoices auto;
+
+    @Autowired
     TransactionTemplate tx;
 
     /** Platforma xodimi bir marta 2FA ulaydi — sessiya testlar orasida qayta ishlatiladi. */
@@ -486,6 +489,11 @@ class PlatformBillingIT {
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0)).containsEntry("daysOverdue", 35).containsEntry("stage", "SUSPEND_DUE")
                 .containsEntry("suspendOn", fStart.plusDays(24).toString()).containsEntry("debt", "1200000.00");
+        // roʻyxatda «Toʻlov kutilmoqda» belgisi: F — 35 kun, toʻlangan E — null
+        String companies = mvc.perform(get("/api/platform/companies").cookie(support)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(companies, "$.companies[?(@.id == " + f + ")].paymentOverdueDays")).containsExactly(35);
+        assertThat(JsonPath.<List<Object>>read(companies, "$.companies[?(@.id == " + e + ")].paymentOverdueDays")).containsExactly((Object) null);
         // kunlik vazifa (bugun): F toʻxtatiladi; ikkinchi ishga tushish — yangi audit yoʻq
         debtors.run(today);
         debtors.run(today);
@@ -602,6 +610,49 @@ class PlatformBillingIT {
 
     private static String refund(String amount, String reason) {
         return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\"}";
+    }
+
+    /**
+     * SA3-2: oylik hisob-faktura avtomatik — muddatdan 5 kun oldin (6 kun oldin — yoʻq), davr sinov tugagan kundan, keyingisi oldingi davr
+     * tugaganining ertasidan; parallel 3 marta ishga tushsa ham bitta; oʻtkazib yuborilgan kun — davr ichida chiqariladi, davr oʻtib ketgan — yoʻq.
+     */
+    @Test
+    void autoMonthlyInvoice() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        long c = company(owner, "Avto C");
+        LocalDate trialEnd = jdbc.sql("SELECT (trial_ends_at AT TIME ZONE 'Asia/Tashkent')::date FROM platform.company WHERE id = :c")
+                .param("c", c).query(LocalDate.class).single();
+        LocalDate ps = auto.next(c).orElseThrow().periodStart();
+        assertThat(ps).isEqualTo(trialEnd);
+        assertThat(auto.issueIfDue(c, ps.minusDays(6))).isEmpty();
+
+        ExecutorService pool = TestTenants.pool(3);
+        List<PlatformBilling.BillingInvoice> made = new ArrayList<>();
+        try {
+            List<Future<java.util.Optional<PlatformBilling.BillingInvoice>>> fs = new ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                fs.add(pool.submit(() -> auto.issueIfDue(c, ps.minusDays(5))));
+            }
+            for (var f : fs) {
+                f.get().ifPresent(made::add);
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(made).hasSize(1);
+        assertThat(made.get(0).periodStart()).isEqualTo(ps);
+        assertThat(made.get(0).dueDate()).isEqualTo(ps);
+        assertThat(made.get(0).periodEnd()).isEqualTo(ps.plusMonths(1).minusDays(1));
+        assertThat(made.get(0).amount()).isEqualTo("1200000.00");
+        assertThat(count(c, "platform.invoiceAuto")).isEqualTo(1);
+        assertThat(auto.issueIfDue(c, ps.minusDays(5))).isEmpty();
+
+        LocalDate ps2 = ps.plusMonths(1);
+        assertThat(auto.next(c).orElseThrow().periodStart()).isEqualTo(ps2);
+        assertThat(auto.issueIfDue(c, ps2.plusMonths(1))).isEmpty(); // davr oʻtib ketgan
+        assertThat(auto.issueIfDue(c, ps2.plusDays(3))).isPresent(); // oʻtkazib yuborilgan kunlar — davr ichida
+        assertThat(count(c, "platform.invoiceAuto")).isEqualTo(2);
+        summary(owner, c, "2400000.00", "2400000.00", "0.00");
     }
 
     private BillingDebtors.Debtor debtor(LocalDate on, long company) {

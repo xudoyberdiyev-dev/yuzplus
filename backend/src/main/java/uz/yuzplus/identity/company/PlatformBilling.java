@@ -101,6 +101,11 @@ class PlatformBilling {
      * faol foydalanuvchi — aʼzoliklar). Bekor qilinmagan hisob-faktura davri shu davr bilan kesishsa — 409. Avans boʻlsa — darhol ayriladi.
      */
     BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip) {
+        return createInvoice(companyId, periodStart, dueDate, note, accountId, ip, false);
+    }
+
+    /** {@code auto} — SA3-2 oylik avtomatik chiqarish: audit «platform.invoiceAuto», xodimsiz. */
+    BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip, boolean auto) {
         LocalDate periodEnd = periodStart.plusMonths(1).minusDays(1);
         if (dueDate.isBefore(periodStart.minusDays(31)) || dueDate.isAfter(periodEnd)) {
             throw YuzplusException.badRequest("billing.dueRange");
@@ -151,7 +156,7 @@ class PlatformBilling {
             jdbc.sql("INSERT INTO platform.billing_ledger (company_id, kind, invoice_id, amount) VALUES (:c, 'INVOICE', :i, :a)")
                     .param("c", companyId).param("i", invoiceId).param("a", total.amount()).update();
             List<Allocation> made = allocate(companyId, null, accountId);
-            admins.audit(accountId, "platform.invoiceCreate", companyId, Map.of("number", number, "amount", total.toString(),
+            admins.audit(accountId, auto ? "platform.invoiceAuto" : "platform.invoiceCreate", companyId, Map.of("number", number, "amount", total.toString(),
                     "tariff", plan.code(), "period", periodStart.toString(), "fromAdvance", sum(made).toString()), ip);
             return invoiceId;
         }));
