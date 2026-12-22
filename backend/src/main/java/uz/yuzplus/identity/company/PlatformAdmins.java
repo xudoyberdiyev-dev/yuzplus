@@ -33,6 +33,12 @@ public class PlatformAdmins {
     static final String PENDING_ATTR = "YUZPLUS_PLATFORM_TOTP_PENDING";
     /** SA1-2: seans kaliti (tasodifiy) — sessiya id siga bogʻlanmaydi (kompaniyaga kirishda id almashadi). Bazada faqat xeshi. */
     static final String KEY_ATTR = "YUZPLUS_PLATFORM_SESSION_KEY";
+    /** SA1-3: harakatsizlik chegarasi — shundan keyin seans yaroqsiz (UI 1 daqiqa oldin ogohlantiradi). */
+    static final int IDLE_MINUTES = 30;
+    /** Faol seans sharti ({@code x} — {@code platform_admin_session}). */
+    static final String SESSION_ALIVE = "x.ended_at IS NULL AND x.last_seen_at > now() - interval '" + IDLE_MINUTES + " minutes'";
+    static final int BACKUP_CODES = 10;
+    private static final String BACKUP_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
     record Admin(long accountId, String login, String passwordHash, String totpSecret) {}
 
@@ -81,8 +87,8 @@ public class PlatformAdmins {
                     SELECT p.role FROM platform.platform_admin_session x
                     JOIN platform.platform_admin p ON p.account_id = x.account_id
                     JOIN platform.account a ON a.id = p.account_id
-                    WHERE x.session_hash = :h AND x.account_id = :a AND x.ended_at IS NULL
-                      AND p.status = 'ACTIVE' AND a.status = 'ACTIVE'""").param("h", hash).param("a", accountId)
+                    WHERE x.session_hash = :h AND x.account_id = :a AND %s
+                      AND p.status = 'ACTIVE' AND a.status = 'ACTIVE'""".formatted(SESSION_ALIVE)).param("h", hash).param("a", accountId)
                     .query(String.class).optional();
             role.ifPresent(r -> jdbc.sql("""
                     UPDATE platform.platform_admin_session SET last_seen_at = now()
@@ -143,11 +149,71 @@ public class PlatformAdmins {
             }
             return jdbc.sql("""
                     SELECT a.id, a.login, a.password_hash, a.totp_secret FROM platform.account a
-                    JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.login = :l AND a.status = 'ACTIVE' AND p.status = 'ACTIVE'""")
+                    JOIN platform.platform_admin p ON p.account_id = a.id
+                    WHERE (a.login = :l OR lower(p.email) = :l) AND a.status = 'ACTIVE' AND p.status = 'ACTIVE'""")
                     .param("l", login)
                     .query((rs, n) -> new Admin(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                     .optional();
         });
+    }
+
+    /** SA1-3: yangi zaxira kodlar (eskilari oʻchadi) — faqat shu javobda koʻrsatiladi. */
+    java.util.List<String> newBackupCodes(long accountId) {
+        java.util.List<String> codes = new java.util.ArrayList<>();
+        while (codes.size() < BACKUP_CODES) {
+            StringBuilder b = new StringBuilder(9);
+            for (int i = 0; i < 8; i++) {
+                if (i == 4) {
+                    b.append('-');
+                }
+                b.append(BACKUP_ALPHABET.charAt(random.nextInt(BACKUP_ALPHABET.length())));
+            }
+            if (!codes.contains(b.toString())) {
+                codes.add(b.toString());
+            }
+        }
+        TenantContext.runPlatform(() -> {
+            jdbc.sql("DELETE FROM platform.platform_backup_code WHERE account_id = :a").param("a", accountId).update();
+            for (String c : codes) {
+                jdbc.sql("INSERT INTO platform.platform_backup_code (account_id, code_hash) VALUES (:a, :h)")
+                        .param("a", accountId).param("h", backupHash(c)).update();
+            }
+        });
+        return codes;
+    }
+
+    /** Zaxira kod formati: «XXXX-XXXX» (chiziqsiz va kichik harf ham qabul qilinadi). */
+    static boolean looksLikeBackupCode(String code) {
+        return code != null && code.strip().toUpperCase(java.util.Locale.ROOT).matches("[" + BACKUP_ALPHABET + "]{4}-?[" + BACKUP_ALPHABET + "]{4}");
+    }
+
+    /** Zaxira kodni ishlatish (bir martalik, parallel ikki soʻrovdan faqat bittasi oʻtadi); qolgan kodlar soni yoki boʻsh. */
+    Optional<Long> useBackupCode(long accountId, String code) {
+        String c = code.strip().toUpperCase(java.util.Locale.ROOT).replace("-", "");
+        String normalized = c.substring(0, 4) + "-" + c.substring(4);
+        return TenantContext.callPlatform(() -> {
+            int n = jdbc.sql("""
+                    UPDATE platform.platform_backup_code SET used_at = now()
+                    WHERE account_id = :a AND code_hash = :h AND used_at IS NULL""")
+                    .param("a", accountId).param("h", backupHash(normalized)).update();
+            return n == 0 ? Optional.<Long>empty() : Optional.of(backupCodesLeft(accountId));
+        });
+    }
+
+    long backupCodesLeft(long accountId) {
+        return TenantContext.callPlatform(() -> jdbc.sql(
+                "SELECT count(*) FROM platform.platform_backup_code WHERE account_id = :a AND used_at IS NULL")
+                .param("a", accountId).query(Long.class).single());
+    }
+
+    private String backupHash(String code) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            return hex(mac.doFinal(("backup:" + code).getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     String newSecret() {
@@ -157,6 +223,10 @@ public class PlatformAdmins {
     void saveSecret(long accountId, String secret) {
         TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s WHERE id = :a")
                 .param("s", encrypt(secret)).param("a", accountId).update());
+    }
+
+    String decryptSecret(String stored) {
+        return decrypt(stored);
     }
 
     String secretOf(Admin a) {

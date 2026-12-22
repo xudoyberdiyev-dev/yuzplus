@@ -48,12 +48,24 @@ class PlatformController {
 
     record PlatformLoginResult(LoginStatus status,
             @Schema(nullable = true, description = "Faqat SETUP: ilovaga qoʻshish havolasi (bir marta)") String otpauthUri,
-            @Schema(nullable = true, description = "Faqat SETUP: qoʻlda kiritish uchun sir") String secret) {}
+            @Schema(nullable = true, description = "Faqat SETUP: qoʻlda kiritish uchun sir") String secret,
+            @Schema(nullable = true, description = "SA1-3: ilova ulanganda — 10 ta zaxira kod (faqat shu javobda, bir marta)") List<String> backupCodes,
+            @Schema(nullable = true, description = "SA1-3: zaxira kod bilan kirilganda — qolgan kodlar soni") Long backupCodesLeft) {
+        PlatformLoginResult(LoginStatus status, String otpauthUri, String secret) {
+            this(status, otpauthUri, secret, null, null);
+        }
+    }
+
+    record BackupRegenerate(@NotBlank String code) {}
+
+    record BackupCodes(@Schema(description = "Yangi 10 ta kod — faqat shu javobda; eskilari endi ishlamaydi") List<String> codes) {}
 
     record TotpConfirm(@NotBlank String code) {}
 
     record PlatformMe(String login, @Schema(description = "SA1-2: platforma roli") PlatformRole role,
-            @Schema(description = "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda") List<String> permissions) {}
+            @Schema(description = "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda") List<String> permissions,
+            @Schema(description = "SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)") long backupCodesLeft,
+            @Schema(description = "SA1-3: harakatsizlikda seans tugashi, daqiqa") int idleMinutes) {}
 
     record CompanyRow(long id, String name, @Schema(nullable = true) String tin, String industry, String status, Instant createdAt,
             long employees, @Schema(nullable = true) Instant lastActivity) {}
@@ -130,6 +142,16 @@ class PlatformController {
             request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, admin.accountId() + ":" + fresh);
             return new PlatformLoginResult(LoginStatus.SETUP, Totp.uri("100+", login, fresh), fresh);
         }
+        if (PlatformAdmins.looksLikeBackupCode(body.code())) {
+            Long left = admins.useBackupCode(admin.accountId(), body.code()).orElse(null);
+            if (left == null) {
+                admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), request.getRemoteAddr());
+                throw YuzplusException.unauthorized("platform.backupWrong");
+            }
+            establish(request, admin.accountId());
+            admins.audit(admin.accountId(), "platform.loginBackup", null, Map.of("left", left), request.getRemoteAddr());
+            return new PlatformLoginResult(LoginStatus.OK, null, null, null, left);
+        }
         if (!Totp.verify(secret, body.code(), clock.instant().getEpochSecond())) {
             admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), request.getRemoteAddr());
             throw YuzplusException.unauthorized("platform.codeWrong");
@@ -155,8 +177,24 @@ class PlatformController {
         admins.saveSecret(accountId, secret);
         session.removeAttribute(PlatformAdmins.PENDING_ATTR);
         admins.audit(accountId, "platform.totpEnrolled", null, Map.of(), request.getRemoteAddr());
+        List<String> codes = admins.newBackupCodes(accountId);
         establish(request, accountId);
-        return new PlatformLoginResult(LoginStatus.OK, null, null);
+        return new PlatformLoginResult(LoginStatus.OK, null, null, codes, null);
+    }
+
+    @PostMapping("/backup-codes")
+    @PreAuthorize("@platformAdmins.inSession()")
+    @Operation(summary = "SA1-3: zaxira kodlarni qayta yaratish", description = "Telefon ilovasidagi joriy kod bilan tasdiqlanadi; eski kodlar ishlamay qoladi.")
+    BackupCodes backupCodes(@Valid @RequestBody BackupRegenerate body, HttpServletRequest request) {
+        long id = admins.currentAccountId();
+        String secret = TenantContext.callPlatform(() -> jdbc.sql("SELECT totp_secret FROM platform.account WHERE id = :a").param("a", id)
+                .query(String.class).optional().orElse(null));
+        if (secret == null || !Totp.verify(admins.decryptSecret(secret), body.code(), clock.instant().getEpochSecond())) {
+            throw YuzplusException.unauthorized("platform.codeWrong");
+        }
+        List<String> codes = admins.newBackupCodes(id);
+        admins.audit(id, "platform.backupRegenerate", null, Map.of(), request.getRemoteAddr());
+        return new BackupCodes(codes);
     }
 
     @GetMapping("/me")
@@ -168,7 +206,7 @@ class PlatformController {
                         SELECT a.login, p.role FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
                 .param("a", id).query((rs, n) -> {
                     PlatformRole role = PlatformRole.valueOf(rs.getString(2));
-                    return new PlatformMe(rs.getString(1), role, role.keys());
+                    return new PlatformMe(rs.getString(1), role, role.keys(), admins.backupCodesLeft(id), PlatformAdmins.IDLE_MINUTES);
                 }).single());
     }
 

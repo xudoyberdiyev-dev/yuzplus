@@ -1,0 +1,209 @@
+package uz.yuzplus.identity.company;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.identity.security.PasswordPolicy;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.TenantContext;
+
+/**
+ * SA1-3: kirishdan oldingi super admin oqimlari (design/superadmin «Kirish va 2FA») — taklif havolasi boʻyicha birinchi kirish
+ * (parol → telefon ilovasini ulash → zaxira kodlar), parolni tiklash havolasi (1 soat), «Parolni unutdim» soʻrovi.
+ * Havola tokenlari bazada faqat SHA-256 xeshi; har biri bir martalik.
+ */
+@RestController
+@RequestMapping("/api/platform")
+@Tag(name = "platform", description = "Super admin")
+class PlatformAccessController {
+
+    /** Platforma xodimi paroli — kamida 12 belgi (kompaniya sozlamasidan qatʼi nazar). */
+    static final int PASSWORD_MIN = 12;
+
+    record InviteInfo(String email, String fullName, PlatformRole role, Instant expiresAt) {}
+
+    record AcceptInvite(@NotBlank @Size(max = 128) String password) {}
+
+    record Accepted(@Schema(description = "Yangi «100+ ID» logini (kirishda email ham ishlaydi)") String login,
+            PlatformController.PlatformLoginResult setup) {}
+
+    record Forgot(@NotBlank @Size(max = 254) String email) {}
+
+    record NewPassword(@NotBlank @Size(max = 128) String password) {}
+
+    private final PlatformAdmins admins;
+    private final JdbcClient jdbc;
+    private final TransactionTemplate tx;
+    private final PasswordEncoder encoder;
+    private final PasswordPolicy policy;
+
+    PlatformAccessController(PlatformAdmins admins, JdbcClient jdbc, TransactionTemplate tx, PasswordEncoder encoder, PasswordPolicy policy) {
+        this.admins = admins;
+        this.jdbc = jdbc;
+        this.tx = tx;
+        this.encoder = encoder;
+        this.policy = policy;
+    }
+
+    @GetMapping("/invite/{token}")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "SA1-3: taklif havolasi", description = "Notoʻgʻri/ishlatilgan/bekor qilingan — 404, muddati oʻtgan — 409.")
+    InviteInfo invite(@PathVariable String token) {
+        record Row(String email, String fullName, PlatformRole role, Instant expiresAt, boolean expired) {}
+        Row r = TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT email, full_name, role, expires_at, expires_at <= now() FROM platform.platform_invite
+                        WHERE token_hash = :h AND used_at IS NULL AND revoked_at IS NULL""").param("h", hash(token))
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), PlatformRole.valueOf(rs.getString(3)),
+                        rs.getTimestamp(4).toInstant(), rs.getBoolean(5)))
+                .optional().orElseThrow(() -> YuzplusException.notFound("platform.invite.invalid")));
+        if (r.expired()) {
+            throw YuzplusException.conflict("platform.invite.expired");
+        }
+        return new InviteInfo(r.email(), r.fullName(), r.role(), r.expiresAt());
+    }
+
+    @PostMapping("/invite/{token}/accept")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "SA1-3: taklifni qabul qilish", description = "Parol oʻrnatiladi, hisob va platforma xodimi yaratiladi, havola yaroqsiz boʻladi. "
+            + "Javob — SETUP: telefon ilovasini ulash (/totp/confirm), soʻng zaxira kodlar.")
+    Accepted accept(@PathVariable String token, @Valid @RequestBody AcceptInvite body, HttpServletRequest request) {
+        if (!admins.configured()) {
+            throw YuzplusException.conflict("platform.keyMissing");
+        }
+        record Created(long accountId, String login, String email) {}
+        Created c = TenantContext.callPlatform(() -> tx.execute(st -> {
+            record Inv(long id, String email, String fullName, String phone, String role, long invitedBy, boolean expired) {}
+            Inv inv = jdbc.sql("""
+                            SELECT id, email, full_name, phone, role, invited_by, expires_at <= now() FROM platform.platform_invite
+                            WHERE token_hash = :h AND used_at IS NULL AND revoked_at IS NULL FOR UPDATE""").param("h", hash(token))
+                    .query((rs, n) -> new Inv(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                            rs.getLong(6), rs.getBoolean(7)))
+                    .optional().orElseThrow(() -> YuzplusException.notFound("platform.invite.invalid"));
+            if (inv.expired()) {
+                throw YuzplusException.conflict("platform.invite.expired");
+            }
+            boolean taken = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.platform_admin WHERE lower(email) = :e)")
+                    .param("e", inv.email()).query(Boolean.class).single();
+            if (taken) {
+                throw YuzplusException.conflict("platform.staff.emailTaken");
+            }
+            String login = freeLogin(inv.email());
+            checkPassword(body.password(), login, inv.email());
+            long accountId = jdbc.sql("""
+                    INSERT INTO platform.account (login, phone, password_hash, must_change_password) VALUES (:l, :p, :h, false) RETURNING id""")
+                    .param("l", login).param("p", inv.phone()).param("h", encoder.encode(body.password())).query(Long.class).single();
+            jdbc.sql("""
+                    INSERT INTO platform.platform_admin (account_id, role, full_name, email, phone, invited_by)
+                    VALUES (:a, :r, :n, :e, :p, :b)""")
+                    .param("a", accountId).param("r", inv.role()).param("n", inv.fullName()).param("e", inv.email())
+                    .param("p", inv.phone()).param("b", inv.invitedBy()).update();
+            jdbc.sql("UPDATE platform.platform_invite SET used_at = now(), account_id = :a WHERE id = :i")
+                    .param("a", accountId).param("i", inv.id()).update();
+            return new Created(accountId, login, inv.email());
+        }));
+        admins.audit(c.accountId(), "platform.staffInviteAccept", null, Map.of("email", c.email()), request.getRemoteAddr());
+        String fresh = admins.newSecret();
+        request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, c.accountId() + ":" + fresh);
+        return new Accepted(c.login(), new PlatformController.PlatformLoginResult(PlatformController.LoginStatus.SETUP,
+                Totp.uri("100+", c.email(), fresh), fresh));
+    }
+
+    @PostMapping("/password/forgot")
+    @PreAuthorize("permitAll()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "SA1-3: parolni unutdim", description = "Har doim 204 (email borligi oshkor qilinmaydi). Soʻrov auditga yoziladi — "
+            + "pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.")
+    void forgot(@Valid @RequestBody Forgot body, HttpServletRequest request) {
+        String email = body.email().strip().toLowerCase(Locale.ROOT);
+        Long account = TenantContext.callPlatform(() -> jdbc.sql("""
+                SELECT p.account_id FROM platform.platform_admin p WHERE lower(p.email) = :e AND p.status = 'ACTIVE'""")
+                .param("e", email).query(Long.class).optional().orElse(null));
+        if (account != null) {
+            admins.audit(account, "platform.passwordForgot", null, Map.of(), request.getRemoteAddr());
+        }
+    }
+
+    @PostMapping("/password/reset/{token}")
+    @PreAuthorize("permitAll()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "SA1-3: yangi parol (tiklash havolasi boʻyicha)", description = "Havola 1 soat, bir martalik; barcha seanslar tugaydi. "
+            + "«100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.")
+    void reset(@PathVariable String token, @Valid @RequestBody NewPassword body, HttpServletRequest request) {
+        long accountId = TenantContext.callPlatform(() -> tx.execute(st -> {
+            record Rst(long id, long accountId, boolean expired, String login) {}
+            Rst r = jdbc.sql("""
+                            SELECT r.id, r.account_id, r.expires_at <= now(), a.login FROM platform.platform_password_reset r
+                            JOIN platform.account a ON a.id = r.account_id
+                            WHERE r.token_hash = :h AND r.used_at IS NULL AND r.revoked_at IS NULL FOR UPDATE OF r""").param("h", hash(token))
+                    .query((rs, n) -> new Rst(rs.getLong(1), rs.getLong(2), rs.getBoolean(3), rs.getString(4)))
+                    .optional().orElseThrow(() -> YuzplusException.notFound("platform.reset.invalid"));
+            if (r.expired()) {
+                throw YuzplusException.conflict("platform.reset.expired");
+            }
+            checkPassword(body.password(), r.login(), null);
+            jdbc.sql("UPDATE platform.account SET password_hash = :h, must_change_password = false, updated_at = now() WHERE id = :a")
+                    .param("h", encoder.encode(body.password())).param("a", r.accountId()).update();
+            jdbc.sql("UPDATE platform.platform_password_reset SET used_at = now() WHERE id = :i").param("i", r.id()).update();
+            jdbc.sql("""
+                    UPDATE platform.platform_admin_session SET ended_at = now(), end_reason = 'ENDED'
+                    WHERE account_id = :a AND ended_at IS NULL""").param("a", r.accountId()).update();
+            return r.accountId();
+        }));
+        admins.audit(accountId, "platform.passwordReset", null, Map.of(), request.getRemoteAddr());
+    }
+
+    // ===== ichki =====
+
+    private void checkPassword(String password, String login, String email) {
+        if (password.length() < PASSWORD_MIN) {
+            throw YuzplusException.badRequest("validation.password.min", String.valueOf(PASSWORD_MIN));
+        }
+        policy.check(password, login);
+        if (email != null && password.strip().equalsIgnoreCase(email.strip())) {
+            throw YuzplusException.badRequest("validation.password.common");
+        }
+    }
+
+    /** Email boshidan «100+ ID» logini: kichik harf, ruxsat etilmagan belgi — nuqta; band boʻlsa — raqam qoʻshiladi. */
+    private String freeLogin(String email) {
+        String base = email.substring(0, email.indexOf('@')).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", ".");
+        if (base.length() < 3) {
+            base = base + "-xodim";
+        }
+        if (base.length() > 58) {
+            base = base.substring(0, 58);
+        }
+        String candidate = base;
+        for (int i = 2; exists(candidate); i++) {
+            candidate = base + i;
+        }
+        return candidate;
+    }
+
+    private boolean exists(String login) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l)").param("l", login).query(Boolean.class).single();
+    }
+
+    private static String hash(String token) {
+        return PlatformAdmins.hex(PlatformAdmins.sha256(token == null ? "" : token.strip()));
+    }
+}

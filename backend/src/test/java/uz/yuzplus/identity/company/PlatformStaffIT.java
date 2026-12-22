@@ -196,6 +196,8 @@ class PlatformStaffIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].totpEnabled").value(org.hamcrest.Matchers.contains(false)));
         mvc.perform(get("/api/platform/me").cookie(two.cookie)).andExpect(status().is4xxClientError());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_backup_code WHERE account_id = :a").param("a", twoId)
+                .query(Long.class).single()).isZero();
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(body("sa-st-ikki", null))).andExpect(jsonPath("$.status").value("SETUP"));
 
@@ -217,6 +219,135 @@ class PlatformStaffIT {
         mvc.perform(get("/api/platform/me").cookie(owner.cookie)).andExpect(status().is4xxClientError());
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_admin_session WHERE account_id = :a AND end_reason = 'LOGOUT'")
                 .param("a", ownerId).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void backupCodesIdleTimeoutAndEmailLogin() throws Exception {
+        employee("sa-st-olti");
+        long id = accountId("sa-st-olti");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role, email) VALUES (:a, 'SALES', 'Olti@100plus.uz') ON CONFLICT DO NOTHING")
+                .param("a", id).update();
+        MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body("sa-st-olti", null))).andExpect(jsonPath("$.status").value("SETUP")).andReturn();
+        String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
+        MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + now(secret) + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodes.length()").value(10)).andReturn();
+        List<String> codes = JsonPath.read(ok.getResponse().getContentAsString(), "$.backupCodes");
+        assertThat(codes).allMatch(c -> c.matches("[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}")).doesNotHaveDuplicates();
+        assertThat(jdbc.sql("SELECT string_agg(code_hash, ',') FROM platform.platform_backup_code WHERE account_id = :a").param("a", id)
+                .query(String.class).single()).doesNotContain(codes.get(0)).doesNotContain(codes.get(0).replace("-", ""));
+        Cookie c = cookie(ok);
+        mvc.perform(get("/api/platform/me").cookie(c))
+                .andExpect(jsonPath("$.backupCodesLeft").value(10)).andExpect(jsonPath("$.idleMinutes").value(30));
+
+        // zaxira kod bilan kirish — bir martalik; kichik harf va chiziqsiz ham; email bilan ham kiriladi
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(0))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodesLeft").value(9));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(0))))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.backupWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("olti@100plus.uz", codes.get(1).replace("-", "").toLowerCase(java.util.Locale.ROOT))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodesLeft").value(8));
+        mvc.perform(get("/api/platform/me").cookie(c)).andExpect(jsonPath("$.backupCodesLeft").value(8));
+
+        // qayta yaratish — joriy ilova kodi bilan; eskilari ishlamaydi
+        mvc.perform(post("/api/platform/backup-codes").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"000000\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/platform/backup-codes").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + now(secret) + "\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.codes.length()").value(10));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(2))))
+                .andExpect(status().isUnauthorized());
+
+        // 30 daqiqa harakatsizlik — seans yaroqsiz
+        mvc.perform(get("/api/platform/me").cookie(c)).andExpect(status().isOk());
+        jdbc.sql("UPDATE platform.platform_admin_session SET last_seen_at = now() - interval '31 minutes' WHERE account_id = :a AND ended_at IS NULL")
+                .param("a", id).update();
+        mvc.perform(get("/api/platform/me").cookie(c)).andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void inviteAcceptanceAndPasswordReset() throws Exception {
+        employee("sa-st-yetti");
+        long ownerId = accountId("sa-st-yetti");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER') ON CONFLICT DO NOTHING").param("a", ownerId).update();
+        Session owner = enroll("sa-st-yetti");
+        MvcResult inv = mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"Madina.E@100plus.uz\",\"fullName\":\"Madina Ergasheva\",\"role\":\"SUPPORT\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String token = ((String) JsonPath.read(inv.getResponse().getContentAsString(), "$.path")).substring("/admin/invite/".length());
+
+        mvc.perform(get("/api/platform/invite/notogri-token")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("platform.invite.invalid"));
+        mvc.perform(get("/api/platform/invite/" + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("madina.e@100plus.uz"))
+                .andExpect(jsonPath("$.fullName").value("Madina Ergasheva"))
+                .andExpect(jsonPath("$.role").value("SUPPORT"));
+        // qisqa / oson parol — rad
+        mvc.perform(post("/api/platform/invite/" + token + "/accept").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Qisqa-1\"}")).andExpect(status().isBadRequest());
+        MvcResult acc = mvc.perform(post("/api/platform/invite/" + token + "/accept").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"Madina-Yangi-2026\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.login").value("madina.e"))
+                .andExpect(jsonPath("$.setup.status").value("SETUP"))
+                .andReturn();
+        String secret = JsonPath.read(acc.getResponse().getContentAsString(), "$.setup.secret");
+        // havola bir martalik
+        mvc.perform(post("/api/platform/invite/" + token + "/accept").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Madina-Yangi-2026\"}")).andExpect(status().isNotFound());
+        MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(acc)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + now(secret) + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodes.length()").value(10)).andReturn();
+        mvc.perform(get("/api/platform/me").cookie(cookie(ok))).andExpect(jsonPath("$.role").value("SUPPORT"));
+        long madina = accountId("madina.e");
+        mvc.perform(get("/api/platform/staff").cookie(owner.cookie))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + madina + ")].email").value(org.hamcrest.Matchers.contains("madina.e@100plus.uz")))
+                .andExpect(jsonPath("$.invites[?(@.email == 'madina.e@100plus.uz')]").isEmpty());
+        // email bilan kirish
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"madina.e@100plus.uz\",\"password\":\"Madina-Yangi-2026\",\"code\":\"" + now(secret) + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OK"));
+
+        // muddati oʻtgan taklif — 409
+        MvcResult inv2 = mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"eski@100plus.uz\",\"fullName\":\"Eski\",\"role\":\"SALES\"}")).andReturn();
+        String token2 = ((String) JsonPath.read(inv2.getResponse().getContentAsString(), "$.path")).substring("/admin/invite/".length());
+        jdbc.sql("UPDATE platform.platform_invite SET created_at = now() - interval '3 days', expires_at = now() - interval '1 day' WHERE email = 'eski@100plus.uz'")
+                .update();
+        mvc.perform(get("/api/platform/invite/" + token2)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("platform.invite.expired"));
+
+        // parolni tiklash: Egasi havola yaratadi (sabab bilan), 1 soat, bir martalik; seanslar tugaydi
+        Cookie madinaCookie = cookie(ok);
+        mvc.perform(post("/api/platform/password/forgot").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"yoq@100plus.uz\"}")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/platform/password/forgot").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"madina.e@100plus.uz\"}")).andExpect(status().isNoContent());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.passwordForgot'")
+                .param("a", madina).query(Long.class).single()).isEqualTo(1);
+        MvcResult rl = mvc.perform(post("/api/platform/staff/" + madina + "/password-reset").with(csrf()).cookie(owner.cookie)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Parolni unutgan\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String reset = ((String) JsonPath.read(rl.getResponse().getContentAsString(), "$.path")).substring("/admin/reset/".length());
+        mvc.perform(post("/api/platform/password/reset/" + reset).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"qisqa\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/platform/password/reset/" + reset).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Madina-Boshqa-2027\"}")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/platform/password/reset/" + reset).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Madina-Uchinchi-2028\"}")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/platform/me").cookie(madinaCookie)).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"madina.e\",\"password\":\"Madina-Boshqa-2027\",\"code\":\"" + now(secret) + "\"}"))
+                .andExpect(status().isOk());
+        // eskirgan tiklash havolasi
+        MvcResult rl2 = mvc.perform(post("/api/platform/staff/" + madina + "/password-reset").with(csrf()).cookie(owner.cookie)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"sinov\"}")).andReturn();
+        String reset2 = ((String) JsonPath.read(rl2.getResponse().getContentAsString(), "$.path")).substring("/admin/reset/".length());
+        jdbc.sql("UPDATE platform.platform_password_reset SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' "
+                + "WHERE account_id = :a AND used_at IS NULL AND revoked_at IS NULL").param("a", madina).update();
+        mvc.perform(post("/api/platform/password/reset/" + reset2).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Madina-Uchinchi-2028\"}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("platform.reset.expired"));
     }
 
     @Test

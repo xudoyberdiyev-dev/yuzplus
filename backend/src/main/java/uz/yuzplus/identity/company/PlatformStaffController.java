@@ -45,8 +45,9 @@ import uz.yuzplus.shared.tenant.TenantContext;
 class PlatformStaffController {
 
     static final Duration INVITE_TTL = Duration.ofHours(48);
-    /** Seans faol hisoblanadi: tugatilmagan va oxirgi faollik sessiya muddatidan (10 soat) yangi. */
-    static final String SESSION_ALIVE = "x.ended_at IS NULL AND x.last_seen_at > now() - interval '10 hours'";
+    static final Duration RESET_TTL = Duration.ofHours(1);
+    /** Seans faol hisoblanadi: tugatilmagan va oxirgi faollik harakatsizlik chegarasidan (30 daqiqa) yangi. */
+    static final String SESSION_ALIVE = PlatformAdmins.SESSION_ALIVE;
 
     enum StaffStatus { ACTIVE, BLOCKED }
 
@@ -274,6 +275,7 @@ class PlatformStaffController {
             if (n == 0) {
                 throw YuzplusException.notFound("error.notFound");
             }
+            jdbc.sql("DELETE FROM platform.platform_backup_code WHERE account_id = :a").param("a", accountId).update();
             return (long) endSessions(accountId, null, "TOTP_RESET");
         }));
         admins.audit(me, "platform.staffTotpReset", null, Map.of("account", accountId, "reason", body.reason().strip(), "sessions", ended),
@@ -281,9 +283,40 @@ class PlatformStaffController {
         return list();
     }
 
+    record ResetLink(@Schema(description = "Parolni tiklash havolasining yoʻli («/admin/reset/…») — faqat shu javobda, bir marta") String path,
+            Instant expiresAt) {}
+
+    @PostMapping("/{accountId}/password-reset")
+    @PreAuthorize("@platformAdmins.can('staff.manage')")
+    @Operation(summary = "SA1-3: parolni tiklash havolasi", description = "1 soat, bir martalik; avvalgi ochiq havolalar bekor qilinadi. Sabab majburiy. "
+            + "Pochta xizmati ulanmaguncha havolani Egasi xodimga oʻzi yetkazadi.")
+    ResetLink passwordReset(@PathVariable long accountId, @Valid @RequestBody Reason body, HttpServletRequest request) {
+        long me = admins.currentAccountId();
+        byte[] raw = new byte[32];
+        random.nextBytes(raw);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        Instant expires = clock.instant().plus(RESET_TTL);
+        TenantContext.callPlatform(() -> tx.execute(st -> {
+            boolean staff = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.platform_admin WHERE account_id = :a AND status = 'ACTIVE')")
+                    .param("a", accountId).query(Boolean.class).single();
+            if (!staff) {
+                throw YuzplusException.notFound("error.notFound");
+            }
+            jdbc.sql("""
+                    UPDATE platform.platform_password_reset SET revoked_at = now()
+                    WHERE account_id = :a AND used_at IS NULL AND revoked_at IS NULL""").param("a", accountId).update();
+            return jdbc.sql("""
+                    INSERT INTO platform.platform_password_reset (token_hash, account_id, created_by, expires_at) VALUES (:h, :a, :b, :x)""")
+                    .param("h", PlatformAdmins.hex(PlatformAdmins.sha256(token))).param("a", accountId).param("b", me)
+                    .param("x", java.sql.Timestamp.from(expires)).update();
+        }));
+        admins.audit(me, "platform.staffPasswordReset", null, Map.of("account", accountId, "reason", body.reason().strip()), request.getRemoteAddr());
+        return new ResetLink("/admin/reset/" + token, expires);
+    }
+
     @GetMapping("/{accountId}/sessions")
     @PreAuthorize("@platformAdmins.can('staff.manage')")
-    @Operation(summary = "SA1-2: xodimning faol seanslari", description = "Tugatilmagan va oxirgi 10 soatda faol, yangidan eskiga.")
+    @Operation(summary = "SA1-2: xodimning faol seanslari", description = "Tugatilmagan va oxirgi 30 daqiqada faol, yangidan eskiga.")
     List<SessionRow> sessions(@PathVariable long accountId) {
         String current = admins.currentSessionHash();
         return TenantContext.callPlatform(() -> jdbc.sql("""
