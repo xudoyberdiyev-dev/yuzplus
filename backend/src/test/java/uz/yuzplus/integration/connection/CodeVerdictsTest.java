@@ -68,4 +68,17 @@ class CodeVerdictsTest {
         assertThat(CodeVerdicts.safeStatus("RETIRED<script>")).isEqualTo("RETIRED");
         assertThat(CodeVerdicts.safeStatus("A".repeat(80))).hasSize(40);
     }
+
+    @Test
+    void cardWithoutBarcodeFallsBackToGtinInsideCode() {
+        // kartada shtrix-kod yoʻq → kod ichidagi GTIN bilan solishtiriladi
+        Set<String> expected = CodeVerdicts.expectedGtins(Set.of(), "04601234567893");
+        assertThat(expected).containsExactly("04601234567893");
+        assertThat(CodeVerdicts.classify(info(null, "INTRODUCED", TIN, "04601234567893"), TIN, expected, false, false)).isEqualTo(Issue.OK);
+        assertThat(CodeVerdicts.classify(info(null, "INTRODUCED", TIN, "04601234567894"), TIN, expected, false, false))
+                .isEqualTo(Issue.GTIN_MISMATCH);
+        // karta ustun; ikkalasi ham boʻlmasa — boʻsh
+        assertThat(CodeVerdicts.expectedGtins(GTINS, "04601234567894")).isEqualTo(GTINS);
+        assertThat(CodeVerdicts.expectedGtins(Set.of(), null)).isEmpty();
+    }
 }

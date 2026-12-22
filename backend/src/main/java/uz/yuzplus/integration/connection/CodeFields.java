@@ -109,8 +109,6 @@ final class CodeFields {
 
     /** Qavslar olib tashlanadi, GS (0x1D) dan keyingi kripto-dum kesiladi. */
     static String normalize(String code) {
-        String s = code.replace("(", "").replace(")", "");
-        int gs = s.indexOf('\u001d');
-        return (gs >= 0 ? s.substring(0, gs) : s).trim();
+        return uz.yuzplus.sales.OrderMarkCodes.normalize(code);
     }
 }

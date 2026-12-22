@@ -39,7 +39,7 @@ final class CodeVerdicts {
     /**
      * @param info javobdagi maʼlumot (boʻsh — javobda yoʻq yoki bir kod uchun bir nechta qarama-qarshi javob)
      * @param branchTin filial STIR’i (faqat raqamlar)
-     * @param productGtins mahsulot kartasidagi GTIN’lar
+     * @param productGtins kutilgan GTIN’lar ({@link #expectedGtins})
      * @param aggregate quti (SSCC) kodi — GTIN solishtirilmaydi (kodda GTIN yoʻq)
      * @param duplicate buyurtma ichida takror
      */
@@ -77,6 +77,18 @@ final class CodeVerdicts {
             return Issue.UNVERIFIED;
         }
         return Issue.OK;
+    }
+
+    /**
+     * Kod solishtiriladigan GTIN’lar: mahsulot kartasidagilar; kartada shtrix-kod boʻlmasa — kodning oʻzidagi GTIN (01-maydon).
+     * Ikkalasi ham boʻlmasa — boʻsh (GTIN tekshirilmaydi → «tekshirib boʻlmadi»).
+     */
+    static Set<String> expectedGtins(Set<String> productGtins, String codeGtin) {
+        if (!productGtins.isEmpty()) {
+            return productGtins;
+        }
+        String g = gtin14(digits(codeGtin));
+        return g.isEmpty() ? Set.of() : Set.of(g);
     }
 
     /** Faqat raqamlar (STIR/GTIN solishtirish uchun). */

@@ -58,6 +58,7 @@
   "back": "Ortga",
   "strictLabel": "Qatʼiy rejim",
   "strictHint": "Yoqilsa, Asl Belgisida muammoli kod topilgan buyurtmaning markirovkasini yakunlab boʻlmaydi. Xizmat ishlamasa buyurtma toʻxtamaydi. Standart — oʻchiq (faqat ogohlantirish).",
+  "strictUnavailable": "Hozircha yoqib boʻlmaydi — Asl Belgisi rasmiy hujjati (PDF) tasdiqlangach ochiladi. Hozir faqat ogohlantirish rejimi ishlaydi.",
   "strictOn": "Qatʼiy rejim yoqildi",
   "strictOff": "Qatʼiy rejim oʻchirildi",
   "strictFailed": "Qatʼiy rejimni oʻzgartirib boʻlmadi",
@@ -86,6 +87,7 @@
       "BAD_STATUS": "Holati mos emas",
       "GTIN_MISMATCH": "Tovar mos emas",
       "UNVERIFIED": "Tekshirib boʻlmadi"
-    }
+    },
+    "strictNeedCheck": "Qatʼiy rejim yoqilgan: markirovkani yakunlash uchun avval kodlarni Asl Belgisida tekshiring."
   }
 }

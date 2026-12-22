@@ -63,8 +63,8 @@ class AslCodeChecks implements MarkingCodeGate {
     static final int MAX_CODES = 20_000;
     /** Saqlanadigan va qaytariladigan muammoli kodlar soni. */
     static final int MAX_ITEMS = 2_000;
-    /** Bitta tekshiruvning umumiy muddati (sekin xizmatda soʻrov cheksiz choʻzilmasin). */
-    static final Duration MAX_TOTAL = Duration.ofSeconds(60);
+    /** Bitta tekshiruvning umumiy muddati (sekin xizmatda soʻrov cheksiz choʻzilmasin; navbat kutishi ham shu ichida). */
+    private final Duration maxTotal;
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -82,7 +82,9 @@ class AslCodeChecks implements MarkingCodeGate {
     AslCodeChecks(JdbcClient jdbc, TransactionTemplate tx, AuditLog audit, IntegrationConnections connections, AslBelgisiClient client,
             OrderMarkCodes orderCodes, Features features, Texts texts, JsonMapper json, Clock clock,
             @Value("${yuzplus.integration.asl-belgisi.requests-per-second:10}") int perSecond,
-            @Value("${yuzplus.integration.codes-check-interval-seconds:10}") long intervalSeconds) {
+            @Value("${yuzplus.integration.codes-check-interval-seconds:10}") long intervalSeconds,
+            @Value("${yuzplus.integration.codes-check-total-seconds:60}") long totalSeconds) {
+        this.maxTotal = Duration.ofSeconds(totalSeconds);
         this.jdbc = jdbc;
         this.tx = tx;
         this.audit = audit;
@@ -111,7 +113,7 @@ class AslCodeChecks implements MarkingCodeGate {
         String throttleKey = TenantContext.effective().companyId() + ":" + orderId;
         if (!throttle.tryAcquire(throttleKey, clock.instant())) {
             long seconds = throttle.retryAfter(throttleKey, clock.instant()).map(d -> Math.max(1, (d.toMillis() + 999) / 1000)).orElse(1L);
-            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "integration.checkTooOften", String.valueOf(seconds));
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "integration.codes.checkTooOften", String.valueOf(seconds));
         }
 
         // buyurtma ichida takror (bir kod ikki marta)
@@ -126,15 +128,20 @@ class AslCodeChecks implements MarkingCodeGate {
         try {
             UsableKey key = connections.usableKey(order.branchId());
             branchTin = key.branchTin();
-            long deadline = System.nanoTime() + MAX_TOTAL.toNanos();
+            // tezlik kalit (ulanish) boʻyicha; umumiy muddat navbat kutishini ham oʻz ichiga oladi
+            String lane = "connection:" + key.connectionId();
+            long deadline = pacer.nanos() + maxTotal.toNanos();
             for (int from = 0; from < unique.size(); from += AslBelgisiClient.MAX_CODES_PER_REQUEST) {
-                if (from > 0 && System.nanoTime() - deadline > 0) {
+                if (from > 0 && pacer.nanos() - deadline > 0) {
                     // umumiy muddat tugadi — qolganlari «tekshirib boʻlmadi», foydalanuvchi kutib qolmaydi
                     throw new ProviderException("integration.providerTimeout", null);
                 }
                 List<String> batch = unique.subList(from, Math.min(unique.size(), from + AslBelgisiClient.MAX_CODES_PER_REQUEST));
                 try {
-                    pacer.acquire();
+                    if (!pacer.acquire(lane, deadline)) {
+                        // muddatgacha navbatda joy yoʻq (boshqa tekshiruvlar band qilgan) — qolganlari «tekshirib boʻlmadi»
+                        throw new ProviderException("integration.providerLimit", null);
+                    }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new ProviderException("integration.providerUnavailable", null);
@@ -143,6 +150,19 @@ class AslCodeChecks implements MarkingCodeGate {
                 try {
                     infos = client.codes(key.key(), batch);
                 } catch (ProviderException e) {
+                    if (e.keyRejected()) {
+                        // kalit rad etildi — ulanish «Xato» ga oʻtadi (INT-0 tekshiruvi kabi), keyingi soʻrovlar yuborilmaydi
+                        connections.markKeyRejected(actor, key, e.code());
+                        throw e;
+                    }
+                    if (e.httpStatus() == 400) {
+                        // shu toʻplam qabul qilinmadi (masalan notoʻgʻri kod formati) — faqat uning kodlari «tekshirib boʻlmadi»
+                        asked.addAll(batch);
+                        if (serviceError == null) {
+                            serviceError = "integration.codes.batchRejected";
+                        }
+                        continue;
+                    }
                     throw e;
                 } catch (RuntimeException e) {
                     // kutilmagan xato — 500 emas, «tekshirib boʻlmadi»; logda faqat turi, kalit yoʻq
@@ -170,7 +190,8 @@ class AslCodeChecks implements MarkingCodeGate {
             List<CodeInfo> a = answers.getOrDefault(c.code(), List.of());
             // bir kodga bir nechta javob — noaniq: «tekshirib boʻlmadi»
             Optional<CodeInfo> info = a.size() == 1 ? Optional.of(a.get(0)) : Optional.empty();
-            Issue issue = CodeVerdicts.classify(info, branchTin, c.productGtins(), c.kind() == OrderMarkCodes.Kind.AGGREGATE, duplicate);
+            boolean aggregate = c.kind() == OrderMarkCodes.Kind.AGGREGATE;
+            Issue issue = CodeVerdicts.classify(info, branchTin, CodeVerdicts.expectedGtins(c.productGtins(), c.gtin()), aggregate, duplicate);
             if (issue == Issue.OK) {
                 ok++;
                 continue;
@@ -182,13 +203,15 @@ class AslCodeChecks implements MarkingCodeGate {
             }
             // xizmat butunlay ishlamagan kodlar roʻyxatga yozilmaydi (faqat soni) — roʻyxat foydasiz uzun boʻlmasin
             boolean serviceDown = issue == Issue.UNVERIFIED && !asked.contains(c.code());
-            if (!serviceDown && items.size() < MAX_ITEMS) {
+            if (!serviceDown) {
                 String status = issue == Issue.BAD_STATUS ? info.flatMap(CodeInfo::status).map(CodeVerdicts::safeStatus).orElse(null) : null;
                 items.add(new StoredItem(c.markId(), c.code(), c.productName(), issue, status));
             }
         }
         // muammolilar roʻyxat boshida
         items.sort((x, y) -> Boolean.compare(!x.issue().problem(), !y.issue().problem()));
+        // MAX_ITEMS + 1 tagacha saqlanadi: ortiqcha bittasi faqat «roʻyxat qisqartirilgan» belgisi (koʻrsatilmaydi)
+        List<StoredItem> kept = items.size() > MAX_ITEMS + 1 ? List.copyOf(items.subList(0, MAX_ITEMS + 1)) : items;
         int total = codes.size();
         int finalOk = ok;
         int finalProblems = problems;
@@ -208,7 +231,7 @@ class AslCodeChecks implements MarkingCodeGate {
                     .param("u", finalUnverified)
                     .param("f", fingerprint)
                     .param("err", finalError)
-                    .param("items", json.writeValueAsString(items))
+                    .param("items", json.writeValueAsString(kept))
                     .query(Long.class)
                     .single();
             Map<String, Object> after = new LinkedHashMap<>();
@@ -226,11 +249,15 @@ class AslCodeChecks implements MarkingCodeGate {
         return view(load(id).orElseThrow(), order, true);
     }
 
-    /** Oxirgi tekshiruv (boʻlmasa — boʻsh). */
-    Optional<CodeCheckView> latest(Actor actor, long orderId) {
+    /** Oxirgi tekshiruv (boʻlmasa — boʻsh) va filialda qatʼiy rejim yoqilganmi. */
+    Latest latest(Actor actor, long orderId) {
         OrderCodes order = orderCodes.active(actor, orderId).orElseThrow(() -> YuzplusException.notFound("integration.codes.orderNotFound"));
-        return latestRow(orderId).map(r -> view(r, order, false));
+        Optional<CodeCheckView> last = latestRow(orderId).map(r -> view(r, order, false));
+        boolean strict = last.map(CodeCheckView::strict).orElseGet(() -> connections.strictActive(order.branchId()));
+        return new Latest(last, strict);
     }
+
+    record Latest(Optional<CodeCheckView> last, boolean strict) {}
 
     // --- qatʼiy rejim (sales → yakunlash) ---
 
@@ -239,8 +266,14 @@ class AslCodeChecks implements MarkingCodeGate {
         if (!features.isOn(Feature.NEW_FEATURES) || !connections.strictActive(branchId)) {
             return Optional.empty();
         }
+        List<Long> active = orderCodes.activeMarkIds(orderId);
+        if (active.size() > MAX_CODES) {
+            // bunday buyurtmani bitta tekshiruvda tekshirib boʻlmaydi — qatʼiy rejim uni abadiy toʻxtatmasin («tekshirib boʻlmadi»)
+            log.info("Qatʼiy rejim: buyurtma {} da {} ta kod (> {}) — tekshiruvsiz oʻtkazildi", orderId, active.size(), MAX_CODES);
+            return Optional.empty();
+        }
         Optional<Stored> last = latestRow(orderId);
-        if (last.isEmpty() || !last.get().fingerprint().equals(fingerprint(orderCodes.activeMarkIds(orderId)))) {
+        if (last.isEmpty() || !last.get().fingerprint().equals(fingerprint(active))) {
             return Optional.of(YuzplusException.conflict("integration.codes.checkRequired"));
         }
         if (last.get().problems() > 0) {
@@ -280,14 +313,14 @@ class AslCodeChecks implements MarkingCodeGate {
 
     private CodeCheckView view(Stored r, OrderCodes order, boolean fresh) {
         List<StoredItem> stored = json.readValue(r.items() == null ? "[]" : r.items(), new TypeReference<List<StoredItem>>() {});
-        List<CodeProblem> items = stored.stream().map(i -> new CodeProblem(i.markId(), i.code(), i.product(), i.issue(), i.status(),
+        boolean truncated = stored.size() > MAX_ITEMS;
+        List<CodeProblem> items = stored.stream().limit(MAX_ITEMS).map(i -> new CodeProblem(i.markId(), i.code(), i.product(), i.issue(), i.status(),
                 texts.get("integration.codes.issue." + i.issue().name(), i.status() == null ? "" : i.status()),
                 texts.get("integration.codes.action." + i.issue().name()))).collect(Collectors.toList());
         boolean stale = !fresh && !r.fingerprint().equals(fingerprint(order.codes().stream().map(MarkedCode::markId).toList()));
         String error = r.serviceError() == null ? null : texts.find(r.serviceError()).orElse(texts.get("integration.providerError"));
         return new CodeCheckView(order.orderId(), order.number(), r.checkedAt(), r.checkedBy(), r.total(), r.ok(), r.problems(), r.unverified(),
-                stale, connections.strictActive(order.branchId()), r.serviceError(), error, summary(r), items,
-                items.size() >= MAX_ITEMS);
+                stale, connections.strictActive(order.branchId()), r.serviceError(), error, summary(r), items, truncated);
     }
 
     private String summary(Stored r) {

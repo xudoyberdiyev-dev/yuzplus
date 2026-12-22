@@ -79,6 +79,7 @@ export function IntegrationsPage() {
               branch={b}
               showHeading={list.data.branches.length > 1}
               canEnterKey={list.data.masterKeyConfigured}
+              strictAvailable={list.data.strictCodesAvailable}
             />
           ))}
         </>
@@ -87,7 +88,17 @@ export function IntegrationsPage() {
   );
 }
 
-function BranchBlock({ branch, showHeading, canEnterKey }: { branch: BranchIntegrations; showHeading: boolean; canEnterKey: boolean }) {
+function BranchBlock({
+  branch,
+  showHeading,
+  canEnterKey,
+  strictAvailable,
+}: {
+  branch: BranchIntegrations;
+  showHeading: boolean;
+  canEnterKey: boolean;
+  strictAvailable: boolean;
+}) {
   const t = useTranslations("integrations");
   return (
     <section className="flex flex-col gap-3" aria-label={branch.branchName}>
@@ -98,7 +109,7 @@ function BranchBlock({ branch, showHeading, canEnterKey }: { branch: BranchInteg
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {branch.connections.map((c) => (
-          <ProviderCard key={c.provider} branch={branch} connection={c} canEnterKey={canEnterKey} />
+          <ProviderCard key={c.provider} branch={branch} connection={c} canEnterKey={canEnterKey} strictAvailable={strictAvailable} />
         ))}
       </div>
     </section>
@@ -109,10 +120,12 @@ function ProviderCard({
   branch,
   connection: c,
   canEnterKey,
+  strictAvailable,
 }: {
   branch: BranchIntegrations;
   connection: ConnectionView;
   canEnterKey: boolean;
+  strictAvailable: boolean;
 }) {
   const t = useTranslations("integrations");
   const qc = useQueryClient();
@@ -211,9 +224,10 @@ function ProviderCard({
             {hasKey && c.provider === "ASL_BELGISI" ? (
               <Switch
                 label={t("strictLabel")}
-                description={t("strictHint")}
+                // PDF tasdiqlanguncha yoqib boʻlmaydi (server ham rad etadi); avval yoqilgan boʻlsa — oʻchirish mumkin
+                description={strictAvailable || c.strictCodes ? t("strictHint") : t("strictUnavailable")}
                 checked={c.strictCodes}
-                disabled={savingStrict}
+                disabled={savingStrict || (!strictAvailable && !c.strictCodes)}
                 onChange={(v) => void setStrict(v)}
               />
             ) : null}

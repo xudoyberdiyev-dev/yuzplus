@@ -54,9 +54,17 @@ class IntegrationConnections {
     private final Texts texts;
     private final Clock clock;
     private final CheckThrottle throttle;
+    /**
+     * INT-1: qatʼiy rejimga ruxsat. Standart — oʻchiq: {@code public/codes} javobida kod egasining STIR’i kelishi rasmiy hujjat
+     * (PDF) bilan tasdiqlanmagan; egasi nomaʼlum kod «tekshirib boʻlmadi» boʻladi va qatʼiy rejim maʼnosiz boʻlib qoladi.
+     * Oʻchiq boʻlsa yoqib boʻlmaydi va bazada yoqilgan qiymat ham hisobga olinmaydi.
+     */
+    private volatile boolean strictCodesAllowed;
 
     IntegrationConnections(JdbcClient jdbc, TransactionTemplate tx, AuditLog audit, IntegrationKeyVault vault, AslBelgisiClient aslBelgisi,
-            Texts texts, Clock clock, @Value("${yuzplus.integration.check-interval-seconds:60}") long intervalSeconds) {
+            Texts texts, Clock clock, @Value("${yuzplus.integration.check-interval-seconds:60}") long intervalSeconds,
+            @Value("${yuzplus.integration.asl-belgisi.strict-codes-allowed:false}") boolean strictCodesAllowed) {
+        this.strictCodesAllowed = strictCodesAllowed;
         this.jdbc = jdbc;
         this.tx = tx;
         this.audit = audit;
@@ -94,7 +102,7 @@ class IntegrationConnections {
             }
             out.add(new BranchIntegrations(b.id(), b.name(), b.tin(), views));
         }
-        return new IntegrationsView(vault.cipher().isPresent(), out);
+        return new IntegrationsView(vault.cipher().isPresent(), out, strictCodesAllowed);
     }
 
     private Branch branch(Actor actor, long branchId) {
@@ -109,11 +117,19 @@ class IntegrationConnections {
     }
 
     private Optional<Row> row(long branchId, Provider p) {
+        return row(branchId, p, "");
+    }
+
+    private Optional<Row> rowForUpdate(long branchId, Provider p) {
+        return row(branchId, p, " FOR UPDATE OF c");
+    }
+
+    private Optional<Row> row(long branchId, Provider p, String lock) {
         return jdbc.sql("""
                 SELECT c.id, c.status, c.key_cipher, c.key_last4, c.key_expires_at, c.last_checked_at, c.last_error, e.full_name AS connected_by,
                        c.connected_at, c.version, c.strict_codes
                 FROM integration_connection c LEFT JOIN employee e ON e.id = c.connected_by
-                WHERE c.branch_id = :b AND c.provider = :p""")
+                WHERE c.branch_id = :b AND c.provider = :p""" + lock)
                 .param("b", branchId)
                 .param("p", p.name())
                 .query((rs, i) -> new Row(rs.getLong("id"), Status.valueOf(rs.getString("status")), rs.getBytes("key_cipher"),
@@ -321,12 +337,22 @@ class IntegrationConnections {
         return view(p, row(b.id(), p));
     }
 
-    /** INT-1: qatʼiy rejimni yoqish/oʻchirish (faqat ulangan yoki xato holatdagi ulanishda; auditda). */
+    /**
+     * INT-1: qatʼiy rejimni yoqish/oʻchirish — faqat Asl Belgisi, faqat ulangan yoki xato holatdagi ulanishda; auditda. Yoqish
+     * konfiguratsiya bayrogʻi ({@code strict-codes-allowed}) bilan; oʻchirish har doim mumkin.
+     */
     ConnectionView setStrictCodes(Actor actor, Provider p, long branchId, boolean enabled) {
+        if (p != Provider.ASL_BELGISI) {
+            throw YuzplusException.badRequest("integration.codes.strictUnsupported");
+        }
         requireAvailable(p);
+        if (enabled && !strictCodesAllowed) {
+            throw YuzplusException.conflict("integration.codes.strictUnavailable");
+        }
         Branch b = branch(actor, branchId);
         tx.executeWithoutResult(s -> {
-            Row r = row(b.id(), p).filter(x -> x.status() != Status.NOT_CONNECTED)
+            // FOR UPDATE: parallel oʻzgartirishda auditdagi «oldingi qiymat» toʻgʻri boʻlsin
+            Row r = rowForUpdate(b.id(), p).filter(x -> x.status() != Status.NOT_CONNECTED)
                     .orElseThrow(() -> YuzplusException.conflict("integration.notConnected"));
             if (r.strictCodes() == enabled) {
                 return;
@@ -342,17 +368,48 @@ class IntegrationConnections {
         return view(p, row(b.id(), p));
     }
 
+    /** Sinov uchun: bayroqni vaqtincha almashtirish. */
+    void strictCodesAllowed(boolean allowed) {
+        this.strictCodesAllowed = allowed;
+    }
+
+    boolean strictCodesAllowed() {
+        return strictCodesAllowed;
+    }
+
+    /**
+     * INT-1: kod tekshiruvida Asl Belgisi kalitni rad etdi (401/403) — ulanish «Xato» ga oʻtadi (INT-0 «tekshirish» kabi).
+     * {@code version} bilan: shu orada kalit almashtirilgan boʻlsa, yangi kalit ustiga yozilmaydi.
+     */
+    void markKeyRejected(Actor actor, UsableKey key, String error) {
+        tx.executeWithoutResult(s -> {
+            int n = jdbc.sql("""
+                    UPDATE integration_connection SET status = 'ERROR', last_checked_at = now(), last_error = :err, version = version + 1
+                    WHERE id = :id AND version = :v AND status = 'CONNECTED'""")
+                    .param("err", error)
+                    .param("id", key.connectionId())
+                    .param("v", key.version())
+                    .update();
+            if (n == 0) {
+                return;
+            }
+            audit.record(AuditEntry.of("integration.check", "integration_connection", key.branchId() + ":" + Provider.ASL_BELGISI.name())
+                    .change(Map.of("status", Status.CONNECTED.name()), Map.of("status", Status.ERROR.name(), "error", error)), actor);
+        });
+        log.info("Integratsiya: filial {}, {} — kod tekshiruvida {}", key.branchId(), Provider.ASL_BELGISI, error);
+    }
+
     /** INT-1: tekshiruv uchun ochilgan kalit. Ochiq matn faqat xotirada; {@code toString} uni koʻrsatmaydi. */
-    record UsableKey(String key, String branchTin, boolean strictCodes) {
+    record UsableKey(String key, String branchTin, boolean strictCodes, long connectionId, long version, long branchId) {
         @Override
         public String toString() {
-            return "UsableKey[key=••••, branchTin=" + branchTin + ", strictCodes=" + strictCodes + "]";
+            return "UsableKey[key=••••, branchTin=" + branchTin + ", strictCodes=" + strictCodes + ", connection=" + connectionId + "]";
         }
     }
 
     /** INT-1: qatʼiy rejim yoqilganmi (faqat «Ulangan» holatda — xizmat ishlamasa/kalit xato boʻlsa buyurtma toʻxtamaydi). */
     boolean strictActive(long branchId) {
-        return row(branchId, Provider.ASL_BELGISI).filter(r -> r.status() == Status.CONNECTED && r.strictCodes()).isPresent();
+        return strictCodesAllowed && row(branchId, Provider.ASL_BELGISI).filter(r -> r.status() == Status.CONNECTED && r.strictCodes()).isPresent();
     }
 
     /**
@@ -375,7 +432,7 @@ class IntegrationConnections {
         }
         KeyCipher cipher = vault.cipher().orElseThrow(() -> new ProviderException("integration.masterKeyMissing", null));
         try {
-            return new UsableKey(cipher.decrypt(r.cipher(), IntegrationKeyVault.aad(branchId, p)), tin, r.strictCodes());
+            return new UsableKey(cipher.decrypt(r.cipher(), IntegrationKeyVault.aad(branchId, p)), tin, r.strictCodes(), r.id(), r.version(), branchId);
         } catch (IllegalStateException e) {
             log.warn("Integratsiya kaliti ochilmadi: filial {}, {}", branchId, p);
             throw new ProviderException("integration.keyUnreadable", null);

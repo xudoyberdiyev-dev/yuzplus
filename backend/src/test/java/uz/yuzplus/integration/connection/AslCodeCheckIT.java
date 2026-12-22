@@ -63,14 +63,18 @@ class AslCodeCheckIT {
     private static final String PASSWORD = "Sinov-parol-2026";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** Soxta server rejimi: ECHO — kod seriyasining oxiriga qarab javob; DOWN — 503. */
-    enum Mode { ECHO, DOWN }
+    /**
+     * Soxta server rejimi: ECHO — kod seriyasining oxiriga qarab javob; DOWN — 503; REJECT — 401 (kalit rad etildi); BAD_FIRST —
+     * birinchi soʻrov 400 (notoʻgʻri format), keyingilari ECHO; SLOW — har soʻrov 1,2 s; EMPTY — boʻsh roʻyxat.
+     */
+    enum Mode { ECHO, DOWN, REJECT, BAD_FIRST, SLOW, EMPTY }
 
     static final AtomicReference<Mode> MODE = new AtomicReference<>(Mode.ECHO);
     static final AtomicReference<String> OWNER = new AtomicReference<>("");
     static final AtomicReference<String> LAST_KEY = new AtomicReference<>();
     static final AtomicInteger CODE_CALLS = new AtomicInteger();
     static final List<Integer> BATCH_SIZES = java.util.Collections.synchronizedList(new ArrayList<>());
+    static final List<String> RECEIVED = java.util.Collections.synchronizedList(new ArrayList<>());
     static final HttpServer SERVER = start();
 
     private static void respond(com.sun.net.httpserver.HttpExchange ex, int status, String body) throws IOException {
@@ -94,15 +98,37 @@ class AslCodeCheckIT {
             });
             s.createContext(HttpAslBelgisiClient.CODES_PATH, ex -> {
                 try {
-                    CODE_CALLS.incrementAndGet();
+                    int call = CODE_CALLS.incrementAndGet();
                     LAST_KEY.set(ex.getRequestHeaders().getFirst("X-API-KEY"));
                     if (MODE.get() == Mode.DOWN) {
                         respond(ex, 503, "{\"error\":\"down\"}");
                         return;
                     }
+                    if (MODE.get() == Mode.REJECT) {
+                        respond(ex, 401, "{\"error\":\"unauthorized\"}");
+                        return;
+                    }
+                    if (MODE.get() == Mode.BAD_FIRST && call == 1) {
+                        respond(ex, 400, "{\"error\":\"bad code format\"}");
+                        return;
+                    }
+                    if (MODE.get() == Mode.SLOW) {
+                        try {
+                            Thread.sleep(1_200);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
                     JsonNode req = JSON.readTree(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                     JsonNode codes = req.get("codes");
                     BATCH_SIZES.add(codes.size());
+                    for (int i = 0; i < codes.size(); i++) {
+                        RECEIVED.add(codes.get(i).asString());
+                    }
+                    if (MODE.get() == Mode.EMPTY) {
+                        respond(ex, 200, "{\"codes\":[]}");
+                        return;
+                    }
                     List<Map<String, Object>> out = new ArrayList<>();
                     for (int i = 0; i < codes.size(); i++) {
                         String c = codes.get(i).asString();
@@ -161,6 +187,10 @@ class AslCodeCheckIT {
         r.add("yuzplus.integration.asl-belgisi.timeout-ms", () -> "1500");
         r.add("yuzplus.integration.check-interval-seconds", () -> "0");
         r.add("yuzplus.integration.codes-check-interval-seconds", () -> "0");
+        // sekin xizmat sinovi uchun qisqa umumiy muddat (standart 60 s)
+        r.add("yuzplus.integration.codes-check-total-seconds", () -> "2");
+        // qatʼiy rejim sinovlari uchun ruxsat (standart — oʻchiq, PDF tasdiqlanguncha)
+        r.add("yuzplus.integration.asl-belgisi.strict-codes-allowed", () -> "true");
     }
 
     @Autowired
@@ -175,12 +205,20 @@ class AslCodeCheckIT {
     @Autowired
     MarkingCodeGate gate;
 
+    @Autowired
+    IntegrationConnections connections;
+
+    /** Oxirgi {@link #loginAs} bilan yaratilgan xodim logini. */
+    private String lastLogin;
+
     @BeforeEach
     void featureOn() {
         jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
         MODE.set(Mode.ECHO);
         CODE_CALLS.set(0);
         BATCH_SIZES.clear();
+        RECEIVED.clear();
+        connections.strictCodesAllowed(true);
     }
 
     @AfterEach
@@ -190,6 +228,7 @@ class AslCodeCheckIT {
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
         String login = "acc" + UUID.randomUUID().toString().substring(0, 8);
+        lastLogin = login;
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
                 SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role""")
@@ -430,5 +469,237 @@ class AslCodeCheckIT {
         // kalit oʻchiq — API yopiq
         jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
         mvc.perform(post(path).with(csrf()).cookie(loginAs("MARKER", b.id()))).andExpect(status().is4xxClientError());
+    }
+
+    private static final String CHECK = "/api/integrations/asl-belgisi/orders/%d/codes-check";
+
+    private long employeeOfLastLogin() {
+        return jdbc.sql("SELECT id FROM employee WHERE login = :l").param("l", lastLogin).query(Long.class).single();
+    }
+
+    private void strict(Branch b, Cookie dir, boolean on) throws Exception {
+        mvc.perform(put("/api/integrations/ASL_BELGISI/strict-codes").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"branchId\":" + b.id() + ",\"enabled\":" + on + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.strictCodes").value(on));
+    }
+
+    private String connectionStatus(Branch b) {
+        return jdbc.sql("SELECT status || ':' || coalesce(last_error, '') FROM integration_connection WHERE branch_id = :b AND provider = 'ASL_BELGISI'")
+                .param("b", b.id()).query(String.class).single();
+    }
+
+    @Test
+    void keyRejectedMovesConnectionToErrorAndStopsRequests() throws Exception {
+        Branch b = branch();
+        connect(b, loginAs("DIRECTOR", null));
+        long o = order(b, 1001);
+        MODE.set(Mode.REJECT);
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(loginAs("MARKER", b.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unverified").value(1001))
+                .andExpect(jsonPath("$.serviceErrorCode").value("integration.keyRejected"));
+        assertThat(CODE_CALLS.get()).isEqualTo(1);
+        assertThat(connectionStatus(b)).isEqualTo("ERROR:integration.keyRejected");
+        // keyingi tekshiruv tashqi soʻrovsiz: ulanish «Xato»
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(loginAs("MARKER", b.id())))
+                .andExpect(jsonPath("$.serviceErrorCode").value("integration.keyRejected"));
+        assertThat(CODE_CALLS.get()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectedBatchMarksOnlyItsOwnCodesUnverified() throws Exception {
+        Branch b = branch();
+        connect(b, loginAs("DIRECTOR", null));
+        long o = order(b, 1001);
+        MODE.set(Mode.BAD_FIRST);
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(loginAs("MARKER", b.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unverified").value(1000))
+                .andExpect(jsonPath("$.ok").value(1))
+                .andExpect(jsonPath("$.problems").value(0))
+                .andExpect(jsonPath("$.serviceErrorCode").value("integration.codes.batchRejected"))
+                .andExpect(jsonPath("$.items.length()").value(1000))
+                .andExpect(jsonPath("$.truncated").value(false));
+        assertThat(CODE_CALLS.get()).isEqualTo(2);
+        assertThat(connectionStatus(b)).startsWith("CONNECTED");
+    }
+
+    @Test
+    void slowServiceStopsAtTotalDeadline() throws Exception {
+        Branch b = branch();
+        connect(b, loginAs("DIRECTOR", null));
+        long o = order(b, 3001);
+        MODE.set(Mode.SLOW);
+        // umumiy muddat 2 s (sinov sozlamasi): 2 ta soʻrov (har biri 1,2 s), uchinchisi yuborilmaydi
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(loginAs("MARKER", b.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceErrorCode").value("integration.providerTimeout"))
+                .andExpect(jsonPath("$.total").value(3001));
+        assertThat(CODE_CALLS.get()).isBetween(1, 2);
+        // tekshirilmagan toʻplam kodlari roʻyxatga yozilmaydi (faqat soni)
+        String unverified = jdbc.sql("SELECT unverified::text FROM integration_code_check WHERE order_id = :o ORDER BY id DESC LIMIT 1").param("o", o)
+                .query(String.class).single();
+        assertThat(Integer.parseInt(unverified)).isGreaterThanOrEqualTo(1001);
+    }
+
+    @Test
+    void oldBoxCodeIsSentWithoutCryptoTailAndMatchesAnswer() throws Exception {
+        Branch b = branch();
+        connect(b, loginAs("DIRECTOR", null));
+        long o = order(b, 1);
+        jdbc.sql("""
+                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_by)
+                SELECT order_id, line_id, batch_id, gtin, serial || 'Q', batch_no, 'Q',
+                       '(01)' || gtin || '(21)' || serial || 'Q' || chr(29) || '93AbCd', scanned_by
+                FROM sales_order_mark WHERE order_id = :o ORDER BY id LIMIT 1""").param("o", o).update();
+        // 1-kod seriyasi …000001 — «topilmadi»; «Q» kodi (…000001Q) — toʻgʻri: soʻrov va javob bir xil normallangan
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(loginAs("MARKER", b.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.ok").value(1))
+                .andExpect(jsonPath("$.problems").value(1))
+                .andExpect(jsonPath("$.unverified").value(0));
+        assertThat(RECEIVED).hasSize(2).allSatisfy(c -> assertThat(c).doesNotContain("\u001d").doesNotContain("93AbCd").doesNotContain("("));
+    }
+
+    @Test
+    void strictModeOnlyForAslBelgisiNeedsExplicitValueAndConfigFlag() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        connect(b, dir);
+        mvc.perform(put("/api/integrations/DIDOX/strict-codes").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"branchId\":" + b.id() + ",\"enabled\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("integration.codes.strictUnsupported"));
+        mvc.perform(put("/api/integrations/ASL_BELGISI/strict-codes").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"branchId\":" + b.id() + "}"))
+                .andExpect(status().isBadRequest());
+
+        // yoqish va oʻchirish — audit «oldingi qiymat» bilan
+        strict(b, dir, true);
+        strict(b, dir, false);
+        List<String> changes = jdbc.sql("""
+                SELECT old_value::text || '>' || new_value::text FROM audit_log
+                WHERE action = 'integration.strictCodes' AND entity_id = :id ORDER BY id""")
+                .param("id", b.id() + ":ASL_BELGISI").query(String.class).list();
+        assertThat(changes).hasSize(2);
+        assertThat(changes.get(0)).contains("false}>").endsWith("true}");
+        assertThat(changes.get(1)).contains("true}>").endsWith("false}");
+
+        // bayroq oʻchiq (standart, PDF tasdiqlanguncha): yoqib boʻlmaydi, bazadagi yoqilgan qiymat ham hisobga olinmaydi
+        strict(b, dir, true);
+        long o = order(b, 2);
+        connections.strictCodesAllowed(false);
+        mvc.perform(get("/api/integrations").cookie(dir)).andExpect(jsonPath("$.strictCodesAvailable").value(false));
+        assertThat(gate.blockFinish(o, b.id())).isEmpty();
+        mvc.perform(get(CHECK.formatted(o)).cookie(loginAs("MARKER", b.id()))).andExpect(jsonPath("$.strict").value(false));
+        strict(b, dir, false); // oʻchirish har doim mumkin
+        mvc.perform(put("/api/integrations/ASL_BELGISI/strict-codes").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"branchId\":" + b.id() + ",\"enabled\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("integration.codes.strictUnavailable"));
+    }
+
+    @Test
+    void viewPermissionReadsButOnlyScanOrManageRunsCheck() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        connect(b, dir);
+        long o = order(b, 2);
+        String code = "MV" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        long role = jdbc.sql("INSERT INTO role (code, name) VALUES (:c, :c) RETURNING id").param("c", code).query(Long.class).single();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'marking.view')").param("r", role).update();
+        Cookie viewer = loginAs(code, b.id());
+        mvc.perform(get(CHECK.formatted(o)).cookie(viewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.last").doesNotExist())
+                .andExpect(jsonPath("$.strict").value(false));
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(viewer)).andExpect(status().isForbidden());
+        assertThat(CODE_CALLS.get()).isZero();
+        // integratsiyani boshqaruvchi (Direktor) tekshira oladi
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(dir)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
+        // qatʼiy rejimda natija yoʻq boʻlsa ham GET «strict» ni qaytaradi
+        strict(b, dir, true);
+        long o2 = order(b, 1);
+        mvc.perform(get(CHECK.formatted(o2)).cookie(viewer)).andExpect(jsonPath("$.last").doesNotExist()).andExpect(jsonPath("$.strict").value(true));
+    }
+
+    @Test
+    void finishIsBlockedWith409InStrictModeAndStaleResultNeedsRecheck() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        connect(b, dir);
+        long o = order(b, 6);
+        Cookie marker = loginAs("MARKER", b.id());
+        jdbc.sql("UPDATE sales_order SET marker_id = :e, mark_exported_at = now() WHERE id = :o").param("e", employeeOfLastLogin()).param("o", o)
+                .update();
+        strict(b, dir, true);
+        String finish = "/api/marking/orders/" + o + "/finish";
+
+        // tekshiruv yoʻq → 409
+        mvc.perform(post(finish).with(csrf()).cookie(marker).contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("integration.codes.checkRequired"));
+        // aniq muammolar → 409
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(marker)).andExpect(jsonPath("$.problems").value(4));
+        mvc.perform(post(finish).with(csrf()).cookie(marker).contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("integration.codes.blocked"));
+
+        // muammoli kodlar olib tashlandi (qator 1 ta toʻgʻri kodga qisqardi) → qayta tekshirilgach yakunlash mumkin
+        jdbc.sql("""
+                UPDATE sales_order_mark SET status = 'REMOVED', closed_at = now(), closed_by = scanned_by, close_reason = 'sinov'
+                WHERE order_id = :o AND id <> (SELECT max(id) FROM sales_order_mark WHERE order_id = :o)""").param("o", o).update();
+        jdbc.sql("UPDATE sales_order_line SET qty = 1 WHERE order_id = :o").param("o", o).update();
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(marker)).andExpect(jsonPath("$.problems").value(0)).andExpect(jsonPath("$.ok").value(1));
+
+        // tekshiruvdan keyin kod qoʻshildi → natija eskirgan → 409 checkRequired
+        jdbc.sql("UPDATE sales_order_line SET qty = 2 WHERE order_id = :o").param("o", o).update();
+        jdbc.sql("""
+                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_by)
+                SELECT order_id, line_id, batch_id, gtin, serial || '7', batch_no, 'D', raw || '7', scanned_by
+                FROM sales_order_mark WHERE order_id = :o AND status = 'ACTIVE'""").param("o", o).update();
+        mvc.perform(get(CHECK.formatted(o)).cookie(marker)).andExpect(jsonPath("$.last.stale").value(true)).andExpect(jsonPath("$.strict").value(true));
+        mvc.perform(post(finish).with(csrf()).cookie(marker).contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("integration.codes.checkRequired"));
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(marker)).andExpect(jsonPath("$.problems").value(0));
+        mvc.perform(post(finish).with(csrf()).cookie(marker).contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :o").param("o", o).query(String.class).single()).isEqualTo("CHECKING");
+    }
+
+    @Test
+    void tooManyCodesDoNotBlockFinishForever() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        connect(b, dir);
+        long o = order(b, AslCodeChecks.MAX_CODES + 1);
+        strict(b, dir, true);
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(loginAs("MARKER", b.id())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("integration.codes.tooMany"));
+        assertThat(CODE_CALLS.get()).isZero();
+        assertThat(gate.blockFinish(o, b.id())).isEmpty();
+    }
+
+    @Test
+    void truncatedOnlyWhenCodesWereReallyDropped() throws Exception {
+        Branch b = branch();
+        connect(b, loginAs("DIRECTOR", null));
+        Cookie marker = loginAs("MARKER", b.id());
+        MODE.set(Mode.EMPTY); // javobda hech narsa yoʻq → har kod «tekshirib boʻlmadi» va roʻyxatda
+        long exact = order(b, AslCodeChecks.MAX_ITEMS);
+        mvc.perform(post(CHECK.formatted(exact)).with(csrf()).cookie(marker))
+                .andExpect(jsonPath("$.items.length()").value(AslCodeChecks.MAX_ITEMS))
+                .andExpect(jsonPath("$.truncated").value(false));
+        long more = order(b, AslCodeChecks.MAX_ITEMS + 1);
+        mvc.perform(post(CHECK.formatted(more)).with(csrf()).cookie(marker))
+                .andExpect(jsonPath("$.items.length()").value(AslCodeChecks.MAX_ITEMS))
+                .andExpect(jsonPath("$.truncated").value(true));
+        mvc.perform(get(CHECK.formatted(more)).cookie(marker))
+                .andExpect(jsonPath("$.last.items.length()").value(AslCodeChecks.MAX_ITEMS))
+                .andExpect(jsonPath("$.last.truncated").value(true));
     }
 }

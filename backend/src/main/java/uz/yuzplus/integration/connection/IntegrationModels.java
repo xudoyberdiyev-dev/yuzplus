@@ -53,9 +53,11 @@ final class IntegrationModels {
 
     record IntegrationsView(
             @Schema(description = "Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi") boolean masterKeyConfigured,
-            List<BranchIntegrations> branches) {}
+            List<BranchIntegrations> branches,
+            @Schema(description = "INT-1: qatʼiy rejimni yoqish mumkinmi (Asl Belgisi rasmiy hujjati tasdiqlanguncha — yoʻq)")
+            boolean strictCodesAvailable) {}
 
-    record StrictCodesRequest(@NotNull Long branchId, boolean enabled) {}
+    record StrictCodesRequest(@NotNull Long branchId, @NotNull Boolean enabled) {}
 
     record ConnectRequest(@NotNull Long branchId, @NotBlank @Size(min = 8, max = 512) String apiKey) {
 

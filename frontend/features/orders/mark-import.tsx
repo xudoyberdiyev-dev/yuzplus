@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
+import { codeCheckKey } from "@/features/integrations/asl-code-check";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -87,6 +88,7 @@ function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () =
       const r = await importMarkCodes(orderId, file, true);
       if (r.work) qc.setQueryData(["marking", "mine"], r.work);
       await qc.invalidateQueries({ queryKey: ["marking"] });
+      void qc.invalidateQueries({ queryKey: codeCheckKey(orderId) });
       toast({
         tone: r.rejected ? "warning" : "success",
         title: t("done", { n: formatQuantity(r.accepted) }),

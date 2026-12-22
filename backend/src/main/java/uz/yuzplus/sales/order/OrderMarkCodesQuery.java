@@ -82,7 +82,8 @@ class OrderMarkCodesQuery implements OrderMarkCodes {
         return switch (kind) {
             case AGGREGATE -> "00" + serial;
             case UNIT -> "01" + gtin + "21" + serial;
-            case BOX -> raw == null ? "01" + gtin + "21" + serial : raw.replaceAll("[()]", "");
+            // eski «Q» kod — skanerlangan koʻrinishi: qavslar va kripto-dum (GS dan keyin) kesiladi, javob ham shunday normallanadi
+            case BOX -> raw == null ? "01" + gtin + "21" + serial : OrderMarkCodes.normalize(raw);
         };
     }
 

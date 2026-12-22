@@ -18,8 +18,8 @@ import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 
 /**
- * INT-1: buyurtma markirovka kodlarini Asl Belgisida tekshirish. Ruxsat — markirovka ruxsatlari ({@code marking.scan},
- * {@code marking.view}); filial doirasi serverda. «Yangi imkoniyatlar» kaliti va «Markirovka» moduli ortida.
+ * INT-1: buyurtma markirovka kodlarini Asl Belgisida tekshirish. Tekshirish (tashqi soʻrov, Asl Belgisi limitini sarflaydi) —
+ * {@code marking.scan} yoki {@code integrations.manage}; natijani koʻrish — {@code marking.view} ham. Filial doirasi serverda. «Yangi imkoniyatlar» kaliti va «Markirovka» moduli ortida.
  */
 @RestController
 @RequestMapping("/api/integrations/asl-belgisi/orders/{orderId}/codes-check")
@@ -36,8 +36,10 @@ class AslCodeCheckController {
         this.features = features;
     }
 
-    @Schema(description = "Oxirgi tekshiruv (boʻlmasa — null)")
-    record CodeCheckLatest(@Schema(nullable = true) CodeCheckView last) {}
+    @Schema(description = "Oxirgi tekshiruv (boʻlmasa — null) va qatʼiy rejim holati")
+    record CodeCheckLatest(
+            @Schema(nullable = true) CodeCheckView last,
+            @Schema(description = "Filialda qatʼiy rejim yoqilgan: yakunlash uchun joriy kodlar boʻyicha tekshiruv kerak") boolean strict) {}
 
     private Actor actor() {
         features.require(Feature.NEW_FEATURES);
@@ -46,7 +48,7 @@ class AslCodeCheckController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('marking.scan', 'marking.view')")
+    @PreAuthorize("hasAnyAuthority('marking.scan', 'integrations.manage')")
     @Operation(summary = "Kodlarni Asl Belgisida tekshirish",
             description = "POST /public/api/cod/public/codes — 1 000 tadan, soniyasiga koʻpi bilan 10 soʻrov. Xizmat ishlamasa kodlar "
                     + "«tekshirib boʻlmadi» va buyurtma toʻxtamaydi (ogohlantirish rejimi).")
@@ -55,9 +57,10 @@ class AslCodeCheckController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('marking.scan', 'marking.view')")
+    @PreAuthorize("hasAnyAuthority('marking.scan', 'marking.view', 'integrations.manage')")
     @Operation(summary = "Oxirgi tekshiruv natijasi")
     CodeCheckLatest latest(@PathVariable long orderId) {
-        return new CodeCheckLatest(checks.latest(actor(), orderId).orElse(null));
+        AslCodeChecks.Latest l = checks.latest(actor(), orderId);
+        return new CodeCheckLatest(l.last().orElse(null), l.strict());
     }
 }

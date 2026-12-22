@@ -49,7 +49,7 @@ import { can } from "@/features/auth/can";
 import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monitor/panel-monitor";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
-import { AslCodeCheck } from "@/features/integrations/asl-code-check";
+import { AslCodeCheck, codeCheckKey } from "@/features/integrations/asl-code-check";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { makeBundle } from "@/lib/api/bundle";
@@ -554,6 +554,8 @@ function ActiveMarking({ work }: { work: MarkWork }) {
       );
       setBoxPending(null);
       qc.setQueryData(["marking", "mine"], r.work);
+      // INT-1: kodlar oʻzgardi — Asl Belgisi natijasi «eskirgan» boʻlishi mumkin (server hisoblaydi)
+      void qc.invalidateQueries({ queryKey: codeCheckKey(work.id) });
       show({ ok: true, title: tr("marking.accepted"), detail: `${r.accepted.productName} · ${counterText(r.work, tr)}` });
     } catch (e) {
       if (!(e instanceof ApiError) && isNetworkError(e)) {
@@ -651,6 +653,7 @@ function ActiveMarking({ work }: { work: MarkWork }) {
         }),
       );
       qc.setQueryData(["marking", "mine"], w);
+      void qc.invalidateQueries({ queryKey: codeCheckKey(work.id) });
       setRemoving(null);
       setReason("");
     } catch (e) {

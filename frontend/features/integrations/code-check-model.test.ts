@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksFinish, checkTone, issueTone } from "./code-check-model";
+import { blocksFinish, checkTone, issueTone, needsCheck } from "./code-check-model";
 
 describe("Asl Belgisi kod tekshiruvi", () => {
   it("natija ohangi: muammo > tekshirib boʻlmadi > toʻgʻri", () => {
@@ -20,5 +20,11 @@ describe("Asl Belgisi kod tekshiruvi", () => {
     expect(blocksFinish({ strict: true, problems: 0, stale: false })).toBe(false);
     expect(blocksFinish({ strict: true, problems: 1, stale: false })).toBe(true);
     expect(blocksFinish({ strict: true, problems: 0, stale: true })).toBe(true);
+  });
+
+  it("qatʼiy rejimda tekshiruv yoʻq — yakunlash uchun tekshiruv kerak", () => {
+    expect(needsCheck({ strict: true })).toBe(true);
+    expect(needsCheck({ strict: false })).toBe(false);
+    expect(needsCheck(undefined)).toBe(false);
   });
 });

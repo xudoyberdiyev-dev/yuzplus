@@ -31868,12 +31868,17 @@
       },
       "CodeCheckLatest" : {
         "type" : "object",
-        "description" : "Oxirgi tekshiruv (boʻlmasa — null)",
+        "description" : "Oxirgi tekshiruv (boʻlmasa — null) va qatʼiy rejim holati",
         "properties" : {
           "last" : {
             "$ref" : "#/components/schemas/CodeCheckView"
+          },
+          "strict" : {
+            "type" : "boolean",
+            "description" : "Filialda qatʼiy rejim yoqilgan: yakunlash uchun joriy kodlar boʻyicha tekshiruv kerak"
           }
-        }
+        },
+        "required" : [ "strict" ]
       },
       "CodeCheckView" : {
         "type" : "object",
@@ -37452,9 +37457,13 @@
           "masterKeyConfigured" : {
             "type" : "boolean",
             "description" : "Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi"
+          },
+          "strictCodesAvailable" : {
+            "type" : "boolean",
+            "description" : "INT-1: qatʼiy rejimni yoqish mumkinmi (Asl Belgisi rasmiy hujjati tasdiqlanguncha — yoʻq)"
           }
         },
-        "required" : [ "branches", "masterKeyConfigured" ]
+        "required" : [ "branches", "masterKeyConfigured", "strictCodesAvailable" ]
       },
       "InventoryBatchHit" : {
         "type" : "object",

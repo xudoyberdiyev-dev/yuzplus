@@ -137,14 +137,14 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
         }
         int status = response.statusCode();
         if (status == 401 || status == 403) {
-            throw new ProviderException("integration.keyRejected", String.valueOf(status));
+            throw new ProviderException("integration.keyRejected", String.valueOf(status), status);
         }
         if (status == 429) {
-            throw new ProviderException("integration.providerLimit", null);
+            throw new ProviderException("integration.providerLimit", null, status);
         }
         if (status < 200 || status >= 300) {
             log.warn("Asl Belgisi: {} HTTP {}", what, status);
-            throw new ProviderException("integration.providerError", String.valueOf(status));
+            throw new ProviderException("integration.providerError", String.valueOf(status), status);
         }
         return response.body();
     }

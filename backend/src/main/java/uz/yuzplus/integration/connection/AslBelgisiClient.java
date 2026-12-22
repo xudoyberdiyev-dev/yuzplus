@@ -45,14 +45,30 @@ interface AslBelgisiClient {
         private static final long serialVersionUID = 1L;
 
         private final String code;
+        private final int httpStatus;
 
         ProviderException(String code, String detail) {
+            this(code, detail, 0);
+        }
+
+        /** @param httpStatus xizmat qaytargan HTTP holat (tarmoq xatosi/timeout — 0) */
+        ProviderException(String code, String detail, int httpStatus) {
             super(code + (detail == null ? "" : " (" + detail + ")"), null, false, false);
             this.code = code;
+            this.httpStatus = httpStatus;
         }
 
         String code() {
             return code;
+        }
+
+        int httpStatus() {
+            return httpStatus;
+        }
+
+        /** Kalit rad etildi (401/403) — ulanish «Xato» ga oʻtishi kerak. */
+        boolean keyRejected() {
+            return "integration.keyRejected".equals(code);
         }
     }
 }

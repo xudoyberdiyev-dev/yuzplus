@@ -14529,9 +14529,11 @@ export interface components {
             oldCode: string;
             reason?: string;
         };
-        /** @description Oxirgi tekshiruv (boʻlmasa — null) */
+        /** @description Oxirgi tekshiruv (boʻlmasa — null) va qatʼiy rejim holati */
         CodeCheckLatest: {
             last?: components["schemas"]["CodeCheckView"];
+            /** @description Filialda qatʼiy rejim yoqilgan: yakunlash uchun joriy kodlar boʻyicha tekshiruv kerak */
+            strict: boolean;
         };
         /** @description Buyurtma kodlarini Asl Belgisida tekshirish natijasi */
         CodeCheckView: {
@@ -16724,6 +16726,8 @@ export interface components {
             branches: components["schemas"]["BranchIntegrations"][];
             /** @description Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi */
             masterKeyConfigured: boolean;
+            /** @description INT-1: qatʼiy rejimni yoqish mumkinmi (Asl Belgisi rasmiy hujjati tasdiqlanguncha — yoʻq) */
+            strictCodesAvailable: boolean;
         };
         InventoryBatchHit: {
             /** Format: int64 */

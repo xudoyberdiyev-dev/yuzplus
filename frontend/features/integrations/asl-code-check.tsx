@@ -15,9 +15,12 @@ import { useFeature } from "@/features/auth/use-feature";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
-import { blocksFinish, checkTone, issueTone, type CodeCheckView, type CodeProblem } from "./code-check-model";
+import { blocksFinish, checkTone, issueTone, needsCheck, type CodeCheckView, type CodeProblem } from "./code-check-model";
 
-const PERMISSIONS = ["marking.scan", "marking.view"];
+/** Natijani koʻrish. */
+const VIEW = ["marking.scan", "marking.view", "integrations.manage"];
+/** Tekshirish — tashqi soʻrov (Asl Belgisi limitini sarflaydi): faqat skanerlovchi yoki integratsiyani boshqaruvchi. */
+const RUN = ["marking.scan", "integrations.manage"];
 const TONE_ICON = { success: CircleCheck, warning: TriangleAlert, danger: CircleX } as const;
 
 export const codeCheckKey = (orderId: number) => ["asl-code-check", orderId] as const;
@@ -36,7 +39,8 @@ function CodeCheckBlock({ orderId }: { orderId: number }) {
   const t = useTranslations("integrations.codeCheck");
   const me = useMe();
   const qc = useQueryClient();
-  const allowed = canAny(me.data, PERMISSIONS);
+  const allowed = canAny(me.data, VIEW);
+  const canRun = canAny(me.data, RUN);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<unknown>(null);
   const latest = useQuery({
@@ -51,7 +55,7 @@ function CodeCheckBlock({ orderId }: { orderId: number }) {
     try {
       await ensureCsrf();
       const r = await unwrap(api.POST("/api/integrations/asl-belgisi/orders/{orderId}/codes-check", { params: { path: { orderId } } }));
-      qc.setQueryData(codeCheckKey(orderId), { last: r });
+      qc.setQueryData(codeCheckKey(orderId), { last: r, strict: r.strict });
     } catch (e) {
       setRunError(e);
     } finally {
@@ -68,7 +72,7 @@ function CodeCheckBlock({ orderId }: { orderId: number }) {
         <h3 className="flex items-center gap-1.5 font-semibold">
           <Icon icon={ShieldCheck} size="sm" /> {t("title")}
         </h3>
-        {allowed && !latest.isPending && !latest.isError ? (
+        {canRun && !latest.isPending && !latest.isError ? (
           <Button variant="secondary" icon={ShieldCheck} loading={running} onClick={() => void run()}>
             {last ? t("recheck") : t("check")}
           </Button>
@@ -87,9 +91,12 @@ function CodeCheckBlock({ orderId }: { orderId: number }) {
       ) : last ? (
         <Result v={last} />
       ) : (
-        <p className="mt-3 inline-flex items-center gap-1 text-caption text-text-secondary">
-          <Icon icon={CircleHelp} size="sm" /> {t("never")}
-        </p>
+        <>
+          <p className="mt-3 inline-flex items-center gap-1 text-caption text-text-secondary">
+            <Icon icon={CircleHelp} size="sm" /> {t("never")}
+          </p>
+          {needsCheck(latest.data) ? <Alert tone="danger" title={t("strictNeedCheck")} className="mt-2" /> : null}
+        </>
       )}
       {runErr ? <Alert tone="danger" title={runErr} className="mt-2" /> : null}
     </section>

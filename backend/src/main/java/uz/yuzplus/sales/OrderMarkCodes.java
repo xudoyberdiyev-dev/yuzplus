@@ -23,6 +23,16 @@ public interface OrderMarkCodes {
 
     record OrderCodes(long orderId, String number, long branchId, List<MarkedCode> codes) {}
 
+    /**
+     * Kodning tashqi xizmatga yuboriladigan va javob bilan solishtiriladigan koʻrinishi: qavslar olib tashlanadi, GS (0x1D) dan
+     * keyingi kripto-dum kesiladi. Soʻrov ham, javob ham shu bilan normallanadi — aks holda eski «Q» kodlar javobga mos kelmaydi.
+     */
+    static String normalize(String code) {
+        String s = code.replace("(", "").replace(")", "");
+        int gs = s.indexOf('\u001d');
+        return (gs >= 0 ? s.substring(0, gs) : s).trim();
+    }
+
     /** Buyurtmaning faol (ACTIVE) kodlari id tartibida; buyurtma topilmasa yoki filial ochiq boʻlmasa — boʻsh. */
     Optional<OrderCodes> active(Actor actor, long orderId);
 
