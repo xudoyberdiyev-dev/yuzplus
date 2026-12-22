@@ -9,6 +9,8 @@ description = "Sinov parollari (CI/IT bazasi, productionda ishlatilmaydi) va avt
 regexes = [
   '''Boshlangich-parol-2026''',
   '''Sinov-parol-2026''',
+  '''Egasi-parol-2026''',
+  '''sinov-kaliti-2026''',
 ]
 paths = [
   '''frontend/lib/api/openapi\.json''',

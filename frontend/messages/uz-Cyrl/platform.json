@@ -115,6 +115,8 @@
   "auditCompanyStatus": "Компания ҳолати ўзгарди",
   "auditCompanyModule": "Модул ёқилди ёки ўчирилди",
   "auditCompanyTerm": "Атама ўзгартирилди",
+  "auditCompanyTariff": "Тариф ўзгартирилди",
+  "auditCompanyTrial": "Синов узайтирилди",
   "modules": "Модуллар",
   "modulesHint": "Ҳар модул алоҳида ёқилади. Ўчирилган модулнинг маълумоти ўчмайди — ходимларга фақат кўринмайди.",
   "moduleCore": "Умумий ядро",

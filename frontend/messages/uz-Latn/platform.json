@@ -115,6 +115,8 @@
   "auditCompanyStatus": "Kompaniya holati oʻzgardi",
   "auditCompanyModule": "Modul yoqildi yoki oʻchirildi",
   "auditCompanyTerm": "Atama oʻzgartirildi",
+  "auditCompanyTariff": "Tarif oʻzgartirildi",
+  "auditCompanyTrial": "Sinov uzaytirildi",
   "modules": "Modullar",
   "modulesHint": "Har modul alohida yoqiladi. Oʻchirilgan modulning maʼlumoti oʻchmaydi — xodimlarga faqat koʻrinmaydi.",
   "moduleCore": "Umumiy yadro",

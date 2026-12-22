@@ -39,6 +39,8 @@ const AUDIT_ACTION_KEYS = {
   "platform.companyStatus": "auditCompanyStatus",
   "platform.companyModule": "auditCompanyModule",
   "platform.companyTerm": "auditCompanyTerm",
+  "platform.companyTariff": "auditCompanyTariff",
+  "platform.companyTrial": "auditCompanyTrial",
   "platform.loginBackup": "auditLoginBackup",
   "platform.loginBackupWrong": "auditLoginBackupWrong",
   "platform.backupRegenerate": "auditBackupRegenerate",

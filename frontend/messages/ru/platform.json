@@ -115,6 +115,8 @@
   "auditCompanyStatus": "Статус компании изменён",
   "auditCompanyModule": "Модуль включён или выключен",
   "auditCompanyTerm": "Термин изменён",
+  "auditCompanyTariff": "Тариф изменён",
+  "auditCompanyTrial": "Пробный период продлён",
   "modules": "Модули",
   "modulesHint": "Каждый модуль включается отдельно. Данные выключенного модуля не удаляются — сотрудники их просто не видят.",
   "moduleCore": "Общее ядро",
