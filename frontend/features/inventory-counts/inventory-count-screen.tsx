@@ -32,7 +32,8 @@ import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
-import { formatDate, formatQuantity, hasExpiry } from "@/lib/format";
+import { formatDate, formatQuantity, hasExpiry, parseQuantity, qtyText } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { AddFound } from "./add-found";
 import {
   IN_COUNT,
@@ -55,8 +56,15 @@ const ZONE_ICON: Record<string, LucideIcon> = {
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 const todayIso = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
 
-/** Kiritilgan matn: boʻsh — null, butun son — son, aks holda NaN. */
-export function parseCount(v: string): number | null {
+/**
+ * Kiritilgan matn: boʻsh — null, butun son — son, aks holda NaN. Butun birlikda nuqta — minglar ajratgichi («1.200»).
+ * KS5-4: kasr birlikda (`scale` > 0) vergul/nuqta — kasr («1,25» kg → 1250 g), aniqlikdan koʻp xona — NaN.
+ */
+export function parseCount(v: string, scale = 0): number | null {
+  if (scale > 0) {
+    if (v.trim() === "") return null;
+    return parseQuantity(v, scale) ?? Number.NaN;
+  }
   const s = v.replace(/\s/g, "").replace(/\./g, "");
   if (s === "") return null;
   return /^\d+$/.test(s) ? Number(s) : Number.NaN;
@@ -67,14 +75,17 @@ export function InventoryCountScreen({ id }: { id: number }) {
   const t = useTranslations("inventoryCounts");
   const me = useMe();
   const q = useInventoryCount(id);
+  // KS5-4: kasr birlik aniqliklari yuklanguncha sanoq ochilmaydi («1,25» kg notoʻgʻri oʻqilmasin)
+  const scales = useQtyScale();
   if (me.data && !canAny(me.data, IN_VIEW_KEYS)) return <ForbiddenState description={t("forbidden")} />;
-  if (q.error) return <ErrorState onRetry={() => void q.refetch()} />;
-  if (!q.data) return <Skeleton className="h-96 w-full" />;
+  if (q.error || scales.error) return <ErrorState onRetry={() => (q.error ? void q.refetch() : scales.retry())} />;
+  if (!q.data || !scales.ready) return <Skeleton className="h-96 w-full" />;
   return <Screen key={q.data.id} doc={q.data} />;
 }
 
 function Screen({ doc }: { doc: InventoryCountDetail }) {
   const t = useTranslations("inventoryCounts");
+  const { of: scaleOf } = useQtyScale();
   const router = useRouter();
   const me = useMe();
   const save = useSaveCounts();
@@ -132,13 +143,13 @@ function Screen({ doc }: { doc: InventoryCountDetail }) {
   const setVal = (l: InventoryCountLine, v: string) => {
     if (!canEdit) return toast({ tone: "info", title: t("doc.tNotCount") });
     setVals((s) => ({ ...s, [l.id]: v }));
-    const n = parseCount(v);
+    const n = parseCount(v, scaleOf(l.productId));
     if (n !== null && !Number.isNaN(n)) setQueue((s) => ({ ...s, [l.id]: n }));
   };
 
-  const valOf = (l: InventoryCountLine) => vals[l.id] ?? (l.countedQty == null ? "" : String(l.countedQty));
+  const valOf = (l: InventoryCountLine) => vals[l.id] ?? (l.countedQty == null ? "" : qtyText(l.countedQty, scaleOf(l.productId)));
   const countedOf = (l: InventoryCountLine) => {
-    const n = parseCount(valOf(l));
+    const n = parseCount(valOf(l), scaleOf(l.productId));
     return n === null || Number.isNaN(n) ? null : n;
   };
   const done = doc.lines.filter((l) => countedOf(l) != null).length;
@@ -222,7 +233,7 @@ function Screen({ doc }: { doc: InventoryCountDetail }) {
               </div>
               {ls.map((l) => {
                 const v = valOf(l);
-                const bad = Number.isNaN(parseCount(v));
+                const bad = Number.isNaN(parseCount(v, scaleOf(l.productId)));
                 const cnt = countedOf(l) != null;
                 const expired = l.expiryDate < todayIso();
                 return (
@@ -243,7 +254,9 @@ function Screen({ doc }: { doc: InventoryCountDetail }) {
                         <span className="font-mono text-text-primary">{l.batchNumber}</span>
                         {hasExpiry(l.expiryDate) ? <span className={expired ? "text-danger" : undefined}>{day(l.expiryDate)}</span> : null}
                         {expired ? <span className="text-danger">{t("doc.toQuar")}</span> : null}
-                        {open && l.bookQty != null ? <span>· {t("doc.bookN", { n: formatQuantity(l.bookQty) })}</span> : null}
+                        {open && l.bookQty != null ? (
+                          <span>· {t("doc.bookN", { n: formatQuantity(l.bookQty, scaleOf(l.productId)) })}</span>
+                        ) : null}
                         {l.added ? <span>· {t("doc.foundTag")}</span> : null}
                       </span>
                     </div>
@@ -251,7 +264,7 @@ function Screen({ doc }: { doc: InventoryCountDetail }) {
                       value={v}
                       onChange={(e) => setVal(l, e.target.value)}
                       onFocus={(e) => e.target.select()}
-                      inputMode="numeric"
+                      inputMode={scaleOf(l.productId) > 0 ? "decimal" : "numeric"}
                       aria-label={t("doc.countedLabel", { p: l.productName, b: l.batchNumber })}
                       placeholder="—"
                       disabled={!canEdit}

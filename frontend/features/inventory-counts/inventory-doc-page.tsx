@@ -58,6 +58,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   IN_APPROVE,
   IN_COUNT,
@@ -700,6 +701,7 @@ function errText(t: T, e: StartError): string {
 function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
   const expiryOn = useExpiryShown();
   const t = useTranslations("inventoryCounts");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const warehouses = useWarehouses("all");
   const branches = useBranchList();
@@ -812,13 +814,13 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
     if (d < 0)
       return (
         <Badge tone="danger" icon={CircleMinus}>
-          {t("doc.dShort", { n: formatQuantity(-d) })}
+          {t("doc.dShort", { n: formatQuantity(-d, scaleOf(l.productId)) })}
         </Badge>
       );
     if (d > 0)
       return (
         <Badge tone="info" icon={CirclePlus}>
-          {t("doc.dOver", { n: formatQuantity(d) })}
+          {t("doc.dOver", { n: formatQuantity(d, scaleOf(l.productId)) })}
         </Badge>
       );
     return (
@@ -869,7 +871,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
             title: t("doc.cBook"),
             align: "right" as const,
             render: (l: InventoryCountLine) => (
-              <span className="text-text-secondary">{l.bookQty != null ? formatQuantity(l.bookQty) : "—"}</span>
+              <span className="text-text-secondary">{l.bookQty != null ? formatQuantity(l.bookQty, scaleOf(l.productId)) : "—"}</span>
             ),
           },
         ]),
@@ -879,7 +881,7 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
       align: "right",
       render: (l) => (
         <span className={cn("font-semibold", l.countedQty == null && "text-text-disabled")}>
-          {l.countedQty == null ? "—" : formatQuantity(l.countedQty)}
+          {l.countedQty == null ? "—" : formatQuantity(l.countedQty, scaleOf(l.productId))}
         </span>
       ),
     },

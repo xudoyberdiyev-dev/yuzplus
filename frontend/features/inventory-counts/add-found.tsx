@@ -9,7 +9,8 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { useWarehouses, ZONE_LABELS, zoneLabel } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
-import { formatDate, hasExpiry } from "@/lib/format";
+import { formatDate, hasExpiry, parseQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useInventoryBatches, useSaveCounts, type InventoryCountDetail } from "./api";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
@@ -25,14 +26,19 @@ export function AddFound({ doc, onClose }: { doc: InventoryCountDetail; onClose:
   const [qty, setQty] = useState("");
   const [error, setError] = useState<string | null>(null);
   const hits = useInventoryBatches(doc.id, q);
+  // KS5-4: tanlangan partiya mahsuloti kasr birlikli boʻlsa — «1,25»
+  const { of: scaleOf } = useQtyScale();
+  const hit = (hits.data ?? []).find((h) => String(h.batchId) === batchId);
+  const sc = hit ? scaleOf(hit.productId) : 0;
   const zones = doc.zones.length ? doc.zones : ((warehouses.data ?? []).find((w) => w.id === doc.warehouseId)?.zones ?? []);
 
   const add = () => {
     if (!batchId) return setError(t("errors.batch"));
     if (!zoneId) return setError(t("errors.zone"));
-    if (!/^\d+$/.test(qty.trim()) || Number(qty) <= 0) return setError(t("errors.positiveQty"));
+    const counted = parseQuantity(qty, sc);
+    if (counted === null || counted <= 0) return setError(t("errors.positiveQty"));
     save.mutate(
-      { id: doc.id, entries: [{ zoneId: Number(zoneId), batchId: Number(batchId), countedQty: Number(qty) }] },
+      { id: doc.id, entries: [{ zoneId: Number(zoneId), batchId: Number(batchId), countedQty: counted }] },
       {
         onSuccess: () => (toast({ tone: "success", title: t("addFound.added") }), onClose()),
         onError: (e) => setError(describeError(e).message ?? t("errors.notAdded")),
@@ -89,7 +95,7 @@ export function AddFound({ doc, onClose }: { doc: InventoryCountDetail; onClose:
             label={t("addFound.counted")}
             value={qty}
             onChange={setQty}
-            inputMode="numeric"
+            inputMode={sc > 0 ? "decimal" : "numeric"}
             placeholder={t("addFound.qtyPlaceholder")}
             required
           />
