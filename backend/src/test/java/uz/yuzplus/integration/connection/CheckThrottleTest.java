@@ -22,6 +22,17 @@ class CheckThrottleTest {
     }
 
     @Test
+    void retryAfterPeeksWithoutConsuming() {
+        CheckThrottle t = new CheckThrottle(Duration.ofMinutes(1));
+        Instant t0 = Instant.parse("2026-12-22T10:00:00Z");
+        assertThat(t.retryAfter("k", t0)).isEmpty();
+        assertThat(t.retryAfter("k", t0)).isEmpty(); // koʻrish sarflamaydi
+        assertThat(t.tryAcquire("k", t0)).isTrue();
+        assertThat(t.retryAfter("k", t0.plusSeconds(15))).contains(Duration.ofSeconds(45));
+        assertThat(t.retryAfter("k", t0.plusSeconds(60))).isEmpty();
+    }
+
+    @Test
     void zeroIntervalIsOff() {
         CheckThrottle t = new CheckThrottle(Duration.ZERO);
         Instant now = Instant.now();

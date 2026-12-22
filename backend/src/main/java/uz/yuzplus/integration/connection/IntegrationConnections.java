@@ -149,7 +149,7 @@ class IntegrationConnections {
             throw YuzplusException.conflict("integration.branchTinMissing");
         }
         KeyCipher cipher = vault.cipher().orElseThrow(() -> YuzplusException.conflict("integration.masterKeyMissing"));
-        throttle(b, p);
+        requireNotThrottled(b, p);
         byte[] enc = cipher.encrypt(key, IntegrationKeyVault.aad(b.id(), p));
         String last4 = key.substring(key.length() - 4);
         tx.executeWithoutResult(s -> {
@@ -157,10 +157,10 @@ class IntegrationConnections {
             jdbc.sql("""
                     INSERT INTO integration_connection (branch_id, provider, status, key_cipher, key_last4, key_expires_at, last_checked_at, last_error,
                                                         connected_by, connected_at, updated_by, updated_at)
-                    VALUES (:b, :p, 'CONNECTED', :c, :l4, NULL, NULL, NULL, :e, now(), :e, now())
+                    VALUES (:b, :p, 'ERROR', :c, :l4, NULL, NULL, 'integration.notChecked', :e, now(), :e, now())
                     ON CONFLICT (branch_id, provider) DO UPDATE SET
-                        status = 'CONNECTED', key_cipher = EXCLUDED.key_cipher, key_last4 = EXCLUDED.key_last4, key_expires_at = NULL,
-                        last_checked_at = NULL, last_error = NULL, connected_by = EXCLUDED.connected_by, connected_at = now(),
+                        status = 'ERROR', key_cipher = EXCLUDED.key_cipher, key_last4 = EXCLUDED.key_last4, key_expires_at = NULL,
+                        last_checked_at = NULL, last_error = 'integration.notChecked', connected_by = EXCLUDED.connected_by, connected_at = now(),
                         updated_by = EXCLUDED.updated_by, updated_at = now(), version = integration_connection.version + 1""")
                     .param("b", b.id())
                     .param("p", p.name())
@@ -208,14 +208,34 @@ class IntegrationConnections {
     ConnectionView check(Actor actor, Provider p, long branchId) {
         requireAvailable(p);
         Branch b = branch(actor, branchId);
-        throttle(b, p);
+        requireNotThrottled(b, p);
         return runCheck(actor, p, b);
     }
 
     /** Asl Belgisi cheklovi (100 / sutka): filial × provayder boʻyicha daqiqasiga 1 ta tekshiruv (ulash ham hisobga kiradi). */
-    private void throttle(Branch b, Provider p) {
-        if (!throttle.tryAcquire(TenantContext.effective().companyId() + ":" + b.id() + ":" + p.name(), clock.instant())) {
-            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "integration.checkTooOften");
+    private static String throttleKey(Branch b, Provider p) {
+        return TenantContext.effective().companyId() + ":" + b.id() + ":" + p.name();
+    }
+
+    /** Oldindan koʻrish (hisobdan sarflamaydi): yaqinda tashqi soʻrov ketgan boʻlsa — 429 va necha soniya kutish kerakligi. */
+    private void requireNotThrottled(Branch b, Provider p) {
+        throttle.retryAfter(throttleKey(b, p), clock.instant()).ifPresent(TooOften::raise);
+    }
+
+    /** Tashqi soʻrovdan bevosita oldin — faqat shu yerda hisobdan sarflanadi. */
+    private void consumeThrottle(Branch b, Provider p) {
+        Instant now = clock.instant();
+        if (!throttle.tryAcquire(throttleKey(b, p), now)) {
+            throttle.retryAfter(throttleKey(b, p), now).ifPresentOrElse(TooOften::raise, () -> TooOften.raise(Duration.ofSeconds(1)));
+        }
+    }
+
+    private static final class TooOften {
+        private TooOften() {}
+
+        static void raise(Duration wait) {
+            long seconds = Math.max(1, (wait.toMillis() + 999) / 1000);
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "integration.checkTooOften", String.valueOf(seconds));
         }
     }
 
@@ -233,6 +253,7 @@ class IntegrationConnections {
             } catch (IllegalStateException e) {
                 throw new KeyUnreadable();
             }
+            consumeThrottle(b, p);
             KeyCheck result;
             try {
                 result = aslBelgisi.check(key);

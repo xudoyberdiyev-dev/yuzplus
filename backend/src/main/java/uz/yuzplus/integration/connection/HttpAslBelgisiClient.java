@@ -44,7 +44,8 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
     private static final Logger log = LoggerFactory.getLogger(HttpAslBelgisiClient.class);
 
     // Javob maydonlari: INT-reja 9-boʻlimida (xTrace Open API v1.45.0, 14.09.2026) faqat usul va cheklov yozilgan, javob sxemasi yoʻq;
-    // PDF bu muhitda oʻqilmadi. Shuning uchun quyidagi nomlar TAXMIN — INT-1 dan oldin rasmiy PDF bilan tasdiqlanadi.
+    // PDF bu muhitda oʻqilmadi. Shuning uchun quyidagi nomlar (TIN_FIELDS, EXPIRY_FIELDS va holat maydonlari valid/isValid/active,
+    // «data» oʻrami) TAXMIN — INT-1 dan oldin rasmiy PDF bilan tasdiqlanadi.
     // Xavfsizlik: STIR topilmasa ulanish «Ulangan» boʻlmaydi (integration.tinUnknown, fail-closed).
     private static final List<String> TIN_FIELDS = List.of("tin", "partyTin", "inn");
     private static final List<String> EXPIRY_FIELDS = List.of("expireDate", "expiresAt", "expirationDate", "expiredAt", "validTo", "expireAt");
@@ -148,6 +149,7 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
             HttpResponse.BodySubscriber<byte[]> bytes = HttpResponse.BodySubscribers.ofByteArray();
             return new HttpResponse.BodySubscriber<String>() {
                 private long received;
+                private boolean done;
                 private Flow.Subscription subscription;
 
                 @Override
@@ -163,10 +165,14 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
 
                 @Override
                 public void onNext(List<ByteBuffer> items) {
+                    if (done) {
+                        return;
+                    }
                     for (ByteBuffer b : items) {
                         received += b.remaining();
                     }
                     if (received > MAX_BODY) {
+                        done = true;
                         subscription.cancel();
                         bytes.onError(new TooLarge());
                         return;
@@ -176,12 +182,18 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
 
                 @Override
                 public void onError(Throwable t) {
-                    bytes.onError(t);
+                    if (!done) {
+                        done = true;
+                        bytes.onError(t);
+                    }
                 }
 
                 @Override
                 public void onComplete() {
-                    bytes.onComplete();
+                    if (!done) {
+                        done = true;
+                        bytes.onComplete();
+                    }
                 }
             };
         };

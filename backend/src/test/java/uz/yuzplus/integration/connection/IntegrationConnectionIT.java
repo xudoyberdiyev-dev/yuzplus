@@ -237,6 +237,28 @@ class IntegrationConnectionIT {
     }
 
     @Test
+    void connectWithSilentProviderNeverShowsConnected() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        FAKE.set(new Fake(200, "{\"tin\":\"" + b.tin() + "\",\"expireDate\":\"" + future() + "\"}", 4000));
+        mvc.perform(put("/api/integrations/ASL_BELGISI").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content(connectBody(b.id(), "jim-xizmat-kalit-7777")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ERROR"))
+                .andExpect(jsonPath("$.lastErrorCode").value("integration.providerTimeout"));
+        assertThat(jdbc.sql("SELECT status FROM integration_connection WHERE branch_id = :b AND provider = 'ASL_BELGISI'")
+                .param("b", b.id()).query(String.class).single()).isEqualTo("ERROR");
+        // kalit saqlangan, lekin tekshirilmagan holat — «Ulangan» emas (server tekshiruvdan oldin qulasa ham)
+        jdbc.sql("""
+                UPDATE integration_connection SET status = 'ERROR', last_error = 'integration.notChecked'
+                WHERE branch_id = :b AND provider = 'ASL_BELGISI'""").param("b", b.id()).update();
+        mvc.perform(get("/api/integrations").param("branchId", String.valueOf(b.id())).cookie(dir))
+                .andExpect(jsonPath("$.branches[0].connections[0].status").value("ERROR"))
+                .andExpect(jsonPath("$.branches[0].connections[0].lastErrorCode").value("integration.notChecked"))
+                .andExpect(jsonPath("$.branches[0].connections[0].lastError").isNotEmpty());
+    }
+
+    @Test
     void changedMasterKeyMakesStoredKeyUnreadable() throws Exception {
         Branch b = branch();
         Cookie dir = loginAs("DIRECTOR", null);

@@ -2,6 +2,7 @@ package uz.yuzplus.integration.connection;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -18,6 +19,19 @@ final class CheckThrottle {
 
     CheckThrottle(Duration interval) {
         this.interval = interval;
+    }
+
+    /** Hisobdan sarflamay: yana qancha kutish kerak (ruxsat boʻlsa — boʻsh). */
+    Optional<Duration> retryAfter(String key, Instant now) {
+        if (interval.isZero() || interval.isNegative()) {
+            return Optional.empty();
+        }
+        Instant prev = last.get(key);
+        if (prev == null) {
+            return Optional.empty();
+        }
+        Duration left = Duration.between(now, prev.plus(interval));
+        return left.isZero() || left.isNegative() ? Optional.empty() : Optional.of(left);
     }
 
     /** {@code true} — ruxsat (vaqt yoziladi); {@code false} — juda tez-tez. */
