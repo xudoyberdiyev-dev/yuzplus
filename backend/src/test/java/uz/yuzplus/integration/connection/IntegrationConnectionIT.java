@@ -105,6 +105,8 @@ class IntegrationConnectionIT {
         r.add("yuzplus.integration.master-key", () -> master);
         r.add("yuzplus.integration.asl-belgisi.base-url", () -> "http://127.0.0.1:" + SERVER.getAddress().getPort());
         r.add("yuzplus.integration.asl-belgisi.timeout-ms", () -> "1500");
+        // cheklov (daqiqasiga 1) — CheckThrottleTest da; bu yerda ketma-ket holatlar tekshiriladi
+        r.add("yuzplus.integration.check-interval-seconds", () -> "0");
     }
 
     @Autowired
@@ -226,8 +228,35 @@ class IntegrationConnectionIT {
                 .param("b", b.id()).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE entity_id = :e AND action = 'integration.disconnect'")
                 .param("e", b.id() + ":ASL_BELGISI").query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM integration_connection WHERE branch_id = :b
+                  AND (last_checked_at IS NOT NULL OR connected_by IS NOT NULL OR connected_at IS NOT NULL OR last_error IS NOT NULL)""")
+                .param("b", b.id()).query(Long.class).single()).isZero();
         mvc.perform(post("/api/integrations/ASL_BELGISI/check").with(csrf()).cookie(dir).param("branchId", String.valueOf(b.id())))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void changedMasterKeyMakesStoredKeyUnreadable() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        FAKE.set(new Fake(200, "{\"tin\":\"" + b.tin() + "\",\"expireDate\":\"" + future() + "\"}", 0));
+        mvc.perform(put("/api/integrations/ASL_BELGISI").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content(connectBody(b.id(), "eski-master-kalit-5555")))
+                .andExpect(jsonPath("$.status").value("CONNECTED"));
+        // boshqa master-kalit bilan shifrlangan qiymat (master-kalit almashgandagi holat)
+        byte[] k = new byte[32];
+        new SecureRandom().nextBytes(k);
+        byte[] foreign = KeyCipher.fromBase64(Base64.getEncoder().encodeToString(k))
+                .encrypt("eski-master-kalit-5555", IntegrationKeyVault.aad(1, b.id(), IntegrationModels.Provider.ASL_BELGISI));
+        jdbc.sql("UPDATE integration_connection SET key_cipher = :c WHERE branch_id = :b AND provider = 'ASL_BELGISI'")
+                .param("c", foreign).param("b", b.id()).update();
+        int calls = CALLS.get();
+        mvc.perform(post("/api/integrations/ASL_BELGISI/check").with(csrf()).cookie(dir).param("branchId", String.valueOf(b.id())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ERROR"))
+                .andExpect(jsonPath("$.lastErrorCode").value("integration.keyUnreadable"));
+        assertThat(CALLS.get()).isEqualTo(calls); // tashqi soʻrov ketmadi
     }
 
     @Test
@@ -267,6 +296,24 @@ class IntegrationConnectionIT {
                 .andExpect(jsonPath("$.status").value("ERROR"))
                 .andExpect(jsonPath("$.lastErrorCode").value("integration.providerTimeout"));
         assertThat((System.nanoTime() - t0) / 1_000_000).isLessThan(3900);
+
+        // javobda STIR yoʻq — «Ulangan» emas (fail-closed)
+        FAKE.set(new Fake(200, "{\"expireDate\":\"" + future() + "\"}", 0));
+        mvc.perform(post("/api/integrations/ASL_BELGISI/check").with(csrf()).cookie(dir).param("branchId", id))
+                .andExpect(jsonPath("$.status").value("ERROR"))
+                .andExpect(jsonPath("$.lastErrorCode").value("integration.tinUnknown"));
+
+        // 64 KB dan katta javob va notoʻgʻri JSON — ERROR, 500 emas
+        FAKE.set(new Fake(200, "{\"tin\":\"" + b.tin() + "\",\"pad\":\"" + "x".repeat(70 * 1024) + "\"}", 0));
+        mvc.perform(post("/api/integrations/ASL_BELGISI/check").with(csrf()).cookie(dir).param("branchId", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ERROR"))
+                .andExpect(jsonPath("$.lastErrorCode").value("integration.providerError"));
+        FAKE.set(new Fake(200, "{notoʻgʻri json", 0));
+        mvc.perform(post("/api/integrations/ASL_BELGISI/check").with(csrf()).cookie(dir).param("branchId", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ERROR"))
+                .andExpect(jsonPath("$.lastErrorCode").value("integration.providerError"));
 
         // xizmat 500 — keyin tuzaldi
         FAKE.set(new Fake(500, "oops", 0));

@@ -43,7 +43,9 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final Logger log = LoggerFactory.getLogger(HttpAslBelgisiClient.class);
 
-    // Rasmiy javob maydonlari INT-1 oldidan PDF bilan solishtiriladi; hozircha keng tarqalgan nomlar
+    // Javob maydonlari: INT-reja 9-boʻlimida (xTrace Open API v1.45.0, 14.09.2026) faqat usul va cheklov yozilgan, javob sxemasi yoʻq;
+    // PDF bu muhitda oʻqilmadi. Shuning uchun quyidagi nomlar TAXMIN — INT-1 dan oldin rasmiy PDF bilan tasdiqlanadi.
+    // Xavfsizlik: STIR topilmasa ulanish «Ulangan» boʻlmaydi (integration.tinUnknown, fail-closed).
     private static final List<String> TIN_FIELDS = List.of("tin", "partyTin", "inn");
     private static final List<String> EXPIRY_FIELDS = List.of("expireDate", "expiresAt", "expirationDate", "expiredAt", "validTo", "expireAt");
 
@@ -93,7 +95,7 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
                 log.warn("Asl Belgisi: kalit tekshiruvi vaqti tugadi ({} ms)", timeout.toMillis());
                 throw new ProviderException("integration.providerTimeout", null);
             }
-            if (cause instanceof TooLarge) {
+            if (isTooLarge(cause)) {
                 throw new ProviderException("integration.providerError", "size");
             }
             log.warn("Asl Belgisi: xizmatga ulanib boʻlmadi: {}", cause == null ? "?" : cause.getClass().getSimpleName());
@@ -115,6 +117,19 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
             throw new ProviderException("integration.providerError", String.valueOf(status));
         }
         return parse(response.body());
+    }
+
+    /** HttpClient obuna xatosini oʻz IOException’iga oʻrashi mumkin — butun sabablar zanjiri koʻriladi. */
+    static boolean isTooLarge(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof TooLarge) {
+                return true;
+            }
+            if (c.getCause() == c) {
+                break;
+            }
+        }
+        return false;
     }
 
     /** Faqat {@code https}; {@code http} — faqat 127.0.0.1 / localhost (sinov soxta serveri). */
@@ -172,7 +187,7 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
         };
     }
 
-    private static final class TooLarge extends IOException {
+    static final class TooLarge extends IOException {
         private static final long serialVersionUID = 1L;
 
         TooLarge() {

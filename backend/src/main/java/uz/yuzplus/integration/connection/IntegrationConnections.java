@@ -2,6 +2,7 @@ package uz.yuzplus.integration.connection;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -11,6 +12,8 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,6 +28,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.text.Texts;
 
 /**
@@ -49,9 +53,10 @@ class IntegrationConnections {
     private final AslBelgisiClient aslBelgisi;
     private final Texts texts;
     private final Clock clock;
+    private final CheckThrottle throttle;
 
     IntegrationConnections(JdbcClient jdbc, TransactionTemplate tx, AuditLog audit, IntegrationKeyVault vault, AslBelgisiClient aslBelgisi,
-            Texts texts, Clock clock) {
+            Texts texts, Clock clock, @Value("${yuzplus.integration.check-interval-seconds:60}") long intervalSeconds) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.audit = audit;
@@ -59,6 +64,7 @@ class IntegrationConnections {
         this.aslBelgisi = aslBelgisi;
         this.texts = texts;
         this.clock = clock;
+        this.throttle = new CheckThrottle(Duration.ofSeconds(intervalSeconds));
     }
 
     private record Branch(long id, String name, String tin) {}
@@ -143,6 +149,7 @@ class IntegrationConnections {
             throw YuzplusException.conflict("integration.branchTinMissing");
         }
         KeyCipher cipher = vault.cipher().orElseThrow(() -> YuzplusException.conflict("integration.masterKeyMissing"));
+        throttle(b, p);
         byte[] enc = cipher.encrypt(key, IntegrationKeyVault.aad(b.id(), p));
         String last4 = key.substring(key.length() - 4);
         tx.executeWithoutResult(s -> {
@@ -171,7 +178,7 @@ class IntegrationConnections {
                     actor);
         });
         log.info("Integratsiya ulandi: filial {}, {} (•••• {})", b.id(), p, last4);
-        return check(actor, p, b.id());
+        return runCheck(actor, p, b);
     }
 
     ConnectionView disconnect(Actor actor, Provider p, long branchId) {
@@ -183,7 +190,8 @@ class IntegrationConnections {
             }
             jdbc.sql("""
                     UPDATE integration_connection SET status = 'NOT_CONNECTED', key_cipher = NULL, key_last4 = NULL, key_expires_at = NULL,
-                        last_error = NULL, updated_by = :e, updated_at = now(), version = version + 1
+                        last_checked_at = NULL, last_error = NULL, connected_by = NULL, connected_at = NULL, updated_by = :e, updated_at = now(),
+                        version = version + 1
                     WHERE id = :id""")
                     .param("e", actor.employeeId())
                     .param("id", before.get().id())
@@ -200,6 +208,18 @@ class IntegrationConnections {
     ConnectionView check(Actor actor, Provider p, long branchId) {
         requireAvailable(p);
         Branch b = branch(actor, branchId);
+        throttle(b, p);
+        return runCheck(actor, p, b);
+    }
+
+    /** Asl Belgisi cheklovi (100 / sutka): filial × provayder boʻyicha daqiqasiga 1 ta tekshiruv (ulash ham hisobga kiradi). */
+    private void throttle(Branch b, Provider p) {
+        if (!throttle.tryAcquire(TenantContext.effective().companyId() + ":" + b.id() + ":" + p.name(), clock.instant())) {
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "integration.checkTooOften");
+        }
+    }
+
+    private ConnectionView runCheck(Actor actor, Provider p, Branch b) {
         Row r = row(b.id(), p).filter(x -> x.cipher() != null).orElseThrow(() -> YuzplusException.conflict("integration.notConnected"));
         KeyCipher cipher = vault.cipher().orElseThrow(() -> YuzplusException.conflict("integration.masterKeyMissing"));
 
@@ -227,7 +247,11 @@ class IntegrationConnections {
             if (digits(b.tin()).isEmpty()) {
                 status = Status.ERROR;
                 error = "integration.branchTinMissing";
-            } else if (result.tin().isPresent() && !digits(result.tin().get()).equals(digits(b.tin()))) {
+            } else if (result.tin().map(IntegrationConnections::digits).filter(t -> !t.isEmpty()).isEmpty()) {
+                // javobda STIR yoʻq — kalit kimniki ekanini bilmaymiz: «Ulangan» deb hisoblanmaydi
+                status = Status.ERROR;
+                error = "integration.tinUnknown";
+            } else if (!digits(result.tin().get()).equals(digits(b.tin()))) {
                 status = Status.ERROR;
                 error = "integration.tinMismatch";
             } else if (expires != null && !expires.isAfter(clock.instant())) {

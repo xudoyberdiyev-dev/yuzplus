@@ -269,6 +269,7 @@ function KeyDialog({
       open
       onClose={onClose}
       title={t("keyDialogTitle", { name })}
+      secondaryAction={{ label: t("back"), onClick: onClose }}
       primaryAction={{ label: t("saveAndCheck"), onClick: () => void save(), loading: saving }}
     >
       <div className="flex flex-col gap-4">
@@ -332,6 +333,7 @@ function DisconnectDialog({
       tone="danger"
       onClose={onClose}
       title={t("disconnectTitle", { name })}
+      secondaryAction={{ label: t("back"), onClick: onClose }}
       primaryAction={{ label: t("disconnect"), onClick: () => void run(), loading: saving }}
     >
       <div className="flex flex-col gap-3">

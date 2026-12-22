@@ -54,5 +54,6 @@
   "savedWithError": "{name}: kalit saqlandi, lekin tekshiruvda xato",
   "disconnectTitle": "{name}ni uzish",
   "disconnectText": "{branch} filialining kaliti bazadan oʻchiriladi. Qayta ulash uchun kalitni yana kiritish kerak boʻladi.",
-  "disconnected": "{name} uzildi"
+  "disconnected": "{name} uzildi",
+  "back": "Ortga"
 }

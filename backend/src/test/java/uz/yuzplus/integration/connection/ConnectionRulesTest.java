@@ -31,6 +31,15 @@ class ConnectionRulesTest {
     }
 
     @Test
+    void tooLargeIsFoundThroughCauseChain() {
+        var wrapped = new java.util.concurrent.ExecutionException(new java.io.IOException("obuna", new HttpAslBelgisiClient.TooLarge()));
+        assertThat(HttpAslBelgisiClient.isTooLarge(wrapped.getCause())).isTrue();
+        assertThat(HttpAslBelgisiClient.isTooLarge(new HttpAslBelgisiClient.TooLarge())).isTrue();
+        assertThat(HttpAslBelgisiClient.isTooLarge(new java.io.IOException("boshqa"))).isFalse();
+        assertThat(HttpAslBelgisiClient.isTooLarge(null)).isFalse();
+    }
+
+    @Test
     void tinDigitsAndAadAndToString() {
         assertThat(IntegrationConnections.digits(" 305 123-456 ")).isEqualTo("305123456");
         assertThat(IntegrationConnections.digits(null)).isEmpty();

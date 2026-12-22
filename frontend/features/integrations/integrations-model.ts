@@ -32,11 +32,19 @@ export function maskedKey(last4: string | null | undefined): string | null {
   return last4 ? `•••• ${last4}` : null;
 }
 
-/** Muddat tugashiga necha kun qoldi (butun kun, pastga); muddat yoʻq — null. */
+const TASHKENT_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Toshkent kalendar kuni (YYYY-MM-DD) → UTC yarim tun (ms) — kunlar ayirmasi uchun. */
+function tashkentDay(d: Date): number {
+  return Date.parse(`${TASHKENT_DAY.format(d)}T00:00:00Z`);
+}
+
+/** Muddat tugashiga necha kalendar kun qoldi (Toshkent vaqti bilan: 01.01.2027 − 22.12.2026 = 10); muddat yoʻq — null. */
 export function daysLeft(expiresAt: string | null | undefined, now: Date = new Date()): number | null {
   if (!expiresAt) return null;
-  const ms = new Date(expiresAt).getTime() - now.getTime();
-  return Math.floor(ms / 86_400_000);
+  const end = new Date(expiresAt);
+  if (Number.isNaN(end.getTime())) return null;
+  return Math.round((tashkentDay(end) - tashkentDay(now)) / 86_400_000);
 }
 
 export function expiryTone(days: number | null): "warning" | "danger" | null {

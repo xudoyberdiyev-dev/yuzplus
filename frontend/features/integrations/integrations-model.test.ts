@@ -20,6 +20,11 @@ describe("integrations-model", () => {
     const now = new Date("2026-12-22T10:00:00+05:00");
     expect(daysLeft(null, now)).toBeNull();
     expect(daysLeft("2027-01-21T10:00:00+05:00", now)).toBe(30);
+    // Toshkent kalendar kunlari: kech kirgan vaqt ham, erta tugaydigan muddat ham kun boʻyicha
+    expect(daysLeft("2027-01-01T00:30:00+05:00", new Date("2026-12-22T23:50:00+05:00"))).toBe(10);
+    expect(daysLeft("2027-01-01T23:00:00+05:00", new Date("2026-12-22T00:10:00+05:00"))).toBe(10);
+    expect(daysLeft("2026-12-21T12:00:00+05:00", new Date("2026-12-22T09:00:00+05:00"))).toBe(-1);
+    expect(daysLeft("notoʻgʻri", now)).toBeNull();
     expect(expiryTone(30)).toBeNull();
     expect(expiryTone(14)).toBe("warning");
     expect(expiryTone(0)).toBe("warning");

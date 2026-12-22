@@ -36,13 +36,14 @@ shu qoidalar bilan quriladi; mavjud integratsiyalar shu roʻyxat boʻyicha teksh
 - Kalit almashtirilganda eski kalit xizmat tomonida bekor qilinadi.
 - **Istisno — mijoz (kompaniya/filial) kalitlari (INT-0, 22.12.2026):** Asl Belgisi (keyin Didox) kalitini mijozning oʻzi
   Sozlamalar → «Integratsiyalar» da kiritadi, shuning uchun u env’da emas, bazada saqlanadi — faqat shifrlangan holda:
-  - jadval `integration_connection` (V186), filial × provayder; shifr **AES-256-GCM** (tasodifiy 12 bayt nonce, AAD = `filial:provayder`),
+  - jadval `integration_connection` (V186), filial × provayder; shifr **AES-256-GCM** (tasodifiy 12 bayt nonce, AAD = `kompaniya:filial:provayder`),
     master-kalit faqat env’da: `YUZPLUS_INTEGRATION_MASTER_KEY` (base64, 32 bayt; Railway Variables). Berilmasa ilova ishlaydi,
     faqat kalit kiritish taqiqlanadi («integration.masterKeyMissing»). Master-kalit almashsa eski kalitlar ochilmaydi — qayta kiritiladi.
   - kalit API javobida hech qachon qaytmaydi (faqat oxirgi 4 belgi), logga va xato matniga yozilmaydi; ulash/uzish/tekshirish — auditda (kalitsiz).
   - ruxsat — `integrations.manage` (standart: Direktor, Bosh administrator); «Yangi imkoniyatlar» kaliti ortida.
   - tashqi manzil (`YUZPLUS_ASL_BELGISI_BASE_URL`) boʻsh — soʻrov yoʻq; timeout bilan; xizmat ishlamasa holat «Xato» + sabab, ERP toʻxtamaydi.
-    Faqat oʻqiydigan usullar; davlat tizimida oʻzgartiradigan usullar yozilmaydi.
+    «Ulanishni tekshirish» (va ulash) — filial × provayder boʻyicha daqiqasiga 1 marta (Asl Belgisi cheklovi 100 / sutka).
+    Javobda STIR boʻlmasa — «Xato» (fail-closed). Faqat oʻqiydigan usullar; davlat tizimida oʻzgartiradigan usullar yozilmaydi.
 
 ## 4. Loglar
 

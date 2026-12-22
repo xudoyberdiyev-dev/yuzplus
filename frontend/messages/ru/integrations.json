@@ -54,5 +54,6 @@
   "savedWithError": "{name}: ключ сохранён, но проверка завершилась ошибкой",
   "disconnectTitle": "Отключить {name}",
   "disconnectText": "Ключ филиала {branch} будет удалён из базы. Чтобы подключиться снова, ключ нужно будет ввести заново.",
-  "disconnected": "{name} отключён"
+  "disconnected": "{name} отключён",
+  "back": "Назад"
 }
