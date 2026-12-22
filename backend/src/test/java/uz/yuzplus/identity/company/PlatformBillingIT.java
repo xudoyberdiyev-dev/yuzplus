@@ -20,8 +20,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +35,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.TestTenants;
 import uz.yuzplus.TestcontainersConfig;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -64,6 +67,12 @@ class PlatformBillingIT {
 
     @Autowired
     PlatformBilling billing;
+
+    @Autowired
+    BillingDebtors debtors;
+
+    @Autowired
+    TransactionTemplate tx;
 
     /** Platforma xodimi bir marta 2FA ulaydi — sessiya testlar orasida qayta ishlatiladi. */
     private static final Map<String, Cookie> SESSIONS = new ConcurrentHashMap<>();
@@ -383,6 +392,147 @@ class PlatformBillingIT {
         assertThat(TenantContext.callPlatform(() -> billing.nextNumber(year))).isEqualTo("HF-" + year + "-999999");
         assertThatThrownBy(() -> TenantContext.callPlatform(() -> billing.nextNumber(year)))
                 .isInstanceOfSatisfying(YuzplusException.class, ex -> assertThat(ex.getMessage()).contains("billing.numberExhausted"));
+    }
+
+    /**
+     * SA3-2: 13 kun — faol, 14 kun — toʻxtatilgan (parallel 4 marta ishga tushsa ham bitta yozuv va bitta audit), toʻlangan — toʻxtatilmaydi,
+     * qoʻlda qayta yoqilsa — shu hisob-faktura uchun qayta toʻxtatilmaydi; qarzdorlar roʻyxati (bosqich, kechikish, toʻxtatish sanasi) va ruxsatlar.
+     */
+    @Test
+    void debtorsAndAutoSuspend() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie accountant = staff("sa-bl-buxgalter", "ACCOUNTANT");
+        Cookie sales = staff("sa-bl-sotuv", "SALES");
+        Cookie support = staff("sa-bl-yordam", "SUPPORT");
+        LocalDate today = today();
+        LocalDate p1 = today.withDayOfMonth(1);
+        LocalDate due = p1.plusMonths(1).minusDays(1);
+
+        long d = company(owner, "Qarzdor D");
+        long inv = id(mvc.perform(json(post("/api/platform/companies/" + d + "/invoices"), accountant, invoice(p1)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(debtor(due, d)).isNull(); // muddat kuni — hali qarzdor emas
+        assertThat(debtor(due.plusDays(1), d).stage()).isEqualTo("PAYMENT_AWAITED");
+        BillingDebtors.Debtor warn = debtor(due.plusDays(12), d);
+        assertThat(warn.stage()).isEqualTo("WARNING");
+        assertThat(warn.daysOverdue()).isEqualTo(12);
+        assertThat(warn.suspendOn()).isEqualTo(due.plusDays(14));
+        assertThat(warn.debt()).isEqualTo("1200000.00");
+        assertThat(warn.overdueDebt()).isEqualTo("1200000.00");
+        assertThat(warn.oldestInvoiceId()).isEqualTo(inv);
+        assertThat(warn.autoSuspendedAt()).isNull();
+
+        // 13 kun — faol
+        assertThat(debtors.suspendIfDue(d, due.plusDays(13))).isFalse();
+        assertThat(debtors.candidates(due.plusDays(13))).doesNotContain(d);
+        assertThat(companyStatus(d)).isEqualTo("TRIAL");
+        // 14 kun — toʻxtatiladi: parallel 4 ta ishga tushish → bittasi toʻxtatadi, bitta yozuv, bitta audit
+        assertThat(debtors.candidates(due.plusDays(14))).contains(d);
+        ExecutorService pool = TestTenants.pool(4);
+        int suspended = 0;
+        try {
+            List<Future<Boolean>> fs = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                fs.add(pool.submit(() -> debtors.suspendIfDue(d, due.plusDays(14))));
+            }
+            for (var f : fs) {
+                suspended += f.get() ? 1 : 0;
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(suspended).isEqualTo(1);
+        assertThat(debtors.suspendIfDue(d, due.plusDays(15))).isFalse();
+        assertThat(companyStatus(d)).isEqualTo("SUSPENDED");
+        assertThat(count(d, "platform.autoSuspend")).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.billing_auto_suspend WHERE company_id = :c").param("c", d).query(Long.class).single())
+                .isEqualTo(1);
+        assertThat(jdbc.sql("""
+                SELECT details->>'invoice' || '|' || (details->>'daysOverdue') || '|' || (details->>'debt') || '|' || coalesce(account_id::text, '-')
+                FROM platform.platform_audit WHERE company_id = :c AND action = 'platform.autoSuspend'""").param("c", d).query(String.class).single())
+                .endsWith("|14|1200000.00|-");
+        BillingDebtors.Debtor stopped = debtor(due.plusDays(14), d);
+        assertThat(stopped.stage()).isEqualTo("SUSPENDED");
+        assertThat(stopped.autoSuspendedAt()).isNotNull();
+        // jurnal: yozuv oʻzgarmaydi
+        assertThatThrownBy(() -> jdbc.sql("UPDATE platform.billing_auto_suspend SET debt = 1 WHERE company_id = :c").param("c", d).update())
+                .hasStackTraceContaining("faqat qoʻshiladi");
+
+        // qoʻlda qayta yoqildi (qarz toʻlanmagan) — shu hisob-faktura uchun qayta toʻxtatilmaydi, bosqich «SUSPEND_DUE»
+        mvc.perform(json(post("/api/platform/companies/" + d + "/status"), owner, "{\"status\":\"ACTIVE\",\"reason\":\"vaʼda berdi\"}"))
+                .andExpect(status().isOk());
+        assertThat(debtors.suspendIfDue(d, due.plusDays(20))).isFalse();
+        assertThat(companyStatus(d)).isEqualTo("ACTIVE");
+        assertThat(debtor(due.plusDays(20), d).stage()).isEqualTo("SUSPEND_DUE");
+
+        // toʻlangan — toʻxtatilmaydi va qarzdorlarda yoʻq
+        long e = company(owner, "Qarzdor E");
+        long invE = id(mvc.perform(json(post("/api/platform/companies/" + e + "/invoices"), accountant, invoice(p1))).andReturn());
+        mvc.perform(json(post("/api/platform/companies/" + e + "/payments"), accountant, payment("1200000", today, invE)))
+                .andExpect(status().isOk());
+        assertThat(debtors.suspendIfDue(e, due.plusDays(30))).isFalse();
+        assertThat(debtor(due.plusDays(30), e)).isNull();
+        assertThat(companyStatus(e)).isEqualTo("TRIAL");
+
+        // API (bugungi sana): 35 kun oldin muddati oʻtgan — roʻyxatda; Sotuv koʻradi, Qoʻllab-quvvatlash — 403
+        long f = company(owner, "Qarzdor F");
+        LocalDate fStart = today.minusDays(45);
+        mvc.perform(json(post("/api/platform/companies/" + f + "/invoices"), accountant,
+                "{\"periodStart\":\"" + fStart + "\",\"dueDate\":\"" + fStart.plusDays(10) + "\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/billing/debtors").cookie(support)).andExpect(status().isForbidden());
+        MvcResult list = mvc.perform(get("/api/platform/billing/debtors").cookie(sales))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.today").value(today.toString())).andReturn();
+        List<Map<String, Object>> rows = JsonPath.read(list.getResponse().getContentAsString(), "$.debtors[?(@.companyId == " + f + ")]");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("daysOverdue", 35).containsEntry("stage", "SUSPEND_DUE")
+                .containsEntry("suspendOn", fStart.plusDays(24).toString()).containsEntry("debt", "1200000.00");
+        // kunlik vazifa (bugun): F toʻxtatiladi; ikkinchi ishga tushish — yangi audit yoʻq
+        debtors.run(today);
+        debtors.run(today);
+        assertThat(companyStatus(f)).isEqualTo("SUSPENDED");
+        assertThat(count(f, "platform.autoSuspend")).isEqualTo(1);
+    }
+
+    /** SA3-2 poyga: toʻlov tranzaksiyasi ochiq turganda avto-toʻxtatish kutadi va toʻlovni koʻrib, toʻxtatmaydi. */
+    @Test
+    void autoSuspendWaitsForPayment() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        LocalDate today = today();
+        LocalDate p1 = today.withDayOfMonth(1);
+        LocalDate due = p1.plusMonths(1).minusDays(1);
+        long g = company(owner, "Qarzdor G");
+        mvc.perform(json(post("/api/platform/companies/" + g + "/invoices"), owner, invoice(p1))).andExpect(status().isOk());
+        CountDownLatch paid = new CountDownLatch(1);
+        ExecutorService pool = TestTenants.pool(2);
+        try {
+            Future<?> payment = pool.submit(() -> TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
+                billing.pay(g, "1200000", PlatformBilling.PaymentMethod.BANK, today, null, null, null, null, null);
+                paid.countDown();
+                try {
+                    Thread.sleep(1500); // tranzaksiya (va kompaniya qulfi) ochiq
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            })));
+            assertThat(paid.await(30, TimeUnit.SECONDS)).isTrue();
+            long started = System.nanoTime();
+            Future<Boolean> suspend = pool.submit(() -> debtors.suspendIfDue(g, due.plusDays(14)));
+            assertThat(suspend.get(30, TimeUnit.SECONDS)).isFalse();
+            assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isGreaterThanOrEqualTo(500);
+            payment.get(30, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(companyStatus(g)).isEqualTo("TRIAL");
+        assertThat(count(g, "platform.autoSuspend")).isZero();
+    }
+
+    private BillingDebtors.Debtor debtor(LocalDate on, long company) {
+        return debtors.debtors(on).stream().filter(x -> x.companyId() == company).findFirst().orElse(null);
+    }
+
+    private String companyStatus(long company) {
+        return jdbc.sql("SELECT status FROM platform.company WHERE id = :c").param("c", company).query(String.class).single();
     }
 
     private LocalDate today() {

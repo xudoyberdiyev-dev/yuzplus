@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,12 +41,26 @@ class PlatformBillingController {
 
     record CancelBillingInvoice(@NotBlank @Size(max = 500) String reason) {}
 
+    record BillingDebtorList(@Schema(description = "Hisob sanasi (Toshkent)") LocalDate today, List<BillingDebtors.Debtor> debtors) {}
+
     private final PlatformBilling billing;
     private final PlatformAdmins admins;
+    private final BillingDebtors debtors;
 
-    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins) {
+    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins, BillingDebtors debtors) {
         this.billing = billing;
         this.admins = admins;
+        this.debtors = debtors;
+    }
+
+    @GetMapping("/billing/debtors")
+    @PreAuthorize("@platformAdmins.can('billing.view')")
+    @Operation(summary = "SA3-2: qarzdorlar", description = "Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan "
+            + "hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → "
+            + "toʻxtatish). Eng uzoq kechikkan birinchi.")
+    BillingDebtorList debtors() {
+        LocalDate today = billing.today();
+        return new BillingDebtorList(today, debtors.debtors(today));
     }
 
     @GetMapping("/companies/{id}/billing")
