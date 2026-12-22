@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity, NO_EXPIRY } from "@/lib/format";
 import { useAvgSalesDetail, type AvgFilter, type AvgSalesDetail, type AvgSalesRow } from "./api";
@@ -76,9 +77,14 @@ export function ProductView(props: {
   const tf = useTranslations("products.dosageForm");
   const router = useRouter();
   const detail = useAvgSalesDetail(props.productId, props.filter);
-  /** «N quti» yoki «N ta». */
+  const scales = useQtyScale();
+  /** KS5: mahsulot birligi aniqligi (kg — 3); miqdorlar kichik birlikda keladi. */
+  const sc = scales.of(props.productId);
+  const unit = scales.unit(props.productId);
+  const qq = (n: number) => q(n, sc);
+  /** «N quti» yoki «N ta»; kasr birlikda — «1,5 kg». */
   const qtyLabel = (qty: number, boxes: number | null | undefined): string =>
-    boxes != null ? t("boxes", { n: q(boxes) }) : t("pieces", { n: q(qty) });
+    sc > 0 ? (unit ? `${qq(qty)}\u00a0${unit}` : qq(qty)) : boxes != null ? t("boxes", { n: q(boxes) }) : t("pieces", { n: q(qty) });
   const d = detail.data;
 
   if (detail.isPending)
@@ -131,15 +137,15 @@ export function ProductView(props: {
       </div>
 
       <div className={cn("grid grid-cols-2 gap-3", props.inPanel ? "sm:grid-cols-3" : "md:grid-cols-3 xl:grid-cols-6")}>
-        <Kpi label={tv("kpiDaily")} value={formatDaily(row.daily)} />
-        <Kpi label={tv("kpiWeekly")} value={q(row.weekly)} />
+        <Kpi label={tv("kpiDaily")} value={formatDaily(row.daily, sc)} />
+        <Kpi label={tv("kpiWeekly")} value={qq(row.weekly)} />
         <Kpi
           label={tv("kpiMonthly")}
-          value={q(row.monthly)}
+          value={qq(row.monthly)}
           sub={
             d.lastYearMonth > 0 ? (
               <>
-                {tv("lastYear", { n: q(d.lastYearMonth) })}{" "}
+                {tv("lastYear", { n: qq(d.lastYearMonth) })}{" "}
                 {d.lastYearPct != null ? (
                   <b className={d.lastYearPct >= 0 ? "text-success" : "text-danger"}>
                     {d.lastYearPct > 0 ? "+" : ""}
@@ -150,7 +156,7 @@ export function ProductView(props: {
             ) : null
           }
         />
-        <Kpi label={tv("kpiUsable")} value={q(row.usable)} />
+        <Kpi label={tv("kpiUsable")} value={qq(row.usable)} />
         <Kpi
           label={tv("kpiCover")}
           className={TONE_CARD[tone]}
@@ -171,7 +177,7 @@ export function ProductView(props: {
           value={row.orderQty > 0 ? qtyLabel(row.orderQty, row.orderBoxes) : tv("notNow")}
           sub={
             row.orderQty > 0
-              ? row.orderBoxes != null
+              ? row.orderBoxes != null && sc === 0
                 ? t("pieces", { n: q(row.orderQty) })
                 : null
               : d.nextOrderDate && d.nextOrderQty
@@ -220,8 +226,8 @@ export function ProductView(props: {
                           {s.lastPrice ? formatMoney(s.lastPrice) : "—"}
                         </td>
                       ) : null}
-                      <td className="px-3 py-2.5 text-right tabular-nums">{q(s.lastQty)}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">{q(s.totalQty)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{qq(s.lastQty)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{qq(s.totalQty)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{tv("leadDays", { n: s.leadDays })}</td>
                     </tr>
                   ))}
@@ -266,8 +272,8 @@ export function ProductView(props: {
                               : tv("months", { date: dmy(s.expiryDate), n: monthsLeft(s.expiryDate, props.today) })}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{q(s.qty)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{q(s.reserved)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">{qq(s.qty)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">{qq(s.reserved)}</td>
                       </tr>
                     );
                   })}
@@ -275,8 +281,8 @@ export function ProductView(props: {
                     <td className="px-3 py-2.5 font-semibold" colSpan={2}>
                       {tv("sum")}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{q(seriesTotal)}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{q(seriesReserved)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{qq(seriesTotal)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{qq(seriesReserved)}</td>
                   </tr>
                 </tbody>
               </table>
