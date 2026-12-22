@@ -100,3 +100,11 @@ PDF: https://help.crpt-turon.uz/hc/en-us/article_attachments/50850611073041
 **Imzo:** E-IMZO brauzerdan (`wss://127.0.0.1:64443`, `create_pkcs7`) → `POST /v1/dsvs/timestamp` → `POST /v1/documents/{id}/sign`. ERI buxgalter kompyuterida qoladi. Birinchi imzodan oldin Didox ofertasi imzolangan boʻlishi shart. Kiruvchi hujjat uchun E-IMZO ≥ 6.3.5.
 **Hujjat:** `POST /v1/documents/{docType}/create/{locale}` — qoralama. Turlar: **008 — ESF (FARM)**, 002 — aktsiz ESF. 008 da `Serial`, `BaseSumma` (bazaviy narx), `ProfitRate`, `DispenseType`, `HasMarking`, `Marks`. Roʻyxat/holat — `GET /v2/documents` (1 hamkor imzosini kutadi, 3 imzolangan, 4 rad etilgan, 40 haqiqiy emas); webhook hujjatda koʻrilmadi → soʻrab turiladi, soʻrovlar soni 1 mln chegarasiga hisoblansin.
 **Hali ochiq (Didox’dan soʻraladi):** `Marks` toʻldirilgan namunasi (dona/quti kodlari); toʻlov qachondan boshlanadi va sinov bepulmi; IP majburiymi; hujjat uchun alohida toʻlov (mijoz tarifi) qoladimi; koʻp fakturani birdan imzolash.
+
+### 10.1 Didoxning ikkinchi javobi (22.12.2026 16:21)
+- **Test token 2 oy bepul**, keyin production tokeniga toʻlov (250 000 soʻm/oy). Tartib: avval testda, keyin production’da.
+- **IP manzil majburiy emas** → Railway’da doimiy IP (Pro tarif) shart emas.
+- Bitta token — bir nechta korxona; ariza toʻlaydigan korxona nomidan.
+- Hali javobsiz: `Marks` namunasi, hujjat boʻyicha alohida tarif, koʻp fakturani birdan imzolash, YaTT nomidan ariza, test serverida kirish uchun korxona/ERI.
+- Test token GitHub Secrets’ga (`DIDOX_TEST_PARTNER_TOKEN`) egasi tomonidan qoʻyiladi; bulut sessiyasidan testapi3’ga tarmoq yopiq boʻlishi mumkin → sinov GitHub Actions orqali. Chatga va kodga yozilmaydi.
+- INT-2 sharti: INT-0 tugagan + test token kelgan. 2 oylik muddat token berilgan kundan → token INT-0 tayyor boʻlganda olinsa yaxshi.
