@@ -20,6 +20,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -32,10 +33,12 @@ class ProductSalesReportController {
 
     private final ProductSalesReport report;
     private final CurrentActor currentActor;
+    private final QtyScales qtyScales;
 
-    ProductSalesReportController(ProductSalesReport report, CurrentActor currentActor) {
+    ProductSalesReportController(ProductSalesReport report, CurrentActor currentActor, QtyScales qtyScales) {
         this.report = report;
         this.currentActor = currentActor;
+        this.qtyScales = qtyScales;
     }
 
     private static boolean has(Authentication auth, String key) {
@@ -105,10 +108,15 @@ class ProductSalesReportController {
                 c.setCellStyle(bold);
             }
             int n = 3;
+            // KS5: mahsulot boʻyicha guruhlashda miqdor birlik aniqligi bilan; boshqa guruhlarda (aralash birlik) — xom yigʻindi
+            QtyScales.Scales scales = r.groupBy() == ProductSalesReport.GroupBy.PRODUCT
+                    ? qtyScales.of(r.rows().stream().map(ProductSalesReport.ProductSalesRow::key).filter(k -> k != null && k.matches("\\d{1,18}")).map(Long::valueOf).toList())
+                    : QtyScales.Scales.NONE;
+            java.util.function.ToIntFunction<ProductSalesReport.ProductSalesRow> sc = x -> x.key() != null && x.key().matches("\\d{1,18}") ? scales.scale(Long.parseLong(x.key())) : 0;
             for (ProductSalesReport.ProductSalesRow row : r.rows()) {
-                write(sheet.createRow(n++), row, r.costVisible(), null, right);
+                write(sheet.createRow(n++), row, r.costVisible(), null, right, sc.applyAsInt(row));
             }
-            write(sheet.createRow(n), r.total(), r.costVisible(), bold, boldRight);
+            write(sheet.createRow(n), r.total(), r.costVisible(), bold, boldRight, 0);
             int[] widths = {44, 12, 14, 14, 12, 18, 18, 22, 18, 20, 14};
             for (int i = 0; i < titles.size(); i++) {
                 sheet.setColumnWidth(i, widths[i] * 256);
@@ -123,16 +131,16 @@ class ProductSalesReportController {
     }
 
     /** Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md). */
-    private static void write(Row x, ProductSalesReport.ProductSalesRow r, boolean cost, CellStyle text, CellStyle money) {
+    private static void write(Row x, ProductSalesReport.ProductSalesRow r, boolean cost, CellStyle text, CellStyle money, int scale) {
         Cell name = x.createCell(0);
         name.setCellValue(r.name().isEmpty() ? "—" : r.name());
         if (text != null) {
             name.setCellStyle(text);
         }
         x.createCell(1).setCellValue(r.code() == null ? "" : r.code());
-        x.createCell(2).setCellValue(r.qtySold());
-        x.createCell(3).setCellValue(r.qtyReturned());
-        x.createCell(4).setCellValue(r.qtyNet());
+        x.createCell(2).setCellValue(qty(r.qtySold(), scale));
+        x.createCell(3).setCellValue(qty(r.qtyReturned(), scale));
+        x.createCell(4).setCellValue(qty(r.qtyNet(), scale));
         List<String> values = new ArrayList<>(List.of(r.sales(), r.returns(), r.net()));
         if (cost) {
             values.add(r.cost());
@@ -148,5 +156,10 @@ class ProductSalesReportController {
             c.setCellValue(r.margin() == null ? "—" : r.margin().replace('.', ','));
             c.setCellStyle(money);
         }
+    }
+
+    /** KS5: Excel katagida haqiqiy miqdor (kichik birlik / 10^aniqlik). */
+    private static double qty(long n, int scale) {
+        return scale == 0 ? n : java.math.BigDecimal.valueOf(n, scale).doubleValue();
     }
 }
