@@ -390,9 +390,10 @@
   "wzPriceLater": "Tarif tanlangach hisoblanadi",
   "wzTrialSummary": "{n} kunlik sinov, {date} gacha",
   "wzTrialUntil": "Holat: sinov, {date} gacha",
-  "wzCreated": "«{name}» yaratildi",
+  "wzCreated": "{name} yaratildi",
   "wzAddAnother": "Yana kompaniya qoʻshish",
   "wzOpenCard": "Kompaniya kartasini ochish",
   "wzCreateFailedTitle": "Kompaniya yaratilmadi",
-  "wzCreateFailed": "Serverga ulanib boʻlmadi. Maʼlumotlar saqlangan — qayta urinib koʻring."
+  "wzCreateFailed": "Serverga ulanib boʻlmadi. Maʼlumotlar saqlangan — qayta urinib koʻring.",
+  "wzCreating": "Yaratilmoqda…"
 }

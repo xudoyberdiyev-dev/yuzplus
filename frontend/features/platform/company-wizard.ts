@@ -40,11 +40,15 @@ export function parseTrialDays(input: string): number | null {
   return n >= TRIAL_MIN && n <= TRIAL_MAX ? n : null;
 }
 
-/** Shu STIR bilan platformada kompaniya bormi — bor boʻlsa uning nomi (server ham 409 `company.tinTaken` qaytaradi). */
-export function duplicateTin(tin: string, companies: readonly { name: string; tin?: string | null }[] | undefined): string | null {
+/** Shu STIR bilan platformada kompaniya bormi — bor boʻlsa uning id va nomi (server ham 409 `company.tinTaken` qaytaradi). */
+export function duplicateTin(
+  tin: string,
+  companies: readonly { id?: number; name: string; tin?: string | null }[] | undefined,
+): { id?: number; name: string } | null {
   const v = tin.trim();
   if (!v || !companies) return null;
-  return companies.find((c) => c.tin === v)?.name ?? null;
+  const c = companies.find((x) => x.tin === v);
+  return c ? { id: c.id, name: c.name } : null;
 }
 
 /** Bitta qadam tekshiruvi; boʻsh obyekt — davom etish mumkin. */

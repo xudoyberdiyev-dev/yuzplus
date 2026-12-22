@@ -86,10 +86,10 @@ describe("sinov, narx va STIR (SA2-5)", () => {
   });
   it("takroriy STIR — mavjud kompaniya nomi", () => {
     const list = [
-      { name: "Shifo-Nur", tin: "305482917" },
-      { name: "Yangi", tin: undefined },
+      { id: 7, name: "Shifo-Nur", tin: "305482917" },
+      { id: 8, name: "Yangi", tin: undefined },
     ];
-    expect(duplicateTin("305482917", list)).toBe("Shifo-Nur");
+    expect(duplicateTin("305482917", list)).toEqual({ id: 7, name: "Shifo-Nur" });
     expect(duplicateTin("301234567", list)).toBeNull();
     expect(duplicateTin("", list)).toBeNull();
   });

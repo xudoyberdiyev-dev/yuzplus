@@ -102,9 +102,19 @@ export function NewCompanyWizard() {
     if (unauthorized) router.replace("/admin/login");
   }, [unauthorized, router]);
 
+  // Sarlavhaga fokus faqat qadam almashganda (birinchi yuklanishda maydonning autoFocus'i qoladi)
+  const firstRender = useRef(true);
   useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
     headingRef.current?.focus();
   }, [step]);
+
+  // 7: vaqtinchalik parol mutatsiya keshida qolmasin
+  const resetCreate = create.reset;
+  useEffect(() => () => resetCreate(), [resetCreate]);
 
   const plan = tariffs.data?.find((p) => p.code === form.tariff);
   const activePlans = (tariffs.data ?? []).filter((p) => p.status === "ACTIVE");
@@ -143,7 +153,7 @@ export function NewCompanyWizard() {
         setCreated(r);
       },
       onError: (err) => {
-        const msg = err instanceof ApiError ? err.message : t("wzCreateFailed");
+        const msg = err instanceof ApiError ? err.message : "";
         if (err instanceof ApiError && err.code === "company.tinTaken") {
           setErrors({ tin: msg });
           setStep(0);
@@ -154,7 +164,7 @@ export function NewCompanyWizard() {
           setStep(1);
           return;
         }
-        setServerError(msg);
+        setServerError(msg ? `${msg} ${t("wzCreateFailed")}` : t("wzCreateFailed"));
       },
     });
   }
@@ -183,7 +193,7 @@ export function NewCompanyWizard() {
   const err = (f: WizardField) => {
     const v = errors[f];
     if (!v) return undefined;
-    if (v === "wzTinTaken") return t("wzTinTaken", { name: takenBy ?? "" });
+    if (v === "wzTinTaken") return t("wzTinTaken", { name: takenBy?.name ?? "" });
     if (v === "wzTrialRange") return t("wzTrialRange", { min: TRIAL_MIN, max: TRIAL_MAX });
     return t.has(v as never) ? t(v as never) : v;
   };
@@ -196,12 +206,19 @@ export function NewCompanyWizard() {
     <PlatformPage login={me.data?.login} active="companies">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
         <div className="flex flex-wrap items-center gap-[12px]">
-          <Link href="/admin" className="inline-flex w-fit items-center gap-[6px] text-table text-link hover:underline">
+          <Link
+            href="/admin"
+            onClick={(e) => {
+              e.preventDefault();
+              exit();
+            }}
+            className="inline-flex w-fit items-center gap-[6px] text-table text-link hover:underline"
+          >
             <Icon icon={ArrowLeft} size={16} />
             {t("toCompanies")}
           </Link>
           <h1 className="flex-1 text-page-title">{t("wizardTitle")}</h1>
-          {!created ? (
+          {!created && me.isSuccess && allowed ? (
             <Button variant="secondary" icon={X} onClick={exit}>
               {t("wzExit")}
             </Button>
@@ -236,7 +253,14 @@ export function NewCompanyWizard() {
                 <Button variant="secondary" onClick={restart}>
                   {t("wzAddAnother")}
                 </Button>
-                <Button onClick={() => router.push(`/admin/companies/${created.id}`)}>{t("wzOpenCard")}</Button>
+                <Button
+                  onClick={() => {
+                    create.reset();
+                    router.push(`/admin/companies/${created.id}`);
+                  }}
+                >
+                  {t("wzOpenCard")}
+                </Button>
               </div>
             </div>
           </Card>
@@ -247,6 +271,7 @@ export function NewCompanyWizard() {
               current={step}
               onStepClick={(i) => {
                 setErrors({});
+                setServerError(null);
                 setStep(i as WizardStep);
               }}
             />
@@ -276,7 +301,17 @@ export function NewCompanyWizard() {
                         autoFocus
                       />
                       {takenBy && !errors.tin ? (
-                        <Alert tone="danger" title={t("wzTinTaken", { name: takenBy })}>
+                        <Alert
+                          tone="warning"
+                          title={t("wzTinTaken", { name: takenBy.name })}
+                          action={
+                            takenBy.id !== undefined ? (
+                              <Link href={`/admin/companies/${takenBy.id}`} className="text-table text-link hover:underline">
+                                {t("wzOpenCard")}
+                              </Link>
+                            ) : undefined
+                          }
+                        >
                           {t("wzTinTakenHint")}
                         </Alert>
                       ) : null}
@@ -409,7 +444,7 @@ export function NewCompanyWizard() {
                       loading={create.isPending}
                       disabled={step === 0 && takenBy !== null}
                     >
-                      {step < 3 ? t("wzNext") : t("create")}
+                      {step < 3 ? t("wzNext") : create.isPending ? t("wzCreating") : t("create")}
                     </Button>
                   </div>
                 </fieldset>
