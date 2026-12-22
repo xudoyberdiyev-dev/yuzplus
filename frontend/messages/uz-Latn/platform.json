@@ -352,5 +352,10 @@
   "colPermission": "Ruxsat",
   "actionFailed": "Amal bajarilmadi. Sahifani yangilab, qayta urinib koʻring.",
   "revokeTitle": "{email} — taklifni bekor qilish",
-  "revokeText": "Havola darhol ishlamay qoladi. Kerak boʻlsa, keyin yangi taklif yuborasiz."
+  "revokeText": "Havola darhol ishlamay qoladi. Kerak boʻlsa, keyin yangi taklif yuborasiz.",
+  "searchLabel": "Qidirish",
+  "searchPlaceholder": "Nomi yoki STIR",
+  "filterAll": "Barchasi",
+  "filterReset": "Filtrlarni tozalash",
+  "shownCount": "{shown} / {total} ta kompaniya"
 }

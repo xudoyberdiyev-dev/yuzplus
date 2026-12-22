@@ -4,15 +4,18 @@ import { Building2, CircleCheck, CirclePause, Plus, Timer, TriangleAlert } from 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
+import { Select } from "@/components/ui/select";
+import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/ui/system-states";
+import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { MAIN_COMPANY_ID, useCompanies, useCompanyStatus, usePlatformMe, useTariffs, type CompanyRow } from "@/features/platform/api";
-import { industryLabel } from "@/features/platform/industry";
+import { EMPTY_COMPANY_FILTER, filterActive, filterCompanies, type CompanyFilter } from "@/features/platform/company-filter";
+import { INDUSTRY_TEMPLATES, industryLabel } from "@/features/platform/industry";
 import { NewCompanyModal } from "@/features/platform/new-company-modal";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
@@ -48,6 +51,15 @@ export function CompaniesScreen() {
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
   const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<CompanyFilter>(EMPTY_COMPANY_FILTER);
+  const shown = useMemo(() => filterCompanies(companies.data?.companies ?? [], filter), [companies.data, filter]);
+  const statusOptions = [
+    { value: "ACTIVE", label: t("statusActive") },
+    { value: "TRIAL", label: t("statusTrial") },
+    { value: "SUSPENDED", label: t("statusSuspended") },
+  ];
+  const tariffOptions = (tariffs.data ?? []).map((p) => ({ value: p.code, label: p.name }));
+  const industryOptions = Object.keys(INDUSTRY_TEMPLATES).map((k) => ({ value: k, label: industryLabel(t, k) }));
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
@@ -91,6 +103,56 @@ export function CompaniesScreen() {
           </Alert>
         ) : null}
 
+        {companies.data && companies.data.companies.length > 0 ? (
+          <div className="flex flex-wrap items-end gap-[12px]" role="search">
+            <div className="w-[320px]">
+              <TextField
+                label={t("searchLabel")}
+                variant="search"
+                size="sm"
+                placeholder={t("searchPlaceholder")}
+                value={filter.query}
+                onChange={(v) => setFilter((f) => ({ ...f, query: v }))}
+              />
+            </div>
+            <Select
+              className="w-[200px]"
+              size="sm"
+              label={t("colStatus")}
+              placeholder={t("filterAll")}
+              options={statusOptions}
+              value={filter.status}
+              onChange={(v) => setFilter((f) => ({ ...f, status: v }))}
+            />
+            <Select
+              className="w-[200px]"
+              size="sm"
+              label={t("colTariff")}
+              placeholder={t("filterAll")}
+              options={tariffOptions}
+              value={filter.tariff}
+              onChange={(v) => setFilter((f) => ({ ...f, tariff: v }))}
+            />
+            <Select
+              className="w-[220px]"
+              size="sm"
+              label={t("colIndustry")}
+              placeholder={t("filterAll")}
+              options={industryOptions}
+              value={filter.industry}
+              onChange={(v) => setFilter((f) => ({ ...f, industry: v }))}
+            />
+            {filterActive(filter) ? (
+              <Button variant="tertiary" size="sm" onClick={() => setFilter(EMPTY_COMPANY_FILTER)}>
+                {t("filterReset")}
+              </Button>
+            ) : null}
+            <span className="ml-auto text-caption text-text-secondary tabular-nums">
+              {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
+            </span>
+          </div>
+        ) : null}
+
         <div className="overflow-x-auto rounded-card border border-border bg-surface">
           {me.isError && !unauthorized ? (
             <ErrorState error={me.error} onRetry={() => void me.refetch()} />
@@ -104,6 +166,8 @@ export function CompaniesScreen() {
             </div>
           ) : companies.data.companies.length === 0 ? (
             <EmptyState icon={Building2} title={t("emptyTitle")} description={t("emptyText")} />
+          ) : shown.length === 0 ? (
+            <NoResultsState onClearFilters={() => setFilter(EMPTY_COMPANY_FILTER)} />
           ) : (
             <table className="w-full min-w-[1040px] text-table">
               <thead className="bg-table-header text-left text-text-secondary">
@@ -120,7 +184,7 @@ export function CompaniesScreen() {
                 </tr>
               </thead>
               <tbody>
-                {companies.data.companies.map((c) => (
+                {shown.map((c) => (
                   <tr key={c.id} className="border-t border-border">
                     <td className="px-[16px] py-[10px]">
                       <div className="font-medium text-text-primary">
