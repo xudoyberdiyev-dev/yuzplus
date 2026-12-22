@@ -1682,7 +1682,7 @@ export interface paths {
             cookie?: never;
         };
         /** Kartochka o'ng paneli: filiallar bo'yicha qarz, limit, oxirgi sotuv/kirim va to'lov */
-        get: operations["summary_1"];
+        get: operations["summary_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6797,6 +6797,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/companies/{id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3: kompaniya balansi, hisob-fakturalar va toʻlovlar
+         * @description Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.
+         */
+        get: operations["summary_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3: hisob-faktura yaratish
+         * @description Raqam HF-YYYY-NNNN. Summa — joriy tarif + limitdan oshish (filial, foydalanuvchi). Shu davrga bekor qilinmagan hisob-faktura bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi. Platforma auditiga yoziladi.
+         */
+        post: operations["createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies/{id}/modules": {
         parameters: {
             query?: never;
@@ -6831,6 +6871,26 @@ export interface paths {
          */
         put: operations["moduleSet"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3: toʻlovni qoʻlda kiritish
+         * @description Shu tranzaksiyada ochiq hisob-fakturalarga taqsimlanadi; ortgani — avans. Kim, qachon, usul va izoh platforma auditiga yoziladi.
+         */
+        post: operations["pay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6955,6 +7015,26 @@ export interface paths {
          * @description Parol oʻrnatiladi, hisob va platforma xodimi yaratiladi, havola yaroqsiz boʻladi. Javob — SETUP: telefon ilovasini ulash (/totp/confirm), soʻng zaxira kodlar.
          */
         post: operations["accept_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/invoices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3: hisob-fakturani bekor qilish
+         * @description Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.
+         */
+        post: operations["cancelInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13565,6 +13645,87 @@ export interface components {
             /** @enum {string} */
             zoneType: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
         };
+        BillingAllocation: {
+            /** @description Musbat — hisob-fakturaga yozilgan; manfiy — hisob-faktura bekor qilinib, avansga qaytarilgan */
+            amount: string;
+            /** Format: int64 */
+            invoiceId: number;
+            invoiceNumber: string;
+        };
+        BillingInvoice: {
+            /** @description Summa, soʻm («1200000.00») */
+            amount: string;
+            /** @description Bekor qilish sababi */
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: int64 */
+            companyId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int64 */
+            id: number;
+            lines: components["schemas"]["BillingLine"][];
+            note?: string;
+            /** @description HF-2026-0412 */
+            number: string;
+            /** @description Toʻlangan (taqsimlangan) qism */
+            paid: string;
+            /** Format: date */
+            periodEnd: string;
+            /** Format: date */
+            periodStart: string;
+            /** @description Qoldiq; bekor qilinganda — «0.00» */
+            remaining: string;
+            /** @enum {string} */
+            status: "ISSUED" | "PARTIAL" | "PAID" | "OVERDUE" | "CANCELLED";
+            tariff: string;
+        };
+        BillingLine: {
+            amount: string;
+            /** @enum {string} */
+            kind: "TARIFF" | "EXTRA_BRANCH" | "EXTRA_USER";
+            /** Format: int32 */
+            qty: number;
+            /** @description Birlik narxi, soʻm («250000.00») */
+            unitPrice: string;
+        };
+        BillingPayment: {
+            /** @description Hisob-fakturalarga taqsimlangan qism */
+            allocated: string;
+            allocations: components["schemas"]["BillingAllocation"][];
+            amount: string;
+            /** Format: int64 */
+            companyId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Kiritgan xodim */
+            createdBy?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            method: "BANK" | "CASH" | "CLICK" | "PAYME" | "UZUM";
+            note?: string;
+            /** Format: date */
+            paidOn: string;
+            reference?: string;
+            /** @enum {string} */
+            source: "MANUAL";
+            /** @description Taqsimlanmagan qism — avans */
+            unallocated: string;
+        };
+        BillingSummary: {
+            /** @description Taqsimlanmagan toʻlovlar */
+            advance: string;
+            /** @description Jurnal yigʻindisi: musbat — qarz, manfiy — avans */
+            balance: string;
+            /** @description Ochiq hisob-fakturalar qoldigʻi */
+            debt: string;
+            invoices: components["schemas"]["BillingInvoice"][];
+            payments: components["schemas"]["BillingPayment"][];
+        };
         BlockRequest: {
             reason: string;
         };
@@ -14115,6 +14276,9 @@ export interface components {
             note: string;
             /** @enum {string} */
             outcome: "REACHED" | "NO_ANSWER";
+        };
+        CancelBillingInvoice: {
+            reason: string;
         };
         CashAcceptRequest: {
             /** Format: int64 */
@@ -18345,6 +18509,38 @@ export interface components {
             logoVersion?: number;
             orders?: components["schemas"]["Badge"];
             shipments?: components["schemas"]["Badge"];
+        };
+        NewBillingInvoice: {
+            /**
+             * Format: date
+             * @description Toʻlov muddati
+             */
+            dueDate: string;
+            note?: string;
+            /**
+             * Format: date
+             * @description Davr boshi (bir oy)
+             */
+            periodStart: string;
+        };
+        NewBillingPayment: {
+            /** @description Summa, soʻm («1200000.00»); koʻpi bilan 2 xona tiyin */
+            amount: string;
+            /**
+             * Format: int64
+             * @description Birinchi navbatda shu hisob-fakturaga; boʻlmasa — eng eski ochiq hisob-faktura
+             */
+            invoiceId?: number;
+            /** @enum {string} */
+            method: "BANK" | "CASH" | "CLICK" | "PAYME" | "UZUM";
+            note?: string;
+            /**
+             * Format: date
+             * @description Pul tushgan kun (kelajakda emas)
+             */
+            paidOn: string;
+            /** @description Bank hujjati / kvitansiya raqami */
+            reference?: string;
         };
         NewCode: {
             code: string;
@@ -27401,7 +27597,7 @@ export interface operations {
             };
         };
     };
-    summary_1: {
+    summary_2: {
         parameters: {
             query?: {
                 role?: "CUSTOMER" | "SUPPLIER" | "ALL";
@@ -34533,6 +34729,54 @@ export interface operations {
             };
         };
     };
+    summary_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSummary"];
+                };
+            };
+        };
+    };
+    createInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillingInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoice"];
+                };
+            };
+        };
+    };
     modules: {
         parameters: {
             query?: never;
@@ -34578,6 +34822,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyModuleRow"][];
+                };
+            };
+        };
+    };
+    pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillingPayment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPayment"];
                 };
             };
         };
@@ -34752,6 +35022,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Accepted"];
+                };
+            };
+        };
+    };
+    cancelInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelBillingInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoice"];
                 };
             };
         };

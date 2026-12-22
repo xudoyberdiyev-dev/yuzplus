@@ -1,0 +1,83 @@
+package uz.yuzplus.identity.company;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * SA3-1: kompaniya billingi API (docs/v2/SA3-reja.md, Qoidalar «Ruxsatlar»): koʻrish — {@code billing.view} (Egasi, Sotuv, Buxgalter;
+ * Qoʻllab-quvvatlash rolida summalar yoʻq), hisob-faktura yaratish/bekor qilish va qoʻlda toʻlov — {@code billing.manage} (Egasi, Buxgalter).
+ * Click/Payme/Uzum va e-faktura operatori — shartnomadan keyin (hozir faqat qoʻlda).
+ */
+@RestController
+@RequestMapping("/api/platform")
+@Tag(name = "platform", description = "Super admin")
+class PlatformBillingController {
+
+    record NewBillingInvoice(@NotNull @Schema(description = "Davr boshi (bir oy)") LocalDate periodStart,
+            @NotNull @Schema(description = "Toʻlov muddati") LocalDate dueDate,
+            @Size(max = 500) @Schema(nullable = true) String note) {}
+
+    record NewBillingPayment(@NotBlank @Schema(description = "Summa, soʻm («1200000.00»); koʻpi bilan 2 xona tiyin") String amount,
+            @NotNull PlatformBilling.PaymentMethod method,
+            @NotNull @Schema(description = "Pul tushgan kun (kelajakda emas)") LocalDate paidOn,
+            @Size(max = 64) @Schema(nullable = true, description = "Bank hujjati / kvitansiya raqami") String reference,
+            @Size(max = 500) @Schema(nullable = true) String note,
+            @Schema(nullable = true, description = "Birinchi navbatda shu hisob-fakturaga; boʻlmasa — eng eski ochiq hisob-faktura") Long invoiceId) {}
+
+    record CancelBillingInvoice(@NotBlank @Size(max = 500) String reason) {}
+
+    private final PlatformBilling billing;
+    private final PlatformAdmins admins;
+
+    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins) {
+        this.billing = billing;
+        this.admins = admins;
+    }
+
+    @GetMapping("/companies/{id}/billing")
+    @PreAuthorize("@platformAdmins.can('billing.view')")
+    @Operation(summary = "SA3: kompaniya balansi, hisob-fakturalar va toʻlovlar",
+            description = "Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.")
+    PlatformBilling.BillingSummary summary(@PathVariable long id) {
+        return billing.summary(id);
+    }
+
+    @PostMapping("/companies/{id}/invoices")
+    @PreAuthorize("@platformAdmins.can('billing.manage')")
+    @Operation(summary = "SA3: hisob-faktura yaratish", description = "Raqam HF-YYYY-NNNN. Summa — joriy tarif + limitdan oshish (filial, "
+            + "foydalanuvchi). Shu davrga bekor qilinmagan hisob-faktura bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi. Platforma auditiga yoziladi.")
+    PlatformBilling.BillingInvoice createInvoice(@PathVariable long id, @Valid @RequestBody NewBillingInvoice body, HttpServletRequest request) {
+        return billing.createInvoice(id, body.periodStart(), body.dueDate(), body.note(), admins.currentAccountId(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/invoices/{id}/cancel")
+    @PreAuthorize("@platformAdmins.can('billing.manage')")
+    @Operation(summary = "SA3: hisob-fakturani bekor qilish", description = "Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). "
+            + "Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.")
+    PlatformBilling.BillingInvoice cancelInvoice(@PathVariable long id, @Valid @RequestBody CancelBillingInvoice body, HttpServletRequest request) {
+        return billing.cancelInvoice(id, body.reason(), admins.currentAccountId(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/companies/{id}/payments")
+    @PreAuthorize("@platformAdmins.can('billing.manage')")
+    @Operation(summary = "SA3: toʻlovni qoʻlda kiritish", description = "Shu tranzaksiyada ochiq hisob-fakturalarga taqsimlanadi; ortgani — avans. "
+            + "Kim, qachon, usul va izoh platforma auditiga yoziladi.")
+    PlatformBilling.BillingPayment pay(@PathVariable long id, @Valid @RequestBody NewBillingPayment body, HttpServletRequest request) {
+        return billing.pay(id, body.amount(), body.method(), body.paidOn(), body.reference(), body.note(), body.invoiceId(),
+                admins.currentAccountId(), request.getRemoteAddr());
+    }
+}
