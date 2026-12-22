@@ -101,7 +101,7 @@
     "qty": "{product} · {batch}: miqdor 0 yoki musbat butun son boʻlishi kerak",
     "batch": "Partiyani tanlang.",
     "zone": "Zonani tanlang.",
-    "positiveQty": "Soni musbat butun son boʻlishi kerak.",
+    "positiveQty": "Soni musbat son boʻlishi kerak (kasr birlikda — masalan, 1,25).",
     "notAdded": "Qoʻshilmadi. Qayta urinib koʻring.",
     "warehouse": "Omborni tanlang."
   },

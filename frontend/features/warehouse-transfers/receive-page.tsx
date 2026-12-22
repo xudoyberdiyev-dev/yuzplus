@@ -25,6 +25,7 @@ import { TRANSFER_RECEIVE, useReceiveWarehouseTransfer, useWarehouseTransfer, ty
 import { okSteps } from "./doc-model";
 import { RECEIVE_REASONS, receivePlan, type ReceiveReason, type ReceiveRow, type RowError } from "./receive-model";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -42,7 +43,11 @@ export function WarehouseTransferReceivePage({ id }: { id: number }) {
         <Skeleton className="h-64 w-full" />
       </div>
     );
-  return <Receive doc={doc.data} />;
+  return (
+    <QtyScaleGate>
+      <Receive doc={doc.data} />
+    </QtyScaleGate>
+  );
 }
 
 function Receive({ doc }: { doc: WarehouseTransferDetail }) {

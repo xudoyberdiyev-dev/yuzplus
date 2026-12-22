@@ -83,7 +83,7 @@
     "moved": "Tovar koʻchirildi"
   },
   "lineError": {
-    "notPositiveInt": "{product} · {batch}: miqdor musbat butun son boʻlishi kerak",
+    "notPositiveInt": "{product} · {batch}: miqdor musbat son boʻlishi kerak (dona — butun, kasr birlikda — masalan, 1,25)",
     "overFree": "{product} · {batch}: boʻsh {free}, kiritildi {got}"
   },
   "doc": {

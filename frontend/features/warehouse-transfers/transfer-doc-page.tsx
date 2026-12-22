@@ -40,6 +40,7 @@ import { AutosaveNote, OkDraftForm, type SaveState } from "./ok-draft-form";
 import { ShortagePanel } from "./shortage-panel";
 import { WarehouseTransferStatusBadge } from "./warehouse-transfers-page";
 import { useExpiryShown } from "@/features/auth/use-feature";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 
@@ -68,7 +69,9 @@ export function NewWarehouseTransferPage({ kind = "OK" }: { kind?: "OK" | "FS" }
       <Alert tone="info" title={t("bDraftT")}>
         {kind === "FS" ? te("bNewFs") : te("bNew")}
       </Alert>
-      <OkDraftForm doc={null} onState={setDraft} kind={kind} />
+      <QtyScaleGate>
+        <OkDraftForm doc={null} onState={setDraft} kind={kind} />
+      </QtyScaleGate>
     </div>
   );
 }
@@ -261,7 +264,9 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
         onChange={setTab}
       />
       {tab === "doc" && editable ? (
-        <OkDraftForm doc={doc} onState={setDraft} />
+        <QtyScaleGate>
+          <OkDraftForm doc={doc} onState={setDraft} />
+        </QtyScaleGate>
       ) : tab === "doc" ? (
         <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
           <div className="flex min-w-0 flex-col gap-4">

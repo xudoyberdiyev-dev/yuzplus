@@ -83,7 +83,7 @@
     "moved": "Товар кўчирилди"
   },
   "lineError": {
-    "notPositiveInt": "{product} · {batch}: миқдор мусбат бутун сон бўлиши керак",
+    "notPositiveInt": "{product} · {batch}: миқдор мусбат сон бўлиши керак (дона — бутун, каср бирликда — масалан, 1,25)",
     "overFree": "{product} · {batch}: бўш {free}, киритилди {got}"
   },
   "doc": {
