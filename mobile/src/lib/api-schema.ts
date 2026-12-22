@@ -7452,6 +7452,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/qty-scales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kasr miqdorli mahsulotlar aniqligi
+         * @description Faqat aniqligi 0 dan katta mahsulotlar (odatda boʻsh).
+         */
+        get: operations["scales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/products/vat-bulk": {
         parameters: {
             query?: never;
@@ -20046,6 +20066,12 @@ export interface components {
             /** Format: date */
             today: string;
             topSuppliers: components["schemas"]["Debtor"][];
+        };
+        QtyScalesResponse: {
+            /** @description Mahsulot ID → birlik aniqligi (1..3). Roʻyxatda yoʻq mahsulot — butun (0). API dagi miqdorlar butun «kichik birlik»da: haqiqiy = miqdor / 10^aniqlik */
+            scales: {
+                [key: string]: number;
+            };
         };
         /** @description NQ: navbat va kutish holati (faqat yoʻlga chiqmagan buyurtmalar uchun) */
         QueueInfo: {
@@ -34665,6 +34691,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PossibleDuplicate"][];
+                };
+            };
+        };
+    };
+    scales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QtyScalesResponse"];
                 };
             };
         };
