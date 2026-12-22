@@ -133,4 +133,20 @@ class RequestPacerTest {
         }
         assertThat(t.slept).isZero();
     }
+
+    @Test
+    void lanesAreSeparatePerCompanyForSameConnectionId() throws InterruptedException {
+        // har kompaniya oʻz sxemasida — ikkala kompaniyaning 1-ulanishi bitta navbatga tushmasligi kerak
+        String a = AslCodeChecks.lane(1, 1);
+        String b = AslCodeChecks.lane(2, 1);
+        assertThat(a).isNotEqualTo(b);
+        assertThat(AslCodeChecks.lane(1, 1)).isEqualTo(a);
+        FakeTicker t = new FakeTicker();
+        RequestPacer p = new RequestPacer(10, t);
+        p.acquire(a);
+        p.acquire(b);
+        assertThat(t.slept).isZero(); // turli navbat — ikkinchisi kutmaydi
+        p.acquire(a);
+        assertThat(t.slept).isEqualTo(100_000_000L); // bir navbat — kutadi
+    }
 }

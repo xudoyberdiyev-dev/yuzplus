@@ -14,7 +14,7 @@ import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatQuantity } from "@/lib/format";
 import { blocksFinish, checkTone, issueTone, needsCheck, type CodeCheckView, type CodeProblem } from "./code-check-model";
 
 /** Natijani koʻrish. */
@@ -103,9 +103,14 @@ function CodeCheckBlock({ orderId }: { orderId: number }) {
   );
 }
 
+/** Dastlab koʻrsatiladigan muammoli kodlar soni; qolgani «Yana koʻrsatish» bilan. */
+const PAGE = 50;
+
 function Result({ v }: { v: CodeCheckView }) {
   const t = useTranslations("integrations.codeCheck");
   const tone = checkTone(v);
+  const blocked = blocksFinish(v);
+  const [shown, setShown] = useState(PAGE);
   return (
     <div className="mt-3 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -118,22 +123,29 @@ function Result({ v }: { v: CodeCheckView }) {
             : t("checkedAt", { time: formatDateTime(new Date(v.checkedAt)) })}
         </span>
       </div>
-      {v.stale ? <Alert tone="warning" title={t("stale")} /> : null}
+      {v.stale && !blocked ? <Alert tone="warning" title={t("stale")} /> : null}
       {v.serviceError ? (
         <Alert tone="warning" title={t("serviceErrorTitle")}>
           {v.serviceError} {t("notBlocking")}
         </Alert>
       ) : null}
-      {blocksFinish(v) ? <Alert tone="danger" title={v.stale ? t("strictStale") : t("strictBlocked")} /> : null}
+      {blocked ? <Alert tone="danger" title={v.stale ? t("strictStale") : t("strictBlocked")} /> : null}
       {!v.strict && v.problems > 0 ? <p className="text-caption text-text-secondary">{t("warningMode")}</p> : null}
       {v.items.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label={t("listTitle")}>
-          {v.items.map((p) => (
+          {v.items.slice(0, shown).map((p) => (
             <ProblemRow key={`${p.markId}-${p.issue}`} p={p} />
           ))}
         </ul>
       ) : null}
-      {v.truncated ? <p className="text-caption text-text-secondary">{t("truncated", { count: v.items.length })}</p> : null}
+      {v.items.length > shown ? (
+        <div>
+          <Button variant="secondary" onClick={() => setShown((n) => n + PAGE)}>
+            {t("showMore")}
+          </Button>
+        </div>
+      ) : null}
+      {v.truncated ? <p className="text-caption text-text-secondary">{t("truncated", { count: formatQuantity(v.items.length) })}</p> : null}
     </div>
   );
 }
@@ -147,7 +159,7 @@ function ProblemRow({ p }: { p: CodeProblem }) {
         <Badge tone={tone} icon={TONE_ICON[tone]}>
           {t(`issue.${p.issue}`)}
         </Badge>
-        <span className="min-w-0 truncate">{p.productName}</span>
+        <span className="min-w-0 break-words">{p.productName}</span>
       </div>
       <div className="break-all font-mono text-caption text-text-secondary">{p.code}</div>
       <div className="text-caption">{p.reason}</div>

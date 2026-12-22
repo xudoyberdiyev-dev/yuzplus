@@ -101,6 +101,14 @@ class AslCodeChecks implements MarkingCodeGate {
 
     // --- tekshirish ---
 
+    /**
+     * Tezlik navbati kaliti. Har kompaniya oʻz sxemasida, {@code integration_connection.id} IDENTITY — shuning uchun kompaniya
+     * ham kalitga kiradi (aks holda turli kompaniyalarning 1-ulanishi bitta navbatga tushadi).
+     */
+    static String lane(long companyId, long connectionId) {
+        return companyId + ":connection:" + connectionId;
+    }
+
     CodeCheckView check(Actor actor, long orderId) {
         OrderCodes order = orderCodes.active(actor, orderId).orElseThrow(() -> YuzplusException.notFound("integration.codes.orderNotFound"));
         List<MarkedCode> codes = order.codes();
@@ -128,8 +136,8 @@ class AslCodeChecks implements MarkingCodeGate {
         try {
             UsableKey key = connections.usableKey(order.branchId());
             branchTin = key.branchTin();
-            // tezlik kalit (ulanish) boʻyicha; umumiy muddat navbat kutishini ham oʻz ichiga oladi
-            String lane = "connection:" + key.connectionId();
+            // tezlik kalit (kompaniya + ulanish) boʻyicha; umumiy muddat navbat kutishini ham oʻz ichiga oladi
+            String lane = lane(TenantContext.effective().companyId(), key.connectionId());
             long deadline = pacer.nanos() + maxTotal.toNanos();
             for (int from = 0; from < unique.size(); from += AslBelgisiClient.MAX_CODES_PER_REQUEST) {
                 if (from > 0 && pacer.nanos() - deadline > 0) {
@@ -152,7 +160,12 @@ class AslCodeChecks implements MarkingCodeGate {
                 } catch (ProviderException e) {
                     if (e.keyRejected()) {
                         // kalit rad etildi — ulanish «Xato» ga oʻtadi (INT-0 tekshiruvi kabi), keyingi soʻrovlar yuborilmaydi
-                        connections.markKeyRejected(actor, key, e.code());
+                        try {
+                            connections.markKeyRejected(actor, key, e.code());
+                        } catch (RuntimeException dbError) {
+                            // holatni yozib boʻlmadi — 500 emas, natija «tekshirib boʻlmadi»; logda kalit yoʻq
+                            log.warn("Asl Belgisi: ulanish holatini yozib boʻlmadi: buyurtma {}, {}", orderId, dbError.getClass().getName());
+                        }
                         throw e;
                     }
                     if (e.httpStatus() == 400) {

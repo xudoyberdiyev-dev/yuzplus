@@ -59,6 +59,7 @@
   "strictLabel": "Qatʼiy rejim",
   "strictHint": "Yoqilsa, Asl Belgisida muammoli kod topilgan buyurtmaning markirovkasini yakunlab boʻlmaydi. Xizmat ishlamasa buyurtma toʻxtamaydi. Standart — oʻchiq (faqat ogohlantirish).",
   "strictUnavailable": "Hozircha yoqib boʻlmaydi — Asl Belgisi rasmiy hujjati (PDF) tasdiqlangach ochiladi. Hozir faqat ogohlantirish rejimi ishlaydi.",
+  "strictInactive": "Hozir amal qilmaydi — Asl Belgisi rasmiy hujjati (PDF) tasdiqlangach ochiladi. Hozir faqat ogohlantirish rejimi ishlaydi; oʻchirib qoʻyish mumkin.",
   "strictOn": "Qatʼiy rejim yoqildi",
   "strictOff": "Qatʼiy rejim oʻchirildi",
   "strictFailed": "Qatʼiy rejimni oʻzgartirib boʻlmadi",
@@ -78,6 +79,7 @@
     "warningMode": "Ogohlantirish rejimi: buyurtma toʻxtamaydi, lekin muammoli kodlarni fakturadan oldin tuzating.",
     "listTitle": "Muammoli kodlar",
     "truncated": "Roʻyxatda birinchi {count} ta kod koʻrsatildi.",
+    "showMore": "Yana koʻrsatish",
     "action": "Nima qilish kerak: {action}",
     "issue": {
       "OK": "Toʻgʻri",

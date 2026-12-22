@@ -224,8 +224,8 @@ function ProviderCard({
             {hasKey && c.provider === "ASL_BELGISI" ? (
               <Switch
                 label={t("strictLabel")}
-                // PDF tasdiqlanguncha yoqib boʻlmaydi (server ham rad etadi); avval yoqilgan boʻlsa — oʻchirish mumkin
-                description={strictAvailable || c.strictCodes ? t("strictHint") : t("strictUnavailable")}
+                // PDF tasdiqlanguncha yoqib boʻlmaydi (server ham rad etadi); avval yoqilgan boʻlsa — amal qilmaydi, oʻchirish mumkin
+                description={strictAvailable ? t("strictHint") : c.strictCodes ? t("strictInactive") : t("strictUnavailable")}
                 checked={c.strictCodes}
                 disabled={savingStrict || (!strictAvailable && !c.strictCodes)}
                 onChange={(v) => void setStrict(v)}
