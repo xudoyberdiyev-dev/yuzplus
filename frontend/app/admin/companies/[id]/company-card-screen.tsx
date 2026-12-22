@@ -1,29 +1,44 @@
 "use client";
 
-import { ArrowLeft, Building2, CircleCheck, CirclePause, Clock, GitBranch, Timer, Users } from "lucide-react";
+import { ArrowLeft, Building2, CalendarPlus, ChevronDown, CircleCheck, CirclePause, CirclePlay, Package, Timer } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, KpiCard } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
-import { Modal } from "@/components/ui/modal";
+import { RowMenu, type RowMenuItem } from "@/components/ui/row-menu";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
-import { toast } from "@/components/ui/toast";
-import { MAIN_COMPANY_ID, useCompanyCard, useCompanyStatus, usePlatformMe } from "@/features/platform/api";
+import { Tabs } from "@/components/ui/tabs";
+import {
+  hasPlatformPermission,
+  MAIN_COMPANY_ID,
+  trialDaysLeft,
+  useCompanyCard,
+  usePlatformMe,
+  useTariffs,
+  type CompanyRow,
+} from "@/features/platform/api";
 import { AuditTable } from "@/features/platform/audit-table";
+import { companyNotices } from "@/features/platform/company-card";
+import { StatusDialog, TariffDialog, TrialDialog } from "@/features/platform/company-dialogs";
+import { CompanyOverview, NoticeBar } from "@/features/platform/company-overview";
 import { industryLabel } from "@/features/platform/industry";
 import { ModulesCard } from "@/features/platform/modules-card";
 import { PlatformPage } from "@/features/platform/platform-shell";
-import { TariffCard } from "@/features/platform/tariff-card";
 import { ApiError } from "@/lib/api/client";
-import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+
+type Tab = "overview" | "modules" | "log";
+type Dialog = "tariff" | "trial" | "status" | null;
 
 /**
- * Super admin: kompaniya kartasi (SA0-5). Faqat umumiy holat — xodimlar, filiallar, oxirgi faollik va platforma amallari.
- * Kompaniya ichidagi savdo, qarz, mijoz maʼlumoti bu yerda yoʻq (backend ham bermaydi).
+ * Super admin: kompaniya kartasi (SA0-5, SA2-4 — dizayn `design/superadmin/Kompaniya kartasi*.dc.html`).
+ * Sarlavha (holat, tarif, sinov), ogohlantirish chizigʻi va tablar: Umumiy · Modullar va limitlar · Faollik jurnali.
+ * Dizayndagi «Obuna va toʻlovlar», «Foydalanuvchilar», «Filiallar», «Integratsiyalar», «Eslatmalar» va «Kompaniya nomidan kirish»
+ * uchun API yoʻq (SA3/SA5) — koʻrsatilmaydi. Kompaniya ichidagi savdo, qarz, mijoz maʼlumoti bu yerda yoʻq (backend ham bermaydi).
  */
 export function CompanyCardScreen({ id }: { id: number }) {
   const t = useTranslations("platform");
@@ -31,32 +46,24 @@ export function CompanyCardScreen({ id }: { id: number }) {
   const me = usePlatformMe();
   const unauthorized = me.error instanceof ApiError && (me.error.isUnauthorized || me.error.isForbidden);
   const card = useCompanyCard(id, me.isSuccess);
-  const status = useCompanyStatus();
-  const [confirming, setConfirming] = useState(false);
+  const tariffs = useTariffs(me.isSuccess);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [dialog, setDialog] = useState<Dialog>(null);
+  // «hozir» — render paytida emas, bir marta (sof render; sinov qolgan kunlari uchun)
+  const [now] = useState(() => new Date());
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
   }, [unauthorized, router]);
 
   const c = card.data?.company;
-  const suspending = c?.status !== "SUSPENDED";
   const notFound = card.error instanceof ApiError && card.error.status === 404;
-
-  function applyStatus() {
-    status.mutate(
-      { id, status: suspending ? "SUSPENDED" : "ACTIVE" },
-      {
-        onSuccess: () => toast({ tone: "success", title: suspending ? t("suspended") : t("activated") }),
-        onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("rowActions") }),
-        onSettled: () => setConfirming(false),
-      },
-    );
-  }
+  const plan = c ? tariffs.data?.find((p) => p.code === c.tariff) : undefined;
 
   return (
     <PlatformPage login={me.data?.login} active="companies">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
-        <Link href="/admin" className="inline-flex w-fit items-center gap-[6px] text-table text-link hover:underline">
+        <Link href="/admin" className="inline-flex w-fit items-center gap-[6px] text-table font-semibold text-link hover:underline">
           <Icon icon={ArrowLeft} size={16} />
           {t("toCompanies")}
         </Link>
@@ -68,114 +75,168 @@ export function CompanyCardScreen({ id }: { id: number }) {
         ) : card.isError ? (
           <ErrorState error={card.error} onRetry={() => void card.refetch()} />
         ) : !card.data || !c ? (
-          <div className="flex flex-col gap-[12px]" aria-busy>
-            <Skeleton className="h-[48px] w-1/2" />
-            <Skeleton className="h-[110px] w-full" />
-            <Skeleton className="h-[220px] w-full" />
+          <div className="flex flex-col gap-[12px]" aria-busy data-testid="card-loading">
+            <Skeleton className="h-[56px] w-1/2" />
+            <Skeleton className="h-[44px] w-full" />
+            <Skeleton className="h-[40px] w-full" />
+            <Skeleton className="h-[260px] w-full" />
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-end gap-[12px]">
-              <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
-                <div className="flex flex-wrap items-center gap-[10px]">
-                  <h1 className="text-page-title">{c.name}</h1>
-                  {c.status === "TRIAL" ? (
-                    <Badge tone="info" icon={Timer}>
-                      {c.trialEndsAt ? t("statusTrialUntil", { date: formatDate(new Date(c.trialEndsAt)) }) : t("statusTrial")}
-                    </Badge>
-                  ) : c.status === "SUSPENDED" ? (
-                    <Badge tone="neutral" icon={CirclePause}>
-                      {t("statusSuspended")}
-                    </Badge>
-                  ) : (
-                    <Badge tone="success" icon={CircleCheck}>
-                      {t("statusActive")}
-                    </Badge>
-                  )}
-                  {c.id === MAIN_COMPANY_ID ? <span className="text-caption text-text-secondary">{t("main")}</span> : null}
-                </div>
-                <p className="text-body text-text-secondary">
-                  {industryLabel(t, c.industry)} · {c.tin ? t("tin", { tin: c.tin }) : t("noTin")}
-                </p>
-              </div>
-              {c.id === MAIN_COMPANY_ID ? null : (
-                <Button variant="secondary" onClick={() => setConfirming(true)}>
-                  {suspending ? t("suspend") : t("activate")}
-                </Button>
-              )}
-            </div>
+            <Header
+              company={c}
+              permissions={me.data?.permissions ?? []}
+              tariffName={plan?.name ?? c.tariff}
+              tariffsReady={Boolean(tariffs.data)}
+              onDialog={setDialog}
+            />
 
-            <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
-              <KpiCard label={t("colEmployees")} icon={Users} value={formatQuantity(c.employees)} note={t("employeesNote")} />
-              <KpiCard
-                label={t("branches")}
-                icon={GitBranch}
-                value={card.data.branches == null ? "—" : formatQuantity(card.data.branches)}
-                note={
-                  card.data.branches == null
-                    ? t("branchesUnknown")
-                    : t("branchesActive", { n: formatQuantity(card.data.activeBranches ?? 0) })
+            {companyNotices(c, plan, now).map((n) => (
+              <NoticeBar key={n.kind} notice={n} />
+            ))}
+
+            <Tabs
+              aria-label={t("cardTabs")}
+              items={[
+                { key: "overview", label: t("tabOverview") },
+                { key: "modules", label: t("tabModules") },
+                { key: "log", label: t("tabLog") },
+              ]}
+              value={tab}
+              onChange={(k) => setTab(k as Tab)}
+            />
+
+            {tab === "overview" ? (
+              <>
+                {tariffs.isError ? (
+                  <ErrorState title={t("tariffsError")} error={tariffs.error} onRetry={() => void tariffs.refetch()} />
+                ) : null}
+                <CompanyOverview card={card.data} plan={plan} tariffsLoading={tariffs.isPending} />
+              </>
+            ) : tab === "modules" ? (
+              <ModulesCard companyId={c.id} canEdit={hasPlatformPermission(me.data, "companies.modules")} />
+            ) : (
+              <Card
+                title={t("recentAudit")}
+                flush
+                actions={
+                  hasPlatformPermission(me.data, "audit.view") ? (
+                    <Link className="text-table text-link hover:underline" href="/admin/audit">
+                      {t("auditAll")}
+                    </Link>
+                  ) : undefined
                 }
-                tone={card.data.branches == null ? "warning" : "default"}
-              />
-              <KpiCard
-                label={t("colLastActivity")}
-                icon={Clock}
-                value={c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}
-              />
-            </div>
+              >
+                {card.data.recentAudit.length === 0 ? (
+                  <EmptyState icon={Timer} title={t("logEmpty")} description={t("logEmptyText")} />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <AuditTable rows={card.data.recentAudit} showCompany={false} />
+                  </div>
+                )}
+              </Card>
+            )}
 
-            <Card title={t("cardDetails")}>
-              <dl className="grid grid-cols-1 gap-x-[24px] gap-y-[12px] text-table sm:grid-cols-2">
-                <Row label={t("colCreated")} value={formatDateTime(new Date(c.createdAt))} />
-                <Row label={t("createdBy")} value={card.data.createdBy ?? t("createdBySystem")} />
-                <Row label={t("companyId")} value={String(c.id)} />
-                <Row label={t("schema")} value={card.data.schema} />
-              </dl>
-              <p className="mt-[16px] text-caption text-text-secondary">{t("privacyNote")}</p>
-            </Card>
-
-            <TariffCard company={c} permissions={me.data?.permissions ?? []} />
-
-            <ModulesCard companyId={c.id} />
-
-            <Card
-              title={t("recentAudit")}
-              flush
-              actions={
-                <Link className="text-table text-link hover:underline" href="/admin/audit">
-                  {t("auditAll")}
-                </Link>
-              }
-            >
-              <div className="overflow-x-auto">
-                <AuditTable rows={card.data.recentAudit} showCompany={false} />
-              </div>
-            </Card>
+            {dialog === "tariff" && tariffs.data ? (
+              <TariffDialog company={c} tariffs={tariffs.data} onClose={() => setDialog(null)} />
+            ) : null}
+            {dialog === "trial" ? <TrialDialog company={c} onClose={() => setDialog(null)} /> : null}
+            {dialog === "status" ? <StatusDialog company={c} onClose={() => setDialog(null)} /> : null}
           </>
         )}
       </div>
-
-      <Modal
-        open={confirming && c !== undefined}
-        onClose={() => setConfirming(false)}
-        title={c ? t(suspending ? "suspendTitle" : "activateTitle", { name: c.name }) : ""}
-        tone={suspending ? "danger" : "default"}
-        size="sm"
-        primaryAction={{ label: suspending ? t("suspend") : t("activate"), onClick: applyStatus, loading: status.isPending }}
-        secondaryAction={{ label: t("back"), onClick: () => setConfirming(false) }}
-      >
-        <p className="text-body text-text-secondary">{suspending ? t("suspendText") : t("activateText")}</p>
-      </Modal>
     </PlatformPage>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Header({
+  company: c,
+  permissions,
+  tariffName,
+  tariffsReady,
+  onDialog,
+}: {
+  company: CompanyRow;
+  permissions: readonly string[];
+  tariffName: string;
+  tariffsReady: boolean;
+  onDialog: (d: Dialog) => void;
+}) {
+  const t = useTranslations("platform");
+  const suspended = c.status === "SUSPENDED";
+  const canTariff = permissions.includes("companies.tariff") && tariffsReady;
+  const canTrial = permissions.includes("companies.trial") && c.status === "TRIAL" && trialDaysLeft(c.createdAt, c.trialEndsAt) > 0;
+  const canStatus = permissions.includes("companies.suspend") && c.id !== MAIN_COMPANY_ID;
+
+  // Asosiy tugma: toʻxtatilgan — qayta faollashtirish, aks holda — tarifni oʻzgartirish (dizayn I3)
+  const primary = suspended && canStatus ? "status" : canTariff ? "tariff" : null;
+  const menu: RowMenuItem[] = [];
+  if (canTrial)
+    menu.push({
+      key: "trial",
+      label: t("trialExtendLong"),
+      icon: <Icon icon={CalendarPlus} size={16} />,
+      onSelect: () => onDialog("trial"),
+    });
+  if (canTariff && primary !== "tariff")
+    menu.push({ key: "tariff", label: t("tariffChange"), icon: <Icon icon={Package} size={16} />, onSelect: () => onDialog("tariff") });
+  if (canStatus && !suspended)
+    menu.push({ key: "stop", label: t("stopTitle"), icon: <Icon icon={CirclePause} size={16} />, onSelect: () => onDialog("status") });
+
   return (
-    <div className="flex flex-col gap-[2px]">
-      <dt className="text-caption text-text-secondary">{label}</dt>
-      <dd className="text-text-primary">{value}</dd>
+    <div className="flex flex-wrap items-start justify-between gap-[24px]">
+      <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-[8px]">
+        <div className="flex flex-wrap items-center gap-[12px]">
+          <h1 className="text-page-title">{c.name}</h1>
+          {c.status === "TRIAL" ? (
+            <Badge tone="info" icon={Timer}>
+              {c.trialEndsAt ? t("statusTrialUntil", { date: formatDate(new Date(c.trialEndsAt)) }) : t("statusTrial")}
+            </Badge>
+          ) : suspended ? (
+            <Badge tone="neutral" icon={CirclePause}>
+              {t("statusSuspended")}
+            </Badge>
+          ) : (
+            <Badge tone="success" icon={CircleCheck}>
+              {t("statusActive")}
+            </Badge>
+          )}
+          <Badge tone="neutral" icon={Package}>
+            {tariffName}
+          </Badge>
+          {c.id === MAIN_COMPANY_ID ? <span className="text-caption text-text-secondary">{t("main")}</span> : null}
+        </div>
+        <p className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px] text-caption text-text-secondary">
+          <span>
+            {t("tinShort")} <span className="font-mono text-text-primary">{c.tin ?? "—"}</span>
+          </span>
+          <span aria-hidden>·</span>
+          <span>{industryLabel(t, c.industry)}</span>
+          <span aria-hidden>·</span>
+          <span>
+            {t("registered")} <span className="font-mono text-text-primary">{formatDate(new Date(c.createdAt))}</span>
+          </span>
+          <span aria-hidden>·</span>
+          <span>
+            {t("colLastActivity")}{" "}
+            <span className={c.lastActivity ? "font-mono text-text-primary" : "text-text-primary"}>
+              {c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}
+            </span>
+          </span>
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-[8px]">
+        {menu.length > 0 ? <RowMenu items={menu} label={t("moreActions")} trigger={{ icon: ChevronDown, text: t("moreActions") }} /> : null}
+        {primary === "status" ? (
+          <Button icon={CirclePlay} onClick={() => onDialog("status")}>
+            {t("reactTitle")}
+          </Button>
+        ) : primary === "tariff" ? (
+          <Button icon={Package} onClick={() => onDialog("tariff")}>
+            {t("tariffChange")}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

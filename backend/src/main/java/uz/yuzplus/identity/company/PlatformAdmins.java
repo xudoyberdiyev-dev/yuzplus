@@ -261,15 +261,35 @@ public class PlatformAdmins {
                 .param("d", json(details)).param("ip", ip).update());
     }
 
-    private static String json(Map<String, ?> m) {
+    static String json(Map<String, ?> m) {
         StringBuilder sb = new StringBuilder("{");
         m.forEach((k, v) -> {
             if (sb.length() > 1) {
                 sb.append(',');
             }
-            sb.append('"').append(k).append("\":\"").append(String.valueOf(v).replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            sb.append('"');
+            escape(sb, k);
+            sb.append("\":\"");
+            escape(sb, String.valueOf(v));
+            sb.append('"');
         });
         return sb.append('}').toString();
+    }
+
+    /** JSON satri: qoʻshtirnoq, teskari chiziq va boshqaruv belgilari (TAB, yangi qator …) ekranlanadi; NUL tashlanadi (jsonb uni qabul qilmaydi). */
+    static void escape(StringBuilder sb, String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '"' || ch == '\\') {
+                sb.append('\\').append(ch);
+            } else if (ch == 0) {
+                continue;
+            } else if (ch < 0x20) {
+                sb.append(String.format("\\u%04x", (int) ch));
+            } else {
+                sb.append(ch);
+            }
+        }
     }
 
     private String encrypt(String plain) {

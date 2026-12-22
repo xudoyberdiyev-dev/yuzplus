@@ -27,8 +27,9 @@ import {
  * KS1: kompaniya kartasidagi «Modullar» (dizayn `design/kop-sohalilik/`): umumiy yadro — doim; har modul alohida yoqiladi/oʻchiriladi.
  * Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. «Tez orada» modullar yoqilmaydi.
  * KS1-2: oʻchirishdan oldin tasdiq oynasi — nima yopilishi va maʼlumot saqlanishi aytiladi.
+ * SA2-4: `companies.modules` ruxsati boʻlmasa — faqat koʻrish (kalitlar oʻchiq; tekshiruv serverda ham).
  */
-export function ModulesCard({ companyId }: { companyId: number }) {
+export function ModulesCard({ companyId, canEdit = true }: { companyId: number; canEdit?: boolean }) {
   const t = useTranslations("platform");
   const q = useCompanyModules(companyId, true);
   const set = useSetCompanyModule();
@@ -100,7 +101,7 @@ export function ModulesCard({ companyId }: { companyId: number }) {
                         : t(`m_${key}_d`)
                   }
                   checked={r.enabled}
-                  disabled={!r.available || (!r.inTariff && !r.enabled) || (set.isPending && set.variables?.key === r.key)}
+                  disabled={!canEdit || !r.available || (!r.inTariff && !r.enabled) || (set.isPending && set.variables?.key === r.key)}
                   onChange={(v) => (v ? change(r.key, true) : setOffKey(key))}
                 />
               </li>
@@ -116,7 +117,7 @@ export function ModulesCard({ companyId }: { companyId: number }) {
             options={[{ value: "auto", label: t("termAuto") }, ...TERMS.map((v) => ({ value: v, label: t(`term_${v}`) }))]}
             value={term.data.term ?? "auto"}
             onChange={changeTerm}
-            disabled={setTerm.isPending}
+            disabled={!canEdit || setTerm.isPending}
           />
         </div>
       ) : null}
