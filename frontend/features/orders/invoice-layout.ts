@@ -1,3 +1,4 @@
+import { qtyTotals } from "@/features/qty/use-qty-scale";
 import type { components } from "@/lib/api/schema";
 
 /**
@@ -43,25 +44,34 @@ export function centsText(c: bigint): string {
 export type ViewLine =
   | { kind: "section"; index: number; title: string; count: number }
   | { kind: "row"; index: number; no: number; item: number }
-  | { kind: "subtotal"; section: number; qty: number; sum: string };
+  | { kind: "subtotal"; section: number; qty: string; sum: string };
+
+/** KS5-5: qatorlar jami miqdori matni — butunlari bitta son, kasr birlikdagilari birlik boʻyicha («12 · 3,500 kg»). */
+export function formQtyText(rows: readonly FormRow[]): string {
+  return qtyTotals(
+    rows.map((r, i) => ({ productId: i, qty: r.qty })),
+    (i) => rows[i].qtyScale ?? 0,
+    (i) => rows[i].unit ?? undefined,
+  );
+}
 
 export function viewLines(rows: FormRow[], total: (r: FormRow) => string): ViewLine[] {
   const out: ViewLine[] = [];
   let no = 0;
   let item = 0;
-  let open: { at: number; section: number; qty: number; sum: bigint; count: number } | null = null;
+  let open: { at: number; section: number; rows: FormRow[]; sum: bigint; count: number } | null = null;
   const close = () => {
     if (!open) return;
     const head = out[open.at];
     if (head.kind === "section") head.count = open.count;
-    if (open.count > 0) out.push({ kind: "subtotal", section: open.section, qty: open.qty, sum: centsText(open.sum) });
+    if (open.count > 0) out.push({ kind: "subtotal", section: open.section, qty: formQtyText(open.rows), sum: centsText(open.sum) });
     open = null;
   };
   rows.forEach((r, index) => {
     if (isSection(r)) {
       close();
       out.push({ kind: "section", index, title: r.name, count: 0 });
-      open = { at: out.length - 1, section: index, qty: 0, sum: 0n, count: 0 };
+      open = { at: out.length - 1, section: index, rows: [], sum: 0n, count: 0 };
       return;
     }
     const itemNo = item++;
@@ -69,7 +79,7 @@ export function viewLines(rows: FormRow[], total: (r: FormRow) => string): ViewL
     out.push({ kind: "row", index, no: ++no, item: itemNo });
     if (open) {
       open.count++;
-      open.qty += r.qty;
+      open.rows.push(r);
       open.sum += cents(total(r));
     }
   });
@@ -78,15 +88,15 @@ export function viewLines(rows: FormRow[], total: (r: FormRow) => string): ViewL
 }
 
 /** Faylga chiqadigan jami (olib tashlanganlar va boʻlim sarlavhalarisiz). */
-export function grandTotal(rows: FormRow[], total: (r: FormRow) => string): { qty: number; sum: string } {
-  let qty = 0;
+export function grandTotal(rows: FormRow[], total: (r: FormRow) => string): { qty: string; sum: string } {
+  const items: FormRow[] = [];
   let sum = 0n;
   for (const r of rows) {
     if (isSection(r) || isRemoved(r)) continue;
-    qty += r.qty;
+    items.push(r);
     sum += cents(total(r));
   }
-  return { qty, sum: centsText(sum) };
+  return { qty: formQtyText(items), sum: centsText(sum) };
 }
 
 /** FT2: tanlangan qatorlarni olib tashlash / qaytarish. */

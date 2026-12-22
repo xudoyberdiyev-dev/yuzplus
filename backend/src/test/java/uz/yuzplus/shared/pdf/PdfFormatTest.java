@@ -24,9 +24,9 @@ class PdfFormatTest {
     void qtyTotalSumsSameScaleAndGroupsMixed() {
         assertThat(PdfFormat.qtyTotal(List.of(new PdfFormat.Qty(10, 0, "dona"), new PdfFormat.Qty(1240, 0, "quti"))))
                 .isEqualTo("1" + NB + "250");
-        assertThat(PdfFormat.qtyTotal(List.of(new PdfFormat.Qty(1500, 3, "kg"), new PdfFormat.Qty(2000, 3, "kg")))).isEqualTo("3,500");
+        assertThat(PdfFormat.qtyTotal(List.of(new PdfFormat.Qty(1500, 3, "kg"), new PdfFormat.Qty(2000, 3, "kg")))).isEqualTo("3,500" + NB + "kg");
         assertThat(PdfFormat.qtyTotal(List.of(new PdfFormat.Qty(12, 0, "dona"), new PdfFormat.Qty(1500, 3, "kg"),
-                new PdfFormat.Qty(2000, 3, "kg")))).isEqualTo("12 dona · 3,500 kg");
+                new PdfFormat.Qty(2000, 3, "kg")))).isEqualTo("12 · 3,500" + NB + "kg");
         assertThat(PdfFormat.qtyTotal(List.of())).isEqualTo("0");
     }
 }

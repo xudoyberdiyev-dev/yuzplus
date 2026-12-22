@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { changedCells } from "./invoice-forms";
 import {
+  formQtyText,
   addSection,
   duplicate,
   grandTotal,
@@ -26,10 +27,10 @@ describe("FT faktura tahriri", () => {
       { kind: "row", index: 0, no: 1, item: 0 },
       { kind: "section", index: 1, title: "ДОРИ", count: 1 },
       { kind: "row", index: 2, no: 2, item: 1 },
-      { kind: "subtotal", section: 1, qty: 3, sum: "30.00" },
+      { kind: "subtotal", section: 1, qty: "3", sum: "30.00" },
       { kind: "section", index: 4, title: "БОШҚА", count: 0 },
     ]);
-    expect(grandTotal(rows, total)).toEqual({ qty: 5, sum: "50.00" });
+    expect(grandTotal(rows, total)).toEqual({ qty: "5", sum: "50.00" });
   });
 
   it("olib tashlash va qaytarish; boʻlim sarlavhasi olib tashlanmaydi", () => {
@@ -99,5 +100,14 @@ describe("FT faktura tahriri", () => {
     const orig = [r("A"), r("B")];
     expect(changedCells([sectionRow("S"), r("A"), r("B")], orig)).toBe(1);
     expect(changedCells([r("A"), { ...r("B"), removed: true, extra: { x1: "Aksiya", x2: " " } }], orig)).toBe(2);
+  });
+});
+
+describe("formQtyText (KS5)", () => {
+  it("butunlarni qoʻshadi, kasr birlikni nomi bilan guruhlaydi", () => {
+    expect(formQtyText([r("a", 12), r("b", 3)])).toBe("15");
+    expect(
+      formQtyText([r("a", 12), { name: "b", qty: 1500, qtyScale: 3, unit: "kg" }, { name: "c", qty: 2000, qtyScale: 3, unit: "kg" }]),
+    ).toBe("12 · 3,500\u00a0kg");
   });
 });
