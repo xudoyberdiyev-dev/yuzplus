@@ -16,7 +16,7 @@ import { useMe } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity, formatTime } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { CodesOwnerValue } from "./codes-owner";
 import { useOrderHistory, type OrderDetail } from "./api";
 import { formatPct } from "./discount";
@@ -412,9 +412,9 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
   const [tab, setTab] = useState(() => (params.get("tab") === "comments" ? "comments" : "order"));
   const commentsLabel = useCommentsTabLabel("ORDER", doc.id);
   const [open, setOpen] = useState<Record<number, boolean>>({});
-  const { of: scaleOf } = useQtyScale();
-  // KS5: jami — faqat butun (dona) birlikdagi qatorlar; turli kasr birliklar yigʻindisi KS5-5 da
-  const totalQty = doc.lines.reduce((n, l) => n + (scaleOf(l.productId) === 0 ? l.qty : 0), 0);
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
+  // KS5-5: jami birlik boʻyicha — «12 · 3,500 kg» (turli birliklar qoʻshilmaydi)
+  const totalQty = qtyTotals(doc.lines, scaleOf, unitOf);
   const pay = t(`paymentType.${doc.paymentType}`);
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -562,7 +562,7 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
               </div>
               <div className="flex gap-1.5">
                 <dt className="text-text-secondary">{t("entry.tQty")}</dt>
-                <dd className="tabular-nums">{formatQuantity(totalQty)}</dd>
+                <dd className="tabular-nums">{totalQty}</dd>
               </div>
               <div className="flex gap-1.5">
                 <dt className="text-text-secondary">{t("entry.tGross")}</dt>

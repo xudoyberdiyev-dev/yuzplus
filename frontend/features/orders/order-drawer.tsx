@@ -46,7 +46,7 @@ import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime, formatMoney, formatQuantity, hasExpiry, parseQuantity, qtyText } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   APPROVE_BRANCH,
   APPROVE_DIRECTOR,
@@ -183,7 +183,7 @@ function Editor({
 }) {
   const t = useTranslations("orders");
   const me = useMe();
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const v2 = useFeature("new_features");
   const warehouses = useWarehouses();
   const save = useSaveOrder();
@@ -451,8 +451,12 @@ function Editor({
     errors: doc?.issues.filter((i) => i.level === "ERROR").length ?? 0,
     warnings: doc?.issues.filter((i) => i.level !== "ERROR").length ?? 0,
   };
-  // KS5: jami — faqat butun (dona) birlikdagi qatorlar; turli kasr birliklar yigʻindisi KS5-5 da
-  const totalQty = lines.reduce((n, l) => n + (scaleOf(l.productId) === 0 ? (parseQuantity(l.qty) ?? 0) : 0), 0);
+  // KS5-5: jami birlik boʻyicha — «12 · 3,500 kg» (turli birliklar qoʻshilmaydi; notoʻgʻri kiritilgan qator — 0)
+  const totalQty = qtyTotals(
+    lines.map((l) => ({ productId: l.productId, qty: parseQuantity(l.qty, scaleOf(l.productId)) ?? 0 })),
+    scaleOf,
+    unitOf,
+  );
   // «Mahsulot qoʻshish» (Alt+K) — katalog: narx va qoldiq mijoz shartiga bogʻliq, shuning uchun avval mijoz va ombor
   function openCatalog() {
     if (!customer) return toast({ tone: "warning", title: t("customer.needCustomer") });
@@ -1073,7 +1077,7 @@ function Editor({
             </div>
             <div className="flex gap-1.5">
               <dt className="text-text-secondary">{t("entry.tQty")}</dt>
-              <dd className="tabular-nums">{formatQuantity(totalQty)}</dd>
+              <dd className="tabular-nums">{totalQty}</dd>
             </div>
             <div className="flex gap-1.5">
               <dt className="text-text-secondary">{t("entry.tGross")}</dt>

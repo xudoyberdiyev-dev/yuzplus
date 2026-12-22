@@ -45797,9 +45797,16 @@
               "format" : "int32"
             },
             "description" : "Mahsulot ID → birlik aniqligi (1..3). Roʻyxatda yoʻq mahsulot — butun (0). API dagi miqdorlar butun «kichik birlik»da: haqiqiy = miqdor / 10^aniqlik"
+          },
+          "units" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "KS5-5: shu mahsulotlar birligining qisqa nomi (yoʻq boʻlsa — nomi), hujjat jami miqdorini birlik boʻyicha guruhlash uchun («12 dona · 3,5 kg»)"
           }
         },
-        "required" : [ "scales" ]
+        "required" : [ "scales", "units" ]
       },
       "QueueInfo" : {
         "type" : "object",

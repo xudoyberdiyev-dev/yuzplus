@@ -20076,6 +20076,10 @@ export interface components {
             scales: {
                 [key: string]: number;
             };
+            /** @description KS5-5: shu mahsulotlar birligining qisqa nomi (yoʻq boʻlsa — nomi), hujjat jami miqdorini birlik boʻyicha guruhlash uchun («12 dona · 3,5 kg») */
+            units: {
+                [key: string]: string;
+            };
         };
         /** @description NQ: navbat va kutish holati (faqat yoʻlga chiqmagan buyurtmalar uchun) */
         QueueInfo: {
