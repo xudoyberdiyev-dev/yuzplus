@@ -67,7 +67,7 @@ class PlatformBillingController {
     @PostMapping("/invoices/{id}/cancel")
     @PreAuthorize("@platformAdmins.can('billing.manage')")
     @Operation(summary = "SA3: hisob-fakturani bekor qilish", description = "Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). "
-            + "Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi — 409.")
+            + "Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.")
     PlatformBilling.BillingInvoice cancelInvoice(@PathVariable long id, @Valid @RequestBody CancelBillingInvoice body, HttpServletRequest request) {
         return billing.cancelInvoice(id, body.reason(), admins.currentAccountId(), request.getRemoteAddr());
     }

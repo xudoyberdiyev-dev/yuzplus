@@ -15184,7 +15184,7 @@
     },
     "/api/platform/invoices/{id}/cancel" : {
       "post" : {
-        "description" : "Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi — 409.",
+        "description" : "Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.",
         "operationId" : "cancelInvoice",
         "parameters" : [ {
           "in" : "path",
