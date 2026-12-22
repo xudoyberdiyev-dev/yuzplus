@@ -9,12 +9,16 @@ import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api/client";
-import { INDUSTRIES, isValidTin, useCreateCompany, type CreatedCompany, type Industry } from "./api";
+import { formatMoney, formatQuantity } from "@/lib/format";
+import { INDUSTRIES, isValidTin, useCreateCompany, useTariffs, type CreatedCompany, type Industry } from "./api";
 import { industryLabel, industryTemplate } from "./industry";
 
 type Errors = Partial<Record<"name" | "tin" | "directorName", string>>;
 
-const EMPTY = { name: "", tin: "", industry: "PHARMA" as Industry, directorName: "" };
+const EMPTY = { name: "", tin: "", industry: "PHARMA" as Industry, directorName: "", tariff: "BUSINESS", trialDays: "14" };
+
+/** SA2: sinov 14–30 kun (Qoidalar «Sinov»). */
+const TRIAL_OPTIONS = ["14", "21", "30"];
 
 /**
  * «Yangi kompaniya» (SA0-5 minimal ustasi): nomi, STIR, soha, Direktor ismi → boʻsh kompaniya.
@@ -29,6 +33,11 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
   const [created, setCreated] = useState<CreatedCompany | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const template = industryTemplate(form.industry);
+  const tariffs = useTariffs(open);
+  const plan = tariffs.data?.find((p) => p.code === form.tariff);
+  // SA2: soha shablonidan faqat tarifga kirgan modullar yoqiladi
+  const modules = plan ? template.modules.filter((m) => plan.modules.includes(m)) : template.modules;
+  const pharmaWithoutMarking = form.industry === "PHARMA" && plan !== undefined && !plan.modules.includes("mod_marking");
 
   function close() {
     setForm(EMPTY);
@@ -48,7 +57,14 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
     if (Object.keys(next).length > 0) return;
     setServerError(null);
     create.mutate(
-      { name: form.name.trim(), tin: form.tin.trim() || undefined, industry: form.industry, directorName: form.directorName.trim() },
+      {
+        name: form.name.trim(),
+        tin: form.tin.trim() || undefined,
+        industry: form.industry,
+        directorName: form.directorName.trim(),
+        tariff: form.tariff,
+        trialDays: Number(form.trialDays),
+      },
       {
         onSuccess: setCreated,
         onError: (e) => setServerError(e instanceof ApiError ? e.message : t("nameRequired")),
@@ -115,11 +131,38 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
         />
         {template.ready ? (
           <p className="-mt-[8px] text-caption text-text-secondary" data-testid="industry-modules">
-            {t("industryModules", { list: template.modules.map((m) => t(`m_${m}`)).join(" · ") })}
+            {t("industryModules", { list: modules.map((m) => t(`m_${m}`)).join(" · ") })}
           </p>
         ) : (
           <Alert tone="info" title={t("industrySoon")} />
         )}
+        <Select
+          label={t("colTariff")}
+          options={(tariffs.data ?? [])
+            .filter((p) => p.status === "ACTIVE")
+            .map((p) => ({ value: p.code, label: p.price ? `${p.name} · ${t("perMonth", { sum: formatMoney(p.price) })}` : p.name }))}
+          value={form.tariff}
+          onChange={(v) => v && setForm((f) => ({ ...f, tariff: v }))}
+          disabled={!tariffs.data}
+          required
+        />
+        {plan ? (
+          <p className="-mt-[8px] text-caption text-text-secondary">
+            {t("tariffLimitsShort", {
+              b: formatQuantity(plan.maxBranches),
+              u: formatQuantity(plan.maxUsers),
+              w: formatQuantity(plan.maxWarehouses),
+            })}
+          </p>
+        ) : null}
+        {pharmaWithoutMarking ? <Alert tone="warning" title={t("pharmaNoMarking")} /> : null}
+        <Select
+          label={t("trialDays")}
+          options={TRIAL_OPTIONS.map((d) => ({ value: d, label: t("daysN", { n: Number(d) }) }))}
+          value={form.trialDays}
+          onChange={(v) => v && setForm((f) => ({ ...f, trialDays: v }))}
+          required
+        />
         <TextField
           label={t("directorName")}
           value={form.directorName}

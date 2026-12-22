@@ -130,6 +130,8 @@
   "moduleAlways": "doim",
   "moduleSoon": "tez orada",
   "moduleNotInTariff": "tarifga kirmaydi — avval tarifni oʻzgartiring",
+  "tariffLimitsShort": "{b} filial · {u} foydalanuvchi · {w} ombor",
+  "pharmaNoMarking": "Farmatsevtika uchun markirovka («Asl belgisi») majburiy, bu tarifda u yoʻq. Biznes tarifini tavsiya qilamiz; shu tarif bilan ham davom etish mumkin.",
   "tariffTitle": "Tarif va limitlar",
   "trialExtend": "Sinovni uzaytirish",
   "tariffChange": "Tarifni oʻzgartirish",
