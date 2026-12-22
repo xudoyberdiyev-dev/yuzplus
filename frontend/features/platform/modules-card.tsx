@@ -92,9 +92,15 @@ export function ModulesCard({ companyId }: { companyId: number }) {
               <li key={r.key} className="border-b border-border py-[8px] last:border-b-0" data-testid={`module-${r.key}`}>
                 <Switch
                   label={t(`m_${key}`)}
-                  description={r.available ? t(`m_${key}_d`) : `${t(`m_${key}_d`)} · ${t("moduleSoon")}`}
+                  description={
+                    !r.available
+                      ? `${t(`m_${key}_d`)} · ${t("moduleSoon")}`
+                      : !r.inTariff
+                        ? `${t(`m_${key}_d`)} · ${t("moduleNotInTariff")}`
+                        : t(`m_${key}_d`)
+                  }
                   checked={r.enabled}
-                  disabled={!r.available || (set.isPending && set.variables?.key === r.key)}
+                  disabled={!r.available || (!r.inTariff && !r.enabled) || (set.isPending && set.variables?.key === r.key)}
                   onChange={(v) => (v ? change(r.key, true) : setOffKey(key))}
                 />
               </li>

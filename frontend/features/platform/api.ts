@@ -17,6 +17,7 @@ export type CompanyCard = components["schemas"]["CompanyCard"];
 export type AuditRow = components["schemas"]["PlatformAuditRow"];
 export type AuditPage = components["schemas"]["PlatformAuditPage"];
 export type CompanyModuleRow = components["schemas"]["CompanyModuleRow"];
+export type TariffRow = components["schemas"]["TariffRow"];
 
 export const INDUSTRIES: Industry[] = ["PHARMA", "FMCG", "HOUSEHOLD", "BUILDING", "OTHER"];
 
@@ -133,6 +134,15 @@ export function useCompanies(enabled: boolean) {
   return useQuery({
     queryKey: PLATFORM_COMPANIES_KEY,
     queryFn: () => unwrap(api.GET("/api/platform/companies")),
+    enabled,
+  });
+}
+
+/** SA2: tariflar (limitlar, modullar; narx — faqat «tariffs.view» ruxsati bilan). */
+export function useTariffs(enabled: boolean) {
+  return useQuery({
+    queryKey: ["platform", "tariffs"] as const,
+    queryFn: () => unwrap(api.GET("/api/platform/tariffs")),
     enabled,
   });
 }

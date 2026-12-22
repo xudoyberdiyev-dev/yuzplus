@@ -14661,6 +14661,45 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/companies/{id}/tariff" : {
+      "put" : {
+        "description" : "Sabab majburiy. Yangi tarifga kirmagan yoqilgan modullar oʻchiriladi (maʼlumot saqlanadi). Arxivlangan tarifga oʻtkazib boʻlmaydi. Platforma auditiga yoziladi.",
+        "operationId" : "changeTariff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TariffChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TariffChanged"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA2: kompaniya tarifini oʻzgartirish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies/{id}/term" : {
       "get" : {
         "description" : "«Dori» / «Tovar» / «Mahsulot» — ilova matnlarida.",
@@ -14724,6 +14763,45 @@
           }
         },
         "summary" : "KS3: kompaniya atamasini oʻrnatish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/trial" : {
+      "post" : {
+        "description" : "Faqat «Sinov» holatida; jami sinov yaratilgandan koʻpi bilan 30 kun. Sabab majburiy, platforma auditiga yoziladi.",
+        "operationId" : "extendTrial",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TrialExtend"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TrialExtended"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA2: sinovni uzaytirish",
         "tags" : [ "platform" ]
       }
     },
@@ -15323,6 +15401,29 @@
           }
         },
         "summary" : "SA1-2: qayta yoqish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/tariffs" : {
+      "get" : {
+        "description" : "Limitlar va modullar; narxlar faqat «tariffs.view» ruxsati bilan.",
+        "operationId" : "tariffs",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TariffRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA2: tariflar",
         "tags" : [ "platform" ]
       }
     },
@@ -31558,12 +31659,16 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "inTariff" : {
+            "type" : "boolean",
+            "description" : "SA2: kompaniya tarifiga kiritilganmi (false — yoqib boʻlmaydi, tarifni oshirish kerak)"
+          },
           "key" : {
             "type" : "string",
             "description" : "Modul kaliti, masalan «mod_marking»"
           }
         },
-        "required" : [ "available", "enabled", "key" ]
+        "required" : [ "available", "enabled", "inTariff", "key" ]
       },
       "CompanyNameRequest" : {
         "type" : "object",
@@ -31668,6 +31773,11 @@
       "CompanyRow" : {
         "type" : "object",
         "properties" : {
+          "branches" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA2: faol filiallar (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -31693,11 +31803,25 @@
           "status" : {
             "type" : "string"
           },
+          "tariff" : {
+            "type" : "string",
+            "description" : "SA2: tarif kodi (START, BUSINESS, CORPORATE …)"
+          },
           "tin" : {
             "type" : "string"
+          },
+          "trialEndsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "SA2: sinov tugashi (faqat «Sinov» holatida)"
+          },
+          "warehouses" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA2: faol omborlar"
           }
         },
-        "required" : [ "createdAt", "employees", "id", "industry", "name", "status" ]
+        "required" : [ "createdAt", "employees", "id", "industry", "name", "status", "tariff" ]
       },
       "CompanySupportRequest" : {
         "type" : "object",
@@ -40792,8 +40916,17 @@
             "type" : "string",
             "minLength" : 1
           },
+          "tariff" : {
+            "type" : "string",
+            "description" : "SA2: tarif kodi; null — Korporativ"
+          },
           "tin" : {
             "type" : "string"
+          },
+          "trialDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "SA2: sinov kuni, 14–30; null — 14"
           }
         },
         "required" : [ "directorName", "industry", "name" ]
@@ -52898,6 +53031,92 @@
         },
         "required" : [ "branch", "id", "name" ]
       },
+      "TariffChange" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "tariff" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "reason", "tariff" ]
+      },
+      "TariffChanged" : {
+        "type" : "object",
+        "properties" : {
+          "disabledModules" : {
+            "type" : "array",
+            "description" : "Yangi tarifga kirmagani uchun oʻchirilgan modullar (maʼlumot oʻchmaydi — faqat yashiriladi)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "tariff" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "disabledModules", "tariff" ]
+      },
+      "TariffRow" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "companies" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Shu tarifdagi kompaniyalar soni"
+          },
+          "extraBranchPrice" : {
+            "type" : "string",
+            "description" : "Har qoʻshimcha filial, soʻm/oy; ruxsatsizlarga — null"
+          },
+          "extraUserPrice" : {
+            "type" : "string",
+            "description" : "Har qoʻshimcha foydalanuvchi, soʻm/oy; ruxsatsizlarga — null"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "maxBranches" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxUsers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxWarehouses" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modules" : {
+            "type" : "array",
+            "description" : "Tarifga kiritilgan modul kalitlari («mod_marking» …)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "string",
+            "description" : "Oylik narx, soʻm («750000.00»); ruxsatsizlarga — null"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "ARCHIVED" ]
+          }
+        },
+        "required" : [ "code", "companies", "id", "maxBranches", "maxUsers", "maxWarehouses", "modules", "name", "status" ]
+      },
       "TaskItem" : {
         "type" : "object",
         "properties" : {
@@ -53814,6 +54033,32 @@
           }
         },
         "required" : [ "branch", "branchId", "level", "products", "qty" ]
+      },
+      "TrialExtend" : {
+        "type" : "object",
+        "properties" : {
+          "days" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 16,
+            "minimum" : 1
+          },
+          "reason" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "days", "reason" ]
+      },
+      "TrialExtended" : {
+        "type" : "object",
+        "properties" : {
+          "trialEndsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "trialEndsAt" ]
       },
       "TripAdvance" : {
         "type" : "object",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CircleCheck, CirclePause, Plus } from "lucide-react";
+import { Building2, CircleCheck, CirclePause, Plus, Timer, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,12 +11,27 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
 import { toast } from "@/components/ui/toast";
-import { MAIN_COMPANY_ID, useCompanies, useCompanyStatus, usePlatformMe, type CompanyRow } from "@/features/platform/api";
+import { MAIN_COMPANY_ID, useCompanies, useCompanyStatus, usePlatformMe, useTariffs, type CompanyRow } from "@/features/platform/api";
 import { industryLabel } from "@/features/platform/industry";
 import { NewCompanyModal } from "@/features/platform/new-company-modal";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+
+/** SA2: «ishlatilgan / limit»; limitdan oshsa — ogohlantirish (oshish toʻlovi SA3 hisob-fakturasida). */
+function UsageCell({ used, limit }: { used: number | null | undefined; limit: number | undefined }) {
+  const t = useTranslations("platform");
+  if (used === null || used === undefined) return <span className="text-text-secondary">—</span>;
+  if (limit === undefined) return <>{formatQuantity(used)}</>;
+  const over = used > limit;
+  return (
+    <span className={over ? "inline-flex items-center gap-[4px] text-warning" : undefined}>
+      {over ? <TriangleAlert size={14} strokeWidth={1.5} aria-hidden /> : null}
+      {t("usage", { used: formatQuantity(used), limit: formatQuantity(limit) })}
+      {over ? <span className="sr-only">{t("overLimit")}</span> : null}
+    </span>
+  );
+}
 
 /**
  * Super admin: kompaniyalar roʻyxati (design/superadmin «Kompaniyalar», SA0 minimal).
@@ -28,6 +43,8 @@ export function CompaniesScreen() {
   const me = usePlatformMe();
   const unauthorized = me.error instanceof ApiError && (me.error.isUnauthorized || me.error.isForbidden);
   const companies = useCompanies(me.isSuccess);
+  const tariffs = useTariffs(me.isSuccess);
+  const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
   const [creating, setCreating] = useState(false);
@@ -88,12 +105,14 @@ export function CompaniesScreen() {
           ) : companies.data.companies.length === 0 ? (
             <EmptyState icon={Building2} title={t("emptyTitle")} description={t("emptyText")} />
           ) : (
-            <table className="w-full min-w-[880px] text-table">
+            <table className="w-full min-w-[1040px] text-table">
               <thead className="bg-table-header text-left text-text-secondary">
                 <tr>
                   <th className="px-[16px] py-[10px] font-medium">{t("colCompany")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colIndustry")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colTariff")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colStatus")}</th>
+                  <th className="px-[16px] py-[10px] text-right font-medium">{t("colBranches")}</th>
                   <th className="px-[16px] py-[10px] text-right font-medium">{t("colEmployees")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colLastActivity")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colCreated")}</th>
@@ -113,8 +132,13 @@ export function CompaniesScreen() {
                       <div className="text-caption text-text-secondary">{c.tin ? t("tin", { tin: c.tin }) : t("noTin")}</div>
                     </td>
                     <td className="px-[16px] py-[10px]">{industryLabel(t, c.industry)}</td>
+                    <td className="px-[16px] py-[10px]">{tariffOf(c.tariff)?.name ?? c.tariff}</td>
                     <td className="px-[16px] py-[10px]">
-                      {c.status === "SUSPENDED" ? (
+                      {c.status === "TRIAL" ? (
+                        <Badge tone="info" icon={Timer}>
+                          {c.trialEndsAt ? t("statusTrialUntil", { date: formatDate(new Date(c.trialEndsAt)) }) : t("statusTrial")}
+                        </Badge>
+                      ) : c.status === "SUSPENDED" ? (
                         <Badge tone="neutral" icon={CirclePause}>
                           {t("statusSuspended")}
                         </Badge>
@@ -124,7 +148,12 @@ export function CompaniesScreen() {
                         </Badge>
                       )}
                     </td>
-                    <td className="px-[16px] py-[10px] text-right tabular-nums">{formatQuantity(c.employees)}</td>
+                    <td className="px-[16px] py-[10px] text-right tabular-nums">
+                      <UsageCell used={c.branches} limit={tariffOf(c.tariff)?.maxBranches} />
+                    </td>
+                    <td className="px-[16px] py-[10px] text-right tabular-nums">
+                      <UsageCell used={c.employees} limit={tariffOf(c.tariff)?.maxUsers} />
+                    </td>
                     <td className="px-[16px] py-[10px]">{c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}</td>
                     <td className="px-[16px] py-[10px]">{formatDateTime(new Date(c.createdAt))}</td>
                     <td className="px-[16px] py-[10px] text-right">

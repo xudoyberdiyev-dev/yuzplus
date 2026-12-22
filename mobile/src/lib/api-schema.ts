@@ -6756,6 +6756,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/companies/{id}/tariff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA2: kompaniya tarifini oʻzgartirish
+         * @description Sabab majburiy. Yangi tarifga kirmagan yoqilgan modullar oʻchiriladi (maʼlumot saqlanadi). Arxivlangan tarifga oʻtkazib boʻlmaydi. Platforma auditiga yoziladi.
+         */
+        put: operations["changeTariff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies/{id}/term": {
         parameters: {
             query?: never;
@@ -6774,6 +6794,26 @@ export interface paths {
          */
         put: operations["termSet"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA2: sinovni uzaytirish
+         * @description Faqat «Sinov» holatida; jami sinov yaratilgandan koʻpi bilan 30 kun. Sabab majburiy, platforma auditiga yoziladi.
+         */
+        post: operations["extendTrial"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7162,6 +7202,26 @@ export interface paths {
          * @description Sabab majburiy.
          */
         post: operations["unblock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/tariffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA2: tariflar
+         * @description Limitlar va modullar; narxlar faqat «tariffs.view» ruxsati bilan.
+         */
+        get: operations["tariffs"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14365,6 +14425,8 @@ export interface components {
             /** @description false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi */
             available: boolean;
             enabled: boolean;
+            /** @description SA2: kompaniya tarifiga kiritilganmi (false — yoqib boʻlmaydi, tarifni oshirish kerak) */
+            inTariff: boolean;
             /** @description Modul kaliti, masalan «mod_marking» */
             key: string;
         };
@@ -14406,6 +14468,11 @@ export interface components {
             name: string;
         };
         CompanyRow: {
+            /**
+             * Format: int64
+             * @description SA2: faol filiallar (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)
+             */
+            branches?: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: int64 */
@@ -14417,7 +14484,19 @@ export interface components {
             lastActivity?: string;
             name: string;
             status: string;
+            /** @description SA2: tarif kodi (START, BUSINESS, CORPORATE …) */
+            tariff: string;
             tin?: string;
+            /**
+             * Format: date-time
+             * @description SA2: sinov tugashi (faqat «Sinov» holatida)
+             */
+            trialEndsAt?: string;
+            /**
+             * Format: int64
+             * @description SA2: faol omborlar
+             */
+            warehouses?: number;
         };
         CompanySupportRequest: {
             supportHours?: string;
@@ -18120,7 +18199,14 @@ export interface components {
             /** @enum {string} */
             industry: "PHARMA" | "FMCG" | "HOUSEHOLD" | "BUILDING" | "OTHER";
             name: string;
+            /** @description SA2: tarif kodi; null — Korporativ */
+            tariff?: string;
             tin?: string;
+            /**
+             * Format: int32
+             * @description SA2: sinov kuni, 14–30; null — 14
+             */
+            trialDays?: number;
         };
         NewInvite: {
             /** Format: email */
@@ -23176,6 +23262,42 @@ export interface components {
             id: number;
             name: string;
         };
+        TariffChange: {
+            reason: string;
+            tariff: string;
+        };
+        TariffChanged: {
+            /** @description Yangi tarifga kirmagani uchun oʻchirilgan modullar (maʼlumot oʻchmaydi — faqat yashiriladi) */
+            disabledModules: string[];
+            tariff: string;
+        };
+        TariffRow: {
+            code: string;
+            /**
+             * Format: int64
+             * @description Shu tarifdagi kompaniyalar soni
+             */
+            companies: number;
+            /** @description Har qoʻshimcha filial, soʻm/oy; ruxsatsizlarga — null */
+            extraBranchPrice?: string;
+            /** @description Har qoʻshimcha foydalanuvchi, soʻm/oy; ruxsatsizlarga — null */
+            extraUserPrice?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            maxBranches: number;
+            /** Format: int32 */
+            maxUsers: number;
+            /** Format: int32 */
+            maxWarehouses: number;
+            /** @description Tarifga kiritilgan modul kalitlari («mod_marking» …) */
+            modules: string[];
+            name: string;
+            /** @description Oylik narx, soʻm («750000.00»); ruxsatsizlarga — null */
+            price?: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+        };
         TaskItem: {
             assignees: components["schemas"]["Assignee"][];
             body?: string;
@@ -23569,6 +23691,15 @@ export interface components {
             zoneId?: number;
             /** @enum {string} */
             zoneType?: "RECEIVING" | "MAIN" | "QUARANTINE" | "SHIPPING" | "COLD" | "SAFE";
+        };
+        TrialExtend: {
+            /** Format: int32 */
+            days: number;
+            reason: string;
+        };
+        TrialExtended: {
+            /** Format: date-time */
+            trialEndsAt: string;
         };
         TripAdvance: {
             amount: string;
@@ -34181,6 +34312,32 @@ export interface operations {
             };
         };
     };
+    changeTariff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffChanged"];
+                };
+            };
+        };
+    };
     term: {
         parameters: {
             query?: never;
@@ -34225,6 +34382,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyTerm"];
+                };
+            };
+        };
+    };
+    extendTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialExtend"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialExtended"];
                 };
             };
         };
@@ -34684,6 +34867,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    tariffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TariffRow"][];
                 };
             };
         };
