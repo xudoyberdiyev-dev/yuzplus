@@ -32,6 +32,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { BatchPanel } from "./batch-panel";
 import { EXPIRY_ACTION_PERMS, expiryActions, type ExpiryActionKey } from "./expiry-actions";
 
@@ -126,6 +127,7 @@ const available = (r: StockRow) => (r.sellable && r.daysLeft >= 0 ? r.qty - r.re
 export function ExpiryControl() {
   const t = useTranslations("stock");
   const me = useMe();
+  const { of: scaleOf } = useQtyScale();
   const v2 = useFeature("new_features");
   const router = useRouter();
   const pathname = usePathname();
@@ -233,14 +235,18 @@ export function ExpiryControl() {
       align: "right",
       sortable: true,
       width: 90,
-      render: (r) => <span className={cn("tabular-nums", !available(r) && "text-text-secondary")}>{formatQuantity(available(r))}</span>,
+      render: (r) => (
+        <span className={cn("tabular-nums", !available(r) && "text-text-secondary")}>
+          {formatQuantity(available(r), scaleOf(r.productId))}
+        </span>
+      ),
     },
     {
       key: "reserved",
       title: t("ov.bp.reserved"),
       align: "right",
       width: 80,
-      render: (r) => <span className="tabular-nums text-text-secondary">{formatQuantity(r.reserved)}</span>,
+      render: (r) => <span className="tabular-nums text-text-secondary">{formatQuantity(r.reserved, scaleOf(r.productId))}</span>,
     },
     ...(showCost
       ? [
@@ -261,7 +267,7 @@ export function ExpiryControl() {
         const tip = expiryTip(r);
         return (
           <span className={tip === "expired" ? "text-danger" : "text-text-secondary"}>
-            {tip === "reserved" ? t("ex.tip.reserved", { n: formatQuantity(r.reserved) }) : t(`ex.tip.${tip}`)}
+            {tip === "reserved" ? t("ex.tip.reserved", { n: formatQuantity(r.reserved, scaleOf(r.productId)) }) : t(`ex.tip.${tip}`)}
           </span>
         );
       },

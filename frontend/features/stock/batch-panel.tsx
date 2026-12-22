@@ -26,6 +26,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 type BatchCard = components["schemas"]["BatchCard"];
 
@@ -162,6 +163,8 @@ function ActionLink({ href, icon: I, label }: { href: string; icon: LucideIcon; 
 function BatchBody({ b }: { b: BatchCard }) {
   const t = useTranslations("stock");
   const me = useMe();
+  // KS5-5: kasr birlik aniqligi bilan («1,250»)
+  const scale = useQtyScale().of(b.productId);
   // KS4: modul oʻchiq — muddat bloki va qatori koʻrsatilmaydi
   const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const [now] = useState(() => Date.now());
@@ -174,8 +177,8 @@ function BatchBody({ b }: { b: BatchCard }) {
     { key: "reserved" as const, qty: b.reserved, color: "bg-border" },
     { key: "closed" as const, qty: b.closed, color: "bg-warning-bg" },
   ].filter((s) => s.qty > 0);
-  const split = `${t("ov.bp.total")} ${formatQuantity(b.qty)} = ${segs
-    .map((s) => `${t(`ov.bp.${s.key}`)} ${formatQuantity(s.qty)}`)
+  const split = `${t("ov.bp.total")} ${formatQuantity(b.qty, scale)} = ${segs
+    .map((s) => `${t(`ov.bp.${s.key}`)} ${formatQuantity(s.qty, scale)}`)
     .join(" + ")}`;
   const info: [string, string, boolean?][] = [
     [t("ov.bp.branch"), b.branch],
@@ -222,7 +225,7 @@ function BatchBody({ b }: { b: BatchCard }) {
           {segs.map((s) => (
             <span key={s.key} className="flex items-center gap-1.5">
               <span className={cn("size-2 rounded-sm", s.color)} />
-              {t(`ov.bp.${s.key}`)}: {formatQuantity(s.qty)}
+              {t(`ov.bp.${s.key}`)}: {formatQuantity(s.qty, scale)}
             </span>
           ))}
         </div>
@@ -273,9 +276,9 @@ function BatchBody({ b }: { b: BatchCard }) {
               </span>
               <span className={cn("tabular text-right font-medium", m.qty > 0 ? "text-success" : "text-warning")}>
                 {m.qty > 0 ? "+" : "−"}
-                {formatQuantity(Math.abs(m.qty))}
+                {formatQuantity(Math.abs(m.qty), scale)}
               </span>
-              <span className="tabular text-right text-text-secondary">{formatQuantity(m.balance)}</span>
+              <span className="tabular text-right text-text-secondary">{formatQuantity(m.balance, scale)}</span>
             </div>
           );
         })}
