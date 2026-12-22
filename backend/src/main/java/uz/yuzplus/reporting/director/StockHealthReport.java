@@ -131,7 +131,7 @@ class StockHealthReport {
             BigDecimal value = BigDecimal.ZERO;
             while (j < rows.size() && rows.get(j).productId() == first.productId()) {
                 qty += rows.get(j).qty();
-                value = value.add(rows.get(j).cost().multiply(BigDecimal.valueOf(rows.get(j).qty(), sc.scale(first.productId()))));
+                value = value.add(rows.get(j).cost().multiply(BigDecimal.valueOf(rows.get(j).qty(), sc.scale(first.productId()))).setScale(2, RoundingMode.HALF_UP));
                 j++;
             }
             products++;
