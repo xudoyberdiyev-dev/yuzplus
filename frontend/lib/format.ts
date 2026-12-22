@@ -44,13 +44,38 @@ export function formatMoneyOrDash(amount: string | bigint): string {
   return /[1-9]/.test(v) ? v : "—";
 }
 
-/** 1240 → "1 240" (U+00A0) */
-export function formatQuantity(qty: number): string {
+/**
+ * 1240 → "1 240" (U+00A0). KS5: `scale` — birlik aniqligi; serverdagi miqdor butun «kichik birlik»da
+ * (haqiqiy × 10^scale): `formatQuantity(1250, 3)` → "1,250", `formatQuantity(1234500, 3)` → "1 234,500".
+ */
+export function formatQuantity(qty: number, scale = 0): string {
   if (!Number.isInteger(qty)) {
     throw new Error(`Miqdor butun son boʻlishi kerak: ${qty}`);
   }
+  if (!Number.isInteger(scale) || scale < 0 || scale > 3) {
+    throw new Error(`Aniqlik 0..3 boʻlishi kerak: ${scale}`);
+  }
   const sign = qty < 0 ? "-" : "";
-  return sign + groupThousands(Math.abs(qty).toString());
+  const digits = Math.abs(qty).toString();
+  if (scale === 0) return sign + groupThousands(digits);
+  const padded = digits.padStart(scale + 1, "0");
+  const int = padded.slice(0, padded.length - scale);
+  return `${sign}${groupThousands(int)},${padded.slice(padded.length - scale)}`;
+}
+
+/**
+ * KS5: foydalanuvchi kiritgan miqdor → serverga yuboriladigan butun «kichik birlik» (haqiqiy × 10^scale).
+ * Vergul yoki nuqta qabul qilinadi, minglar boʻsh joyi eʼtiborsiz. Xato, manfiy yoki kasr xonasi `scale` dan
+ * koʻp boʻlsa — `null` (yaxlitlanmaydi: «1,2505 kg» notoʻgʻri kiritish).
+ */
+export function parseQuantity(text: string, scale = 0): number | null {
+  const raw = text.replace(/[\s\u00a0]/g, "").replace(",", ".");
+  const m = /^(\d+)(?:\.(\d*))?$/.exec(raw);
+  if (!m) return null;
+  const frac = m[2] ?? "";
+  if (frac.length > scale) return null;
+  const value = Number(m[1] + frac.padEnd(scale, "0"));
+  return Number.isSafeInteger(value) ? value : null;
 }
 
 const TZ = "Asia/Tashkent";

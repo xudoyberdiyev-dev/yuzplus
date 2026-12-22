@@ -196,6 +196,12 @@ class CatalogDictionariesIT {
             // Bazada ham himoya (trigger)
             org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
                     () -> jdbc.sql("UPDATE unit SET scale = 0 WHERE id = :id").param("id", id).update());
+            // KS5-4: ekranlar uchun aniqlik roʻyxati — faqat kasr birlikli mahsulotlar (har qanday kirgan xodim)
+            long sugar = jdbc.sql("SELECT id FROM product WHERE unit_id = :u").param("u", id).query(Long.class).single();
+            mvc.perform(get("/api/products/qty-scales").cookie(loginAs("PICKER", branch())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scales['" + sugar + "']").value(3));
+            mvc.perform(get("/api/products/qty-scales")).andExpect(status().isUnauthorized());
         } finally {
             jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_fractional_qty'").update();
         }

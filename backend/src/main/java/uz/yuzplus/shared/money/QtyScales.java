@@ -40,6 +40,16 @@ public class QtyScales {
         return map.isEmpty() ? Scales.NONE : new Scales(Map.copyOf(map));
     }
 
+    /** KS5-4: hamma kasr birlikli mahsulotlar (scale > 0) — ekranlar miqdorni koʻrsatish/kiritish uchun; odatda boʻsh. */
+    public Scales all() {
+        Map<Long, Integer> map = new HashMap<>();
+        jdbc.sql("SELECT p.id, u.scale FROM product p JOIN unit u ON u.id = p.unit_id WHERE u.scale > 0")
+                .query((rs, n) -> Map.entry(rs.getLong(1), (int) rs.getShort(2)))
+                .list()
+                .forEach(e -> map.put(e.getKey(), e.getValue()));
+        return map.isEmpty() ? Scales.NONE : new Scales(Map.copyOf(map));
+    }
+
     /** Mahsulot → aniqlik. Roʻyxatda yoʻq mahsulot — 0 (butun). */
     public record Scales(Map<Long, Integer> byProduct) {
         public static final Scales NONE = new Scales(Map.of());
