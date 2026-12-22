@@ -30,7 +30,9 @@ import { InfoRow } from "@/features/warehouse-transfers/transfer-doc-page";
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, parseQuantity, qtyText } from "@/lib/format";
+import { QtyScaleGate } from "@/features/qty/qty-scale-gate";
+import { fracOf, qtyTotals, useQtyScale, type QtyScaleOf } from "@/features/qty/use-qty-scale";
 import {
   OPENING_APPROVE,
   OPENING_CANCEL,
@@ -68,7 +70,11 @@ export function OpeningDrawer(props: { id: number | null; canEdit: boolean; onCl
     );
   const d = doc.data ?? null;
   // Import yoki saqlashdan keyin qatorlar serverdan qayta oʻqiladi — muharrir yangidan quriladi.
-  return <Editor key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"} doc={d} {...props} />;
+  return (
+    <QtyScaleGate>
+      <Editor key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"} doc={d} {...props} />
+    </QtyScaleGate>
+  );
 }
 
 /** BQ (tovar) hujjati — toʻliq sahifa (prototip `OpeningDoc`): `/opening/goods/new` va `/opening/goods/[id]`. */
@@ -88,18 +94,21 @@ export function OpeningDocPage({ id }: { id: number | null }) {
     );
   const d = doc.data ?? null;
   return (
-    <Editor
-      key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"}
-      doc={d}
-      page
-      canEdit={can(me.data, OPENING_CREATE) && can(me.data, OPENING_GOODS)}
-      onClose={() => router.push("/opening")}
-      onCreated={(nid) => router.replace(`/opening/goods/${nid}`)}
-    />
+    <QtyScaleGate>
+      <Editor
+        key={d ? `${d.id}-${d.status}-${d.lines.length}-${d.fileName ?? ""}` : "new"}
+        doc={d}
+        page
+        canEdit={can(me.data, OPENING_CREATE) && can(me.data, OPENING_GOODS)}
+        onClose={() => router.push("/opening")}
+        onCreated={(nid) => router.replace(`/opening/goods/${nid}`)}
+      />
+    </QtyScaleGate>
   );
 }
 
-function toDraft(d: OpeningDetail): DraftLine[] {
+/** KS5: miqdor matni haqiqiy birlikda («1,5» kg) — API dagi kichik birlikdan. */
+function toDraft(d: OpeningDetail, scaleOf: QtyScaleOf): DraftLine[] {
   return d.lines.map((l) => ({
     productId: l.productId,
     productCode: l.productCode,
@@ -110,7 +119,7 @@ function toDraft(d: OpeningDetail): DraftLine[] {
     expiryDate: formatIsoDate(l.expiryDate),
     cost: l.cost ?? "0",
     bonus: l.bonus,
-    qty: String(l.qty),
+    qty: qtyText(l.qty, scaleOf(l.productId)),
   }));
 }
 
@@ -144,6 +153,12 @@ function Editor({
   const me = useMe();
   // KS4: «Partiya va muddat» moduli oʻchiq — partiya muddatsiz (server 9999-12-31 yozadi)
   const expiryOn = moduleShown(me.data, "mod_batch_expiry");
+  const scales = useQtyScale();
+  /** Qator miqdori kichik birlikda (butun, ≥ 1) yoki null — notoʻgʻri kiritish. */
+  const qtyOf = (productId: number, text: string): number | null => {
+    const v = parseQuantity(text.trim(), scales.of(productId));
+    return v !== null && v >= 1 ? v : null;
+  };
   const warehouses = useWarehouses();
   const branches = useBranchList();
   const save = useSaveOpening();
@@ -155,7 +170,7 @@ function Editor({
   const [warehouseId, setWarehouseId] = useState<string | null>(doc ? String(doc.warehouseId) : null);
   const [date, setDate] = useState(formatIsoDate(doc?.cutoffDate ?? todayTashkent()));
   const [note, setNote] = useState(doc?.note ?? "");
-  const [lines, setLines] = useState<DraftLine[]>(doc ? toDraft(doc) : []);
+  const [lines, setLines] = useState<DraftLine[]>(doc ? toDraft(doc, scales.of) : []);
   const [adding, setAdding] = useState(emptyAdd);
   const [local, setLocal] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"cancel" | "import" | null>(null);
@@ -173,15 +188,18 @@ function Editor({
   const today = todayTashkent();
 
   let total = 0n;
-  let qtyTotal = 0;
+  const counted: { productId: number; qty: number }[] = [];
   for (const l of lines) {
     const c = l.bonus ? "0" : parseMoneyInput(l.cost);
-    const q = Number(l.qty);
-    if (c && Number.isInteger(q)) {
-      total += lineTotal(c, q);
-      qtyTotal += q;
+    const q = qtyOf(l.productId, l.qty);
+    if (c && q !== null) {
+      total += lineTotal(c, q, scales.of(l.productId));
+      counted.push({ productId: l.productId, qty: q });
     }
   }
+  // KS5: jami miqdor birlik boʻyicha («12 · 3,5 kg»); kasr birlik boʻlsa «dona» yozilmaydi
+  const qtyTotalText = qtyTotals(counted, scales.of, scales.unit);
+  const qtyFrac = fracOf(counted, scales.of);
   const cutoffIso = parseUzDate(date);
   const expiredCount = lines.filter((l) => {
     const e = parseUzDate(l.expiryDate);
@@ -202,8 +220,8 @@ function Editor({
       if (produced === null) return (setLocal(t("errors.lineProduced", { where })), null);
       const cost = l.bonus ? "0" : parseMoneyInput(l.cost);
       if (!cost) return (setLocal(t("errors.lineCost", { where })), null);
-      const qty = Number(l.qty);
-      if (!/^\d+$/.test(l.qty.trim()) || qty < 1) return (setLocal(t("errors.lineQty", { where })), null);
+      const qty = qtyOf(l.productId, l.qty);
+      if (qty === null) return (setLocal(t("errors.lineQty", { where })), null);
       out.push({
         productId: l.productId,
         zoneId: l.zoneId,
@@ -241,7 +259,7 @@ function Editor({
     if (!adding.batch.trim()) return setLocal(t("errors.batch"));
     if (expiryOn && !parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
     if (!adding.bonus && !parseMoneyInput(adding.cost)) return setLocal(t("errors.cost"));
-    if (!/^\d+$/.test(adding.qty.trim()) || Number(adding.qty) < 1) return setLocal(t("errors.qty"));
+    if (qtyOf(Number(adding.product), adding.qty) === null) return setLocal(t("errors.qty"));
     const line: DraftLine = {
       productId: Number(adding.product),
       productCode: label.code,
@@ -268,7 +286,11 @@ function Editor({
           toast({
             tone: "success",
             title: t("drawer.posted"),
-            description: t("drawer.postedDescription", { number: d.number, qty: formatQuantity(d.totalQty) }),
+            description: t("drawer.postedDescription", {
+              number: d.number,
+              qty: qtyTotals(d.lines, scales.of, scales.unit),
+              frac: fracOf(d.lines, scales.of),
+            }),
           });
           if (!doc) onCreated(d.id);
         },
@@ -439,7 +461,7 @@ function Editor({
         <h3 className="text-subtitle">
           {t("drawer.lines", { count: formatQuantity(lines.length) })}
           <span className="ml-3 text-body font-normal text-text-secondary">
-            {t("drawer.linesQty", { qty: formatQuantity(qtyTotal) })}
+            {t("drawer.linesQty", { qty: qtyTotalText, frac: qtyFrac })}
             {showCost ? ` · ${t("drawer.linesSum", { sum: formatMoney(tiyinToMoney(total)) })}` : ""}
           </span>
         </h3>
@@ -497,7 +519,12 @@ function Editor({
                         )}
                       </td>
                     ) : null}
-                    <td className="px-3 py-2 text-right tabular-nums">{/^\d+$/.test(l.qty) ? formatQuantity(Number(l.qty)) : l.qty}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {(() => {
+                        const v = qtyOf(l.productId, l.qty);
+                        return v === null ? l.qty : formatQuantity(v, scales.of(l.productId));
+                      })()}
+                    </td>
                     {showCost ? (
                       <td className="px-3 py-2 text-right tabular-nums">
                         {parseMoneyInput(l.cost) ? formatMoney(parseMoneyInput(l.cost)!) : l.cost}

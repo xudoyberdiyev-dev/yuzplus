@@ -116,11 +116,17 @@ export interface DraftLine {
   qty: string;
 }
 
-/** Summa (tannarx × soni) — satr pul, float ishlatilmaydi: tiyinlarda BigInt. */
-export function lineTotal(cost: string, qty: number): bigint {
+/**
+ * Summa (tannarx × soni) — satr pul, float ishlatilmaydi: tiyinlarda BigInt.
+ * KS5: `qty` kichik birlikda — summa = tannarx × qty / 10^scale, HALF_UP tiyingacha (server `Money.times` bilan bir xil).
+ */
+export function lineTotal(cost: string, qty: number, scale = 0): bigint {
   const [whole, frac = ""] = cost.split(".");
   const tiyin = BigInt(whole || "0") * 100n + BigInt((frac + "00").slice(0, 2));
-  return tiyin * BigInt(qty);
+  const raw = tiyin * BigInt(qty);
+  if (scale === 0) return raw;
+  const div = 10n ** BigInt(scale);
+  return (raw * 2n + div) / (2n * div);
 }
 
 /** Tiyindan pul satriga: 143255250n → «1432552.50». */
