@@ -41,6 +41,9 @@ class PlatformBillingController {
 
     record CancelBillingInvoice(@NotBlank @Size(max = 500) String reason) {}
 
+    record NewBillingRefund(@NotBlank @Schema(description = "Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin") String amount,
+            @NotBlank @Size(max = 500) String reason) {}
+
     record BillingDebtorList(@Schema(description = "Hisob sanasi (Toshkent)") LocalDate today, List<BillingDebtors.Debtor> debtors) {}
 
     private final PlatformBilling billing;
@@ -94,5 +97,13 @@ class PlatformBillingController {
     PlatformBilling.BillingPayment pay(@PathVariable long id, @Valid @RequestBody NewBillingPayment body, HttpServletRequest request) {
         return billing.pay(id, body.amount(), body.method(), body.paidOn(), body.reference(), body.note(), body.invoiceId(),
                 admins.currentAccountId(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/payments/{id}/refund")
+    @PreAuthorize("@platformAdmins.can('billing.manage')")
+    @Operation(summary = "SA3-2: toʻlovni qaytarish", description = "Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). "
+            + "Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409.")
+    PlatformBilling.BillingPayment refund(@PathVariable long id, @Valid @RequestBody NewBillingRefund body, HttpServletRequest request) {
+        return billing.refund(id, body.amount(), body.reason(), admins.currentAccountId(), request.getRemoteAddr());
     }
 }

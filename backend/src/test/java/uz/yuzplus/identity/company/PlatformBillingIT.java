@@ -527,6 +527,83 @@ class PlatformBillingIT {
         assertThat(count(g, "platform.autoSuspend")).isZero();
     }
 
+    /**
+     * SA3-2: toʻlovni qaytarish — avansdan; avans yetmasa taqsimot teskari yozuv bilan qaytariladi va qolgani qayta taqsimlanadi; toʻlovdan
+     * ortiq — 409; ikki parallel qaytarish toʻlovdan oshmaydi; doim balans = qarz − avans; ruxsat — faqat billing.manage; yozuv oʻzgarmaydi.
+     */
+    @Test
+    void refunds() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie accountant = staff("sa-bl-buxgalter", "ACCOUNTANT");
+        Cookie sales = staff("sa-bl-sotuv", "SALES");
+        LocalDate today = today();
+        long r = company(owner, "Qaytarish R");
+        long inv = id(mvc.perform(json(post("/api/platform/companies/" + r + "/invoices"), accountant, invoice(today.withDayOfMonth(1))))
+                .andExpect(status().isOk()).andReturn());
+        long pay = id(mvc.perform(json(post("/api/platform/companies/" + r + "/payments"), accountant, payment("1500000", today, inv)))
+                .andExpect(status().isOk()).andReturn());
+        summary(owner, r, "-300000.00", "0.00", "300000.00");
+        String url = "/api/platform/payments/" + pay + "/refund";
+
+        mvc.perform(json(post(url), sales, refund("100", "xato"))).andExpect(status().isForbidden());
+        mvc.perform(json(post(url), accountant, refund("100", " "))).andExpect(status().isBadRequest());
+        mvc.perform(json(post(url), accountant, refund("0", "xato"))).andExpect(status().isBadRequest());
+        mvc.perform(json(post("/api/platform/payments/99999999/refund"), accountant, refund("100", "xato"))).andExpect(status().isNotFound());
+
+        // avansdan: taqsimot oʻzgarmaydi
+        mvc.perform(json(post(url), accountant, refund("200000", "ortiqcha oʻtkazma")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refunded").value("200000.00"))
+                .andExpect(jsonPath("$.unallocated").value("100000.00"))
+                .andExpect(jsonPath("$.allocated").value("1200000.00"))
+                .andExpect(jsonPath("$.refunds[0].reason").value("ortiqcha oʻtkazma"))
+                .andExpect(jsonPath("$.refunds[0].createdBy").value("sa-bl-buxgalter"));
+        summary(owner, r, "-100000.00", "0.00", "100000.00");
+
+        // avans yetmaydi: taqsimot teskari yozuv bilan qaytadi, qolgan 700 000 qayta yoziladi → hisob-faktura qisman, qarz 500 000
+        mvc.perform(json(post(url), owner, refund("600000", "shartnoma qisqardi")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refunded").value("800000.00"))
+                .andExpect(jsonPath("$.allocated").value("700000.00"))
+                .andExpect(jsonPath("$.unallocated").value("0.00"));
+        summary(owner, r, "500000.00", "500000.00", "0.00");
+        mvc.perform(get("/api/platform/companies/" + r + "/billing").cookie(owner))
+                .andExpect(jsonPath("$.invoices[0].status").value("PARTIAL"))
+                .andExpect(jsonPath("$.invoices[0].remaining").value("500000.00"));
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.billing_allocation WHERE payment_id = :p AND refund_id IS NOT NULL")
+                .param("p", pay).query(Long.class).single()).isEqualTo(1);
+
+        // toʻlovdan ortiq — 409
+        mvc.perform(json(post(url), accountant, refund("800000", "xato"))).andExpect(status().isConflict());
+
+        // parallel: 2 × 400 000 (qolgan 700 000) — bittasi oʻtadi, ikkinchisi 409
+        ExecutorService pool = TestTenants.pool(2);
+        List<Integer> codes = new ArrayList<>();
+        try {
+            List<Future<Integer>> fs = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                fs.add(pool.submit(() -> mvc.perform(json(post(url), accountant, refund("400000", "parallel")))
+                        .andReturn().getResponse().getStatus()));
+            }
+            for (var f : fs) {
+                codes.add(f.get());
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(codes).containsExactlyInAnyOrder(200, 409);
+        summary(owner, r, "900000.00", "900000.00", "0.00");
+        assertThat(count(r, "platform.paymentRefund")).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT sum(amount) FROM platform.billing_ledger WHERE company_id = :c AND kind = 'REFUND'").param("c", r)
+                .query(BigDecimal.class).single()).isEqualByComparingTo("1200000.00");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE platform.billing_refund SET amount = 1 WHERE company_id = :c").param("c", r).update())
+                .hasStackTraceContaining("faqat qoʻshiladi");
+    }
+
+    private static String refund(String amount, String reason) {
+        return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\"}";
+    }
+
     private BillingDebtors.Debtor debtor(LocalDate on, long company) {
         return debtors.debtors(on).stream().filter(x -> x.companyId() == company).findFirst().orElse(null);
     }
