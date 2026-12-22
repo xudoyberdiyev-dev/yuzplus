@@ -179,7 +179,7 @@ class PlatformController {
     void logout(HttpServletRequest request) {
         var s = request.getSession(false);
         if (s != null) {
-            admins.endSession(s.getId());
+            admins.endSession(s);
             s.removeAttribute(PlatformAdmins.SESSION_ATTR);
         }
     }
@@ -289,7 +289,7 @@ class PlatformController {
         request.getSession(true);
         request.changeSessionId();
         request.getSession().setAttribute(PlatformAdmins.SESSION_ATTR, accountId);
-        admins.startSession(accountId, request.getSession().getId(), request.getRemoteAddr(), request.getHeader("User-Agent"));
+        admins.startSession(accountId, request.getSession(), request.getRemoteAddr(), request.getHeader("User-Agent"));
         admins.audit(accountId, "platform.login", null, Map.of(), request.getRemoteAddr());
     }
 

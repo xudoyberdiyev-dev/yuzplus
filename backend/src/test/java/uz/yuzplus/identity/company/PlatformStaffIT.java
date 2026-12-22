@@ -79,6 +79,8 @@ class PlatformStaffIT {
 
         // taklif — havola bir marta koʻrsatiladi, bazada faqat xesh, 48 soat
         mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"a@b\",\"fullName\":\"X\",\"role\":\"SALES\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"notogri\",\"fullName\":\"X\",\"role\":\"SALES\"}")).andExpect(status().isBadRequest());
         mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(two.cookie).contentType(MediaType.APPLICATION_JSON)
                 .content(invite("rad@100plus.uz"))).andExpect(status().isForbidden());
@@ -215,6 +217,20 @@ class PlatformStaffIT {
         mvc.perform(get("/api/platform/me").cookie(owner.cookie)).andExpect(status().is4xxClientError());
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_admin_session WHERE account_id = :a AND end_reason = 'LOGOUT'")
                 .param("a", ownerId).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void companyLoginInSameBrowserKeepsPlatformSession() throws Exception {
+        employee("sa-st-besh");
+        long id = accountId("sa-st-besh");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING").param("a", id).update();
+        Session s = enroll("sa-st-besh");
+        // shu brauzerda kompaniyaga kirish — sessiya id si almashadi, platforma seansi saqlanadi (kalit sessiya id siga bogʻlanmagan)
+        MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).cookie(s.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"sa-st-besh\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        Cookie after = r.getResponse().getHeaders("Set-Cookie").stream().anyMatch(h -> h.startsWith("YUZPLUS_SESSION=")) ? cookie(r) : s.cookie;
+        mvc.perform(get("/api/platform/me").cookie(after)).andExpect(status().isOk()).andExpect(jsonPath("$.login").value("sa-st-besh"));
     }
 
     @Test

@@ -16,7 +16,7 @@ CREATE UNIQUE INDEX platform_admin_email_uq ON platform.platform_admin (lower(em
 
 CREATE TABLE platform.platform_invite (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    token_hash  CHAR(64)     NOT NULL UNIQUE,
+    token_hash  TEXT         NOT NULL UNIQUE,
     email       VARCHAR(254) NOT NULL CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
     full_name   VARCHAR(200) NOT NULL CHECK (btrim(full_name) <> ''),
     phone       VARCHAR(32),
@@ -34,7 +34,7 @@ CREATE UNIQUE INDEX platform_invite_open_uq ON platform.platform_invite (lower(e
 
 CREATE TABLE platform.platform_admin_session (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    session_hash CHAR(64)     NOT NULL UNIQUE,
+    session_hash TEXT         NOT NULL UNIQUE,
     account_id   BIGINT       NOT NULL REFERENCES platform.account (id),
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
     last_seen_at TIMESTAMPTZ  NOT NULL DEFAULT now(),

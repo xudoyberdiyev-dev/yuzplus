@@ -31,6 +31,8 @@ public class PlatformAdmins {
 
     static final String SESSION_ATTR = "YUZPLUS_PLATFORM_ADMIN";
     static final String PENDING_ATTR = "YUZPLUS_PLATFORM_TOTP_PENDING";
+    /** SA1-2: seans kaliti (tasodifiy) — sessiya id siga bogʻlanmaydi (kompaniyaga kirishda id almashadi). Bazada faqat xeshi. */
+    static final String KEY_ATTR = "YUZPLUS_PLATFORM_SESSION_KEY";
 
     record Admin(long accountId, String login, String passwordHash, String totpSecret) {}
 
@@ -70,10 +72,10 @@ public class PlatformAdmins {
         }
         HttpSession s = attrs.getRequest().getSession(false);
         Object id = s == null ? null : s.getAttribute(SESSION_ATTR);
-        if (!(id instanceof Long accountId)) {
+        if (!(id instanceof Long accountId) || !(s.getAttribute(KEY_ATTR) instanceof String key)) {
             return Optional.empty();
         }
-        String hash = hex(sha256(s.getId()));
+        String hash = hex(sha256(key));
         return TenantContext.callPlatform(() -> {
             Optional<String> role = jdbc.sql("""
                     SELECT p.role FROM platform.platform_admin_session x
@@ -89,21 +91,29 @@ public class PlatformAdmins {
         });
     }
 
-    /** SA1-2: kirish (2FA dan keyin) — seans yoziladi (sessiya id xeshi, IP, qurilma). */
-    void startSession(long accountId, String sessionId, String ip, String userAgent) {
+    /** SA1-2: kirish (2FA dan keyin) — yangi seans kaliti sessiyaga, uning xeshi (IP, qurilma bilan) bazaga yoziladi. */
+    void startSession(long accountId, HttpSession session, String ip, String userAgent) {
+        byte[] raw = new byte[32];
+        random.nextBytes(raw);
+        String key = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        session.setAttribute(KEY_ATTR, key);
         String ua = userAgent == null || userAgent.isBlank() ? null : userAgent.strip();
         String device = ua != null && ua.length() > 160 ? ua.substring(0, 160) : ua;
         TenantContext.runPlatform(() -> jdbc.sql("""
                 INSERT INTO platform.platform_admin_session (session_hash, account_id, ip, user_agent) VALUES (:h, :a, :ip, :ua)
                 ON CONFLICT (session_hash) DO NOTHING""")
-                .param("h", hex(sha256(sessionId))).param("a", accountId).param("ip", ip).param("ua", device).update());
+                .param("h", hex(sha256(key))).param("a", accountId).param("ip", ip).param("ua", device).update());
     }
 
     /** Chiqish — shu seans yopiladi. */
-    void endSession(String sessionId) {
+    void endSession(HttpSession session) {
+        if (!(session.getAttribute(KEY_ATTR) instanceof String key)) {
+            return;
+        }
+        session.removeAttribute(KEY_ATTR);
         TenantContext.runPlatform(() -> jdbc.sql("""
                 UPDATE platform.platform_admin_session SET ended_at = now(), end_reason = 'LOGOUT'
-                WHERE session_hash = :h AND ended_at IS NULL""").param("h", hex(sha256(sessionId))).update());
+                WHERE session_hash = :h AND ended_at IS NULL""").param("h", hex(sha256(key))).update());
     }
 
     /** Joriy soʻrov seansining xeshi (xodim panelida «shu seans» belgisi uchun); sessiya yoʻq — null. */
@@ -112,7 +122,7 @@ public class PlatformAdmins {
             return null;
         }
         HttpSession s = attrs.getRequest().getSession(false);
-        return s == null ? null : hex(sha256(s.getId()));
+        return s != null && s.getAttribute(KEY_ATTR) instanceof String key ? hex(sha256(key)) : null;
     }
 
     static String hex(byte[] b) {

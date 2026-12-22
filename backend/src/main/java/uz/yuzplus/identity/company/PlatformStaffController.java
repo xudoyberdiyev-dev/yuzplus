@@ -63,7 +63,7 @@ class PlatformStaffController {
 
     record StaffList(List<StaffRow> staff, List<InviteRow> invites) {}
 
-    record NewInvite(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(max = 200) String fullName,
+    record NewInvite(@NotBlank @Email(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") @Size(max = 254) String email, @NotBlank @Size(max = 200) String fullName,
             @Schema(nullable = true) @Size(max = 32) String phone, @NotNull PlatformRole role) {}
 
     record InviteCreated(long id,
@@ -140,7 +140,11 @@ class PlatformStaffController {
             if (open) {
                 throw YuzplusException.conflict("platform.staff.inviteExists");
             }
-            return issue(email, body.fullName().strip(), phone, body.role(), me);
+            try {
+                return issue(email, body.fullName().strip(), phone, body.role(), me);
+            } catch (org.springframework.dao.DuplicateKeyException e) {
+                throw YuzplusException.conflict("platform.staff.inviteExists"); // parallel taklif (bitta email — bitta ochiq)
+            }
         }));
         admins.audit(me, "platform.staffInvite", null, Map.of("email", email, "role", body.role().name()), request.getRemoteAddr());
         return created;
