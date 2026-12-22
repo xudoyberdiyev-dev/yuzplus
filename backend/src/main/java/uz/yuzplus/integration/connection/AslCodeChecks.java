@@ -266,7 +266,7 @@ class AslCodeChecks implements MarkingCodeGate {
         return jdbc.sql("""
                 SELECT c.id, c.checked_at, e.full_name, c.total, c.ok, c.problems, c.unverified, c.fingerprint, c.service_error, c.items::text AS items
                 FROM integration_code_check c LEFT JOIN employee e ON e.id = c.checked_by
-                WHERE """ + where + " ORDER BY c.id DESC LIMIT 1")
+                """ + "WHERE " + where + " ORDER BY c.id DESC LIMIT 1")
                 .param("v", v)
                 .query((rs, n) -> new Stored(rs.getLong("id"), instant(rs.getTimestamp("checked_at")), rs.getString("full_name"), rs.getInt("total"),
                         rs.getInt("ok"), rs.getInt("problems"), rs.getInt("unverified"), rs.getString("fingerprint"), rs.getString("service_error"),
