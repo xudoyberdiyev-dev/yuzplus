@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { parseQuantity } from "@/lib/format";
 
 export type WarehouseTransferSummary = components["schemas"]["WarehouseTransferSummary"];
 export type WarehouseTransferDetail = components["schemas"]["WarehouseTransferDetail"];
@@ -24,25 +25,32 @@ export const OK_STATUSES = ["DRAFT", "IN_TRANSIT", "RECEIVED", "CANCELLED"] as c
 
 /** Qabul qatori xatosi — matni lugʻatda `warehouseTransfers.lineError.*`. */
 export type ReceiveLineError =
-  { code: "notInt"; product: string; batch: string } | { code: "overSent"; product: string; batch: string; sent: number; got: number };
+  | { code: "notInt"; product: string; batch: string }
+  | { code: "overSent"; product: string; batch: string; sent: number; got: number; scale?: number };
 
 /**
  * Qabul qatorlari: boʻsh maydon — toʻliq keldi; aks holda 0 … joʻnatilgan butun son.
  * Qaytaradi: serverga yuboriladigan qatorlar (faqat farqlilari), jami kamomad va xato.
  */
 export function receiveLinesFrom(
-  lines: Pick<TransferLine, "id" | "qty" | "productName" | "batchNumber">[],
+  lines: Pick<TransferLine, "id" | "qty" | "productName" | "batchNumber" | "productId">[],
   got: Record<number, string>,
+  scaleOf: (productId: number) => number = () => 0,
 ): { lines: NonNullable<ReceiveRequest["lines"]>; shortage: number; error: ReceiveLineError | null } {
   const out: NonNullable<ReceiveRequest["lines"]> = [];
   let shortage = 0;
   for (const l of lines) {
     const raw = (got[l.id] ?? "").trim();
     if (raw === "") continue;
-    if (!/^\d+$/.test(raw)) return { lines: [], shortage: 0, error: { code: "notInt", product: l.productName, batch: l.batchNumber } };
-    const n = Number(raw);
+    const sc = scaleOf(l.productId);
+    const n = parseQuantity(raw, sc);
+    if (n === null) return { lines: [], shortage: 0, error: { code: "notInt", product: l.productName, batch: l.batchNumber } };
     if (n > l.qty)
-      return { lines: [], shortage: 0, error: { code: "overSent", product: l.productName, batch: l.batchNumber, sent: l.qty, got: n } };
+      return {
+        lines: [],
+        shortage: 0,
+        error: { code: "overSent", product: l.productName, batch: l.batchNumber, sent: l.qty, got: n, ...(sc ? { scale: sc } : {}) },
+      };
     shortage += l.qty - n;
     if (n !== l.qty) out.push({ lineId: l.id, receivedQty: n });
   }

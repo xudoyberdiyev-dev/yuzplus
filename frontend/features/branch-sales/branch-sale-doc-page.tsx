@@ -22,6 +22,7 @@ import { okHistory, okSteps } from "@/features/warehouse-transfers/doc-model";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   FS_VIEW_KEYS,
   TRANSFER_FS,
@@ -61,6 +62,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const tw = useTranslations("warehouseTransfers");
   const tb = useTranslations("branchSales");
   const tf = useTranslations("branchSales.doc");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
   const cancel = useCancelBranchSale();
@@ -106,7 +108,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
       key: "qty",
       title: received ? t("cSent") : t("cQty"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(received
       ? [
@@ -114,7 +116,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
             key: "receivedQty",
             title: t("cReceived"),
             align: "right" as const,
-            render: (l: BranchSaleLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0)}</span>,
+            render: (l: BranchSaleLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0, scaleOf(l.productId))}</span>,
           },
           {
             key: "diff",
@@ -122,7 +124,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
             align: "right" as const,
             render: (l: BranchSaleLine) => {
               const d = (l.receivedQty ?? 0) - l.qty;
-              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d)}</span> : "—";
+              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d, scaleOf(l.productId))}</span> : "—";
             },
           },
         ]

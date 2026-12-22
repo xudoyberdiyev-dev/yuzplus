@@ -19,6 +19,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   HC_APPROVE,
   HC_DIRECTOR,
@@ -57,6 +58,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
   const t = useTranslations("writeOffs");
   const td = useTranslations("writeOffs.doc");
   const tw = useTranslations("warehouseTransfers.doc");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const approve = useApproveWriteOff();
   const reject = useRejectWriteOff();
@@ -96,7 +98,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
       key: "qty",
       title: t("col.count"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(withCost
       ? [

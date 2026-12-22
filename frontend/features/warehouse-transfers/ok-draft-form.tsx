@@ -14,7 +14,8 @@ import { describeError } from "@/features/setup/form-error";
 import { KIND_PAGE } from "@/features/transfers/model";
 import { linesFrom, type ZoneStockRow } from "@/features/zone-transfers/api";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
-import { formatDate, formatQuantity } from "@/lib/format";
+import { formatDate, formatQuantity, qtyText } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBuyerWarehouses, useCreateBranchSale, useSellerZoneStock, useUpdateBranchSale } from "@/features/branch-sales/api";
 import { useCreateWarehouseTransfer, useSourceZoneStock, useUpdateWarehouseTransfer } from "./api";
 import { draftKey, draftOf, fefo, type DraftDoc, type OkDraft } from "./doc-model";
@@ -62,6 +63,7 @@ export function OkDraftForm({
   const td = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tk = useTranslations("transfers.kind");
+  const { of: scaleOf } = useQtyScale();
   const lineError = useLineErrorText();
   const router = useRouter();
   const warehouses = useWarehouses();
@@ -76,7 +78,7 @@ export function OkDraftForm({
   const [toId, setToId] = useState<string | null>(doc ? String(doc.toWarehouse.id) : null);
   const [note, setNote] = useState(doc?.note ?? "");
   const [qty, setQty] = useState<Record<number, string>>(() =>
-    Object.fromEntries((doc?.lines ?? []).map((l) => [l.batchId, String(l.qty)])),
+    Object.fromEntries((doc?.lines ?? []).map((l) => [l.batchId, qtyText(l.qty, scaleOf(l.productId))])),
   );
   const [savedKey, setSavedKey] = useState<string | null>(doc ? draftKey(draftOf(doc)) : null);
   const [save, setSave] = useState<SaveState["save"]>(doc ? "saved" : "idle");
@@ -96,7 +98,7 @@ export function OkDraftForm({
   const from = zones.find((z) => String(z.id) === fromId);
   const to = targets.find((w) => String(w.id) === toId);
   const rows = useMemo(() => fefo(stock.data ?? []), [stock.data]);
-  const picked = linesFrom(rows, qty);
+  const picked = linesFrom(rows, qty, scaleOf);
   const branchName = (id?: number) =>
     branches.data?.find((b) => b.id === id)?.name ?? buyers.data?.find((w) => w.branch.id === id)?.branch.name ?? "";
   const place = (w?: { name: string; branchId: number }) => (w ? [branchName(w.branchId), w.name].filter(Boolean).join(" · ") : "—");
@@ -159,8 +161,12 @@ export function OkDraftForm({
       align: "right",
       render: (r) => (
         <span className="flex flex-col items-end tabular-nums">
-          {formatQuantity(r.free)}
-          {r.reserved ? <span className="text-caption text-text-secondary">{t("reserved", { q: formatQuantity(r.reserved) })}</span> : null}
+          {formatQuantity(r.free, scaleOf(r.productId))}
+          {r.reserved ? (
+            <span className="text-caption text-text-secondary">
+              {t("reserved", { q: formatQuantity(r.reserved, scaleOf(r.productId)) })}
+            </span>
+          ) : null}
         </span>
       ),
     },
@@ -175,9 +181,9 @@ export function OkDraftForm({
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => setQty((q) => ({ ...q, [r.batchId]: v }))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0 && !qty[r.batchId]}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),

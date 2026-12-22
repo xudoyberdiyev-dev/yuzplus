@@ -21,6 +21,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   OK_VIEW_KEYS,
   TRANSFER_CANCEL,
@@ -94,6 +95,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
   const t = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tr = useTranslations("warehouseTransfers.rcv");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const branches = useBranchList();
   const send = useSendWarehouseTransfer();
@@ -139,7 +141,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
       key: "qty",
       title: received ? t("cSent") : t("cQty"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(received
       ? [
@@ -147,7 +149,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
             key: "receivedQty",
             title: t("cReceived"),
             align: "right" as const,
-            render: (l: TransferLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0)}</span>,
+            render: (l: TransferLine) => <span className="tabular-nums">{formatQuantity(l.receivedQty ?? 0, scaleOf(l.productId))}</span>,
           },
           {
             key: "reason",
@@ -158,7 +160,9 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
                 <span className="flex flex-col">
                   <span>{tr(`r_${l.reason as "SHORT"}`)}</span>
                   {l.damagedQty > 0 ? (
-                    <span className="text-caption text-warning">{t("dmgQuar", { q: formatQuantity(l.damagedQty) })}</span>
+                    <span className="text-caption text-warning">
+                      {t("dmgQuar", { q: formatQuantity(l.damagedQty, scaleOf(l.productId)) })}
+                    </span>
                   ) : null}
                 </span>
               ) : (
@@ -171,7 +175,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
             align: "right" as const,
             render: (l: TransferLine) => {
               const d = (l.receivedQty ?? 0) - l.qty;
-              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d)}</span> : "—";
+              return d ? <span className="font-semibold text-danger tabular-nums">{formatQuantity(d, scaleOf(l.productId))}</span> : "—";
             },
           },
         ]
