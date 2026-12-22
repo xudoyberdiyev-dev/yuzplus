@@ -49,6 +49,7 @@ import { can } from "@/features/auth/can";
 import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monitor/panel-monitor";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
+import { AslCodeCheck } from "@/features/integrations/asl-code-check";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { makeBundle } from "@/lib/api/bundle";
@@ -886,6 +887,7 @@ function ActiveMarking({ work }: { work: MarkWork }) {
               />
             </section>
           ) : null}
+          {hasCodes ? <AslCodeCheck orderId={work.id} /> : null}
           {finishErr.message ? <Alert tone="danger" title={finishErr.message} className="mt-3" /> : null}
           {finishSummary ? <div className="mt-3 flex justify-end">{finishSummary}</div> : null}
           <div className="mt-4 flex flex-wrap justify-end gap-2">

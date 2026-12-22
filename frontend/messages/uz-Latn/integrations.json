@@ -55,5 +55,37 @@
   "disconnectTitle": "{name}ni uzish",
   "disconnectText": "{branch} filialining kaliti bazadan oʻchiriladi. Qayta ulash uchun kalitni yana kiritish kerak boʻladi.",
   "disconnected": "{name} uzildi",
-  "back": "Ortga"
+  "back": "Ortga",
+  "strictLabel": "Qatʼiy rejim",
+  "strictHint": "Yoqilsa, Asl Belgisida muammoli kod topilgan buyurtmaning markirovkasini yakunlab boʻlmaydi. Xizmat ishlamasa buyurtma toʻxtamaydi. Standart — oʻchiq (faqat ogohlantirish).",
+  "strictOn": "Qatʼiy rejim yoqildi",
+  "strictOff": "Qatʼiy rejim oʻchirildi",
+  "strictFailed": "Qatʼiy rejimni oʻzgartirib boʻlmadi",
+  "codeCheck": {
+    "title": "Asl Belgisida tekshirish",
+    "hint": "Kodlar bor-yoʻqligi, egasi bizmi, holati va tovar (GTIN) mosligi tekshiriladi. Faqat oʻqiydi — davlat tizimida hech narsa oʻzgarmaydi.",
+    "check": "Asl Belgisida tekshirish",
+    "recheck": "Qayta tekshirish",
+    "never": "Kodlar hali Asl Belgisida tekshirilmagan.",
+    "checkedAt": "Tekshirildi: {time}",
+    "checkedBy": "Tekshirildi: {time}, {name}",
+    "stale": "Tekshiruvdan keyin kodlar oʻzgardi. Natija eskirgan — qayta tekshiring.",
+    "serviceErrorTitle": "Ayrim kodlarni tekshirib boʻlmadi",
+    "notBlocking": "Buyurtma toʻxtamaydi.",
+    "strictBlocked": "Qatʼiy rejim yoqilgan: muammoli kodlar tuzatilmaguncha markirovkani yakunlab boʻlmaydi.",
+    "strictStale": "Qatʼiy rejim yoqilgan: yakunlashdan oldin kodlarni qayta tekshiring.",
+    "warningMode": "Ogohlantirish rejimi: buyurtma toʻxtamaydi, lekin muammoli kodlarni fakturadan oldin tuzating.",
+    "listTitle": "Muammoli kodlar",
+    "truncated": "Roʻyxatda birinchi {count} ta kod koʻrsatildi.",
+    "action": "Nima qilish kerak: {action}",
+    "issue": {
+      "OK": "Toʻgʻri",
+      "DUPLICATE": "Takror",
+      "NOT_FOUND": "Topilmadi",
+      "FOREIGN_OWNER": "Egasi boshqa",
+      "BAD_STATUS": "Holati mos emas",
+      "GTIN_MISMATCH": "Tovar mos emas",
+      "UNVERIFIED": "Tekshirib boʻlmadi"
+    }
+  }
 }
