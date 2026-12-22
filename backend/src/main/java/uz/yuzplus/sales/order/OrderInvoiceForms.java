@@ -361,7 +361,7 @@ class OrderInvoiceForms {
     /** O25: chop etishdagi «Серия» katagi — zahira/taklif belgisi yoki «Етишмайди: N». */
     static String printSeries(FormRow r) {
         if (r.shortage() != null) {
-            return "Етишмайди: " + r.shortage();
+            return "Етишмайди: " + PdfFormat.qty(r.shortage(), scaleOf(r));
         }
         if (r.series() == null || r.batchHint() == null) {
             return r.series();

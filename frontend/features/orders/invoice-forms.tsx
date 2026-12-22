@@ -168,8 +168,8 @@ export function isWarehouseForm(type: FormType): boolean {
 }
 
 /** O25: «Серия» katagidagi koʻrinish — zahira/taklif belgisi yoki «Yetishmaydi: N». */
-export function seriesLabel(r: FormRow, labels: { reserved: string; proposed: string; shortage: (n: number) => string }): string {
-  if (r.shortage != null) return labels.shortage(r.shortage);
+export function seriesLabel(r: FormRow, labels: { reserved: string; proposed: string; shortage: (n: string) => string }): string {
+  if (r.shortage != null) return labels.shortage(formatQuantity(r.shortage, r.qtyScale ?? 0));
   if (!r.series || !r.batchHint) return r.series ?? "";
   return `${r.series} (${r.batchHint === "RESERVED" ? labels.reserved : labels.proposed})`;
 }
@@ -200,7 +200,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [undoCount, setUndoCount] = useState(0);
   /** KS5: kasr miqdor katagi tahrirdagi matn («1,» kabi oraliq holat yoʻqolmasin). */
-  const [qtyDraft, setQtyDraft] = useState<{ i: number; text: string } | null>(null);
+  const [qtyDraft, setQtyDraft] = useState<{ i: number; text: string; qty: number } | null>(null);
 
   function reset() {
     history.current = [];
@@ -280,7 +280,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
   const labels = {
     reserved: t("hintReserved"),
     proposed: t("hintProposed"),
-    shortage: (n: number) => t("shortage", { n }),
+    shortage: (n: string) => t("shortage", { n }),
   };
   const types = FORM_TYPES.filter((x) => !x.priced || f?.canSeePrices);
   const form = FORM_TYPES.find((x) => x.type === type) ?? FORM_TYPES[1];
@@ -323,7 +323,7 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
         if (c === "qty" && (r.qtyScale ?? 0) > 0) {
           // KS5: kasr birlik — «1,5» → kichik birlik; notoʻgʻri matnda oldingi qiymat qoladi (qoralama katakda koʻrinadi)
           const q = parseQuantity(v, r.qtyScale ?? 0);
-          return q === null || q > 9_999_999_999 ? r : withTotal({ ...r, qty: q });
+          return q === null || q > 2_147_483_647 ? r : withTotal({ ...r, qty: q });
         }
         if (c === "qty") return withTotal({ ...r, qty: Math.max(0, Number(v.replace(/\D/g, "").slice(0, 7)) || 0) });
         if (c === "price") return withTotal({ ...r, price: v.replace(",", ".").replace(/[^\d.]/g, "") || "0" });
@@ -847,13 +847,17 @@ export function InvoiceFormsModal(props: { orderId: number; initial: FormType; o
                                     c === "price"
                                       ? (r.price ?? "")
                                       : c === "qty"
-                                        ? qtyDraft?.i === i
+                                        ? qtyDraft?.i === i && qtyDraft.qty === r.qty
                                           ? qtyDraft.text
                                           : qtyInput(r)
                                         : (r[ec] ?? "")
                                   }
                                   onChange={(e) => {
-                                    if (c === "qty" && (r.qtyScale ?? 0) > 0) setQtyDraft({ i, text: e.target.value });
+                                    if (c === "qty" && (r.qtyScale ?? 0) > 0) {
+                                      // qoralama faqat shu qiymat turganda koʻrinadi (undo/surish boshqa qatorga oʻtkazmaydi)
+                                      const q = parseQuantity(e.target.value, r.qtyScale ?? 0);
+                                      setQtyDraft({ i, text: e.target.value, qty: q === null || q > 2_147_483_647 ? r.qty : q });
+                                    }
                                     setCell(i, ec, e.target.value);
                                   }}
                                   onBlur={c === "qty" ? () => setQtyDraft(null) : undefined}

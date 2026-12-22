@@ -100,6 +100,7 @@ class OpeningImportSheetsTest {
         assertThat(OpeningImportSheets.qty(new BigDecimal("2.125"), 3)).isEqualTo(2125);
         assertThat(OpeningImportSheets.qty("12", 3)).isEqualTo(12_000);
         assertThatThrownBy(() -> OpeningImportSheets.qty("1,2505", 3)).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.qty("2500000", 3)).isInstanceOf(ValueError.class);
     }
 
     @Test

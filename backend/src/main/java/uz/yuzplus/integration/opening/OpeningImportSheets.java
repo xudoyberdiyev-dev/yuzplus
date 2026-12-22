@@ -605,7 +605,11 @@ final class OpeningImportSheets {
         if (n == null || n.signum() <= 0 || n.stripTrailingZeros().scale() > scale || n.compareTo(BigDecimal.valueOf(10_000_000)) > 0) {
             throw new ValueError("openingImport.badQty", shown);
         }
-        return n.movePointRight(scale).intValueExact();
+        BigDecimal minor = n.movePointRight(scale);
+        if (minor.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+            throw new ValueError("openingImport.badQty", shown); // KS5: kichik birlikda int chegarasi
+        }
+        return minor.intValueExact();
     }
 
     private static BigDecimal number(String raw) {

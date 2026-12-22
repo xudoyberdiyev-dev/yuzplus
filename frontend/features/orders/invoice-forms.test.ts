@@ -68,11 +68,12 @@ describe("moveRow (sudrab tartiblash)", () => {
 });
 
 describe("O25 FEFO faktura", () => {
-  const labels = { reserved: "zahira", proposed: "taklif", shortage: (n: number) => `Yetishmaydi: ${n}` };
+  const labels = { reserved: "zahira", proposed: "taklif", shortage: (n: string) => `Yetishmaydi: ${n}` };
   it("seriya belgisi: zahira, taklif, yetishmaydi, oddiy", () => {
     expect(seriesLabel(row({ batchHint: "RESERVED" }), labels)).toBe("LOT (zahira)");
     expect(seriesLabel(row({ batchHint: "PROPOSED" }), labels)).toBe("LOT (taklif)");
     expect(seriesLabel(row({ series: undefined, shortage: 5 }), labels)).toBe("Yetishmaydi: 5");
+    expect(seriesLabel(row({ series: undefined, shortage: 1500, qtyScale: 3 }), labels)).toBe("Yetishmaydi: 1,500");
     expect(seriesLabel(row(), labels)).toBe("LOT");
     expect(seriesLabel(row({ series: undefined }), labels)).toBe("");
   });
