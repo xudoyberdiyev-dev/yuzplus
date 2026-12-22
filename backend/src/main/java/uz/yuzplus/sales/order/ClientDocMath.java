@@ -25,11 +25,22 @@ final class ClientDocMath {
     private ClientDocMath() {}
 
     /** Kirish: soni, buyurtmadagi narx (QQS bilan), QQS stavkasi (%, ozod — 0), kirim narxi (QQS bilan, bo'lmasa {@code null}). */
-    record In(long qty, BigDecimal price, BigDecimal vatRate, BigDecimal cost) {}
+    record In(long qty, BigDecimal price, BigDecimal vatRate, BigDecimal cost, int qtyScale) {
+
+        /** Butun birlik (aniqlik 0). */
+        In(long qty, BigDecimal price, BigDecimal vatRate, BigDecimal cost) {
+            this(qty, price, vatRate, cost, 0);
+        }
+    }
 
     /** Hujjat qatori. {@code base} va {@code markup} — kirim narxi noma'lum bo'lsa {@code null}. */
     record Line(long qty, BigDecimal base, BigDecimal markup, BigDecimal sell, BigDecimal net, BigDecimal vatRate, BigDecimal vat,
-            BigDecimal gross, BigDecimal offerPrice) {
+            BigDecimal gross, BigDecimal offerPrice, int qtyScale) {
+
+        /** KS5-5: haqiqiy miqdor (kasr birlikda «1.250»). */
+        BigDecimal quantity() {
+            return BigDecimal.valueOf(qty, qtyScale);
+        }
 
         boolean vatFree() {
             return vatRate.signum() == 0;
@@ -41,13 +52,14 @@ final class ClientDocMath {
     static Line line(In in) {
         BigDecimal rate = in.vatRate() == null ? BigDecimal.ZERO : in.vatRate();
         BigDecimal price = money(in.price());
-        BigDecimal gross = money(price.multiply(BigDecimal.valueOf(in.qty())));
+        // KS5-5: summa = narx × miqdor / 10^aniqlik, bitta yaxlitlash HALF_UP (Money.times bilan bir xil)
+        BigDecimal gross = money(price.multiply(BigDecimal.valueOf(in.qty(), in.qtyScale())));
         BigDecimal vat = rate.signum() == 0 ? money(BigDecimal.ZERO) : gross.multiply(rate).divide(HUNDRED.add(rate), 2, RoundingMode.HALF_UP);
         BigDecimal net = gross.subtract(vat);
         BigDecimal sell = withoutVat(price, rate);
         BigDecimal base = in.cost() == null ? null : withoutVat(in.cost(), rate);
         BigDecimal markup = base == null ? null : markup(base, sell);
-        return new Line(in.qty(), base, markup, sell, net, rate, vat, gross, price);
+        return new Line(in.qty(), base, markup, sell, net, rate, vat, gross, price, in.qtyScale());
     }
 
     static Totals totals(List<Line> lines) {

@@ -29,6 +29,7 @@ import uz.yuzplus.inventory.StockReservations;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.pdf.PrintSettings;
 import uz.yuzplus.shared.security.Actor;
@@ -93,10 +94,12 @@ class ClientDocs {
     private final PrintSettings printSettings;
     private final java.time.Clock clock;
     private final PdfRenderer pdfRenderer;
+    private final QtyScales qtyScales;
 
     ClientDocs(JdbcClient jdbc, AuditLog audit, StockReservations reservations, PrintSettings printSettings, java.time.Clock clock,
-            PdfRenderer pdfRenderer) {
+            PdfRenderer pdfRenderer, QtyScales qtyScales) {
         this.pdfRenderer = pdfRenderer;
+        this.qtyScales = qtyScales;
         this.jdbc = jdbc;
         this.audit = audit;
         this.reservations = reservations;
@@ -265,6 +268,7 @@ class ClientDocs {
         Map<Long, BigDecimal> saleVat = new HashMap<>();
         Map<Long, List<Part>> parts = parts(h, lines, saleVat);
         boolean byParts = h.saleId() != null || picked(h.id());
+        var scales = qtyScales.of(lines.stream().map(OrderLine::productId).toList());
         List<DocLine> out = new ArrayList<>();
         int no = 0;
         for (OrderLine l : lines) {
@@ -275,7 +279,7 @@ class ClientDocs {
             }
             BigDecimal cost = weighted(ps);
             BigDecimal rate = saleVat.getOrDefault(l.id(), l.vatRate());
-            ClientDocMath.Line calc = ClientDocMath.line(new ClientDocMath.In(qty, l.price(), rate, cost));
+            ClientDocMath.Line calc = ClientDocMath.line(new ClientDocMath.In(qty, l.price(), rate, cost, scales.scale(l.productId())));
             out.add(new DocLine(++no, l.name(), l.unit(), l.ikpu(), calc));
         }
         return out;
@@ -477,10 +481,19 @@ class ClientDocs {
 
     /** Namunadagidek: «1 629 000,00» (minglar bo'sh joy bilan, vergul). */
     static String num(BigDecimal v) {
+        return num(v, 2);
+    }
+
+    /** KS5-5: miqdor — butun birlikda avvalgidek «12,00», kasr birlikda aniqligicha «1,250» (yaxlitlanmaydi). */
+    static String qtyNum(BigDecimal v) {
+        return num(v, Math.max(2, v.scale()));
+    }
+
+    static String num(BigDecimal v, int decimals) {
         if (v == null) {
             return "";
         }
-        String plain = v.setScale(2, RoundingMode.HALF_UP).abs().toPlainString();
+        String plain = v.setScale(decimals, RoundingMode.HALF_UP).abs().toPlainString();
         String intPart = plain.substring(0, plain.indexOf('.'));
         StringBuilder sb = new StringBuilder();
         int lead = intPart.length() % 3;
@@ -539,7 +552,7 @@ class ClientDocs {
             m.put("name", nz(l.name()));
             m.put("unit", nz(l.unit()));
             m.put("ikpu", nz(l.ikpu()));
-            m.put("qty", num(BigDecimal.valueOf(c.qty())));
+            m.put("qty", qtyNum(c.quantity()));
             m.put("base", num(c.base()));
             m.put("markup", num(c.markup()));
             m.put("sell", num(c.sell()));
@@ -676,7 +689,7 @@ class ClientDocs {
             number(sh, r, 0, l.no(), null);
             text(sh, r, 1, nz(l.name()));
             text(sh, r, 3, nz(l.unit()));
-            money(sh, r, 4, BigDecimal.valueOf(c.qty()), qtyStyle);
+            money(sh, r, 4, c.quantity(), qtyStyle);
             money(sh, r, 5, c.base(), money.get(5));
             money(sh, r, 6, c.markup(), money.get(6));
             money(sh, r, 7, c.sell(), money.get(7));
