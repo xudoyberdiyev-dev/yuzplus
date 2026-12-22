@@ -20,6 +20,8 @@ describe("proxy", () => {
     expect(run("/orders", `${SESSION_COOKIE}=abc`).headers.get("location")).toBeNull();
     expect(run("/login").headers.get("location")).toBeNull();
     expect(run("/admin/login").headers.get("location")).toBeNull();
+    expect(run("/admin/invite/abc").headers.get("location")).toBeNull();
+    expect(run("/admin/reset/abc").headers.get("location")).toBeNull();
   });
 
   it("super admin paneli sessiyasiz — oʻz kirish sahifasiga", () => {

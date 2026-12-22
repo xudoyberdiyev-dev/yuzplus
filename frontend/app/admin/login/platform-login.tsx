@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, KeyRound, Lock, User } from "lucide-react";
+import { Copy, Download, KeyRound, Lock, Mail, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
@@ -8,10 +8,25 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AuthInput } from "@/features/auth/auth-input";
-import { credentialsOutcome, normalizeCode, useConfirmTotp, usePlatformLogin } from "@/features/platform/api";
+import {
+  BACKUP_LEFT_STORAGE,
+  credentialsOutcome,
+  isBackupCode,
+  normalizeBackupCode,
+  normalizeCode,
+  useConfirmTotp,
+  useForgotPassword,
+  usePlatformLogin,
+  type PlatformLoginResult,
+} from "@/features/platform/api";
 import { ApiError } from "@/lib/api/client";
 
-type Step = { kind: "credentials" } | { kind: "otp" } | { kind: "setup"; uri: string; secret: string };
+export type Step =
+  | { kind: "credentials" }
+  | { kind: "otp" }
+  | { kind: "setup"; uri: string; secret: string }
+  | { kind: "codes"; codes: string[] }
+  | { kind: "forgot"; sent: boolean };
 
 function errorText(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
@@ -38,12 +53,16 @@ function useQrSvg(uri: string | null): string | null {
  * Birinchi marta (ilova ulanmagan) — QR va qoʻlda kalit, ilova kodi bilan tasdiqlash.
  * Backend bitta soʻrovda login+parol+kodni tekshiradi: kodsiz soʻrov `platform.codeWrong` qaytarsa — parol toʻgʻri, kod bosqichiga oʻtamiz.
  */
-export function PlatformLogin() {
+export function PlatformLogin({ initial }: { initial?: Step } = {}) {
   const t = useTranslations("platform");
   const router = useRouter();
   const login = usePlatformLogin();
   const confirm = useConfirmTotp();
-  const [step, setStep] = useState<Step>({ kind: "credentials" });
+  const forgot = useForgotPassword();
+  const [step, setStep] = useState<Step>(initial ?? { kind: "credentials" });
+  const [backup, setBackup] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [email, setEmail] = useState("");
   const [form, setForm] = useState({ login: "", password: "" });
   const [shown, setShown] = useState(false);
   const [code, setCode] = useState("");
@@ -51,7 +70,19 @@ export function PlatformLogin() {
   const [copied, setCopied] = useState(false);
   const qr = useQrSvg(step.kind === "setup" ? step.uri : null);
 
-  function done() {
+  function done(r?: PlatformLoginResult) {
+    // SA1-3: ilova endi ulangan — zaxira kodlar bir marta koʻrsatiladi (saqlash majburiy)
+    if (r?.backupCodes && r.backupCodes.length > 0) {
+      setStep({ kind: "codes", codes: r.backupCodes });
+      return;
+    }
+    if (r?.backupCodesLeft != null) {
+      try {
+        sessionStorage.setItem(BACKUP_LEFT_STORAGE, String(r.backupCodesLeft));
+      } catch {
+        // saqlab boʻlmasa — ogohlantirish faqat kam qolganda (me.backupCodesLeft) koʻrinadi
+      }
+    }
     router.replace("/admin");
   }
 
@@ -68,7 +99,7 @@ export function PlatformLogin() {
         onSuccess: (r) => {
           if (credentialsOutcome(r) === "setup" && r.otpauthUri && r.secret)
             setStep({ kind: "setup", uri: r.otpauthUri, secret: r.secret });
-          else if (credentialsOutcome(r) === "done") done();
+          else if (credentialsOutcome(r) === "done") done(r);
           else setError(t("required"));
         },
         onError: (err) => {
@@ -85,8 +116,8 @@ export function PlatformLogin() {
 
   function submitCode(e: FormEvent) {
     e.preventDefault();
-    if (code.length !== 6) {
-      setError(t("codeInvalid"));
+    if (backup && step.kind === "otp" ? !isBackupCode(code) : code.length !== 6) {
+      setError(backup ? t("backupInvalid") : t("codeInvalid"));
       return;
     }
     setError(null);
@@ -94,31 +125,68 @@ export function PlatformLogin() {
       setCode("");
       setError(errorText(err, t("codeInvalid")));
     };
-    if (step.kind === "setup") confirm.mutate(code, { onSuccess: done, onError });
-    else login.mutate({ login: form.login.trim(), password: form.password, code }, { onSuccess: done, onError });
+    if (step.kind === "setup") confirm.mutate(code, { onSuccess: (r) => done(r), onError });
+    else login.mutate({ login: form.login.trim(), password: form.password, code }, { onSuccess: (r) => done(r), onError });
+  }
+
+  function submitForgot(e: FormEvent) {
+    e.preventDefault();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      setError(t("emailInvalid"));
+      return;
+    }
+    setError(null);
+    forgot.mutate(email.trim(), {
+      onSuccess: () => setStep({ kind: "forgot", sent: true }),
+      onError: (err) => setError(errorText(err, t("emailInvalid"))),
+    });
+  }
+
+  function downloadCodes(codes: string[]) {
+    const blob = new Blob([`100+ · ${t("backupCodesTitle")}\n\n${codes.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "100plus-zaxira-kodlar.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   function restart() {
+    setBackup(false);
     setStep({ kind: "credentials" });
     setForm({ login: "", password: "" });
     setCode("");
     setError(null);
   }
 
-  const codeField = (
-    <AuthInput
-      id="platform-code"
-      label={t("code")}
-      icon={KeyRound}
-      value={code}
-      onChange={(v) => setCode(normalizeCode(v))}
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      autoFocus
-      maxLength={6}
-      hint={t("otpHint")}
-    />
-  );
+  const codeField =
+    backup && step.kind === "otp" ? (
+      <AuthInput
+        id="platform-backup"
+        label={t("backupCode")}
+        icon={KeyRound}
+        value={code}
+        onChange={(v) => setCode(normalizeBackupCode(v))}
+        autoComplete="one-time-code"
+        autoFocus
+        maxLength={9}
+        placeholder="XXXX-XXXX"
+        hint={t("backupHint")}
+      />
+    ) : (
+      <AuthInput
+        id="platform-code"
+        label={t("code")}
+        icon={KeyRound}
+        value={code}
+        onChange={(v) => setCode(normalizeCode(v))}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        autoFocus
+        maxLength={6}
+        hint={t("otpHint")}
+      />
+    );
 
   return (
     <div className="w-full max-w-[440px] rounded-card border border-border bg-surface p-[32px] shadow-sm">
@@ -152,6 +220,18 @@ export function PlatformLogin() {
           <Button type="submit" size="lg" loading={login.isPending} className="w-full">
             {t("signIn")}
           </Button>
+          <Button
+            type="button"
+            variant="tertiary"
+            className="self-center"
+            onClick={() => {
+              setError(null);
+              setEmail(form.login.includes("@") ? form.login.trim() : "");
+              setStep({ kind: "forgot", sent: false });
+            }}
+          >
+            {t("forgot")}
+          </Button>
         </form>
       ) : step.kind === "otp" ? (
         <form onSubmit={submitCode} noValidate className="flex flex-col gap-[20px]">
@@ -164,8 +244,88 @@ export function PlatformLogin() {
           <Button type="submit" size="lg" loading={login.isPending} className="w-full">
             {t("confirm")}
           </Button>
+          <Button
+            type="button"
+            variant="tertiary"
+            onClick={() => {
+              setBackup((b) => !b);
+              setCode("");
+              setError(null);
+            }}
+            className="self-center"
+          >
+            {backup ? t("otpLogin") : t("backupLogin")}
+          </Button>
           <Button type="button" variant="tertiary" onClick={restart} className="self-center">
             {t("otherAccount")}
+          </Button>
+        </form>
+      ) : step.kind === "codes" ? (
+        <div className="flex flex-col gap-[20px]">
+          <div className="flex flex-col gap-[6px]">
+            <h1 className="text-page-title">{t("backupCodesTitle")}</h1>
+            <p className="text-body text-text-secondary">{t("backupCodesText")}</p>
+          </div>
+          <ul className="grid grid-cols-2 gap-[8px]" aria-label={t("backupCodesTitle")}>
+            {step.codes.map((c) => (
+              <li key={c} className="rounded-card bg-table-header px-[12px] py-[8px] text-center font-mono text-mono">
+                {c}
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-[8px]">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={Copy}
+              onClick={() => {
+                void navigator.clipboard?.writeText(step.codes.join("\n")).then(() => setCopied(true));
+              }}
+            >
+              {copied ? t("copied") : t("copy")}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" icon={Download} onClick={() => downloadCodes(step.codes)}>
+              {t("download")}
+            </Button>
+          </div>
+          <label className="flex items-center gap-[8px] text-body">
+            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="size-[18px] accent-primary" />
+            {t("backupSaved")}
+          </label>
+          <Button type="button" size="lg" className="w-full" disabled={!saved} onClick={() => router.replace("/admin")}>
+            {t("continue")}
+          </Button>
+        </div>
+      ) : step.kind === "forgot" ? (
+        <form onSubmit={submitForgot} noValidate className="flex flex-col gap-[20px]">
+          <div className="flex flex-col gap-[6px]">
+            <h1 className="text-page-title">{t("forgotTitle")}</h1>
+            <p className="text-body text-text-secondary">{t("forgotText")}</p>
+          </div>
+          {error ? <Alert tone="danger" title={error} /> : null}
+          {step.sent ? (
+            <Alert tone="success" title={t("forgotDone")} />
+          ) : (
+            <>
+              <AuthInput
+                id="platform-forgot"
+                label={t("email")}
+                icon={Mail}
+                value={email}
+                onChange={setEmail}
+                placeholder={t("emailPh")}
+                autoComplete="email"
+                inputMode="email"
+                autoFocus
+              />
+              <Button type="submit" size="lg" loading={forgot.isPending} className="w-full">
+                {t("forgotSend")}
+              </Button>
+            </>
+          )}
+          <Button type="button" variant="tertiary" onClick={restart} className="self-center">
+            {t("toLogin")}
           </Button>
         </form>
       ) : (

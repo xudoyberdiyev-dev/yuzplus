@@ -134,7 +134,7 @@ export function NewCompanyModal({ open, onClose }: { open: boolean; onClose: () 
   );
 }
 
-function Secret({ label, value, copyLabel, copiedLabel }: { label: string; value: string; copyLabel: string; copiedLabel: string }) {
+export function Secret({ label, value, copyLabel, copiedLabel }: { label: string; value: string; copyLabel: string; copiedLabel: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-[6px]">

@@ -9,15 +9,25 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 import { LocaleMenu } from "@/features/auth/login-layout";
-import { usePlatformLogout } from "./api";
+import { hasPlatformPermission, usePlatformLogout, usePlatformMe } from "./api";
+import { PlatformSessionGuard } from "./session-guard";
 
 /** Super admin paneli sarlavhasi: «100+ · Platforma», «Platforma boshqaruvi» belgisi, til, chiqish. */
-export type PlatformSection = "companies" | "audit";
+export type PlatformSection = "companies" | "audit" | "staff";
 
 export function PlatformHeader({ login, active }: { login?: string; active?: PlatformSection }) {
   const t = useTranslations("platform");
   const router = useRouter();
   const logout = usePlatformLogout();
+  const me = usePlatformMe(Boolean(login));
+  // SA1-4: menyu bandlari rol ruxsatlari boʻyicha (tekshiruv baribir serverda)
+  const items = (
+    [
+      ["companies", "/admin", t("companiesTitle"), "companies.view"],
+      ["audit", "/admin/audit", t("auditTitle"), "audit.view"],
+      ["staff", "/admin/staff", t("staffNav"), "staff.manage"],
+    ] as const
+  ).filter(([, , , perm]) => !me.data || hasPlatformPermission(me.data, perm));
   return (
     <header className="flex h-[64px] items-center gap-[12px] border-b border-border bg-surface px-[24px]">
       <span className="text-section-title text-text-primary">100+</span>
@@ -28,12 +38,7 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
       </span>
       {login ? (
         <nav className="ml-[16px] flex items-center gap-[4px]" aria-label={t("brand")}>
-          {(
-            [
-              ["companies", "/admin", t("companiesTitle")],
-              ["audit", "/admin/audit", t("auditTitle")],
-            ] as const
-          ).map(([key, href, label]) => (
+          {items.map(([key, href, label]) => (
             <Link
               key={key}
               href={href}
@@ -73,6 +78,7 @@ export function PlatformPage({ login, active, children }: { login?: string; acti
   return (
     <div className="flex min-h-dvh flex-col bg-background text-text-primary">
       <PlatformHeader login={login} active={active} />
+      {login ? <PlatformSessionGuard /> : null}
       <main className="flex flex-1 flex-col">{children}</main>
     </div>
   );

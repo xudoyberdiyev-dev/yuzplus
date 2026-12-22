@@ -4,6 +4,12 @@ import { ApiError } from "@/lib/api/client";
 import { INDUSTRY_TEMPLATES, industryTemplate } from "./industry";
 import {
   INDUSTRIES,
+  ROLE_MATRIX,
+  absoluteLink,
+  hasPlatformPermission,
+  initials,
+  isBackupCode,
+  normalizeBackupCode,
   MODULE_KEYS,
   auditActionKey,
   isKnownModule,
@@ -87,5 +93,42 @@ describe("KS2 soha shablonlari", () => {
     expect(industryTemplate("PHARMA").modules).toContain("mod_pharma");
     expect(industryTemplate("FMCG").modules).not.toContain("mod_pharma");
     expect(industryTemplate("NOMALUM")).toEqual({ ready: false, modules: [] });
+  });
+});
+
+describe("SA1-4: platforma xodimlari yordamchilari", () => {
+  it("bosh harflar", () => {
+    expect(initials("Madina Ergasheva")).toBe("ME");
+    expect(initials("  dilshod ")).toBe("D");
+    expect(initials("Ali Vali Soli")).toBe("AV");
+  });
+
+  it("zaxira kod formati", () => {
+    expect(normalizeBackupCode("7k2m9qxd")).toBe("7K2M-9QXD");
+    expect(normalizeBackupCode("7K2M - 9QXD 12")).toBe("7K2M-9QXD");
+    expect(normalizeBackupCode("7k2")).toBe("7K2");
+    expect(isBackupCode("7K2M-9QXD")).toBe(true);
+    expect(isBackupCode("7K2M-9QX0")).toBe(false); // 0 alifboda yoʻq
+    expect(isBackupCode("123456")).toBe(false);
+  });
+
+  it("ruxsat va havola", () => {
+    expect(hasPlatformPermission({ permissions: ["staff.manage"] }, "staff.manage")).toBe(true);
+    expect(hasPlatformPermission({ permissions: ["companies.view"] }, "staff.manage")).toBe(false);
+    expect(hasPlatformPermission(undefined, "staff.manage")).toBe(false);
+    expect(absoluteLink("/admin/invite/abc", "https://app.100plus.uz/")).toBe("https://app.100plus.uz/admin/invite/abc");
+  });
+
+  it("audit: zaxira kod xatosi — ogohlantirish, yangi amallar tarjimada", () => {
+    expect(isAuditWarning("platform.loginBackupWrong")).toBe(true);
+    expect(auditActionKey("platform.staffBlock")).toBe("auditStaffBlock");
+    expect(auditActionKey("platform.passwordReset")).toBe("auditPasswordReset");
+  });
+
+  it("rollar matritsasi: Egasi hammasiga ega, xodimlarni faqat Egasi boshqaradi", () => {
+    const rows = ROLE_MATRIX.flatMap((g) => g.rows);
+    expect(rows.every((r) => r.roles.includes("OWNER"))).toBe(true);
+    expect(rows.find((r) => r.key === "staff.manage")?.roles).toEqual(["OWNER"]);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
 });

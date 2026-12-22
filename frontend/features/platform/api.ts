@@ -39,6 +39,22 @@ const AUDIT_ACTION_KEYS = {
   "platform.companyStatus": "auditCompanyStatus",
   "platform.companyModule": "auditCompanyModule",
   "platform.companyTerm": "auditCompanyTerm",
+  "platform.loginBackup": "auditLoginBackup",
+  "platform.loginBackupWrong": "auditLoginBackupWrong",
+  "platform.backupRegenerate": "auditBackupRegenerate",
+  "platform.staffInvite": "auditStaffInvite",
+  "platform.staffInviteResend": "auditStaffInviteResend",
+  "platform.staffInviteRevoke": "auditStaffInviteRevoke",
+  "platform.staffInviteAccept": "auditStaffInviteAccept",
+  "platform.staffRole": "auditStaffRole",
+  "platform.staffBlock": "auditStaffBlock",
+  "platform.staffUnblock": "auditStaffUnblock",
+  "platform.staffTotpReset": "auditStaffTotpReset",
+  "platform.staffPasswordReset": "auditStaffPasswordReset",
+  "platform.staffSessionEnd": "auditStaffSessionEnd",
+  "platform.staffSessionEndAll": "auditStaffSessionEndAll",
+  "platform.passwordForgot": "auditPasswordForgot",
+  "platform.passwordReset": "auditPasswordReset",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -48,9 +64,9 @@ export function auditActionKey(action: string): AuditActionKey | null {
   return Object.hasOwn(AUDIT_ACTION_KEYS, action) ? AUDIT_ACTION_KEYS[action as keyof typeof AUDIT_ACTION_KEYS] : null;
 }
 
-/** Xavfli (diqqat talab qiladigan) amal — notoʻgʻri kod bilan kirishga urinish. */
+/** Xavfli (diqqat talab qiladigan) amal — notoʻgʻri kod / zaxira kod bilan kirishga urinish. */
 export function isAuditWarning(action: string): boolean {
-  return action === "platform.loginCodeWrong";
+  return action === "platform.loginCodeWrong" || action === "platform.loginBackupWrong";
 }
 
 /** 6 xonali kod: joylashtirilgan matndan faqat raqamlar olinadi. */
@@ -73,11 +89,12 @@ export function credentialsOutcome(result: PlatformLoginResult | undefined, erro
   return result?.status === "OK" ? "done" : "error";
 }
 
-export function usePlatformMe() {
+export function usePlatformMe(enabled = true) {
   return useQuery({
     queryKey: PLATFORM_ME_KEY,
     queryFn: () => unwrap(api.GET("/api/platform/me")),
     retry: false,
+    enabled,
   });
 }
 
@@ -227,4 +244,266 @@ export const MODULE_KEYS: readonly ModuleKey[] = [
 ];
 export function isKnownModule(key: string): key is ModuleKey {
   return (MODULE_KEYS as readonly string[]).includes(key);
+}
+
+// ===== SA1-2 / SA1-3: platforma xodimlari =====
+
+export type StaffRow = components["schemas"]["StaffRow"];
+export type InviteRow = components["schemas"]["InviteRow"];
+export type StaffList = components["schemas"]["StaffList"];
+export type PlatformRole = StaffRow["role"];
+export type SessionRow = components["schemas"]["SessionRow"];
+export type PlatformMe = components["schemas"]["PlatformMe"];
+
+export const PLATFORM_ROLES: readonly PlatformRole[] = ["OWNER", "SUPPORT", "SALES", "ACCOUNTANT"];
+export const PLATFORM_STAFF_KEY = ["platform", "staff"] as const;
+export const platformSessionsKey = (id: number) => ["platform", "staff", id, "sessions"] as const;
+export const platformStaffAuditKey = (id: number) => ["platform", "staff", id, "audit"] as const;
+
+/** Menyu/tugmani koʻrsatish uchun (tekshiruv baribir serverda). */
+export function hasPlatformPermission(me: Pick<PlatformMe, "permissions"> | undefined, key: string): boolean {
+  return me?.permissions.includes(key) ?? false;
+}
+
+/** Taklif / tiklash yoʻli → toʻliq havola (joriy sayt manzili bilan). */
+export function absoluteLink(path: string, origin: string): string {
+  return origin.replace(/\/$/, "") + path;
+}
+
+/** Ism-familiyadan bosh harflar (avatar uchun): «Madina Ergasheva» → «ME». */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+/** Zaxira kod: «7k2m9qxd» → «7K2M-9QXD»; boshqa belgilar olib tashlanadi. */
+export function normalizeBackupCode(input: string): string {
+  const raw = input
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, "")
+    .slice(0, 8);
+  return raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw;
+}
+
+export function isBackupCode(input: string): boolean {
+  return /^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(input);
+}
+
+/** Rollar va ruxsatlar matritsasi (backend `PlatformRole` bilan bir xil; faqat koʻrsatish uchun). */
+export const ROLE_MATRIX: readonly { group: string; rows: readonly { key: string; roles: readonly PlatformRole[] }[] }[] = [
+  {
+    group: "home",
+    rows: [
+      { key: "home.view", roles: ["OWNER", "SUPPORT", "SALES", "ACCOUNTANT"] },
+      { key: "home.finance", roles: ["OWNER", "SALES", "ACCOUNTANT"] },
+    ],
+  },
+  {
+    group: "companies",
+    rows: [
+      { key: "companies.view", roles: ["OWNER", "SUPPORT", "SALES", "ACCOUNTANT"] },
+      { key: "companies.export", roles: ["OWNER", "SALES", "ACCOUNTANT"] },
+      { key: "companies.create", roles: ["OWNER", "SALES"] },
+      { key: "companies.tariff", roles: ["OWNER", "SALES"] },
+      { key: "companies.trial", roles: ["OWNER", "SALES"] },
+      { key: "companies.modules", roles: ["OWNER", "SALES"] },
+      { key: "companies.suspend", roles: ["OWNER", "ACCOUNTANT"] },
+      { key: "impersonate.view", roles: ["OWNER", "SUPPORT", "SALES", "ACCOUNTANT"] },
+    ],
+  },
+  {
+    group: "finance",
+    rows: [
+      { key: "tariffs.view", roles: ["OWNER", "SALES", "ACCOUNTANT"] },
+      { key: "tariffs.edit", roles: ["OWNER"] },
+      { key: "billing.view", roles: ["OWNER", "SALES", "ACCOUNTANT"] },
+      { key: "billing.manage", roles: ["OWNER", "ACCOUNTANT"] },
+    ],
+  },
+  {
+    group: "support",
+    rows: [
+      { key: "support.work", roles: ["OWNER", "SUPPORT", "SALES", "ACCOUNTANT"] },
+      { key: "support.assign", roles: ["OWNER", "SUPPORT"] },
+    ],
+  },
+  {
+    group: "system",
+    rows: [
+      { key: "system.health", roles: ["OWNER", "SUPPORT"] },
+      { key: "audit.view", roles: ["OWNER"] },
+      { key: "staff.manage", roles: ["OWNER"] },
+      { key: "settings.manage", roles: ["OWNER"] },
+    ],
+  },
+];
+
+export function useStaff(enabled: boolean) {
+  return useQuery({ queryKey: PLATFORM_STAFF_KEY, queryFn: () => unwrap(api.GET("/api/platform/staff")), enabled });
+}
+
+function useStaffListMutation<V>(fn: (v: V) => Promise<StaffList>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => {
+      await ensureCsrf();
+      return fn(v);
+    },
+    onSuccess: (list) => {
+      qc.setQueryData(PLATFORM_STAFF_KEY, list);
+      void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}
+
+export function useStaffRole() {
+  return useStaffListMutation(({ id, role, reason }: { id: number; role: PlatformRole; reason: string }) =>
+    unwrap(api.PUT("/api/platform/staff/{accountId}/role", { params: { path: { accountId: id } }, body: { role, reason } })),
+  );
+}
+
+export function useStaffBlock() {
+  return useStaffListMutation(({ id, reason, block }: { id: number; reason: string; block: boolean }) =>
+    block
+      ? unwrap(api.POST("/api/platform/staff/{accountId}/block", { params: { path: { accountId: id } }, body: { reason } }))
+      : unwrap(api.POST("/api/platform/staff/{accountId}/unblock", { params: { path: { accountId: id } }, body: { reason } })),
+  );
+}
+
+export function useStaffTotpReset() {
+  return useStaffListMutation(({ id, reason }: { id: number; reason: string }) =>
+    unwrap(api.POST("/api/platform/staff/{accountId}/totp-reset", { params: { path: { accountId: id } }, body: { reason } })),
+  );
+}
+
+export function useInviteStaff() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { email: string; fullName: string; phone?: string; role: PlatformRole }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/staff/invites", { body }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: PLATFORM_STAFF_KEY }),
+  });
+}
+
+export function useResendInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/staff/invites/{id}/resend", { params: { path: { id } } }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: PLATFORM_STAFF_KEY }),
+  });
+}
+
+export function useRevokeInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await ensureCsrf();
+      await unwrap(api.POST("/api/platform/staff/invites/{id}/revoke", { params: { path: { id } } }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: PLATFORM_STAFF_KEY }),
+  });
+}
+
+export function useStaffPasswordReset() {
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/staff/{accountId}/password-reset", { params: { path: { accountId: id } }, body: { reason } }));
+    },
+  });
+}
+
+export function useStaffSessions(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: platformSessionsKey(id),
+    queryFn: () => unwrap(api.GET("/api/platform/staff/{accountId}/sessions", { params: { path: { accountId: id } } })),
+    enabled,
+  });
+}
+
+export function useStaffAudit(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: platformStaffAuditKey(id),
+    queryFn: () => unwrap(api.GET("/api/platform/staff/{accountId}/audit", { params: { path: { accountId: id } } })),
+    enabled,
+  });
+}
+
+export function useEndSessions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, sessionId }: { id: number; sessionId?: number }) => {
+      await ensureCsrf();
+      if (sessionId === undefined) {
+        await unwrap(api.POST("/api/platform/staff/{accountId}/sessions/end-all", { params: { path: { accountId: id } } }));
+      } else {
+        await unwrap(
+          api.POST("/api/platform/staff/{accountId}/sessions/{sessionId}/end", { params: { path: { accountId: id, sessionId } } }),
+        );
+      }
+    },
+    onSuccess: (_, { id }) => {
+      void qc.invalidateQueries({ queryKey: platformSessionsKey(id) });
+      void qc.invalidateQueries({ queryKey: PLATFORM_STAFF_KEY, exact: true });
+    },
+  });
+}
+
+/** Zaxira kod bilan kirilganda qolgan kodlar soni (bir marta koʻrsatiladigan ogohlantirish uchun). */
+export const BACKUP_LEFT_STORAGE = "yuzplus.platform.backupLeft";
+/** Shundan kam qolsa — «Zaxira kodlar kam qoldi». */
+export const BACKUP_LOW = 3;
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: async (email: string) => {
+      await ensureCsrf();
+      await unwrap(api.POST("/api/platform/password/forgot", { body: { email } }));
+    },
+  });
+}
+
+export function useRegenerateBackupCodes() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/backup-codes", { body: { code } }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: PLATFORM_ME_KEY }),
+  });
+}
+
+export function useInviteInfo(token: string) {
+  return useQuery({
+    queryKey: ["platform", "invite", token],
+    queryFn: () => unwrap(api.GET("/api/platform/invite/{token}", { params: { path: { token } } })),
+    retry: false,
+  });
+}
+
+export function useAcceptInvite() {
+  return useMutation({
+    mutationFn: async ({ token, password }: { token: string; password: string }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/invite/{token}/accept", { params: { path: { token } }, body: { password } }));
+    },
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: async ({ token, password }: { token: string; password: string }) => {
+      await ensureCsrf();
+      await unwrap(api.POST("/api/platform/password/reset/{token}", { params: { path: { token } }, body: { password } }));
+    },
+  });
 }
