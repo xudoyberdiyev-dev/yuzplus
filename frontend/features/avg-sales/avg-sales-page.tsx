@@ -53,6 +53,7 @@ import {
   reserveOptions,
   type AvgGroup,
 } from "./logic";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { ProductView } from "./product-view";
 import { AvgSearchBox } from "./search-box";
 
@@ -515,12 +516,28 @@ function subLine(row: AvgSalesRow, cheapest: TableProps["cheapest"], t: ReturnTy
   return [who, row.boxQty && row.boxQty > 1 ? t("perBox", { n: q(row.boxQty) }) : null].filter(Boolean).join(" · ");
 }
 
-function haveText(row: AvgSalesRow): string {
-  return row.inTransit > 0 ? `${q(row.onHand)} + ${q(row.inTransit)}` : q(row.onHand);
+function haveText(row: AvgSalesRow, scale = 0): string {
+  return row.inTransit > 0 ? `${q(row.onHand, scale)} + ${q(row.inTransit, scale)}` : q(row.onHand, scale);
 }
 
 function OrderQty({ row, qty, phone }: { row: AvgSalesRow; qty: number; phone?: boolean }) {
   const t = useTranslations("avgSales");
+  const scales = useQtyScale();
+  const scale = scales.of(row.productId);
+  if (scale > 0) {
+    // KS5: kasr birlik (kg, l) — quti/«ta» yoʻq, miqdor birlik nomi bilan
+    const unit = scales.unit(row.productId);
+    const text = (n: number) => (unit ? `${q(n, scale)}\u00a0${unit}` : q(n, scale));
+    return (
+      <div className={phone ? "" : "text-right"}>
+        {qty <= 0 ? (
+          <div className="text-text-secondary">{t("notNeeded")}</div>
+        ) : (
+          <div className="text-section-title tabular-nums text-text-primary">{text(qty)}</div>
+        )}
+      </div>
+    );
+  }
   if (qty <= 0)
     return (
       <div className={phone ? "" : "text-right"}>
@@ -540,6 +557,7 @@ function OrderQty({ row, qty, phone }: { row: AvgSalesRow; qty: number; phone?: 
 }
 
 function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: TableProps) {
+  const scaleOf = useQtyScale().of;
   const t = useTranslations("avgSales");
   const ta = useTranslations("avgSales.a");
   const th = "h-10 px-3 font-medium whitespace-nowrap text-text-secondary";
@@ -578,8 +596,8 @@ function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
                     {sub ? <span className="block text-caption text-text-secondary">{sub}</span> : null}
                   </button>
                 </td>
-                <td className="px-3 py-3 text-right tabular-nums">{formatDaily(r.daily)}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{haveText(r)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatDaily(r.daily, scaleOf(r.productId))}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{haveText(r, scaleOf(r.productId))}</td>
                 <td className="px-3 py-3">
                   <CoverPill row={r} />
                 </td>
@@ -597,6 +615,7 @@ function OrderTable({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
 
 /** Telefon (390): jadval → kartochkalar. */
 function OrderCards({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: TableProps) {
+  const scaleOf = useQtyScale().of;
   const t = useTranslations("avgSales");
   const ta = useTranslations("avgSales.a");
   return (
@@ -619,8 +638,8 @@ function OrderCards({ rows, unchecked, overrides, cheapest, onOpen, onCheck }: T
                 {sub ? <span className="block text-caption text-text-secondary">{sub}</span> : null}
               </button>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-text-secondary">
-                <span>{t("perDay", { n: formatDaily(r.daily) })}</span>
-                <span>{ta("haveShort", { n: haveText(r) })}</span>
+                <span>{t("perDay", { n: formatDaily(r.daily, scaleOf(r.productId)) })}</span>
+                <span>{ta("haveShort", { n: haveText(r, scaleOf(r.productId)) })}</span>
                 <CoverPill row={r} />
               </div>
             </div>

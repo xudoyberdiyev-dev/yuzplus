@@ -67,6 +67,9 @@ describe("T8-4 oʻrtacha sotuv", () => {
     expect(formatDaily("42.00")).toBe("42");
     expect(formatDaily("1260.40")).toBe("1 260");
     expect(formatDaily("0.43")).toBe("0,4");
+    // KS5: kg (aniqlik 3) — kunlik 1500 g → «1,5»
+    expect(formatDaily("1500.0", 3)).toBe("1,5");
+    expect(formatDaily("0", 3)).toBe("0");
     expect(formatDaily("4.00")).toBe("4");
     expect(formatDaily("0.00")).toBe("0");
   });

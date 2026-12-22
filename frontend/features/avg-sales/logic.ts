@@ -13,7 +13,13 @@ export function coverOverYear(days: number | null | undefined): boolean {
 }
 
 /** Kunlik oʻrtacha: 10 dan katta — butun («42»), kichigi — bir xona («0,4», «4,5»). */
-export function formatDaily(daily: string): string {
+export function formatDaily(daily: string, scale = 0): string {
+  if (scale > 0) {
+    // KS5: kunlik sotuv kichik birlikda (g) → haqiqiy birlik (kg), ortiqcha nollarsiz
+    const v = Number(daily) / 10 ** scale;
+    if (!Number.isFinite(v) || v <= 0) return "0";
+    return String(Number(v.toFixed(scale))).replace(".", ",");
+  }
   const n = Number(daily);
   if (!Number.isFinite(n) || n <= 0) return "0";
   if (n >= 10) return formatQuantity(Math.round(n));
