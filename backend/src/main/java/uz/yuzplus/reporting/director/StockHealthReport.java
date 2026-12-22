@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -62,8 +63,10 @@ class StockHealthReport {
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final QtyScales qtyScales;
 
-    StockHealthReport(JdbcClient jdbc, Clock clock) {
+    StockHealthReport(JdbcClient jdbc, Clock clock, QtyScales qtyScales) {
+        this.qtyScales = qtyScales;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -92,10 +95,12 @@ class StockHealthReport {
                         rs.getLong("qty"), rs.getBigDecimal("cost")))
                 .list();
 
+        // KS5-5: kasr birlikda qiymat = tannarx × miqdor / 10^aniqlik (sotuv tannarxi SQL’da shunday)
+        QtyScales.Scales sc = qtyScales.of(rows.stream().map(Row::productId).toList());
         Map<Long, Long> sold = new HashMap<>();
         BigDecimal[] soldCost = {BigDecimal.ZERO};
         jdbc.sql("""
-                SELECT sl.product_id, sum(sl.qty) AS qty, sum(sl.cost * sl.qty) AS cost
+                SELECT sl.product_id, sum(sl.qty) AS qty, sum(yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id)) AS cost
                 FROM sale_line sl JOIN sale s ON s.id = sl.sale_id
                 WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b)
                 GROUP BY sl.product_id""")
@@ -126,7 +131,7 @@ class StockHealthReport {
             BigDecimal value = BigDecimal.ZERO;
             while (j < rows.size() && rows.get(j).productId() == first.productId()) {
                 qty += rows.get(j).qty();
-                value = value.add(rows.get(j).cost().multiply(BigDecimal.valueOf(rows.get(j).qty())));
+                value = value.add(rows.get(j).cost().multiply(BigDecimal.valueOf(rows.get(j).qty(), sc.scale(first.productId()))));
                 j++;
             }
             products++;
@@ -156,7 +161,7 @@ class StockHealthReport {
                 int daysLeft = lots.get(k).daysLeft();
                 risks.add(new RiskBatch(r.productId(), r.product(), r.batch(), r.expiry(), daysLeft, r.qty(),
                         daily.setScale(1, RoundingMode.HALF_UP).toPlainString(), s, (int) (s * 100 / r.qty()),
-                        money(r.cost().multiply(BigDecimal.valueOf(left))), StockMath.advice(daysLeft, r.qty(), s)));
+                        money(r.cost().multiply(BigDecimal.valueOf(left, sc.scale(r.productId())))), StockMath.advice(daysLeft, r.qty(), s)));
             }
             i = j;
         }

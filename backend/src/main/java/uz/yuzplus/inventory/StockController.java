@@ -134,9 +134,9 @@ class StockController {
         record Agg(String g, long batches, long qty, java.math.BigDecimal value) {}
         Map<String, Agg> found = new HashMap<>();
         jdbc.sql("""
-                SELECT g, count(*) AS batches, sum(qty) AS qty, sum(qty * cost) AS value FROM (
+                SELECT g, count(*) AS batches, sum(qty) AS qty, sum(yuzplus_qty_amount(cost, qty, product_id)) AS value FROM (
                     SELECT CASE WHEN b.expiry_date < :today THEN 'EXPIRED' WHEN b.expiry_date <= :d30 THEN 'D30'
-                                WHEN b.expiry_date <= :d90 THEN 'D90' ELSE 'D180' END AS g, s.qty, b.cost
+                                WHEN b.expiry_date <= :d90 THEN 'D90' ELSE 'D180' END AS g, s.qty, b.cost, s.product_id
                     FROM stock_balance s JOIN batch b ON b.id = s.batch_id""" + where + ") x GROUP BY g")
                 .params(params)
                 .query(Agg.class)

@@ -294,7 +294,7 @@ class ProfitLossReport {
                         m(rs.getBigDecimal("amount")))
                 .list();
         jdbc.sql("""
-                SELECT to_char(s.sale_date, 'YYYY-MM') AS m, sum(sl.amount - sl.vat_amount - sl.cost * sl.qty) AS amount
+                SELECT to_char(s.sale_date, 'YYYY-MM') AS m, sum(sl.amount - sl.vat_amount - yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id)) AS amount
                 FROM sale_line sl JOIN sale s ON s.id = sl.sale_id JOIN batch bt ON bt.id = sl.batch_id
                 WHERE bt.bonus AND s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b)
                 GROUP BY 1""")
@@ -311,13 +311,13 @@ class ProfitLossReport {
         jdbc.sql("""
                 WITH x AS (
                     SELECT s.sale_date AS d, s.total - s.vat_total AS sales, 0 AS returns,
-                           CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(sl.cost * sl.qty * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
+                           CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id) * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
                                                          WHERE sl.sale_id = s.id) ELSE s.cost_total END AS cost
                     FROM sale s JOIN branch br ON br.id = s.branch_id
                     WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b)
                     UNION ALL
                     SELECT r.return_date, 0, r.total - r.vat_total,
-                           -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(rl.cost * rl.qty * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
+                           -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(rl.cost, rl.qty, rl.product_id) * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
                                                           WHERE rl.return_id = r.id) ELSE r.cost_total END)
                     FROM sales_return r JOIN branch br ON br.id = r.branch_id
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b)

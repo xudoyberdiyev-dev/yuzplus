@@ -192,7 +192,7 @@ class DirectorHome {
         List<Amount> customerOpen = openByPayment("CUSTOMER", branchId);
         List<Amount> supplierOpen = openByPayment("SUPPLIER", branchId);
         Map<Long, BigDecimal> stock = canSeeCost ? perBranch("""
-                SELECT sb.branch_id AS id, sum(sb.qty * b.cost) AS amount FROM stock_balance sb JOIN batch b ON b.id = sb.batch_id
+                SELECT sb.branch_id AS id, sum(yuzplus_qty_amount(b.cost, sb.qty, sb.product_id)) AS amount FROM stock_balance sb JOIN batch b ON b.id = sb.batch_id
                 WHERE sb.qty > 0 AND (CAST(:b AS BIGINT) IS NULL OR sb.branch_id = :b) GROUP BY sb.branch_id""", branchId) : Map.of();
         Map<Long, BigDecimal> money = perBranch("""
                 SELECT branch_id AS id, sum(balance) AS amount FROM money_account

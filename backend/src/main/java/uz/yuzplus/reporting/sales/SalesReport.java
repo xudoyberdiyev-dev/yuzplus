@@ -163,7 +163,7 @@ class SalesReport {
                     SELECT s.branch_id, s.customer_id, o.created_by, s.sale_date AS d, s.order_id, s.total AS sales, 0 AS returns,
                            s.vat_total AS svat, 0 AS rvat,
                            -- HQ1: QQS to'lovchi filialda tannarx ham QQSsiz (tushum QQSsiz bilan solishtiriladi)
-                           CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(sl.cost * sl.qty * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
+                           CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id) * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
                                                          WHERE sl.sale_id = s.id) ELSE s.cost_total END AS cost,
                            o.payment_type, cp.region_id, zt.sales_zone_id AS zone_id, s.discount_total AS discount
                     FROM sale s JOIN sales_order o ON o.id = s.order_id JOIN counterparty cp ON cp.id = s.customer_id JOIN branch br ON br.id = s.branch_id
@@ -172,7 +172,7 @@ class SalesReport {
                       AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                     UNION ALL
                     SELECT r.branch_id, r.customer_id, o.created_by, r.return_date, NULL, 0, r.total, 0, r.vat_total,
-                           -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(rl.cost * rl.qty * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
+                           -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(rl.cost, rl.qty, rl.product_id) * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
                                                          WHERE rl.return_id = r.id) ELSE r.cost_total END),
                            o.payment_type, cp.region_id, zt.sales_zone_id, 0
                     FROM sales_return r JOIN sales_order o ON o.id = r.order_id JOIN counterparty cp ON cp.id = r.customer_id JOIN branch br ON br.id = r.branch_id
