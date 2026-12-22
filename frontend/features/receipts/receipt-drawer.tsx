@@ -121,21 +121,23 @@ export function ReceiptDrawer(props: {
   const doc = useReceipt(props.id ?? props.copyFrom ?? null);
   const scales = useQtyScale();
   const isCopy = props.id === null && props.copyFrom !== undefined;
-  if (props.frame === "page" && (props.id !== null || isCopy) && (doc.error || !doc.data || !scales.ready))
+  const failed = Boolean(doc.error) || scales.error;
+  const retry = () => (doc.error ? void doc.refetch() : scales.retry());
+  if (props.frame === "page" && (((props.id !== null || isCopy) && (doc.error || !doc.data)) || !scales.ready))
     return (
       <div className="flex flex-col gap-4">
         <DocumentHeader
           parent={{ label: tr("list.title"), href: "/receipts" }}
-          crumb={doc.error ? t("pageTitle") : tc("loading")}
+          crumb={failed ? t("pageTitle") : tc("loading")}
           title={t("pageTitle")}
         />
-        {doc.error ? <ErrorState onRetry={() => doc.refetch()} /> : <Skeleton className="h-40 w-full" />}
+        {failed ? <ErrorState onRetry={retry} /> : <Skeleton className="h-40 w-full" />}
       </div>
     );
-  if (props.id !== null && doc.error)
+  if ((props.id !== null && doc.error) || scales.error)
     return (
       <Drawer open onClose={props.onClose} size="lg" kind={t("kind")} title="KR">
-        <ErrorState onRetry={() => doc.refetch()} />
+        <ErrorState onRetry={retry} />
       </Drawer>
     );
   if ((props.id !== null && !doc.data) || !scales.ready)
@@ -1266,7 +1268,7 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const t = useTranslations("receipts.accept");
   const tr = useTranslations("receipts");
   const doc = useReceipt(id);
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, ready: scalesReady } = useQtyScale();
   const warehouses = useWarehouses("all");
   const accept = useAcceptReceipt();
   const [rows, setRows] = useState<Record<number, CountRow>>({});
@@ -1279,6 +1281,7 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const set = (lineId: number, base: CountRow, patch: Partial<CountRow>) => setRows((r) => ({ ...r, [lineId]: { ...base, ...patch } }));
 
   function submit() {
+    if (!scalesReady) return;
     const out = [];
     for (const l of lines) {
       const sc = scaleOf(l.productId);

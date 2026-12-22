@@ -130,7 +130,7 @@ export function ReceiptCatalogPage({
       value={inputs[key]?.[field] ?? ""}
       onChange={(x) => set(r, key, field, x)}
       onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
-      inputMode={opts?.numeric || opts?.date ? "numeric" : undefined}
+      inputMode={opts?.numeric && scaleOf(r.productId) > 0 ? "decimal" : opts?.numeric || opts?.date ? "numeric" : undefined}
       placeholder={opts?.placeholder}
       className={`${width} [&>label]:sr-only`}
     />
