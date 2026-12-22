@@ -13,7 +13,15 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
-import { MAIN_COMPANY_ID, useCompanies, useCompanyStatus, usePlatformMe, useTariffs, type CompanyRow } from "@/features/platform/api";
+import {
+  MAIN_COMPANY_ID,
+  hasPlatformPermission,
+  useCompanies,
+  useCompanyStatus,
+  usePlatformMe,
+  useTariffs,
+  type CompanyRow,
+} from "@/features/platform/api";
 import {
   EMPTY_COMPANY_FILTER,
   companiesExportHref,
@@ -22,7 +30,6 @@ import {
   type CompanyFilter,
 } from "@/features/platform/company-filter";
 import { INDUSTRY_TEMPLATES, industryLabel } from "@/features/platform/industry";
-import { NewCompanyModal } from "@/features/platform/new-company-modal";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
@@ -56,7 +63,6 @@ export function CompaniesScreen() {
   const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
-  const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<CompanyFilter>(EMPTY_COMPANY_FILTER);
   const shown = useMemo(() => filterCompanies(companies.data?.companies ?? [], filter), [companies.data, filter]);
   const statusOptions = [
@@ -98,9 +104,11 @@ export function CompaniesScreen() {
             <h1 className="text-page-title">{t("companiesTitle")}</h1>
             <p className="text-body text-text-secondary">{t("companiesSub")}</p>
           </div>
-          <Button icon={Plus} onClick={() => setCreating(true)} disabled={!me.isSuccess}>
-            {t("newCompany")}
-          </Button>
+          {hasPlatformPermission(me.data, "companies.create") ? (
+            <Button icon={Plus} onClick={() => router.push("/admin/companies/new")}>
+              {t("newCompany")}
+            </Button>
+          ) : null}
         </div>
 
         {companies.data && !companies.data.secondLayer ? (
@@ -260,8 +268,6 @@ export function CompaniesScreen() {
       >
         <p className="text-body text-text-secondary">{suspending ? t("suspendText") : t("activateText")}</p>
       </Modal>
-
-      <NewCompanyModal open={creating} onClose={() => setCreating(false)} />
     </PlatformPage>
   );
 }
