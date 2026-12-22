@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/system-states";
@@ -19,6 +20,7 @@ export function InviteScreen({ token }: { token: string }) {
   const t = useTranslations("platform");
   const info = useInviteInfo(token);
   const accept = useAcceptInvite();
+  const router = useRouter();
   const [setup, setSetup] = useState<{ step: Step; login: string } | null>(null);
 
   return (
@@ -59,6 +61,7 @@ export function InviteScreen({ token }: { token: string }) {
                       onSuccess: (r) => {
                         if (r.setup.otpauthUri && r.setup.secret)
                           setSetup({ login: r.login, step: { kind: "setup", uri: r.setup.otpauthUri, secret: r.setup.secret } });
+                        else router.replace("/admin/login"); // hisob yaratildi — ilovani kirishda ulaydi
                       },
                     },
                   )

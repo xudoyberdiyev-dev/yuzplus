@@ -73,6 +73,7 @@ export function PlatformLogin({ initial }: { initial?: Step } = {}) {
   function done(r?: PlatformLoginResult) {
     // SA1-3: ilova endi ulangan — zaxira kodlar bir marta koʻrsatiladi (saqlash majburiy)
     if (r?.backupCodes && r.backupCodes.length > 0) {
+      setCopied(false);
       setStep({ kind: "codes", codes: r.backupCodes });
       return;
     }

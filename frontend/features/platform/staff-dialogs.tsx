@@ -274,7 +274,7 @@ export function SessionsDrawer({ row, onClose }: { row: StaffRow | null; onClose
       { id, sessionId },
       {
         onSuccess: () => toast({ tone: "success", title: t("sessionEnded") }),
-        onError: (e) => toast({ tone: "danger", title: message(e, t("rowActions")) }),
+        onError: (e) => toast({ tone: "danger", title: message(e, t("actionFailed")) }),
       },
     );
   }

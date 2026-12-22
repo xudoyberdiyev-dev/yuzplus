@@ -315,8 +315,11 @@
   "resetPageSub": "Yangi parol oʻrnating. Barcha ochiq seanslar tugaydi.",
   "resetDone": "Parol yangilandi. Yangi parol bilan kiring.",
   "idleTitle": "Seans 1 daqiqadan keyin tugaydi",
-  "idleText": "30 daqiqa davomida harakat boʻlmadi. Davom ettirmasangiz, xavfsizlik uchun tizimdan chiqasiz; saqlanmagan oʻzgarishlar yoʻqolishi mumkin.",
+  "idleText": "{minutes} daqiqa davomida harakat boʻlmadi. Davom ettirmasangiz, xavfsizlik uchun tizimdan chiqasiz; saqlanmagan oʻzgarishlar yoʻqolishi mumkin.",
   "idleContinue": "Ishni davom ettirish",
   "staffNav": "Xodimlar",
-  "colPermission": "Ruxsat"
+  "colPermission": "Ruxsat",
+  "actionFailed": "Amal bajarilmadi. Sahifani yangilab, qayta urinib koʻring.",
+  "revokeTitle": "{email} — taklifni bekor qilish",
+  "revokeText": "Havola darhol ishlamay qoladi. Kerak boʻlsa, keyin yangi taklif yuborasiz."
 }

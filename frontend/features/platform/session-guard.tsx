@@ -12,8 +12,11 @@ import { ApiError } from "@/lib/api/client";
 import { BACKUP_LEFT_STORAGE, BACKUP_LOW, normalizeCode, usePlatformLogout, usePlatformMe, useRegenerateBackupCodes } from "./api";
 import { Secret } from "./new-company-modal";
 
-/** Faollikda serverga «tirikman» belgisi koʻpi bilan shuncha vaqtda bir marta (server seansni 30 daqiqa harakatsizlikda yopadi). */
-const PING_MS = 5 * 60_000;
+/** Faollikda serverga «tirikman» belgisi koʻpi bilan daqiqada bir marta (server `last_seen_at` ni ham daqiqada bir yangilaydi). */
+const PING_MS = 60_000;
+/** Server oxirgi faollikni daqiqagacha kechiktirib yozadi — sanagich shuncha oldinroq tugaydi (server seansidan oldin). */
+const SERVER_SLACK_MS = 60_000;
+const CHANNEL = "yuzplus.platform.activity";
 const WARN_BEFORE_MS = 60_000;
 
 /** Qolgan vaqt «0:58» koʻrinishida. */
@@ -25,9 +28,7 @@ export function formatCountdown(ms: number): string {
 function readUsedLeft(): number | null {
   try {
     const v = typeof window === "undefined" ? null : sessionStorage.getItem(BACKUP_LEFT_STORAGE);
-    if (v === null) return null;
-    sessionStorage.removeItem(BACKUP_LEFT_STORAGE);
-    return Number(v);
+    return v === null ? null : Number(v);
   } catch {
     return null; // sessionStorage yoʻq — ogohlantirish faqat kodlar kam qolganda
   }
@@ -51,19 +52,46 @@ export function PlatformSessionGuard() {
   // zaxira kod bilan kirilgan boʻlsa — login sahifasi qoldirgan belgi (mijoz tomonida, router.replace dan keyin)
   const [usedLeft, setUsedLeft] = useState<number | null>(readUsedLeft);
   const [regenOpen, setRegenOpen] = useState(false);
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(BACKUP_LEFT_STORAGE); // bir marta koʻrsatiladi (initsializator ikki marta chaqirilsa ham yoʻqolmaydi)
+    } catch {
+      // sessionStorage yoʻq
+    }
+  }, []);
 
-  const remaining = idleMs - (now - lastActive);
+  // sanagich server bilgan oxirgi faollikdan (oxirgi soʻrov) hisoblanadi — server seansi undan oldin tugab qolmaydi
+  const remaining = idleMs - SERVER_SLACK_MS - (now - Math.min(lastActive, lastPing));
   const warning = remaining <= WARN_BEFORE_MS;
   const expired = remaining <= 0;
 
+  const refetch = me.refetch;
+  // bir nechta varaq: faollik va server soʻrovi boshqa varaqlarga ham xabar qilinadi (ishlayotgan varaq chiqarib yuborilmasin)
   useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(CHANNEL);
+    ch.onmessage = (e: MessageEvent<{ active: number; ping: number }>) => {
+      setLastActive((v) => Math.max(v, e.data.active));
+      setLastPing((v) => Math.max(v, e.data.ping));
+    };
+    return () => ch.close();
+  }, []);
+
+  useEffect(() => {
+    function announce(active: number, ping: number) {
+      if (typeof BroadcastChannel === "undefined") return;
+      const ch = new BroadcastChannel(CHANNEL);
+      ch.postMessage({ active, ping });
+      ch.close();
+    }
     function active() {
       if (warning) return; // ogohlantirish ochiq — faqat tugma bilan davom etadi
       const n = Date.now();
       setLastActive(n);
       if (n - lastPing > PING_MS) {
         setLastPing(n);
-        void me.refetch();
+        void refetch();
+        announce(n, n);
       }
     }
     const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
@@ -73,7 +101,7 @@ export function PlatformSessionGuard() {
       events.forEach((e) => window.removeEventListener(e, active));
       window.clearInterval(timer);
     };
-  }, [warning, lastPing, me]);
+  }, [warning, lastPing, refetch]);
 
   useEffect(() => {
     if (expired) {
@@ -88,7 +116,12 @@ export function PlatformSessionGuard() {
     setLastActive(n);
     setLastPing(n);
     setNow(n);
-    void me.refetch();
+    void refetch();
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel(CHANNEL);
+      ch.postMessage({ active: n, ping: n });
+      ch.close();
+    }
   }
 
   const left = me.data?.backupCodesLeft;
@@ -122,7 +155,7 @@ export function PlatformSessionGuard() {
           onClick: () => logout.mutate(undefined, { onSettled: () => router.replace("/admin/login") }),
         }}
       >
-        <p className="text-body text-text-secondary">{t("idleText")}</p>
+        <p className="text-body text-text-secondary">{t("idleText", { minutes: me.data?.idleMinutes ?? 30 })}</p>
       </Modal>
       <RegenerateModal
         open={regenOpen}

@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { RowMenu, type RowMenuItem } from "@/components/ui/row-menu";
+import { Modal } from "@/components/ui/modal";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
@@ -55,13 +56,14 @@ export function StaffScreen() {
   const [inviting, setInviting] = useState(false);
   const [action, setAction] = useState<{ kind: StaffAction; row: StaffRow } | null>(null);
   const [sessionsOf, setSessionsOf] = useState<StaffRow | null>(null);
+  const [revoking, setRevoking] = useState<InviteRow | null>(null);
   const [link, setLink] = useState<{ path: string; expiresAt: string; title: string } | null>(null);
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
   }, [unauthorized, router]);
 
-  const errorText = (e: unknown) => (e instanceof ApiError ? e.message : t("rowActions"));
+  const errorText = (e: unknown) => (e instanceof ApiError ? e.message : t("actionFailed"));
 
   function staffMenu(row: StaffRow): RowMenuItem[] {
     const items: RowMenuItem[] = [
@@ -115,15 +117,7 @@ export function StaffScreen() {
             onError: (e) => toast({ tone: "danger", title: errorText(e) }),
           }),
       },
-      {
-        key: "revoke",
-        label: t("actRevoke"),
-        onSelect: () =>
-          revoke.mutate(row.id, {
-            onSuccess: () => toast({ tone: "success", title: t("revoked") }),
-            onError: (e) => toast({ tone: "danger", title: errorText(e) }),
-          }),
-      },
+      { key: "revoke", label: t("actRevoke"), onSelect: () => setRevoking(row) },
     ];
   }
 
@@ -219,7 +213,9 @@ export function StaffScreen() {
                                 </Badge>
                                 {s.blockedAt ? (
                                   <span className="text-caption text-text-secondary">
-                                    {t("blockedSince", { date: formatDateTime(new Date(s.blockedAt)), reason: s.blockedReason ?? "" })}
+                                    {s.blockedReason
+                                      ? t("blockedSince", { date: formatDateTime(new Date(s.blockedAt)), reason: s.blockedReason })
+                                      : formatDateTime(new Date(s.blockedAt))}
                                   </span>
                                 ) : null}
                               </div>
@@ -285,6 +281,29 @@ export function StaffScreen() {
       />
       <SessionsDrawer row={sessionsOf} onClose={() => setSessionsOf(null)} />
       <LinkModal link={link} onClose={() => setLink(null)} />
+      <Modal
+        open={revoking !== null}
+        onClose={() => setRevoking(null)}
+        title={revoking ? t("revokeTitle", { email: revoking.email }) : ""}
+        tone="danger"
+        size="sm"
+        primaryAction={{
+          label: t("actRevoke"),
+          loading: revoke.isPending,
+          onClick: () =>
+            revoking &&
+            revoke.mutate(revoking.id, {
+              onSuccess: () => {
+                toast({ tone: "success", title: t("revoked") });
+                setRevoking(null);
+              },
+              onError: (e) => toast({ tone: "danger", title: errorText(e) }),
+            }),
+        }}
+        secondaryAction={{ label: t("back"), onClick: () => setRevoking(null) }}
+      >
+        <p className="text-body text-text-secondary">{t("revokeText")}</p>
+      </Modal>
     </PlatformPage>
   );
 }
