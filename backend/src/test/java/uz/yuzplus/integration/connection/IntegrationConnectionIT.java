@@ -23,6 +23,8 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -113,6 +115,16 @@ class IntegrationConnectionIT {
 
     @Autowired
     PasswordEncoder encoder;
+
+    @BeforeEach
+    void featureOn() {
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+    }
+
+    @AfterEach
+    void featureOff() {
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+    }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
         String login = "intg" + UUID.randomUUID().toString().substring(0, 8);

@@ -153,7 +153,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_45"];
+        get: operations["list_46"];
         put?: never;
         post?: never;
         delete?: never;
@@ -498,7 +498,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_44"];
+        get: operations["list_45"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1997,7 +1997,7 @@ export interface paths {
          * Qarzga berilgan summalar va mijoz tasdigʻi
          * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
          */
-        get: operations["list_43"];
+        get: operations["list_44"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2406,7 +2406,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faol xodimlar (tanlash uchun) */
-        get: operations["list_42"];
+        get: operations["list_43"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3042,6 +3042,67 @@ export interface paths {
         get: operations["purchaserHome"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Integratsiyalar roʻyxati va holati
+         * @description branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.
+         */
+        get: operations["list_42"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kalitni kiritish (ulash) va darhol tekshirish
+         * @description Kalit AES-GCM bilan shifrlanib saqlanadi; master-kalit sozlanmagan boʻlsa — 409. Didox — «tez kunda» (409).
+         */
+        put: operations["connect"];
+        post?: never;
+        /** Uzish — kalit bazadan oʻchiriladi */
+        delete: operations["disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/{provider}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ulanishni tekshirish
+         * @description Asl Belgisi: GET /public/api/v1/party/parties/tin/api-keys/check — kalit shu filial STIR’igami va muddati. Xizmat ishlamasa holat ERROR + sabab; ERP ishlashda davom etadi.
+         */
+        post: operations["check_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13682,6 +13743,13 @@ export interface components {
             today: string;
             trips: components["schemas"]["HomeTrip"][];
         };
+        BranchIntegrations: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            connections: components["schemas"]["ConnectionView"][];
+            tin: string;
+        };
         BranchKpi: {
             bank: string;
             cash: string;
@@ -14647,6 +14715,32 @@ export interface components {
         };
         ConfirmRequest: {
             lineIds: number[];
+        };
+        ConnectRequest: {
+            apiKey: string;
+            /** Format: int64 */
+            branchId: number;
+        };
+        /** @description Bitta filialning bitta xizmatga ulanishi */
+        ConnectionView: {
+            /** @description false — «Tez kunda», ulab boʻlmaydi */
+            available: boolean;
+            /** Format: date-time */
+            connectedAt?: string;
+            connectedBy?: string;
+            /** Format: date-time */
+            keyExpiresAt?: string;
+            /** @description Kalitning oxirgi 4 belgisi («•••• 1234» uchun); kalitning oʻzi hech qachon qaytmaydi */
+            keyLast4?: string;
+            /** Format: date-time */
+            lastCheckedAt?: string;
+            /** @description Oxirgi xato — foydalanuvchi tilida */
+            lastError?: string;
+            lastErrorCode?: string;
+            /** @enum {string} */
+            provider: "ASL_BELGISI" | "DIDOX";
+            /** @enum {string} */
+            status: "NOT_CONNECTED" | "CONNECTED" | "ERROR";
         };
         Contact: {
             name: string;
@@ -16527,6 +16621,11 @@ export interface components {
             productName: string;
             /** Format: int64 */
             qty: number;
+        };
+        IntegrationsView: {
+            branches: components["schemas"]["BranchIntegrations"][];
+            /** @description Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi */
+            masterKeyConfigured: boolean;
         };
         InventoryBatchHit: {
             /** Format: int64 */
@@ -25088,7 +25187,7 @@ export interface operations {
             };
         };
     };
-    list_45: {
+    list_46: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -25547,7 +25646,7 @@ export interface operations {
             };
         };
     };
-    list_44: {
+    list_45: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -27705,7 +27804,7 @@ export interface operations {
             };
         };
     };
-    list_43: {
+    list_44: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -28293,7 +28392,7 @@ export interface operations {
             };
         };
     };
-    list_42: {
+    list_43: {
         parameters: {
             query?: never;
             header?: never;
@@ -29220,6 +29319,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaserHomeView"];
+                };
+            };
+        };
+    };
+    list_42: {
+        parameters: {
+            query?: {
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationsView"];
+                };
+            };
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    disconnect: {
+        parameters: {
+            query: {
+                branchId: number;
+            };
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    check_1: {
+        parameters: {
+            query: {
+                branchId: number;
+            };
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
                 };
             };
         };
