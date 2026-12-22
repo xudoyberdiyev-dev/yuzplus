@@ -741,7 +741,7 @@ class StockOverviewController {
                                      WHERE pr.product_id = s.product_id AND pr.branch_id = s.branch_id AND pr.effective_from <= :today
                                        AND pr.price_type_id = (SELECT id FROM price_type WHERE base)
                                      ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1)) AS sale_price,
-                           coalesce(uq.scale, 0) AS qscale
+                           coalesce(uq.scale, 0)::smallint AS qscale
                     FROM stock_balance s JOIN batch b ON b.id = s.batch_id JOIN zone z ON z.id = s.zone_id JOIN product p ON p.id = s.product_id
                     LEFT JOIN unit uq ON uq.id = p.unit_id
                     LEFT JOIN LATERAL (SELECT r.id, r.supplier_id, r.number, r.receipt_date FROM receipt_line l JOIN receipt r ON r.id = l.receipt_id
