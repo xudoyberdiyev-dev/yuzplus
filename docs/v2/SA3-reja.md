@@ -56,6 +56,7 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   toʻlov kiritish va hisob-faktura yaratish; sarlavhada «Toʻlov kutilmoqda · N kun» belgisi. **Qabul:** vitest, skrinshot, uch til.
 
 ## Holat
-- 23.12 00:00 oyna: reja yozildi. **SA3-1 kodi `ish/a-sa3` da** (P10, `BillingMath` + `BillingMathTest`, `PlatformBilling`,
-  `PlatformBillingController`, `PlatformBillingIT`, i18n `billing.*`) — **CI’da hali tekshirilmagan** (sessiyada push taqiqlandi);
-  keyingi qadam: push → CI → OpenAPI’ni CI logidan yangilash (`pnpm api:gen`) → tekshiruv.
+- 23.12 00:00 oyna: reja yozildi; **SA3-1 tayyor `ish/a-sa3` da** (P10, `BillingMath` + `BillingMathTest`, `PlatformBilling`,
+  `PlatformBillingController`, `PlatformBillingIT` — 4 test, i18n `billing.*`, OpenAPI + frontend/mobil tiplari). Tekshiruvchi kamchiliklari
+  tuzatildi: bekor qilishda teskari taqsimot (avansga qaytadi), davr kesishuvi, `FOR NO KEY UPDATE`, `summary` — read-only REPEATABLE READ,
+  bazada jurnal/summa triggerlari, raqam chegarasi 409. Branch CI yashil (backend + frontend + E2E). Keyingi: develop’ga birlashtirish → SA3-2.
