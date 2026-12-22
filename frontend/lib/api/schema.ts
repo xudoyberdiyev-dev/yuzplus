@@ -16391,6 +16391,11 @@ export interface components {
             productName: string;
             /** Format: int32 */
             qty: number;
+            /**
+             * Format: int32
+             * @description KS5: miqdor aniqligi (birlik scale, 0..3) — qty kichik birlikda (haqiqiy × 10^scale)
+             */
+            qtyScale: number;
             /** @description Oʻlchov birligi */
             unit?: string;
             /** @description Oʻlchov birligi kodi */

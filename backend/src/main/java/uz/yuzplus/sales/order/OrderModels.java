@@ -390,7 +390,8 @@ final class OrderModels {
             @Schema(nullable = true, description = "MXIK (IKPU) kodi") String ikpu,
             @Schema(nullable = true, description = "Oʻlchov birligi") String unit,
             @Schema(nullable = true, description = "Oʻlchov birligi kodi") String unitCode,
-            @Schema(description = "Shu qator (partiya) markirovka kodlari soni") int markCount) {}
+            @Schema(description = "Shu qator (partiya) markirovka kodlari soni") int markCount,
+            @Schema(description = "KS5: miqdor aniqligi (birlik scale, 0..3) — qty kichik birlikda (haqiqiy × 10^scale)") int qtyScale) {}
 
     /** V1T-2(c): qoralama maslahati natijasi. */
     enum AdviceOutcome { READY, APPROVAL, BLOCKED }

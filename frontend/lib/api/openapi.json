@@ -37081,6 +37081,11 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "qtyScale" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "KS5: miqdor aniqligi (birlik scale, 0..3) — qty kichik birlikda (haqiqiy × 10^scale)"
+          },
           "unit" : {
             "type" : "string",
             "description" : "Oʻlchov birligi"
@@ -37097,7 +37102,7 @@
             "description" : "QQS stavkasi, %"
           }
         },
-        "required" : [ "amount", "batch", "expiryDate", "markCount", "netAmount", "price", "productCode", "productName", "qty", "vatAmount", "vatRate" ]
+        "required" : [ "amount", "batch", "expiryDate", "markCount", "netAmount", "price", "productCode", "productName", "qty", "qtyScale", "vatAmount", "vatRate" ]
       },
       "InvoiceParty" : {
         "type" : "object",

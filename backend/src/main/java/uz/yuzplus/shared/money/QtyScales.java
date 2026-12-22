@@ -50,6 +50,20 @@ public class QtyScales {
         return map.isEmpty() ? Scales.NONE : new Scales(Map.copyOf(map));
     }
 
+    /** KS5-5: mahsulot → birlik qisqa nomi (PDF jami miqdorini birlik boʻyicha guruhlash uchun); birliksiz mahsulot — yoʻq. */
+    public Map<Long, String> unitNames(Collection<Long> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> map = new HashMap<>();
+        jdbc.sql("SELECT p.id, coalesce(u.short_name, u.name) FROM product p JOIN unit u ON u.id = p.unit_id WHERE p.id IN (:ids)")
+                .param("ids", productIds.stream().distinct().toList())
+                .query((rs, n) -> Map.entry(rs.getLong(1), rs.getString(2)))
+                .list()
+                .forEach(e -> map.put(e.getKey(), e.getValue()));
+        return map;
+    }
+
     /** Mahsulot → aniqlik. Roʻyxatda yoʻq mahsulot — 0 (butun). */
     public record Scales(Map<Long, Integer> byProduct) {
         public static final Scales NONE = new Scales(Map.of());

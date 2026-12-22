@@ -1,12 +1,14 @@
 package uz.yuzplus.sales.order;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.sales.order.CustomerReturnModels.CustomerReturnDetail;
 import uz.yuzplus.sales.order.CustomerReturnModels.CustomerReturnLine;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.sales.order.CustomerReturnModels.Reason;
 import uz.yuzplus.sales.order.CustomerReturnModels.Status;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -29,12 +31,14 @@ class CustomerReturnPdf {
     private final PdfRenderer pdf;
     private final JdbcClient jdbc;
     private final PrintSettings print;
+    private final QtyScales qtyScales;
 
-    CustomerReturnPdf(CustomerReturns returns, PdfRenderer pdf, JdbcClient jdbc, PrintSettings print) {
+    CustomerReturnPdf(CustomerReturns returns, PdfRenderer pdf, JdbcClient jdbc, PrintSettings print, QtyScales qtyScales) {
         this.returns = returns;
         this.pdf = pdf;
         this.jdbc = jdbc;
         this.print = print;
+        this.qtyScales = qtyScales;
     }
 
     @Transactional(readOnly = true)
@@ -59,20 +63,24 @@ class CustomerReturnPdf {
         vars.put("createdBy", d.createdBy());
         vars.put("postedBy", d.postedBy());
         vars.put("note", d.note());
-        vars.put("lines", d.lines().stream().map(CustomerReturnPdf::row).toList());
-        vars.put("totalQty", PdfFormat.qty(d.totalQty()));
+        List<Long> ids = d.lines().stream().map(CustomerReturnLine::productId).toList();
+        QtyScales.Scales sc = qtyScales.of(ids);
+        Map<Long, String> units = qtyScales.unitNames(ids);
+        vars.put("lines", d.lines().stream().map(l -> row(l, sc.scale(l.productId()))).toList());
+        vars.put("totalQty", PdfFormat.qtyTotal(d.lines().stream()
+                .map(l -> new PdfFormat.Qty(l.qty(), sc.scale(l.productId()), units.get(l.productId()))).toList()));
         vars.put("total", PdfFormat.money(d.total()));
         vars.put("reprint", print.registerPrint("QM", d.number(), actor.employeeId()));
         return new PdfDocument(d.number(), pdf.render("customer-return", vars));
     }
 
-    static Map<String, Object> row(CustomerReturnLine l) {
+    static Map<String, Object> row(CustomerReturnLine l, int scale) {
         Map<String, Object> m = new HashMap<>();
         m.put("code", l.productCode());
         m.put("name", l.productName());
         m.put("batch", l.batchNumber());
         m.put("expiry", PdfFormat.date(l.expiryDate()));
-        m.put("qty", PdfFormat.qty(l.qty()));
+        m.put("qty", PdfFormat.qty(l.qty(), scale));
         m.put("price", PdfFormat.money(l.price()));
         m.put("amount", PdfFormat.money(l.amount()));
         m.put("reason", REASON.get(l.reason()));

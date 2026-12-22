@@ -65,7 +65,7 @@ class OrderInvoiceExcel {
                 text(row, i++, l.unitCode(), null);
                 text(row, i++, l.batch(), null);
                 text(row, i++, l.expiryDate() == null || uz.yuzplus.shared.feature.Expiry.isNone(l.expiryDate()) ? null : DATE.format(l.expiryDate()), null);
-                row.createCell(i++).setCellValue(l.qty());
+                row.createCell(i++).setCellValue(java.math.BigDecimal.valueOf(l.qty(), l.qtyScale()).doubleValue());
                 num(row, i++, l.price(), null);
                 num(row, i++, l.netAmount(), null);
                 text(row, i++, l.vatRate(), null);
@@ -75,7 +75,11 @@ class OrderInvoiceExcel {
             }
             Row tot = sh.createRow(r++);
             text(tot, 1, "Jami", bold);
-            tot.createCell(7).setCellValue(d.lines().stream().mapToLong(InvoiceLine::qty).sum());
+            if (d.lines().stream().mapToInt(InvoiceLine::qtyScale).distinct().count() <= 1) {
+                // KS5: turli aniqlikdagi (dona + kg) miqdorlar qoʻshilmaydi
+                int sc = d.lines().isEmpty() ? 0 : d.lines().getFirst().qtyScale();
+                tot.createCell(7).setCellValue(java.math.BigDecimal.valueOf(d.lines().stream().mapToLong(InvoiceLine::qty).sum(), sc).doubleValue());
+            }
             num(tot, 9, d.netTotal(), null);
             num(tot, 11, d.vatTotal(), null);
             num(tot, 12, d.total(), null);

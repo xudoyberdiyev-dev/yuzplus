@@ -37,7 +37,8 @@ class OrderInvoices {
             String tripNumber, String vehicle, String driver) {}
 
     private record Row(String productCode, String productName, String manufacturer, String batch, Date expiryDate, int qty, BigDecimal price,
-            BigDecimal amount, BigDecimal vatRate, BigDecimal vatAmount, String ikpu, String unit, String unitCode, int marks) {}
+            BigDecimal amount, BigDecimal vatRate, BigDecimal vatAmount, String ikpu, String unit, String unitCode, int marks,
+            int qtyScale) {}
 
     @Transactional(readOnly = true)
     Optional<InvoiceDoc> find(Actor actor, long orderId) {
@@ -72,7 +73,7 @@ class OrderInvoices {
         Head h = head.get();
         List<InvoiceLine> lines = jdbc.sql("""
                 SELECT p.code AS product_code, p.name AS product_name, m.name AS manufacturer, b.number AS batch, b.expiry_date, sl.qty, sl.price,
-                       sl.amount, sl.vat_rate, sl.vat_amount, p.ikpu, coalesce(u.short_name, u.name) AS unit, u.code AS unit_code,
+                       sl.amount, sl.vat_rate, sl.vat_amount, p.ikpu, coalesce(u.short_name, u.name) AS unit, u.code AS unit_code, coalesce(u.scale, 0) AS qty_scale,
                        (SELECT count(*) FROM sales_order_mark mk WHERE mk.line_id = sl.order_line_id AND mk.batch_id = sl.batch_id
                           AND mk.status IN ('ACTIVE', 'SOLD') AND (SELECT\s""" + CodesOwners.LINE_EFFECTIVE + """
                  FROM sales_order_line l JOIN sales_order o ON o.id = l.order_id WHERE l.id = sl.order_line_id) = 'CUSTOMER')::int AS marks
@@ -88,7 +89,7 @@ class OrderInvoices {
                 .map(r -> new InvoiceLine(r.productCode(), r.productName(), r.manufacturer(), r.batch(), local(r.expiryDate()), r.qty(),
                         new Money(r.price()).toString(), new Money(r.amount()).toString(), r.vatRate().stripTrailingZeros().toPlainString(),
                         new Money(r.vatAmount()).toString(), new Money(r.amount().subtract(r.vatAmount())).toString(), r.ikpu(), r.unit(),
-                        r.unitCode(), r.marks()))
+                        r.unitCode(), r.marks(), r.qtyScale()))
                 .toList();
         Money total = new Money(h.total());
         Money vat = new Money(h.vatTotal());
