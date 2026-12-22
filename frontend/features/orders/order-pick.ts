@@ -9,6 +9,7 @@ const BEFORE_PICK: Status[] = ["DRAFT", "PENDING_APPROVAL", "QUEUED", "REJECTED"
 
 export interface PickRow {
   key: string;
+  productId: number;
   product: string;
   batch: string;
   expiryDate: string;
@@ -23,6 +24,7 @@ export function pickRows(doc: Pick<OrderDetail, "lines" | "status">): PickRow[] 
   return doc.lines.flatMap((l) =>
     l.reserved.map((r, i) => ({
       key: `${l.id}-${i}`,
+      productId: l.productId,
       product: l.productName,
       batch: r.batch,
       expiryDate: r.expiryDate,
