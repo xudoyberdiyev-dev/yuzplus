@@ -63,6 +63,8 @@ class AslCodeChecks implements MarkingCodeGate {
     static final int MAX_CODES = 20_000;
     /** Saqlanadigan va qaytariladigan muammoli kodlar soni. */
     static final int MAX_ITEMS = 2_000;
+    /** Bitta tekshiruvning umumiy muddati (sekin xizmatda soʻrov cheksiz choʻzilmasin). */
+    static final Duration MAX_TOTAL = Duration.ofSeconds(60);
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -124,7 +126,12 @@ class AslCodeChecks implements MarkingCodeGate {
         try {
             UsableKey key = connections.usableKey(order.branchId());
             branchTin = key.branchTin();
+            long deadline = System.nanoTime() + MAX_TOTAL.toNanos();
             for (int from = 0; from < unique.size(); from += AslBelgisiClient.MAX_CODES_PER_REQUEST) {
+                if (from > 0 && System.nanoTime() - deadline > 0) {
+                    // umumiy muddat tugadi — qolganlari «tekshirib boʻlmadi», foydalanuvchi kutib qolmaydi
+                    throw new ProviderException("integration.providerTimeout", null);
+                }
                 List<String> batch = unique.subList(from, Math.min(unique.size(), from + AslBelgisiClient.MAX_CODES_PER_REQUEST));
                 try {
                     pacer.acquire();
