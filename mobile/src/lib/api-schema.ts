@@ -153,7 +153,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_44"];
+        get: operations["list_45"];
         put?: never;
         post?: never;
         delete?: never;
@@ -498,7 +498,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_43"];
+        get: operations["list_44"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1488,7 +1488,7 @@ export interface paths {
          * Bloklash
          * @description Bloklangan mijozga buyurtma kiritilmaydi.
          */
-        post: operations["block_1"];
+        post: operations["block_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1701,7 +1701,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Blokdan chiqarish */
-        post: operations["unblock_1"];
+        post: operations["unblock_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1977,7 +1977,7 @@ export interface paths {
          * Qarzga berilgan summalar va mijoz tasdigʻi
          * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
          */
-        get: operations["list_42"];
+        get: operations["list_43"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2386,7 +2386,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faol xodimlar (tanlash uchun) */
-        get: operations["list_41"];
+        get: operations["list_42"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2503,7 +2503,7 @@ export interface paths {
          * Xodimni bloklash
          * @description Ochiq sessiyalari darhol tugatiladi.
          */
-        post: operations["block"];
+        post: operations["block_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2588,7 +2588,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Blokdan chiqarish */
-        post: operations["unblock"];
+        post: operations["unblock_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3304,7 +3304,7 @@ export interface paths {
          * Faktura navbati
          * @description Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.
          */
-        get: operations["list_40"];
+        get: operations["list_41"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4706,7 +4706,7 @@ export interface paths {
             cookie?: never;
         };
         /** Oxirgi 50 ta bildirishnoma va o'qilmaganlar soni */
-        get: operations["list_39"];
+        get: operations["list_40"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6632,6 +6632,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/backup-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: zaxira kodlarni qayta yaratish
+         * @description Telefon ilovasidagi joriy kod bilan tasdiqlanadi; eski kodlar ishlamay qoladi.
+         */
+        post: operations["backupCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies": {
         parameters: {
             query?: never;
@@ -6760,6 +6780,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/invite/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA1-3: taklif havolasi
+         * @description Notoʻgʻri/ishlatilgan/bekor qilingan — 404, muddati oʻtgan — 409.
+         */
+        get: operations["invite_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/invite/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: taklifni qabul qilish
+         * @description Parol oʻrnatiladi, hisob va platforma xodimi yaratiladi, havola yaroqsiz boʻladi. Javob — SETUP: telefon ilovasini ulash (/totp/confirm), soʻng zaxira kodlar.
+         */
+        post: operations["accept_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/login": {
         parameters: {
             query?: never;
@@ -6808,6 +6868,300 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: parolni unutdim
+         * @description Har doim 204 (email borligi oshkor qilinmaydi). Soʻrov auditga yoziladi — pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.
+         */
+        post: operations["forgot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/password/reset/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: yangi parol (tiklash havolasi boʻyicha)
+         * @description Havola 1 soat, bir martalik; barcha seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.
+         */
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA1-2: platforma xodimlari
+         * @description Xodimlar (faol va bloklangan) va ochiq takliflar.
+         */
+        get: operations["list_39"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: xodimni taklif qilish
+         * @description Havola 48 soat amal qiladi, bir marta ishlatiladi. Email band boʻlsa — 409. Xat yuborish — pochta xizmati ulangach (hozircha havola Egasiga koʻrsatiladi).
+         */
+        post: operations["invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/invites/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: taklifni qayta yuborish
+         * @description Eski havola darhol yaroqsiz, yangisi 48 soat.
+         */
+        post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/invites/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SA1-2: taklifni bekor qilish */
+        post: operations["revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SA1-2: xodimning oxirgi 5 harakati */
+        get: operations["recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: bloklash
+         * @description Sabab majburiy; barcha seanslar darhol tugaydi. Oʻzini va oxirgi faol Egasini bloklab boʻlmaydi.
+         */
+        post: operations["block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-3: parolni tiklash havolasi
+         * @description 1 soat, bir martalik; avvalgi ochiq havolalar bekor qilinadi. Sabab majburiy. Pochta xizmati ulanmaguncha havolani Egasi xodimga oʻzi yetkazadi.
+         */
+        post: operations["passwordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * SA1-2: rolni oʻzgartirish
+         * @description Sabab majburiy. Oʻz rolini va oxirgi faol Egasining rolini oʻzgartirib boʻlmaydi.
+         */
+        put: operations["role"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA1-2: xodimning faol seanslari
+         * @description Tugatilmagan va oxirgi 30 daqiqada faol, yangidan eskiga.
+         */
+        get: operations["sessions_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/sessions/end-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: barcha seanslarni tugatish
+         * @description Oʻzi uchun — joriy seansdan tashqari hammasi. Tugatilganlar soni.
+         */
+        post: operations["endAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/sessions/{sessionId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: seansni tugatish
+         * @description Seans darhol yaroqsiz boʻladi.
+         */
+        post: operations["endOne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/totp-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: 2FA’ni qayta oʻrnatish
+         * @description Sabab majburiy. Telefon ilovasi uziladi, seanslar tugaydi — keyingi kirishda ilova qayta ulanadi. Oʻzinikini bu yerda qayta oʻrnatib boʻlmaydi.
+         */
+        post: operations["totpReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/staff/{accountId}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA1-2: qayta yoqish
+         * @description Sabab majburiy.
+         */
+        post: operations["unblock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12262,6 +12616,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInvite: {
+            password: string;
+        };
         AcceptLine: {
             /** Format: int32 */
             damagedQty: number;
@@ -12282,6 +12639,11 @@ export interface components {
         };
         AcceptRequest: {
             lines: components["schemas"]["AcceptLine"][];
+        };
+        Accepted: {
+            /** @description Yangi «100+ ID» logini (kirishda email ham ishlaydi) */
+            login: string;
+            setup: components["schemas"]["PlatformLoginResult"];
         };
         Account: {
             accountNo?: string;
@@ -12826,6 +13188,13 @@ export interface components {
             qty: number;
             /** Format: int32 */
             sharePct: number;
+        };
+        BackupCodes: {
+            /** @description Yangi 10 ta kod — faqat shu javobda; eskilari endi ishlamaydi */
+            codes: string[];
+        };
+        BackupRegenerate: {
+            code: string;
         };
         /** @description Ko'rsatkich: son va xavfli holat (qizil) */
         Badge: {
@@ -15723,6 +16092,9 @@ export interface components {
             transfersIn: string;
             transfersOut: string;
         };
+        Forgot: {
+            email: string;
+        };
         FormRow: {
             /** @description Худуд — buyurtma omboridagi joy (O13) */
             area?: string;
@@ -16268,6 +16640,38 @@ export interface components {
             count: number;
             /** @enum {string} */
             status: "DRAFT" | "COUNTING" | "CHECK" | "POSTED" | "CANCELLED";
+        };
+        InviteCreated: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Taklif havolasining yoʻli (masalan «/admin/invite/…») — faqat shu javobda, bir marta */
+            path: string;
+        };
+        InviteInfo: {
+            email: string;
+            /** Format: date-time */
+            expiresAt: string;
+            fullName: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
+        InviteRow: {
+            /** Format: date-time */
+            createdAt: string;
+            email: string;
+            /** @description Muddati oʻtgan — qayta yuborish kerak */
+            expired: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            fullName: string;
+            /** Format: int64 */
+            id: number;
+            invitedBy?: string;
+            phone?: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
         };
         InvoiceDoc: {
             address?: string;
@@ -17717,6 +18121,17 @@ export interface components {
             industry: "PHARMA" | "FMCG" | "HOUSEHOLD" | "BUILDING" | "OTHER";
             name: string;
             tin?: string;
+        };
+        NewInvite: {
+            /** Format: email */
+            email: string;
+            fullName: string;
+            phone?: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+        };
+        NewPassword: {
+            password: string;
         };
         NewThreadRequest: {
             /** @enum {string} */
@@ -19376,6 +19791,13 @@ export interface components {
             password: string;
         };
         PlatformLoginResult: {
+            /** @description SA1-3: ilova ulanganda — 10 ta zaxira kod (faqat shu javobda, bir marta) */
+            backupCodes?: string[];
+            /**
+             * Format: int64
+             * @description SA1-3: zaxira kod bilan kirilganda — qolgan kodlar soni
+             */
+            backupCodesLeft?: number;
             /** @description Faqat SETUP: ilovaga qoʻshish havolasi (bir marta) */
             otpauthUri?: string;
             /** @description Faqat SETUP: qoʻlda kiritish uchun sir */
@@ -19384,7 +19806,24 @@ export interface components {
             status: "OK" | "SETUP";
         };
         PlatformMe: {
+            /**
+             * Format: int64
+             * @description SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)
+             */
+            backupCodesLeft: number;
+            /**
+             * Format: int32
+             * @description SA1-3: harakatsizlikda seans tugashi, daqiqa
+             */
+            idleMinutes: number;
             login: string;
+            /** @description SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda */
+            permissions: string[];
+            /**
+             * @description SA1-2: platforma roli
+             * @enum {string}
+             */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
         };
         PnlForecast: {
             cost: components["schemas"]["PnlRange"];
@@ -20172,6 +20611,9 @@ export interface components {
              */
             shortQty: number;
             total: string;
+        };
+        Reason: {
+            reason: string;
         };
         ReasonRequest: {
             reason: string;
@@ -21304,6 +21746,12 @@ export interface components {
             qty: number;
             zone: string;
         };
+        ResetLink: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Parolni tiklash havolasining yoʻli («/admin/reset/…») — faqat shu javobda, bir marta */
+            path: string;
+        };
         ResetPasswordRequest: {
             temporaryPassword: string;
         };
@@ -21485,6 +21933,11 @@ export interface components {
             scope: "all" | "own";
             /** @description Standart rol: o'chirilmaydi */
             system: boolean;
+        };
+        RoleChange: {
+            reason: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
         };
         RoleDraft: {
             active: boolean;
@@ -21774,6 +22227,18 @@ export interface components {
             ip?: string;
             /** Format: date-time */
             lastAccessAt: string;
+        };
+        SessionRow: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Shu soʻrov yuborilgan seans */
+            current: boolean;
+            device?: string;
+            /** Format: int64 */
+            id: number;
+            ip?: string;
+            /** Format: date-time */
+            lastSeenAt: string;
         };
         SetExportRequest: {
             rows: components["schemas"]["SetExportRow"][];
@@ -22065,6 +22530,33 @@ export interface components {
         SseEmitter: {
             /** Format: int64 */
             timeout: number;
+        };
+        StaffList: {
+            invites: components["schemas"]["InviteRow"][];
+            staff: components["schemas"]["StaffRow"][];
+        };
+        StaffRow: {
+            /** Format: int64 */
+            accountId: number;
+            /** Format: int64 */
+            activeSessions: number;
+            /** Format: date-time */
+            blockedAt?: string;
+            blockedReason?: string;
+            email?: string;
+            fullName?: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+            login: string;
+            /** @description Shu roʻyxatni koʻrayotgan xodimning oʻzi */
+            me: boolean;
+            phone?: string;
+            /** @enum {string} */
+            role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
+            /** @enum {string} */
+            status: "ACTIVE" | "BLOCKED";
+            /** @description Telefon ilovasi (2FA) ulanganmi */
+            totpEnabled: boolean;
         };
         StartResult: {
             sales: string[];
@@ -24409,7 +24901,7 @@ export interface operations {
             };
         };
     };
-    list_44: {
+    list_45: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -24868,7 +25360,7 @@ export interface operations {
             };
         };
     };
-    list_43: {
+    list_44: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -26344,7 +26836,7 @@ export interface operations {
             };
         };
     };
-    block_1: {
+    block_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -26652,7 +27144,7 @@ export interface operations {
             };
         };
     };
-    unblock_1: {
+    unblock_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -27006,7 +27498,7 @@ export interface operations {
             };
         };
     };
-    list_42: {
+    list_43: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -27594,7 +28086,7 @@ export interface operations {
             };
         };
     };
-    list_41: {
+    list_42: {
         parameters: {
             query?: never;
             header?: never;
@@ -27760,7 +28252,7 @@ export interface operations {
             };
         };
     };
-    block: {
+    block_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -27878,7 +28370,7 @@ export interface operations {
             };
         };
     };
-    unblock: {
+    unblock_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -28884,7 +29376,7 @@ export interface operations {
             };
         };
     };
-    list_40: {
+    list_41: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30764,7 +31256,7 @@ export interface operations {
             };
         };
     };
-    list_39: {
+    list_40: {
         parameters: {
             query?: never;
             header?: never;
@@ -33524,6 +34016,30 @@ export interface operations {
             };
         };
     };
+    backupCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRegenerate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupCodes"];
+                };
+            };
+        };
+    };
     companies: {
         parameters: {
             query?: never;
@@ -33713,6 +34229,54 @@ export interface operations {
             };
         };
     };
+    invite_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteInfo"];
+                };
+            };
+        };
+    };
+    accept_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -33771,6 +34335,355 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformMe"];
+                };
+            };
+        };
+    };
+    forgot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Forgot"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPassword"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_39: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreated"];
+                };
+            };
+        };
+    };
+    resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCreated"];
+                };
+            };
+        };
+    };
+    revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditRow"][];
+                };
+            };
+        };
+    };
+    block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    passwordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetLink"];
+                };
+            };
+        };
+    };
+    role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    sessions_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRow"][];
+                };
+            };
+        };
+    };
+    endAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number;
+                };
+            };
+        };
+    };
+    endOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    totpReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+        };
+    };
+    unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
                 };
             };
         };
