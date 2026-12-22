@@ -17,6 +17,7 @@ import uz.yuzplus.integration.connection.IntegrationModels.ConnectRequest;
 import uz.yuzplus.integration.connection.IntegrationModels.ConnectionView;
 import uz.yuzplus.integration.connection.IntegrationModels.IntegrationsView;
 import uz.yuzplus.integration.connection.IntegrationModels.Provider;
+import uz.yuzplus.integration.connection.IntegrationModels.StrictCodesRequest;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
@@ -77,5 +78,13 @@ class IntegrationController {
                     + "Xizmat ishlamasa holat ERROR + sabab; ERP ishlashda davom etadi.")
     ConnectionView check(@PathVariable Provider provider, @RequestParam long branchId) {
         return connections.check(actor(), provider, branchId);
+    }
+
+    @PutMapping("/{provider}/strict-codes")
+    @PreAuthorize("hasAuthority('integrations.manage')")
+    @Operation(summary = "INT-1: qatʼiy rejimni yoqish/oʻchirish",
+            description = "Yoqilsa — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi; xizmat ishlamasa toʻxtatmaydi. Standart — oʻchiq.")
+    ConnectionView strictCodes(@PathVariable Provider provider, @Valid @RequestBody StrictCodesRequest request) {
+        return connections.setStrictCodes(actor(), provider, request.branchId(), request.enabled());
     }
 }

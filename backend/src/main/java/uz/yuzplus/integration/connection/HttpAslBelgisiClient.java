@@ -16,6 +16,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -39,7 +40,10 @@ import tools.jackson.databind.json.JsonMapper;
 class HttpAslBelgisiClient implements AslBelgisiClient {
 
     static final String CHECK_PATH = "/public/api/v1/party/parties/tin/api-keys/check";
+    static final String CODES_PATH = "/public/api/cod/public/codes";
     static final int MAX_BODY = 64 * 1024;
+    /** 1 000 kod × ~1 KB — javob 4 MB dan oshsa xato (xotira toʻlmasin). */
+    static final int MAX_CODES_BODY = 4 * 1024 * 1024;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final Logger log = LoggerFactory.getLogger(HttpAslBelgisiClient.class);
 
@@ -68,38 +72,63 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
 
     @Override
     public KeyCheck check(String apiKey) {
+        URI uri = uri(CHECK_PATH);
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).header(keyHeader, apiKey).header("Accept", "application/json").GET().build();
+        return parse(send(request, MAX_BODY, "kalit tekshiruvi"));
+    }
+
+    @Override
+    public List<CodeInfo> codes(String apiKey, List<String> codes) {
+        if (codes.isEmpty()) {
+            return List.of();
+        }
+        if (codes.size() > MAX_CODES_PER_REQUEST) {
+            throw new IllegalArgumentException("codes > " + MAX_CODES_PER_REQUEST);
+        }
+        URI uri = uri(CODES_PATH);
+        String body = json.writeValueAsString(Map.of(CodeFields.REQUEST_CODES, codes));
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).header(keyHeader, apiKey).header("Accept", "application/json")
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
+        return CodeFields.parse(json, send(request, MAX_CODES_BODY, "kodlar tekshiruvi"));
+    }
+
+    private URI uri(String path) {
         if (baseUrl.isEmpty()) {
             throw new ProviderException("integration.providerDisabled", null);
         }
         URI uri;
         try {
-            uri = URI.create(baseUrl + CHECK_PATH);
+            uri = URI.create(baseUrl + path);
         } catch (IllegalArgumentException e) {
             throw new ProviderException("integration.providerDisabled", "base-url");
         }
         if (!allowedScheme(uri)) {
             throw new ProviderException("integration.providerDisabled", "scheme");
         }
-        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).header(keyHeader, apiKey).header("Accept", "application/json").GET().build();
+        return uri;
+    }
+
+    /** Soʻrov yuborish va 2xx tanasini qaytarish; tarmoq xatosi, timeout, 4xx/5xx — {@link ProviderException} (kalit matnga kirmaydi). */
+    private String send(HttpRequest request, int maxBody, String what) {
         HttpResponse<String> response;
-        CompletableFuture<HttpResponse<String>> future = http.sendAsync(request, limited());
+        CompletableFuture<HttpResponse<String>> future = http.sendAsync(request, limited(maxBody));
         try {
             // umumiy muddat: ulanish + sarlavha + tana (sekin «tomchilab» javob ham shu bilan uziladi)
             response = future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             future.cancel(true);
-            log.warn("Asl Belgisi: kalit tekshiruvi vaqti tugadi ({} ms)", timeout.toMillis());
+            log.warn("Asl Belgisi: {} vaqti tugadi ({} ms)", what, timeout.toMillis());
             throw new ProviderException("integration.providerTimeout", null);
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof HttpTimeoutException) {
-                log.warn("Asl Belgisi: kalit tekshiruvi vaqti tugadi ({} ms)", timeout.toMillis());
+                log.warn("Asl Belgisi: {} vaqti tugadi ({} ms)", what, timeout.toMillis());
                 throw new ProviderException("integration.providerTimeout", null);
             }
             if (isTooLarge(cause)) {
                 throw new ProviderException("integration.providerError", "size");
             }
-            log.warn("Asl Belgisi: xizmatga ulanib boʻlmadi: {}", cause == null ? "?" : cause.getClass().getSimpleName());
+            log.warn("Asl Belgisi: xizmatga ulanib boʻlmadi ({}): {}", what, cause == null ? "?" : cause.getClass().getSimpleName());
             throw new ProviderException("integration.providerUnavailable", null);
         } catch (InterruptedException e) {
             future.cancel(true);
@@ -114,10 +143,10 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
             throw new ProviderException("integration.providerLimit", null);
         }
         if (status < 200 || status >= 300) {
-            log.warn("Asl Belgisi: kalit tekshiruvi HTTP {}", status);
+            log.warn("Asl Belgisi: {} HTTP {}", what, status);
             throw new ProviderException("integration.providerError", String.valueOf(status));
         }
-        return parse(response.body());
+        return response.body();
     }
 
     /** HttpClient obuna xatosini oʻz IOException’iga oʻrashi mumkin — butun sabablar zanjiri koʻriladi. */
@@ -143,8 +172,8 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
         return "http".equals(scheme) && ("127.0.0.1".equals(host) || "localhost".equals(host));
     }
 
-    /** Javob tanasi {@link #MAX_BODY} baytdan oshsa — xato (xotira toʻlmasin). */
-    private static HttpResponse.BodyHandler<String> limited() {
+    /** Javob tanasi {@code maxBody} baytdan oshsa — xato (xotira toʻlmasin). */
+    private static HttpResponse.BodyHandler<String> limited(int maxBody) {
         return info -> {
             HttpResponse.BodySubscriber<byte[]> bytes = HttpResponse.BodySubscribers.ofByteArray();
             return new HttpResponse.BodySubscriber<String>() {
@@ -171,7 +200,7 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
                     for (ByteBuffer b : items) {
                         received += b.remaining();
                     }
-                    if (received > MAX_BODY) {
+                    if (received > maxBody) {
                         done = true;
                         subscription.cancel();
                         bytes.onError(new TooLarge());

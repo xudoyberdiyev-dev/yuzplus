@@ -70,7 +70,7 @@ class IntegrationConnections {
     private record Branch(long id, String name, String tin) {}
 
     private record Row(long id, Status status, byte[] cipher, String last4, Instant expiresAt, Instant checkedAt, String error,
-            String connectedBy, Instant connectedAt, long version) {}
+            String connectedBy, Instant connectedAt, long version, boolean strictCodes) {}
 
     // --- oʻqish ---
 
@@ -111,14 +111,15 @@ class IntegrationConnections {
     private Optional<Row> row(long branchId, Provider p) {
         return jdbc.sql("""
                 SELECT c.id, c.status, c.key_cipher, c.key_last4, c.key_expires_at, c.last_checked_at, c.last_error, e.full_name AS connected_by,
-                       c.connected_at, c.version
+                       c.connected_at, c.version, c.strict_codes
                 FROM integration_connection c LEFT JOIN employee e ON e.id = c.connected_by
                 WHERE c.branch_id = :b AND c.provider = :p""")
                 .param("b", branchId)
                 .param("p", p.name())
                 .query((rs, i) -> new Row(rs.getLong("id"), Status.valueOf(rs.getString("status")), rs.getBytes("key_cipher"),
                         rs.getString("key_last4"), instant(rs.getTimestamp("key_expires_at")), instant(rs.getTimestamp("last_checked_at")),
-                        rs.getString("last_error"), rs.getString("connected_by"), instant(rs.getTimestamp("connected_at")), rs.getLong("version")))
+                        rs.getString("last_error"), rs.getString("connected_by"), instant(rs.getTimestamp("connected_at")), rs.getLong("version"),
+                        rs.getBoolean("strict_codes")))
                 .optional();
     }
 
@@ -128,12 +129,12 @@ class IntegrationConnections {
 
     private ConnectionView view(Provider p, Optional<Row> row) {
         if (row.isEmpty()) {
-            return new ConnectionView(p, p.available(), Status.NOT_CONNECTED, null, null, null, null, null, null, null);
+            return new ConnectionView(p, p.available(), Status.NOT_CONNECTED, null, null, null, null, null, null, null, false);
         }
         Row r = row.get();
         String error = r.error() == null ? null : texts.find(r.error()).orElse(texts.get("integration.providerError"));
         return new ConnectionView(p, p.available(), r.status(), r.last4(), r.expiresAt(), r.checkedAt(), error, r.error(), r.connectedBy(),
-                r.connectedAt());
+                r.connectedAt(), r.strictCodes());
     }
 
     // --- yozish ---
@@ -318,6 +319,67 @@ class IntegrationConnections {
             log.info("Integratsiya tekshiruvi: filial {}, {} — {}", b.id(), p, error);
         }
         return view(p, row(b.id(), p));
+    }
+
+    /** INT-1: qatʼiy rejimni yoqish/oʻchirish (faqat ulangan yoki xato holatdagi ulanishda; auditda). */
+    ConnectionView setStrictCodes(Actor actor, Provider p, long branchId, boolean enabled) {
+        requireAvailable(p);
+        Branch b = branch(actor, branchId);
+        tx.executeWithoutResult(s -> {
+            Row r = row(b.id(), p).filter(x -> x.status() != Status.NOT_CONNECTED)
+                    .orElseThrow(() -> YuzplusException.conflict("integration.notConnected"));
+            if (r.strictCodes() == enabled) {
+                return;
+            }
+            jdbc.sql("UPDATE integration_connection SET strict_codes = :v, updated_by = :e, updated_at = now(), version = version + 1 WHERE id = :id")
+                    .param("v", enabled)
+                    .param("e", actor.employeeId())
+                    .param("id", r.id())
+                    .update();
+            audit.record(AuditEntry.of("integration.strictCodes", "integration_connection", b.id() + ":" + p.name())
+                    .change(Map.of("strictCodes", r.strictCodes()), Map.of("strictCodes", enabled)), actor);
+        });
+        return view(p, row(b.id(), p));
+    }
+
+    /** INT-1: tekshiruv uchun ochilgan kalit. Ochiq matn faqat xotirada; {@code toString} uni koʻrsatmaydi. */
+    record UsableKey(String key, String branchTin, boolean strictCodes) {
+        @Override
+        public String toString() {
+            return "UsableKey[key=••••, branchTin=" + branchTin + ", strictCodes=" + strictCodes + "]";
+        }
+    }
+
+    /** INT-1: qatʼiy rejim yoqilganmi (faqat «Ulangan» holatda — xizmat ishlamasa/kalit xato boʻlsa buyurtma toʻxtamaydi). */
+    boolean strictActive(long branchId) {
+        return row(branchId, Provider.ASL_BELGISI).filter(r -> r.status() == Status.CONNECTED && r.strictCodes()).isPresent();
+    }
+
+    /**
+     * INT-1: filialning Asl Belgisi kaliti — faqat «Ulangan», muddati oʻtmagan va ochiladigan boʻlsa. Aks holda
+     * {@link ProviderException} (sababi — foydalanuvchiga koʻrsatiladigan i18n kaliti).
+     */
+    UsableKey usableKey(long branchId) {
+        Provider p = Provider.ASL_BELGISI;
+        Row r = row(branchId, p).filter(x -> x.cipher() != null).orElseThrow(() -> new ProviderException("integration.notConnected", null));
+        if (r.status() != Status.CONNECTED) {
+            throw new ProviderException(r.error() == null ? "integration.notConnected" : r.error(), null);
+        }
+        if (r.expiresAt() != null && !r.expiresAt().isAfter(clock.instant())) {
+            throw new ProviderException("integration.keyExpired", null);
+        }
+        String tin = jdbc.sql("SELECT tin FROM branch WHERE id = :id").param("id", branchId).query(String.class).optional().map(IntegrationConnections::digits)
+                .orElse("");
+        if (tin.isEmpty()) {
+            throw new ProviderException("integration.branchTinMissing", null);
+        }
+        KeyCipher cipher = vault.cipher().orElseThrow(() -> new ProviderException("integration.masterKeyMissing", null));
+        try {
+            return new UsableKey(cipher.decrypt(r.cipher(), IntegrationKeyVault.aad(branchId, p)), tin, r.strictCodes());
+        } catch (IllegalStateException e) {
+            log.warn("Integratsiya kaliti ochilmadi: filial {}, {}", branchId, p);
+            throw new ProviderException("integration.keyUnreadable", null);
+        }
     }
 
     /** Kalitni ochib boʻlmadi (master-kalit almashgan, boshqa qator yoki buzilgan qiymat). */

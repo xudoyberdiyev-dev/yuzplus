@@ -46,13 +46,16 @@ final class IntegrationModels {
             @Schema(nullable = true, description = "Oxirgi xato — foydalanuvchi tilida") String lastError,
             @Schema(nullable = true) String lastErrorCode,
             @Schema(nullable = true) String connectedBy,
-            @Schema(nullable = true) Instant connectedAt) {}
+            @Schema(nullable = true) Instant connectedAt,
+            @Schema(description = "INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi") boolean strictCodes) {}
 
     record BranchIntegrations(long branchId, String branchName, String tin, List<ConnectionView> connections) {}
 
     record IntegrationsView(
             @Schema(description = "Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi") boolean masterKeyConfigured,
             List<BranchIntegrations> branches) {}
+
+    record StrictCodesRequest(@NotNull Long branchId, boolean enabled) {}
 
     record ConnectRequest(@NotNull Long branchId, @NotBlank @Size(min = 8, max = 512) String apiKey) {
 
