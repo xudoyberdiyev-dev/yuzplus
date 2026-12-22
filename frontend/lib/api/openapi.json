@@ -660,7 +660,7 @@
     },
     "/api/audit/export" : {
       "get" : {
-        "operationId" : "export_8",
+        "operationId" : "export_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -3085,7 +3085,7 @@
     "/api/counterparties/export" : {
       "get" : {
         "description" : "Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.",
-        "operationId" : "export_7",
+        "operationId" : "export_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -7905,7 +7905,7 @@
     },
     "/api/kpi/operators/export" : {
       "get" : {
-        "operationId" : "export_6",
+        "operationId" : "export_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -14529,6 +14529,48 @@
           }
         },
         "summary" : "Yangi kompaniya",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/export" : {
+      "get" : {
+        "description" : "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry.",
+        "operationId" : "export_6",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tariff",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "industry",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA2-3: kompaniyalar .xlsx",
         "tags" : [ "platform" ]
       }
     },
