@@ -35,14 +35,26 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
    - Flyway migratsiyalar relizda qoʻllanadi — orqaga mos (eski kod ham ishlay oladigan) boʻlishi shart. CI qizil boʻlsa — hech narsa main’ga chiqmaydi. Hech qachon main’ga toʻgʻridan-toʻgʻri push / force-push yoʻq. Sinov muhiti hozircha yoʻq (egasi 16.12).
 6. Limit tugasa sessiya o'zi yopiladi — zaxira ishga tushirishlar (har oyna ichida soatlik :30 da) zanjirni qayta ulaydi.
 
-## Tekshiruvchi agent (egasi qarori 21.12.2026 00:30: «1 quruvchi + 1 tekshiruvchi»)
-Har tugagan vazifa (yoki vazifaning commit qilinadigan qismi) **push’dan oldin** mustaqil tekshiruvdan oʻtadi:
-1. `Agent` vositasi bilan yangi agent (subagent_type `general-purpose`, ishni koʻrmagan, toza kontekst) ishga tushiriladi. Unga faqat: vazifa nomi va PLAN’dagi bandi, `git diff` diapazoni, tegishli SPEC boʻlimi va dizayn manbasi yoʻli beriladi.
-2. Tekshiruvchi koʻradi: SPEC/biznes qoidalariga moslik; pul va qoldiq qoidalari (BigDecimal, jurnal, bitta tranzaksiya, testlar bormi); filial filtri va `@PreAuthorize`; dizaynga moslik (tokenlar, matn, `ʻ/ʼ`, formatlar); uch tilda kalitlar; test yetarliligi; xavfsizlik. Natija — «QABUL» yoki aniq kamchiliklar roʻyxati (fayl:qator, nima notoʻgʻri, qanday tuzatish).
-3. Quruvchi kamchiliklarni tuzatadi; jiddiy kamchilik boʻlsa tekshiruv bir marta takrorlanadi. Kelishmovchilik qolsa — hisobotda yoziladi.
-4. Tekshiruvchi kod yozmaydi va commit qilmaydi. Kichik ishlar (hisobot, PLAN, heartbeat, matn tuzatish) tekshiruvsiz.
-5. Hisobotda: «🔍 Tekshiruv: N ta ish tekshirildi, M ta kamchilik topildi va tuzatildi».
-6. Keyingi qadam (egasi bilan kelishilgan): 3–4 kun limit sarfi kuzatiladi; joy boʻlsa — 2 quruvchi + 1 tekshiruvchi (alohida modullarda). Hozircha bitta sessiya qoidasi oʻzgarmaydi.
+## Parallel jamoa (egasi qarori 22.12.2026 16:29: «agentlarni koʻpaytir, hammasini tartib bilan ishlat, ish ham sifatli, ham tezroq boʻlsin»; 21.12 dagi 1+1 oʻrniga)
+**Tarkib:** sessiyaning oʻzi — **boshqaruvchi**; `Agent` vositasi bilan (`general-purpose`): **2 quruvchi** (A va B oqim) + har ish uchun **yangi kod tekshiruvchisi** + **ekran sinovchisi** (UI ishi boʻlganda). Bitta sessiya qoidasi oʻzgarmaydi: boshqaruvchi bitta, agentlar uning ichida.
+
+**Oqimlar** (PLAN.md → NAVBAT da yozilgan; faqat egasi tasdiqlagan ishlar):
+- Ikki oqim faqat **turli modullarda** ishlaydi. Bir-biriga bogʻliq yoki bir xil fayllarga tegadigan ish — bitta oqimda ketma-ket.
+- Tasdiqlangan mustaqil ish bitta qolsa — bitta quruvchi. Agent boʻsh turmasin deb tasdiqlanmagan ish BOSHLANMAYDI. Uchinchi oqim — egasi yangi mustaqil ishni tasdiqlaganda.
+
+**Tartib:**
+1. Boshqaruvchi vazifani 40–90 daqiqalik qismga boʻladi va quruvchiga aniq topshiriq beradi: PLAN/reja bandi, SPEC boʻlimi, dizayn yoʻli, tegishi mumkin boʻlgan papkalar, ajratilgan migratsiya raqami (`V…`/`P…` — raqamni FAQAT boshqaruvchi beradi).
+2. Har quruvchi alohida nusxada (`git worktree`) va oʻz branch’ida ishlaydi: `ish/a-<nom>`, `ish/b-<nom>`. develop’ga quruvchi push qilmaydi.
+3. Quruvchi branch’ini push qiladi, CI shu branch’da qoʻlda ishga tushiriladi (`gh workflow run ci.yml --ref ish/…`) — oqimlar bir-birining CI’sini bekor qilmaydi. OpenAPI/i18n:cyrl/mobil api-schema fayllari qayta yaratiladi, qoʻlda birlashtirilmaydi.
+4. Ishni koʻrmagan yangi **kod tekshiruvchisi** diff’ni koʻradi (pastdagi roʻyxat). UI oʻzgarsa — **ekran sinovchisi** sahifani Playwright bilan ochadi: dizaynga moslik, uch til, boʻsh/yuklanish/xato/ruxsat yoʻq holatlari, 360 va 1440 px, konsol xatosi.
+5. **develop’ga faqat:** tekshiruv «QABUL» + branch CI yashil. Birlashtirishni boshqaruvchi qiladi, bittalab: develop’ni branch’ga oladi → ziddiyat boʻlsa hal qilib CI’ni qaytaradi → merge → push. Ikkinchi oqim shundan keyin develop’ni oladi. Tugagan branch va worktree oʻchiriladi.
+6. Boshqaruvchi har 20 daqiqada develop’ga yozadi (birlashtirish yoki `status/heartbeat.txt`). Mahalliy `pnpm build` bir vaqtda bitta (muhitda 2 yadro).
+7. Oyna/kontekst tugashidan 20 daqiqa oldin yangi qism berilmaydi; tugamagan branch push qilinadi va PLAN jurnaliga «branch, nima qoldi» yoziladi — keyingi sessiya shundan davom etadi. Fon agenti ishlab turganda sessiya tugatilmaydi.
+
+**Kod tekshiruvchisi koʻradi:** SPEC/biznes qoidalari; pul va qoldiq (BigDecimal, jurnal, bitta tranzaksiya, testlar); filial va kompaniya filtri, `@PreAuthorize`; dizayn (tokenlar, matn, `ʻ/ʼ`, formatlar); uch tilda kalitlar; testlar; xavfsizlik. Natija — «QABUL» yoki kamchiliklar roʻyxati (fayl:qator, nima notoʻgʻri, qanday tuzatish). Pul, qoldiq, ruxsat va tashqi integratsiya kodida jiddiy kamchilik tuzatilgach — tekshiruv yangi agent bilan takrorlanadi. Tekshiruvchi kod yozmaydi va commit qilmaydi. Kichik ishlar (hisobot, PLAN, matn) tekshiruvsiz.
+
+**Sifat tezlikdan ustun:** ketma-ket 2 ta birlashtirishdan keyin develop CI qizil boʻlsa yoki oqimlar bir-biriga xalaqit bersa — oʻsha oynada bitta quruvchiga qaytiladi va hisobotda yoziladi.
+**Hisobotda:** «👥 Jamoa: A — …, B — …; 🔍 N ta ish tekshirildi, M ta kamchilik tuzatildi; CI: X yashil / Y qizil».
 
 ## Kontekstni tejash (sessiyani uzoqroq ishlatish uchun)
 - Buyruq chiqishini doim qisqartiring: `| tail -40`, `| grep -E "error|FAIL|Exception" | head -30`. CI logini to'liq o'qimang: `gh run view <id> --log-failed | grep -E -A5 "FAILED|error:|Exception" | head -60`.
@@ -111,7 +123,7 @@ docs/  design/  reports/  PLAN.md
 - TypeScript: `strict`, `any` taqiqlangan; API tiplari faqat OpenAPI'dan.
 - **Tillar (uz-Latn, uz-Cyrl, ru):** til `YUZPLUS_LOCALE` cookie'da (URL'da emas). Frontend matni — `frontend/messages/uz-Latn.json` + `ru.json` (qo'lda), `useTranslations`; server matni — `messages.properties` + `messages_ru.properties` (qo'lda). Kirill ikkalasida ham avtomatik: `cd frontend && pnpm i18n:cyrl` (tuzatish — `messages/uz-Cyrl.overrides.json`). Yangi kalit = uch tilda; testlar kalit va o'rinbosar mosligini tekshiradi.
 - Prototipdagi demo vositalari (demo soat, demo skaner, demo rejimi) haqiqiy dasturga o'tkazilmaydi.
-- Bir vaqtda bitta modul.
+- Bir oqimda bir vaqtda bitta modul (oqimlar — «Parallel jamoa»).
 
 **UI (design/system/README.md):** faqat tokenlar (HEX yozmang), bitta asosiy tugma, tugma matni fe'l, holat = ikonka + so'z + rang, xato = nima bo'ldi + nima qilish kerak, `ʻ`/`ʼ` belgilari, pul `1 250 000,00` va miqdor `1 240` (minglar — uzilmaydigan boʻsh joy U+00A0, egasi 08.12.2026 T8-2), sana `04.10.2026`, faqat Lucide (stroke 1.5), har jadvalda bo'sh/yuklanish/xato/ruxsat yo'q holatlari.
 
