@@ -74,7 +74,7 @@
     "note": "Изоҳ",
     "postedBy": "Тасдиқлади",
     "linesCaption": "Ҳисобдан чиқарилган партиялар",
-    "total": "Жами: {qty} дона",
+    "total": "Жами: {qty}{frac, select, yes {} other { дона}}",
     "totalCost": "{amount} сўм (таннархда)",
     "rejectTitle": "Ҳисобдан чиқаришни рад этиш",
     "rejectReason": "Сабаб",
@@ -129,7 +129,7 @@
     "sPosted": "Тасдиқлади",
     "sRejected": "Рад этди",
     "dApproveT": "{n} ни тасдиқлайсизми?",
-    "dApprove": "«{zone}» зонасидан {n} қатор, {q} дона қолдиқдан чиқарилади.",
+    "dApprove": "«{zone}» зонасидан {n} қатор, {q}{frac, select, yes {} other { дона}} қолдиқдан чиқарилади.",
     "dApproveCost": "Таннархда {amount} харажатга ёзилади.",
     "crumbNew": "Янги"
   },

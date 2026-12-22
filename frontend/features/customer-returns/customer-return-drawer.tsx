@@ -25,7 +25,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/errors";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   QM_APPROVE,
@@ -101,7 +101,7 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
   const t = useTranslations("customerReturns");
   const tc = useTranslations("common");
   const me = useMe();
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const approve = useApproveCustomerReturn();
   const reject = useRejectCustomerReturn();
   const [confirming, setConfirming] = useState(false);
@@ -212,7 +212,11 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
       </dl>
       <Table caption={t("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
       <p className="text-right text-body">
-        {t("totals", { lines: formatQuantity(doc.lines.length), qty: formatQuantity(doc.totalQty) })}{" "}
+        {t("totals", {
+          lines: formatQuantity(doc.lines.length),
+          qty: qtyTotals(doc.lines, scaleOf, unitOf),
+          frac: fracOf(doc.lines, scaleOf),
+        })}{" "}
         <span className="font-semibold">{t("totalSum", { sum: formatMoney(doc.total) })}</span>
       </p>
     </div>
@@ -238,7 +242,8 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
             <ShieldAlert size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-warning" aria-hidden />
             {t("confirm.quarantine", {
               lines: formatQuantity(doc.lines.length),
-              qty: formatQuantity(doc.totalQty),
+              qty: qtyTotals(doc.lines, scaleOf, unitOf),
+              frac: fracOf(doc.lines, scaleOf),
               wh: doc.warehouse,
             })}
           </li>
@@ -378,7 +383,7 @@ export function CreateForm({
   const t = useTranslations("customerReturns");
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const create = useCreateCustomerReturn();
   const seen = useRef(new Map<string, string>());
   const [customer, setCustomer] = useState<string | null>(null);
@@ -399,7 +404,8 @@ export function CreateForm({
   const rows = (lines.data ?? []).map((r) => ({ ...r, scale: scaleOf(r.productId) }));
   const picked = qmLinesFrom(rows, { qty, reason: reasons });
   const total = qmTotal(rows, qty);
-  const pickedQty = picked.lines.reduce((a, l) => a + l.qty, 0);
+  // KS5-5: jami birlik boʻyicha — sotuv qatori → mahsulot (aniqlik va birlik nomi)
+  const pickedQty = picked.lines.map((l) => ({ productId: rows.find((r) => r.saleLineId === l.saleLineId)?.productId ?? 0, qty: l.qty }));
   const errText = (e: QmLineError) =>
     e.kind === "left"
       ? `${e.line}. ${e.product}: ${t("err.left", { n: formatQuantity(e.left, e.scale ?? 0) })}`
@@ -578,7 +584,11 @@ export function CreateForm({
       )}
       {saleId ? (
         <p className="text-right text-body">
-          {t("totals", { lines: formatQuantity(picked.lines.length), qty: formatQuantity(pickedQty) })}{" "}
+          {t("totals", {
+            lines: formatQuantity(picked.lines.length),
+            qty: qtyTotals(pickedQty, scaleOf, unitOf),
+            frac: fracOf(pickedQty, scaleOf),
+          })}{" "}
           <span className="font-semibold">{t("totalSum", { sum: formatMoney(total) })}</span>
         </p>
       ) : null}

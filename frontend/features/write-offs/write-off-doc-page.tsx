@@ -19,7 +19,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   HC_APPROVE,
   HC_DIRECTOR,
@@ -58,7 +58,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
   const t = useTranslations("writeOffs");
   const td = useTranslations("writeOffs.doc");
   const tw = useTranslations("warehouseTransfers.doc");
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const approve = useApproveWriteOff();
   const reject = useRejectWriteOff();
@@ -192,7 +192,7 @@ function View({ doc }: { doc: WriteOffDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={tw("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={tw("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={tw("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             {withCost && doc.totalCost ? <SideCard label={td("sCost")} value={formatMoney(doc.totalCost)} /> : null}
             <SideCard label={td("sBy")} value={doc.createdBy} note={at(doc.createdAt)} />
             <SideCard
@@ -219,7 +219,12 @@ function View({ doc }: { doc: WriteOffDetail }) {
         }}
       >
         <p className="text-body">
-          {td("dApprove", { zone: doc.zone.name, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+          {td("dApprove", {
+            zone: doc.zone.name,
+            q: qtyTotals(doc.lines, scaleOf, unitOf),
+            n: doc.lines.length,
+            frac: fracOf(doc.lines, scaleOf),
+          })}
           {withCost && doc.totalCost ? ` ${td("dApproveCost", { amount: formatMoney(doc.totalCost) })}` : ""}
         </p>
       </Modal>

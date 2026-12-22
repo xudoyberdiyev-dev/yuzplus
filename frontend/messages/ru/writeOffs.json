@@ -74,7 +74,7 @@
     "note": "Комментарий",
     "postedBy": "Утвердил",
     "linesCaption": "Списанные партии",
-    "total": "Итого: {qty} шт.",
+    "total": "Итого: {qty}{frac, select, yes {} other { шт.}}",
     "totalCost": "{amount} сум (по себестоимости)",
     "rejectTitle": "Отклонить списание",
     "rejectReason": "Причина",
@@ -129,7 +129,7 @@
     "sPosted": "Подтвердил",
     "sRejected": "Отклонил",
     "dApproveT": "Подтвердить {n}?",
-    "dApprove": "Из зоны «{zone}» будет списано {n} строк, {q} шт.",
+    "dApprove": "Из зоны «{zone}» будет списано {n} строк, {q}{frac, select, yes {} other { шт.}}",
     "dApproveCost": "По себестоимости {amount} относится на расходы.",
     "crumbNew": "Новый"
   },

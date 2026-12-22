@@ -21,7 +21,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   OK_VIEW_KEYS,
   TRANSFER_CANCEL,
@@ -98,7 +98,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
   const t = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tr = useTranslations("warehouseTransfers.rcv");
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const branches = useBranchList();
   const send = useSendWarehouseTransfer();
@@ -292,7 +292,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={t("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={t("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={t("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             <SideCard
               label={t("sSender")}
               value={doc.sentBy ?? "—"}
@@ -330,7 +330,7 @@ function View({ doc }: { doc: WarehouseTransferDetail }) {
         <ul className="flex flex-col gap-2 text-body">
           <li className="flex items-start gap-2">
             <Truck size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
-            {t("cfSend", { w: fromPlace, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+            {t("cfSend", { w: fromPlace, q: qtyTotals(doc.lines, scaleOf, unitOf), n: doc.lines.length, frac: fracOf(doc.lines, scaleOf) })}
           </li>
           <li className="flex items-start gap-2">
             <Layers size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />

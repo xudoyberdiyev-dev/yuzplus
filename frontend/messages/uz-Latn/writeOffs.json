@@ -74,7 +74,7 @@
     "note": "Izoh",
     "postedBy": "Tasdiqladi",
     "linesCaption": "Hisobdan chiqarilgan partiyalar",
-    "total": "Jami: {qty} dona",
+    "total": "Jami: {qty}{frac, select, yes {} other { dona}}",
     "totalCost": "{amount} soʻm (tannarxda)",
     "rejectTitle": "Hisobdan chiqarishni rad etish",
     "rejectReason": "Sabab",
@@ -129,7 +129,7 @@
     "sPosted": "Tasdiqladi",
     "sRejected": "Rad etdi",
     "dApproveT": "{n} ni tasdiqlaysizmi?",
-    "dApprove": "«{zone}» zonasidan {n} qator, {q} dona qoldiqdan chiqariladi.",
+    "dApprove": "«{zone}» zonasidan {n} qator, {q}{frac, select, yes {} other { dona}} qoldiqdan chiqariladi.",
     "dApproveCost": "Tannarxda {amount} xarajatga yoziladi.",
     "crumbNew": "Yangi"
   },

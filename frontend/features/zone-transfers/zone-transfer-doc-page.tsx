@@ -21,7 +21,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   TRANSFER_QUAR,
   TRANSFER_VIEW_KEYS,
@@ -61,7 +61,7 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
   const t = useTranslations("zoneTransfers.doc");
   const td = useTranslations("warehouseTransfers.doc");
   const tz = useTranslations("zoneTransfers");
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const branches = useBranchList();
   const approve = useApproveZoneTransfer();
@@ -193,7 +193,7 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={td("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={td("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={td("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             <SideCard label={t("sBy")} value={doc.createdBy} note={`${place} · ${at(doc.createdAt)}`} />
             {doc.needsApproval ? (
               <SideCard label={t("sAppr")} value={decider ?? "—"} note={decidedAt ? at(decidedAt) : t("sApprWho")} muted={!decider} />
@@ -229,7 +229,14 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
         <ul className="flex flex-col gap-2 text-body">
           <li className="flex items-start gap-2">
             <Layers size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
-            {t("cfZk", { w: place, a: doc.from.name, b: doc.to.name, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+            {t("cfZk", {
+              w: place,
+              a: doc.from.name,
+              b: doc.to.name,
+              q: qtyTotals(doc.lines, scaleOf, unitOf),
+              n: doc.lines.length,
+              frac: fracOf(doc.lines, scaleOf),
+            })}
           </li>
         </ul>
       </Modal>

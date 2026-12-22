@@ -78,7 +78,7 @@
   "qtyLabel": "{product}, {batch}: возвращаемое количество",
   "reasonLabel": "{product}: причина",
   "notePlaceholder": "Например: упаковка помята",
-  "totals": "Строк: {lines} · Всего шт.: {qty} ·",
+  "totals": "Строк: {lines} · Всего{frac, select, yes {} other { шт.}}: {qty} ·",
   "totalSum": "Итого: {sum}",
   "errorTitle": "Не сохранено",
   "vsTitle": "Нельзя провести: ошибок — {n}",
@@ -93,7 +93,7 @@
   },
   "postTitle": "Провести возврат?",
   "confirm": {
-    "quarantine": "{lines} строк, {qty} шт. поступят в зону «Карантин» склада {wh}",
+    "quarantine": "{lines} строк, {qty}{frac, select, yes {} other { шт.}} поступят в зону «Карантин» склада {wh}",
     "debt": "Долг {customer} уменьшится на {sum} сум",
     "link": "Связывается с {n}"
   },

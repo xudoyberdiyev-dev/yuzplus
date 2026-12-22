@@ -71,7 +71,7 @@
     "note": "Izoh",
     "postedBy": "Tasdiqladi",
     "linesCaption": "Qaytarilgan partiyalar",
-    "total": "Jami: {qty} dona",
+    "total": "Jami: {qty}{frac, select, yes {} other { dona}}",
     "totalAmount": "{amount} soʻm (kirim narxida)",
     "rejectTitle": "Qaytarishni rad etish",
     "rejectReason": "Sabab",
@@ -125,7 +125,7 @@
     "sPosted": "Tasdiqladi",
     "sRejected": "Rad etdi",
     "dApproveT": "{n} ni tasdiqlaysizmi?",
-    "dApprove": "«{zone}» zonasidan {n} qator, {q} dona yetkazib beruvchiga qaytariladi.",
+    "dApprove": "«{zone}» zonasidan {n} qator, {q}{frac, select, yes {} other { dona}} yetkazib beruvchiga qaytariladi.",
     "dApproveDebt": "«{s}» oldidagi qarz {amount} ga kamayadi.",
     "dApproveBonus": "{amount} bonus balansidan hisoblanadi.",
     "crumbNew": "Yangi"

@@ -22,7 +22,7 @@ import { useReceiveErrorText } from "@/features/warehouse-transfers/receive-erro
 import { receiveLinesFrom, TRANSFER_CANCEL, TRANSFER_RECEIVE, TRANSFER_SEND } from "@/features/warehouse-transfers/api";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity, qtyText } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   useBranchSale,
   useBuyerWarehouses,
@@ -64,7 +64,7 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
   const t = useTranslations("branchSales");
   const tw = useTranslations("warehouseTransfers");
   const fail = (e: unknown) => toast({ tone: "danger", title: tw("failed"), description: describeError(e).message ?? tw("retryHint") });
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
   const cancel = useCancelBranchSale();
@@ -228,7 +228,9 @@ function View({ doc, onClose }: { doc: BranchSaleDetail; onClose: () => void }) 
           ) : null}
         </dl>
         <Table caption={tw("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
-        <p className="text-right text-caption text-text-secondary">{tw("view.total", { qty: formatQuantity(doc.totalQty) })}</p>
+        <p className="text-right text-caption text-text-secondary">
+          {tw("view.total", { qty: qtyTotals(doc.lines, scaleOf, unitOf), frac: fracOf(doc.lines, scaleOf) })}
+        </p>
       </div>
       <Modal
         open={cancelling}

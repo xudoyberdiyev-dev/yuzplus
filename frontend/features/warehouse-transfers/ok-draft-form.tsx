@@ -15,7 +15,7 @@ import { KIND_PAGE } from "@/features/transfers/model";
 import { linesFrom, type ZoneStockRow } from "@/features/zone-transfers/api";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { formatDate, formatQuantity, qtyText } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBuyerWarehouses, useCreateBranchSale, useSellerZoneStock, useUpdateBranchSale } from "@/features/branch-sales/api";
 import { useCreateWarehouseTransfer, useSourceZoneStock, useUpdateWarehouseTransfer } from "./api";
 import { draftKey, draftOf, fefo, type DraftDoc, type OkDraft } from "./doc-model";
@@ -63,7 +63,7 @@ export function OkDraftForm({
   const td = useTranslations("warehouseTransfers.doc");
   const tw = useTranslations("warehouseTransfers");
   const tk = useTranslations("transfers.kind");
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const lineError = useLineErrorText();
   const router = useRouter();
   const warehouses = useWarehouses();
@@ -138,7 +138,8 @@ export function OkDraftForm({
   }, [key, dirty, busy]);
 
   const hint = !from || !toId ? tf("pickZones") : picked.error ? lineError(picked.error) : picked.lines.length === 0 ? tf("noLines") : null;
-  const total = picked.lines.reduce((s, l) => s + l.qty, 0);
+  // KS5-5: jami birlik boʻyicha — partiya → mahsulot (aniqlik va birlik nomi)
+  const pickedQty = picked.lines.map((l) => ({ productId: rows.find((r) => r.batchId === l.batchId)?.productId ?? 0, qty: l.qty }));
 
   const columns: TableColumn<ZoneStockRow>[] = [
     {
@@ -280,7 +281,7 @@ export function OkDraftForm({
       </div>
       <aside className="flex min-w-0 flex-col gap-3">
         <SideCard label={td("sLines")} value={formatQuantity(picked.lines.length)} />
-        <SideCard label={td("sQty")} value={formatQuantity(total)} />
+        <SideCard label={td("sQty", { frac: fracOf(pickedQty, scaleOf) })} value={qtyTotals(pickedQty, scaleOf, unitOf)} />
         <SideCard
           label={td("sSender")}
           value="—"

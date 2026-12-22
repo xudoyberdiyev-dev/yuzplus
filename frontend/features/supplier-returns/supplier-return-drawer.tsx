@@ -21,7 +21,7 @@ import { searchSuppliers, useReceipts } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   QY_APPROVE,
@@ -99,7 +99,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
   const t = useTranslations("supplierReturns");
   const me = useMe();
   const approve = useApproveSupplierReturn();
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const reject = useRejectSupplierReturn();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -234,7 +234,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
         </dl>
         <Table caption={t("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
         <p className="text-right text-caption text-text-secondary">
-          {t("view.total", { qty: formatQuantity(doc.totalQty) })}
+          {t("view.total", { qty: qtyTotals(doc.lines, scaleOf, unitOf), frac: fracOf(doc.lines, scaleOf) })}
           {doc.totalAmount != null ? ` · ${t("view.totalAmount", { amount: formatMoney(doc.totalAmount) })}` : ""}
         </p>
       </div>

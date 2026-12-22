@@ -19,7 +19,7 @@ import { describeError } from "@/features/setup/form-error";
 import { linesFrom, type ZoneStockRow } from "@/features/zone-transfers/api";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { formatDate, formatDateTime, formatQuantity, qtyText } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   receiveLinesFrom,
   TRANSFER_CANCEL,
@@ -65,7 +65,7 @@ function View({ doc, onClose }: { doc: WarehouseTransferDetail; onClose: () => v
   const expiryOn = useExpiryShown();
   const t = useTranslations("warehouseTransfers");
   const fail = (e: unknown) => toast({ tone: "danger", title: t("failed"), description: describeError(e).message ?? t("retryHint") });
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendWarehouseTransfer();
   const cancel = useCancelWarehouseTransfer();
@@ -185,7 +185,9 @@ function View({ doc, onClose }: { doc: WarehouseTransferDetail; onClose: () => v
           ) : null}
         </dl>
         <Table caption={t("view.linesCaption")} density="compact" columns={columns} rows={doc.lines} rowKey={(l) => String(l.id)} />
-        <p className="text-right text-caption text-text-secondary">{t("view.total", { qty: formatQuantity(doc.totalQty) })}</p>
+        <p className="text-right text-caption text-text-secondary">
+          {t("view.total", { qty: qtyTotals(doc.lines, scaleOf, unitOf), frac: fracOf(doc.lines, scaleOf) })}
+        </p>
       </div>
       <Modal
         open={cancelling}

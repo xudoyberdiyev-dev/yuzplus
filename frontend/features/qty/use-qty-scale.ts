@@ -46,6 +46,11 @@ export function qtyTotals(lines: readonly { productId: number; qty: number }[], 
   return (whole !== 0 || parts.length === 0 ? [formatQuantity(whole), ...parts] : parts).join(" · ");
 }
 
+/** KS5-5: ICU `select` uchun — qatorlardan biri kasr birlikda boʻlsa «dona/шт.» soʻzi yozilmaydi. */
+export function fracOf(lines: readonly { productId: number }[], of: QtyScaleOf): "yes" | "no" {
+  return lines.some((l) => of(l.productId) > 0) ? "yes" : "no";
+}
+
 /**
  * KS5-4: «Kasr miqdor» moduli yoqiq kompaniyada kasr birlikli mahsulotlar aniqligi (`/api/products/qty-scales`).
  * API dagi miqdor butun «kichik birlik»da: koʻrsatish `formatQuantity(qty, scale)`, kiritish `parseQuantity(text, scale)`.

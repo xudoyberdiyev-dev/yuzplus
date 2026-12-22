@@ -78,7 +78,7 @@
   "qtyLabel": "{product}, {batch}: қайтарилаётган миқдор",
   "reasonLabel": "{product}: сабаб",
   "notePlaceholder": "Масалан: қадоқ эзилган",
-  "totals": "Қаторлар: {lines} · Жами дона: {qty} ·",
+  "totals": "Қаторлар: {lines} · Жами{frac, select, yes { миқдор} other { дона}}: {qty} ·",
   "totalSum": "Жами: {sum}",
   "errorTitle": "Сақланмади",
   "vsTitle": "Тасдиқлаб бўлмайди: {n} та хато",
@@ -93,7 +93,7 @@
   },
   "postTitle": "Қайтаришни тасдиқлайсизми?",
   "confirm": {
-    "quarantine": "{lines} қатор, {qty} дона {wh} Карантин зонасига киради",
+    "quarantine": "{lines} қатор, {qty}{frac, select, yes {} other { дона}} {wh} Карантин зонасига киради",
     "debt": "{customer} қарзи {sum} сўмга камаяди",
     "link": "{n} га боғланади"
   },

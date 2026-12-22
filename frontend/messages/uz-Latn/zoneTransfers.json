@@ -104,7 +104,7 @@
     "h_posted": "tasdiqladi",
     "h_rejected": "rad etdi",
     "dApprT": "Karantindan chiqarishni tasdiqlaysizmi?",
-    "cfZk": "{w}: {a} → {b} — {n} qator, {q} dona",
+    "cfZk": "{w}: {a} → {b} — {n} qator, {q}{frac, select, yes {} other { dona}}",
     "tPosted": "{n} tasdiqlandi",
     "dRejT": "{n} ni rad etasizmi?",
     "dRejD": "Partiya Karantinda qoladi. Yaratuvchiga sabab koʻrsatiladi.",

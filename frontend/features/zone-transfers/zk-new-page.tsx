@@ -25,7 +25,7 @@ import { AutosaveNote } from "@/features/warehouse-transfers/ok-draft-form";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { parseZkPreset } from "@/features/stock/expiry-actions";
 import { formatDate, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   linesFrom,
   needsApproval,
@@ -66,7 +66,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const expiryOn = useExpiryShown();
   const t = useTranslations("zoneTransfers");
   const td = useTranslations("warehouseTransfers.doc");
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const te = useTranslations("warehouseTransfers.edit");
   const tz = useTranslations("zoneTransfers.doc");
   const tn = useTranslations("zoneTransfers.newDoc");
@@ -119,7 +119,8 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
   const toApproval = approval && !selfApprove;
   const rows = useMemo(() => fefo(stock.data ?? []), [stock.data]);
   const picked = linesFrom(rows, qty, scaleOf);
-  const total = picked.lines.reduce((s, l) => s + l.qty, 0);
+  // KS5-5: jami birlik boʻyicha — partiya → mahsulot (aniqlik va birlik nomi)
+  const pickedQty = picked.lines.map((l) => ({ productId: rows.find((r) => r.batchId === l.batchId)?.productId ?? 0, qty: l.qty }));
   const branch = branches.data?.find((b) => b.id === warehouse?.branchId)?.name ?? "";
   const whPlace = warehouse ? [branch, warehouse.name].filter(Boolean).join(" · ") : "";
   const zoneName = (z: (typeof zones)[number]) => (z.name === ZONE_LABELS[z.type] ? z.name : `${z.name} · ${zoneLabel(z.type)}`);
@@ -359,7 +360,7 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
         </div>
         <aside className="flex min-w-0 flex-col gap-3">
           <SideCard label={td("sLines")} value={formatQuantity(picked.lines.length)} />
-          <SideCard label={td("sQty")} value={formatQuantity(total)} />
+          <SideCard label={td("sQty", { frac: fracOf(pickedQty, scaleOf) })} value={qtyTotals(pickedQty, scaleOf, unitOf)} />
           <SideCard
             label={tz("sBy")}
             value={doc?.createdBy ?? me.data?.fullName ?? "—"}
@@ -393,7 +394,8 @@ export function NewZoneTransferPage({ doc = null, preset = null }: { doc?: ZoneT
               a: from ? zoneName(from) : "",
               b: to ? zoneName(to) : "",
               n: picked.lines.length,
-              q: formatQuantity(total),
+              q: qtyTotals(pickedQty, scaleOf, unitOf),
+              frac: fracOf(pickedQty, scaleOf),
             })}
           </li>
         </ul>

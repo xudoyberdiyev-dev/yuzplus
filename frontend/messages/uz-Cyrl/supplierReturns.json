@@ -71,7 +71,7 @@
     "note": "Изоҳ",
     "postedBy": "Тасдиқлади",
     "linesCaption": "Қайтарилган партиялар",
-    "total": "Жами: {qty} дона",
+    "total": "Жами: {qty}{frac, select, yes {} other { дона}}",
     "totalAmount": "{amount} сўм (кирим нархида)",
     "rejectTitle": "Қайтаришни рад этиш",
     "rejectReason": "Сабаб",
@@ -125,7 +125,7 @@
     "sPosted": "Тасдиқлади",
     "sRejected": "Рад этди",
     "dApproveT": "{n} ни тасдиқлайсизми?",
-    "dApprove": "«{zone}» зонасидан {n} қатор, {q} дона етказиб берувчига қайтарилади.",
+    "dApprove": "«{zone}» зонасидан {n} қатор, {q}{frac, select, yes {} other { дона}} етказиб берувчига қайтарилади.",
     "dApproveDebt": "«{s}» олдидаги қарз {amount} га камаяди.",
     "dApproveBonus": "{amount} бонус балансидан ҳисобланади.",
     "crumbNew": "Янги"

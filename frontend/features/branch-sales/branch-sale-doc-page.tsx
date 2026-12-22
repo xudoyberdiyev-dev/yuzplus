@@ -22,7 +22,7 @@ import { okHistory, okSteps } from "@/features/warehouse-transfers/doc-model";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { WarehouseTransferStatusBadge } from "@/features/warehouse-transfers/warehouse-transfers-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
-import { useQtyScale } from "@/features/qty/use-qty-scale";
+import { fracOf, qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   FS_VIEW_KEYS,
   TRANSFER_FS,
@@ -63,7 +63,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
   const tw = useTranslations("warehouseTransfers");
   const tb = useTranslations("branchSales");
   const tf = useTranslations("branchSales.doc");
-  const { of: scaleOf } = useQtyScale();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
   const me = useMe();
   const send = useSendBranchSale();
   const cancel = useCancelBranchSale();
@@ -257,7 +257,7 @@ function View({ doc }: { doc: BranchSaleDetail }) {
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
             <SideCard label={t("sLines")} value={formatQuantity(doc.lines.length)} />
-            <SideCard label={t("sQty")} value={formatQuantity(doc.totalQty)} />
+            <SideCard label={t("sQty", { frac: fracOf(doc.lines, scaleOf) })} value={qtyTotals(doc.lines, scaleOf, unitOf)} />
             {money && doc.total ? <SideCard label={tb("view.total")} value={formatMoney(doc.total)} /> : null}
             {money && doc.vatTotal ? <SideCard label={tb("view.vat")} value={formatMoney(doc.vatTotal)} /> : null}
             <SideCard
@@ -300,7 +300,12 @@ function View({ doc }: { doc: BranchSaleDetail }) {
         <ul className="flex flex-col gap-2 text-body">
           <li className="flex items-start gap-2">
             <Truck size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
-            {t("cfSend", { w: `${fromPlace} · ${doc.fromZone.name}`, q: formatQuantity(doc.totalQty), n: doc.lines.length })}
+            {t("cfSend", {
+              w: `${fromPlace} · ${doc.fromZone.name}`,
+              q: qtyTotals(doc.lines, scaleOf, unitOf),
+              n: doc.lines.length,
+              frac: fracOf(doc.lines, scaleOf),
+            })}
           </li>
           <li className="flex items-start gap-2">
             <Receipt size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-text-secondary" />
