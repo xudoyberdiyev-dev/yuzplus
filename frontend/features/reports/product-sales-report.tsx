@@ -17,6 +17,7 @@ import { reportHref } from "@/lib/saved-reports";
 import { ReportActions, ReportCrumbs, useReportPeriod } from "./saved-reports";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { useClientTable } from "@/lib/client-table";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -58,7 +59,7 @@ export function initialProductGroupBy(raw: string | null): ProductGroupBy {
 }
 
 const money = (v: string | undefined) => <span className="font-mono tabular-nums">{v == null ? "—" : formatMoney(v)}</span>;
-const qty = (v: number) => <span className="font-mono tabular-nums">{formatQuantity(v)}</span>;
+const qty = (v: number, scale = 0) => <span className="font-mono tabular-nums">{formatQuantity(v, scale)}</span>;
 
 /** Kategoriya / ishlab chiqaruvchi qatori bosilsa — shu filtr bilan mahsulotlar kesimiga oʻtiladi; «Koʻrsatilmagan» qatori bosilmaydi. */
 export function drillFilter(groupBy: ProductGroupBy, row: Pick<Row, "key" | "name">) {
@@ -82,6 +83,9 @@ export function ProductSalesReportPage() {
   const { from, to } = period.range;
   const params = useSearchParams();
   const [groupBy, setGroupBy] = useState<ProductGroupBy>(() => initialProductGroupBy(params.get("groupBy")));
+  // KS5-5: mahsulot boʻyicha guruhlanganda kasr birlik aniqligi bilan («1,250»)
+  const { of: scaleOf } = useQtyScale();
+  const sc = (x: Row) => (groupBy === "PRODUCT" ? scaleOf(Number(x.key)) : 0);
   const [customer, setCustomer] = useState(() => idParam(params, "customerId", "customer", t("products.customer")));
   const [category, setCategory] = useState(() => idParam(params, "categoryId", "category", t("products.group.CATEGORY")));
   const [manufacturer, setManufacturer] = useState(() =>
@@ -136,9 +140,9 @@ export function ProductSalesReportPage() {
           </span>
         ),
     },
-    { key: "qtySold", sortable: true, title: t("products.qtySold"), align: "right", render: (x) => qty(x.qtySold) },
-    { key: "qtyReturned", sortable: true, title: t("products.qtyReturned"), align: "right", render: (x) => qty(x.qtyReturned) },
-    { key: "qtyNet", sortable: true, title: t("products.qtyNet"), align: "right", render: (x) => qty(x.qtyNet) },
+    { key: "qtySold", sortable: true, title: t("products.qtySold"), align: "right", render: (x) => qty(x.qtySold, sc(x)) },
+    { key: "qtyReturned", sortable: true, title: t("products.qtyReturned"), align: "right", render: (x) => qty(x.qtyReturned, sc(x)) },
+    { key: "qtyNet", sortable: true, title: t("products.qtyNet"), align: "right", render: (x) => qty(x.qtyNet, sc(x)) },
     { key: "sales", sortable: true, title: t("sales.sales"), align: "right", render: (x) => money(x.sales) },
     { key: "returns", sortable: true, title: t("sales.returns"), align: "right", render: (x) => money(x.returns) },
     { key: "net", sortable: true, title: t("sales.net"), align: "right", render: (x) => money(x.net) },

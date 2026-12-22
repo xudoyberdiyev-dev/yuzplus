@@ -17,6 +17,7 @@ import { reportHref } from "@/lib/saved-reports";
 import { ReportActions, ReportCrumbs, useReportPeriod } from "./saved-reports";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { useClientTable } from "@/lib/client-table";
 import { useBranchStore } from "@/lib/stores/branch";
@@ -66,7 +67,7 @@ export function drillReturns(groupBy: ReturnsGroupBy, row: Pick<Row, "key" | "na
 }
 
 const money = (v: string | undefined) => <span className="font-mono tabular-nums">{v == null ? "—" : formatMoney(v)}</span>;
-const qty = (v: number) => <span className="font-mono tabular-nums">{formatQuantity(v)}</span>;
+const qty = (v: number, scale = 0) => <span className="font-mono tabular-nums">{formatQuantity(v, scale)}</span>;
 
 /**
  * Qaytarishlar hisoboti (QM, SPEC 8): davr, guruh (sabab / mijoz / mahsulot / kun), mijoz va mahsulot filtri (?customerId=, ?productId=
@@ -83,6 +84,8 @@ export function ReturnsReportPage() {
   const { from, to } = period.range;
   const params = useSearchParams();
   const [groupBy, setGroupBy] = useState<ReturnsGroupBy>(() => initialReturnsGroupBy(params.get("groupBy")));
+  // KS5-5: mahsulot boʻyicha guruhlanganda kasr birlik aniqligi bilan («1,250»)
+  const { of: scaleOf } = useQtyScale();
   const [customer, setCustomer] = useState(() => idParam(params, "customerId", "customer", t("returns.group.CUSTOMER")));
   const [product, setProduct] = useState(() => idParam(params, "productId", "product", t("returns.group.PRODUCT")));
   const report = useQuery({
@@ -125,7 +128,13 @@ export function ReturnsReportPage() {
         ),
     },
     { key: "documents", sortable: true, title: t("returns.documents"), align: "right", render: (x) => qty(x.documents) },
-    { key: "qty", sortable: true, title: t("products.qtyReturned"), align: "right", render: (x) => qty(x.qty) },
+    {
+      key: "qty",
+      sortable: true,
+      title: t("products.qtyReturned"),
+      align: "right",
+      render: (x) => qty(x.qty, groupBy === "PRODUCT" ? scaleOf(Number(x.key)) : 0),
+    },
     { key: "amount", sortable: true, title: t("returns.amount"), align: "right", render: (x) => money(x.amount) },
   ];
   if (withRate) {
