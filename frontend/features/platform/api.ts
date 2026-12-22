@@ -192,9 +192,9 @@ export function trialDaysLeft(createdAt: string, trialEndsAt: string | null | un
 export function useCompanyStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, status }: { id: number; status: "ACTIVE" | "SUSPENDED" }) => {
+    mutationFn: async ({ id, status, reason }: { id: number; status: "ACTIVE" | "SUSPENDED"; reason?: string }) => {
       await ensureCsrf();
-      return unwrap(api.POST("/api/platform/companies/{id}/status", { params: { path: { id } }, body: { status } }));
+      return unwrap(api.POST("/api/platform/companies/{id}/status", { params: { path: { id } }, body: { status, reason } }));
     },
     onSuccess: (list, { id }) => {
       qc.setQueryData(PLATFORM_COMPANIES_KEY, list);

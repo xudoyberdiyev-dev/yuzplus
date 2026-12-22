@@ -52389,6 +52389,12 @@
       "StatusChange" : {
         "type" : "object",
         "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "SA2-4: sabab (kartadan majburiy; auditga yoziladi)",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "SUSPENDED" ]
@@ -53787,7 +53793,8 @@
         "properties" : {
           "reason" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 500,
+            "minLength" : 0
           },
           "tariff" : {
             "type" : "string",
@@ -54796,7 +54803,8 @@
           },
           "reason" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 500,
+            "minLength" : 0
           }
         },
         "required" : [ "days", "reason" ]

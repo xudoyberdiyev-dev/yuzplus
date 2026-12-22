@@ -194,7 +194,7 @@ export function NewCompanyWizard() {
     const v = errors[f];
     if (!v) return undefined;
     if (v === "wzTinTaken") return t("wzTinTaken", { name: takenBy?.name ?? "" });
-    if (v === "wzTrialRange") return t("wzTrialRange", { min: TRIAL_MIN, max: TRIAL_MAX });
+    if (v === "wzTrialRange") return t("wzTrialRange", { min: formatQuantity(TRIAL_MIN), max: formatQuantity(TRIAL_MAX) });
     return t.has(v as never) ? t(v as never) : v;
   };
 
@@ -363,9 +363,9 @@ export function NewCompanyWizard() {
                               <span className="tabular text-table">{money(p.price)}</span>
                               <span className="text-caption text-text-secondary">
                                 {t("tariffLimitsShort", {
-                                  b: formatQuantity(p.maxBranches),
-                                  u: formatQuantity(p.maxUsers),
-                                  w: formatQuantity(p.maxWarehouses),
+                                  b: p.maxBranches,
+                                  u: p.maxUsers,
+                                  w: p.maxWarehouses,
                                 })}
                               </span>
                             </Tile>
@@ -380,7 +380,7 @@ export function NewCompanyWizard() {
                         label={t("wzTrial")}
                         value={form.trialDays}
                         onChange={(v) => set("trialDays", v.replace(/\D/g, "").slice(0, 2))}
-                        hint={t("wzTrialHint", { min: TRIAL_MIN, max: TRIAL_MAX })}
+                        hint={t("wzTrialHint", { min: formatQuantity(TRIAL_MIN), max: formatQuantity(TRIAL_MAX) })}
                         error={err("trialDays")}
                         inputMode="numeric"
                         suffix={t("wzDays")}
@@ -419,7 +419,9 @@ export function NewCompanyWizard() {
                         <dt className="text-text-secondary">{t("colTariff")}</dt>
                         <dd>{plan ? `${plan.name} · ${money(plan.price)}` : form.tariff}</dd>
                         <dt className="text-text-secondary">{t("wzTrial")}</dt>
-                        <dd>{days !== null && trialEnd ? t("wzTrialSummary", { n: days, date: formatDate(trialEnd) }) : "—"}</dd>
+                        <dd>
+                          {days !== null && trialEnd ? t("wzTrialSummary", { n: formatQuantity(days), date: formatDate(trialEnd) }) : "—"}
+                        </dd>
                         <dt className="text-text-secondary">{t("directorName")}</dt>
                         <dd>{form.directorName.trim()}</dd>
                       </dl>
@@ -437,7 +439,9 @@ export function NewCompanyWizard() {
                         {t("back")}
                       </Button>
                     ) : null}
-                    <span className="flex-1 text-caption text-text-secondary">{t("wzStepOf", { n: step + 1, total: 4 })}</span>
+                    <span className="flex-1 text-caption text-text-secondary">
+                      {t("wzStepOf", { n: formatQuantity(step + 1), total: formatQuantity(4) })}
+                    </span>
                     <Button
                       icon={step < 3 ? ArrowRight : undefined}
                       onClick={next}
@@ -464,7 +468,7 @@ export function NewCompanyWizard() {
                         step >= 1
                           ? [
                               `${industryLabel(t, form.industry)} · ${plan?.name ?? form.tariff}`,
-                              trialEnd ? t("wzTrialSummary", { n: days ?? 0, date: formatDate(trialEnd) }) : "",
+                              trialEnd ? t("wzTrialSummary", { n: formatQuantity(days ?? 0), date: formatDate(trialEnd) }) : "",
                             ]
                           : []
                       }

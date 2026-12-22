@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api/client";
+import { formatQuantity } from "@/lib/format";
 import { BACKUP_LEFT_STORAGE, BACKUP_LOW, normalizeCode, usePlatformLogout, usePlatformMe, useRegenerateBackupCodes } from "./api";
 import { Secret } from "./secret";
 
@@ -140,7 +141,9 @@ export function PlatformSessionGuard() {
               </Button>
             }
           >
-            {usedLeft !== null ? t("backupUsedText", { count: usedLeft }) : t("backupLowText", { count: left ?? 0 })}
+            {usedLeft !== null
+              ? t("backupUsedText", { count: formatQuantity(usedLeft) })
+              : t("backupLowText", { count: formatQuantity(left ?? 0) })}
           </Alert>
         </div>
       ) : null}
@@ -155,7 +158,7 @@ export function PlatformSessionGuard() {
           onClick: () => logout.mutate(undefined, { onSettled: () => router.replace("/admin/login") }),
         }}
       >
-        <p className="text-body text-text-secondary">{t("idleText", { minutes: me.data?.idleMinutes ?? 30 })}</p>
+        <p className="text-body text-text-secondary">{t("idleText", { minutes: formatQuantity(me.data?.idleMinutes ?? 30) })}</p>
       </Modal>
       <RegenerateModal
         open={regenOpen}
