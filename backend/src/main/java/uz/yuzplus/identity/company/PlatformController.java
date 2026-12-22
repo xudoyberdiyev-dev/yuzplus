@@ -179,7 +179,7 @@ class PlatformController {
     }
 
     @GetMapping("/companies")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.view')")
     @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.")
     CompanyList companies() {
         List<CompanyRow> rows = TenantContext.callPlatform(() -> jdbc.sql("""
@@ -194,7 +194,7 @@ class PlatformController {
     }
 
     @PostMapping("/companies")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.create')")
     @Operation(summary = "Yangi kompaniya", description = "Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).")
     CreatedCompany create(@Valid @RequestBody NewCompany body, HttpServletRequest request) {
         long me = admins.currentAccountId();
@@ -204,7 +204,7 @@ class PlatformController {
     }
 
     @PostMapping("/companies/{id}/status")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.suspend')")
     @Operation(summary = "Kompaniyani toʻxtatish yoki yoqish", description = "1-kompaniyani toʻxtatib boʻlmaydi.")
     CompanyList status(@PathVariable long id, @Valid @RequestBody StatusChange body, HttpServletRequest request) {
         if (id == Tenant.DEFAULT.companyId() && body.status() == StatusChange.Status.SUSPENDED) {
@@ -222,7 +222,7 @@ class PlatformController {
     }
 
     @GetMapping("/companies/{id}")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.view')")
     @Operation(summary = "Kompaniya kartasi", description = "Umumiy holat: xodimlar, filiallar, oxirgi faollik, platforma amallari. "
             + "Savdo, qarz, mijoz maʼlumoti yoʻq.")
     CompanyCard company(@PathVariable long id) {
@@ -248,7 +248,7 @@ class PlatformController {
     }
 
     @GetMapping("/audit")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('audit.view')")
     @Operation(summary = "Platforma auditi", description = "Super admin amallari, yangidan eskiga; beforeId — sahifalash.")
     PlatformAuditPage audit(@RequestParam(required = false) Long beforeId,
             @RequestParam(required = false) Long companyId,
@@ -307,7 +307,7 @@ class PlatformController {
     }
 
     @GetMapping("/companies/{id}/modules")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.view')")
     @Operation(summary = "KS1: kompaniya modullari", description = "Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.")
     List<CompanyModuleRow> modules(@PathVariable long id) {
         return moduleRows(tenantOf(id));
@@ -321,14 +321,14 @@ class PlatformController {
     }
 
     @GetMapping("/companies/{id}/term")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.view')")
     @Operation(summary = "KS3: kompaniya atamasi", description = "«Dori» / «Tovar» / «Mahsulot» — ilova matnlarida.")
     CompanyTerm term(@PathVariable long id) {
         return termOf(tenantOf(id));
     }
 
     @PutMapping("/companies/{id}/term")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.modules')")
     @Operation(summary = "KS3: kompaniya atamasini oʻrnatish", description = "null — avtomatik. Platforma auditiga yoziladi.")
     CompanyTerm termSet(@PathVariable long id, @RequestBody TermChange body, HttpServletRequest request) {
         String value = body.term();
@@ -346,7 +346,7 @@ class PlatformController {
     }
 
     @PutMapping("/companies/{id}/modules/{key}")
-    @PreAuthorize("@platformAdmins.inSession()")
+    @PreAuthorize("@platformAdmins.can('companies.modules')")
     @Operation(summary = "KS1: modulni yoqish yoki oʻchirish", description = "Oʻchirilgan modulning maʼlumoti oʻchmaydi — faqat yashiriladi. "
             + "Platforma auditiga yoziladi.")
     List<CompanyModuleRow> moduleSet(@PathVariable long id, @PathVariable String key, @Valid @RequestBody ModuleChange body,

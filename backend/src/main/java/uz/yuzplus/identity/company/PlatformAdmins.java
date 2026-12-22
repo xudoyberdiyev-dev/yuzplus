@@ -60,6 +60,24 @@ public class PlatformAdmins {
         return id instanceof Long accountId && isAdmin(accountId);
     }
 
+    /** SA1-1: {@code @PreAuthorize("@platformAdmins.can('companies.create')")} — sessiya + rol ruxsati (har soʻrovda bazadan). */
+    public boolean can(String permission) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
+            return false;
+        }
+        HttpSession s = attrs.getRequest().getSession(false);
+        Object id = s == null ? null : s.getAttribute(SESSION_ATTR);
+        return id instanceof Long accountId && roleOf(accountId).map(r -> r.allows(permission)).orElse(false);
+    }
+
+    /** Faol platforma xodimining roli; xodim emas yoki bloklangan — boʻsh. */
+    Optional<PlatformRole> roleOf(long accountId) {
+        return TenantContext.callPlatform(() -> jdbc.sql("""
+                SELECT p.role FROM platform.platform_admin p JOIN platform.account a ON a.id = p.account_id
+                WHERE p.account_id = :a AND a.status = 'ACTIVE'""").param("a", accountId).query(String.class).optional())
+                .map(PlatformRole::valueOf);
+    }
+
     long currentAccountId() {
         var attrs = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
         return (Long) attrs.getRequest().getSession().getAttribute(SESSION_ATTR);

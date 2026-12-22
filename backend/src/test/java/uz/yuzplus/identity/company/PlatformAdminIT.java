@@ -199,6 +199,25 @@ class PlatformAdminIT {
             assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action IN ('platform.companyCreate', 'platform.companyStatus')")
                     .query(Long.class).single()).isGreaterThanOrEqualTo(2);
 
+            // SA1-1: rol ruxsatlari — har soʻrovda bazadan (Qoʻllab-quvvatlash: koʻradi, qoʻsha/toʻxtata/auditni koʻra olmaydi)
+            jdbc.sql("UPDATE platform.platform_admin SET role = 'SUPPORT' WHERE account_id = (SELECT id FROM platform.account WHERE login = 'sa-egasi')")
+                    .update();
+            try {
+                mvc.perform(get("/api/platform/companies").cookie(admin)).andExpect(status().isOk());
+                mvc.perform(get("/api/platform/me").cookie(admin)).andExpect(status().isOk());
+                mvc.perform(get("/api/platform/audit").cookie(admin)).andExpect(status().isForbidden());
+                mvc.perform(post("/api/platform/companies/" + id + "/status").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}")).andExpect(status().isForbidden());
+                mvc.perform(post("/api/platform/companies").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Rad MChJ\",\"tin\":\"305000112\",\"industry\":\"PHARMA\",\"directorName\":\"Rad\"}"))
+                        .andExpect(status().isForbidden());
+                assertThat(jdbc.sql("SELECT status FROM platform.company WHERE id = :c").param("c", id).query(String.class).single())
+                        .isEqualTo("SUSPENDED");
+            } finally {
+                jdbc.sql("UPDATE platform.platform_admin SET role = 'OWNER' WHERE account_id = (SELECT id FROM platform.account WHERE login = 'sa-egasi')")
+                        .update();
+            }
+
             // chiqish — boshqa soʻrov yoʻq; qayta kirish — kod bilan
             mvc.perform(post("/api/platform/logout").with(csrf()).cookie(admin)).andExpect(status().isNoContent());
             mvc.perform(get("/api/platform/companies").cookie(admin)).andExpect(status().is4xxClientError());

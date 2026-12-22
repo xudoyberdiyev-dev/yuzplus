@@ -68,7 +68,7 @@ class SecurityConfig {
                         .deleteCookies(SESSION_COOKIE))
                 .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/csrf", "/api/auth/login-info", MOBILE_LOGIN, MOBILE_PASSWORD)
                         .permitAll()
-                        // SA0-5: super admin — alohida kirish (parol + 2FA); har metod @PreAuthorize("@platformAdmins.inSession()")
+                        // SA0-5: super admin — alohida kirish (parol + 2FA); har metod @PreAuthorize("@platformAdmins.can(..)") (SA1-1 rol ruxsatlari)
                         .requestMatchers("/api/platform/**")
                         .permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info")
