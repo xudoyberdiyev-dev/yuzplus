@@ -39,6 +39,7 @@ import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { daysLeft, isDocType, moveHref } from "@/features/stock/batch-panel";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00+05:00`));
 import { useBranchStore } from "@/lib/stores/branch";
@@ -130,6 +131,8 @@ function Card({
   const transitRow = inTransitOf(transit.data, p.id);
   const s = stock.data;
   const unit = p.unit.name;
+  // KS5-4: kasr birlik (kg, l) — «1 234,500»
+  const sc = useQtyScale().of(p.id);
   const [now] = useState(() => Date.now());
   const nearDays = s?.nearestExpiry ? daysLeft(s.nearestExpiry, now) : null;
   const daysNote = (d: number) => (d < 0 ? t("expired") : t("daysLeft", { count: d }));
@@ -165,14 +168,14 @@ function Card({
   const yn = (v: boolean) => (v ? tl("yes") : t("no"));
 
   const kpis: { label: string; value: string; note?: string; warn?: boolean }[] = [
-    { label: t("sTotal"), value: s ? `${formatQuantity(s.total)} ${unit}` : "…" },
+    { label: t("sTotal"), value: s ? `${formatQuantity(s.total, sc)} ${unit}` : "…" },
     { label: t("sBatches"), value: s ? formatQuantity(s.batches) : "…" },
     // O15: yetkazib beruvchidan yoʻlda (KK) — sotuvga olinmaydi
     ...(transitRow && transitRow.qty > 0
       ? [
           {
             label: t("sTransit"),
-            value: `${formatQuantity(transitRow.qty)} ${unit}`,
+            value: `${formatQuantity(transitRow.qty, sc)} ${unit}`,
             note: transitRow.nearestDate ? t("sTransitNote", { date: day(transitRow.nearestDate) }) : undefined,
           },
         ]
@@ -287,8 +290,8 @@ function Card({
                 [t("lBaseUnit"), unit],
                 [t("lPack"), p.packQty ? formatQuantity(p.packQty) : null],
                 [t("lPerPack"), p.perPack ? formatQuantity(p.perPack) : null],
-                [t("lMinQty"), p.minQty ? formatQuantity(p.minQty) : null],
-                [t("lMaxQty"), p.maxQty ? formatQuantity(p.maxQty) : tp("unlimited")],
+                [t("lMinQty"), p.minQty ? formatQuantity(p.minQty, sc) : null],
+                [t("lMaxQty"), p.maxQty ? formatQuantity(p.maxQty, sc) : tp("unlimited")],
               ]}
             />
             <InfoGrid
@@ -343,7 +346,7 @@ function Card({
                       <div key={b.branchId} className="flex flex-col gap-1">
                         <div className="flex items-center justify-between text-[13px]">
                           <span>{b.name}</span>
-                          <span className="font-medium tabular-nums">{formatQuantity(b.qty)}</span>
+                          <span className="font-medium tabular-nums">{formatQuantity(b.qty, sc)}</span>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-background">
                           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((b.qty / maxQ) * 100)}%` }} />
@@ -358,9 +361,9 @@ function Card({
         </div>
       ) : null}
 
-      {tab === "stock" ? <StockTab t={t} card={stock} unit={unit} productCode={p.code} /> : null}
+      {tab === "stock" ? <StockTab t={t} card={stock} unit={unit} productCode={p.code} scale={sc} /> : null}
       {tab === "prices" ? <PricesTab t={t} productId={p.id} branchId={branchId} /> : null}
-      {tab === "moves" ? <MovesTab t={t} card={stock} /> : null}
+      {tab === "moves" ? <MovesTab t={t} card={stock} scale={sc} /> : null}
       {tab === "avgSales" ? <AvgSalesProductTab productId={p.id} /> : null}
       {tab === "history" ? <HistoryTab t={t} id={p.id} /> : null}
       {deact ? (
@@ -398,7 +401,7 @@ const GRID: Record<string, string> = {
 };
 type StockQuery = ReturnType<typeof useProductStockCard>;
 
-function StockTab({ t, card, unit, productCode }: { t: CardT; card: StockQuery; unit: string; productCode: string }) {
+function StockTab({ t, card, unit, productCode, scale }: { t: CardT; card: StockQuery; unit: string; productCode: string; scale: number }) {
   const [now] = useState(() => Date.now());
   const me = useMe();
   const expiryOn = moduleShown(me.data, "mod_batch_expiry");
@@ -432,8 +435,17 @@ function StockTab({ t, card, unit, productCode }: { t: CardT; card: StockQuery; 
             <div className="flex h-9 items-center justify-between gap-3 border-b border-border bg-table-header px-4">
               <span className="font-semibold">{rows[0].branch}</span>
               <span className="text-text-secondary">
-                {t("qTotal")}: {formatQuantity(rows.reduce((a, r) => a + r.qty, 0))} {unit} · {t("qAvail")}:{" "}
-                {formatQuantity(rows.reduce((a, r) => a + r.available, 0))} {unit}
+                {t("qTotal")}:{" "}
+                {formatQuantity(
+                  rows.reduce((a, r) => a + r.qty, 0),
+                  scale,
+                )}{" "}
+                {unit} · {t("qAvail")}:{" "}
+                {formatQuantity(
+                  rows.reduce((a, r) => a + r.available, 0),
+                  scale,
+                )}{" "}
+                {unit}
               </span>
             </div>
             {rows.map((r) => {
@@ -462,10 +474,10 @@ function StockTab({ t, card, unit, productCode }: { t: CardT; card: StockQuery; 
                     </span>
                   ) : null}
                   {showCost ? <span className="px-3 text-right tabular-nums">{r.cost ? formatMoney(r.cost) : "—"}</span> : null}
-                  <span className="px-3 text-right font-medium tabular-nums">{formatQuantity(r.qty)}</span>
-                  <span className="px-3 text-right text-text-secondary tabular-nums">{formatQuantity(r.reserved)}</span>
+                  <span className="px-3 text-right font-medium tabular-nums">{formatQuantity(r.qty, scale)}</span>
+                  <span className="px-3 text-right text-text-secondary tabular-nums">{formatQuantity(r.reserved, scale)}</span>
                   <span className={cn("pr-4 pl-3 text-right font-medium tabular-nums", r.available ? "" : "text-text-disabled")}>
-                    {formatQuantity(r.available)}
+                    {formatQuantity(r.available, scale)}
                   </span>
                 </div>
               );
@@ -568,7 +580,7 @@ function PricesTab({ t, productId, branchId }: { t: CardT; productId: number; br
   );
 }
 
-function MovesTab({ t, card }: { t: CardT; card: StockQuery }) {
+function MovesTab({ t, card, scale }: { t: CardT; card: StockQuery; scale: number }) {
   const ts = useTranslations("stock");
   if (card.error) return <ErrorState error={card.error} onRetry={() => card.refetch()} />;
   if (!card.data) return <Skeleton className="h-64 w-full" />;
@@ -608,9 +620,9 @@ function MovesTab({ t, card }: { t: CardT; card: StockQuery }) {
                 </td>
                 <td className="px-3 text-text-secondary">{m.branch}</td>
                 <td className="truncate px-3">{m.warehouse}</td>
-                <td className="px-3 text-right font-medium text-success tabular-nums">{m.in ? `+${formatQuantity(m.in)}` : ""}</td>
-                <td className="px-3 text-right tabular-nums">{m.out ? `−${formatQuantity(m.out)}` : ""}</td>
-                <td className="px-4 text-right font-medium tabular-nums">{formatQuantity(m.balance)}</td>
+                <td className="px-3 text-right font-medium text-success tabular-nums">{m.in ? `+${formatQuantity(m.in, scale)}` : ""}</td>
+                <td className="px-3 text-right tabular-nums">{m.out ? `−${formatQuantity(m.out, scale)}` : ""}</td>
+                <td className="px-4 text-right font-medium tabular-nums">{formatQuantity(m.balance, scale)}</td>
               </tr>
             );
           })}

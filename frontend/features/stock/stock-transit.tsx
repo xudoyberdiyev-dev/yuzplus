@@ -10,6 +10,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 type TransitRow = components["schemas"]["TransitRow"];
 
@@ -31,6 +32,7 @@ export function transitRoute(r: Pick<TransitRow, "fromBranch" | "fromWarehouse" 
  */
 export function StockTransit({ branchId }: { branchId: number | null }) {
   const t = useTranslations("stock");
+  const { of: scaleOf } = useQtyScale();
   const list = useQuery({
     queryKey: ["stock", "transit", branchId],
     queryFn: () => unwrap(api.GET("/api/stock/transit", { params: { query: { branchId: branchId ?? undefined } } })),
@@ -94,7 +96,7 @@ export function StockTransit({ branchId }: { branchId: number | null }) {
               {r.shortage ? <span className="text-caption text-warning">{t("ov.tr.tShort")}</span> : null}
             </span>
             <span role="cell" className={cn("px-3 text-right font-semibold tabular-nums", r.shortage ? "text-warning" : "")}>
-              {formatQuantity(r.qty)}
+              {formatQuantity(r.qty, scaleOf(r.productId))}
             </span>
             {showCost ? (
               <span role="cell" className="px-3 text-right text-text-secondary tabular-nums">

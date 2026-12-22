@@ -36,6 +36,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   DEFAULT_OVERVIEW,
@@ -174,6 +175,7 @@ function BatchKids({
   onOpen: (batchId: number, zoneId: number) => void;
 }) {
   const t = useTranslations("stock");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const rows = useQuery({
@@ -237,10 +239,12 @@ function BatchKids({
                     <ExpiryCell date={r.expiryDate} days={r.daysLeft} />
                   </td>
                 ) : null}
-                <td className="tabular py-1.5 pr-3 text-right font-medium">{formatQuantity(r.qty)}</td>
-                <td className={cn("tabular py-1.5 pr-3 text-right", !r.reserved && "text-text-secondary")}>{formatQuantity(r.reserved)}</td>
+                <td className="tabular py-1.5 pr-3 text-right font-medium">{formatQuantity(r.qty, scaleOf(product.productId))}</td>
+                <td className={cn("tabular py-1.5 pr-3 text-right", !r.reserved && "text-text-secondary")}>
+                  {formatQuantity(r.reserved, scaleOf(product.productId))}
+                </td>
                 <td className={cn("tabular py-1.5 pr-3 text-right font-medium", !avail && "text-text-secondary")}>
-                  {formatQuantity(avail)}
+                  {formatQuantity(avail, scaleOf(product.productId))}
                 </td>
                 {showCost ? (
                   <td className="tabular py-1.5 pr-3 text-right text-text-secondary">{r.cost ? formatMoney(r.cost) : ""}</td>
@@ -273,6 +277,7 @@ function BatchKids({
  */
 export function StockOverview() {
   const t = useTranslations("stock");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const branchId = useBranchStore((s) => s.branchId);
   const router = useRouter();
@@ -363,21 +368,23 @@ export function StockOverview() {
       title: t("ov.c.total"),
       align: "right",
       sortable: true,
-      render: (r) => <b className="font-semibold">{formatQuantity(r.total)}</b>,
+      render: (r) => <b className="font-semibold">{formatQuantity(r.total, scaleOf(r.productId))}</b>,
     },
     {
       key: "reserved",
       title: t("ov.c.reserved"),
       align: "right",
       sortable: true,
-      render: (r) => <span className={cn(!r.reserved && "text-text-secondary")}>{formatQuantity(r.reserved)}</span>,
+      render: (r) => <span className={cn(!r.reserved && "text-text-secondary")}>{formatQuantity(r.reserved, scaleOf(r.productId))}</span>,
     },
     {
       key: "available",
       title: t("ov.c.available"),
       align: "right",
       sortable: true,
-      render: (r) => <b className={cn("font-semibold", !r.available && "text-text-secondary")}>{formatQuantity(r.available)}</b>,
+      render: (r) => (
+        <b className={cn("font-semibold", !r.available && "text-text-secondary")}>{formatQuantity(r.available, scaleOf(r.productId))}</b>
+      ),
     },
     {
       key: "closed",
@@ -385,7 +392,7 @@ export function StockOverview() {
       align: "right",
       render: (r) => (
         <span title={t("ov.closedTip")} className={r.closed ? "text-warning" : "text-text-secondary"}>
-          {formatQuantity(r.closed)}
+          {formatQuantity(r.closed, scaleOf(r.productId))}
         </span>
       ),
     },
@@ -393,7 +400,7 @@ export function StockOverview() {
       key: "shipping",
       title: t("ov.c.ship"),
       align: "right",
-      render: (r) => <span className={cn(!r.shipping && "text-text-secondary")}>{formatQuantity(r.shipping)}</span>,
+      render: (r) => <span className={cn(!r.shipping && "text-text-secondary")}>{formatQuantity(r.shipping, scaleOf(r.productId))}</span>,
     },
     { key: "batches", title: t("ov.c.batches"), align: "right", sortable: true, render: (r) => formatQuantity(r.batches) },
     ...(expiryOn

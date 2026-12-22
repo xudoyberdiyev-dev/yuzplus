@@ -20,6 +20,7 @@ import { useWarehouses, useWarehouseOptions } from "@/features/organization/api"
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { BatchPanel } from "./batch-panel";
 import {
   STOCK_SORT_COLUMNS,
@@ -87,6 +88,7 @@ export function StockPage({
   /** Qoldiqlar ekranidagi «Partiya boʻyicha» koʻrinishi — sarlavha va kartalarsiz. */ embedded?: boolean;
 }) {
   const t = useTranslations("stock");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const warehouses = useWarehouses();
   const scopeBranch = useScopeBranchId();
@@ -178,7 +180,7 @@ export function StockPage({
       title: t("qty"),
       align: "right",
       sortable: true,
-      render: (r) => <span className="tabular-nums">{formatQuantity(r.qty)}</span>,
+      render: (r) => <span className="tabular-nums">{formatQuantity(r.qty, scaleOf(r.productId))}</span>,
     },
     ...(showCost
       ? [{ key: "cost", title: t("cost"), align: "right" as const, render: (r: StockRow) => (r.cost ? formatMoney(r.cost) : "") }]

@@ -10,6 +10,7 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { BATCH_SORT_COLUMNS, OVERVIEW_PAGE_SIZES, type OverviewFilters, type StockFlag } from "./overview-state";
 import { ExpiryCell, Flags, day } from "./stock-cells";
 
@@ -121,6 +122,7 @@ export function StockBatches({
   onClearFilters: () => void;
   filtered: boolean;
 }) {
+  const { of: scaleOf } = useQtyScale();
   const t = useTranslations("stock");
   if (error) return <ErrorState onRetry={onRetry} />;
   const showCost = data ? data.costSum != null : false;
@@ -156,11 +158,15 @@ export function StockBatches({
       case "exp":
         return <ExpiryCell date={r.expiryDate} days={r.daysLeft} />;
       case "qty":
-        return <span className="font-medium">{formatQuantity(r.qty)}</span>;
+        return <span className="font-medium">{formatQuantity(r.qty, scaleOf(r.productId))}</span>;
       case "res":
-        return <span className={cn(!r.reserved && "text-text-secondary")}>{formatQuantity(r.reserved)}</span>;
+        return <span className={cn(!r.reserved && "text-text-secondary")}>{formatQuantity(r.reserved, scaleOf(r.productId))}</span>;
       case "avail":
-        return <span className={cn("font-medium", !r.available && "text-text-secondary")}>{formatQuantity(r.available)}</span>;
+        return (
+          <span className={cn("font-medium", !r.available && "text-text-secondary")}>
+            {formatQuantity(r.available, scaleOf(r.productId))}
+          </span>
+        );
       case "cost":
         return <span className="text-text-secondary">{r.cost ? formatMoney(r.cost) : ""}</span>;
       case "costSum":
