@@ -438,7 +438,7 @@ class ReceiptIT {
         // Qabul: 1,200 kg yaxshi + 0,013 kg shikast = 1,213 kg → 12 130,67 (12 130,6671…); shikast 130,01 (130,00715)
         List<Integer> ids = lineIds(created);
         send(post("/api/receipts/" + doc + "/accept"), admin, "{\"lines\":[{\"lineId\":" + ids.get(0)
-                + ",\"receivedQty\":1200,\"damagedQty\":13},{\"lineId\":" + ids.get(1) + ",\"receivedQty\":3,\"damagedQty\":0}]}")
+                + ",\"receivedQty\":1200,\"damagedQty\":13,\"diffReason\":\"DAMAGED\"},{\"lineId\":" + ids.get(1) + ",\"receivedQty\":3,\"damagedQty\":0}]}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.actualAmount").value("15130.67"));
         send(post("/api/receipts/" + doc + "/post"), admin, "{\"resolution\":\"ACTUAL\"}")
