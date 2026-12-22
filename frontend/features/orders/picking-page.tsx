@@ -44,6 +44,7 @@ import type { components } from "@/lib/api/schema";
 import { MobileActionBar, usePhone } from "@/components/ui/mobile-action-bar";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatQuantity, hasExpiry } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useOrder } from "./api";
 import { IssueButton } from "./issues";
 import { batchLabel, OtherBatchModal, type PickBatch } from "./other-batch-modal";
@@ -316,6 +317,7 @@ function NextPanel(props: {
 }
 
 type PlanLineData = {
+  productId: number;
   location?: string | null;
   productCode: string;
   productName: string;
@@ -324,13 +326,16 @@ type PlanLineData = {
 };
 
 function PlanLine({ line, t }: { line: PlanLineData; t: OrdersT }) {
+  // KS5-4: kasr birlikda «dona» yozilmaydi — «1,250»
+  const sc = useQtyScale().of(line.productId);
+  const qty = (q: number) => (sc > 0 ? formatQuantity(q, sc) : t("picking.qty", { qty: formatQuantity(q) }));
   return (
     <>
       <div className="flex items-start justify-between gap-3">
         <span>
           <span className="font-mono text-text-secondary">{line.productCode}</span> {line.productName}
         </span>
-        <span className="font-semibold whitespace-nowrap tabular-nums">{t("picking.qty", { qty: formatQuantity(line.qty) })}</span>
+        <span className="font-semibold whitespace-nowrap tabular-nums">{qty(line.qty)}</span>
       </div>
       {line.location ? (
         <div className="mt-1 flex items-center gap-1.5 text-table font-medium text-link">
@@ -345,7 +350,7 @@ function PlanLine({ line, t }: { line: PlanLineData; t: OrdersT }) {
           <span className="font-mono">{r.batch}</span>
           {hasExpiry(r.expiryDate) ? <span>{t("picking.exp", { date: day(r.expiryDate) })}</span> : null}
           <span>{r.zone}</span>
-          <span className="tabular-nums">{t("picking.qty", { qty: formatQuantity(r.qty) })}</span>
+          <span className="tabular-nums">{qty(r.qty)}</span>
         </div>
       ))}
     </>

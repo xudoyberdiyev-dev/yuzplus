@@ -19,6 +19,7 @@ import { useFeature } from "@/features/auth/use-feature";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   CUSTODY_TABS,
@@ -199,6 +200,7 @@ function JournalDialog({ holder, onClose }: { holder: Balance; onClose: () => vo
 
 function GoodsTab({ branchId }: { branchId: number | null }) {
   const t = useTranslations("custody");
+  const { of: scaleOf } = useQtyScale();
   const q = useQuery({
     queryKey: ["custody", "goods", branchId],
     queryFn: () => unwrap(api.GET("/api/custody/goods", { params: { query: { branchId: branchId ?? undefined } } })),
@@ -214,7 +216,7 @@ function GoodsTab({ branchId }: { branchId: number | null }) {
     { key: "driver", title: t("cDriver"), wrap: true },
     { key: "product", title: t("cProduct"), wrap: true, render: (r) => `${r.product} · ${r.batch}` },
     { key: "orderNumber", title: t("cOrder"), mono: true },
-    { key: "qty", title: t("cReturned"), align: "right", render: (r) => formatQuantity(r.qty) },
+    { key: "qty", title: t("cReturned"), align: "right", render: (r) => formatQuantity(r.qty, scaleOf(r.productId)) },
     {
       key: "received",
       title: t("cReceived"),
@@ -225,14 +227,14 @@ function GoodsTab({ branchId }: { branchId: number | null }) {
             {t("notReceived")}
           </Badge>
         ) : (
-          formatQuantity(r.received)
+          formatQuantity(r.received, scaleOf(r.productId))
         ),
     },
     {
       key: "openQty",
       title: t("cOpenQty"),
       align: "right",
-      render: (r) => <span className="font-semibold">{formatQuantity(r.openQty)}</span>,
+      render: (r) => <span className="font-semibold">{formatQuantity(r.openQty, scaleOf(r.productId))}</span>,
     },
     { key: "openValue", title: t("cOpenValue"), align: "right", render: (r) => formatMoney(r.openValue) },
     { key: "since", title: t("cSince"), hideBelow: "xl", render: (r) => formatDateTime(new Date(r.since)) },

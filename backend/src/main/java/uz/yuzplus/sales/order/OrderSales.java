@@ -252,18 +252,19 @@ class OrderSales {
                 .change(Map.of("status", "IN_TRANSIT"), Map.of("status", "UNDELIVERED", "sale", sale.number())).withReason(why));
     }
 
-    record PendingReturn(long id, long orderId, String orderNumber, String customer, String product, String batch, int qty, java.time.Instant createdAt) {}
+    record PendingReturn(long id, long orderId, String orderNumber, String customer, long productId, String product, String batch, int qty,
+            java.time.Instant createdAt) {}
 
     @Transactional(readOnly = true)
     List<PendingReturn> pendingReturns(Actor actor) {
         return jdbc.sql("""
-                SELECT r.id, r.order_id, o.number, c.name AS customer, p.name AS product, b.number AS batch, r.qty, r.created_at, o.branch_id
+                SELECT r.id, r.order_id, o.number, c.name AS customer, r.product_id, p.name AS product, b.number AS batch, r.qty, r.created_at, o.branch_id
                 FROM sales_return_pending r JOIN sales_order o ON o.id = r.order_id JOIN counterparty c ON c.id = o.customer_id
                 JOIN product p ON p.id = r.product_id JOIN batch b ON b.id = r.batch_id
                 WHERE r.received_at IS NULL ORDER BY r.created_at, r.id""")
                 .query((rs, n) -> actor.canAccessBranch(rs.getLong("branch_id"))
                         ? new PendingReturn(rs.getLong("id"), rs.getLong("order_id"), rs.getString("number"), rs.getString("customer"),
-                                rs.getString("product"), rs.getString("batch"), rs.getInt("qty"), rs.getTimestamp("created_at").toInstant())
+                                rs.getLong("product_id"), rs.getString("product"), rs.getString("batch"), rs.getInt("qty"), rs.getTimestamp("created_at").toInstant())
                         : null)
                 .list()
                 .stream()
@@ -328,12 +329,12 @@ class OrderSales {
     @Transactional(readOnly = true)
     List<uz.yuzplus.sales.OrderDispatch.SaleLine> saleLines(long orderId) {
         return jdbc.sql("""
-                SELECT sl.id, p.name AS product, b.number AS batch, sl.qty, sl.price, sl.amount, p.marked
+                SELECT sl.id, sl.product_id, p.name AS product, b.number AS batch, sl.qty, sl.price, sl.amount, p.marked
                 FROM sale_line sl JOIN sale s ON s.id = sl.sale_id JOIN product p ON p.id = sl.product_id JOIN batch b ON b.id = sl.batch_id
                 JOIN sales_order_line l ON l.id = sl.order_line_id
                 WHERE s.order_id = :o AND s.status = 'POSTED' ORDER BY l.line_no, sl.id""")
                 .param("o", orderId)
-                .query((rs, n) -> new uz.yuzplus.sales.OrderDispatch.SaleLine(rs.getLong("id"), rs.getString("product"), rs.getString("batch"),
+                .query((rs, n) -> new uz.yuzplus.sales.OrderDispatch.SaleLine(rs.getLong("id"), rs.getLong("product_id"), rs.getString("product"), rs.getString("batch"),
                         rs.getInt("qty"), new Money(rs.getBigDecimal("price")).toString(), new Money(rs.getBigDecimal("amount")).toString(),
                         rs.getBoolean("marked")))
                 .list();

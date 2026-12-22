@@ -121,8 +121,8 @@ class Custody implements CustodyJournal {
         }
     }
 
-    record CustodyGoods(long pendingId, long branchId, long driverId, String driver, long orderId, String orderNumber, String product, String batch,
-            int qty, @Schema(description = "Omborga kelgan (qabul qilinmagan boʻlsa — yoʻq)", nullable = true) Integer received, int openQty,
+    record CustodyGoods(long pendingId, long branchId, long driverId, String driver, long orderId, String orderNumber, long productId, String product,
+            String batch, int qty, @Schema(description = "Omborga kelgan (qabul qilinmagan boʻlsa — yoʻq)", nullable = true) Integer received, int openQty,
             @Schema(description = "Haydovchidagi qismning sotuv narxidagi qiymati") String openValue, Instant since,
             @Schema(nullable = true) Instant receivedAt) {}
 
@@ -135,7 +135,7 @@ class Custody implements CustodyJournal {
         // Filial filtri SQL’da (LIMIT dan oldin): bitta filialli xodim uchun — oʻz filiali
         Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         return jdbc.sql("""
-                SELECT g.pending_id, g.branch_id, g.to_id AS driver_id, e.full_name AS driver, g.order_id, o.number AS order_number, p.name AS product,
+                SELECT g.pending_id, g.branch_id, g.to_id AS driver_id, e.full_name AS driver, g.order_id, o.number AS order_number, g.product_id, p.name AS product,
                        b.number AS batch, g.qty, g.value - coalesce(rc.value, 0) AS open_value, g.created_at, r.received_qty AS received,
                        r.received_at
                 FROM custody_goods_entry g JOIN employee e ON e.id = g.to_id JOIN sales_order o ON o.id = g.order_id
@@ -155,7 +155,8 @@ class Custody implements CustodyJournal {
                     int open = qty - (received == null ? 0 : received);
                     Money value = new Money(rs.getBigDecimal("open_value"));
                     return new CustodyGoods(rs.getLong("pending_id"), rs.getLong("branch_id"), rs.getLong("driver_id"), rs.getString("driver"),
-                            rs.getLong("order_id"), rs.getString("order_number"), rs.getString("product"), rs.getString("batch"), qty, received, open,
+                            rs.getLong("order_id"), rs.getString("order_number"), rs.getLong("product_id"), rs.getString("product"),
+                            rs.getString("batch"), qty, received, open,
                             value.toString(), rs.getTimestamp("created_at").toInstant(),
                             rs.getTimestamp("received_at") == null ? null : rs.getTimestamp("received_at").toInstant());
                 })

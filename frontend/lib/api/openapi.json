@@ -32332,6 +32332,10 @@
           "product" : {
             "type" : "string"
           },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "qty" : {
             "type" : "integer",
             "format" : "int32"
@@ -32350,7 +32354,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "batch", "branchId", "driver", "driverId", "openQty", "openValue", "orderId", "orderNumber", "pendingId", "product", "qty", "since" ]
+        "required" : [ "batch", "branchId", "driver", "driverId", "openQty", "openValue", "orderId", "orderNumber", "pendingId", "product", "productId", "qty", "since" ]
       },
       "CustomerCredit" : {
         "type" : "object",
@@ -43341,12 +43345,16 @@
           "product" : {
             "type" : "string"
           },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "qty" : {
             "type" : "integer",
             "format" : "int32"
           }
         },
-        "required" : [ "batch", "createdAt", "customer", "id", "orderId", "orderNumber", "product", "qty" ]
+        "required" : [ "batch", "createdAt", "customer", "id", "orderId", "orderNumber", "product", "productId", "qty" ]
       },
       "Permission" : {
         "type" : "object",
@@ -49117,12 +49125,16 @@
           "product" : {
             "type" : "string"
           },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "qty" : {
             "type" : "integer",
             "format" : "int32"
           }
         },
-        "required" : [ "amount", "batch", "id", "marked", "price", "product", "qty" ]
+        "required" : [ "amount", "batch", "id", "marked", "price", "product", "productId", "qty" ]
       },
       "SalesDay" : {
         "type" : "object",

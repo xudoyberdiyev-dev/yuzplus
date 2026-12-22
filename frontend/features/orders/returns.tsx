@@ -13,7 +13,8 @@ import { toast } from "@/components/ui/toast";
 import { ensureCsrf, useScopeBranchId } from "@/features/auth/session";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatQuantity, parseQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useLivePoll } from "@/lib/live";
 
 /** Ombor mudiri → Qaytgan tovar (SPEC 5.4): yetkazilmagan tovar sanab qabul qilinadi → Karantin; kam kelsa — muammo. */
@@ -28,22 +29,30 @@ export function ReturnsList() {
     refetchInterval: poll,
   });
   const [counts, setCounts] = useState<Record<number, string>>({});
+  // KS5-4: kasr birlikda sanoq «1,25» kiritiladi (server — butun kichik birlik)
+  const scales = useQtyScale();
+  const [local, setLocal] = useState<string | null>(null);
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
 
-  async function accept(id: number, expected: number) {
+  async function accept(id: number, expected: number, scale: number) {
+    const received = parseQuantity(counts[id] ?? "", scale);
+    if (received === null) return setLocal(t("returns.badQty"));
+    setLocal(null);
     setPending(id);
     setError(null);
     try {
       await ensureCsrf();
-      const received = Number(counts[id] ?? "");
       await unwrap(
         api.POST("/api/orders/returns/{returnId}/accept", { params: { path: { returnId: id } }, body: { receivedQty: received } }),
       );
       toast({
         tone: received < expected ? "warning" : "success",
         title: t("returns.accepted"),
-        description: received < expected ? t("returns.short", { count: expected - received }) : undefined,
+        description:
+          received < expected
+            ? t("returns.short", { count: formatQuantity(expected - received, scale), frac: scale > 0 ? "yes" : "no" })
+            : undefined,
       });
       await qc.invalidateQueries({ queryKey: ["orders"] });
     } catch (e) {
@@ -64,7 +73,7 @@ export function ReturnsList() {
     );
   return (
     <>
-      {err.message ? <Alert tone="danger" title={err.message} className="mb-3" /> : null}
+      {(local ?? err.message) ? <Alert tone="danger" title={local ?? err.message ?? ""} className="mb-3" /> : null}
       <ul className="flex flex-col gap-2">
         {list.data.map((r) => (
           <li key={r.id} className="flex flex-wrap items-end justify-between gap-3 rounded-card border border-border bg-surface p-3">
@@ -76,7 +85,8 @@ export function ReturnsList() {
                 {t("returns.meta", {
                   product: r.product,
                   batch: r.batch,
-                  qty: formatQuantity(r.qty),
+                  qty: formatQuantity(r.qty, scales.of(r.productId)),
+                  frac: scales.of(r.productId) > 0 ? "yes" : "no",
                   date: formatDateTime(new Date(r.createdAt)),
                 })}
               </div>
@@ -86,17 +96,19 @@ export function ReturnsList() {
                 <TextField
                   label={t("returns.received")}
                   value={counts[r.id] ?? ""}
-                  onChange={(v) => setCounts((m) => ({ ...m, [r.id]: v.replace(/\D/g, "") }))}
-                  inputMode="numeric"
+                  onChange={(v) =>
+                    setCounts((m) => ({ ...m, [r.id]: scales.of(r.productId) > 0 ? v.replace(/[^\d,.]/g, "") : v.replace(/\D/g, "") }))
+                  }
+                  inputMode={scales.of(r.productId) > 0 ? "decimal" : "numeric"}
                 />
               </div>
               <Button
                 size="md"
                 variant="secondary"
                 icon={PackageCheck}
-                disabled={(counts[r.id] ?? "") === ""}
                 loading={pending === r.id}
-                onClick={() => void accept(r.id, r.qty)}
+                disabled={(counts[r.id] ?? "") === "" || !scales.ready}
+                onClick={() => void accept(r.id, r.qty, scales.of(r.productId))}
               >
                 {t("returns.accept")}
               </Button>

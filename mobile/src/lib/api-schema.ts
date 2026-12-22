@@ -14504,6 +14504,8 @@ export interface components {
             /** Format: int64 */
             pendingId: number;
             product: string;
+            /** Format: int64 */
+            productId: number;
             /** Format: int32 */
             qty: number;
             /**
@@ -19097,6 +19099,8 @@ export interface components {
             orderId: number;
             orderNumber: string;
             product: string;
+            /** Format: int64 */
+            productId: number;
             /** Format: int32 */
             qty: number;
         };
@@ -21513,6 +21517,8 @@ export interface components {
             marked: boolean;
             price: string;
             product: string;
+            /** Format: int64 */
+            productId: number;
             /** Format: int32 */
             qty: number;
         };
