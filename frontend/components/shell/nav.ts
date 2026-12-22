@@ -116,7 +116,8 @@ export type HubTabKey =
   | "settingsCompany"
   | "settingsBranches"
   | "settingsWarehouses"
-  | "settingsAudit";
+  | "settingsAudit"
+  | "settingsIntegrations";
 
 export interface HubTab {
   key: HubTabKey;
@@ -219,6 +220,8 @@ export const HUBS = {
     { key: "settingsBranches", href: "/settings/branches", anyOf: ["branches.view"] },
     { key: "settingsWarehouses", href: "/settings/warehouses", anyOf: ["warehouses.view"] },
     { key: "settingsAudit", href: "/settings/audit", anyOf: ["audit.view"] },
+    // INT-0: faqat «Yangi imkoniyatlar» menyusidagi boʻlim yorligʻi (eski menyuda yoʻq)
+    { key: "settingsIntegrations", href: "/settings/integrations", anyOf: ["integrations.manage"] },
   ],
 } satisfies Record<string, HubTab[]>;
 

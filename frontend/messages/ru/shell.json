@@ -56,6 +56,7 @@
     "settingsBranches": "Филиалы",
     "settingsWarehouses": "Склады и зоны",
     "settingsAudit": "Журнал аудита",
+    "settingsIntegrations": "Интеграции",
     "debtsCustody": "Ответственность"
   },
   "searchPlaceholder": "Товар, клиент или номер документа…",

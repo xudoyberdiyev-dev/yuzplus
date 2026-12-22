@@ -192,6 +192,9 @@
     "description" : "Bildirishnomalar",
     "name" : "notifications"
   }, {
+    "description" : "Integratsiyalar (Asl Belgisi, Didox)",
+    "name" : "integrations"
+  }, {
     "description" : "Filiallar",
     "name" : "branches"
   }, {
@@ -548,7 +551,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_45",
+        "operationId" : "list_46",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1293,7 +1296,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4589,7 +4592,7 @@
     "/api/debt-confirmations" : {
       "get" : {
         "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -5568,7 +5571,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "responses" : {
           "200" : {
             "content" : {
@@ -6952,6 +6955,145 @@
         },
         "summary" : "Xarid bosh sahifasi: kutayotgan kirimlar, YB qarzi va to'lov kunlari, bonus, «O'z nomimdagi tovar»",
         "tags" : [ "home" ]
+      }
+    },
+    "/api/integrations" : {
+      "get" : {
+        "description" : "branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.",
+        "operationId" : "list_42",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IntegrationsView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Integratsiyalar roʻyxati va holati",
+        "tags" : [ "integrations" ]
+      }
+    },
+    "/api/integrations/{provider}" : {
+      "delete" : {
+        "operationId" : "disconnect",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASL_BELGISI", "DIDOX" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Uzish — kalit bazadan oʻchiriladi",
+        "tags" : [ "integrations" ]
+      },
+      "put" : {
+        "description" : "Kalit AES-GCM bilan shifrlanib saqlanadi; master-kalit sozlanmagan boʻlsa — 409. Didox — «tez kunda» (409).",
+        "operationId" : "connect",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASL_BELGISI", "DIDOX" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConnectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kalitni kiritish (ulash) va darhol tekshirish",
+        "tags" : [ "integrations" ]
+      }
+    },
+    "/api/integrations/{provider}/check" : {
+      "post" : {
+        "description" : "Asl Belgisi: GET /public/api/v1/party/parties/tin/api-keys/check — kalit shu filial STIR’igami va muddati. Xizmat ishlamasa holat ERROR + sabab; ERP ishlashda davom etadi.",
+        "operationId" : "check_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASL_BELGISI", "DIDOX" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ulanishni tekshirish",
+        "tags" : [ "integrations" ]
       }
     },
     "/api/inventory-counts" : {
@@ -29787,6 +29929,28 @@
         },
         "required" : [ "accounts", "approvals", "branchId", "branchName", "from", "kpi", "stuckOrders", "to", "today", "trips" ]
       },
+      "BranchIntegrations" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "connections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConnectionView"
+            }
+          },
+          "tin" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "branchName", "connections", "tin" ]
+      },
       "BranchKpi" : {
         "type" : "object",
         "properties" : {
@@ -32152,6 +32316,66 @@
           }
         },
         "required" : [ "lineIds" ]
+      },
+      "ConnectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "apiKey" : {
+            "type" : "string",
+            "maxLength" : 512,
+            "minLength" : 8
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "apiKey", "branchId" ]
+      },
+      "ConnectionView" : {
+        "type" : "object",
+        "description" : "Bitta filialning bitta xizmatga ulanishi",
+        "properties" : {
+          "available" : {
+            "type" : "boolean",
+            "description" : "false — «Tez kunda», ulab boʻlmaydi"
+          },
+          "connectedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "connectedBy" : {
+            "type" : "string"
+          },
+          "keyExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "keyLast4" : {
+            "type" : "string",
+            "description" : "Kalitning oxirgi 4 belgisi («•••• 1234» uchun); kalitning oʻzi hech qachon qaytmaydi"
+          },
+          "lastCheckedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastError" : {
+            "type" : "string",
+            "description" : "Oxirgi xato — foydalanuvchi tilida"
+          },
+          "lastErrorCode" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string",
+            "enum" : [ "ASL_BELGISI", "DIDOX" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NOT_CONNECTED", "CONNECTED", "ERROR" ]
+          }
+        },
+        "required" : [ "available", "provider", "status" ]
       },
       "Contact" : {
         "type" : "object",
@@ -37006,6 +37230,22 @@
           }
         },
         "required" : [ "docs", "productCode", "productId", "productName", "qty" ]
+      },
+      "IntegrationsView" : {
+        "type" : "object",
+        "properties" : {
+          "branches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BranchIntegrations"
+            }
+          },
+          "masterKeyConfigured" : {
+            "type" : "boolean",
+            "description" : "Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi"
+          }
+        },
+        "required" : [ "branches", "masterKeyConfigured" ]
       },
       "InventoryBatchHit" : {
         "type" : "object",
