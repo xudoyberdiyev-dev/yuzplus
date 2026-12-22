@@ -68,13 +68,19 @@ class PlatformController {
             @Schema(description = "SA1-3: harakatsizlikda seans tugashi, daqiqa") int idleMinutes) {}
 
     record CompanyRow(long id, String name, @Schema(nullable = true) String tin, String industry, String status, Instant createdAt,
-            long employees, @Schema(nullable = true) Instant lastActivity) {}
+            long employees, @Schema(nullable = true) Instant lastActivity,
+            @Schema(description = "SA2: tarif kodi (START, BUSINESS, CORPORATE …)") String tariff,
+            @Schema(nullable = true, description = "SA2: sinov tugashi (faqat «Sinov» holatida)") Instant trialEndsAt,
+            @Schema(nullable = true, description = "SA2: faol filiallar (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)") Long branches,
+            @Schema(nullable = true, description = "SA2: faol omborlar") Long warehouses) {}
 
     record CompanyList(List<CompanyRow> companies,
             @Schema(description = "Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish") boolean secondLayer) {}
 
     record NewCompany(@NotBlank String name, @Schema(nullable = true) String tin, @NotNull CompanyProvisioner.Industry industry,
-            @NotBlank String directorName) {}
+            @NotBlank String directorName,
+            @Schema(nullable = true, description = "SA2: tarif kodi; null — Korporativ") String tariff,
+            @Schema(nullable = true, description = "SA2: sinov kuni, 14–30; null — 14") Integer trialDays) {}
 
     record CreatedCompany(long id, String directorLogin,
             @Schema(description = "Vaqtinchalik parol — faqat shu javobda, bir marta") String temporaryPassword) {}
@@ -91,7 +97,8 @@ class PlatformController {
             @Schema(nullable = true) Long activeBranches, List<PlatformAuditRow> recentAudit) {}
 
     record CompanyModuleRow(@Schema(description = "Modul kaliti, masalan «mod_marking»") String key, boolean enabled,
-            @Schema(description = "false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi") boolean available) {}
+            @Schema(description = "false — «tez orada»: hali qurilmagan, yoqib boʻlmaydi") boolean available,
+            @Schema(description = "SA2: kompaniya tarifiga kiritilganmi (false — yoqib boʻlmaydi, tarifni oshirish kerak)") boolean inTariff) {}
 
     record ModuleChange(@NotNull Boolean enabled) {}
 
@@ -227,14 +234,24 @@ class PlatformController {
     @PreAuthorize("@platformAdmins.can('companies.view')")
     @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.")
     CompanyList companies() {
-        List<CompanyRow> rows = TenantContext.callPlatform(() -> jdbc.sql("""
+        record Raw(CompanyRow row, String schema) {}
+        List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.name, c.tin, c.industry, c.status, c.created_at,
-                               count(m.id) FILTER (WHERE m.status = 'ACTIVE'), max(m.last_used_at)
-                        FROM platform.company c LEFT JOIN platform.membership m ON m.company_id = c.id
-                        GROUP BY c.id ORDER BY c.id""")
-                .query((rs, n) -> new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                        rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant()))
+                               count(m.id) FILTER (WHERE m.status = 'ACTIVE'), max(m.last_used_at),
+                               t.code, CASE WHEN c.status = 'TRIAL' THEN c.trial_ends_at END, c.schema_name
+                        FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id
+                        LEFT JOIN platform.membership m ON m.company_id = c.id
+                        GROUP BY c.id, t.code ORDER BY c.id""")
+                .query((rs, n) -> new Raw(new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(),
+                        rs.getString(9), rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant(), null, null), rs.getString(11)))
                 .list());
+        List<CompanyRow> rows = raw.stream().map(r -> {
+            CompanyRow c = r.row();
+            long[] counts = usage(new Tenant(c.id(), r.schema()));
+            return counts == null ? c : new CompanyRow(c.id(), c.name(), c.tin(), c.industry(), c.status(), c.createdAt(), c.employees(),
+                    c.lastActivity(), c.tariff(), c.trialEndsAt(), counts[0], counts[1]);
+        }).toList();
         return new CompanyList(rows, roles.secondLayer());
     }
 
@@ -243,8 +260,11 @@ class PlatformController {
     @Operation(summary = "Yangi kompaniya", description = "Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).")
     CreatedCompany create(@Valid @RequestBody NewCompany body, HttpServletRequest request) {
         long me = admins.currentAccountId();
-        var created = provisioner.create(body.name(), body.tin(), body.industry(), body.directorName(), me);
-        admins.audit(me, "platform.companyCreate", created.companyId(), Map.of("name", body.name().strip()), request.getRemoteAddr());
+        int trial = body.trialDays() == null ? CompanyProvisioner.DEFAULT_TRIAL_DAYS : body.trialDays();
+        var created = provisioner.create(body.name(), body.tin(), body.industry(), body.directorName(), me, body.tariff(), trial);
+        admins.audit(me, "platform.companyCreate", created.companyId(),
+                Map.of("name", body.name().strip(), "tariff", body.tariff() == null ? "CORPORATE" : body.tariff(), "trialDays", trial),
+                request.getRemoteAddr());
         return new CreatedCompany(created.companyId(), created.directorLogin(), created.temporaryPassword());
     }
 
@@ -334,6 +354,17 @@ class PlatformController {
 
     // ===== KS1: kompaniya modullari =====
 
+    /** SA2: faol filiallar va omborlar soni; «xona» hali tayyor boʻlmasa — null (roʻyxat baribir ochiladi). */
+    private long[] usage(Tenant tenant) {
+        try {
+            return TenantContext.callAs(tenant, () -> jdbc.sql(
+                            "SELECT (SELECT count(*) FROM branch WHERE active), (SELECT count(*) FROM warehouse WHERE active)")
+                    .query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private Tenant tenantOf(long id) {
         String schema = TenantContext.callPlatform(() -> jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c").param("c", id)
                 .query(String.class).optional().orElse(null));
@@ -343,12 +374,21 @@ class PlatformController {
         return new Tenant(id, schema);
     }
 
+    /** SA2: kompaniya tarifiga kiritilgan modul kalitlari. */
+    private List<String> tariffModules(long companyId) {
+        return TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT unnest(t.modules) FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c""")
+                .param("c", companyId).query(String.class).list());
+    }
+
     private List<CompanyModuleRow> moduleRows(Tenant tenant) {
         Map<String, Boolean> on = TenantContext.callAs(tenant, () -> jdbc.sql("SELECT key, enabled FROM company_feature WHERE left(key, 4) = 'mod_'")
                 .query((rs, n) -> Map.entry(rs.getString(1), rs.getBoolean(2))).list().stream()
                 .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+        List<String> tariff = tariffModules(tenant.companyId());
         return java.util.Arrays.stream(CompanyModule.values())
-                .map(m -> new CompanyModuleRow(m.key(), m.available() && on.getOrDefault(m.key(), false), m.available()))
+                .map(m -> new CompanyModuleRow(m.key(), m.available() && on.getOrDefault(m.key(), false), m.available(),
+                        tariff.contains(m.key())))
                 .toList();
     }
 
@@ -401,6 +441,9 @@ class PlatformController {
         boolean value = body.enabled();
         if (value && !m.available()) {
             throw YuzplusException.conflict("module.soon");
+        }
+        if (value && !tariffModules(id).contains(m.key())) {
+            throw YuzplusException.conflict("module.notInTariff");
         }
         Tenant tenant = tenantOf(id);
         boolean changed = TenantContext.callAs(tenant, () -> {

@@ -77,8 +77,41 @@ public class CompanyProvisioner {
         this.roles = roles;
     }
 
+    /** SA2 gacha chaqiruvlar: tarif — baza standarti (Korporativ), sinov 14 kun. */
     public Created create(String name, String tin, Industry industry, String directorName, Long createdBy) {
+        return create(name, tin, industry, directorName, createdBy, null, DEFAULT_TRIAL_DAYS);
+    }
+
+    /** Sinov muddati: yaratishda 14–30 kun (Qoidalar «Sinov»). */
+    public static final int DEFAULT_TRIAL_DAYS = 14;
+    public static final int MAX_TRIAL_DAYS = 30;
+
+    /**
+     * SA2: tarif ({@code tariffCode}, null — standart) va sinov kuni bilan. Soha shablonidagi modullardan faqat tarifga kiritilganlari yoqiladi.
+     * Bir STIR bilan ikkinchi kompaniya ochilmaydi.
+     */
+    public Created create(String name, String tin, Industry industry, String directorName, Long createdBy, String tariffCode, int trialDays) {
         String clean = name == null ? "" : name.strip();
+        if (trialDays < DEFAULT_TRIAL_DAYS || trialDays > MAX_TRIAL_DAYS) {
+            throw YuzplusException.badRequest("company.trialDays", DEFAULT_TRIAL_DAYS, MAX_TRIAL_DAYS);
+        }
+        String tinClean = tin == null || tin.isBlank() ? null : tin.strip();
+        record Plan(long id, java.util.List<String> modules) {}
+        Plan plan = TenantContext.callPlatform(() -> {
+            if (tinClean != null) {
+                String taken = jdbc.sql("SELECT name FROM platform.company WHERE tin = :t LIMIT 1").param("t", tinClean)
+                        .query(String.class).optional().orElse(null);
+                if (taken != null) {
+                    throw YuzplusException.conflict("company.tinTaken", taken);
+                }
+            }
+            return jdbc.sql("""
+                            SELECT id, modules FROM platform.tariff
+                            WHERE CASE WHEN CAST(:c AS text) IS NULL THEN id = 3 ELSE code = CAST(:c AS text) AND status = 'ACTIVE' END""")
+                    .param("c", tariffCode)
+                    .query((rs, n) -> new Plan(rs.getLong(1), java.util.List.of((String[]) rs.getArray(2).getArray())))
+                    .optional().orElseThrow(() -> YuzplusException.badRequest("company.tariffUnknown"));
+        });
         if (clean.isEmpty() || directorName == null || directorName.isBlank()) {
             throw YuzplusException.badRequest("company.nameRequired");
         }
@@ -94,10 +127,11 @@ public class CompanyProvisioner {
         try {
             TenantContext.runPlatform(() -> {
                 jdbc.sql("""
-                        INSERT INTO platform.company (id, name, tin, industry, schema_name, status, created_by)
-                        VALUES (:id, :n, :t, :i, :s, 'TRIAL', :b)""")
-                        .param("id", id).param("n", clean).param("t", tin == null || tin.isBlank() ? null : tin.strip())
-                        .param("i", industry.name()).param("s", tenant.schema()).param("b", createdBy).update();
+                        INSERT INTO platform.company (id, name, tin, industry, schema_name, status, created_by, tariff_id, trial_ends_at)
+                        VALUES (:id, :n, :t, :i, :s, 'TRIAL', :b, :tr, now() + make_interval(days => :d))""")
+                        .param("id", id).param("n", clean).param("t", tinClean)
+                        .param("i", industry.name()).param("s", tenant.schema()).param("b", createdBy)
+                        .param("tr", plan.id()).param("d", trialDays).update();
                 jdbc.sql("CREATE SCHEMA " + tenant.schema()).update();
             });
             TenantMigrations.migrateCompany(flyway.getConfiguration(), tenant);
@@ -113,7 +147,8 @@ public class CompanyProvisioner {
                     jdbc.sql("""
                             INSERT INTO company_feature (key, enabled, updated_at) VALUES (:k, :v, now())
                             ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()""")
-                            .param("k", m.key()).param("v", m.available() && industry.modules().contains(m)).update();
+                            .param("k", m.key())
+                            .param("v", m.available() && industry.modules().contains(m) && plan.modules().contains(m.key())).update();
                 }
             });
         } catch (RuntimeException e) {
