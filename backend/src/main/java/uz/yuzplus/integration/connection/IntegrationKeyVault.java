@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * INT-0: master-kalit ({@code YUZPLUS_INTEGRATION_MASTER_KEY}, base64 32 bayt) — faqat env’dan. Berilmagan yoki notoʻgʻri
@@ -35,7 +36,12 @@ class IntegrationKeyVault {
         return cipher;
     }
 
+    /** AAD: {@code kompaniya:filial:provayder} — shifrni boshqa kompaniya, filial yoki provayder qatoriga koʻchirib boʻlmaydi. */
     static String aad(long branchId, IntegrationModels.Provider provider) {
-        return branchId + ":" + provider.name();
+        return aad(TenantContext.effective().companyId(), branchId, provider);
+    }
+
+    static String aad(long companyId, long branchId, IntegrationModels.Provider provider) {
+        return companyId + ":" + branchId + ":" + provider.name();
     }
 }

@@ -32,6 +32,9 @@ describe("integrations-model", () => {
     expect(keyProblem("abc def ghi")).toBe("spaces");
     expect(keyProblem("short")).toBe("length");
     expect(keyProblem("x".repeat(513))).toBe("length");
+    expect(keyProblem("abcd\u200Befgh1234")).toBe("chars");
+    expect(keyProblem("kalit-кириллица-1")).toBe("chars");
+    expect(keyProblem("abcd\u0000efgh1234")).toBe("chars");
     expect(keyProblem("  kalit-12345678  ")).toBeNull();
   });
 });

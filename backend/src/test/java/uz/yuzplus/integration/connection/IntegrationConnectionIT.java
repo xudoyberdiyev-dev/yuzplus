@@ -287,6 +287,13 @@ class IntegrationConnectionIT {
         mvc.perform(put("/api/integrations/ASL_BELGISI").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
                         .content(connectBody(own.id(), "bo sh joy bor")))
                 .andExpect(status().isBadRequest());
+        // koʻrinmas/kirill/nol belgi — HTTP sarlavhaga tushmaydi, 400
+        for (String bad : new String[] {"abcd\u200Befgh1234", "kalit-\u043a\u0438\u0440-1234", "abcd\\u0000efgh1234"}) {
+            mvc.perform(put("/api/integrations/ASL_BELGISI").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                            .content(connectBody(own.id(), bad)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("integration.keyInvalid"));
+        }
         int before = CALLS.get();
         mvc.perform(put("/api/integrations/DIDOX").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
                         .content(connectBody(own.id(), "didox-kalit-12345678")))

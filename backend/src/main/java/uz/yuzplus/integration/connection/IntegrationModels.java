@@ -54,5 +54,12 @@ final class IntegrationModels {
             @Schema(description = "Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi") boolean masterKeyConfigured,
             List<BranchIntegrations> branches) {}
 
-    record ConnectRequest(@NotNull Long branchId, @NotBlank @Size(min = 8, max = 512) String apiKey) {}
+    record ConnectRequest(@NotNull Long branchId, @NotBlank @Size(min = 8, max = 512) String apiKey) {
+
+        /** Kalit logga/xato matniga tushmasin. */
+        @Override
+        public String toString() {
+            return "ConnectRequest[branchId=" + branchId + ", apiKey=••••]";
+        }
+    }
 }

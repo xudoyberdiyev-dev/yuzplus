@@ -45,11 +45,12 @@ export function expiryTone(days: number | null): "warning" | "danger" | null {
   return days <= EXPIRY_WARN_DAYS ? "warning" : null;
 }
 
-/** Kiritilgan kalit: boʻsh joysiz, 8–512 belgi (server ham tekshiradi). */
-export function keyProblem(raw: string): "empty" | "spaces" | "length" | null {
+/** Kiritilgan kalit: faqat koʻrinadigan ASCII (server bilan bir xil: `^[\x21-\x7E]{8,512}$`). */
+export function keyProblem(raw: string): "empty" | "spaces" | "chars" | "length" | null {
   const v = raw.trim();
   if (!v) return "empty";
   if (/\s/.test(v)) return "spaces";
+  if (!/^[\x21-\x7E]+$/.test(v)) return "chars";
   if (v.length < 8 || v.length > 512) return "length";
   return null;
 }

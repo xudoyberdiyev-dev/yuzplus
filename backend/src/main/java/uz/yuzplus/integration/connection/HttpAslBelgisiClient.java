@@ -2,6 +2,8 @@ package uz.yuzplus.integration.connection;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -15,6 +17,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 class HttpAslBelgisiClient implements AslBelgisiClient {
 
     static final String CHECK_PATH = "/public/api/v1/party/parties/tin/api-keys/check";
+    static final int MAX_BODY = 64 * 1024;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final Logger log = LoggerFactory.getLogger(HttpAslBelgisiClient.class);
 
@@ -65,20 +74,32 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
         } catch (IllegalArgumentException e) {
             throw new ProviderException("integration.providerDisabled", "base-url");
         }
-        if (!"https".equals(uri.getScheme()) && !"http".equals(uri.getScheme())) {
+        if (!allowedScheme(uri)) {
             throw new ProviderException("integration.providerDisabled", "scheme");
         }
         HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).header(keyHeader, apiKey).header("Accept", "application/json").GET().build();
         HttpResponse<String> response;
+        CompletableFuture<HttpResponse<String>> future = http.sendAsync(request, limited());
         try {
-            response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (HttpTimeoutException e) {
+            // umumiy muddat: ulanish + sarlavha + tana (sekin «tomchilab» javob ham shu bilan uziladi)
+            response = future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
             log.warn("Asl Belgisi: kalit tekshiruvi vaqti tugadi ({} ms)", timeout.toMillis());
             throw new ProviderException("integration.providerTimeout", null);
-        } catch (IOException e) {
-            log.warn("Asl Belgisi: xizmatga ulanib boʻlmadi: {}", e.getClass().getSimpleName());
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof HttpTimeoutException) {
+                log.warn("Asl Belgisi: kalit tekshiruvi vaqti tugadi ({} ms)", timeout.toMillis());
+                throw new ProviderException("integration.providerTimeout", null);
+            }
+            if (cause instanceof TooLarge) {
+                throw new ProviderException("integration.providerError", "size");
+            }
+            log.warn("Asl Belgisi: xizmatga ulanib boʻlmadi: {}", cause == null ? "?" : cause.getClass().getSimpleName());
             throw new ProviderException("integration.providerUnavailable", null);
         } catch (InterruptedException e) {
+            future.cancel(true);
             Thread.currentThread().interrupt();
             throw new ProviderException("integration.providerUnavailable", null);
         }
@@ -94,6 +115,69 @@ class HttpAslBelgisiClient implements AslBelgisiClient {
             throw new ProviderException("integration.providerError", String.valueOf(status));
         }
         return parse(response.body());
+    }
+
+    /** Faqat {@code https}; {@code http} — faqat 127.0.0.1 / localhost (sinov soxta serveri). */
+    static boolean allowedScheme(URI uri) {
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if ("https".equals(scheme)) {
+            return host != null;
+        }
+        return "http".equals(scheme) && ("127.0.0.1".equals(host) || "localhost".equals(host));
+    }
+
+    /** Javob tanasi {@link #MAX_BODY} baytdan oshsa — xato (xotira toʻlmasin). */
+    private static HttpResponse.BodyHandler<String> limited() {
+        return info -> {
+            HttpResponse.BodySubscriber<byte[]> bytes = HttpResponse.BodySubscribers.ofByteArray();
+            return new HttpResponse.BodySubscriber<String>() {
+                private long received;
+                private Flow.Subscription subscription;
+
+                @Override
+                public CompletionStage<String> getBody() {
+                    return bytes.getBody().thenApply(b -> new String(b, StandardCharsets.UTF_8));
+                }
+
+                @Override
+                public void onSubscribe(Flow.Subscription s) {
+                    subscription = s;
+                    bytes.onSubscribe(s);
+                }
+
+                @Override
+                public void onNext(List<ByteBuffer> items) {
+                    for (ByteBuffer b : items) {
+                        received += b.remaining();
+                    }
+                    if (received > MAX_BODY) {
+                        subscription.cancel();
+                        bytes.onError(new TooLarge());
+                        return;
+                    }
+                    bytes.onNext(items);
+                }
+
+                @Override
+                public void onError(Throwable t) {
+                    bytes.onError(t);
+                }
+
+                @Override
+                public void onComplete() {
+                    bytes.onComplete();
+                }
+            };
+        };
+    }
+
+    private static final class TooLarge extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        TooLarge() {
+            super("javob juda katta");
+        }
     }
 
     KeyCheck parse(String body) {

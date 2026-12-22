@@ -46,7 +46,8 @@
   "keyProblem": {
     "empty": "Kalitni kiriting.",
     "spaces": "Kalitda boʻsh joy boʻlmasligi kerak. Uni kabinetdan qayta nusxalang.",
-    "length": "Kalit 8–512 belgidan iborat boʻlishi kerak. Toʻliq nusxalanganini tekshiring."
+    "length": "Kalit 8–512 belgidan iborat boʻlishi kerak. Toʻliq nusxalanganini tekshiring.",
+    "chars": "Kalitda faqat lotin harflari, raqamlar va oddiy belgilar boʻlishi kerak. Uni kabinetdan qayta nusxalang."
   },
   "saveAndCheck": "Saqlash va tekshirish",
   "connected": "{name} ulandi",

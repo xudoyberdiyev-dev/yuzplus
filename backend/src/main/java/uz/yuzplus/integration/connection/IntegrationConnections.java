@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,6 +38,9 @@ import uz.yuzplus.shared.text.Texts;
 class IntegrationConnections {
 
     private static final Logger log = LoggerFactory.getLogger(IntegrationConnections.class);
+
+    /** Kalit: faqat koʻrinadigan ASCII (HTTP sarlavhasiga xavfsiz), 8–512 belgi. */
+    static final Pattern KEY_PATTERN = Pattern.compile("^[\\x21-\\x7E]{8,512}$");
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -91,7 +95,7 @@ class IntegrationConnections {
         if (!actor.canAccessBranch(branchId)) {
             throw YuzplusException.forbidden("integration.branchForbidden");
         }
-        return jdbc.sql("SELECT id, name, tin FROM branch WHERE id = :id")
+        return jdbc.sql("SELECT id, name, tin FROM branch WHERE id = :id AND active")
                 .param("id", branchId)
                 .query((rs, i) -> new Branch(rs.getLong("id"), rs.getString("name"), rs.getString("tin")))
                 .optional()
@@ -132,8 +136,11 @@ class IntegrationConnections {
         requireAvailable(p);
         Branch b = branch(actor, branchId);
         String key = rawKey == null ? "" : rawKey.strip();
-        if (key.length() < 8 || key.length() > 512 || key.chars().anyMatch(Character::isWhitespace)) {
+        if (!KEY_PATTERN.matcher(key).matches()) {
             throw YuzplusException.badRequest("integration.keyInvalid");
+        }
+        if (digits(b.tin()).isEmpty()) {
+            throw YuzplusException.conflict("integration.branchTinMissing");
         }
         KeyCipher cipher = vault.cipher().orElseThrow(() -> YuzplusException.conflict("integration.masterKeyMissing"));
         byte[] enc = cipher.encrypt(key, IntegrationKeyVault.aad(b.id(), p));
@@ -200,10 +207,27 @@ class IntegrationConnections {
         String error = null;
         Instant expires = r.expiresAt();
         try {
-            String key = cipher.decrypt(r.cipher(), IntegrationKeyVault.aad(b.id(), p));
-            KeyCheck result = aslBelgisi.check(key);
+            String key;
+            try {
+                key = cipher.decrypt(r.cipher(), IntegrationKeyVault.aad(b.id(), p));
+            } catch (IllegalStateException e) {
+                throw new KeyUnreadable();
+            }
+            KeyCheck result;
+            try {
+                result = aslBelgisi.check(key);
+            } catch (ProviderException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                // kutilmagan xato (sarlavha, javob shakli …) — 500 emas, holat ERROR; logda faqat turi, kalit yoʻq
+                log.warn("Asl Belgisi tekshiruvida kutilmagan xato: filial {}, {}", b.id(), e.getClass().getName());
+                throw new ProviderException("integration.providerError", null);
+            }
             expires = result.expiresAt().orElse(null);
-            if (result.tin().isPresent() && !result.tin().get().equals(b.tin())) {
+            if (digits(b.tin()).isEmpty()) {
+                status = Status.ERROR;
+                error = "integration.branchTinMissing";
+            } else if (result.tin().isPresent() && !digits(result.tin().get()).equals(digits(b.tin()))) {
                 status = Status.ERROR;
                 error = "integration.tinMismatch";
             } else if (expires != null && !expires.isAfter(clock.instant())) {
@@ -215,7 +239,7 @@ class IntegrationConnections {
         } catch (ProviderException e) {
             status = Status.ERROR;
             error = e.code();
-        } catch (IllegalStateException e) {
+        } catch (KeyUnreadable e) {
             // master-kalit almashgan yoki qiymat buzilgan — kalitni qayta kiritish kerak
             log.warn("Integratsiya kaliti ochilmadi: filial {}, {}", b.id(), p);
             status = Status.ERROR;
@@ -249,6 +273,20 @@ class IntegrationConnections {
             log.info("Integratsiya tekshiruvi: filial {}, {} — {}", b.id(), p, error);
         }
         return view(p, row(b.id(), p));
+    }
+
+    /** Kalitni ochib boʻlmadi (master-kalit almashgan, boshqa qator yoki buzilgan qiymat). */
+    private static final class KeyUnreadable extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        KeyUnreadable() {
+            super(null, null, false, false);
+        }
+    }
+
+    /** STIR solishtirish: faqat raqamlar (boʻsh joy, defis va h.k. hisobga olinmaydi). */
+    static String digits(String tin) {
+        return tin == null ? "" : tin.replaceAll("[^0-9]", "");
     }
 
     private static void requireAvailable(Provider p) {

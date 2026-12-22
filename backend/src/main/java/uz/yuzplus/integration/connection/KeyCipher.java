@@ -14,7 +14,7 @@ import javax.crypto.spec.SecretKeySpec;
  * INT-0: mijozning tashqi xizmat kalitini AES-256-GCM bilan shifrlash (master-kalit faqat env’da).
  *
  * <p>Saqlash shakli: {@code [1 bayt versiya][12 bayt nonce][shifrmatn + 16 bayt teg]}. AAD — filial va provayder
- * ({@code "branch:provider"}): bir qatordagi shifrni boshqa filial/provayder qatoriga koʻchirib boʻlmaydi.
+ * ({@code "kompaniya:filial:provayder"}): bir qatordagi shifrni boshqa filial/provayder qatoriga koʻchirib boʻlmaydi.
  * Notoʻgʻri master-kalit yoki buzilgan qiymat — {@link IllegalStateException} (ochiq matn hech qachon xato matniga kirmaydi).
  */
 final class KeyCipher {

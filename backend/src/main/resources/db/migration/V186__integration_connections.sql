@@ -23,8 +23,8 @@ CREATE TABLE integration_connection (
     -- kalit va uning oxirgi 4 belgisi birga boʻladi; ulanmagan boʻlsa kalit yoʻq
     CHECK ((key_cipher IS NULL) = (key_last4 IS NULL)),
     CHECK ((status = 'NOT_CONNECTED') = (key_cipher IS NULL)),
-    -- nonce (12) + kamida 1 bayt matn + GCM teg (16)
-    CHECK (key_cipher IS NULL OR octet_length(key_cipher) >= 29)
+    -- versiya (1) + nonce (12) + kamida 1 bayt matn + GCM teg (16)
+    CHECK (key_cipher IS NULL OR octet_length(key_cipher) >= 30)
 );
 
 COMMENT ON TABLE integration_connection IS 'INT-0: filialning tashqi xizmatga ulanishi (Asl Belgisi, Didox) — holat, shifrlangan kalit, oxirgi tekshiruv';
