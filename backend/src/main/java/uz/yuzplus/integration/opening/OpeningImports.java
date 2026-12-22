@@ -30,6 +30,7 @@ import uz.yuzplus.integration.opening.OpeningImportSheets.ParsedSheet;
 import uz.yuzplus.integration.opening.OpeningImportSheets.SheetRow;
 import uz.yuzplus.integration.opening.OpeningImportSheets.ValueError;
 import uz.yuzplus.inventory.opening.OpeningGoodsImport;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -51,13 +52,15 @@ class OpeningImports {
     private final OpeningFinanceImport finance;
     private final Texts texts;
     private final Clock clock;
+    private final QtyScales qtyScales;
 
-    OpeningImports(JdbcClient jdbc, OpeningGoodsImport goods, OpeningFinanceImport finance, Texts texts, Clock clock) {
+    OpeningImports(JdbcClient jdbc, OpeningGoodsImport goods, OpeningFinanceImport finance, Texts texts, Clock clock, QtyScales qtyScales) {
         this.jdbc = jdbc;
         this.goods = goods;
         this.finance = finance;
         this.texts = texts;
         this.clock = clock;
+        this.qtyScales = qtyScales;
     }
 
     /** Foydalanuvchi huquqlari (controller beradi). */
@@ -134,6 +137,8 @@ class OpeningImports {
         final List<BranchRef> branches = new ArrayList<>();
         final List<WarehouseRef> warehouses = new ArrayList<>();
         final Map<String, Long> productByCode = new HashMap<>();
+        /** KS5: kasr birlikli mahsulotlar aniqligi (miqdor faylda haqiqiy — «1,5» kg). */
+        QtyScales.Scales scales = QtyScales.Scales.NONE;
         final Map<String, Long> productByBarcode = new HashMap<>();
         final Map<String, Long> productByName = new HashMap<>();
         final Map<String, PartyRef> partyByTin = new HashMap<>();
@@ -304,6 +309,7 @@ class OpeningImports {
         boolean hasGoods = parsed.sheets().stream().anyMatch(s -> s.section() == Section.GOODS);
         boolean hasDebt = parsed.sheets().stream().anyMatch(s -> s.section() == Section.CUSTOMER_DEBT || s.section() == Section.SUPPLIER_DEBT);
         if (hasGoods) {
+            p.scales = qtyScales.all();
             jdbc.sql("SELECT id, code, name FROM product WHERE active").query((rs, n) -> {
                 p.productByCode.put(rs.getString("code"), rs.getLong("id"));
                 // Bir xil nomli ikki mahsulot — nom bo'yicha topilmaydi (-1)
@@ -440,7 +446,8 @@ class OpeningImports {
                 p.error(sheet, row, "openingImport.badAmount", r.text(Field.COST));
                 return;
             }
-            Integer qty = OpeningImportSheets.qty(r.raw(Field.QTY));
+            int scale = p.scales.scale(product);
+            Integer qty = OpeningImportSheets.qty(r.raw(Field.QTY), scale);
             if (qty == null) {
                 p.error(sheet, row, "openingImport.qtyRequired");
                 return;
@@ -452,7 +459,8 @@ class OpeningImports {
             g.lines.add(new OpeningGoodsImport.Line(product, zone, batch, produced, expiry, cost.toPlainString(), bonus, qty));
             g.rows.add(row);
             g.qty += qty;
-            g.cost = g.cost.add(cost.multiply(BigDecimal.valueOf(qty)));
+            // KS5: tannarx × miqdor / 10^aniqlik, HALF_UP (qator boʻyicha — kirim bilan bir xil)
+            g.cost = g.cost.add(cost.multiply(BigDecimal.valueOf(qty)).movePointLeft(scale).setScale(2, java.math.RoundingMode.HALF_UP));
         } catch (ValueError e) {
             p.error(sheet, row, e.key, e.args);
         }

@@ -586,15 +586,26 @@ final class OpeningImportSheets {
 
     /** Butun musbat son: «1 200», «120», Excel 120.0. Bo'sh — {@code null}. */
     static Integer qty(Object v) {
+        return qty(v, 0);
+    }
+
+    /**
+     * KS5: faylda haqiqiy miqdor («1,5» kg); natija — kichik birlikda (× 10^scale). Kasr xonalari {@code scale} dan koʻp boʻlsa — xato
+     * (yaxlitlanmaydi).
+     */
+    static Integer qty(Object v, int scale) {
         if (v == null) {
             return null;
         }
-        BigDecimal n = v instanceof BigDecimal d ? d : number(v.toString().strip());
-        String shown = v instanceof BigDecimal d ? d.stripTrailingZeros().toPlainString() : v.toString().strip();
-        if (n == null || n.signum() <= 0 || n.stripTrailingZeros().scale() > 0 || n.compareTo(BigDecimal.valueOf(10_000_000)) > 0) {
+        String text = v instanceof BigDecimal ? null : v.toString().strip();
+        // KS5: kasr birlikda bitta vergul/nuqta — har doim kasr («1,500» kg = 1,5; minglar ajratkichi emas)
+        BigDecimal n = v instanceof BigDecimal d ? d
+                : number(scale > 0 && text.matches("^\\d+[,.]\\d+$") ? text.replace(',', '.') : text);
+        String shown = v instanceof BigDecimal d ? d.stripTrailingZeros().toPlainString() : text;
+        if (n == null || n.signum() <= 0 || n.stripTrailingZeros().scale() > scale || n.compareTo(BigDecimal.valueOf(10_000_000)) > 0) {
             throw new ValueError("openingImport.badQty", shown);
         }
-        return n.intValueExact();
+        return n.movePointRight(scale).intValueExact();
     }
 
     private static BigDecimal number(String raw) {

@@ -93,6 +93,13 @@ class OpeningImportSheetsTest {
         assertThatThrownBy(() -> OpeningImportSheets.qty("1,5")).isInstanceOf(ValueError.class);
         assertThatThrownBy(() -> OpeningImportSheets.qty("0")).isInstanceOf(ValueError.class);
         assertThatThrownBy(() -> OpeningImportSheets.qty("-3")).isInstanceOf(ValueError.class);
+        // KS5: kasr birlik (kg, aniqlik 3) — natija grammda
+        assertThat(OpeningImportSheets.qty("1,5", 3)).isEqualTo(1500);
+        assertThat(OpeningImportSheets.qty("1,500", 3)).isEqualTo(1500);
+        assertThat(OpeningImportSheets.qty("1 200,25", 3)).isEqualTo(1_200_250);
+        assertThat(OpeningImportSheets.qty(new BigDecimal("2.125"), 3)).isEqualTo(2125);
+        assertThat(OpeningImportSheets.qty("12", 3)).isEqualTo(12_000);
+        assertThatThrownBy(() -> OpeningImportSheets.qty("1,2505", 3)).isInstanceOf(ValueError.class);
     }
 
     @Test
