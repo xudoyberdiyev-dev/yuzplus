@@ -16,7 +16,7 @@ import { ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-sta
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import {
   INDUSTRIES,
   hasPlatformPermission,
@@ -363,9 +363,9 @@ export function NewCompanyWizard() {
                               <span className="tabular text-table">{money(p.price)}</span>
                               <span className="text-caption text-text-secondary">
                                 {t("tariffLimitsShort", {
-                                  b: formatQuantity(p.maxBranches),
-                                  u: formatQuantity(p.maxUsers),
-                                  w: formatQuantity(p.maxWarehouses),
+                                  b: p.maxBranches,
+                                  u: p.maxUsers,
+                                  w: p.maxWarehouses,
                                 })}
                               </span>
                             </Tile>

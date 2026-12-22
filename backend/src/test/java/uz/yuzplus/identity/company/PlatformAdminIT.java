@@ -224,6 +224,15 @@ class PlatformAdminIT {
             mvc.perform(get("/api/platform/companies/" + id).cookie(admin))
                     .andExpect(jsonPath("$.company.status").value("ACTIVE"))
                     .andExpect(jsonPath("$.recentAudit[0].details").value("reason=Toʻlov qabul qilindi, status=ACTIVE"));
+            // TAB va yangi qatorli sabab — audit JSON’i buzilmaydi (500 emas), holat va audit birga saqlanadi
+            mvc.perform(post("/api/platform/companies/" + id + "/status").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\":\"SUSPENDED\",\"reason\":\"Toʻlov\\tyoʻq\\nqarz \\\"katta\\\"\"}")).andExpect(status().isOk());
+            assertThat(jdbc.sql("""
+                            SELECT details->>'reason' FROM platform.platform_audit
+                            WHERE company_id = :c AND action = 'platform.companyStatus' ORDER BY id DESC LIMIT 1""")
+                    .param("c", id).query(String.class).single()).isEqualTo("Toʻlov\tyoʻq\nqarz \"katta\"");
+            assertThat(jdbc.sql("SELECT status FROM platform.company WHERE id = :c").param("c", id).query(String.class).single())
+                    .isEqualTo("SUSPENDED");
 
             // chiqish — boshqa soʻrov yoʻq; qayta kirish — kod bilan
             mvc.perform(post("/api/platform/logout").with(csrf()).cookie(admin)).andExpect(status().isNoContent());

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,20 +50,22 @@ class PlatformTariffController {
             @Schema(allowableValues = {"ACTIVE", "ARCHIVED"}) String status,
             @Schema(description = "Shu tarifdagi kompaniyalar soni") long companies) {}
 
-    record TariffChange(@NotBlank String tariff, @NotBlank String reason) {}
+    record TariffChange(@NotBlank String tariff, @NotBlank @Size(max = 500) String reason) {}
 
     record TariffChanged(String tariff,
             @Schema(description = "Yangi tarifga kirmagani uchun oʻchirilgan modullar (maʼlumot oʻchmaydi — faqat yashiriladi)") List<String> disabledModules) {}
 
-    record TrialExtend(@NotNull @Min(1) @Max(16) Integer days, @NotBlank String reason) {}
+    record TrialExtend(@NotNull @Min(1) @Max(16) Integer days, @NotBlank @Size(max = 500) String reason) {}
 
     record TrialExtended(Instant trialEndsAt) {}
 
     private final PlatformAdmins admins;
     private final JdbcClient jdbc;
     private final Tenants tenants;
+    private final TransactionTemplate tx;
 
-    PlatformTariffController(PlatformAdmins admins, JdbcClient jdbc, Tenants tenants) {
+    PlatformTariffController(PlatformAdmins admins, JdbcClient jdbc, Tenants tenants, TransactionTemplate tx) {
+        this.tx = tx;
         this.admins = admins;
         this.jdbc = jdbc;
         this.tenants = tenants;
@@ -130,13 +134,16 @@ class PlatformTariffController {
             }
             return off;
         });
-        TenantContext.runPlatform(() -> jdbc.sql(
-                        "UPDATE platform.company SET tariff_id = :t, updated_at = now(), version = version + 1 WHERE id = :c")
-                .param("t", target.id()).param("c", id).update());
+        long me = admins.currentAccountId();
+        // platforma qatori va audit — bitta tranzaksiyada (modullar kompaniya «xonasi»da, oldinroq oʻz tranzaksiyasida)
+        TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
+            jdbc.sql("UPDATE platform.company SET tariff_id = :t, updated_at = now(), version = version + 1 WHERE id = :c")
+                    .param("t", target.id()).param("c", id).update();
+            admins.audit(me, "platform.companyTariff", id,
+                    Map.of("from", current.code(), "to", target.code(), "reason", body.reason().strip(), "disabled", String.join(",", disabled)),
+                    request.getRemoteAddr());
+        }));
         tenants.invalidate();
-        admins.audit(admins.currentAccountId(), "platform.companyTariff", id,
-                Map.of("from", current.code(), "to", target.code(), "reason", body.reason().strip(), "disabled", String.join(",", disabled)),
-                request.getRemoteAddr());
         return new TariffChanged(target.code(), disabled);
     }
 
@@ -150,20 +157,24 @@ class PlatformTariffController {
         if (!"TRIAL".equals(status)) {
             throw YuzplusException.conflict("company.notTrial");
         }
-        // bitta UPDATE: parallel bosishda ham jami 30 kundan oshmaydi
-        Instant ends = TenantContext.callPlatform(() -> jdbc.sql("""
-                        UPDATE platform.company
-                        SET trial_ends_at = COALESCE(trial_ends_at, created_at + INTERVAL '14 days') + make_interval(days => :d),
-                            updated_at = now(), version = version + 1
-                        WHERE id = :c AND status = 'TRIAL'
-                          AND COALESCE(trial_ends_at, created_at + INTERVAL '14 days') + make_interval(days => :d)
-                              <= created_at + make_interval(days => :max)
-                        RETURNING trial_ends_at""")
-                .param("d", body.days()).param("c", id).param("max", CompanyProvisioner.MAX_TRIAL_DAYS)
-                .query((rs, n) -> rs.getTimestamp(1).toInstant()).optional()
-                .orElseThrow(() -> YuzplusException.conflict("company.trialMax", CompanyProvisioner.MAX_TRIAL_DAYS)));
-        admins.audit(admins.currentAccountId(), "platform.companyTrial", id,
-                Map.of("days", body.days(), "until", ends.toString(), "reason", body.reason().strip()), request.getRemoteAddr());
+        long me = admins.currentAccountId();
+        // bitta UPDATE: parallel bosishda ham jami 30 kundan oshmaydi; audit bilan bitta tranzaksiyada
+        Instant ends = TenantContext.callPlatform(() -> tx.execute(st -> {
+            Instant until = jdbc.sql("""
+                            UPDATE platform.company
+                            SET trial_ends_at = COALESCE(trial_ends_at, created_at + INTERVAL '14 days') + make_interval(days => :d),
+                                updated_at = now(), version = version + 1
+                            WHERE id = :c AND status = 'TRIAL'
+                              AND COALESCE(trial_ends_at, created_at + INTERVAL '14 days') + make_interval(days => :d)
+                                  <= created_at + make_interval(days => :max)
+                            RETURNING trial_ends_at""")
+                    .param("d", body.days()).param("c", id).param("max", CompanyProvisioner.MAX_TRIAL_DAYS)
+                    .query((rs, n) -> rs.getTimestamp(1).toInstant()).optional()
+                    .orElseThrow(() -> YuzplusException.conflict("company.trialMax", CompanyProvisioner.MAX_TRIAL_DAYS));
+            admins.audit(me, "platform.companyTrial", id,
+                    Map.of("days", body.days(), "until", until.toString(), "reason", body.reason().strip()), request.getRemoteAddr());
+            return until;
+        }));
         return new TrialExtended(ends);
     }
 }

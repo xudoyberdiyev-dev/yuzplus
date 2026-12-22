@@ -27,7 +27,7 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 function limitsText(t: ReturnType<typeof useTranslations<"platform">>, p: TariffRow): string {
-  return t("tariffLimitsShort", { b: formatQuantity(p.maxBranches), u: formatQuantity(p.maxUsers), w: formatQuantity(p.maxWarehouses) });
+  return t("tariffLimitsShort", { b: p.maxBranches, u: p.maxUsers, w: p.maxWarehouses });
 }
 
 function ReasonField({
@@ -160,7 +160,7 @@ export function TariffDialog({ company, tariffs, onClose }: { company: CompanyRo
 }
 
 function excessList(t: ReturnType<typeof useTranslations<"platform">>, excess: LimitExcess[]): string {
-  return excess.map((e) => t(`excess_${e.kind}`, { n: formatQuantity(e.used), limit: formatQuantity(e.limit) })).join(", ");
+  return excess.map((e) => t(`excess_${e.kind}`, { n: e.used, limit: formatQuantity(e.limit) })).join(", ");
 }
 
 type TrialChoice = "7" | "14" | "custom";
@@ -335,8 +335,8 @@ export function StatusDialog({ company, onClose }: { company: CompanyRow; onClos
             <span className="font-semibold">{t("stopIf")}</span>
             <Consequences
               items={[
-                t("stopUsers", { n: formatQuantity(company.employees) }),
-                t("stopBranches", { b: formatQuantity(company.branches ?? 0), w: formatQuantity(company.warehouses ?? 0) }),
+                t("stopUsers", { n: company.employees }),
+                t("stopBranches", { b: company.branches ?? 0, w: company.warehouses ?? 0 }),
                 t("stopData"),
               ]}
             />
@@ -353,7 +353,7 @@ export function StatusDialog({ company, onClose }: { company: CompanyRow; onClos
             slashFocus={false}
           />
         ) : (
-          <p className="text-body text-text-secondary">{t("reactNote", { n: formatQuantity(company.employees) })}</p>
+          <p className="text-body text-text-secondary">{t("reactNote", { n: company.employees })}</p>
         )}
       </div>
     </Modal>
