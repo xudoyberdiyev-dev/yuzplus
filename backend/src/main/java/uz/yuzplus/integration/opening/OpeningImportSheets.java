@@ -600,7 +600,7 @@ final class OpeningImportSheets {
         String text = v instanceof BigDecimal ? null : v.toString().strip();
         // KS5: kasr birlikda bitta vergul/nuqta — har doim kasr («1,500» kg = 1,5; minglar ajratkichi emas)
         BigDecimal n = v instanceof BigDecimal d ? d
-                : number(scale > 0 && text.matches("^\\d+[,.]\\d+$") ? text.replace(',', '.') : text);
+                : scale > 0 && text.matches("^\\d+[,.]\\d+$") ? new BigDecimal(text.replace(',', '.')) : number(text);
         String shown = v instanceof BigDecimal d ? d.stripTrailingZeros().toPlainString() : text;
         if (n == null || n.signum() <= 0 || n.stripTrailingZeros().scale() > scale || n.compareTo(BigDecimal.valueOf(10_000_000)) > 0) {
             throw new ValueError("openingImport.badQty", shown);

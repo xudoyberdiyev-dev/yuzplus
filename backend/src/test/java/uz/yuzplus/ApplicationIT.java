@@ -32,7 +32,7 @@ class ApplicationIT {
                 JOIN information_schema.tables t USING (table_schema, table_name)
                 WHERE c.table_schema = current_schema() AND t.table_type = 'BASE TABLE' AND c.data_type IN ('integer', 'smallint')
                   AND (c.column_name ~ '(qty|quantity)' OR c.table_name = 'product_daily_sales')
-                  AND c.column_name <> 'pack_qty'""")
+                  AND c.column_name <> 'pack_qty' AND c.column_name !~ '_scale$'""")
                 .query(String.class)
                 .list();
         assertThat(narrow).isEmpty();
