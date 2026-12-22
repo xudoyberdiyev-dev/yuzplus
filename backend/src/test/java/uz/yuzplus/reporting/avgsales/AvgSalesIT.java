@@ -375,6 +375,24 @@ class AvgSalesIT {
             assertThat(sheet.getRow(3).getCell(1).getStringCellValue()).startsWith("Amoksitsillin 250 mg");
             assertThat(sheet.getRow(3).getCell(4).getNumericCellValue()).isEqualTo(120d);
         }
+        // KS5: kasr birlikdagi mahsulot — miqdor haqiqiy qiymatda (1 500 g → 1,5), quti hisobi yoʻq, «Birlik» ustuni
+        long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
+                .param("n", "Kilogramm AS " + uid()).query(Long.class).single();
+        long sugar = jdbc.sql("""
+                INSERT INTO product (unit_id, code, name, manufacturer_id, per_pack) VALUES (:u, :c, :n, :m, 10) RETURNING id""")
+                .param("u", kg).param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", "Shakar KS5 " + uid()).param("m", mk).query(Long.class).single();
+        MvcResult frac = mvc.perform(post("/api/avg-sales/order-list.xlsx").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lines\":[{\"productId\":" + sugar + ",\"qty\":1500}]}").cookie(director.cookie()))
+                .andExpect(status().isOk()).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(frac.getResponse().getContentAsByteArray()))) {
+            var r = wb.getSheetAt(0).getRow(3);
+            assertThat(r.getCell(1).getStringCellValue()).startsWith("Shakar KS5");
+            assertThat(r.getCell(4).getNumericCellValue()).isEqualTo(1.5d);
+            assertThat(r.getCell(5)).isNull();
+            assertThat(r.getCell(7).getStringCellValue()).isEqualTo("kg");
+            assertThat(wb.getSheetAt(0).getRow(2).getCell(7).getStringCellValue()).isEqualTo("Birlik");
+        }
         mvc.perform(post("/api/avg-sales/order-list.xlsx").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lines\":[]}").cookie(director.cookie()))
                 .andExpect(status().isBadRequest());

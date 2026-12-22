@@ -168,6 +168,14 @@ export function toCyrillic(message: string): string {
         continue;
       }
       if (ch === "}" && stopAtBrace) break;
+      // t.rich teglari (<b>, </money>) oʻgirilmaydi — aks holda «<б>» kirill tilida xato beradi
+      const tag = ch === "<" ? message.slice(pos).match(/^<\/?[A-Za-z][\w-]*>/) : null;
+      if (tag) {
+        out += plain(buf) + tag[0];
+        buf = "";
+        pos += tag[0].length;
+        continue;
+      }
       buf += ch;
       pos++;
     }

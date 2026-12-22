@@ -97,7 +97,7 @@
     "supplier": "Етказиб берувчи",
     "supplierPlaceholder": "Ном ёки СТИР",
     "balanceSub": "қолдиқ {amount}",
-    "accountBalance": "Ҳисоб қолдиғи: <нум>{amount}</нум> сўм",
+    "accountBalance": "Ҳисоб қолдиғи: <num>{amount}</num> сўм",
     "return": "Қайтариш",
     "cancelPosted": "ЕБ олдидаги қарз ва ҳисоб қолдиғи тескари ёзилади (пул ҳисобга қайтади).",
     "cancelDraft": "Тўлов бекор қилинади.",
@@ -107,13 +107,13 @@
     "title": "Тақсимот",
     "none": "Қарзга тақсимланмаган.",
     "sum": "{amount} сўм",
-    "advance": "Аванс: <нум>{amount}</нум> сўм",
+    "advance": "Аванс: <num>{amount}</num> сўм",
     "createdBy": "Яратди: {name}",
     "postedBy": " · Ўтказди: {name}"
   },
   "openDocs": {
     "title": "Очиқ қарзлар",
-    "summary": "Қарз: <нум>{debt}</нум> сўм · Аванс: <нум>{advance}</нум> сўм",
+    "summary": "Қарз: <num>{debt}</num> сўм · Аванс: <num>{advance}</num> сўм",
     "empty": "Очиқ қарз йўқ — тўлов тўлиқ аванс бўлади.",
     "manual": "Қўлда тақсимлаш",
     "col": {
@@ -125,7 +125,7 @@
     },
     "overdueDays": "{count} кун ўтган",
     "allocLabel": "Тўловдан: {number}",
-    "auto": "Автоматик: энг эски қарздан бошлаб. Ортиғи аванс бўлади: <нум>{advance}</нум> сўм."
+    "auto": "Автоматик: энг эски қарздан бошлаб. Ортиғи аванс бўлади: <num>{advance}</num> сўм."
   },
   "list": {
     "title": "Тўловлар",

@@ -204,6 +204,8 @@ describe("V1Y-8 «Buyurtma berish kerak» (A varianti)", () => {
     ];
     expect(orderSummary(rows, none, noOv)).toEqual({ products: 4, boxes: 15, pieces: 7, suppliers: 3 });
     expect(orderSummary(rows, new Set([2, 4]), noOv)).toEqual({ products: 2, boxes: 11, pieces: 0, suppliers: 1 });
+    // KS5: kasr birlikdagi dori quti/dona yigʻindisiga qoʻshilmaydi, lekin dori va taʼminotchi sanaladi
+    expect(orderSummary(rows, none, noOv, (id) => (id === 1 ? 3 : 0))).toEqual({ products: 4, boxes: 8, pieces: 7, suppliers: 3 });
     expect(rows.filter((r) => matchesGroup(r, "ORDER", new Set([2, 4]), noOv)).map((r) => r.productId)).toEqual([1, 3]);
     expect(rows.filter((r) => matchesGroup(r, "SOON", none, noOv)).map((r) => r.productId)).toEqual([3, 4]);
   });
