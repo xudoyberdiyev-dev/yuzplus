@@ -317,5 +317,6 @@
   "idleTitle": "Seans 1 daqiqadan keyin tugaydi",
   "idleText": "30 daqiqa davomida harakat boʻlmadi. Davom ettirmasangiz, xavfsizlik uchun tizimdan chiqasiz; saqlanmagan oʻzgarishlar yoʻqolishi mumkin.",
   "idleContinue": "Ishni davom ettirish",
-  "staffNav": "Xodimlar"
+  "staffNav": "Xodimlar",
+  "colPermission": "Ruxsat"
 }

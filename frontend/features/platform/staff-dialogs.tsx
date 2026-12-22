@@ -369,7 +369,7 @@ export function RolesMatrix() {
         <table className="w-full min-w-[760px] text-table">
           <thead className="bg-table-header text-left text-text-secondary">
             <tr>
-              <th className="px-[16px] py-[10px] font-medium">{t("permissionsTitle")}</th>
+              <th className="px-[16px] py-[10px] font-medium">{t("colPermission")}</th>
               {PLATFORM_ROLES.map((r) => (
                 <th key={r} className="px-[16px] py-[10px] text-center font-medium">
                   {t(`role_${r}`)}
@@ -403,11 +403,11 @@ function MatrixGroup({ group }: { group: (typeof ROLE_MATRIX)[number] }) {
           {PLATFORM_ROLES.map((role) =>
             r.roles.includes(role) ? (
               <td key={role} className="px-[16px] py-[8px] text-center text-success">
-                <Icon icon={Check} size={16} aria-label={t("allowed")} />
+                <Icon icon={Check} size={16} className="mx-auto" role="img" aria-hidden={false} aria-label={t("allowed")} />
               </td>
             ) : (
               <td key={role} className="px-[16px] py-[8px] text-center text-text-secondary">
-                <Icon icon={Minus} size={16} aria-label={t("denied")} />
+                <Icon icon={Minus} size={16} className="mx-auto" role="img" aria-hidden={false} aria-label={t("denied")} />
               </td>
             ),
           )}

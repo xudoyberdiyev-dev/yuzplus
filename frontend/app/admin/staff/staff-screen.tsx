@@ -213,7 +213,7 @@ export function StaffScreen() {
                           </td>
                           <td className="px-[16px] py-[10px]">
                             {s.status === "BLOCKED" ? (
-                              <div className="flex flex-col gap-[2px]">
+                              <div className="flex flex-col items-start gap-[2px]">
                                 <Badge tone="danger" icon={Ban}>
                                   {t("staffBlocked")}
                                 </Badge>
@@ -243,7 +243,7 @@ export function StaffScreen() {
                           <td className="px-[16px] py-[10px] text-text-secondary">—</td>
                           <td className="px-[16px] py-[10px] text-text-secondary">—</td>
                           <td className="px-[16px] py-[10px]">
-                            <div className="flex flex-col gap-[2px]">
+                            <div className="flex flex-col items-start gap-[2px]">
                               <Badge tone={i.expired ? "neutral" : "info"} icon={Clock}>
                                 {i.expired ? t("staffExpired") : t("staffInvited")}
                               </Badge>
