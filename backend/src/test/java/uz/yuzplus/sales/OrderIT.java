@@ -2499,6 +2499,56 @@ class OrderIT {
         assertThat(sale.get("discount")).isEqualTo("100.00");
     }
 
+    /** KS5-3: kasr miqdorli (kg, aniqlik 3) buyurtma → sotuv: summa, chegirma, tannarx va mijoz qarzi = narx × miqdor / 1000, HALF_UP. */
+    @Test
+    void fractionalQtySaleUsesUnitScale() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        jdbc.sql("UPDATE counterparty_branch_terms SET discount_pct = 5 WHERE counterparty_id = :c").param("c", c).update();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        Cookie driverSession = loginAs("DRIVER", p.branchId());
+        long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                .query(Long.class).single();
+        long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
+                .param("n", "Kilogramm KS5 " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+        // 5,000 kg qoldiq (tannarx 100,00/kg); birlik qoldiq kiritilishidan oldin kg ga oʻtkaziladi
+        long prod = product(p, "KS5 Shakar sotuv", "1000.01", 0, null, null);
+        jdbc.sql("UPDATE product SET unit_id = :u WHERE id = :p").param("u", kg).param("p", prod).update();
+        tx.executeWithoutResult(s -> {
+            long b = ledger.createBatch(prod, "S-" + prod, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", prod, "BQ-TST-" + prod), List.of(Move.in(p.main(), b, 5000)));
+        });
+        // 1,250 kg: chegirma 5% → 950,0095 → narx 950,01; summa 950,01 × 1,25 = 1 187,5125 → 1 187,51
+        long o1 = documenting(p, c, prod, 1250, 1, "DELIVERY", operator, keeper, picker);
+        long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                .param("b", p.branchId()).param("p", "10" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+        MvcResult t = send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                + "\",\"orderIds\":[" + o1 + "]}").andExpect(status().isCreated()).andReturn();
+        long trip = id(t);
+        long stop = ((Number) JsonPath.read(t.getResponse().getContentAsString(), "$.stops[0].id")).longValue();
+        send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
+        send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
+        var sale = jdbc.sql("SELECT id, total::text AS total, cost_total::text AS cost, discount_total::text AS discount FROM sale WHERE order_id = :o")
+                .param("o", o1).query().singleRow();
+        String price = jdbc.sql("SELECT price::text FROM sales_order_line WHERE order_id = :o").param("o", o1).query(String.class).single();
+        String expected = Money.of(price).times(1250, 3).amount().toPlainString();
+        assertThat(sale.get("total")).isEqualTo(expected);
+        // Tannarx: 100,00 × 1,25 = 125,00; chegirma: (narxlar farqi) × 1,25, HALF_UP
+        assertThat(sale.get("cost")).isEqualTo("125.00");
+        String list = jdbc.sql("SELECT coalesce(list_price, price)::text FROM sales_order_line WHERE order_id = :o").param("o", o1)
+                .query(String.class).single();
+        assertThat(sale.get("discount")).isEqualTo(Money.of(list).minus(Money.of(price)).times(1250, 3).amount().toPlainString());
+        assertThat(jdbc.sql("SELECT coalesce(sum(amount), 0)::text FROM party_ledger WHERE counterparty_id = :c AND side = 'CUSTOMER'")
+                .param("c", c).query(String.class).single()).isEqualTo(expected);
+        assertThat(jdbc.sql("SELECT sum(amount)::text FROM sale_line WHERE sale_id = :s").param("s", sale.get("id")).query(String.class).single())
+                .isEqualTo(expected);
+        // Buyurtma jamisi ham aniqlik bilan (narx × 1,25)
+        assertThat(jdbc.sql("SELECT total::text FROM sales_order WHERE id = :o").param("o", o1).query(String.class).single())
+                .isEqualTo(expected);
+    }
+
     @Test
     void driverLoadsStartsTripAndSaleWritesStockDebtAndInvoice() throws Exception {
         Place p = place();

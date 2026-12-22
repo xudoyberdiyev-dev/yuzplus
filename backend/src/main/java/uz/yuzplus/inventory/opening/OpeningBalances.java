@@ -100,8 +100,9 @@ class OpeningBalances {
                 FROM opening_balance o
                 JOIN warehouse w ON w.id = o.warehouse_id
                 JOIN employee e ON e.id = o.created_by
-                LEFT JOIN (SELECT opening_id, count(*) AS lines, sum(qty) AS qty, sum(yuzplus_qty_amount(cost, qty, product_id)) AS cost
-                           FROM opening_balance_line GROUP BY opening_id) t ON t.opening_id = o.id""" + where
+                LEFT JOIN (SELECT ol.opening_id, count(*) AS lines, sum(ol.qty) AS qty, sum(yuzplus_scaled_amount(ol.cost, ol.qty, u.scale)) AS cost
+                           FROM opening_balance_line ol JOIN product p ON p.id = ol.product_id JOIN unit u ON u.id = p.unit_id
+                           GROUP BY ol.opening_id) t ON t.opening_id = o.id""" + where
                         + " ORDER BY o.created_at DESC, o.id DESC LIMIT :l OFFSET :o")
                 .params(params)
                 .param("l", size)

@@ -108,8 +108,9 @@ class Receipts {
     /** Chegirma (bonus) summasi: SUM — qiymat, PERCENT — qarzdan (o'tkazilmagan bo'lsa qatorlar summasidan) foiz, HALF_UP. */
     private static final String BONUS_SQL = " CASE r.discount_kind WHEN 'SUM' THEN r.discount_value"
             + " WHEN 'PERCENT' THEN round(coalesce(r.debt_amount, t.amount, 0) * r.discount_value / 100, 2) END ";
-    private static final String LINES_SQL = " LEFT JOIN (SELECT receipt_id, count(*) AS lines, sum(qty + bonus_qty) AS qty,"
-            + " sum(bonus_qty) AS bonus_qty, sum(yuzplus_qty_amount(price, qty, product_id)) AS amount FROM receipt_line GROUP BY receipt_id) t ON t.receipt_id = r.id";
+    private static final String LINES_SQL = " LEFT JOIN (SELECT rl.receipt_id, count(*) AS lines, sum(rl.qty + rl.bonus_qty) AS qty,"
+            + " sum(rl.bonus_qty) AS bonus_qty, sum(yuzplus_scaled_amount(rl.price, rl.qty, u.scale)) AS amount FROM receipt_line rl"
+            + " JOIN product p ON p.id = rl.product_id JOIN unit u ON u.id = p.unit_id GROUP BY rl.receipt_id) t ON t.receipt_id = r.id";
 
     @Transactional(readOnly = true)
     ReceiptPage list(Actor actor, ReceiptFilter f, int page, int size, boolean prices) {
