@@ -328,8 +328,9 @@ Qoʻshimcha pullik modul sifatida (super admin «qoʻshimcha modullar»). AI faq
 
 ## ⏸ INT — TASHQI INTEGRATSIYALAR (egasi 30.11.2026: «asta-asta integratsiya qilamiz») — V2, TASDIQ KUTMOQDA, QILMANG
 Har biri uchun egasidan: shartnoma / API kaliti (sir — faqat env). Tartib taklifi:
-- [ ] INT1 «Asl belgisi» (markirovka) — kodlarni API orqali tekshirish/topshirish.
-- [ ] INT2 E-faktura: Didox (+ boshqa operator) — hisob-faktura avtomatik yuborish, holatini olish.
+**INT1 + INT2 reja: `docs/v2/INT-reja.md`** (22.12.2026; tadqiqot https://claude.ai/artifact/YUyvyq7shah6EZM1r6NdRF). Tartib: INT-0 Integratsiyalar sahifasi → INT-1 Asl Belgisi faqat tekshirish → INT-2 Didox faktura → INT-3 kiruvchi faktura → INT-4 qaytarish. Kod — egasi «boshla» degach; INT-2 — Didox API hujjati va tokeni kelgach.
+- [ ] INT1 «Asl belgisi» — kodlarni API orqali TEKSHIRISH (topshirish API’da yoʻq, faktura orqali).
+- [ ] INT2 E-faktura: Didox (+ boshqa operator) — faktura va kodlarni yuborish, holatini olish; imzo mijoz kompyuterida (E-IMZO).
 - [ ] INT3 Bank koʻchirmasi — import/API, avtomatik moslash (B3 bilan).
 - [ ] INT4 1C — katalog/qoldiq/hujjat almashinuvi (qoʻshimcha modul).
 - [ ] INT5 Click / Payme / Uzum — mijoz toʻlovlari.

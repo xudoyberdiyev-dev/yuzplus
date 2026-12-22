@@ -1,0 +1,77 @@
+# INT1 + INT2 — Asl Belgisi va Didox (reja, 22.12.2026)
+
+Holat: **reja tayyor, kod boshlanmagan — egasi «boshla» deyishini kutadi.**
+Manba: egasi bergan tadqiqot «Didox va Asl belgisi API boʻyicha 15 savol» https://claude.ai/artifact/YUyvyq7shah6EZM1r6NdRF (22.12.2026).
+Qayta tekshirildi (22.12): API kalit 90 kun va roli, faktura tekshiruvi — CRPT Turon yordam markazi; Didox narxi — buxgalter.uz solishtiruvi. Didox API’ning oʻzi (token, maydonlar, sinov serveri) **rasmiy tasdiqlanmagan**.
+
+## 1. Asosiy xulosa: bu bitta zanjir
+Markirovkali dori topshirilganda kodlar hisob-fakturaga yoziladi, xaridor ERI bilan tasdiqlaydi va tovar uning balansiga oʻtadi. Asl Belgisi API’si orqali topshirish yoʻq.
+- **Asl Belgisi API** — koʻrish va tekshirish: kod holati, egasi, quti ichidagi kodlar.
+- **Didox** — yuborish: kodlar yozilgan faktura.
+- **Bitta kod xato boʻlsa, butun faktura roʻyxatga olinmaydi.** Shuning uchun eng katta foyda — kodlarni fakturadan OLDIN tekshirish.
+
+## 2. Nima kerak, kimdan
+| Narsa | Kim oladi | Izoh |
+|---|---|---|
+| Didox hamkor tokeni, sinov kirishi, API hujjati | Egasi | (78) 148-49-00 yoki t.me/Didox_account (saytida eʼlon qilinmagan kontakt — telefon orqali tasdiqlansin) |
+| CRPT Turon hamkorlik memorandumi, sinov muhiti | Egasi | partners@crpt-turon.uz |
+| E-IMZO domen kaliti (100+ domeni uchun) | Egasi | «Yangi texnologiyalar» markazi |
+| Asl Belgisi API kaliti | Mijoz | Alohida texnik foydalanuvchi, roli «Observer» (faqat koʻrish) + «Participant's API key manager»; 90 kungacha |
+| Didox’ga kirish | Mijoz | Usuli Didox bilan aniqlanadi (8-boʻlim) |
+| ERI kaliti | Mijozda QOLADI | Imzo uning kompyuterida; 100+ ga hech qachon berilmaydi |
+
+## 3. Bosqichlar
+### INT-0 — «Integratsiyalar» sahifasi (umumiy asos)
+- Sozlamalar → Integratsiyalar: ulash, uzish, holati, oxirgi xato, «Ulanishni tekshirish». Faqat Direktor / Bosh admin.
+- Kompaniya kalitlari: AES-GCM bilan shifrlangan, master-kalit env’da; kiritilgach qayta koʻrsatilmaydi (faqat oxirgi 4 belgi); logda yoʻq; audit. `docs/xavfsizlik/integratsiya.md` 3-boʻlimiga shu istisno qoʻshiladi (hozir «faqat env» — bu platforma kalitlari uchun).
+- Tashqi soʻrovlar navbat orqali: qayta urinish, cheklov, tashqi xizmat ishlamasa ERP toʻxtamaydi.
+
+### INT-1 — Asl Belgisi: faqat tekshirish (BIRINCHI)
+- Markirovkadan keyin, faktura oldidan: kod bor-yoʻqligi, holati, **egasi bizmi**, tovar (GTIN) mosligi. Natija qator boʻyicha: «3 ta kod muammoli» + sababi + nima qilish.
+- Soʻrovlar 1 000 tadan toʻplanadi; cheklov sozlanadigan (hozir soniyasiga 100, 10 ga tushishi rejalashtirilgan → boshidan 10 ga moslab yoziladi).
+- Quti kodi → ichidagi donalar (100 tagacha quti bir soʻrovda).
+- Kalit muddati: 14 kun oldin ogohlantirish; API orqali yangilash (imkoni tekshirilib).
+- Standart — **ogohlantirish rejimi** (buyurtma toʻxtamaydi); qatʼiy rejim — sozlama.
+- **Qabul mezoni:** xato, begona va takror kod fakturadan oldin topiladi; xizmat ishlamasa buyurtma davom etadi.
+
+### INT-2 — Didox: faktura yuborish
+- 100+ dagi hisob-fakturadan Didox qoralamasi (oddiy ESF / farmatsevtika ESF) → odam koʻradi → E-IMZO bilan imzolaydi → holat 100+ da.
+- Holatlar soʻrab turiladi (webhook topilmagan): Qoralama / Mijoz imzosini kutyapti / Imzolangan / Rad etilgan. Rad etilsa — sababi va buxgalterga vazifa.
+- Bir faktura ikki marta yuborilmaydi (tashqi ID, idempotentlik, parallel test). Summa va QQS 100+ dan, qayta hisoblanmaydi.
+- Oylik hujjat soni koʻrsatiladi (Didox tarifi: 10 tagacha bepul, keyin 800 → 350 soʻm; mijoz toʻlaydi).
+- **Qabul mezoni:** sinov serverida 20 ta faktura, jumladan markirovkali va kasr miqdorli, summasi tiyinigacha mos.
+
+### INT-3 — Kirim: yetkazib beruvchining fakturasi
+- Didox’dagi kiruvchi ESF → kirim yoki KK qoralamasi (nom, miqdor, narx, kodlar). Kodlar reyestri — MK1/MK3 bilan bitta ish.
+- Skanerlangan kodlar fakturadagi bilan solishtiriladi; farq koʻrsatiladi. ESF’ni tasdiqlash — faqat odam, ERI bilan.
+
+### INT-4 — Qaytarish va hisobdan chiqarish
+- Markirovkali qaytarish — qoʻshimcha («manfiy») ESF; undagi kodlar asl ESF’dagi bilan mos boʻlishi shart.
+- Muddati oʻtgan/brak kodlar: hozir Soliq kabinetida; API chiqsa qoʻshiladi.
+
+## 4. Tartib va nega
+1. **INT-0 + INT-1** — hujjati ochiq, kalitni mijoz oʻzi yaratadi, shartnoma kutilmaydi.
+2. **INT-2** — Didox tokeni va hujjati kelgach. Soʻrov HOZIR yuboriladi, chunki kutish vaqti nomaʼlum.
+3. **INT-3**, keyin **INT-4**.
+
+Sinov muhiti berilmasa, INT-1 mijozning haqiqiy kaliti bilan faqat oʻqish rejimida sinaladi (egasi va mijoz roziligi bilan). INT-2 sinov serverisiz production’da SINALMAYDI.
+
+## 5. Umumiy asos va soha moduli
+INT-0 va INT-2 — umumiy asos (faktura hammaga kerak). INT-1 — «Markirovka» moduli yoqilganlarga. Operator adapteri umumiy interfeys bilan: keyin Faktura.uz va boshqalar qoʻshilishi mumkin.
+
+## 6. Xavflar
+- Didox javoblari ochiq koddan olingan → API hujjati qoʻlga tegmaguncha INT-2 kodi yozilmaydi.
+- Didox paroli orqali kirish kerak boʻlib chiqsa, parol saqlash xavfi → avval parolsiz yoʻl (E-IMZO kirish yoki alohida ruxsat) soʻraladi; boʻlmasa shifrlangan holda va mijoz roziligi bilan.
+- API kalit 90 kunda tugaydi → ogohlantirish va yangilash.
+- Majburiy sanalar (VMQ-149) lex.uz asl ilovasi bilan solishtirilsin; yuridik savollar — mijoz buxgalteri/yurist.
+
+## 7. Egasining 3 ta xati
+1. Didox: token, sinov kirishi, API hujjati, narx, shartnoma.
+2. CRPT Turon: memorandum, sinov muhiti.
+3. Mijoz: Didox yoki boshqa operatormi; oyiga nechta faktura; Asl Belgisi kabineti va «Observer» foydalanuvchi ocha oladimi; kim imzolaydi va qaysi kompyuterda.
+
+## 8. Didoxdan hal qiluvchi javoblar
+1. Bitta token bilan koʻp kompaniyaga xizmat rasman mumkinmi va mijoz parolsiz ulana oladimi?
+2. Token/API uchun alohida toʻlov bormi?
+3. Markirovka va quti kodlari API’da qaysi maydonda?
+4. Koʻp fakturani bir martada imzolash bormi?
