@@ -21,6 +21,7 @@ import { searchSuppliers, useReceipts } from "@/features/receipts/api";
 import { describeError } from "@/features/setup/form-error";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   QY_APPROVE,
@@ -98,6 +99,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
   const t = useTranslations("supplierReturns");
   const me = useMe();
   const approve = useApproveSupplierReturn();
+  const { of: scaleOf } = useQtyScale();
   const reject = useRejectSupplierReturn();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -119,7 +121,7 @@ function View({ doc, onClose }: { doc: SupplierReturnDetail; onClose: () => void
     },
     { key: "batchNumber", title: t("col.batch"), mono: true },
     { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
-    { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     ...(withAmount
       ? [
           {
@@ -273,6 +275,7 @@ export function CreateForm({
   const expiryOn = useExpiryShown();
   const t = useTranslations("supplierReturns");
   const lineError = useLineErrorText();
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
   const create = useCreateSupplierReturn();
@@ -302,7 +305,7 @@ export function CreateForm({
   const zones = zonesOf(all);
   const zone = zones.find((z) => String(z.id) === zoneId) ?? (zones.length === 1 ? zones[0] : undefined);
   const rows = zone ? all.filter((r) => r.zone.id === zone.id) : [];
-  const picked = returnLinesFrom(rows, qty);
+  const picked = returnLinesFrom(rows, qty, scaleOf);
   const withPrice = rows.some((r) => r.price != null);
 
   const columns: TableColumn<ReturnStockRow>[] = [
@@ -335,9 +338,11 @@ export function CreateForm({
       align: "right",
       render: (r) => (
         <span className="flex flex-col items-end">
-          {formatQuantity(r.free)}
+          {formatQuantity(r.free, scaleOf(r.productId))}
           {r.reserved ? (
-            <span className="text-caption text-text-secondary">{t("reservedQty", { qty: formatQuantity(r.reserved) })}</span>
+            <span className="text-caption text-text-secondary">
+              {t("reservedQty", { qty: formatQuantity(r.reserved, scaleOf(r.productId)) })}
+            </span>
           ) : null}
         </span>
       ),
@@ -353,9 +358,9 @@ export function CreateForm({
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.batchId]: v })), setError(null))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),

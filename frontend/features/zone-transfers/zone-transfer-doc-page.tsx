@@ -21,6 +21,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   TRANSFER_QUAR,
   TRANSFER_VIEW_KEYS,
@@ -60,6 +61,7 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
   const t = useTranslations("zoneTransfers.doc");
   const td = useTranslations("warehouseTransfers.doc");
   const tz = useTranslations("zoneTransfers");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const branches = useBranchList();
   const approve = useApproveZoneTransfer();
@@ -98,7 +100,7 @@ function View({ doc }: { doc: ZoneTransferDetail }) {
       key: "qty",
       title: td("cQty"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     { key: "toZone", title: td("cToZone"), render: () => <ZoneCell name={doc.to.name} /> },
   ];

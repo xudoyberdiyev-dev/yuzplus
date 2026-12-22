@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { checkQty, type LineError } from "@/features/zone-transfers/api";
+import { checkQty, freeText, type LineError, type ScaleOf } from "@/features/zone-transfers/api";
 
 export type WriteOffSummary = components["schemas"]["WriteOffSummary"];
 export type WriteOffDetail = components["schemas"]["WriteOffDetail"];
@@ -30,12 +30,13 @@ export const HC_REASONS = ["EXPIRED", "DAMAGED", "SHORTAGE", "OTHER"] as const s
 export function linesFrom(
   stock: WriteOffStockRow[],
   qty: Record<number, string>,
+  scaleOf: ScaleOf = () => 0,
 ): { lines: WriteOffRequest["lines"]; error: LineError | null } {
   const lines: WriteOffRequest["lines"] = [];
   for (const row of stock) {
     const raw = (qty[row.batchId] ?? "").trim();
     if (raw === "") continue;
-    const n = checkQty(row, raw);
+    const n = checkQty(row, raw, scaleOf(row.productId));
     if (typeof n !== "number") return { lines: [], error: n };
     lines.push({ batchId: row.batchId, qty: n });
   }
@@ -43,9 +44,9 @@ export function linesFrom(
 }
 
 /** Muddati oʻtgan partiyalar — «Muddati oʻtgan» sababi uchun boʻsh miqdorni bir bosishda toʻldirish. */
-export function fillExpired(stock: WriteOffStockRow[]): Record<number, string> {
+export function fillExpired(stock: WriteOffStockRow[], scaleOf: ScaleOf = () => 0): Record<number, string> {
   const out: Record<number, string> = {};
-  for (const r of stock) if (r.expired && r.free > 0) out[r.batchId] = String(r.free);
+  for (const r of stock) if (r.expired && r.free > 0) out[r.batchId] = freeText(r.free, scaleOf(r.productId));
   return out;
 }
 

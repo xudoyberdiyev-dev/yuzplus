@@ -20,6 +20,7 @@ import { useWarehouses, ZONE_LABELS, zoneLabel, useWarehouseOptions } from "@/fe
 import { describeError } from "@/features/setup/form-error";
 import { useLineErrorText } from "@/features/zone-transfers/line-error";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   fillExpired,
   HC_APPROVE,
@@ -65,6 +66,7 @@ function View({ doc, onClose }: { doc: WriteOffDetail; onClose: () => void }) {
   const expiryOn = useExpiryShown();
   const t = useTranslations("writeOffs");
   const me = useMe();
+  const { of: scaleOf } = useQtyScale();
   const approve = useApproveWriteOff();
   const reject = useRejectWriteOff();
   const [rejecting, setRejecting] = useState(false);
@@ -77,7 +79,7 @@ function View({ doc, onClose }: { doc: WriteOffDetail; onClose: () => void }) {
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
     { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
-    { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "qty", title: t("col.count"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     ...(withCost
       ? [
           {
@@ -239,6 +241,7 @@ export function CreateForm({
   const expiryOn = useExpiryShown();
   const t = useTranslations("writeOffs");
   const lineError = useLineErrorText();
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const warehouses = useWarehouses();
   const create = useCreateWriteOff();
@@ -259,7 +262,7 @@ export function CreateForm({
   const zone = zones.find((z) => String(z.id) === zoneId);
   const canApprove = can(me.data, HC_APPROVE);
   const rows = stock.data ?? [];
-  const picked = linesFrom(rows, qty);
+  const picked = linesFrom(rows, qty, scaleOf);
   const expiredCount = rows.filter((r) => r.expired && r.free > 0).length;
 
   const columns: TableColumn<WriteOffStockRow>[] = [
@@ -278,8 +281,13 @@ export function CreateForm({
           day(r.expiryDate)
         ),
     },
-    { key: "qty", title: t("col.stock"), align: "right", render: (r) => formatQuantity(r.qty) },
-    { key: "reserved", title: t("col.reserved"), align: "right", render: (r) => (r.reserved ? formatQuantity(r.reserved) : "—") },
+    { key: "qty", title: t("col.stock"), align: "right", render: (r) => formatQuantity(r.qty, scaleOf(r.productId)) },
+    {
+      key: "reserved",
+      title: t("col.reserved"),
+      align: "right",
+      render: (r) => (r.reserved ? formatQuantity(r.reserved, scaleOf(r.productId)) : "—"),
+    },
     {
       key: "writeOff",
       title: t("col.writeOff"),
@@ -291,9 +299,9 @@ export function CreateForm({
             className="[&>label]:sr-only"
             value={qty[r.batchId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.batchId]: v })), setError(null))}
-            placeholder={r.free > 0 ? `≤ ${r.free}` : "0"}
+            placeholder={r.free > 0 ? `≤ ${formatQuantity(r.free, scaleOf(r.productId))}` : "0"}
             disabled={r.free === 0}
-            inputMode="numeric"
+            inputMode={scaleOf(r.productId) > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),
@@ -347,7 +355,7 @@ export function CreateForm({
   ) : null;
   const fillBtn =
     reason === "EXPIRED" && expiredCount > 0 ? (
-      <Button variant="secondary" size="sm" icon={CalendarX} onClick={() => setQty(fillExpired(rows))}>
+      <Button variant="secondary" size="sm" icon={CalendarX} onClick={() => setQty(fillExpired(rows, scaleOf))}>
         {t("form.fillExpired", { count: String(expiredCount) })}
       </Button>
     ) : null;

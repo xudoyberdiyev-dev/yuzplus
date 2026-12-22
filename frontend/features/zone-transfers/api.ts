@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ensureCsrf } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { parseQuantity, qtyText } from "@/lib/format";
 
 export type ZoneTransferSummary = components["schemas"]["ZoneTransferSummary"];
 export type ZoneTransferDetail = components["schemas"]["ZoneTransferDetail"];
@@ -22,14 +23,25 @@ export const ZK_STATUSES = ["DRAFT", "PENDING", "POSTED", "REJECTED", "CANCELLED
 /** Qator xatosi — matni lugʻatda `zoneTransfers.lineError.*` (komponentda `useLineErrorText`). */
 export type LineError =
   | { code: "notPositiveInt"; product: string; batch: string }
-  | { code: "overFree"; product: string; batch: string; free: number; got: number };
+  | { code: "overFree"; product: string; batch: string; free: number; got: number; scale?: number };
+
+/** KS5-4: mahsulot → birlik aniqligi (`useQtyScale().of`); berilmasa — hamma butun. */
+export type ScaleOf = (productId: number) => number;
+const whole: ScaleOf = () => 0;
 
 /** Kiritilgan miqdorni tekshiradi: musbat butun son, boʻsh miqdordan oshmaydi. */
-export function checkQty(row: { productName: string; batchNumber: string; free: number }, raw: string): LineError | number {
-  if (!/^\d+$/.test(raw) || Number(raw) <= 0) return { code: "notPositiveInt", product: row.productName, batch: row.batchNumber };
-  const n = Number(raw);
-  if (n > row.free) return { code: "overFree", product: row.productName, batch: row.batchNumber, free: row.free, got: n };
+export function checkQty(row: { productName: string; batchNumber: string; free: number }, raw: string, scale = 0): LineError | number {
+  // KS5-4: kasr birlikda «1,25» → butun kichik birlik (× 10^scale); aniqlikdan koʻp xona — xato
+  const n = parseQuantity(raw, scale);
+  if (n === null || n <= 0) return { code: "notPositiveInt", product: row.productName, batch: row.batchNumber };
+  if (n > row.free)
+    return { code: "overFree", product: row.productName, batch: row.batchNumber, free: row.free, got: n, ...(scale ? { scale } : {}) };
   return n;
+}
+
+/** Boʻsh miqdorni tahrir maydoniga (kasr birlikda «1,250»). */
+export function freeText(free: number, scale = 0): string {
+  return qtyText(free, scale);
 }
 
 /** Karantindan sotuvga ochiq zonaga — tasdiq kerak (server bilan bir xil qoida). */
@@ -41,12 +53,13 @@ export function needsApproval(fromType: string | undefined, toType: string | und
 export function linesFrom(
   stock: ZoneStockRow[],
   qty: Record<number, string>,
+  scaleOf: ScaleOf = whole,
 ): { lines: ZoneTransferRequest["lines"]; error: LineError | null } {
   const lines: ZoneTransferRequest["lines"] = [];
   for (const row of stock) {
     const raw = (qty[row.batchId] ?? "").trim();
     if (raw === "") continue;
-    const n = checkQty(row, raw);
+    const n = checkQty(row, raw, scaleOf(row.productId));
     if (typeof n !== "number") return { lines: [], error: n };
     lines.push({ batchId: row.batchId, qty: n });
   }

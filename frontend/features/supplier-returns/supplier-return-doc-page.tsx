@@ -20,6 +20,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { InfoRow, SideCard, ZoneCell } from "@/features/warehouse-transfers/transfer-doc-page";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import {
   QY_APPROVE,
   QY_VIEW_KEYS,
@@ -57,6 +58,7 @@ function View({ doc }: { doc: SupplierReturnDetail }) {
   const t = useTranslations("supplierReturns");
   const td = useTranslations("supplierReturns.doc");
   const tw = useTranslations("warehouseTransfers.doc");
+  const { of: scaleOf } = useQtyScale();
   const me = useMe();
   const approve = useApproveSupplierReturn();
   const reject = useRejectSupplierReturn();
@@ -98,7 +100,7 @@ function View({ doc }: { doc: SupplierReturnDetail }) {
       key: "qty",
       title: t("col.count"),
       align: "right",
-      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty)}</span>,
+      render: (l) => <span className="font-semibold tabular-nums">{formatQuantity(l.qty, scaleOf(l.productId))}</span>,
     },
     ...(withCost
       ? [
