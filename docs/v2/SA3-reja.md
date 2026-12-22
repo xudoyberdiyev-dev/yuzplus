@@ -13,12 +13,21 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   Kompaniya balansi `platform.billing_ledger` yigʻindisidan: `+` hisob-faktura, `−` bekor qilish, `−` toʻlov. Balans > 0 — qarz, < 0 — avans.
   Qarz = ochiq hisob-fakturalar qoldigʻi, avans = taqsimlanmagan toʻlovlar qoldigʻi; doim `balans = qarz − avans` (IT tekshiradi).
 - **Raqam** `HF-YYYY-NNNN` — yil boʻyicha hisoblagich (`platform.billing_number`, `INSERT … ON CONFLICT DO UPDATE … RETURNING` — parallel holatda
-  takrorlanmaydi), UNIQUE. 9999 dan keyin 5 xonali (`HF-2027-10000`).
-- **Taqsimot** — toʻlov kiritilganda va hisob-faktura yaratilganda bitta tranzaksiyada: kompaniya qatori `FOR UPDATE` (kompaniyaning barcha billing
-  amallari ketma-ket), toʻlov koʻrsatgan hisob-faktura birinchi, soʻng eng eski muddatli ochiq hisob-fakturalar (FIFO); ortgani — avans va keyingi
+  takrorlanmaydi, jumladan yilning birinchi raqamida), UNIQUE. 9999 dan keyin 5–6 xonali (`HF-2027-10000`); 999 999 dan keyin — 409
+  `billing.numberExhausted`. Yil — `Clock` (Toshkent) boʻyicha.
+- **Taqsimot** — toʻlov kiritilganda va hisob-faktura yaratilganda bitta tranzaksiyada: kompaniya qatori `FOR NO KEY UPDATE` (kompaniyaning barcha billing
+  amallari ketma-ket; FK ning `KEY SHARE` qulfi bilan toʻqnashmaydi), toʻlov koʻrsatgan hisob-faktura birinchi, soʻng eng eski muddatli ochiq hisob-fakturalar (FIFO); ortgani — avans va keyingi
   hisob-fakturadan avtomatik ayriladi (Qoidalar «Ortiqcha toʻlov — Avans»).
-- **Bekor qilish** — alohida yozuv (`billing_invoice_cancel`, sabab majburiy, Egasi/Buxgalter). Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi
-  (avval toʻlovni qaytarish — SA3-2).
+- **Bekor qilish** — alohida yozuv (`billing_invoice_cancel`, sabab majburiy, Egasi/Buxgalter) + jurnalga teskari yozuv. Toʻlangan qism (toʻgʻridan-toʻgʻri
+  toʻlovdan yoki avansdan) **teskari taqsimot** bilan (`billing_allocation.reverses_id`, manfiy summa) toʻlovga qaytadi — avans boʻladi va shu
+  tranzaksiyada boshqa ochiq hisob-fakturalarga (FIFO) yoziladi. Bazada: tranzaksiya oxirida bekor qilingan hisob-faktura taqsimoti = 0
+  (deferred trigger), teskari yozuv faqat bekor qilingan hisob-fakturaga va asl yozuvga aynan mos, bir marta.
+- **Davr** — kompaniyada bekor qilinmagan hisob-fakturalar davrlari kesishmaydi (`daterange &&`, qulf ostida) — 409 `billing.periodTaken`.
+- **Bazadagi himoya (oxirgi chegara):** taqsimot — bitta kompaniya, toʻlov/hisob-faktura summasidan oshmaydi (qatorlar `FOR NO KEY UPDATE`);
+  jurnal yozuvi kompaniyasi va summasi hujjatnikiga teng; hisob-faktura summasi = qatorlar yigʻindisi (deferred), qator summasi = miqdor × narx.
+- **Sinov/toʻxtatilgan kompaniya** — hisob-faktura kompaniya holatidan qatʼi nazar chiqariladi (sinov davridan keyingi birinchi oy uchun oldindan
+  chiqarish va toʻxtatilganning qarzini hujjatlash kerak); avtomatik chiqarish (SA3-2) faqat `ACTIVE`/`SUSPENDED` uchun, sinovdagiga — sinov
+  tugashidan. **Ochiq savol (egasiga):** sinov kompaniyasiga qoʻlda hisob-faktura chiqarishni taqiqlash kerakmi?
 - **Holat** (hisoblanadi, saqlanmaydi): `ISSUED` «Yuborilgan», `PARTIAL` «Qisman toʻlangan», `PAID` «Toʻlangan», `OVERDUE` «Muddati oʻtgan»,
   `CANCELLED` «Bekor qilingan».
 - **Summa** — hisob-faktura yaratilganda serverda: tarif narxi + (faol filial − limit)⁺ × filial oshish narxi + (faol foydalanuvchi − limit)⁺ ×
@@ -30,13 +39,13 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   `billing_number`; `PlatformBilling` (yaratish, bekor qilish, toʻlov + taqsimot, balans) va API:
   `GET /api/platform/companies/{id}/billing` (billing.view), `POST …/{id}/invoices`, `POST …/{id}/payments`, `POST /api/platform/invoices/{id}/cancel`
   (billing.manage). **Qabul:** raqam parallel yaratishda takrorlanmaydi; ikki parallel toʻlov bitta hisob-fakturani ortiqcha yopmaydi;
-  qisman → `PARTIAL` + qoldiq; ortiqcha → avans → keyingi hisob-fakturaga; bekor qilingan/taqsimlangan qoidalari; `balans = qarz − avans`;
+  qisman → `PARTIAL` + qoldiq; ortiqcha → avans → keyingi hisob-fakturaga; bekor qilishda toʻlangan qism avansga qaytadi; kesishuvchi davr — 409; `balans = qarz − avans`;
   Qoʻllab-quvvatlash/Sotuv — 403 (yozish), Qoʻllab-quvvatlash — 403 (koʻrish); jurnal jadvallarida UPDATE/DELETE — xato; i18n kalitlari 3 tilda;
   `PlatformBillingIT` + `BillingMathTest`; CI yashil.
 - **SA3-2 qarzdorlar va avto-toʻxtatish:** kunlik vazifa (Toshkent 00:05): muddatdan 14 kun oʻtgan ochiq qarzli kompaniya → `SUSPENDED` + audit
   («platform.autoSuspend»), qarz toʻlangach qayta faollashtirish — Egasi/Buxgalter (mavjud `status`); kompaniya holati «Toʻlov kutilmoqda»
   (muddat oʻtgan, < 14 kun) roʻyxat/kartada; qarzdorlar roʻyxati API (qarz, kechikish kuni, avto-toʻxtatish sanasi); toʻlovni qaytarish
-  (alohida yozuv, taqsimot bekor); oylik hisob-faktura avtomatik (muddatdan 5 kun oldin, davr — birinchi toʻlov kuni boʻyicha).
+  (alohida yozuv; taqsimot teskari yozuv bilan — bekor qilishdagi mexanizm); oylik hisob-faktura avtomatik (muddatdan 5 kun oldin, davr — birinchi toʻlov kuni boʻyicha).
   Xabarlar (SMS/Telegram/Email ogohlantirish) — SA4. **Qabul:** IT (soat oʻrnatiladigan `Clock`): 13 kun — faol, 14 kun — toʻxtatilgan, toʻlangan —
   toʻxtatilmaydi, ikki marta ishga tushsa ham bitta audit; qaytarish jurnal bilan.
 - **SA3-3 UI «Toʻlovlar va hisob-fakturalar»** (`/admin/billing`): KPI (tushgan, kutilayotgan, qarz, avans), varaqlar Toʻlovlar / Hisob-fakturalar /

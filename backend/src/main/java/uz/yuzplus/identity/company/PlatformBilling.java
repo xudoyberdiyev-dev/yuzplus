@@ -15,6 +15,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import uz.yuzplus.identity.company.BillingMath.Allocation;
 import uz.yuzplus.identity.company.BillingMath.Line;
@@ -26,7 +27,8 @@ import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * SA3-1: kompaniya billingi (docs/v2/SA3-reja.md) — hisob-faktura (HF-YYYY-NNNN), qoʻlda toʻlov, toʻlovni taqsimlash, balans/qarz/avans.
- * Har yozuvchi amal — bitta tranzaksiya: kompaniya qatori {@code FOR UPDATE} (shu kompaniyaning billing amallari ketma-ket), yozuvlar faqat
+ * Har yozuvchi amal — bitta tranzaksiya: kompaniya qatori {@code FOR NO KEY UPDATE} (shu kompaniyaning billing amallari ketma-ket; FK ning
+ * {@code KEY SHARE} qulfi bilan toʻqnashmaydi), yozuvlar faqat
  * qoʻshiladi (jurnal + taqsimot + audit). Balans {@code platform.billing_ledger} yigʻindisidan: musbat — qarz, manfiy — avans.
  */
 @Component
@@ -51,7 +53,8 @@ class PlatformBilling {
             @Schema(nullable = true, description = "Bekor qilish sababi") String cancelReason,
             @Schema(nullable = true) Instant cancelledAt, List<BillingLine> lines) {}
 
-    record BillingAllocation(long invoiceId, String invoiceNumber, String amount) {}
+    record BillingAllocation(long invoiceId, String invoiceNumber,
+            @Schema(description = "Musbat — hisob-fakturaga yozilgan; manfiy — hisob-faktura bekor qilinib, avansga qaytarilgan") String amount) {}
 
     record BillingPayment(long id, long companyId, String amount,
             @Schema(description = "Hisob-fakturalarga taqsimlangan qism") String allocated,
@@ -69,12 +72,16 @@ class PlatformBilling {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
+    private final TransactionTemplate readTx;
     private final PlatformAdmins admins;
     private final Clock clock;
 
     PlatformBilling(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, Clock clock) {
         this.jdbc = jdbc;
         this.tx = tx;
+        this.readTx = new TransactionTemplate(tx.getTransactionManager());
+        this.readTx.setReadOnly(true);
+        this.readTx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.admins = admins;
         this.clock = clock;
     }
@@ -87,7 +94,7 @@ class PlatformBilling {
 
     /**
      * Oylik hisob-faktura: davr {@code periodStart} dan bir oy; summa — joriy tarif + limitdan oshish (faol filial — kompaniya «xona»sidan,
-     * faol foydalanuvchi — aʼzoliklar). Bekor qilinmagan hisob-faktura shu davrga bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi.
+     * faol foydalanuvchi — aʼzoliklar). Bekor qilinmagan hisob-faktura davri shu davr bilan kesishsa — 409. Avans boʻlsa — darhol ayriladi.
      */
     BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip) {
         LocalDate periodEnd = periodStart.plusMonths(1).minusDays(1);
@@ -100,15 +107,17 @@ class PlatformBilling {
             record Plan(long tariffId, String code, Money price, int maxBranches, Money extraBranch, int maxUsers, Money extraUser) {}
             Plan plan = jdbc.sql("""
                             SELECT t.id, t.code, t.price, t.max_branches, t.extra_branch_price, t.max_users, t.extra_user_price
-                            FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c FOR UPDATE OF c""")
+                            FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id WHERE c.id = :c FOR NO KEY UPDATE OF c""")
                     .param("c", companyId)
                     .query((rs, n) -> new Plan(rs.getLong(1), rs.getString(2), money(rs, 3), rs.getInt(4), money(rs, 5), rs.getInt(6), money(rs, 7)))
                     .optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
             jdbc.sql("""
                     SELECT i.number FROM platform.billing_invoice i
-                    WHERE i.company_id = :c AND i.period_start = :p
-                      AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)""")
-                    .param("c", companyId).param("p", periodStart).query(String.class).optional()
+                    WHERE i.company_id = :c
+                      AND daterange(i.period_start, i.period_end, '[]') && daterange(CAST(:ps AS date), CAST(:pe AS date), '[]')
+                      AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)
+                    ORDER BY i.period_start LIMIT 1""")
+                    .param("c", companyId).param("ps", periodStart).param("pe", periodEnd).query(String.class).optional()
                     .ifPresent(n -> {
                         throw YuzplusException.conflict("billing.periodTaken", n);
                     });
@@ -120,12 +129,7 @@ class PlatformBilling {
             if (!total.isPositive()) {
                 throw YuzplusException.conflict("billing.zeroAmount");
             }
-            int year = today().getYear();
-            int seq = jdbc.sql("""
-                    INSERT INTO platform.billing_number (year, last) VALUES (:y, 1)
-                    ON CONFLICT (year) DO UPDATE SET last = platform.billing_number.last + 1 RETURNING last""")
-                    .param("y", year).query(Integer.class).single();
-            String number = BillingMath.invoiceNumber(year, seq);
+            String number = nextNumber(today().getYear());
             long invoiceId = jdbc.sql("""
                     INSERT INTO platform.billing_invoice (number, company_id, tariff_id, period_start, period_end, due_date, amount, note, created_by)
                     VALUES (:n, :c, :t, :ps, :pe, :d, :a, :note, :by) RETURNING id""")
@@ -150,7 +154,25 @@ class PlatformBilling {
         return invoice(id);
     }
 
-    /** Bekor qilish — alohida yozuv (sabab majburiy) va jurnalga teskari yozuv. Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi. */
+    /**
+     * Yil boʻyicha keyingi raqam (HF-YYYY-NNNN): {@code INSERT … ON CONFLICT DO UPDATE … RETURNING} — parallel holatda, jumladan yilning
+     * birinchi raqamida (hisoblagich qatori hali yoʻq) ham takrorlanmaydi. Chaqiruvchi tranzaksiyasida ishlaydi; 999 999 dan oshsa — 409.
+     */
+    String nextNumber(int year) {
+        int seq = jdbc.sql("""
+                INSERT INTO platform.billing_number (year, last) VALUES (:y, 1)
+                ON CONFLICT (year) DO UPDATE SET last = platform.billing_number.last + 1 RETURNING last""")
+                .param("y", year).query(Integer.class).single();
+        if (seq > BillingMath.MAX_SEQ) {
+            throw YuzplusException.conflict("billing.numberExhausted", String.valueOf(year));
+        }
+        return BillingMath.invoiceNumber(year, seq);
+    }
+
+    /**
+     * Bekor qilish — alohida yozuv (sabab majburiy), jurnalga teskari yozuv va har taqsimotga teskari taqsimot: toʻlangan qism (toʻgʻridan-toʻgʻri
+     * toʻlovdan yoki avansdan) toʻlovga qaytadi — avans boʻladi va shu tranzaksiyada boshqa ochiq hisob-fakturalarga (eng eski muddat) yoziladi.
+     */
     BillingInvoice cancelInvoice(long invoiceId, String reason, Long accountId, String ip) {
         String why = blankToNull(reason);
         if (why == null) {
@@ -167,17 +189,25 @@ class PlatformBilling {
             if (cancelled) {
                 throw YuzplusException.conflict("billing.alreadyCancelled", inv.number());
             }
-            boolean paid = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.billing_allocation WHERE invoice_id = :i)")
-                    .param("i", invoiceId).query(Boolean.class).single();
-            if (paid) {
-                throw YuzplusException.conflict("billing.invoiceHasPayments", inv.number());
-            }
             jdbc.sql("INSERT INTO platform.billing_invoice_cancel (invoice_id, reason, created_by) VALUES (:i, :r, :by)")
                     .param("i", invoiceId).param("r", why).param("by", accountId).update();
+            // asl taqsimotlar (hali qaytarilmagan) — teskari yozuv bilan toʻlovga qaytadi
+            BigDecimal returned = jdbc.sql("""
+                    WITH r AS (
+                        INSERT INTO platform.billing_allocation (payment_id, invoice_id, amount, reverses_id, created_by)
+                        SELECT a.payment_id, a.invoice_id, -a.amount, a.id, :by FROM platform.billing_allocation a
+                        WHERE a.invoice_id = :i AND a.reverses_id IS NULL
+                          AND NOT EXISTS (SELECT 1 FROM platform.billing_allocation b WHERE b.reverses_id = a.id)
+                        ORDER BY a.id
+                        RETURNING amount)
+                    SELECT coalesce(-sum(amount), 0) FROM r""")
+                    .param("i", invoiceId).param("by", accountId).query(BigDecimal.class).single();
             jdbc.sql("INSERT INTO platform.billing_ledger (company_id, kind, invoice_id, amount) VALUES (:c, 'INVOICE_CANCEL', :i, :a)")
                     .param("c", inv.companyId()).param("i", invoiceId).param("a", inv.amount().negate()).update();
-            admins.audit(accountId, "platform.invoiceCancel", inv.companyId(),
-                    Map.of("number", inv.number(), "amount", new Money(inv.amount()).toString(), "reason", why), ip);
+            List<Allocation> made = allocate(inv.companyId(), null, accountId);
+            admins.audit(accountId, "platform.invoiceCancel", inv.companyId(), Map.of("number", inv.number(), "amount",
+                    new Money(inv.amount()).toString(), "reason", why, "returned", new Money(returned).toString(),
+                    "reallocated", sum(made).toString()), ip);
         }));
         return invoice(invoiceId);
     }
@@ -261,8 +291,9 @@ class PlatformBilling {
 
     // ===== oʻqish =====
 
+    /** Bitta suratdan (read-only {@code REPEATABLE READ}): balans, hisob-fakturalar va toʻlovlar oʻzaro mos. */
     BillingSummary summary(long companyId) {
-        return TenantContext.callPlatform(() -> {
+        return TenantContext.callPlatform(() -> readTx.execute(st -> {
             boolean exists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.company WHERE id = :c)").param("c", companyId)
                     .query(Boolean.class).single();
             if (!exists) {
@@ -281,7 +312,7 @@ class PlatformBilling {
                 advance = advance.plus(Money.of(p.unallocated()));
             }
             return new BillingSummary(balance.toString(), debt.toString(), advance.toString(), invoices, payments);
-        });
+        }));
     }
 
     BillingInvoice invoice(long id) {
@@ -369,7 +400,7 @@ class PlatformBilling {
     // ===== yordamchilar =====
 
     private void lockCompany(long companyId) {
-        jdbc.sql("SELECT id FROM platform.company WHERE id = :c FOR UPDATE").param("c", companyId).query(Long.class).optional()
+        jdbc.sql("SELECT id FROM platform.company WHERE id = :c FOR NO KEY UPDATE").param("c", companyId).query(Long.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 

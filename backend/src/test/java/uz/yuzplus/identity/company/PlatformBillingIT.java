@@ -11,12 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestTenants;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * SA3-1: hisob-faktura (HF-YYYY-NNNN, davr takrorlanmaydi), qoʻlda toʻlov (qisman → «Qisman toʻlangan», ortiqcha → avans → keyingi
@@ -54,6 +59,15 @@ class PlatformBillingIT {
     @Autowired
     PasswordEncoder encoder;
 
+    @Autowired
+    Clock clock;
+
+    @Autowired
+    PlatformBilling billing;
+
+    /** Platforma xodimi bir marta 2FA ulaydi — sessiya testlar orasida qayta ishlatiladi. */
+    private static final Map<String, Cookie> SESSIONS = new ConcurrentHashMap<>();
+
     @Test
     void invoicesPaymentsAdvanceAndParallel() throws Exception {
         Cookie owner = staff("sa-bl-egasi", null);
@@ -61,7 +75,7 @@ class PlatformBillingIT {
         Cookie sales = staff("sa-bl-sotuv", "SALES");
         Cookie support = staff("sa-bl-yordam", "SUPPORT");
         long a = company(owner, "Billing A");
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
+        LocalDate today = today();
         LocalDate p1 = today.withDayOfMonth(1);
 
         // ruxsatlar: Qoʻllab-quvvatlash — summalarni koʻrmaydi; Sotuv — koʻradi, yozmaydi
@@ -70,6 +84,8 @@ class PlatformBillingIT {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value("0.00")).andExpect(jsonPath("$.invoices").isEmpty());
         mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), sales, invoice(p1))).andExpect(status().isForbidden());
         mvc.perform(json(post("/api/platform/companies/" + a + "/payments"), support, payment("100", today, null)))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/platform/companies/" + a + "/payments"), sales, payment("100", today, null)))
                 .andExpect(status().isForbidden());
 
         // 1-hisob-faktura: Biznes tarifi, limit ichida → 1 200 000,00; raqam HF-YYYY-NNNN; shu davrga ikkinchisi — yoʻq
@@ -84,6 +100,9 @@ class PlatformBillingIT {
         String number1 = JsonPath.read(r1.getResponse().getContentAsString(), "$.number");
         assertThat(number1).matches("HF-" + today.getYear() + "-\\d{4,6}");
         mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), owner, invoice(p1))).andExpect(status().isConflict());
+        // kesishuvchi davr (boshqa kundan boshlanadi) — ham 409
+        mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), owner, invoice(p1.plusDays(10)))).andExpect(status().isConflict());
+        mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), owner, invoice(p1.minusDays(10)))).andExpect(status().isConflict());
         mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), owner,
                 "{\"periodStart\":\"" + p1 + "\",\"dueDate\":\"" + p1.plusMonths(2) + "\"}")).andExpect(status().isBadRequest());
 
@@ -105,8 +124,7 @@ class PlatformBillingIT {
         mvc.perform(get("/api/platform/companies/" + a + "/billing").cookie(owner))
                 .andExpect(jsonPath("$.invoices[0].status").value("PARTIAL"))
                 .andExpect(jsonPath("$.invoices[0].remaining").value("450000.00"));
-        // toʻlovli hisob-fakturani bekor qilib boʻlmaydi; sababsiz — yoʻq
-        mvc.perform(json(post("/api/platform/invoices/" + inv1 + "/cancel"), owner, "{\"reason\":\"xato\"}")).andExpect(status().isConflict());
+        // sababsiz bekor qilib boʻlmaydi
         mvc.perform(json(post("/api/platform/invoices/" + inv1 + "/cancel"), owner, "{\"reason\":\" \"}")).andExpect(status().isBadRequest());
 
         // ortiqcha toʻlov → hisob-faktura «Toʻlangan», 550 000,00 — avans
@@ -204,6 +222,173 @@ class PlatformBillingIT {
                 .param("c", a).query(Long.class).single()).isEqualTo(5);
     }
 
+    /**
+     * Bekor qilish toʻlangan qismni qaytaradi: avansdan yopilgan va toʻgʻridan-toʻgʻri toʻlangan hisob-faktura — summa avansga qaytadi va
+     * boshqa ochiq hisob-fakturaga yoziladi; boshqa kompaniyaning hisob-fakturasiga toʻlov — 404; limitdan oshish qatorlari.
+     */
+    @Test
+    void cancelReturnsPaymentsToAdvance() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie accountant = staff("sa-bl-buxgalter", "ACCOUNTANT");
+        long d = company(owner, "Billing D");
+        long e = company(owner, "Billing E");
+        LocalDate today = today();
+        LocalDate p1 = today.withDayOfMonth(1).plusMonths(6);
+
+        long inv1 = id(mvc.perform(json(post("/api/platform/companies/" + d + "/invoices"), accountant, invoice(p1)))
+                .andExpect(status().isOk()).andReturn());
+        // boshqa kompaniyaning hisob-fakturasi koʻrsatilsa — 404, hech narsa yozilmaydi
+        mvc.perform(json(post("/api/platform/companies/" + e + "/payments"), accountant, payment("100", today, inv1)))
+                .andExpect(status().isNotFound());
+        summary(owner, e, "0.00", "0.00", "0.00");
+
+        // 2 000 000: 1 200 000 — 1-hisob-fakturaga, 800 000 — avans → 2-hisob-faktura avansdan qisman yopiladi
+        mvc.perform(json(post("/api/platform/companies/" + d + "/payments"), accountant, payment("2000000", today, inv1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.unallocated").value("800000.00"));
+        long inv2 = id(mvc.perform(json(post("/api/platform/companies/" + d + "/invoices"), accountant, invoice(p1.plusMonths(1))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paid").value("800000.00")).andReturn());
+        summary(owner, d, "400000.00", "400000.00", "0.00");
+
+        // avansdan yopilgan hisob-faktura bekor qilinadi → 800 000 avansga qaytadi (ochiq hisob-faktura yoʻq)
+        mvc.perform(json(post("/api/platform/invoices/" + inv2 + "/cancel"), accountant, "{\"reason\":\"xato davr\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.paid").value("0.00"))
+                .andExpect(jsonPath("$.remaining").value("0.00"));
+        summary(owner, d, "-800000.00", "0.00", "800000.00");
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.billing_allocation WHERE invoice_id = :i AND reverses_id IS NOT NULL")
+                .param("i", inv2).query(Long.class).single()).isEqualTo(1);
+
+        // 3-hisob-faktura avansdan qisman yopiladi (400 000 qoladi) → 1-hisob-faktura (toʻgʻridan-toʻgʻri toʻlangan) bekor qilinadi
+        long inv3 = id(mvc.perform(json(post("/api/platform/companies/" + d + "/invoices"), accountant, invoice(p1.plusMonths(2))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARTIAL")).andReturn());
+        summary(owner, d, "400000.00", "400000.00", "0.00");
+        mvc.perform(json(post("/api/platform/invoices/" + inv1 + "/cancel"), owner, "{\"reason\":\"tarif xato\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        // qaytgan 1 200 000 dan 400 000 — 3-hisob-fakturaga, 800 000 — avans
+        summary(owner, d, "-800000.00", "0.00", "800000.00");
+        mvc.perform(get("/api/platform/companies/" + d + "/billing").cookie(owner))
+                .andExpect(jsonPath("$.invoices[0].id").value(inv3))
+                .andExpect(jsonPath("$.invoices[0].status").value("PAID"));
+        // davr boʻshadi — shu davrga yangi hisob-faktura avansdan yopiladi
+        mvc.perform(json(post("/api/platform/companies/" + d + "/invoices"), accountant, invoice(p1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paid").value("800000.00"));
+        summary(owner, d, "400000.00", "400000.00", "0.00");
+        assertThat(count(d, "platform.invoiceCancel")).isEqualTo(2);
+
+        // bazadagi himoya (toʻgʻridan-toʻgʻri SQL): qayta qaytarish, bekor qilinmaganni qaytarish, boshqa kompaniya, summadan oshish
+        long rev = jdbc.sql("SELECT id FROM platform.billing_allocation WHERE invoice_id = :i AND reverses_id IS NULL ORDER BY id LIMIT 1")
+                .param("i", inv2).query(Long.class).single();
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO platform.billing_allocation (payment_id, invoice_id, amount, reverses_id)
+                SELECT payment_id, invoice_id, -amount, id FROM platform.billing_allocation WHERE id = :a""").param("a", rev).update())
+                .hasStackTraceContaining("reverses_id");
+        long open3 = jdbc.sql("SELECT id FROM platform.billing_allocation WHERE invoice_id = :i ORDER BY id LIMIT 1")
+                .param("i", inv3).query(Long.class).single();
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO platform.billing_allocation (payment_id, invoice_id, amount, reverses_id)
+                SELECT payment_id, invoice_id, -amount, id FROM platform.billing_allocation WHERE id = :a""").param("a", open3).update())
+                .hasStackTraceContaining("faqat bekor qilingan");
+        long ePayment = id(mvc.perform(json(post("/api/platform/companies/" + e + "/payments"), accountant, payment("500", today, null)))
+                .andExpect(status().isOk()).andReturn());
+        long dOpen = jdbc.sql("""
+                SELECT i.id FROM platform.billing_invoice i WHERE i.company_id = :c
+                  AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)
+                ORDER BY i.id DESC LIMIT 1""").param("c", d).query(Long.class).single();
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.billing_allocation (payment_id, invoice_id, amount) VALUES (:p, :i, 1)")
+                .param("p", ePayment).param("i", dOpen).update()).hasStackTraceContaining("turli kompaniyaniki");
+        long dPayment = jdbc.sql("SELECT id FROM platform.billing_payment WHERE company_id = :c ORDER BY id LIMIT 1").param("c", d)
+                .query(Long.class).single();
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.billing_allocation (payment_id, invoice_id, amount) VALUES (:p, :i, 1000000)")
+                .param("p", dPayment).param("i", dOpen).update()).hasStackTraceContaining("summasidan oshdi");
+        // jurnal: boshqa kompaniya nomiga / boshqa summa bilan — yoʻq; qatorlarsiz hisob-faktura — yoʻq (tranzaksiya oxirida)
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.billing_ledger (company_id, kind, payment_id, amount) VALUES (:c, 'PAYMENT', :p, -500)")
+                .param("c", d).param("p", ePayment).update()).hasStackTraceContaining("kompaniya hujjat kompaniyasiga mos emas");
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.billing_ledger (company_id, kind, invoice_id, amount) VALUES (:c, 'INVOICE_CANCEL', :i, -1)")
+                .param("c", d).param("i", dOpen).update()).hasStackTraceContaining("bekor qilinmagan");
+        assertThatThrownBy(() -> jdbc.sql("""
+                INSERT INTO platform.billing_invoice (number, company_id, tariff_id, period_start, period_end, due_date, amount)
+                VALUES ('HF-2001-0001', :c, 2, DATE '2001-01-01', DATE '2001-01-31', DATE '2001-01-31', 5)""").param("c", d).update())
+                .hasStackTraceContaining("qatorlar yigʻindisiga teng emas");
+        summary(owner, d, "400000.00", "400000.00", "0.00");
+        summary(owner, e, "-500.00", "0.00", "500.00");
+    }
+
+    /** Limitdan oshish: faol filiallar (kompaniya «xona»sidan) va faol aʼzoliklar tarif limitidan koʻp — alohida qatorlar. */
+    @Test
+    void extraBranchAndUserLines() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        long f = company(owner, "Billing F");
+        // arxivdagi sinov tarifi (tariflar roʻyxati testlariga taʼsir qilmaydi)
+        jdbc.sql("""
+                INSERT INTO platform.tariff (id, code, name, price, max_branches, max_users, max_warehouses, extra_branch_price, extra_user_price,
+                                             status, sort_order)
+                VALUES (90, 'SINOV_BL', 'Sinov', 100000.00, 1, 1, 1, 250000.00, 150000.00, 'ARCHIVED', 99) ON CONFLICT DO NOTHING""").update();
+        jdbc.sql("UPDATE platform.company SET tariff_id = 90 WHERE id = :c").param("c", f).update();
+        String schema = jdbc.sql("SELECT schema_name FROM platform.company WHERE id = :c").param("c", f).query(String.class).single();
+        for (String code : List.of("BLB", "BLC")) {
+            jdbc.sql("INSERT INTO " + schema + ".branch (company_id, code, name, legal_name, tin) SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM "
+                    + schema + ".company ORDER BY id LIMIT 1")
+                    .param("c", code).param("t", String.valueOf(500_000_000L + (System.nanoTime() % 99_999_999L))).update();
+        }
+        int emp = 900_001;
+        for (String login : List.of("sa-bl-a1", "sa-bl-a2")) {
+            long account = jdbc.sql("INSERT INTO platform.account (login, password_hash) VALUES (:l, 'x') RETURNING id").param("l", login)
+                    .query(Long.class).single();
+            jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, :e) ON CONFLICT DO NOTHING")
+                    .param("a", account).param("c", f).param("e", emp++).update();
+        }
+        long branches = jdbc.sql("SELECT count(*) FROM " + schema + ".branch WHERE active").query(Long.class).single();
+        long users = jdbc.sql("SELECT count(*) FROM platform.membership WHERE company_id = :c AND status = 'ACTIVE'").param("c", f)
+                .query(Long.class).single();
+        assertThat(branches).isGreaterThan(1);
+        assertThat(users).isGreaterThan(1);
+        BigDecimal total = new BigDecimal("100000.00").add(new BigDecimal("250000.00").multiply(BigDecimal.valueOf(branches - 1)))
+                .add(new BigDecimal("150000.00").multiply(BigDecimal.valueOf(users - 1)));
+        MvcResult r = mvc.perform(json(post("/api/platform/companies/" + f + "/invoices"), owner, invoice(today().withDayOfMonth(1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines.length()").value(3))
+                .andExpect(jsonPath("$.lines[0].kind").value("TARIFF"))
+                .andExpect(jsonPath("$.lines[1].kind").value("EXTRA_BRANCH"))
+                .andExpect(jsonPath("$.lines[1].qty").value(branches - 1))
+                .andExpect(jsonPath("$.lines[1].unitPrice").value("250000.00"))
+                .andExpect(jsonPath("$.lines[2].kind").value("EXTRA_USER"))
+                .andExpect(jsonPath("$.lines[2].qty").value(users - 1))
+                .andExpect(jsonPath("$.lines[2].amount").value(new BigDecimal("150000.00").multiply(BigDecimal.valueOf(users - 1)).toPlainString()))
+                .andReturn();
+        assertThat(new BigDecimal(JsonPath.<String>read(r.getResponse().getContentAsString(), "$.amount"))).isEqualByComparingTo(total);
+    }
+
+    /** Yilning birinchi raqami (hisoblagich qatori yoʻq) uchun parallel poyga — takrorlanmaydi; 999 999 dan keyin — 409. */
+    @Test
+    void numberingRaceAndLimit() throws Exception {
+        int year = jdbc.sql("""
+                SELECT min(y) FROM generate_series(2050, 2099) y WHERE NOT EXISTS (SELECT 1 FROM platform.billing_number n WHERE n.year = y)""")
+                .query(Integer.class).single();
+        List<String> numbers = new ArrayList<>();
+        ExecutorService pool = TestTenants.pool(8);
+        try {
+            List<Future<String>> fs = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                fs.add(pool.submit(() -> TenantContext.callPlatform(() -> billing.nextNumber(year))));
+            }
+            for (var f : fs) {
+                numbers.add(f.get());
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(new HashSet<>(numbers)).hasSize(8).contains("HF-" + year + "-0001", "HF-" + year + "-0008");
+        jdbc.sql("UPDATE platform.billing_number SET last = 999998 WHERE year = :y").param("y", year).update();
+        assertThat(TenantContext.callPlatform(() -> billing.nextNumber(year))).isEqualTo("HF-" + year + "-999999");
+        assertThatThrownBy(() -> TenantContext.callPlatform(() -> billing.nextNumber(year)))
+                .isInstanceOfSatisfying(YuzplusException.class, ex -> assertThat(ex.getMessage()).contains("billing.numberExhausted"));
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent")));
+    }
+
     /** Balans = jurnal yigʻindisi; doim balans = qarz − avans. */
     private void summary(Cookie who, long company, String balance, String debt, String advance) throws Exception {
         MvcResult r = mvc.perform(get("/api/platform/companies/" + company + "/billing").cookie(who))
@@ -252,6 +437,10 @@ class PlatformBillingIT {
 
     /** Platforma xodimi: ERP hisobi (→ platform.account), rol (Egasi — sozlamadan), birinchi kirish (2FA ulash). */
     private Cookie staff(String login, String role) throws Exception {
+        Cookie known = SESSIONS.get(login);
+        if (known != null) {
+            return known;
+        }
         jdbc.sql("""
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, :l, id, :h, false FROM role WHERE code = 'DIRECTOR'
@@ -269,7 +458,9 @@ class PlatformBillingIT {
         MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).header("User-Agent", "SinovBrauzer/1.0")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
                 .andExpect(status().isOk()).andReturn();
-        return cookie(ok);
+        Cookie session = cookie(ok);
+        SESSIONS.put(login, session);
+        return session;
     }
 
     private static Cookie cookie(MvcResult r) {

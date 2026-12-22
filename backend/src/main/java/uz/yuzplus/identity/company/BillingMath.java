@@ -19,8 +19,11 @@ final class BillingMath {
     private BillingMath() {}
 
     /** {@code HF-2026-0412}; 9999 dan keyin 5–6 xona ({@code HF-2027-10000}). */
+    /** Yillik raqamning eng kattasi (HF-YYYY-999999); undan keyingisi — 409 «billing.numberExhausted». */
+    static final int MAX_SEQ = 999_999;
+
     static String invoiceNumber(int year, int seq) {
-        if (year < 2000 || year > 9999 || seq < 1 || seq > 999_999) {
+        if (year < 2000 || year > 9999 || seq < 1 || seq > MAX_SEQ) {
             throw new IllegalArgumentException("raqam: " + year + "/" + seq);
         }
         return String.format("HF-%04d-%04d", year, seq);
