@@ -1,5 +1,5 @@
 import { parseMoneyInput, parseUzDate } from "@/features/counterparties/api";
-import { formatQuantity, parseQuantity } from "@/lib/format";
+import { parseQuantity } from "@/lib/format";
 
 /** Kirim qatorlar jadvali (prototip `DocumentLinesGrid` + `Receipts`) — sof hisob-kitoblar. */
 
@@ -50,10 +50,7 @@ export function lineSum(price: string, qty: string, scale = 0): string | null {
   return c === null ? null : centsToMoney(c);
 }
 
-/** KS5: serverdagi kichik birlik → tahrir maydoni matni (butun birlikda «12», kgda «1,250»). */
-export function qtyText(qty: number, scale = 0): string {
-  return scale === 0 ? String(qty) : formatQuantity(qty, scale).replace(/\u00a0/g, "");
-}
+export { qtyText } from "@/lib/format";
 
 /** Yaroqlilik belgisi: muddati oʻtgan / N kun qoldi (ogohlantirish chegarasi ichida) / yoʻq. */
 export function expiryFlag(expiry: string, today: string, warnDays: number): { kind: "expired" } | { kind: "soon"; days: number } | null {

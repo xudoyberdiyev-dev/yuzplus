@@ -78,6 +78,11 @@ export function parseQuantity(text: string, scale = 0): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+/** KS5: tahrir maydoni uchun miqdor matni — minglar boʻsh joyisiz («1250», kasrda «1,250»). */
+export function qtyText(qty: number, scale = 0): string {
+  return scale === 0 ? String(qty) : formatQuantity(qty, scale).replace(/\u00a0/g, "");
+}
+
 const TZ = "Asia/Tashkent";
 
 function parts(date: Date): Record<string, string> {
