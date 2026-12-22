@@ -1,0 +1,57 @@
+{
+  "intro": "Tashqi xizmatlarga ulanish. Kalitlar shifrlangan holda saqlanadi va qayta koʻrsatilmaydi — faqat oxirgi 4 belgisi.",
+  "featureOff": "Integratsiyalar «Yangi imkoniyatlar» kaliti yoqilganda ochiladi. Direktor uni Sozlamalarda yoqadi.",
+  "masterKeyMissingTitle": "Serverda kalitlarni shifrlash sozlanmagan",
+  "masterKeyMissingText": "Hozircha kalit kiritib boʻlmaydi. Administrator YUZPLUS_INTEGRATION_MASTER_KEY ni sozlasin.",
+  "noBranchTitle": "Filial tanlanmagan",
+  "noBranchText": "Tepada filialni tanlang — kalit har filial STIR’i uchun alohida.",
+  "tin": "STIR {tin}",
+  "provider": {
+    "ASL_BELGISI": "Asl Belgisi",
+    "DIDOX": "Didox"
+  },
+  "about": {
+    "ASL_BELGISI": "Markirovka kodlarini fakturadan oldin tekshirish. Faqat oʻqiydi — davlat tizimida hech narsa oʻzgarmaydi.",
+    "DIDOX": "Hisob-fakturalarni elektron yuborish va imzolash."
+  },
+  "status": {
+    "notConnected": "Ulanmagan",
+    "connected": "Ulangan",
+    "error": "Xato",
+    "comingSoon": "Tez kunda"
+  },
+  "comingSoonText": "Bu integratsiya tez kunda qoʻshiladi. Hozircha ulab boʻlmaydi.",
+  "key": "Kalit",
+  "noKey": "Kiritilmagan",
+  "expires": "Muddati",
+  "unknown": "Nomaʼlum",
+  "expired": "Muddati oʻtgan",
+  "daysLeft": "{days} kun qoldi",
+  "lastCheck": "Oxirgi tekshiruv",
+  "never": "Hali tekshirilmagan",
+  "connectedBy": "Ulagan",
+  "connectedByValue": "{name}, {date}",
+  "lastErrorTitle": "Oxirgi tekshiruvda xato",
+  "check": "Ulanishni tekshirish",
+  "checkOk": "{name}: ulanish ishlayapti",
+  "checkFailed": "{name}: ulanishda xato",
+  "enterKey": "Kalitni kiritish",
+  "replaceKey": "Kalitni almashtirish",
+  "disconnect": "Uzish",
+  "keyDialogTitle": "{name} kaliti",
+  "keyDialogText": "{branch} filiali (STIR {tin}) uchun Asl Belgisi kabinetida yaratilgan API kalitni kiriting.",
+  "keyLabel": "API kalit",
+  "keyHint": "Saqlangach kalit koʻrsatilmaydi — faqat oxirgi 4 belgisi.",
+  "keySafety": "Kalit shifrlangan holda saqlanadi va logga yozilmaydi.",
+  "keyProblem": {
+    "empty": "Kalitni kiriting.",
+    "spaces": "Kalitda boʻsh joy boʻlmasligi kerak. Uni kabinetdan qayta nusxalang.",
+    "length": "Kalit 8–512 belgidan iborat boʻlishi kerak. Toʻliq nusxalanganini tekshiring."
+  },
+  "saveAndCheck": "Saqlash va tekshirish",
+  "connected": "{name} ulandi",
+  "savedWithError": "{name}: kalit saqlandi, lekin tekshiruvda xato",
+  "disconnectTitle": "{name}ni uzish",
+  "disconnectText": "{branch} filialining kaliti bazadan oʻchiriladi. Qayta ulash uchun kalitni yana kiritish kerak boʻladi.",
+  "disconnected": "{name} uzildi"
+}
