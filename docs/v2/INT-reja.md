@@ -91,3 +91,12 @@ PDF: https://help.crpt-turon.uz/hc/en-us/article_attachments/50850611073041
 | Bizdagi kodlar roʻyxati | `/public/api/cod/exports` (+ status, result) | Observer («Marking Codes») | 100 / s (10 ga tushadi) |
 
 **ISHLATMAYMIZ (yozadigan usullar):** kod buyurtmasi, qoʻllash/agregatsiya/disagregatsiya hisobotlari, kod maʼlumotini tuzatish, kod oʻtkazish soʻrovi, AIC. Mijoz kalitida ularning rollari ham berilmasin.
+
+## 10. Didox javobi va API hujjati (22.12.2026 15:51 — akkaunt menejeri Telegram’da; hujjat https://api-docs.didox.uz/ru/home, ochiq)
+**Narx va token:** hamkor tokeni 250 000 soʻm/oy — 1 mln soʻrovgacha; oshsa har 100 000 soʻrovga +30 000 soʻm/oy. Bitta tokenni bir nechta korxonaga ishlatish mumkin. Ariza (PDF, muhr/imzo) — **toʻlaydigan korxona nomidan**. 8-boʻlimdagi 1- va 2-savol — javob olindi.
+**Ariza IP soʻraydi** (test va production). Railway’da doimiy chiqish IP faqat Pro tarifda → IP majburiymi, Didox’dan aniqlansin.
+**Serverlar:** sinov `https://testapi3.didox.uz/`, production `https://api-partners.didox.uz/`. Har soʻrovda `Partner-Authorization` + `user-key`.
+**Kirish:** `POST /v1/auth/{taxId}/token/{locale}` — E-IMZO imzosi bilan, **parolsiz**; token 360 daqiqa. Parol bilan usul bor, lekin ISHLATILMAYDI (parol saqlanmaydi).
+**Imzo:** E-IMZO brauzerdan (`wss://127.0.0.1:64443`, `create_pkcs7`) → `POST /v1/dsvs/timestamp` → `POST /v1/documents/{id}/sign`. ERI buxgalter kompyuterida qoladi. Birinchi imzodan oldin Didox ofertasi imzolangan boʻlishi shart. Kiruvchi hujjat uchun E-IMZO ≥ 6.3.5.
+**Hujjat:** `POST /v1/documents/{docType}/create/{locale}` — qoralama. Turlar: **008 — ESF (FARM)**, 002 — aktsiz ESF. 008 da `Serial`, `BaseSumma` (bazaviy narx), `ProfitRate`, `DispenseType`, `HasMarking`, `Marks`. Roʻyxat/holat — `GET /v2/documents` (1 hamkor imzosini kutadi, 3 imzolangan, 4 rad etilgan, 40 haqiqiy emas); webhook hujjatda koʻrilmadi → soʻrab turiladi, soʻrovlar soni 1 mln chegarasiga hisoblansin.
+**Hali ochiq (Didox’dan soʻraladi):** `Marks` toʻldirilgan namunasi (dona/quti kodlari); toʻlov qachondan boshlanadi va sinov bepulmi; IP majburiymi; hujjat uchun alohida toʻlov (mijoz tarifi) qoladimi; koʻp fakturani birdan imzolash.
