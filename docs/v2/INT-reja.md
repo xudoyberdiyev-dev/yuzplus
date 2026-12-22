@@ -108,3 +108,9 @@ PDF: https://help.crpt-turon.uz/hc/en-us/article_attachments/50850611073041
 - Hali javobsiz: `Marks` namunasi, hujjat boʻyicha alohida tarif, koʻp fakturani birdan imzolash, YaTT nomidan ariza, test serverida kirish uchun korxona/ERI.
 - Test token GitHub Secrets’ga (`DIDOX_TEST_PARTNER_TOKEN`) egasi tomonidan qoʻyiladi; bulut sessiyasidan testapi3’ga tarmoq yopiq boʻlishi mumkin → sinov GitHub Actions orqali. Chatga va kodga yozilmaydi.
 - INT-2 sharti: INT-0 tugagan + test token kelgan. 2 oylik muddat token berilgan kundan → token INT-0 tayyor boʻlganda olinsa yaxshi.
+
+### 10.2 Didoxning uchinchi javobi (22.12.2026 16:47)
+- YaTT nomidan ariza — **mumkin**. Shartnoma tuziladi; bepul 2 oy **shartnomadan keyin** boshlanadi.
+- Test serveriga kirish — yoʻriqnoma test token bilan birga beriladi. Shartnomadan keyin Didox dasturchilari bor texnik guruh ochiladi — `Marks` formati va koʻp fakturani imzolash oʻsha yerda soʻraladi.
+- Toʻlov: 250 000 soʻm/oy, 1 mln soʻrov. Hujjat boʻyicha korxona tarifi alohida qoladimi — **aniq javob yoʻq**, shartnoma matnidan tekshirilsin.
+- Shartnoma imzolanishidan oldin tekshiriladi: toʻlov boshlanish sanasi, avtomatik uzayish, bekor qilish, 2 oydan keyin majburiyat, narx oʻzgarishi, javobgarlik, maʼlumot maxfiyligi.
