@@ -15743,6 +15743,11 @@ export interface components {
             price?: string;
             /** Format: int32 */
             qty: number;
+            /**
+             * Format: int32
+             * @description KS5: miqdor aniqligi (birlik scale 0..3; null — 0) — qty kichik birlikda (haqiqiy × 10^scale)
+             */
+            qtyScale?: number;
             /** @description FT2: fakturadan olib tashlangan (faylga chiqmaydi) */
             removed?: boolean;
             /** @description Серия (partiya) */

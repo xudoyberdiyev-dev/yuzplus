@@ -2,6 +2,7 @@ package uz.yuzplus.sales.order;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.inventory.StockReservations;
+import uz.yuzplus.shared.pdf.PdfFormat;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.db.Rows;
@@ -120,7 +122,14 @@ class OrderInvoiceForms {
             @Pattern(regexp = "ROW|SECTION") String kind,
             @Schema(nullable = true, description = "FT2: fakturadan olib tashlangan (faylga chiqmaydi)") Boolean removed,
             @Schema(nullable = true, description = "FT4: qoʻshilgan ustunlar kataklari — kalit → matn") @Size(max = MAX_EXTRA_COLUMNS)
-            Map<String, @Size(max = 200) String> extra) {}
+            Map<String, @Size(max = 200) String> extra,
+            @Schema(nullable = true, description = "KS5: miqdor aniqligi (birlik scale 0..3; null — 0) — qty kichik birlikda (haqiqiy × 10^scale)")
+            @Min(0) @Max(3) Integer qtyScale) {}
+
+    /** KS5: qator miqdor aniqligi (null — 0). */
+    static int scaleOf(FormRow r) {
+        return r.qtyScale() == null ? 0 : r.qtyScale();
+    }
 
     static boolean isSection(FormRow r) {
         return "SECTION".equals(r.kind());
@@ -131,7 +140,7 @@ class OrderInvoiceForms {
     }
 
     static FormRow sectionRow(String title) {
-        return new FormRow(null, null, title, null, null, 0, null, null, null, null, null, null, "SECTION", null, null);
+        return new FormRow(null, null, title, null, null, 0, null, null, null, null, null, null, "SECTION", null, null, null);
     }
 
     record InvoiceForms(
@@ -213,10 +222,10 @@ class OrderInvoiceForms {
     /** Asl qatorlar: har buyurtma qatori × sof yig'ilgan partiya; yig'ilmagan qator — partiyasiz bitta qator. */
     List<FormRow> original(long orderId, long warehouseId) {
         record Raw(long lineId, int lineNo, String area, String farmId, String name, String manufacturer, String unit, int lineQty, BigDecimal price,
-                String series, Date expiry, Integer pickedQty) {}
+                String series, Date expiry, Integer pickedQty, int scale) {}
         List<Raw> raw = jdbc.sql("""
                 SELECT l.id, l.line_no, pl.location AS area, p.farm_id, p.name, m.name AS manufacturer, coalesce(u.short_name, u.name) AS unit, l.qty,
-                       l.price, b.number AS series, b.expiry_date, t.qty AS picked
+                       l.price, b.number AS series, b.expiry_date, t.qty AS picked, coalesce(u.scale, 0) AS qty_scale
                 FROM sales_order_line l
                 JOIN product p ON p.id = l.product_id
                 LEFT JOIN manufacturer m ON m.id = p.manufacturer_id
@@ -236,14 +245,14 @@ class OrderInvoiceForms {
                 .param("w", warehouseId)
                 .query((rs, n) -> new Raw(rs.getLong("id"), rs.getInt("line_no"), rs.getString("area"), rs.getString("farm_id"), rs.getString("name"),
                         rs.getString("manufacturer"), rs.getString("unit"), rs.getInt("qty"), rs.getBigDecimal("price"), rs.getString("series"),
-                        rs.getDate("expiry_date"), Rows.intOrNull(rs, "picked")))
+                        rs.getDate("expiry_date"), Rows.intOrNull(rs, "picked"), rs.getInt("qty_scale")))
                 .list();
         List<FormRow> out = new ArrayList<>();
         for (Raw r : raw) {
             int qty = r.pickedQty() == null ? r.lineQty() : r.pickedQty();
             BigDecimal price = r.price() == null ? BigDecimal.ZERO : r.price();
             out.add(row(r.area(), r.farmId(), r.name(), r.manufacturer(), r.series(), qty,
-                    r.expiry() == null ? null : DMY.format(r.expiry().toLocalDate()), r.unit(), price));
+                    r.expiry() == null ? null : DMY.format(r.expiry().toLocalDate()), r.unit(), price, r.scale()));
         }
         return out;
     }
@@ -254,10 +263,11 @@ class OrderInvoiceForms {
      * Yetmagan qism — partiyasiz qator {@code shortage} bilan.
      */
     private List<FormRow> fefoRows(Head h) {
-        record Line(long id, long productId, String area, String farmId, String name, String manufacturer, String unit, int qty, BigDecimal price) {}
+        record Line(long id, long productId, String area, String farmId, String name, String manufacturer, String unit, int qty, BigDecimal price,
+                int scale) {}
         List<Line> lines = jdbc.sql("""
                 SELECT l.id, l.product_id, pl.location AS area, p.farm_id, p.name, m.name AS manufacturer, coalesce(u.short_name, u.name) AS unit,
-                       l.qty, l.price
+                       l.qty, l.price, coalesce(u.scale, 0) AS qty_scale
                 FROM sales_order_line l
                 JOIN product p ON p.id = l.product_id
                 LEFT JOIN manufacturer m ON m.id = p.manufacturer_id
@@ -268,7 +278,8 @@ class OrderInvoiceForms {
                 .param("o", h.id())
                 .param("w", h.warehouseId())
                 .query((rs, n) -> new Line(rs.getLong("id"), rs.getLong("product_id"), rs.getString("area"), rs.getString("farm_id"),
-                        rs.getString("name"), rs.getString("manufacturer"), rs.getString("unit"), rs.getInt("qty"), rs.getBigDecimal("price")))
+                        rs.getString("name"), rs.getString("manufacturer"), rs.getString("unit"), rs.getInt("qty"), rs.getBigDecimal("price"),
+                        rs.getInt("qty_scale")))
                 .list();
         record Part(long batchId, int qty) {}
         Map<Long, List<Part>> byLine = new java.util.HashMap<>();
@@ -330,13 +341,13 @@ class OrderInvoiceForms {
             for (Part x : byLine.getOrDefault(l.id(), List.of())) {
                 Batch b = batches.get(x.batchId());
                 FormRow r = row(l.area(), l.farmId(), l.name(), l.manufacturer(), b.number(), x.qty(), b.expiry() == null ? null : DMY.format(b.expiry()),
-                        l.unit(), price);
+                        l.unit(), price, l.scale());
                 out.add(withHint(r, hint, null));
                 covered += x.qty();
             }
             if (covered < l.qty()) {
                 int missing = l.qty() - covered;
-                out.add(withHint(row(l.area(), l.farmId(), l.name(), l.manufacturer(), null, missing, null, l.unit(), price), null, missing));
+                out.add(withHint(row(l.area(), l.farmId(), l.name(), l.manufacturer(), null, missing, null, l.unit(), price, l.scale()), null, missing));
             }
         }
         return out;
@@ -344,7 +355,7 @@ class OrderInvoiceForms {
 
     private static FormRow withHint(FormRow r, String hint, Integer shortage) {
         return new FormRow(r.area(), r.farmId(), r.name(), r.manufacturer(), r.series(), r.qty(), r.expiry(), r.unit(), r.price(), r.total(), hint, shortage,
-                r.kind(), r.removed(), r.extra());
+                r.kind(), r.removed(), r.extra(), r.qtyScale());
     }
 
     /** O25: chop etishdagi «Серия» katagi — zahira/taklif belgisi yoki «Етишмайди: N». */
@@ -361,21 +372,23 @@ class OrderInvoiceForms {
     static final String FEFO_NOTE = "Серия ва муддат — тизим таклифи (FEFO). Йиғувчи бошқа партиядан олса, панелда «Бошқа партиядан олдим» ни танлайди.";
 
     private static FormRow row(String area, String farmId, String name, String manufacturer, String series, int qty, String expiry, String unit,
-            BigDecimal price) {
+            BigDecimal price, int scale) {
         BigDecimal p = price.setScale(2, RoundingMode.HALF_UP);
+        // KS5: jami = narx × miqdor / 10^aniqlik, HALF_UP (Money.times bilan bir xil)
         return new FormRow(area, farmId, name, manufacturer, series, qty, expiry, unit, p.toPlainString(),
-                p.multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP).toPlainString(), null, null, null, null, null);
+                p.multiply(BigDecimal.valueOf(qty)).movePointLeft(scale).setScale(2, RoundingMode.HALF_UP).toPlainString(), null, null, null, null, null,
+                scale == 0 ? null : scale);
     }
 
     private static FormRow hidePrice(FormRow r) {
         return new FormRow(r.area(), r.farmId(), r.name(), r.manufacturer(), r.series(), r.qty(), r.expiry(), r.unit(), null, null, r.batchHint(),
-                r.shortage(), r.kind(), r.removed(), r.extra());
+                r.shortage(), r.kind(), r.removed(), r.extra(), r.qtyScale());
     }
 
     private static FormRow withFlags(FormRow r, String kind, boolean removed, Map<String, String> extra) {
         return new FormRow(r.area(), r.farmId(), r.name(), r.manufacturer(), r.series(), r.qty(), r.expiry(), r.unit(), r.price(), r.total(),
                 r.batchHint(), r.shortage(), "SECTION".equals(kind) ? "SECTION" : null, removed ? Boolean.TRUE : null,
-                extra == null || extra.isEmpty() ? null : extra);
+                extra == null || extra.isEmpty() ? null : extra, r.qtyScale());
     }
 
     /**
@@ -445,14 +458,15 @@ class OrderInvoiceForms {
 
     private List<FormRow> saved(long orderId) {
         return jdbc.sql("""
-                SELECT area, farm_id, name, manufacturer, series, qty, expiry, unit, price, kind, removed, extra::text AS extra
+                SELECT area, farm_id, name, manufacturer, series, qty, expiry, unit, price, kind, removed, extra::text AS extra, qty_scale
                 FROM order_invoice_edit_row WHERE order_id = :o ORDER BY pos""")
                 .param("o", orderId)
                 .query((rs, n) -> {
                     boolean section = "SECTION".equals(rs.getString("kind"));
                     FormRow base = section ? sectionRow(rs.getString("name"))
                             : row(rs.getString("area"), rs.getString("farm_id"), rs.getString("name"), rs.getString("manufacturer"),
-                                    rs.getString("series"), rs.getInt("qty"), rs.getString("expiry"), rs.getString("unit"), rs.getBigDecimal("price"));
+                                    rs.getString("series"), rs.getInt("qty"), rs.getString("expiry"), rs.getString("unit"), rs.getBigDecimal("price"),
+                                    rs.getInt("qty_scale"));
                     return withFlags(base, rs.getString("kind"), rs.getBoolean("removed"), read(rs.getString("extra"), EXTRA, Map.of()));
                 })
                 .list();
@@ -564,8 +578,8 @@ class OrderInvoiceForms {
             }
             jdbc.sql("""
                     INSERT INTO order_invoice_edit_row (order_id, pos, area, farm_id, name, manufacturer, series, qty, expiry, unit, price, kind, removed,
-                                                        extra)
-                    VALUES (:o, :p, :area, :farm, :name, :man, :ser, :qty, :exp, :unit, :price, :kind, :removed, CAST(:extra AS jsonb))""")
+                                                        extra, qty_scale)
+                    VALUES (:o, :p, :area, :farm, :name, :man, :ser, :qty, :exp, :unit, :price, :kind, :removed, CAST(:extra AS jsonb), :scale)""")
                     .param("o", id)
                     .param("p", ++pos)
                     .param("kind", section ? "SECTION" : "ROW")
@@ -577,6 +591,7 @@ class OrderInvoiceForms {
                     .param("man", blank(r.manufacturer()))
                     .param("ser", blank(r.series()))
                     .param("qty", r.qty())
+                    .param("scale", section ? 0 : scaleOf(r))
                     .param("exp", blank(r.expiry()))
                     .param("unit", blank(r.unit()))
                     .param("price", r.price() == null || section ? BigDecimal.ZERO : new BigDecimal(r.price()))
@@ -691,7 +706,7 @@ class OrderInvoiceForms {
     private static boolean same(FormRow a, FormRow b) {
         return java.util.Objects.equals(blank(a.area()), blank(b.area())) && java.util.Objects.equals(blank(a.farmId()), blank(b.farmId()))
                 && a.name().strip().equals(b.name().strip()) && java.util.Objects.equals(blank(a.manufacturer()), blank(b.manufacturer()))
-                && java.util.Objects.equals(blank(a.series()), blank(b.series())) && a.qty() == b.qty()
+                && java.util.Objects.equals(blank(a.series()), blank(b.series())) && a.qty() == b.qty() && scaleOf(a) == scaleOf(b)
                 && java.util.Objects.equals(blank(a.expiry()), blank(b.expiry())) && java.util.Objects.equals(blank(a.unit()), blank(b.unit()))
                 && (a.price() == null || b.price() == null || new BigDecimal(a.price()).compareTo(new BigDecimal(b.price())) == 0)
                 && isSection(a) == isSection(b) && isRemoved(a) == isRemoved(b)
@@ -771,42 +786,55 @@ class OrderInvoiceForms {
     }
 
     /** FT3: chop etish qatori — ROW (mahsulot, {@code no} — tartib raqami), SECTION (boʻlim nomi), SUBTOTAL («Бўлим жами»). */
-    record PrintLine(String kind, FormRow row, int no, String title, long qty, BigDecimal sum) {}
+    record PrintLine(String kind, FormRow row, int no, String title, List<PdfFormat.Qty> qty, BigDecimal sum) {}
 
-    record PrintBody(List<PrintLine> lines, long qty, BigDecimal sum) {}
+    record PrintBody(List<PrintLine> lines, List<PdfFormat.Qty> qty, BigDecimal sum) {}
+
+    /** KS5: jami miqdor Excel katagi uchun — hamma qator bir xil aniqlikda boʻlsa son, aks holda null (matn chiqadi). */
+    static BigDecimal qtyNumber(List<PdfFormat.Qty> qty) {
+        if (qty.stream().map(PdfFormat.Qty::scale).distinct().count() > 1) {
+            return null;
+        }
+        int sc = qty.isEmpty() ? 0 : qty.getFirst().scale();
+        return BigDecimal.valueOf(qty.stream().mapToLong(PdfFormat.Qty::qty).sum(), sc);
+    }
+
+    private static PdfFormat.Qty qtyOf(FormRow r) {
+        return new PdfFormat.Qty(r.qty(), scaleOf(r), r.unit());
+    }
 
     /** Olib tashlangan qatorlarsiz; boʻsh boʻlim chiqmaydi; jami — faqat chiqadigan qatorlardan. */
     static PrintBody printBody(InvoiceForms f, FormType type) {
         List<PrintLine> out = new ArrayList<>();
-        long qty = 0;
+        List<PdfFormat.Qty> qty = new ArrayList<>();
         BigDecimal sum = BigDecimal.ZERO;
         int n = 0;
         String section = null;
         List<PrintLine> buf = new ArrayList<>();
-        long sQty = 0;
+        List<PdfFormat.Qty> sQty = new ArrayList<>();
         BigDecimal sSum = BigDecimal.ZERO;
         List<FormRow> rows = new ArrayList<>(printRows(f, type));
         rows.add(sectionRow(""));
         for (FormRow r : rows) {
             if (isSection(r)) {
                 if (section != null && !buf.isEmpty()) {
-                    out.add(new PrintLine("SECTION", null, 0, section, 0, BigDecimal.ZERO));
+                    out.add(new PrintLine("SECTION", null, 0, section, List.of(), BigDecimal.ZERO));
                     out.addAll(buf);
-                    out.add(new PrintLine("SUBTOTAL", null, 0, "Бўлим жами", sQty, sSum));
+                    out.add(new PrintLine("SUBTOTAL", null, 0, "Бўлим жами", List.copyOf(sQty), sSum));
                 } else {
                     out.addAll(buf);
                 }
                 buf.clear();
                 section = r.name();
-                sQty = 0;
+                sQty.clear();
                 sSum = BigDecimal.ZERO;
                 continue;
             }
             BigDecimal total = r.total() == null ? BigDecimal.ZERO : new BigDecimal(r.total());
-            buf.add(new PrintLine("ROW", r, ++n, null, r.qty(), total));
-            sQty += r.qty();
+            buf.add(new PrintLine("ROW", r, ++n, null, List.of(qtyOf(r)), total));
+            sQty.add(qtyOf(r));
             sSum = sSum.add(total);
-            qty += r.qty();
+            qty.add(qtyOf(r));
             sum = sum.add(total);
         }
         return new PrintBody(out, qty, sum);
@@ -887,7 +915,7 @@ class OrderInvoiceForms {
                         cell.setCellStyle(qty);
                     }
                     case "qty" -> {
-                        cell.setCellValue(x.qty());
+                        cell.setCellValue(BigDecimal.valueOf(x.qty(), scaleOf(x)).doubleValue());
                         cell.setCellStyle(qty);
                     }
                     case "price" -> {
@@ -933,14 +961,19 @@ class OrderInvoiceForms {
     }
 
     /** «Жами», «Бўлим жами» yoki boʻlim sarlavhasi qatori: matn birinchi katakda, soni va summa — oʻz ustunida. */
-    private static void totals(Row row, int cols, CellStyle text, CellStyle money, String title, int qtyCol, long qty, int sumCol, BigDecimal sum,
-            boolean withNumbers) {
+    private static void totals(Row row, int cols, CellStyle text, CellStyle money, String title, int qtyCol, List<PdfFormat.Qty> qty, int sumCol,
+            BigDecimal sum, boolean withNumbers) {
         for (int i = 0; i < cols; i++) {
             row.createCell(i).setCellStyle(text);
         }
         row.getCell(0).setCellValue(title);
         if (withNumbers && qtyCol > 0) {
-            row.getCell(qtyCol).setCellValue(qty);
+            BigDecimal q = qtyNumber(qty);
+            if (q == null) {
+                row.getCell(qtyCol).setCellValue(PdfFormat.qtyTotal(qty)); // KS5: dona + kg — matn
+            } else {
+                row.getCell(qtyCol).setCellValue(q.doubleValue());
+            }
         }
         if (withNumbers && sumCol > 0) {
             row.getCell(sumCol).setCellValue(sum.doubleValue());
