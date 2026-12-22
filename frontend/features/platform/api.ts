@@ -147,6 +147,47 @@ export function useTariffs(enabled: boolean) {
   });
 }
 
+/** SA2: kompaniya tarifini oʻzgartirish (sabab majburiy); tarifga kirmagan modullar oʻchadi. */
+export function useCompanyTariff() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, tariff, reason }: { id: number; tariff: string; reason: string }) => {
+      await ensureCsrf();
+      return unwrap(api.PUT("/api/platform/companies/{id}/tariff", { params: { path: { id } }, body: { tariff, reason } }));
+    },
+    onSuccess: (_r, { id }) => {
+      void qc.invalidateQueries({ queryKey: PLATFORM_COMPANIES_KEY });
+      void qc.invalidateQueries({ queryKey: platformCompanyKey(id) });
+      void qc.invalidateQueries({ queryKey: platformModulesKey(id) });
+      void qc.invalidateQueries({ queryKey: ["platform", "tariffs"] });
+      void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}
+
+/** SA2: sinovni uzaytirish (jami ≤ 30 kun, sabab majburiy). */
+export function useCompanyTrial() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, days, reason }: { id: number; days: number; reason: string }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/companies/{id}/trial", { params: { path: { id } }, body: { days, reason } }));
+    },
+    onSuccess: (_r, { id }) => {
+      void qc.invalidateQueries({ queryKey: PLATFORM_COMPANIES_KEY });
+      void qc.invalidateQueries({ queryKey: platformCompanyKey(id) });
+      void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}
+
+/** SA2: sinovga yana necha kun qoʻshish mumkin (yaratilgandan jami 30 kun). */
+export function trialDaysLeft(createdAt: string, trialEndsAt: string | null | undefined): number {
+  if (!trialEndsAt) return 0;
+  const used = Math.round((new Date(trialEndsAt).getTime() - new Date(createdAt).getTime()) / 86_400_000);
+  return Math.max(0, 30 - used);
+}
+
 export function useCompanyStatus() {
   const qc = useQueryClient();
   return useMutation({

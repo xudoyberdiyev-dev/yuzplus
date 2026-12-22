@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Building2, CircleCheck, CirclePause, Clock, GitBranch, Users } from "lucide-react";
+import { ArrowLeft, Building2, CircleCheck, CirclePause, Clock, GitBranch, Timer, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,8 +17,9 @@ import { AuditTable } from "@/features/platform/audit-table";
 import { industryLabel } from "@/features/platform/industry";
 import { ModulesCard } from "@/features/platform/modules-card";
 import { PlatformPage } from "@/features/platform/platform-shell";
+import { TariffCard } from "@/features/platform/tariff-card";
 import { ApiError } from "@/lib/api/client";
-import { formatDateTime, formatQuantity } from "@/lib/format";
+import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 
 /**
  * Super admin: kompaniya kartasi (SA0-5). Faqat umumiy holat — xodimlar, filiallar, oxirgi faollik va platforma amallari.
@@ -78,7 +79,11 @@ export function CompanyCardScreen({ id }: { id: number }) {
               <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
                 <div className="flex flex-wrap items-center gap-[10px]">
                   <h1 className="text-page-title">{c.name}</h1>
-                  {c.status === "SUSPENDED" ? (
+                  {c.status === "TRIAL" ? (
+                    <Badge tone="info" icon={Timer}>
+                      {c.trialEndsAt ? t("statusTrialUntil", { date: formatDate(new Date(c.trialEndsAt)) }) : t("statusTrial")}
+                    </Badge>
+                  ) : c.status === "SUSPENDED" ? (
                     <Badge tone="neutral" icon={CirclePause}>
                       {t("statusSuspended")}
                     </Badge>
@@ -129,6 +134,8 @@ export function CompanyCardScreen({ id }: { id: number }) {
               </dl>
               <p className="mt-[16px] text-caption text-text-secondary">{t("privacyNote")}</p>
             </Card>
+
+            <TariffCard company={c} permissions={me.data?.permissions ?? []} />
 
             <ModulesCard companyId={c.id} />
 
