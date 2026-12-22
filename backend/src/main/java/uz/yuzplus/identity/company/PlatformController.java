@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -108,7 +110,8 @@ class PlatformController {
 
     record TermChange(@Schema(nullable = true, description = "null — avtomatik", allowableValues = {"dori", "tovar", "mahsulot"}) String term) {}
 
-    record StatusChange(@NotNull Status status) {
+    record StatusChange(@NotNull Status status,
+            @Schema(nullable = true, description = "SA2-4: sabab (kartadan majburiy; auditga yoziladi)") @Size(max = 500) String reason) {
         enum Status { ACTIVE, SUSPENDED }
     }
 
@@ -120,10 +123,12 @@ class PlatformController {
     private final Clock clock;
     private final TenantRoles roles;
     private final Features features;
+    private final TransactionTemplate tx;
 
     PlatformController(PlatformAdmins admins, PasswordEncoder encoder, CompanyProvisioner provisioner, JdbcClient jdbc, Tenants tenants,
-            Clock clock, TenantRoles roles, Features features) {
+            Clock clock, TenantRoles roles, Features features, TransactionTemplate tx) {
         this.features = features;
+        this.tx = tx;
         this.roles = roles;
         this.admins = admins;
         this.encoder = encoder;
@@ -275,14 +280,20 @@ class PlatformController {
         if (id == Tenant.DEFAULT.companyId() && body.status() == StatusChange.Status.SUSPENDED) {
             throw YuzplusException.conflict("platform.mainCompany");
         }
-        int n = TenantContext.callPlatform(() -> jdbc.sql(
-                        "UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1 WHERE id = :c")
-                .param("s", body.status().name()).param("c", id).update());
-        if (n == 0) {
-            throw YuzplusException.notFound("error.notFound");
-        }
+        String reason = body.reason() == null ? "" : body.reason().strip();
+        long me = admins.currentAccountId();
+        // holat va audit — bitta tranzaksiyada (audit yozilmasa holat ham oʻzgarmaydi)
+        TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
+            int n = jdbc.sql("UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1 WHERE id = :c")
+                    .param("s", body.status().name()).param("c", id).update();
+            if (n == 0) {
+                throw YuzplusException.notFound("error.notFound");
+            }
+            admins.audit(me, "platform.companyStatus", id,
+                    reason.isEmpty() ? Map.of("status", body.status().name()) : Map.of("status", body.status().name(), "reason", reason),
+                    request.getRemoteAddr());
+        }));
         tenants.invalidate();
-        admins.audit(admins.currentAccountId(), "platform.companyStatus", id, Map.of("status", body.status().name()), request.getRemoteAddr());
         return companies();
     }
 
