@@ -448,15 +448,13 @@ class ReceiptIT {
         assertThat(debt(p.branchId(), sup)).isEqualTo("15130.67");
         assertThat(stock(p.main(), sugar)).isEqualTo(1200);
         assertThat(stock(p.quarantine(), sugar)).isEqualTo(13);
-        // KS5-5: qoldiq qiymati (qoldiqlar ekrani) — har qator tannarx × miqdor / 10^aniqlik, HALF_UP
-        String cost = jdbc.sql("SELECT cost::text FROM batch WHERE product_id = :p").param("p", sugar).query(String.class).single();
-        String sugarName = jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", sugar).query(String.class).single();
-        uz.yuzplus.shared.money.Money value = uz.yuzplus.shared.money.Money.of(cost).times(1200, 3)
-                .plus(uz.yuzplus.shared.money.Money.of(cost).times(13, 3));
-        mvc.perform(get("/api/stock/products").param("q", sugarName).param("branchId", String.valueOf(p.branchId())).cookie(admin))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].total").value(1213))
-                .andExpect(jsonPath("$.items[0].costSum").value(value.toString()));
+        try {
+            stockValueUsesUnitScale(admin, p, sugar);
+        } finally {
+            // Ochiq qarz boshqa testlardagi muddat eslatmalariga aralashmasin (tekshiruv yiqilsa ham)
+            send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"KS5 sinov\"}").andExpect(status().isOk());
+        }
+        assertThat(debt(p.branchId(), sup)).isEqualTo("0.00");
         // SQL funksiyasi Java bilan bir xil: butun birlikda price × qty, kasrda HALF_UP 2 xona
         assertThat(jdbc.sql("SELECT yuzplus_qty_amount(10000.55, 1250, :p)::text").param("p", sugar).query(String.class).single())
                 .isEqualTo("12500.69");
@@ -473,9 +471,18 @@ class ReceiptIT {
                     .param("pr", price).param("q", q).param("p", sugar).query(String.class).single();
             assertThat(sql).isEqualTo(uz.yuzplus.shared.money.Money.of(price).times(q, 3).amount().toPlainString());
         }
-        // Ochiq qarz boshqa testlardagi muddat eslatmalariga aralashmasin
-        send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"KS5 sinov\"}").andExpect(status().isOk());
-        assertThat(debt(p.branchId(), sup)).isEqualTo("0.00");
+    }
+
+    /** KS5-5: qoldiq qiymati (qoldiqlar ekrani) — har qator tannarx × miqdor / 10^aniqlik, HALF_UP. */
+    private void stockValueUsesUnitScale(Cookie admin, Place p, long sugar) throws Exception {
+        String cost = jdbc.sql("SELECT cost::text FROM batch WHERE product_id = :p").param("p", sugar).query(String.class).single();
+        String sugarCode = jdbc.sql("SELECT code FROM product WHERE id = :p").param("p", sugar).query(String.class).single();
+        uz.yuzplus.shared.money.Money value = uz.yuzplus.shared.money.Money.of(cost).times(1200, 3)
+                .plus(uz.yuzplus.shared.money.Money.of(cost).times(13, 3));
+        mvc.perform(get("/api/stock/products").param("q", sugarCode).param("branchId", String.valueOf(p.branchId())).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].total").value(1213))
+                .andExpect(jsonPath("$.items[0].costSum").value(value.toString()));
     }
 
     @Test
