@@ -53,6 +53,16 @@ public class Warehouses {
         if (duplicate) {
             throw YuzplusException.conflict("warehouse.duplicateName", name.strip());
         }
+        // SA2-2: tarif limiti (qatʼiy). Kompaniya qatori qulflanadi — parallel yaratishda ham limitdan oshmaydi.
+        Integer limit = jdbc.sql("SELECT max_warehouses FROM company ORDER BY id LIMIT 1 FOR UPDATE")
+                .query((rs, n) -> rs.getObject(1, Integer.class)).list().stream().filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
+        if (limit != null) {
+            long active = jdbc.sql("SELECT count(*) FROM warehouse WHERE active").query(Long.class).single();
+            if (active >= limit) {
+                throw YuzplusException.conflict("warehouse.tariffLimit", limit);
+            }
+        }
         long id = jdbc.sql("INSERT INTO warehouse (branch_id, name, address) VALUES (:b, :n, :a) RETURNING id")
                 .param("b", branchId)
                 .param("n", name.strip())

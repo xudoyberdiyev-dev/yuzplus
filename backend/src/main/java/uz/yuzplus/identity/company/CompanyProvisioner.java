@@ -96,7 +96,7 @@ public class CompanyProvisioner {
             throw YuzplusException.badRequest("company.trialDays", DEFAULT_TRIAL_DAYS, MAX_TRIAL_DAYS);
         }
         String tinClean = tin == null || tin.isBlank() ? null : tin.strip();
-        record Plan(long id, java.util.List<String> modules) {}
+        record Plan(long id, java.util.List<String> modules, int maxWarehouses) {}
         Plan plan = TenantContext.callPlatform(() -> {
             if (tinClean != null) {
                 String taken = jdbc.sql("SELECT name FROM platform.company WHERE tin = :t LIMIT 1").param("t", tinClean)
@@ -106,10 +106,10 @@ public class CompanyProvisioner {
                 }
             }
             return jdbc.sql("""
-                            SELECT id, modules FROM platform.tariff
+                            SELECT id, modules, max_warehouses FROM platform.tariff
                             WHERE CASE WHEN CAST(:c AS text) IS NULL THEN id = 3 ELSE code = CAST(:c AS text) AND status = 'ACTIVE' END""")
                     .param("c", tariffCode)
-                    .query((rs, n) -> new Plan(rs.getLong(1), java.util.List.of((String[]) rs.getArray(2).getArray())))
+                    .query((rs, n) -> new Plan(rs.getLong(1), java.util.List.of((String[]) rs.getArray(2).getArray()), rs.getInt(3)))
                     .optional().orElseThrow(() -> YuzplusException.badRequest("company.tariffUnknown"));
         });
         if (clean.isEmpty() || directorName == null || directorName.isBlank()) {
@@ -137,7 +137,7 @@ public class CompanyProvisioner {
             TenantMigrations.migrateCompany(flyway.getConfiguration(), tenant);
             roles.ensure(tenant); // SA0-4: ikkinchi qavat (yoqilgan boʻlsa) — Direktor shu rol bilan yoziladi
             TenantContext.runAs(tenant, () -> {
-                jdbc.sql("INSERT INTO company (name) VALUES (:n)").param("n", clean).update();
+                jdbc.sql("INSERT INTO company (name, max_warehouses) VALUES (:n, :w)").param("n", clean).param("w", plan.maxWarehouses()).update();
                 jdbc.sql("""
                         INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                         SELECT :l, :f, id, :h, true FROM role WHERE code = 'DIRECTOR'""")

@@ -92,11 +92,11 @@ class PlatformTariffController {
     @Operation(summary = "SA2: kompaniya tarifini oʻzgartirish", description = "Sabab majburiy. Yangi tarifga kirmagan yoqilgan modullar "
             + "oʻchiriladi (maʼlumot saqlanadi). Arxivlangan tarifga oʻtkazib boʻlmaydi. Platforma auditiga yoziladi.")
     TariffChanged changeTariff(@PathVariable long id, @Valid @RequestBody TariffChange body, HttpServletRequest request) {
-        record Target(long id, String code, List<String> modules) {}
+        record Target(long id, String code, List<String> modules, int maxWarehouses) {}
         Target target = TenantContext.callPlatform(() -> jdbc.sql(
-                        "SELECT id, code, modules FROM platform.tariff WHERE code = :c AND status = 'ACTIVE'")
+                        "SELECT id, code, modules, max_warehouses FROM platform.tariff WHERE code = :c AND status = 'ACTIVE'")
                 .param("c", body.tariff().strip())
-                .query((rs, n) -> new Target(rs.getLong(1), rs.getString(2), List.of((String[]) rs.getArray(3).getArray())))
+                .query((rs, n) -> new Target(rs.getLong(1), rs.getString(2), List.of((String[]) rs.getArray(3).getArray()), rs.getInt(4)))
                 .optional().orElseThrow(() -> YuzplusException.badRequest("company.tariffUnknown")));
         record Current(String schema, String code) {}
         Current current = TenantContext.callPlatform(() -> jdbc.sql("""
@@ -117,6 +117,8 @@ class PlatformTariffController {
                     throw YuzplusException.conflict("module.markingBusy", busy);
                 }
             }
+            // SA2-2: omborlar limiti «xona»da (mavjud omborlar oʻchirilmaydi — faqat yangisi yaratilmaydi)
+            jdbc.sql("UPDATE company SET max_warehouses = :w").param("w", target.maxWarehouses()).update();
             List<String> off = new ArrayList<>();
             for (CompanyModule m : CompanyModule.values()) {
                 if (target.modules().contains(m.key())) {

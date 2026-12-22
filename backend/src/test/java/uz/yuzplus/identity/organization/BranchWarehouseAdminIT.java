@@ -302,6 +302,28 @@ class BranchWarehouseAdminIT {
     }
 
     @Test
+    void warehouseTariffLimitIsHard() throws Exception {
+        Cookie admin = loginAs("ADMIN", null);
+        long own = branch(admin);
+        long active = jdbc.sql("SELECT count(*) FROM warehouse WHERE active").query(Long.class).single();
+        // SA2-2: limitga yetilgan — yangi ombor yaratilmaydi; limit yoʻq (NULL) — cheklovsiz
+        jdbc.sql("UPDATE company SET max_warehouses = :m").param("m", Math.max(1, active)).update();
+        try {
+            if (active == 0) {
+                mvc.perform(json(post("/api/warehouses"), admin, "{\"branchId\":" + own + ",\"name\":\"Limit birinchi\"}"))
+                        .andExpect(status().isCreated());
+            }
+            mvc.perform(json(post("/api/warehouses"), admin, "{\"branchId\":" + own + ",\"name\":\"Limitdan ortiq\"}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("warehouse.tariffLimit"));
+        } finally {
+            jdbc.sql("UPDATE company SET max_warehouses = NULL").update();
+        }
+        mvc.perform(json(post("/api/warehouses"), admin, "{\"branchId\":" + own + ",\"name\":\"Limitsiz\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void warehouseLifecycleAndPermissions() throws Exception {
         Cookie admin = loginAs("ADMIN", null);
         long own = branch(admin);

@@ -30,4 +30,9 @@ toʻxtatish, karta, modullar, atama), `/admin` sahifalari (oddiy roʻyxat/karta)
   natija ekrani (login + vaqtinchalik parol, bir marta).
 
 ## Holat
-- 22.12 14:00 oyna: reja yozildi; SA2-1 boshlandi.
+- 22.12 14:00 oyna: **SA2-1 ✅** (P9 `platform.tariff` + `company.tariff_id`/`trial_ends_at`; `/api/platform/tariffs`, `PUT …/{id}/tariff`, `POST …/{id}/trial`;
+  roʻyxatda tarif, sinov tugashi, faol filial/ombor soni; tarifda yoʻq modul — 409 `module.notInTariff`; STIR takrorlanmaydi; `PlatformCompanyIT`).
+  **SA2-2 (ombor qismi)** V185 `company.max_warehouses` (yaratishda va tarif oʻzgarganda platforma yozadi; NULL — cheklovsiz, 1-kompaniya),
+  `Warehouses.create` qatʼiy tekshiradi (kompaniya qatori qulflanadi; `warehouse.tariffLimit`). Filial/foydalanuvchi limitidan oshish — faqat belgi (SA3 toʻlovi).
+  **UI:** roʻyxatda Tarif/Filiallar ustunlari va «Sinov · sana gacha»; kartada «Tarif va limitlar», tarifni oʻzgartirish va sinovni uzaytirish modallari,
+  modullar kartasida «tarifga kirmaydi». Qolgan: SA2-2 ERP ogohlantirishi (`/api/me` limits), SA2-3 qidiruv/filtr/eksport, SA2-5 usta (4 qadam).
