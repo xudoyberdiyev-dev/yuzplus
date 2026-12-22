@@ -11,9 +11,11 @@ import { formatDateTime, formatQuantity } from "@/lib/format";
 import { day } from "./orders-page";
 import { buildPickSheet, parseIds } from "./pick-sheet";
 import { PrintShell as Shell, Signatures } from "./print-shell";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 /** Terish varagʻi (/print/picking?ids=1,2): bir necha buyurtma bitta varaqda, zona boʻyicha. */
 export function PickSheetPage() {
+  const { of: scaleOf } = useQtyScale();
   const expiryOn = useExpiryShown();
   const params = useSearchParams();
   const ids = parseIds(params.get("ids"));
@@ -135,9 +137,9 @@ export function PickSheetPage() {
                 </td>
                 <td className="py-1.5 pr-2 font-mono">{r.batch || "—"}</td>
                 {expiryOn ? <td className="py-1.5 pr-2 tabular-nums">{r.expiryDate ? day(r.expiryDate) : "—"}</td> : null}
-                <td className="py-1.5 pr-2 text-right text-subtitle tabular-nums">{formatQuantity(r.qty)}</td>
+                <td className="py-1.5 pr-2 text-right text-subtitle tabular-nums">{formatQuantity(r.qty, scaleOf(r.productId))}</td>
                 <td className="py-1.5 text-caption">
-                  {r.orders.map((o) => `${o.number.slice(-6)} — ${formatQuantity(o.qty)}`).join("; ")}
+                  {r.orders.map((o) => `${o.number.slice(-6)} — ${formatQuantity(o.qty, scaleOf(r.productId))}`).join("; ")}
                 </td>
               </tr>
             ))}

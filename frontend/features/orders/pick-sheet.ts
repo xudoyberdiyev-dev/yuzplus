@@ -4,6 +4,7 @@ type OrderDetail = components["schemas"]["OrderDetail"];
 
 /** Terish varagʻining bitta qatori: zona + partiya boʻyicha jamlangan miqdor, qaysi buyurtmalarga necha dona. */
 export type PickSheetRow = {
+  productId: number;
   zone: string;
   /** O13: mahsulotning ombordagi joyi («A qator · 3-stellaj»); berilmagan — "" */
   location: string;
@@ -73,6 +74,7 @@ export function buildPickSheet(orders: OrderDetail[]): PickSheet {
       for (const r of parts) {
         const key = [r.zone, l.productCode, r.batch].join("\u0000");
         const row = map.get(key) ?? {
+          productId: l.productId,
           zone: r.zone,
           location: l.location ?? "",
           productCode: l.productCode,

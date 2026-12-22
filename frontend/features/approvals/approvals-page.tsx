@@ -23,6 +23,7 @@ import { chips, creditBar, fromTiyin, toMln, visibleOrders, waitLate, waitParts,
 import { useThresholds } from "@/features/settings/thresholds";
 import { DebtConfirmationsBlock } from "./debt-confirmations";
 import { DebtRequestsBlock } from "./debt-requests";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 type View = components["schemas"]["ApprovalsView"];
 type OrderApproval = components["schemas"]["OrderApproval"];
@@ -246,6 +247,7 @@ function ChipRow({ o }: { o: OrderApproval }) {
 }
 
 function Detail({ o, onDone }: { o: OrderApproval; onDone: () => void }) {
+  const { of: scaleOf } = useQtyScale();
   const t = useTranslations("approvals");
   const qc = useQueryClient();
   const credit = useCredit(o.id);
@@ -381,7 +383,7 @@ function Detail({ o, onDone }: { o: OrderApproval; onDone: () => void }) {
             {lines.slice(0, 5).map((l) => (
               <li key={l.id} className="flex justify-between gap-4 border-b border-border py-1.5">
                 <span className="truncate">{l.productName}</span>
-                <span className="tabular shrink-0">{formatQuantity(l.qty)}</span>
+                <span className="tabular shrink-0">{formatQuantity(l.qty, scaleOf(l.productId))}</span>
               </li>
             ))}
             {lines.length > 5 ? <li className="pt-1.5 text-table text-text-secondary">{t("more", { count: lines.length - 5 })}</li> : null}

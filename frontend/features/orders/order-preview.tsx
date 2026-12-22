@@ -10,6 +10,7 @@ import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { useOrder } from "./api";
 import { OrderStatusBadge } from "./orders-page";
 import { shortName } from "./stage-hint";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 
 const day = (iso: string) => formatDate(new Date(`${iso}T00:00:00`));
 
@@ -21,6 +22,7 @@ export const PREVIEW_LINES = 8;
  * (birinchi {@link PREVIEW_LINES} tasi), tez amallar (terish varagʻi) va «Toʻliq ochish».
  */
 export function OrderPreview({ id, onClose, onOpen }: { id: number; onClose: () => void; onOpen: (id: number) => void }) {
+  const { of: scaleOf } = useQtyScale();
   const t = useTranslations("orders");
   const order = useOrder(id);
   const o = order.data;
@@ -87,7 +89,7 @@ export function OrderPreview({ id, onClose, onOpen }: { id: number; onClose: () 
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{l.productName}</span>
                     <span className="text-caption text-text-secondary tabular-nums">
-                      {formatQuantity(l.qty)} × {l.price ? formatMoney(l.price) : "—"}
+                      {formatQuantity(l.qty, scaleOf(l.productId))} × {l.price ? formatMoney(l.price) : "—"}
                     </span>
                   </span>
                   <span className="shrink-0 tabular-nums">{l.amount ? formatMoney(l.amount) : "—"}</span>
