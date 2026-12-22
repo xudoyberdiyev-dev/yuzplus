@@ -71,6 +71,9 @@ const KEEP = new Set([
   "csv",
   "EAN",
   "Farm",
+  // Mahsulot/xizmat nomlari (INT-0): «Didox», «ERP» kirillda ham lotincha
+  "ERP",
+  "Didox",
   // Hujjat turlari prefikslari — hujjat raqamida lotincha (QM-TSH-000012), matnda ham shunday qoladi.
   ...["BY", "KR", "SV", "QM", "QY", "HC", "MT", "YT", "KO", "BO", "IO", "NO", "OK", "ZK", "BQ", "AH", "AS", "FS", "BNS", "RS", "IV"],
 ]);

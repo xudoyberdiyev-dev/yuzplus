@@ -350,6 +350,7 @@
     "recall_manage": "Seriyani qaytarib olish (rekolkatsiya)",
     "clients_lapsed": "Mijozlar: «bu hafta olmagan» qoʻngʻiroq roʻyxati",
     "temp_log": "Harorat jurnali: oʻlchov yozish va koʻrish",
-    "temp_manage": "Harorat jurnali: nuqtalar va meʼyorlarni sozlash"
+    "temp_manage": "Harorat jurnali: nuqtalar va meʼyorlarni sozlash",
+    "integrations_manage": "Integratsiyalar: Asl Belgisi / Didox kalitini ulash, tekshirish, uzish"
   }
 }

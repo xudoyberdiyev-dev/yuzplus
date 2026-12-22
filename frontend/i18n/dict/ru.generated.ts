@@ -19,6 +19,7 @@ import m_director from "@/messages/ru/director.json";
 import m_employees from "@/messages/ru/employees.json";
 import m_expectedReceipts from "@/messages/ru/expectedReceipts.json";
 import m_home from "@/messages/ru/home.json";
+import m_integrations from "@/messages/ru/integrations.json";
 import m_inventoryCounts from "@/messages/ru/inventoryCounts.json";
 import m_invoices from "@/messages/ru/invoices.json";
 import m_kpi from "@/messages/ru/kpi.json";
@@ -85,6 +86,7 @@ export const ru = {
   "employees": m_employees,
   "expectedReceipts": m_expectedReceipts,
   "home": m_home,
+  "integrations": m_integrations,
   "inventoryCounts": m_inventoryCounts,
   "invoices": m_invoices,
   "kpi": m_kpi,
