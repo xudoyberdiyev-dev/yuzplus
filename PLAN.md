@@ -387,6 +387,12 @@ Mohiyati: 100+ nima va qancha kerakligini hisoblaydi (mavjud «Oʻrtacha sotuv»
 - [ ] TM-6 Lekko/Dorim bevosita ulanishi — faqat rasmiy yoʻl, ular rozi boʻlsa
 - ⏳ Egasidan: Lekko fayli + ekran rasmi, 2–3 prays-list, mijozning hozirgi dasturi, eng qisqa muddat, yangi ruxsatlar tasdigʻi (reja 8 va 11-boʻlim). Ruxsatlar tasdiqlanmaguncha TM kodi boshlanmaydi.
 
+## ⏸ GP — GOOGLE PLAY, HAYDOVCHI ILOVASI (egasi chati 22.12.2026; yanvarga taklif, egasi «boshla» deganda)
+- **Egasi:** Play Console akkaunti (25 $, shaxs tasdigʻi; tashkilot — D-U-N-S kerak, shaxsiy — 12 sinovchi × 14 kun), doimiy imzo kaliti (V1Y-7, `docs/mobil-apk.md`). Akkaunt turi — firma/YaTT bor-yoʻqligiga qarab, javob kutilmoqda.
+- **Claude:** AAB yigʻish (hozir workflow faqat APK), targetSdk ≥ 36 tekshiruvi, ilova maxfiylik siyosati (joylashuv, kamera, mikrofon), doʻkon matni/rasmlari, Data safety javoblari, Google tekshiruvchisi uchun alohida sinov kompaniyasi (production maʼlumoti koʻrinmasin; SA0 — 10.01 relizidan keyin).
+- **Muhim:** Play App Signing’da «oʻz kalitim» tanlansin — APK va Play imzosi bir xil boʻlsin, haydovchilar faqat bir marta qayta oʻrnatadi.
+- Sabab: Google ishlab chiquvchi tekshiruvini 2027 da butun dunyoga kengaytiradi — roʻyxatsiz APK oʻrnatish qiyinlashadi.
+
 ## ⏸ DOP — DOPOSTAVKA / YIL YAKUNI BONUSLARI («yilni yopish») (mijoz taklifi, egasi 20.12.2026 23:55: «rejaga olib qoʻy, ertaga mijozdan soʻrab aniqlashtiraman») — V2, EGASI ANIQLASHTIRIB «BOSHLA» DEMAGUNCHA QILMANG
 Mijoz: «dopostavka — mijozlarga tekin tovar berish, yilni yopish uchun». Taxminiy maʼno: yil yakuni boʻyicha shartnoma rejasi bajarilganda **pul oʻrniga beriladigan bonus tovar**. Ikki yoʻnalish boʻlishi mumkin: **A** — taʼminotchi (zavod) bizga beradi; **B** — biz dorixonalarga beramiz (yoki ikkalasi). Kamomadni toʻldirish (yetkazilmagan tovarni keyin olib borish) ham «dopostavka» deyiladi — mijozdan aniqlanadi.
 Hozir: kirimdagi aksiya (10+1, «-B» partiya, tannarx 0) ✅; taʼminotchi chegirmasi = bonus balans (pulda, BNS) ✅; **bonus balansni TOVAR bilan olish — yoʻq; mijozga yil yakuni bonus tovari — yoʻq** (hozir nol narxli kirim/chegirmali sotuv bilan aylanib oʻtiladi → foyda va akt sverka notoʻgʻri).
