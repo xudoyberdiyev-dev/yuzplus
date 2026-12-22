@@ -274,8 +274,8 @@ class AslCodeCheckIT {
                 INSERT INTO employee (login, full_name, role_id, branch_id, password_hash)
                 SELECT :l, 'Sinov markirovkachi', id, :b, 'x' FROM role WHERE code = 'MARKER' RETURNING id""")
                 .param("l", "fx" + UUID.randomUUID().toString().substring(0, 8)).param("b", b.id()).query(Long.class).single();
-        long warehouse = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b.id())
-                .query(Long.class).single();
+        long warehouse = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b.id())
+                .param("n", "Asosiy " + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
         long customer = jdbc.sql("INSERT INTO counterparty (name, tin, is_customer) VALUES (:n, :t, true) RETURNING id")
                 .param("n", "Dorixona " + UUID.randomUUID()).param("t", String.valueOf(310_000_000L + rnd.nextLong(9_999_999L)))
                 .query(Long.class).single();
@@ -484,6 +484,19 @@ class AslCodeCheckIT {
                 .andExpect(jsonPath("$.strictCodes").value(on));
     }
 
+    /** Tanlangan faol kodlarni olib tashlab, oʻrniga seriyasiga {@code suffix} qoʻshilgan yangi kodlarni qoʻyadi (soni oʻzgarmaydi). */
+    private void replaceMarks(long o, String where, String suffix) {
+        List<Long> ids = jdbc.sql("SELECT id FROM sales_order_mark WHERE order_id = :o AND status = 'ACTIVE' AND " + where).param("o", o)
+                .query(Long.class).list();
+        jdbc.sql("""
+                UPDATE sales_order_mark SET status = 'REMOVED', closed_at = now(), closed_by = scanned_by, close_reason = 'sinov'
+                WHERE id IN (:ids)""").param("ids", ids).update();
+        jdbc.sql("""
+                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_by)
+                SELECT order_id, line_id, batch_id, gtin, serial || :s, batch_no, kind, raw || :s, scanned_by
+                FROM sales_order_mark WHERE id IN (:ids)""").param("s", suffix).param("ids", ids).update();
+    }
+
     private String connectionStatus(Branch b) {
         return jdbc.sql("SELECT status || ':' || coalesce(last_error, '') FROM integration_connection WHERE branch_id = :b AND provider = 'ASL_BELGISI'")
                 .param("b", b.id()).query(String.class).single();
@@ -647,19 +660,12 @@ class AslCodeCheckIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("integration.codes.blocked"));
 
-        // muammoli kodlar olib tashlandi (qator 1 ta toʻgʻri kodga qisqardi) → qayta tekshirilgach yakunlash mumkin
-        jdbc.sql("""
-                UPDATE sales_order_mark SET status = 'REMOVED', closed_at = now(), closed_by = scanned_by, close_reason = 'sinov'
-                WHERE order_id = :o AND id <> (SELECT max(id) FROM sales_order_mark WHERE order_id = :o)""").param("o", o).update();
-        jdbc.sql("UPDATE sales_order_line SET qty = 1 WHERE order_id = :o").param("o", o).update();
-        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(marker)).andExpect(jsonPath("$.problems").value(0)).andExpect(jsonPath("$.ok").value(1));
+        // muammoli kodlar (…000001–…000005) olib tashlanib, oʻrniga toʻgʻrilari skanerlandi → qayta tekshirilgach muammo yoʻq
+        replaceMarks(o, "serial ~ '00000[1-5]$'", "R");
+        mvc.perform(post(CHECK.formatted(o)).with(csrf()).cookie(marker)).andExpect(jsonPath("$.problems").value(0)).andExpect(jsonPath("$.ok").value(6));
 
-        // tekshiruvdan keyin kod qoʻshildi → natija eskirgan → 409 checkRequired
-        jdbc.sql("UPDATE sales_order_line SET qty = 2 WHERE order_id = :o").param("o", o).update();
-        jdbc.sql("""
-                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_by)
-                SELECT order_id, line_id, batch_id, gtin, serial || '7', batch_no, 'D', raw || '7', scanned_by
-                FROM sales_order_mark WHERE order_id = :o AND status = 'ACTIVE'""").param("o", o).update();
+        // tekshiruvdan keyin kod almashdi → natija eskirgan → 409 checkRequired
+        replaceMarks(o, "serial ~ '000006$'", "N");
         mvc.perform(get(CHECK.formatted(o)).cookie(marker)).andExpect(jsonPath("$.last.stale").value(true)).andExpect(jsonPath("$.strict").value(true));
         mvc.perform(post(finish).with(csrf()).cookie(marker).contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
                 .andExpect(status().isConflict())
