@@ -7032,7 +7032,7 @@ export interface paths {
         put?: never;
         /**
          * SA3: hisob-fakturani bekor qilish
-         * @description Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi — 409.
+         * @description Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.
          */
         post: operations["cancelInvoice"];
         delete?: never;
