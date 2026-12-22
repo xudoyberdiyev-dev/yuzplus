@@ -52,7 +52,8 @@ class PlatformController {
 
     record TotpConfirm(@NotBlank String code) {}
 
-    record PlatformMe(String login) {}
+    record PlatformMe(String login, @Schema(description = "SA1-2: platforma roli") PlatformRole role,
+            @Schema(description = "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda") List<String> permissions) {}
 
     record CompanyRow(long id, String name, @Schema(nullable = true) String tin, String industry, String status, Instant createdAt,
             long employees, @Schema(nullable = true) Instant lastActivity) {}
@@ -163,8 +164,12 @@ class PlatformController {
     @Operation(summary = "Super admin")
     PlatformMe me() {
         long id = admins.currentAccountId();
-        return new PlatformMe(TenantContext.callPlatform(
-                () -> jdbc.sql("SELECT login FROM platform.account WHERE id = :a").param("a", id).query(String.class).single()));
+        return TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT a.login, p.role FROM platform.account a JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.id = :a""")
+                .param("a", id).query((rs, n) -> {
+                    PlatformRole role = PlatformRole.valueOf(rs.getString(2));
+                    return new PlatformMe(rs.getString(1), role, role.keys());
+                }).single());
     }
 
     @PostMapping("/logout")
@@ -174,6 +179,7 @@ class PlatformController {
     void logout(HttpServletRequest request) {
         var s = request.getSession(false);
         if (s != null) {
+            admins.endSession(s.getId());
             s.removeAttribute(PlatformAdmins.SESSION_ATTR);
         }
     }
@@ -283,6 +289,7 @@ class PlatformController {
         request.getSession(true);
         request.changeSessionId();
         request.getSession().setAttribute(PlatformAdmins.SESSION_ATTR, accountId);
+        admins.startSession(accountId, request.getSession().getId(), request.getRemoteAddr(), request.getHeader("User-Agent"));
         admins.audit(accountId, "platform.login", null, Map.of(), request.getRemoteAddr());
     }
 

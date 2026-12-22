@@ -1,0 +1,311 @@
+package uz.yuzplus.identity.company;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import uz.yuzplus.TestcontainersConfig;
+
+/**
+ * SA1-2: platforma xodimlari — faqat Egasi boshqaradi; taklif (48 soat, bir martalik, bazada xesh), rol (sabab, oʻziniki — yoʻq),
+ * bloklash (seanslar darhol tugaydi, qayta kira olmaydi), 2FA qayta oʻrnatish (keyingi kirish — SETUP), seanslar, audit;
+ * ikki Egasi bir vaqtda bir-birining rolini olib tashlasa — kamida bitta faol Egasi qoladi.
+ */
+@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-st-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class PlatformStaffIT {
+
+    private static final String PASSWORD = "Egasi-parol-2026";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    PasswordEncoder encoder;
+
+    @Test
+    void ownerManagesStaff() throws Exception {
+        employee("sa-st-egasi");
+        employee("sa-st-ikki");
+        Session owner = enroll("sa-st-egasi");
+        long ownerId = accountId("sa-st-egasi");
+        long twoId = accountId("sa-st-ikki");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING").param("a", twoId).update();
+        Session two = enroll("sa-st-ikki");
+
+        // Qoʻllab-quvvatlash — xodimlarni koʻra olmaydi; «me» — rol va ruxsatlar
+        mvc.perform(get("/api/platform/staff").cookie(two.cookie)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/me").cookie(two.cookie))
+                .andExpect(jsonPath("$.role").value("SUPPORT"))
+                .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("staff.manage"))));
+        mvc.perform(get("/api/platform/me").cookie(owner.cookie))
+                .andExpect(jsonPath("$.role").value("OWNER"))
+                .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.hasItem("staff.manage")));
+        mvc.perform(get("/api/platform/staff").cookie(owner.cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + ownerId + ")].me").value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].role").value(org.hamcrest.Matchers.contains("SUPPORT")))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].totpEnabled").value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].activeSessions").value(org.hamcrest.Matchers.contains(1)));
+
+        // taklif — havola bir marta koʻrsatiladi, bazada faqat xesh, 48 soat
+        mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"notogri\",\"fullName\":\"X\",\"role\":\"SALES\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(two.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(invite("rad@100plus.uz"))).andExpect(status().isForbidden());
+        MvcResult inv = mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content(invite("Yangi.Xodim@100plus.uz")))
+                .andExpect(status().isOk())
+                .andReturn();
+        String path = JsonPath.read(inv.getResponse().getContentAsString(), "$.path");
+        long inviteId = ((Number) JsonPath.read(inv.getResponse().getContentAsString(), "$.id")).longValue();
+        assertThat(path).startsWith("/admin/invite/");
+        String token = path.substring("/admin/invite/".length());
+        assertThat(token).hasSizeGreaterThanOrEqualTo(40);
+        String stored = jdbc.sql("SELECT token_hash FROM platform.platform_invite WHERE id = :i").param("i", inviteId).query(String.class).single();
+        assertThat(stored).hasSize(64).isEqualTo(PlatformAdmins.hex(PlatformAdmins.sha256(token))).doesNotContain(token);
+        Instant expires = jdbc.sql("SELECT expires_at FROM platform.platform_invite WHERE id = :i").param("i", inviteId)
+                .query(java.sql.Timestamp.class).single().toInstant();
+        assertThat(Duration.between(Instant.now(), expires)).isBetween(Duration.ofHours(47), Duration.ofHours(49));
+        assertThat(jdbc.sql("SELECT email FROM platform.platform_invite WHERE id = :i").param("i", inviteId).query(String.class).single())
+                .isEqualTo("yangi.xodim@100plus.uz");
+        mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(invite("yangi.xodim@100plus.uz"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("platform.staff.inviteExists"));
+        mvc.perform(get("/api/platform/staff").cookie(owner.cookie))
+                .andExpect(jsonPath("$.invites[?(@.id == " + inviteId + ")].role").value(org.hamcrest.Matchers.contains("SALES")))
+                .andExpect(jsonPath("$.invites[?(@.id == " + inviteId + ")].expired").value(org.hamcrest.Matchers.contains(false)));
+        // eskirgan taklif — yangi taklif uni bekor qiladi
+        jdbc.sql("UPDATE platform.platform_invite SET created_at = now() - interval '3 days', expires_at = now() - interval '1 day' WHERE id = :i")
+                .param("i", inviteId).update();
+        MvcResult inv2 = mvc.perform(post("/api/platform/staff/invites").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content(invite("yangi.xodim@100plus.uz")))
+                .andExpect(status().isOk()).andReturn();
+        long invite2 = ((Number) JsonPath.read(inv2.getResponse().getContentAsString(), "$.id")).longValue();
+        assertThat(jdbc.sql("SELECT revoked_at IS NOT NULL FROM platform.platform_invite WHERE id = :i").param("i", inviteId)
+                .query(Boolean.class).single()).isTrue();
+        // qayta yuborish — eski havola yaroqsiz, yangi havola boshqa
+        MvcResult resent = mvc.perform(post("/api/platform/staff/invites/" + invite2 + "/resend").with(csrf()).cookie(owner.cookie))
+                .andExpect(status().isOk()).andReturn();
+        long invite3 = ((Number) JsonPath.read(resent.getResponse().getContentAsString(), "$.id")).longValue();
+        assertThat((String) JsonPath.read(resent.getResponse().getContentAsString(), "$.path"))
+                .isNotEqualTo(JsonPath.read(inv2.getResponse().getContentAsString(), "$.path"));
+        mvc.perform(post("/api/platform/staff/invites/" + invite2 + "/resend").with(csrf()).cookie(owner.cookie)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/platform/staff/invites/" + invite3 + "/revoke").with(csrf()).cookie(owner.cookie)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/platform/staff/invites/" + invite3 + "/revoke").with(csrf()).cookie(owner.cookie)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/platform/staff").cookie(owner.cookie))
+                .andExpect(jsonPath("$.invites[?(@.email == 'yangi.xodim@100plus.uz')]").isEmpty());
+
+        // rol — sabab majburiy, oʻziniki — yoʻq; ruxsat darhol (keyingi soʻrovda) oʻzgaradi; auditda sabab
+        mvc.perform(put("/api/platform/staff/" + ownerId + "/role").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"SALES\",\"reason\":\"sinov\"}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("platform.staff.self"));
+        mvc.perform(put("/api/platform/staff/" + twoId + "/role").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"SALES\",\"reason\":\" \"}")).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/platform/staff/" + twoId + "/role").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"SALES\",\"reason\":\"Sotuv boʻlimiga oʻtdi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].role").value(org.hamcrest.Matchers.contains("SALES")));
+        mvc.perform(get("/api/platform/me").cookie(two.cookie)).andExpect(jsonPath("$.role").value("SALES"));
+        mvc.perform(get("/api/platform/staff/" + ownerId + "/audit").cookie(owner.cookie))
+                .andExpect(jsonPath("$[0].action").value("platform.staffRole"))
+                .andExpect(jsonPath("$[0].details").value(org.hamcrest.Matchers.containsString("reason=Sotuv boʻlimiga oʻtdi")))
+                .andExpect(jsonPath("$[0].details").value(org.hamcrest.Matchers.containsString("from=SUPPORT")));
+
+        // seanslar — roʻyxat (oʻzinikida «shu seans»)
+        mvc.perform(get("/api/platform/staff/" + twoId + "/sessions").cookie(owner.cookie))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].current").value(false))
+                .andExpect(jsonPath("$[0].device").value("SinovBrauzer/1.0"));
+        mvc.perform(get("/api/platform/staff/" + ownerId + "/sessions").cookie(owner.cookie))
+                .andExpect(jsonPath("$[?(@.current == true)]").isNotEmpty());
+
+        // bloklash — sabab majburiy, oʻzini — yoʻq; seans darhol tugaydi, qayta kira olmaydi; qayta yoqish
+        mvc.perform(post("/api/platform/staff/" + ownerId + "/block").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"sinov\"}")).andExpect(status().isConflict());
+        mvc.perform(post("/api/platform/staff/" + twoId + "/block").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/platform/staff/" + twoId + "/block").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Ishdan ketgan\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].status").value(org.hamcrest.Matchers.contains("BLOCKED")))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].blockedReason").value(org.hamcrest.Matchers.contains("Ishdan ketgan")))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].activeSessions").value(org.hamcrest.Matchers.contains(0)));
+        mvc.perform(get("/api/platform/me").cookie(two.cookie)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/platform/companies").cookie(two.cookie)).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body("sa-st-ikki", now(two.secret)))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/platform/staff/" + twoId + "/block").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"yana\"}")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("platform.staff.alreadyBlocked"));
+        // kompaniyadagi «100+ ID» hisobi bloklanmaydi — faqat platforma xodimligi
+        assertThat(jdbc.sql("SELECT status FROM platform.account WHERE id = :a").param("a", twoId).query(String.class).single()).isEqualTo("ACTIVE");
+        mvc.perform(post("/api/platform/staff/" + twoId + "/unblock").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Qaytib keldi\"}")).andExpect(status().isOk());
+        mvc.perform(post("/api/platform/staff/" + twoId + "/unblock").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"yana\"}")).andExpect(status().isNotFound());
+        two = login("sa-st-ikki", two.secret);
+        mvc.perform(get("/api/platform/me").cookie(two.cookie)).andExpect(status().isOk());
+
+        // seansni tugatish — darhol yaroqsiz
+        long sid = ((Number) JsonPath.read(mvc.perform(get("/api/platform/staff/" + twoId + "/sessions").cookie(owner.cookie))
+                .andReturn().getResponse().getContentAsString(), "$[0].id")).longValue();
+        mvc.perform(post("/api/platform/staff/" + ownerId + "/sessions/" + sid + "/end").with(csrf()).cookie(owner.cookie))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/platform/staff/" + twoId + "/sessions/" + sid + "/end").with(csrf()).cookie(owner.cookie))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/platform/me").cookie(two.cookie)).andExpect(status().is4xxClientError());
+
+        // 2FA qayta oʻrnatish — sir oʻchadi, seanslar tugaydi, keyingi kirish — SETUP
+        two = login("sa-st-ikki", two.secret);
+        mvc.perform(post("/api/platform/staff/" + ownerId + "/totp-reset").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"sinov\"}")).andExpect(status().isConflict());
+        mvc.perform(post("/api/platform/staff/" + twoId + "/totp-reset").with(csrf()).cookie(owner.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Telefonini yoʻqotgan\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + twoId + ")].totpEnabled").value(org.hamcrest.Matchers.contains(false)));
+        mvc.perform(get("/api/platform/me").cookie(two.cookie)).andExpect(status().is4xxClientError());
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body("sa-st-ikki", null))).andExpect(jsonPath("$.status").value("SETUP"));
+
+        // barcha seanslar: oʻzi uchun — joriydan tashqari
+        Session ownerSecond = login("sa-st-egasi", owner.secret);
+        mvc.perform(post("/api/platform/staff/" + ownerId + "/sessions/end-all").with(csrf()).cookie(owner.cookie))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/platform/me").cookie(ownerSecond.cookie)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/platform/me").cookie(owner.cookie)).andExpect(status().isOk());
+
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action IN
+                ('platform.staffInvite', 'platform.staffInviteResend', 'platform.staffInviteRevoke', 'platform.staffRole', 'platform.staffBlock',
+                 'platform.staffUnblock', 'platform.staffSessionEnd', 'platform.staffTotpReset', 'platform.staffSessionEndAll')""")
+                .param("a", ownerId).query(Long.class).single()).isGreaterThanOrEqualTo(9);
+
+        // chiqish — seans yopiladi (LOGOUT)
+        mvc.perform(post("/api/platform/logout").with(csrf()).cookie(owner.cookie)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/platform/me").cookie(owner.cookie)).andExpect(status().is4xxClientError());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_admin_session WHERE account_id = :a AND end_reason = 'LOGOUT'")
+                .param("a", ownerId).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void twoOwnersDemotingEachOtherKeepOneOwner() throws Exception {
+        employee("sa-st-uch");
+        employee("sa-st-tort");
+        long a = accountId("sa-st-uch");
+        long b = accountId("sa-st-tort");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER'), (:b, 'OWNER') ON CONFLICT DO NOTHING")
+                .param("a", a).param("b", b).update();
+        Session sa = enroll("sa-st-uch");
+        Session sb = enroll("sa-st-tort");
+        for (int round = 0; round < 3; round++) {
+            CountDownLatch go = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                List<Future<Integer>> results = new ArrayList<>();
+                results.add(pool.submit(() -> demote(go, sa, b)));
+                results.add(pool.submit(() -> demote(go, sb, a)));
+                go.countDown();
+                List<Integer> codes = new ArrayList<>();
+                for (Future<Integer> f : results) {
+                    codes.add(f.get(30, TimeUnit.SECONDS));
+                }
+                assertThat(codes).containsExactlyInAnyOrder(200, 403);
+                assertThat(jdbc.sql("""
+                        SELECT count(*) FROM platform.platform_admin WHERE account_id IN (:a, :b) AND role = 'OWNER' AND status = 'ACTIVE'""")
+                        .param("a", a).param("b", b).query(Long.class).single()).isEqualTo(1);
+            } finally {
+                pool.shutdownNow();
+            }
+            jdbc.sql("UPDATE platform.platform_admin SET role = 'OWNER' WHERE account_id IN (:a, :b)").param("a", a).param("b", b).update();
+        }
+    }
+
+    private int demote(CountDownLatch go, Session actor, long target) throws Exception {
+        go.await();
+        return mvc.perform(put("/api/platform/staff/" + target + "/role").with(csrf()).cookie(actor.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"SUPPORT\",\"reason\":\"parallel sinov\"}")).andReturn().getResponse().getStatus();
+    }
+
+    private record Session(Cookie cookie, String secret) {}
+
+    private void employee(String login) {
+        jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT :l, :l, id, :h, false FROM role WHERE code = 'DIRECTOR'
+                ON CONFLICT DO NOTHING""").param("l", login).param("h", encoder.encode(PASSWORD)).update();
+    }
+
+    private long accountId(String login) {
+        return jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", login).query(Long.class).single();
+    }
+
+    /** Birinchi kirish: ilovani ulash (SETUP → tasdiqlash). */
+    private Session enroll(String login) throws Exception {
+        MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(login, null)))
+                .andExpect(jsonPath("$.status").value("SETUP")).andReturn();
+        String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
+        MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).header("User-Agent", "SinovBrauzer/1.0")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + now(secret) + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        return new Session(cookie(ok), secret);
+    }
+
+    private Session login(String login, String secret) throws Exception {
+        MvcResult ok = mvc.perform(post("/api/platform/login").with(csrf()).header("User-Agent", "SinovBrauzer/1.0")
+                        .contentType(MediaType.APPLICATION_JSON).content(body(login, now(secret))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OK")).andReturn();
+        return new Session(cookie(ok), secret);
+    }
+
+    private static String invite(String email) {
+        return "{\"email\":\"" + email + "\",\"fullName\":\"Yangi Xodim\",\"phone\":\"+998 90 000 00 00\",\"role\":\"SALES\"}";
+    }
+
+    private static String now(String secret) {
+        return Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+    }
+
+    private static String body(String login, String code) {
+        return "{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"" + (code == null ? "" : ",\"code\":\"" + code + "\"") + "}";
+    }
+
+    private static Cookie cookie(MvcResult r) {
+        for (String h : r.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("YUZPLUS_SESSION=")) {
+                return new Cookie("YUZPLUS_SESSION", h.substring("YUZPLUS_SESSION=".length(), h.indexOf(';')));
+            }
+        }
+        throw new AssertionError("sessiya yoʻq");
+    }
+}

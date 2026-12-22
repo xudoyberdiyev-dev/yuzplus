@@ -52,6 +52,11 @@ enum PlatformRole {
         this.perms = perms;
     }
 
+    /** Ruxsat kalitlari (alifbo tartibida) — menyu va tugmalarni koʻrsatish uchun (tekshiruv baribir serverda). */
+    java.util.List<String> keys() {
+        return perms.stream().map(p -> p.key).sorted().toList();
+    }
+
     /** Nomaʼlum kalit — false (xato yozilgan ruxsat hech kimga ochilmaydi). */
     boolean allows(String key) {
         for (Perm p : perms) {

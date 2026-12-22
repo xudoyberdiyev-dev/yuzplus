@@ -50,32 +50,73 @@ public class PlatformAdmins {
         return key != null;
     }
 
-    /** {@code @PreAuthorize("@platformAdmins.inSession()")} — super admin sessiyasi (2FA dan oʻtgan). */
+    /** {@code @PreAuthorize("@platformAdmins.inSession()")} — super admin sessiyasi (2FA dan oʻtgan, seans tugatilmagan). */
     public boolean inSession() {
-        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
-            return false;
-        }
-        HttpSession s = attrs.getRequest().getSession(false);
-        Object id = s == null ? null : s.getAttribute(SESSION_ATTR);
-        return id instanceof Long accountId && isAdmin(accountId);
+        return sessionRole().isPresent();
     }
 
     /** SA1-1: {@code @PreAuthorize("@platformAdmins.can('companies.create')")} — sessiya + rol ruxsati (har soʻrovda bazadan). */
     public boolean can(String permission) {
+        return sessionRole().map(r -> r.allows(permission)).orElse(false);
+    }
+
+    /**
+     * SA1-2: joriy soʻrov seansining roli — sessiyada xodim belgisi bor, seans {@code platform_admin_session} da ochiq
+     * (tugatilgan/bloklangan/2FA qayta oʻrnatilgan seans darhol yaroqsiz), xodim va hisob faol. Oxirgi faollik — daqiqada bir marta.
+     */
+    private Optional<PlatformRole> sessionRole() {
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
-            return false;
+            return Optional.empty();
         }
         HttpSession s = attrs.getRequest().getSession(false);
         Object id = s == null ? null : s.getAttribute(SESSION_ATTR);
-        return id instanceof Long accountId && roleOf(accountId).map(r -> r.allows(permission)).orElse(false);
+        if (!(id instanceof Long accountId)) {
+            return Optional.empty();
+        }
+        String hash = hex(sha256(s.getId()));
+        return TenantContext.callPlatform(() -> {
+            Optional<String> role = jdbc.sql("""
+                    SELECT p.role FROM platform.platform_admin_session x
+                    JOIN platform.platform_admin p ON p.account_id = x.account_id
+                    JOIN platform.account a ON a.id = p.account_id
+                    WHERE x.session_hash = :h AND x.account_id = :a AND x.ended_at IS NULL
+                      AND p.status = 'ACTIVE' AND a.status = 'ACTIVE'""").param("h", hash).param("a", accountId)
+                    .query(String.class).optional();
+            role.ifPresent(r -> jdbc.sql("""
+                    UPDATE platform.platform_admin_session SET last_seen_at = now()
+                    WHERE session_hash = :h AND last_seen_at < now() - interval '1 minute'""").param("h", hash).update());
+            return role.map(PlatformRole::valueOf);
+        });
     }
 
-    /** Faol platforma xodimining roli; xodim emas yoki bloklangan — boʻsh. */
-    Optional<PlatformRole> roleOf(long accountId) {
-        return TenantContext.callPlatform(() -> jdbc.sql("""
-                SELECT p.role FROM platform.platform_admin p JOIN platform.account a ON a.id = p.account_id
-                WHERE p.account_id = :a AND a.status = 'ACTIVE'""").param("a", accountId).query(String.class).optional())
-                .map(PlatformRole::valueOf);
+    /** SA1-2: kirish (2FA dan keyin) — seans yoziladi (sessiya id xeshi, IP, qurilma). */
+    void startSession(long accountId, String sessionId, String ip, String userAgent) {
+        String ua = userAgent == null || userAgent.isBlank() ? null : userAgent.strip();
+        String device = ua != null && ua.length() > 160 ? ua.substring(0, 160) : ua;
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.platform_admin_session (session_hash, account_id, ip, user_agent) VALUES (:h, :a, :ip, :ua)
+                ON CONFLICT (session_hash) DO NOTHING""")
+                .param("h", hex(sha256(sessionId))).param("a", accountId).param("ip", ip).param("ua", device).update());
+    }
+
+    /** Chiqish — shu seans yopiladi. */
+    void endSession(String sessionId) {
+        TenantContext.runPlatform(() -> jdbc.sql("""
+                UPDATE platform.platform_admin_session SET ended_at = now(), end_reason = 'LOGOUT'
+                WHERE session_hash = :h AND ended_at IS NULL""").param("h", hex(sha256(sessionId))).update());
+    }
+
+    /** Joriy soʻrov seansining xeshi (xodim panelida «shu seans» belgisi uchun); sessiya yoʻq — null. */
+    String currentSessionHash() {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
+            return null;
+        }
+        HttpSession s = attrs.getRequest().getSession(false);
+        return s == null ? null : hex(sha256(s.getId()));
+    }
+
+    static String hex(byte[] b) {
+        return java.util.HexFormat.of().formatHex(b);
     }
 
     long currentAccountId() {
@@ -92,17 +133,11 @@ public class PlatformAdmins {
             }
             return jdbc.sql("""
                     SELECT a.id, a.login, a.password_hash, a.totp_secret FROM platform.account a
-                    JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.login = :l AND a.status = 'ACTIVE'""")
+                    JOIN platform.platform_admin p ON p.account_id = a.id WHERE a.login = :l AND a.status = 'ACTIVE' AND p.status = 'ACTIVE'""")
                     .param("l", login)
                     .query((rs, n) -> new Admin(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                     .optional();
         });
-    }
-
-    boolean isAdmin(long accountId) {
-        return TenantContext.callPlatform(() -> jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM platform.platform_admin p JOIN platform.account a ON a.id = p.account_id
-                               WHERE p.account_id = :a AND a.status = 'ACTIVE')""").param("a", accountId).query(Boolean.class).single());
     }
 
     String newSecret() {
@@ -161,7 +196,7 @@ public class PlatformAdmins {
         }
     }
 
-    private static byte[] sha256(String s) {
+    static byte[] sha256(String s) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
         } catch (GeneralSecurityException e) {
