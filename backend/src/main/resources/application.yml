@@ -86,6 +86,14 @@ yuzplus:
   # HD1: Expo push (mobil haydovchi ilovasi); oʻchirish — YUZPLUS_PUSH_ENABLED=false
   push:
     enabled: ${YUZPLUS_PUSH_ENABLED:true}
+  # INT-0: integratsiya kalitlari (Asl Belgisi …) bazada AES-256-GCM bilan; master-kalit — base64 32 bayt, faqat env.
+  # Berilmasa ilova ishlaydi, faqat kalit kiritish taqiqlanadi. base-url boʻsh — tashqi soʻrov yoʻq (oʻchiq).
+  integration:
+    master-key: ${YUZPLUS_INTEGRATION_MASTER_KEY:}
+    asl-belgisi:
+      base-url: ${YUZPLUS_ASL_BELGISI_BASE_URL:}
+      key-header: ${YUZPLUS_ASL_BELGISI_KEY_HEADER:X-API-KEY}
+      timeout-ms: ${YUZPLUS_ASL_BELGISI_TIMEOUT_MS:8000}
   trips:
     # «Qaytish kutilmoqda»da shuncha soatdan ortiq tursa — Ombor mudiri / kassirga eslatma (T12-audit №23)
     return-wait-hours: 4

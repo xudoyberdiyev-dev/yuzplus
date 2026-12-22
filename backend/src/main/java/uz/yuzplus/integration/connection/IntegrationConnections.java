@@ -1,0 +1,259 @@
+package uz.yuzplus.integration.connection;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import uz.yuzplus.integration.connection.AslBelgisiClient.KeyCheck;
+import uz.yuzplus.integration.connection.AslBelgisiClient.ProviderException;
+import uz.yuzplus.integration.connection.IntegrationModels.BranchIntegrations;
+import uz.yuzplus.integration.connection.IntegrationModels.ConnectionView;
+import uz.yuzplus.integration.connection.IntegrationModels.IntegrationsView;
+import uz.yuzplus.integration.connection.IntegrationModels.Provider;
+import uz.yuzplus.integration.connection.IntegrationModels.Status;
+import uz.yuzplus.shared.audit.AuditEntry;
+import uz.yuzplus.shared.audit.AuditLog;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.text.Texts;
+
+/**
+ * INT-0: filialning tashqi xizmatlarga ulanishi — kalitni shifrlab saqlash, tekshirish, uzish (har biri auditda).
+ *
+ * <p>Tashqi soʻrov tranzaksiyadan tashqarida (xizmat sekin boʻlsa ham bazadagi qulf ushlanmaydi); natija {@code version}
+ * bilan yoziladi — tekshiruv paytida kalit almashtirilgan boʻlsa, eski natija yangi kalit ustiga yozilmaydi.
+ * Kalitning ochiq matni faqat xotirada, faqat tekshiruv soʻrovi uchun.
+ */
+@Service
+class IntegrationConnections {
+
+    private static final Logger log = LoggerFactory.getLogger(IntegrationConnections.class);
+
+    private final JdbcClient jdbc;
+    private final TransactionTemplate tx;
+    private final AuditLog audit;
+    private final IntegrationKeyVault vault;
+    private final AslBelgisiClient aslBelgisi;
+    private final Texts texts;
+    private final Clock clock;
+
+    IntegrationConnections(JdbcClient jdbc, TransactionTemplate tx, AuditLog audit, IntegrationKeyVault vault, AslBelgisiClient aslBelgisi,
+            Texts texts, Clock clock) {
+        this.jdbc = jdbc;
+        this.tx = tx;
+        this.audit = audit;
+        this.vault = vault;
+        this.aslBelgisi = aslBelgisi;
+        this.texts = texts;
+        this.clock = clock;
+    }
+
+    private record Branch(long id, String name, String tin) {}
+
+    private record Row(long id, Status status, byte[] cipher, String last4, Instant expiresAt, Instant checkedAt, String error,
+            String connectedBy, Instant connectedAt, long version) {}
+
+    // --- oʻqish ---
+
+    IntegrationsView list(Actor actor, Long requestedBranch) {
+        List<Branch> branches;
+        if (requestedBranch != null) {
+            branches = List.of(branch(actor, requestedBranch));
+        } else if (actor.allBranches()) {
+            branches = jdbc.sql("SELECT id, name, tin FROM branch WHERE active ORDER BY id")
+                    .query((rs, i) -> new Branch(rs.getLong("id"), rs.getString("name"), rs.getString("tin"))).list();
+        } else if (actor.branchId() != null) {
+            branches = List.of(branch(actor, actor.branchId()));
+        } else {
+            branches = List.of();
+        }
+        List<BranchIntegrations> out = new ArrayList<>();
+        for (Branch b : branches) {
+            List<ConnectionView> views = new ArrayList<>();
+            for (Provider p : Provider.values()) {
+                views.add(view(p, row(b.id(), p)));
+            }
+            out.add(new BranchIntegrations(b.id(), b.name(), b.tin(), views));
+        }
+        return new IntegrationsView(vault.cipher().isPresent(), out);
+    }
+
+    private Branch branch(Actor actor, long branchId) {
+        if (!actor.canAccessBranch(branchId)) {
+            throw YuzplusException.forbidden("integration.branchForbidden");
+        }
+        return jdbc.sql("SELECT id, name, tin FROM branch WHERE id = :id")
+                .param("id", branchId)
+                .query((rs, i) -> new Branch(rs.getLong("id"), rs.getString("name"), rs.getString("tin")))
+                .optional()
+                .orElseThrow(() -> YuzplusException.notFound("integration.branchNotFound"));
+    }
+
+    private Optional<Row> row(long branchId, Provider p) {
+        return jdbc.sql("""
+                SELECT c.id, c.status, c.key_cipher, c.key_last4, c.key_expires_at, c.last_checked_at, c.last_error, e.full_name AS connected_by,
+                       c.connected_at, c.version
+                FROM integration_connection c LEFT JOIN employee e ON e.id = c.connected_by
+                WHERE c.branch_id = :b AND c.provider = :p""")
+                .param("b", branchId)
+                .param("p", p.name())
+                .query((rs, i) -> new Row(rs.getLong("id"), Status.valueOf(rs.getString("status")), rs.getBytes("key_cipher"),
+                        rs.getString("key_last4"), instant(rs.getTimestamp("key_expires_at")), instant(rs.getTimestamp("last_checked_at")),
+                        rs.getString("last_error"), rs.getString("connected_by"), instant(rs.getTimestamp("connected_at")), rs.getLong("version")))
+                .optional();
+    }
+
+    private static Instant instant(Timestamp t) {
+        return t == null ? null : t.toInstant();
+    }
+
+    private ConnectionView view(Provider p, Optional<Row> row) {
+        if (row.isEmpty()) {
+            return new ConnectionView(p, p.available(), Status.NOT_CONNECTED, null, null, null, null, null, null, null);
+        }
+        Row r = row.get();
+        String error = r.error() == null ? null : texts.find(r.error()).orElse(texts.get("integration.providerError"));
+        return new ConnectionView(p, p.available(), r.status(), r.last4(), r.expiresAt(), r.checkedAt(), error, r.error(), r.connectedBy(),
+                r.connectedAt());
+    }
+
+    // --- yozish ---
+
+    ConnectionView connect(Actor actor, Provider p, long branchId, String rawKey) {
+        requireAvailable(p);
+        Branch b = branch(actor, branchId);
+        String key = rawKey == null ? "" : rawKey.strip();
+        if (key.length() < 8 || key.length() > 512 || key.chars().anyMatch(Character::isWhitespace)) {
+            throw YuzplusException.badRequest("integration.keyInvalid");
+        }
+        KeyCipher cipher = vault.cipher().orElseThrow(() -> YuzplusException.conflict("integration.masterKeyMissing"));
+        byte[] enc = cipher.encrypt(key, IntegrationKeyVault.aad(b.id(), p));
+        String last4 = key.substring(key.length() - 4);
+        tx.executeWithoutResult(s -> {
+            Optional<Row> before = row(b.id(), p);
+            jdbc.sql("""
+                    INSERT INTO integration_connection (branch_id, provider, status, key_cipher, key_last4, key_expires_at, last_checked_at, last_error,
+                                                        connected_by, connected_at, updated_by, updated_at)
+                    VALUES (:b, :p, 'CONNECTED', :c, :l4, NULL, NULL, NULL, :e, now(), :e, now())
+                    ON CONFLICT (branch_id, provider) DO UPDATE SET
+                        status = 'CONNECTED', key_cipher = EXCLUDED.key_cipher, key_last4 = EXCLUDED.key_last4, key_expires_at = NULL,
+                        last_checked_at = NULL, last_error = NULL, connected_by = EXCLUDED.connected_by, connected_at = now(),
+                        updated_by = EXCLUDED.updated_by, updated_at = now(), version = integration_connection.version + 1""")
+                    .param("b", b.id())
+                    .param("p", p.name())
+                    .param("c", enc)
+                    .param("l4", last4)
+                    .param("e", actor.employeeId())
+                    .update();
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("provider", p.name());
+            after.put("branchId", b.id());
+            after.put("keyLast4", last4);
+            audit.record(AuditEntry.of("integration.connect", "integration_connection", b.id() + ":" + p.name())
+                    .change(before.map(r -> Map.<String, Object>of("keyLast4", String.valueOf(r.last4()), "status", r.status().name())).orElse(null),
+                            after),
+                    actor);
+        });
+        log.info("Integratsiya ulandi: filial {}, {} (•••• {})", b.id(), p, last4);
+        return check(actor, p, b.id());
+    }
+
+    ConnectionView disconnect(Actor actor, Provider p, long branchId) {
+        Branch b = branch(actor, branchId);
+        tx.executeWithoutResult(s -> {
+            Optional<Row> before = row(b.id(), p);
+            if (before.isEmpty() || before.get().status() == Status.NOT_CONNECTED) {
+                return;
+            }
+            jdbc.sql("""
+                    UPDATE integration_connection SET status = 'NOT_CONNECTED', key_cipher = NULL, key_last4 = NULL, key_expires_at = NULL,
+                        last_error = NULL, updated_by = :e, updated_at = now(), version = version + 1
+                    WHERE id = :id""")
+                    .param("e", actor.employeeId())
+                    .param("id", before.get().id())
+                    .update();
+            audit.record(AuditEntry.of("integration.disconnect", "integration_connection", b.id() + ":" + p.name())
+                    .change(Map.of("keyLast4", String.valueOf(before.get().last4()), "status", before.get().status().name()),
+                            Map.of("status", Status.NOT_CONNECTED.name())),
+                    actor);
+        });
+        return view(p, row(b.id(), p));
+    }
+
+    /** «Ulanishni tekshirish»: tashqi xizmatga bitta soʻrov; xato boʻlsa holat ERROR + sabab — ERP ishlashda davom etadi. */
+    ConnectionView check(Actor actor, Provider p, long branchId) {
+        requireAvailable(p);
+        Branch b = branch(actor, branchId);
+        Row r = row(b.id(), p).filter(x -> x.cipher() != null).orElseThrow(() -> YuzplusException.conflict("integration.notConnected"));
+        KeyCipher cipher = vault.cipher().orElseThrow(() -> YuzplusException.conflict("integration.masterKeyMissing"));
+
+        Status status;
+        String error = null;
+        Instant expires = r.expiresAt();
+        try {
+            String key = cipher.decrypt(r.cipher(), IntegrationKeyVault.aad(b.id(), p));
+            KeyCheck result = aslBelgisi.check(key);
+            expires = result.expiresAt().orElse(null);
+            if (result.tin().isPresent() && !result.tin().get().equals(b.tin())) {
+                status = Status.ERROR;
+                error = "integration.tinMismatch";
+            } else if (expires != null && !expires.isAfter(clock.instant())) {
+                status = Status.ERROR;
+                error = "integration.keyExpired";
+            } else {
+                status = Status.CONNECTED;
+            }
+        } catch (ProviderException e) {
+            status = Status.ERROR;
+            error = e.code();
+        } catch (IllegalStateException e) {
+            // master-kalit almashgan yoki qiymat buzilgan — kalitni qayta kiritish kerak
+            log.warn("Integratsiya kaliti ochilmadi: filial {}, {}", b.id(), p);
+            status = Status.ERROR;
+            error = "integration.keyUnreadable";
+        }
+        Status finalStatus = status;
+        String finalError = error;
+        Instant finalExpires = expires;
+        tx.executeWithoutResult(s -> {
+            int n = jdbc.sql("""
+                    UPDATE integration_connection SET status = :s, key_expires_at = :x, last_checked_at = now(), last_error = :err,
+                        version = version + 1
+                    WHERE id = :id AND version = :v""")
+                    .param("s", finalStatus.name())
+                    .param("x", finalExpires == null ? null : Timestamp.from(finalExpires))
+                    .param("err", finalError)
+                    .param("id", r.id())
+                    .param("v", r.version())
+                    .update();
+            if (n == 0) {
+                return; // shu orada kalit almashtirildi yoki uzildi — eski natija yozilmaydi
+            }
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("status", finalStatus.name());
+            if (finalError != null) {
+                after.put("error", finalError);
+            }
+            audit.record(AuditEntry.of("integration.check", "integration_connection", b.id() + ":" + p.name()).change(null, after), actor);
+        });
+        if (error != null) {
+            log.info("Integratsiya tekshiruvi: filial {}, {} — {}", b.id(), p, error);
+        }
+        return view(p, row(b.id(), p));
+    }
+
+    private static void requireAvailable(Provider p) {
+        if (!p.available()) {
+            throw YuzplusException.conflict("integration.comingSoon");
+        }
+    }
+}
