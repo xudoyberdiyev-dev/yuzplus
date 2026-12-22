@@ -3920,7 +3920,7 @@
     },
     "/api/counterparties/{id}/summary" : {
       "get" : {
-        "operationId" : "summary_1",
+        "operationId" : "summary_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -14745,6 +14745,74 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/companies/{id}/billing" : {
+      "get" : {
+        "description" : "Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.",
+        "operationId" : "summary_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3: kompaniya balansi, hisob-fakturalar va toʻlovlar",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/invoices" : {
+      "post" : {
+        "description" : "Raqam HF-YYYY-NNNN. Summa — joriy tarif + limitdan oshish (filial, foydalanuvchi). Shu davrga bekor qilinmagan hisob-faktura bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi. Platforma auditiga yoziladi.",
+        "operationId" : "createInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewBillingInvoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingInvoice"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3: hisob-faktura yaratish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies/{id}/modules" : {
       "get" : {
         "description" : "Umumiy yadro — modul emas, doim bor. «Tez orada» modullar yoqilmaydi.",
@@ -14823,6 +14891,45 @@
           }
         },
         "summary" : "KS1: modulni yoqish yoki oʻchirish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/payments" : {
+      "post" : {
+        "description" : "Shu tranzaksiyada ochiq hisob-fakturalarga taqsimlanadi; ortgani — avans. Kim, qachon, usul va izoh platforma auditiga yoziladi.",
+        "operationId" : "pay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewBillingPayment"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingPayment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3: toʻlovni qoʻlda kiritish",
         "tags" : [ "platform" ]
       }
     },
@@ -15072,6 +15179,45 @@
           }
         },
         "summary" : "SA1-3: taklifni qabul qilish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/invoices/{id}/cancel" : {
+      "post" : {
+        "description" : "Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi — 409.",
+        "operationId" : "cancelInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelBillingInvoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingInvoice"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3: hisob-fakturani bekor qilish",
         "tags" : [ "platform" ]
       }
     },
@@ -29480,6 +29626,201 @@
         },
         "required" : [ "available", "batchId", "batchNumber", "bonus", "branchCode", "branchId", "controlled", "daysLeft", "expiryDate", "marked", "prescription", "productCode", "productId", "productName", "qty", "reserved", "saleSum", "sellable", "warehouse", "warehouseId", "zone", "zoneId", "zoneType" ]
       },
+      "BillingAllocation" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Musbat — hisob-fakturaga yozilgan; manfiy — hisob-faktura bekor qilinib, avansga qaytarilgan"
+          },
+          "invoiceId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "invoiceNumber" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "invoiceId", "invoiceNumber" ]
+      },
+      "BillingInvoice" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Summa, soʻm («1200000.00»)"
+          },
+          "cancelReason" : {
+            "type" : "string",
+            "description" : "Bekor qilish sababi"
+          },
+          "cancelledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingLine"
+            }
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string",
+            "description" : "HF-2026-0412"
+          },
+          "paid" : {
+            "type" : "string",
+            "description" : "Toʻlangan (taqsimlangan) qism"
+          },
+          "periodEnd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "remaining" : {
+            "type" : "string",
+            "description" : "Qoldiq; bekor qilinganda — «0.00»"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ISSUED", "PARTIAL", "PAID", "OVERDUE", "CANCELLED" ]
+          },
+          "tariff" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "companyId", "createdAt", "dueDate", "id", "lines", "number", "paid", "periodEnd", "periodStart", "remaining", "status", "tariff" ]
+      },
+      "BillingLine" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TARIFF", "EXTRA_BRANCH", "EXTRA_USER" ]
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unitPrice" : {
+            "type" : "string",
+            "description" : "Birlik narxi, soʻm («250000.00»)"
+          }
+        },
+        "required" : [ "amount", "kind", "qty", "unitPrice" ]
+      },
+      "BillingPayment" : {
+        "type" : "object",
+        "properties" : {
+          "allocated" : {
+            "type" : "string",
+            "description" : "Hisob-fakturalarga taqsimlangan qism"
+          },
+          "allocations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingAllocation"
+            }
+          },
+          "amount" : {
+            "type" : "string"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string",
+            "description" : "Kiritgan xodim"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "BANK", "CASH", "CLICK", "PAYME", "UZUM" ]
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "paidOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "MANUAL" ]
+          },
+          "unallocated" : {
+            "type" : "string",
+            "description" : "Taqsimlanmagan qism — avans"
+          }
+        },
+        "required" : [ "allocated", "allocations", "amount", "companyId", "createdAt", "id", "method", "paidOn", "source", "unallocated" ]
+      },
+      "BillingSummary" : {
+        "type" : "object",
+        "properties" : {
+          "advance" : {
+            "type" : "string",
+            "description" : "Taqsimlanmagan toʻlovlar"
+          },
+          "balance" : {
+            "type" : "string",
+            "description" : "Jurnal yigʻindisi: musbat — qarz, manfiy — avans"
+          },
+          "debt" : {
+            "type" : "string",
+            "description" : "Ochiq hisob-fakturalar qoldigʻi"
+          },
+          "invoices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingInvoice"
+            }
+          },
+          "payments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingPayment"
+            }
+          }
+        },
+        "required" : [ "advance", "balance", "debt", "invoices", "payments" ]
+      },
       "BlockRequest" : {
         "type" : "object",
         "properties" : {
@@ -30878,6 +31219,17 @@
           }
         },
         "required" : [ "note", "outcome" ]
+      },
+      "CancelBillingInvoice" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "CashAcceptRequest" : {
         "type" : "object",
@@ -41233,6 +41585,63 @@
             "$ref" : "#/components/schemas/Badge"
           }
         }
+      },
+      "NewBillingInvoice" : {
+        "type" : "object",
+        "properties" : {
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Toʻlov muddati"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Davr boshi (bir oy)"
+          }
+        },
+        "required" : [ "dueDate", "periodStart" ]
+      },
+      "NewBillingPayment" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Summa, soʻm («1200000.00»); koʻpi bilan 2 xona tiyin",
+            "minLength" : 1
+          },
+          "invoiceId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Birinchi navbatda shu hisob-fakturaga; boʻlmasa — eng eski ochiq hisob-faktura"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "BANK", "CASH", "CLICK", "PAYME", "UZUM" ]
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "paidOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Pul tushgan kun (kelajakda emas)"
+          },
+          "reference" : {
+            "type" : "string",
+            "description" : "Bank hujjati / kvitansiya raqami",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "method", "paidOn" ]
       },
       "NewCode" : {
         "type" : "object",
