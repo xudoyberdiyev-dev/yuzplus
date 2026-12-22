@@ -202,7 +202,7 @@ class PlatformStaffController {
             if (isActiveOwner(target) && activeOwners(all) <= 1) {
                 throw YuzplusException.conflict("platform.staff.lastOwner");
             }
-            jdbc.sql("UPDATE platform.platform_admin SET role = :r, updated_at = now() WHERE account_id = :a")
+            jdbc.sql("UPDATE platform.platform_admin SET updated_at = now(), role = :r WHERE account_id = :a")
                     .param("r", body.role().name()).param("a", accountId).update();
             return target[0];
         }));

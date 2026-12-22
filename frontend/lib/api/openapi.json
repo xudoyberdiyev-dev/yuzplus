@@ -548,7 +548,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1293,7 +1293,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -3492,7 +3492,7 @@
     "/api/counterparties/{id}/block" : {
       "post" : {
         "description" : "Bloklangan mijozga buyurtma kiritilmaydi.",
-        "operationId" : "block_1",
+        "operationId" : "block_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3981,7 +3981,7 @@
     },
     "/api/counterparties/{id}/unblock" : {
       "post" : {
-        "operationId" : "unblock_1",
+        "operationId" : "unblock_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4569,7 +4569,7 @@
     "/api/debt-confirmations" : {
       "get" : {
         "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -5548,7 +5548,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "responses" : {
           "200" : {
             "content" : {
@@ -5793,7 +5793,7 @@
     "/api/employees/{id}/block" : {
       "post" : {
         "description" : "Ochiq sessiyalari darhol tugatiladi.",
-        "operationId" : "block",
+        "operationId" : "block_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5953,7 +5953,7 @@
     },
     "/api/employees/{id}/unblock" : {
       "post" : {
-        "operationId" : "unblock",
+        "operationId" : "unblock_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7471,7 +7471,7 @@
     "/api/invoice-tasks" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.",
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -10141,7 +10141,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "responses" : {
           "200" : {
             "content" : {
@@ -14755,6 +14755,385 @@
           }
         },
         "summary" : "Super admin",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff" : {
+      "get" : {
+        "description" : "Xodimlar (faol va bloklangan) va ochiq takliflar.",
+        "operationId" : "list_39",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: platforma xodimlari",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/invites" : {
+      "post" : {
+        "description" : "Havola 48 soat amal qiladi, bir marta ishlatiladi. Email band boʻlsa — 409. Xat yuborish — pochta xizmati ulangach (hozircha havola Egasiga koʻrsatiladi).",
+        "operationId" : "invite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewInvite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InviteCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: xodimni taklif qilish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/invites/{id}/resend" : {
+      "post" : {
+        "description" : "Eski havola darhol yaroqsiz, yangisi 48 soat.",
+        "operationId" : "resend",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InviteCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: taklifni qayta yuborish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/invites/{id}/revoke" : {
+      "post" : {
+        "operationId" : "revoke",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "SA1-2: taklifni bekor qilish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/audit" : {
+      "get" : {
+        "operationId" : "recent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PlatformAuditRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: xodimning oxirgi 5 harakati",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/block" : {
+      "post" : {
+        "description" : "Sabab majburiy; barcha seanslar darhol tugaydi. Oʻzini va oxirgi faol Egasini bloklab boʻlmaydi.",
+        "operationId" : "block",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: bloklash",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/role" : {
+      "put" : {
+        "description" : "Sabab majburiy. Oʻz rolini va oxirgi faol Egasining rolini oʻzgartirib boʻlmaydi.",
+        "operationId" : "role",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: rolni oʻzgartirish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/sessions" : {
+      "get" : {
+        "description" : "Tugatilmagan va oxirgi 10 soatda faol, yangidan eskiga.",
+        "operationId" : "sessions_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SessionRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: xodimning faol seanslari",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/sessions/end-all" : {
+      "post" : {
+        "description" : "Oʻzi uchun — joriy seansdan tashqari hammasi. Tugatilganlar soni.",
+        "operationId" : "endAll",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int64"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: barcha seanslarni tugatish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/sessions/{sessionId}/end" : {
+      "post" : {
+        "description" : "Seans darhol yaroqsiz boʻladi.",
+        "operationId" : "endOne",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "sessionId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "SA1-2: seansni tugatish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/totp-reset" : {
+      "post" : {
+        "description" : "Sabab majburiy. Telefon ilovasi uziladi, seanslar tugaydi — keyingi kirishda ilova qayta ulanadi. Oʻzinikini bu yerda qayta oʻrnatib boʻlmaydi.",
+        "operationId" : "totpReset",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: 2FA’ni qayta oʻrnatish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/staff/{accountId}/unblock" : {
+      "post" : {
+        "description" : "Sabab majburiy.",
+        "operationId" : "unblock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-2: qayta yoqish",
         "tags" : [ "platform" ]
       }
     },
@@ -36786,6 +37165,62 @@
         },
         "required" : [ "count", "status" ]
       },
+      "InviteCreated" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Taklif havolasining yoʻli (masalan «/admin/invite/…») — faqat shu javobda, bir marta"
+          }
+        },
+        "required" : [ "expiresAt", "id", "path" ]
+      },
+      "InviteRow" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "expired" : {
+            "type" : "boolean",
+            "description" : "Muddati oʻtgan — qayta yuborish kerak"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "invitedBy" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
+          }
+        },
+        "required" : [ "createdAt", "email", "expired", "expiresAt", "fullName", "id", "role" ]
+      },
       "InvoiceDoc" : {
         "type" : "object",
         "properties" : {
@@ -40095,6 +40530,32 @@
           }
         },
         "required" : [ "directorName", "industry", "name" ]
+      },
+      "NewInvite" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "fullName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
+          }
+        },
+        "required" : [ "email", "fullName", "role" ]
       },
       "NewThreadRequest" : {
         "type" : "object",
@@ -44004,9 +44465,21 @@
         "properties" : {
           "login" : {
             "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "description" : "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "role" : {
+            "type" : "string",
+            "description" : "SA1-2: platforma roli",
+            "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
           }
         },
-        "required" : [ "login" ]
+        "required" : [ "login", "permissions", "role" ]
       },
       "PnlForecast" : {
         "type" : "object",
@@ -45959,6 +46432,17 @@
           }
         },
         "required" : [ "branchId", "controlled", "customer", "delivery", "id", "lines", "number", "places", "qty", "readyAt", "shortQty", "total" ]
+      },
+      "Reason" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "ReasonRequest" : {
         "type" : "object",
@@ -49026,6 +49510,21 @@
         },
         "required" : [ "active", "code", "employeeCount", "home", "id", "name", "scope", "system" ]
       },
+      "RoleChange" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
+          }
+        },
+        "required" : [ "reason", "role" ]
+      },
       "RoleDraft" : {
         "type" : "object",
         "properties" : {
@@ -49734,6 +50233,34 @@
           }
         },
         "required" : [ "createdAt", "current", "lastAccessAt" ]
+      },
+      "SessionRow" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "current" : {
+            "type" : "boolean",
+            "description" : "Shu soʻrov yuborilgan seans"
+          },
+          "device" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ip" : {
+            "type" : "string"
+          },
+          "lastSeenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "current", "id", "lastSeenAt" ]
       },
       "SetExportRequest" : {
         "type" : "object",
@@ -50504,6 +51031,77 @@
           }
         },
         "required" : [ "timeout" ]
+      },
+      "StaffList" : {
+        "type" : "object",
+        "properties" : {
+          "invites" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InviteRow"
+            }
+          },
+          "staff" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StaffRow"
+            }
+          }
+        },
+        "required" : [ "invites", "staff" ]
+      },
+      "StaffRow" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activeSessions" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "blockedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "blockedReason" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "lastLoginAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "login" : {
+            "type" : "string"
+          },
+          "me" : {
+            "type" : "boolean",
+            "description" : "Shu roʻyxatni koʻrayotgan xodimning oʻzi"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "BLOCKED" ]
+          },
+          "totpEnabled" : {
+            "type" : "boolean",
+            "description" : "Telefon ilovasi (2FA) ulanganmi"
+          }
+        },
+        "required" : [ "accountId", "activeSessions", "login", "me", "role", "status", "totpEnabled" ]
       },
       "StartResult" : {
         "type" : "object",
