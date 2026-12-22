@@ -21,6 +21,7 @@ import { useBranchList } from "@/features/organization/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import { formatQuantity } from "@/lib/format";
 import { validateBatchEdit, type BatchEditForm } from "./batch-edit";
 
@@ -50,6 +51,7 @@ export function BatchEditPage() {
     return () => clearTimeout(h);
   }, [q]);
   const [edit, setEdit] = useState<Row | null>(null);
+  const { of: scaleOf } = useQtyScale();
   const list = useQuery({
     queryKey: ["stock", "batch-edit", branchId, debounced],
     queryFn: () => unwrap(api.GET("/api/stock/batch-edit", { params: { query: { branchId: branchId ?? 0, q: debounced || undefined } } })),
@@ -67,7 +69,7 @@ export function BatchEditPage() {
     { key: "number", title: t("cNumber"), width: 160, mono: true, render: (r) => r.number },
     { key: "produced", title: t("cProduced"), width: 130, render: (r) => formatIsoDate(r.producedOn) || "—" },
     ...(expiryOn ? [{ key: "expiry", title: t("cExpiry"), width: 130, render: (r: Row) => formatIsoDate(r.expiryDate) }] : []),
-    { key: "qty", title: t("cQty"), width: 90, align: "right", render: (r) => formatQuantity(r.qty) },
+    { key: "qty", title: t("cQty"), width: 90, align: "right", render: (r) => formatQuantity(r.qty, scaleOf(r.productId)) },
     {
       key: "edits",
       title: t("cEdits"),
@@ -129,6 +131,8 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
   const t = useTranslations("stock.batchEdit");
   const qc = useQueryClient();
   const me = useMe();
+  const { of: scaleOf, unit: unitOf } = useQtyScale();
+  const scale = scaleOf(row.productId);
   const expiryOn = moduleShown(me.data, "mod_batch_expiry");
   const [f, setF] = useState<BatchEditForm>({
     number: row.number,
@@ -184,7 +188,9 @@ function EditDialog({ row, branchId, onClose }: { row: Row; branchId: number; on
       }}
     >
       <div className="flex flex-col gap-4">
-        <p className="text-caption text-text-secondary">{t("dlgHint", { q: formatQuantity(row.qty) })}</p>
+        <p className="text-caption text-text-secondary">
+          {t("dlgHint", { q: qtyTotals([row], scaleOf, unitOf), frac: scale > 0 ? "yes" : "no" })}
+        </p>
         <TextField label={t("cNumber")} required value={f.number} onChange={set("number")} error={err("number")} />
         <div className={expiryOn ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "grid grid-cols-1 gap-3"}>
           <TextField

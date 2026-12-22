@@ -266,7 +266,7 @@
     "emptyD": "Bu filial omborlarida qoldigʻi bor partiya topilmadi.",
     "truncated": "Roʻyxatda dastlabki 500 ta partiya. Qidiruvni aniqlashtiring.",
     "dlgTitle": "Partiyani tahrirlash: {p}",
-    "dlgHint": "Qoldiqda {q} dona. Oʻzgarish qoldiq, muddat nazorati va keyingi hujjatlarga tushadi; oʻtkazilgan hujjatlar oʻzgarmaydi.",
+    "dlgHint": "Qoldiqda {q}{frac, select, yes {} other { dona}}. Oʻzgarish qoldiq, muddat nazorati va keyingi hujjatlarga tushadi; oʻtkazilgan hujjatlar oʻzgarmaydi.",
     "reason": "Sabab",
     "reasonHint": "Majburiy — audit jurnaliga yoziladi",
     "save": "Saqlash",
