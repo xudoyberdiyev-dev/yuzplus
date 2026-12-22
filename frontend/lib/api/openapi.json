@@ -14434,6 +14434,36 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/backup-codes" : {
+      "post" : {
+        "description" : "Telefon ilovasidagi joriy kod bilan tasdiqlanadi; eski kodlar ishlamay qoladi.",
+        "operationId" : "backupCodes",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BackupRegenerate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BackupCodes"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-3: zaxira kodlarni qayta yaratish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies" : {
       "get" : {
         "description" : "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.",
@@ -14697,6 +14727,72 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/invite/{token}" : {
+      "get" : {
+        "description" : "Notoʻgʻri/ishlatilgan/bekor qilingan — 404, muddati oʻtgan — 409.",
+        "operationId" : "invite_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InviteInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-3: taklif havolasi",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/invite/{token}/accept" : {
+      "post" : {
+        "description" : "Parol oʻrnatiladi, hisob va platforma xodimi yaratiladi, havola yaroqsiz boʻladi. Javob — SETUP: telefon ilovasini ulash (/totp/confirm), soʻng zaxira kodlar.",
+        "operationId" : "accept_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AcceptInvite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-3: taklifni qabul qilish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/login" : {
       "post" : {
         "description" : "Login + parol + telefon ilovasi kodi. Birinchi marta — SETUP: ilovaga ulash.",
@@ -14755,6 +14851,60 @@
           }
         },
         "summary" : "Super admin",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/password/forgot" : {
+      "post" : {
+        "description" : "Har doim 204 (email borligi oshkor qilinmaydi). Soʻrov auditga yoziladi — pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.",
+        "operationId" : "forgot",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Forgot"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "SA1-3: parolni unutdim",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/password/reset/{token}" : {
+      "post" : {
+        "description" : "Havola 1 soat, bir martalik; barcha seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.",
+        "operationId" : "reset",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPassword"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "SA1-3: yangi parol (tiklash havolasi boʻyicha)",
         "tags" : [ "platform" ]
       }
     },
@@ -14928,6 +15078,45 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/staff/{accountId}/password-reset" : {
+      "post" : {
+        "description" : "1 soat, bir martalik; avvalgi ochiq havolalar bekor qilinadi. Sabab majburiy. Pochta xizmati ulanmaguncha havolani Egasi xodimga oʻzi yetkazadi.",
+        "operationId" : "passwordReset",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "accountId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResetLink"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA1-3: parolni tiklash havolasi",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/staff/{accountId}/role" : {
       "put" : {
         "description" : "Sabab majburiy. Oʻz rolini va oxirgi faol Egasining rolini oʻzgartirib boʻlmaydi.",
@@ -14969,7 +15158,7 @@
     },
     "/api/platform/staff/{accountId}/sessions" : {
       "get" : {
-        "description" : "Tugatilmagan va oxirgi 10 soatda faol, yangidan eskiga.",
+        "description" : "Tugatilmagan va oxirgi 30 daqiqada faol, yangidan eskiga.",
         "operationId" : "sessions_1",
         "parameters" : [ {
           "in" : "path",
@@ -27110,6 +27299,17 @@
   },
   "components" : {
     "schemas" : {
+      "AcceptInvite" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password" ]
+      },
       "AcceptLine" : {
         "type" : "object",
         "properties" : {
@@ -27154,6 +27354,19 @@
           }
         },
         "required" : [ "lines" ]
+      },
+      "Accepted" : {
+        "type" : "object",
+        "properties" : {
+          "login" : {
+            "type" : "string",
+            "description" : "Yangi «100+ ID» logini (kirishda email ham ishlaydi)"
+          },
+          "setup" : {
+            "$ref" : "#/components/schemas/PlatformLoginResult"
+          }
+        },
+        "required" : [ "login", "setup" ]
       },
       "Account" : {
         "type" : "object",
@@ -28471,6 +28684,29 @@
           }
         },
         "required" : [ "name", "qty", "sharePct" ]
+      },
+      "BackupCodes" : {
+        "type" : "object",
+        "properties" : {
+          "codes" : {
+            "type" : "array",
+            "description" : "Yangi 10 ta kod — faqat shu javobda; eskilari endi ishlamaydi",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "codes" ]
+      },
+      "BackupRegenerate" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "code" ]
       },
       "Badge" : {
         "type" : "object",
@@ -35733,6 +35969,17 @@
         },
         "required" : [ "customerPayments", "expenseDocs", "incomeDocs", "otherExpense", "otherIncome", "supplierPayments", "transfersIn", "transfersOut" ]
       },
+      "Forgot" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
+      },
       "FormRow" : {
         "type" : "object",
         "properties" : {
@@ -37182,6 +37429,26 @@
           }
         },
         "required" : [ "expiresAt", "id", "path" ]
+      },
+      "InviteInfo" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
+          }
+        },
+        "required" : [ "email", "expiresAt", "fullName", "role" ]
       },
       "InviteRow" : {
         "type" : "object",
@@ -40556,6 +40823,17 @@
           }
         },
         "required" : [ "email", "fullName", "role" ]
+      },
+      "NewPassword" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password" ]
       },
       "NewThreadRequest" : {
         "type" : "object",
@@ -44445,6 +44723,18 @@
       "PlatformLoginResult" : {
         "type" : "object",
         "properties" : {
+          "backupCodes" : {
+            "type" : "array",
+            "description" : "SA1-3: ilova ulanganda — 10 ta zaxira kod (faqat shu javobda, bir marta)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "backupCodesLeft" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA1-3: zaxira kod bilan kirilganda — qolgan kodlar soni"
+          },
           "otpauthUri" : {
             "type" : "string",
             "description" : "Faqat SETUP: ilovaga qoʻshish havolasi (bir marta)"
@@ -44463,6 +44753,16 @@
       "PlatformMe" : {
         "type" : "object",
         "properties" : {
+          "backupCodesLeft" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA1-3: ishlatilmagan zaxira kodlar soni (kam qolsa — ogohlantirish)"
+          },
+          "idleMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "SA1-3: harakatsizlikda seans tugashi, daqiqa"
+          },
           "login" : {
             "type" : "string"
           },
@@ -44479,7 +44779,7 @@
             "enum" : [ "OWNER", "SUPPORT", "SALES", "ACCOUNTANT" ]
           }
         },
-        "required" : [ "login", "permissions", "role" ]
+        "required" : [ "backupCodesLeft", "idleMinutes", "login", "permissions", "role" ]
       },
       "PnlForecast" : {
         "type" : "object",
@@ -49083,6 +49383,20 @@
           }
         },
         "required" : [ "batch", "expiryDate", "qty", "zone" ]
+      },
+      "ResetLink" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "path" : {
+            "type" : "string",
+            "description" : "Parolni tiklash havolasining yoʻli («/admin/reset/…») — faqat shu javobda, bir marta"
+          }
+        },
+        "required" : [ "expiresAt", "path" ]
       },
       "ResetPasswordRequest" : {
         "type" : "object",
