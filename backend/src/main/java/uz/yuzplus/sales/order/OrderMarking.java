@@ -59,8 +59,13 @@ class OrderMarking {
     private final uz.yuzplus.shared.settings.SystemSettings settings;
     private final uz.yuzplus.notification.Notifications notifications;
 
+    /** INT-1: Asl Belgisi «qatʼiy rejimi» (integration moduli beradi; boʻlmasa — tekshiruv yoʻq). */
+    private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates;
+
     OrderMarking(JdbcClient jdbc, AuditLog audit, OrderQueue orderQueue, uz.yuzplus.shared.settings.SystemSettings settings,
-            uz.yuzplus.notification.Notifications notifications) {
+            uz.yuzplus.notification.Notifications notifications,
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates) {
+        this.codeGates = codeGates;
         this.orderQueue = orderQueue;
         this.settings = settings;
         this.notifications = notifications;
@@ -656,7 +661,7 @@ class OrderMarking {
      */
     @Transactional
     void finish(Actor actor, long id, boolean verified) {
-        mineLocked(actor, id);
+        Head head = mineLocked(actor, id);
         MarkWork w = work(id, actor);
         int left = w.lines().stream().mapToInt(l -> l.qty() - l.scanned()).sum();
         if (left > 0) {
@@ -673,6 +678,14 @@ class OrderMarking {
         }
         if (hasCodes && !verified) {
             throw YuzplusException.badRequest("marking.notVerified");
+        }
+        if (hasCodes) {
+            for (uz.yuzplus.sales.MarkingCodeGate gate : codeGates) {
+                java.util.Optional<YuzplusException> block = gate.blockFinish(id, head.branchId());
+                if (block.isPresent()) {
+                    throw block.get();
+                }
+            }
         }
         jdbc.sql("""
                 UPDATE sales_order SET status = 'CHECKING', mark_finished_at = now(), status_changed_at = now(), updated_at = now(),

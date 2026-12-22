@@ -3068,6 +3068,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/asl-belgisi/orders/{orderId}/codes-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oxirgi tekshiruv natijasi */
+        get: operations["latest"];
+        put?: never;
+        /**
+         * Kodlarni Asl Belgisida tekshirish
+         * @description POST /public/api/cod/public/codes — 1 000 tadan, soniyasiga koʻpi bilan 10 soʻrov. Xizmat ishlamasa kodlar «tekshirib boʻlmadi» va buyurtma toʻxtamaydi (ogohlantirish rejimi).
+         */
+        post: operations["check_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/integrations/{provider}": {
         parameters: {
             query?: never;
@@ -3103,6 +3124,26 @@ export interface paths {
          * @description Asl Belgisi: GET /public/api/v1/party/parties/tin/api-keys/check — kalit shu filial STIR’igami va muddati. Xizmat ishlamasa holat ERROR + sabab; ERP ishlashda davom etadi.
          */
         post: operations["check_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/{provider}/strict-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * INT-1: qatʼiy rejimni yoqish/oʻchirish
+         * @description Yoqilsa — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi; xizmat ishlamasa toʻxtatmaydi. Standart — oʻchiq.
+         */
+        put: operations["strictCodes"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14652,10 +14693,67 @@ export interface components {
             oldCode: string;
             reason?: string;
         };
+        /** @description Oxirgi tekshiruv (boʻlmasa — null) va qatʼiy rejim holati */
+        CodeCheckLatest: {
+            last?: components["schemas"]["CodeCheckView"];
+            /** @description Filialda qatʼiy rejim yoqilgan: yakunlash uchun joriy kodlar boʻyicha tekshiruv kerak */
+            strict: boolean;
+        };
+        /** @description Buyurtma kodlarini Asl Belgisida tekshirish natijasi */
+        CodeCheckView: {
+            /** Format: date-time */
+            checkedAt: string;
+            checkedBy?: string;
+            /** @description Muammoli va tekshirib boʻlmagan kodlar (koʻpi bilan 2 000 ta) */
+            items: components["schemas"]["CodeProblem"][];
+            /** Format: int32 */
+            ok: number;
+            /** Format: int64 */
+            orderId: number;
+            orderNumber: string;
+            /**
+             * Format: int32
+             * @description Aniq muammoli kodlar (takror, topilmadi, egasi boshqa, holati, GTIN)
+             */
+            problems: number;
+            /** @description Xizmat xatosi — foydalanuvchi tilida */
+            serviceError?: string;
+            serviceErrorCode?: string;
+            /** @description Tekshiruvdan keyin kodlar oʻzgargan — qayta tekshiring */
+            stale: boolean;
+            /** @description Filialda qatʼiy rejim yoqilgan */
+            strict: boolean;
+            /** @description Xulosa: «3 ta kod muammoli» */
+            summary: string;
+            /** Format: int32 */
+            total: number;
+            /** @description Roʻyxat qisqartirilgan (koʻp kod) */
+            truncated: boolean;
+            /**
+             * Format: int32
+             * @description Tekshirib boʻlmagan kodlar (xizmat ishlamadi yoki javob noaniq) — buyurtmani toʻxtatmaydi
+             */
+            unverified: number;
+        };
         CodeCount: {
             code: string;
             /** Format: int64 */
             count: number;
+        };
+        /** @description Muammoli yoki tekshirib boʻlmagan bitta kod */
+        CodeProblem: {
+            /** @description Nima qilish kerak — foydalanuvchi tilida */
+            action: string;
+            code: string;
+            /** @enum {string} */
+            issue: "OK" | "DUPLICATE" | "NOT_FOUND" | "FOREIGN_OWNER" | "BAD_STATUS" | "GTIN_MISMATCH" | "UNVERIFIED";
+            /** Format: int64 */
+            markId: number;
+            productName: string;
+            /** @description Nima boʻldi — foydalanuvchi tilida */
+            reason: string;
+            /** @description Asl Belgisidagi holat (BAD_STATUS uchun) */
+            status?: string;
         };
         CodesOwnerRequest: {
             /** @enum {string} */
@@ -14905,6 +15003,8 @@ export interface components {
             provider: "ASL_BELGISI" | "DIDOX";
             /** @enum {string} */
             status: "NOT_CONNECTED" | "CONNECTED" | "ERROR";
+            /** @description INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi */
+            strictCodes: boolean;
         };
         Contact: {
             name: string;
@@ -16790,6 +16890,8 @@ export interface components {
             branches: components["schemas"]["BranchIntegrations"][];
             /** @description Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi */
             masterKeyConfigured: boolean;
+            /** @description INT-1: qatʼiy rejimni yoqish mumkinmi (Asl Belgisi rasmiy hujjati tasdiqlanguncha — yoʻq) */
+            strictCodesAvailable: boolean;
         };
         InventoryBatchHit: {
             /** Format: int64 */
@@ -23219,6 +23321,11 @@ export interface components {
         StopOrderRequest: {
             stopIds: number[];
         };
+        StrictCodesRequest: {
+            /** Format: int64 */
+            branchId: number;
+            enabled: boolean;
+        };
         StuckGroup: {
             /** @description Oʻrtacha kutish, kun (1 xona) */
             avgDays: string;
@@ -29543,6 +29650,50 @@ export interface operations {
             };
         };
     };
+    latest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeCheckLatest"];
+                };
+            };
+        };
+    };
+    check_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeCheckView"];
+                };
+            };
+        };
+    };
     connect: {
         parameters: {
             query?: never;
@@ -29605,6 +29756,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+        };
+    };
+    strictCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "ASL_BELGISI" | "DIDOX";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrictCodesRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
