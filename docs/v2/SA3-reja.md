@@ -60,3 +60,13 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   `PlatformBillingController`, `PlatformBillingIT` — 4 test, i18n `billing.*`, OpenAPI + frontend/mobil tiplari). Tekshiruvchi kamchiliklari
   tuzatildi: bekor qilishda teskari taqsimot (avansga qaytadi), davr kesishuvi, `FOR NO KEY UPDATE`, `summary` — read-only REPEATABLE READ,
   bazada jurnal/summa triggerlari, raqam chegarasi 409. Branch CI yashil (backend + frontend + E2E). Keyingi: develop’ga birlashtirish → SA3-2.
+- 23.12 00:00 oyna (A oqim, `ish/a-sa3-2`): **SA3-2 bajarildi** — P11 (`billing_auto_suspend`, `billing_refund`, taqsimot/jurnal `refund_id`,
+  jurnal turi `REFUND`, triggerlar yangilandi). `BillingDebtors`: qarzdorlar (`GET /api/platform/billing/debtors`, billing.view — qarz, muddati
+  oʻtgan qism, eng eski hisob-faktura, kechikish kuni, toʻxtatish sanasi = muddat + 14, bosqich PAYMENT_AWAITED → WARNING (2 kun oldin, faqat
+  holat; xabar — SA4) → SUSPEND_DUE → SUSPENDED); kunlik 00:05 avto-toʻxtatish (kompaniya qatori `FOR NO KEY UPDATE` — toʻlov bilan bir qulf,
+  qulf ostida qarz qayta oʻqiladi; bitta hisob-faktura — bitta yozuv UNIQUE → takroriy/parallel ishga tushish bitta audit; qoʻlda qayta
+  yoqilgan kompaniya shu hisob-faktura uchun qayta toʻxtatilmaydi). `BillingAutoInvoices`: kunlik 00:15, muddatdan 5 kun oldin, davr — oxirgi
+  davrdan keyin / sinov tugagan kundan, muddat = davr boshi; davri butunlay oʻtgan (billingdan oldingi) — chiqarilmaydi (birinchisi qoʻlda).
+  `POST /api/platform/payments/{id}/refund` (billing.manage): sabab majburiy, avans yetmasa — teskari taqsimot. Kompaniyalar roʻyxatida
+  `paymentOverdueDays` («Toʻlov kutilmoqda»). IT: `PlatformBillingIT` (+4 test). **Ochiq:** 31-kun anchori (31.01 → 28.02 → 28.03 siljiydi) — keyin;
+  avto-toʻxtatilgan kompaniyani qarz toʻlanmaguncha yoqishni taqiqlash kerakmi — egasiga savol (hozir Qoidalar boʻyicha faqat Egasi/Buxgalter).
