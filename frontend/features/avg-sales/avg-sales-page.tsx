@@ -165,7 +165,8 @@ function AvgSalesInner({ scope }: { scope: number | null }) {
   }
   /** Yon paneldan «Roʻyxatga qoʻshish»: belgilanadi, soni (oʻzgartirilgan boʻlsa) saqlanadi. */
   function add(row: AvgSalesRow, qty?: number) {
-    const fallback = row.orderQty > 0 ? row.orderQty : pageScales.of(row.productId) > 0 ? 1 : (row.boxQty ?? 1);
+    const fallback =
+      row.orderQty > 0 ? row.orderQty : pageScales.of(row.productId) > 0 ? 10 ** pageScales.of(row.productId) : (row.boxQty ?? 1);
     const n = Math.min(MAX_ORDER_QTY, Math.max(1, Math.round(qty ?? fallback)));
     setOverrides((m) => new Map(m).set(row.productId, n));
     check(row.productId, true);
@@ -691,8 +692,10 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
   const scales = useQtyScale();
   const sc = scales.of(row.productId);
   const unit = scales.unit(row.productId);
-  const qs = (n: number) => q(n, sc);
-  const amount = (n: number) => (sc > 0 ? (unit ? `${qs(n)}\u00a0${unit}` : qs(n)) : t("pieces", { n: q(n) }));
+  /** Miqdor: butunda «120» (soʻz «ta» xabarda), kasr birlikda birligi bilan «1,5 kg» (xabardagi «ta» — `frac: yes`). */
+  const qs = (n: number) => (sc > 0 && unit ? `${q(n, sc)}\u00a0${unit}` : q(n, sc));
+  const frac = sc > 0 ? "yes" : "no";
+  const amount = (n: number) => (sc > 0 ? qs(n) : t("pieces", { n: q(n) }));
   const parsed = parseQuantity(qtyInput, sc);
   const inputBad = editing && qtyInput.trim() !== "" && (parsed == null || parsed <= 0 || parsed > MAX_ORDER_QTY);
   const heights = useMemo(() => barHeights(row.weeks), [row]);
@@ -744,11 +747,16 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
 
           <section className="rounded-card border border-border">
             <h3 className="border-b border-border px-4 py-3 text-subtitle">
-              {row.orderQty > 0 ? t("detail.why", { qty: qs(row.orderQty) }) : t("detail.whyNone")}
+              {row.orderQty > 0 ? t("detail.why", { qty: qs(row.orderQty), frac }) : t("detail.whyNone")}
             </h3>
             <ol className="flex flex-col gap-3 p-4 text-body">
               <Step n={1}>
-                {t.rich("detail.step1", { daily: formatDaily(row.daily, sc), period: t(`periodLower.${props.filter.period}`), b })}
+                {t.rich("detail.step1", {
+                  daily: sc > 0 && unit ? `${formatDaily(row.daily, sc)}\u00a0${unit}` : formatDaily(row.daily, sc),
+                  period: t(`periodLower.${props.filter.period}`),
+                  frac,
+                  b,
+                })}
               </Step>
               <Step n={2}>
                 {t.rich("detail.step2", {
@@ -757,6 +765,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                   total,
                   daily: formatDaily(row.daily, sc),
                   need: qs(row.need),
+                  frac,
                   b,
                 })}
               </Step>
@@ -766,12 +775,13 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                   inTransit: qs(row.inTransit),
                   reserved: qs(row.reserved),
                   usable: qs(row.usable),
+                  frac,
                   b,
                 })}
               </Step>
               <Step n={4}>
                 {row.orderQty <= 0
-                  ? t.rich("detail.step4None", { need: qs(row.need), have: qs(have), surplus: qs(row.surplus), b })
+                  ? t.rich("detail.step4None", { need: qs(row.need), have: qs(have), surplus: qs(row.surplus), frac, b })
                   : sc === 0 && row.orderBoxes != null && row.boxQty != null
                     ? t.rich("detail.step4", {
                         need: q(row.need),
@@ -781,7 +791,7 @@ function DetailBody(props: DetailProps & { detail: AvgSalesDetail }) {
                         boxes: q(row.orderBoxes),
                         b,
                       })
-                    : t.rich("detail.step4NoBox", { need: qs(row.need), have: qs(have), diff: qs(row.need - have), b })}
+                    : t.rich("detail.step4NoBox", { need: qs(row.need), have: qs(have), diff: qs(row.need - have), frac, b })}
               </Step>
             </ol>
             <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary bg-primary-soft p-4">

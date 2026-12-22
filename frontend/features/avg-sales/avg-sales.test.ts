@@ -215,3 +215,20 @@ describe("V1Y-8 «Buyurtma berish kerak» (A varianti)", () => {
     expect(reserveOptions(35)).toEqual([7, 14, 21, 30, 35, 45, 60, 90]);
   });
 });
+
+describe("KS5: «Nega shuncha?» xabarlari", () => {
+  it("frac bilan uchala tilda ham formatlanadi", async () => {
+    const { createTranslator } = await import("next-intl");
+    for (const locale of ["uz-Latn", "uz-Cyrl", "ru"] as const) {
+      const messages = (await import(`@/messages/${locale}/avgSales.json`)).default;
+      const t = createTranslator({ locale, messages: { avgSales: messages }, namespace: "avgSales" });
+      const b = (c: unknown) => String(c);
+      for (const frac of ["yes", "no"]) {
+        expect(t("detail.why", { qty: "1,5 kg", frac })).toContain("1,5 kg");
+        const s = String(t.rich("detail.step4NoBox", { need: "3", have: "1", diff: "2", frac, b }));
+        expect(s).toContain("2");
+        expect(s.includes("ta") || s.includes("шт") || s.includes("та")).toBe(frac === "no");
+      }
+    }
+  });
+});
