@@ -2,7 +2,7 @@
   "intro": "Tashqi xizmatlarga ulanish. Kalitlar shifrlangan holda saqlanadi va qayta koʻrsatilmaydi — faqat oxirgi 4 belgisi.",
   "featureOff": "Integratsiyalar «Yangi imkoniyatlar» kaliti yoqilganda ochiladi. Direktor uni Sozlamalarda yoqadi.",
   "masterKeyMissingTitle": "Serverda kalitlarni shifrlash sozlanmagan",
-  "masterKeyMissingText": "Hozircha kalit kiritib boʻlmaydi. Administrator YUZPLUS_INTEGRATION_MASTER_KEY ni sozlasin.",
+  "masterKeyMissingText": "Hozircha kalit kiritib boʻlmaydi. Administrator serverda shifrlash kalitini sozlasin.",
   "noBranchTitle": "Filial tanlanmagan",
   "noBranchText": "Tepada filialni tanlang — kalit har filial STIR’i uchun alohida.",
   "tin": "STIR {tin}",
