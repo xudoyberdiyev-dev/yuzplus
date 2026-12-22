@@ -181,6 +181,7 @@
     "partialIntro": "Укажите количество, которое клиент не принял. Возврат вернётся на склад (карантин), долг клиента уменьшится.",
     "returned": "Возврат",
     "line": "{qty} шт × {price}",
+    "lineFrac": "{qty} {unit} × {price}",
     "customerPays": "Клиент платит",
     "estimate": "Примерно — точную сумму рассчитает сервер",
     "markPartial": "Отметить частичную доставку",
@@ -461,7 +462,8 @@
       "sign": "Подпись",
       "step": "Шаг {n}",
       "stepDone": "Шаг {n} выполнен",
-      "lineSub": "{qty} шт. × {price} · партия {batch}"
+      "lineSub": "{qty} шт. × {price} · партия {batch}",
+      "lineSubFrac": "{qty} {unit} × {price} · партия {batch}"
     },
     "pay": {
       "howMuch": "Сколько платит клиент?",

@@ -181,6 +181,7 @@
     "partialIntro": "Mijoz olmagan miqdorni kiriting. Qaytgan qism omborga (karantin) qaytadi, mijoz qarzi kamayadi.",
     "returned": "Qaytdi",
     "line": "{qty} dona × {price}",
+    "lineFrac": "{qty} {unit} × {price}",
     "customerPays": "Mijoz toʻlaydi",
     "estimate": "Taxminiy — aniq summani server hisoblaydi",
     "markPartial": "Qisman yetkazildi deb belgilash",
@@ -461,7 +462,8 @@
       "sign": "Imzo",
       "step": "{n}-qadam",
       "stepDone": "{n}-qadam bajarildi",
-      "lineSub": "{qty} dona × {price} · partiya {batch}"
+      "lineSub": "{qty} dona × {price} · partiya {batch}",
+      "lineSubFrac": "{qty} {unit} × {price} · partiya {batch}"
     },
     "pay": {
       "howMuch": "Mijoz qancha toʻlayapti?",

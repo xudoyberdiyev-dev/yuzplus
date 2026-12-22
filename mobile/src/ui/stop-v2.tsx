@@ -10,7 +10,8 @@ import { formatTiyinAuto, toTiyin } from "../lib/format";
 import { enqueue, isNetworkError, sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
 import { loadTrip } from "../lib/trip-source";
-import { deliver, requestDebt, stopLines, uploadPhoto } from "../lib/trips";
+import { formatQty } from "../lib/qty";
+import { deliver, requestDebt, stopLinesScaled, uploadPhoto } from "../lib/trips";
 import { stops, telUri, type TripStop } from "../lib/trip-view";
 import { debtApproval, defaultPay, payStepView, planPayment, type PayInput } from "../lib/pay-view";
 import { useAsync } from "../lib/use-async";
@@ -366,7 +367,7 @@ function OutcomeBtn({ label, icon, color, disabled, onPress }: { label: string; 
 function LinesModal({ tripId, stop, onClose }: { tripId: number; stop: TripStop; onClose: () => void }) {
   const { t } = useT();
   const { p } = useTheme();
-  const lines = useAsync(() => stopLines(tripId, stop.id));
+  const lines = useAsync(() => stopLinesScaled(tripId, stop.id));
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -381,7 +382,9 @@ function LinesModal({ tripId, stop, onClose }: { tripId: number; stop: TripStop;
               <Card key={l.id} style={st.lineCard}>
                 <Text style={[v2text.strong, { color: p.text, fontSize: 14 }]}>{l.product}</Text>
                 <Text style={[v2text.lab, { color: p.text2 }]}>
-                  {t("hv.stop.lineSub", { qty: l.qty, price: formatTiyinAuto(toTiyin(l.price)), batch: l.batch })}
+                  {l.scale > 0
+                    ? t("hv.stop.lineSubFrac", { qty: formatQty(l.qty, l.scale), unit: l.unit ?? "", price: formatTiyinAuto(toTiyin(l.price)), batch: l.batch })
+                    : t("hv.stop.lineSub", { qty: l.qty, price: formatTiyinAuto(toTiyin(l.price)), batch: l.batch })}
                 </Text>
               </Card>
             ))

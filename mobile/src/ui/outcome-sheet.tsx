@@ -7,7 +7,8 @@ import { formatMoney, formatTiyin, toTiyin } from "../lib/format";
 import { returnedAmount } from "../lib/stop-view";
 import { sendOutcome } from "../lib/queue";
 import { recordPoint } from "../lib/location";
-import { partial, requestDebt, stopLines, undeliver } from "../lib/trips";
+import { formatQty, parseQty, qtyInputText } from "../lib/qty";
+import { partial, requestDebt, stopLinesScaled, undeliver } from "../lib/trips";
 import { debtApproval, defaultPay, planPayment, type PayInput } from "../lib/pay-view";
 import { PaymentCard } from "./payment-card";
 import type { TripStop } from "../lib/trip-view";
@@ -42,7 +43,9 @@ export function OutcomeSheet({
   const { t } = useT();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState(initialTab);
-  const lines = useAsync(() => stopLines(tripId, stop.id));
+  // KS5-5: qatorlar aniqlik bilan (kg/l — «1,5»); kasr maydonida yozilayotgan matn alohida saqlanadi
+  const lines = useAsync(() => stopLinesScaled(tripId, stop.id));
+  const [typed, setTyped] = useState<Record<number, string | undefined>>({});
   const [returned, setReturned] = useState<Record<number, number>>({});
   const [reason, setReason] = useState<Reason | null>(null);
   const [other, setOther] = useState("");
@@ -112,7 +115,9 @@ export function OutcomeSheet({
                     <View key={l.id} style={[styles.line, i > 0 && { borderTopWidth: 1, borderTopColor: color.divider }]}>
                       <View style={{ flex: 1 }}>
                         <Text style={text.bodyStrong}>{l.product}</Text>
-                        <Text style={[text.caption, { fontSize: 13 }]}>{t("sheet.line", { qty: l.qty, price: formatMoney(l.price) })}</Text>
+                        <Text style={[text.caption, { fontSize: 13 }]}>{l.scale > 0
+                            ? t("sheet.lineFrac", { qty: formatQty(l.qty, l.scale), unit: l.unit ?? "", price: formatMoney(l.price) })
+                            : t("sheet.line", { qty: l.qty, price: formatMoney(l.price) })}</Text>
                       </View>
                       <View style={{ alignItems: "flex-end", gap: 4 }}>
                         <Text style={text.caption} nativeID={`ret-${l.id}`}>
@@ -120,12 +125,12 @@ export function OutcomeSheet({
                         </Text>
                         <TextInput
                           accessibilityLabelledBy={`ret-${l.id}`}
-                          value={String(returned[l.id] ?? 0)}
+                          value={qtyInputText(returned[l.id] ?? 0, l.scale, typed[l.id])}
                           onChangeText={(v) => {
-                            const n = Math.min(Number(v.replace(/\D/g, "") || "0"), l.qty);
-                            setReturned({ ...returned, [l.id]: n });
+                            setTyped({ ...typed, [l.id]: v });
+                            setReturned({ ...returned, [l.id]: parseQty(v, l.scale, l.qty) });
                           }}
-                          keyboardType="number-pad"
+                          keyboardType={l.scale > 0 ? "decimal-pad" : "number-pad"}
                           selectTextOnFocus
                           style={styles.qty}
                         />

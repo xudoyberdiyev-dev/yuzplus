@@ -56,6 +56,19 @@ export function stopLines(tripId: number, stopId: number): Promise<SaleLine[]> {
   return api<SaleLine[]>(`/api/trips/${tripId}/stops/${stopId}/lines`);
 }
 
+/** KS5-5: kasr birlikli mahsulotlar aniqligi va birlik nomi (odatda boʻsh). */
+export function qtyScales(): Promise<components["schemas"]["QtyScalesResponse"]> {
+  return api<components["schemas"]["QtyScalesResponse"]>("/api/products/qty-scales");
+}
+
+/** Bekat qatorlari + aniqlik (0 — butun) va kasr birlik nomi: miqdor koʻrsatish/kiritish shunga qarab. */
+export type ScaledSaleLine = SaleLine & { scale: number; unit: string | null };
+
+export async function stopLinesScaled(tripId: number, stopId: number): Promise<ScaledSaleLine[]> {
+  const [lines, sc] = await Promise.all([stopLines(tripId, stopId), qtyScales()]);
+  return lines.map((l) => ({ ...l, scale: sc.scales[String(l.productId)] ?? 0, unit: sc.units?.[String(l.productId)] ?? null }));
+}
+
 export function partial(tripId: number, stopId: number, reason: string, lines: { saleLineId: number; qty: number }[], pay: PayBody): Promise<TripDetail> {
   return api<TripDetail>(`/api/trips/${tripId}/stops/${stopId}/partial`, { method: "POST", body: { reason, lines, ...pay } });
 }
