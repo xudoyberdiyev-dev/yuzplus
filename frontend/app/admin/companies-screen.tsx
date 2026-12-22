@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CircleCheck, CirclePause, Plus, Timer, TriangleAlert } from "lucide-react";
+import { Building2, CircleCheck, CirclePause, FileDown, Plus, Timer, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,13 @@ import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/u
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { MAIN_COMPANY_ID, useCompanies, useCompanyStatus, usePlatformMe, useTariffs, type CompanyRow } from "@/features/platform/api";
-import { EMPTY_COMPANY_FILTER, filterActive, filterCompanies, type CompanyFilter } from "@/features/platform/company-filter";
+import {
+  EMPTY_COMPANY_FILTER,
+  companiesExportHref,
+  filterActive,
+  filterCompanies,
+  type CompanyFilter,
+} from "@/features/platform/company-filter";
 import { INDUSTRY_TEMPLATES, industryLabel } from "@/features/platform/industry";
 import { NewCompanyModal } from "@/features/platform/new-company-modal";
 import { PlatformPage } from "@/features/platform/platform-shell";
@@ -147,7 +153,15 @@ export function CompaniesScreen() {
                 {t("filterReset")}
               </Button>
             ) : null}
-            <span className="ml-auto text-caption text-text-secondary tabular-nums">
+            <a
+              href={companiesExportHref(filter)}
+              download
+              className="ml-auto inline-flex h-control-sm items-center gap-2 rounded-control border border-border bg-surface px-3 font-medium hover:bg-background"
+            >
+              <FileDown size={16} strokeWidth={1.5} aria-hidden />
+              {t("exportExcel")}
+            </a>
+            <span className="text-caption text-text-secondary tabular-nums">
               {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
             </span>
           </div>

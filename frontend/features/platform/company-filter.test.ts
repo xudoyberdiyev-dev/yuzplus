@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_COMPANY_FILTER, filterActive, filterCompanies } from "./company-filter";
+import { EMPTY_COMPANY_FILTER, companiesExportHref, filterActive, filterCompanies } from "./company-filter";
 
 const rows = [
   { name: "Shifo Dori", tin: "301234567", status: "ACTIVE", tariff: "CORPORATE", industry: "PHARMA" },
@@ -22,5 +22,14 @@ describe("filterCompanies (SA2-3)", () => {
     expect(filterCompanies(rows, { ...EMPTY_COMPANY_FILTER, tariff: "BUSINESS", industry: "HOUSEHOLD" })).toHaveLength(1);
     expect(filterCompanies(rows, { ...EMPTY_COMPANY_FILTER, tariff: "START", industry: "PHARMA" })).toHaveLength(0);
     expect(filterActive({ ...EMPTY_COMPANY_FILTER, industry: "PHARMA" })).toBe(true);
+  });
+});
+
+describe("companiesExportHref (SA2-3)", () => {
+  it("faqat berilgan filtrlarni qoʻshadi", () => {
+    expect(companiesExportHref(EMPTY_COMPANY_FILTER)).toBe("/api/platform/companies/export");
+    expect(companiesExportHref({ ...EMPTY_COMPANY_FILTER, query: " Shifo ", tariff: "START" })).toBe(
+      "/api/platform/companies/export?q=Shifo&tariff=START",
+    );
   });
 });

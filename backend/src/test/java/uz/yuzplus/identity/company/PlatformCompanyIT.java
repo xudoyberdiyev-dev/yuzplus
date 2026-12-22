@@ -129,6 +129,24 @@ class PlatformCompanyIT {
         assertThat(jdbc.sql("""
                 SELECT count(*) FROM platform.platform_audit WHERE company_id = :c AND action IN ('platform.companyTariff', 'platform.companyTrial')""")
                 .param("c", id).query(Long.class).single()).isEqualTo(4);
+
+        // SA2-3: Excel eksport — roʻyxat filtrlari bilan (STIR boʻyicha bitta qator), auditga yoziladi
+        MvcResult xlsx = mvc.perform(get("/api/platform/companies/export").param("q", tin).param("tariff", "START").cookie(support))
+                .andExpect(status().isOk()).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx.getResponse().getContentAsByteArray()))) {
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Kompaniya");
+            assertThat(sheet.getLastRowNum()).isEqualTo(1);
+            assertThat(sheet.getRow(1).getCell(1).getStringCellValue()).isEqualTo("Tarif A");
+            assertThat(sheet.getRow(1).getCell(2).getStringCellValue()).isEqualTo(tin);
+        }
+        MvcResult none = mvc.perform(get("/api/platform/companies/export").param("q", tin).param("status", "SUSPENDED").cookie(owner))
+                .andExpect(status().isOk()).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(none.getResponse().getContentAsByteArray()))) {
+            assertThat(wb.getSheetAt(0).getLastRowNum()).isZero();
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.companiesExport' AND details->>'q' = :q")
+                .param("q", tin).query(Long.class).single()).isEqualTo(2);
     }
 
     private static String company(String name, String tin, String tariff, int days) {

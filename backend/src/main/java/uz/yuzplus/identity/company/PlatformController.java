@@ -233,7 +233,7 @@ class PlatformController {
     @GetMapping("/companies")
     @PreAuthorize("@platformAdmins.can('companies.view')")
     @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.")
-    CompanyList companies() {
+    public CompanyList companies() {
         record Raw(CompanyRow row, String schema) {}
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.name, c.tin, c.industry, c.status, c.created_at,

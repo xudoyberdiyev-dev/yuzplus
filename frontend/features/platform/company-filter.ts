@@ -28,3 +28,14 @@ export function filterCompanies<T extends Pick<CompanyRow, "name" | "tin" | "sta
       (f.industry === null || c.industry === f.industry),
   );
 }
+
+/** Excel eksport havolasi — roʻyxatdagi filtrlar bilan bir xil. */
+export function companiesExportHref(f: CompanyFilter): string {
+  const p = new URLSearchParams();
+  if (f.query.trim()) p.set("q", f.query.trim());
+  if (f.status) p.set("status", f.status);
+  if (f.tariff) p.set("tariff", f.tariff);
+  if (f.industry) p.set("industry", f.industry);
+  const q = p.toString();
+  return q ? `/api/platform/companies/export?${q}` : "/api/platform/companies/export";
+}

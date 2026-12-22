@@ -357,5 +357,7 @@
   "searchPlaceholder": "Номи ёки СТИР",
   "filterAll": "Барчаси",
   "filterReset": "Филтрларни тозалаш",
-  "shownCount": "{shown} / {total} та компания"
+  "shownCount": "{shown} / {total} та компания",
+  "exportExcel": "Excelʼга юклаб олиш",
+  "auditCompaniesExport": "Компаниялар рўйхати юклаб олинди"
 }

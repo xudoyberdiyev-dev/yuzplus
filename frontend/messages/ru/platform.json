@@ -357,5 +357,7 @@
   "searchPlaceholder": "Название или ИНН",
   "filterAll": "Все",
   "filterReset": "Сбросить фильтры",
-  "shownCount": "{shown} из {total} компаний"
+  "shownCount": "{shown} из {total} компаний",
+  "exportExcel": "Выгрузить в Excel",
+  "auditCompaniesExport": "Выгружен список компаний"
 }
