@@ -27,7 +27,11 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 function limitsText(t: ReturnType<typeof useTranslations<"platform">>, p: TariffRow): string {
-  return t("tariffLimitsShort", { b: p.maxBranches, u: p.maxUsers, w: p.maxWarehouses });
+  return t("tariffLimitsShort", {
+    b: formatQuantity(p.maxBranches),
+    u: formatQuantity(p.maxUsers),
+    w: formatQuantity(p.maxWarehouses),
+  });
 }
 
 function ReasonField({
@@ -84,7 +88,7 @@ export function TariffDialog({ company, tariffs, onClose }: { company: CompanyRo
           toast({
             tone: "success",
             title: t("tariffChanged"),
-            description: r.disabledModules.length ? t("tariffModulesOff", { n: r.disabledModules.length }) : undefined,
+            description: r.disabledModules.length ? t("tariffModulesOff", { n: formatQuantity(r.disabledModules.length) }) : undefined,
           });
           onClose();
         },
@@ -160,7 +164,7 @@ export function TariffDialog({ company, tariffs, onClose }: { company: CompanyRo
 }
 
 function excessList(t: ReturnType<typeof useTranslations<"platform">>, excess: LimitExcess[]): string {
-  return excess.map((e) => t(`excess_${e.kind}`, { n: e.used, limit: formatQuantity(e.limit) })).join(", ");
+  return excess.map((e) => t(`excess_${e.kind}`, { n: formatQuantity(e.used), limit: formatQuantity(e.limit) })).join(", ");
 }
 
 type TrialChoice = "7" | "14" | "custom";
@@ -230,7 +234,7 @@ export function TrialDialog({ company, onClose }: { company: CompanyRow; onClose
             {t("trialRange", {
               from: formatDate(new Date(company.createdAt)),
               to: formatDate(new Date(end)),
-              n: trialTotalDays(company.createdAt, new Date(end)),
+              n: formatQuantity(trialTotalDays(company.createdAt, new Date(end))),
             })}
           </span>
         </div>
@@ -245,7 +249,7 @@ export function TrialDialog({ company, onClose }: { company: CompanyRow; onClose
                 checked={choice === d}
                 disabled={Number(d) > left}
                 onChange={() => setChoice(d)}
-                label={t("plusDays", { n: Number(d) })}
+                label={t("plusDays", { n: formatQuantity(Number(d)) })}
               />
             ))}
             <Radio
@@ -272,7 +276,7 @@ export function TrialDialog({ company, onClose }: { company: CompanyRow; onClose
         {newEnd ? (
           <p className="inline-flex items-center gap-[8px] text-body text-text-primary" data-testid="trial-new-end">
             <Icon icon={CalendarCheck} size={16} className="text-success" />
-            {t("trialNewEndText", { date: formatDate(newEnd), n: trialTotalDays(company.createdAt, newEnd) })}
+            {t("trialNewEndText", { date: formatDate(newEnd), n: formatQuantity(trialTotalDays(company.createdAt, newEnd)) })}
           </p>
         ) : null}
         <ReasonField value={reason} onChange={setReason} error={error} placeholder={t("trialReasonPh")} />
@@ -335,8 +339,8 @@ export function StatusDialog({ company, onClose }: { company: CompanyRow; onClos
             <span className="font-semibold">{t("stopIf")}</span>
             <Consequences
               items={[
-                t("stopUsers", { n: company.employees }),
-                t("stopBranches", { b: company.branches ?? 0, w: company.warehouses ?? 0 }),
+                t("stopUsers", { n: formatQuantity(company.employees) }),
+                t("stopBranches", { b: formatQuantity(company.branches ?? 0), w: formatQuantity(company.warehouses ?? 0) }),
                 t("stopData"),
               ]}
             />
@@ -353,7 +357,7 @@ export function StatusDialog({ company, onClose }: { company: CompanyRow; onClos
             slashFocus={false}
           />
         ) : (
-          <p className="text-body text-text-secondary">{t("reactNote", { n: company.employees })}</p>
+          <p className="text-body text-text-secondary">{t("reactNote", { n: formatQuantity(company.employees) })}</p>
         )}
       </div>
     </Modal>

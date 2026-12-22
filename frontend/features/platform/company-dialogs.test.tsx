@@ -46,6 +46,14 @@ beforeEach(() => {
 });
 
 describe("SA2-4 kompaniya kartasi oynalari", () => {
+  it("sonlar minglar ajratgichi bilan (U+00A0): 1240 → «1 240»", () => {
+    render(<StatusDialog company={{ ...company, employees: 1240, branches: 1001, warehouses: 12000 }} onClose={() => {}} />);
+    // Standart normalizator U+00A0 ni oddiy boʻsh joyga aylantiradi — xom matnni tekshiramiz.
+    const raw = document.body.textContent ?? "";
+    expect(raw).toContain("1\u00A0240 ta xodim");
+    expect(raw).toContain("1\u00A0001 filial va 12\u00A0000 ombor");
+  });
+
   it("toʻxtatish: sabab va nom yozilmaguncha yuborilmaydi", async () => {
     const user = userEvent.setup();
     render(<StatusDialog company={company} onClose={() => {}} />);

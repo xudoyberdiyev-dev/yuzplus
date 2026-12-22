@@ -13,7 +13,7 @@ import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api/client";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatQuantity } from "@/lib/format";
 import {
   PLATFORM_ROLES,
   ROLE_MATRIX,
@@ -300,7 +300,7 @@ export function SessionsDrawer({ row, onClose }: { row: StaffRow | null; onClose
     >
       <div className="flex flex-col gap-[20px]">
         <section className="flex flex-col gap-[8px]">
-          <h3 className="text-table font-semibold">{t("activeSessions", { count: list.length })}</h3>
+          <h3 className="text-table font-semibold">{t("activeSessions", { count: formatQuantity(list.length) })}</h3>
           {sessions.isError ? (
             <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />
           ) : !sessions.data ? (

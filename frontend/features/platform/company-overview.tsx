@@ -142,7 +142,7 @@ export function NoticeBar({ notice }: { notice: CompanyNotice }) {
   const t = useTranslations("platform");
   const view: { tone: string; icon: LucideIcon; text: string } =
     notice.kind === "suspended"
-      ? { tone: "bg-danger-bg text-danger", icon: CirclePause, text: t("noticeSuspended", { n: notice.users }) }
+      ? { tone: "bg-danger-bg text-danger", icon: CirclePause, text: t("noticeSuspended", { n: formatQuantity(notice.users) }) }
       : notice.kind === "over"
         ? {
             tone: "bg-warning-bg text-warning",
