@@ -403,6 +403,69 @@ class ReceiptIT {
                 .isEqualTo(2);
     }
 
+    /**
+     * KS5-3: kasr miqdor — bazada butun «kichik birlik»da (1,250 kg = 1250, birlik aniqligi 3). Qator summasi
+     * = narx × miqdor / 10^aniqlik, HALF_UP tiyingacha (har qator alohida); butun birlik (dona) — oʻzgarishsiz.
+     * Hujjat summasi, roʻyxat (SQL), qabul, shikast, qarz — hammasi bir xil qoida bilan.
+     */
+    @Test
+    void fractionalQtyAmountsUseUnitScale() throws Exception {
+        Place p = place();
+        long sup = supplier(p.branchId(), null);
+        long kg = jdbc.sql("INSERT INTO unit (name, short_name, scale) VALUES (:n, 'kg', 3) RETURNING id")
+                .param("n", "Kilogramm KS5 " + UUID.randomUUID().toString().substring(0, 6))
+                .query(Long.class)
+                .single();
+        long sugar = jdbc.sql("INSERT INTO product (code, name, unit_id, search_text) VALUES (:c, :n, :u, lower(:n)) RETURNING id")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", "Shakar KS5 " + UUID.randomUUID().toString().substring(0, 6))
+                .param("u", kg)
+                .query(Long.class)
+                .single();
+        long piece = product("KS5 dona", false);
+        Cookie admin = loginAs("ADMIN", null);
+        // 1,250 kg × 10 000,55 = 12 500,6875 → 12 500,69; 3 dona × 1 000 = 3 000 → jami 15 500,69
+        MvcResult created = send(post("/api/receipts"), admin,
+                doc(p, sup, false, line(sugar, "KS5-S", p.main(), 1250, 0, "10000.55"), line(piece, "KS5-D", p.main(), 3, 0, "1000")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.amount").value("15500.69"))
+                .andReturn();
+        long doc = id(created);
+        String krNo = jdbc.sql("SELECT number FROM receipt WHERE id = :d").param("d", doc).query(String.class).single();
+        mvc.perform(get("/api/receipts").param("q", krNo).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].amount").value("15500.69"));
+        // Qabul: 1,200 kg yaxshi + 0,013 kg shikast = 1,213 kg → 12 130,67 (12 130,6671…); shikast 130,01 (130,00715)
+        List<Integer> ids = lineIds(created);
+        send(post("/api/receipts/" + doc + "/accept"), admin, "{\"lines\":[{\"lineId\":" + ids.get(0)
+                + ",\"receivedQty\":1200,\"damagedQty\":13},{\"lineId\":" + ids.get(1) + ",\"receivedQty\":3,\"damagedQty\":0}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualAmount").value("15130.67"));
+        send(post("/api/receipts/" + doc + "/post"), admin, "{\"resolution\":\"ACTUAL\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.debtAmount").value("15130.67"))
+                .andExpect(jsonPath("$.damagedAmount").value("130.01"));
+        assertThat(debt(p.branchId(), sup)).isEqualTo("15130.67");
+        assertThat(stock(p.main(), sugar)).isEqualTo(1200);
+        assertThat(stock(p.quarantine(), sugar)).isEqualTo(13);
+        // SQL funksiyasi Java bilan bir xil: butun birlikda price × qty, kasrda HALF_UP 2 xona
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(10000.55, 1250, :p)::text").param("p", sugar).query(String.class).single())
+                .isEqualTo("12500.69");
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(0.01, 499, :p)::text").param("p", sugar).query(String.class).single())
+                .isEqualTo("0.00");
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(0.01, 500, :p)::text").param("p", sugar).query(String.class).single())
+                .isEqualTo("0.01");
+        assertThat(jdbc.sql("SELECT yuzplus_qty_amount(1000.00, 3, :p)::text").param("p", piece).query(String.class).single())
+                .isEqualTo("3000.00");
+        for (int i = 0; i < 50; i++) {
+            long q = ThreadLocalRandom.current().nextLong(1, 5_000_000);
+            String price = ThreadLocalRandom.current().nextInt(1, 9_999_999) + "." + String.format("%02d", ThreadLocalRandom.current().nextInt(100));
+            String sql = jdbc.sql("SELECT yuzplus_qty_amount(CAST(:pr AS numeric), :q, :p)::text")
+                    .param("pr", price).param("q", q).param("p", sugar).query(String.class).single();
+            assertThat(sql).isEqualTo(uz.yuzplus.shared.money.Money.of(price).times(q, 3).amount().toPlainString());
+        }
+    }
+
     @Test
     void acceptedCanBeCancelledAndPrepaidHasNoDue() throws Exception {
         Place p = place();

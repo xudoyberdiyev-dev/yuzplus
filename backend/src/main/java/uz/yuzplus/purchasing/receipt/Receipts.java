@@ -48,6 +48,7 @@ import uz.yuzplus.shared.feature.CompanyModule;
 import uz.yuzplus.shared.feature.Expiry;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -79,10 +80,13 @@ class Receipts {
     private final Notifications notifications;
 
     private final Features features;
+    private final QtyScales qtyScales;
 
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
-            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features) {
+            SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
+            QtyScales qtyScales) {
         this.features = features;
+        this.qtyScales = qtyScales;
         this.settings = settings;
         this.kkLinks = kkLinks;
         this.bonuses = bonuses;
@@ -105,7 +109,7 @@ class Receipts {
     private static final String BONUS_SQL = " CASE r.discount_kind WHEN 'SUM' THEN r.discount_value"
             + " WHEN 'PERCENT' THEN round(coalesce(r.debt_amount, t.amount, 0) * r.discount_value / 100, 2) END ";
     private static final String LINES_SQL = " LEFT JOIN (SELECT receipt_id, count(*) AS lines, sum(qty + bonus_qty) AS qty,"
-            + " sum(bonus_qty) AS bonus_qty, sum(price * qty) AS amount FROM receipt_line GROUP BY receipt_id) t ON t.receipt_id = r.id";
+            + " sum(bonus_qty) AS bonus_qty, sum(yuzplus_qty_amount(price, qty, product_id)) AS amount FROM receipt_line GROUP BY receipt_id) t ON t.receipt_id = r.id";
 
     @Transactional(readOnly = true)
     ReceiptPage list(Actor actor, ReceiptFilter f, int page, int size, boolean prices) {
@@ -290,6 +294,7 @@ class Receipts {
         boolean diff = false;
         List<ReceiptLine> out = new ArrayList<>();
         Money damaged = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(rows.stream().map(LineRow::productId).toList());
         for (LineRow l : rows) {
             qty += l.qty();
             bonus += l.bonusQty();
@@ -298,10 +303,10 @@ class Receipts {
             } else {
                 anyPriced = true;
                 Money p = new Money(l.price());
-                amount = amount.plus(p.times(l.qty()));
+                amount = amount.plus(sc.amount(p, l.productId(), l.qty()));
                 if (l.receivedQty() != null) {
-                    actual = actual.plus(p.times(l.receivedQty() + l.damagedQty()));
-                    damaged = damaged.plus(p.times(l.damagedQty()));
+                    actual = actual.plus(sc.amount(p, l.productId(), l.receivedQty() + l.damagedQty()));
+                    damaged = damaged.plus(sc.amount(p, l.productId(), l.damagedQty()));
                 }
             }
             diff |= l.hasDiff();
@@ -681,6 +686,7 @@ class Receipts {
         checkStoredDuplicate(h);
         requireStatus(h, ReceiptStatus.ACCEPTED);
         List<LineRow> rows = lines(id);
+        QtyScales.Scales sc = qtyScales.of(rows.stream().map(LineRow::productId).toList());
         boolean diff = rows.stream().anyMatch(LineRow::hasDiff);
         if (diff && resolution == null) {
             throw YuzplusException.badRequest("receipt.resolutionRequired");
@@ -712,8 +718,8 @@ class Receipts {
                 moves.add(Move.in(l.zoneId(), l.bonusBatchId(), l.bonusQty()));
             }
             int paid = applied == Resolution.DOCUMENT ? l.qty() : arrived;
-            debt = debt.plus(new Money(l.price()).times(paid));
-            planned = planned.plus(new Money(l.price()).times(l.qty()));
+            debt = debt.plus(sc.amount(new Money(l.price()), l.productId(), paid));
+            planned = planned.plus(sc.amount(new Money(l.price()), l.productId(), l.qty()));
         }
         // O15: KK dan tuzilgan kirim — «qarzga» KK da qarz allaqachon yozilgan, faqat farq (KK ga qo'llanadi).
         Optional<ExpectedReceiptLinks.Link> kk = kkLinks.lockForReceipt(id);

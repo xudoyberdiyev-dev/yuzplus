@@ -14,6 +14,7 @@ import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.ExpectedReceiptDetail
 import uz.yuzplus.purchasing.receipt.ExpectedReceiptModels.ExpectedReceiptLine;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.pdf.PdfRenderer;
 import uz.yuzplus.shared.security.Actor;
 
@@ -30,8 +31,10 @@ class ExpectedReceiptActPdf {
     private final ExpectedReceipts kk;
     private final PdfRenderer pdf;
     private final JdbcClient jdbc;
+    private final QtyScales qtyScales;
 
-    ExpectedReceiptActPdf(ExpectedReceipts kk, PdfRenderer pdf, JdbcClient jdbc) {
+    ExpectedReceiptActPdf(ExpectedReceipts kk, PdfRenderer pdf, JdbcClient jdbc, QtyScales qtyScales) {
+        this.qtyScales = qtyScales;
         this.kk = kk;
         this.pdf = pdf;
         this.jdbc = jdbc;
@@ -58,6 +61,7 @@ class ExpectedReceiptActPdf {
         List<Map<String, Object>> rows = new ArrayList<>();
         Money diffTotal = Money.ZERO;
         boolean anyDiff = false;
+        QtyScales.Scales sc = qtyScales.of(d.lines().stream().map(ExpectedReceiptLine::productId).toList());
         for (ExpectedReceiptLine l : d.lines()) {
             Arr a = arrived.getOrDefault(l.id(), new Arr(l.id(), 0, 0));
             long arrivedQty = a.good() + a.damaged();
@@ -67,7 +71,7 @@ class ExpectedReceiptActPdf {
             anyDiff |= diff;
             Money amount = Money.ZERO;
             if (l.price() != null) {
-                amount = Money.of(l.price()).times(excess - shortQty - a.damaged());
+                amount = sc.amount(Money.of(l.price()), l.productId(), excess - shortQty - a.damaged());
                 diffTotal = diffTotal.plus(amount);
             }
             Map<String, Object> r = new HashMap<>();

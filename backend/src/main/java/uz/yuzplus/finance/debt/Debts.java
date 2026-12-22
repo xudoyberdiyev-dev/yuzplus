@@ -248,7 +248,7 @@ class Debts {
                 SELECT r.id, r.number, r.branch_id, b.name AS bname, c.id AS cid, c.name AS cname,
                        coalesce(r.invoice_date, r.receipt_date) AS doc_date, r.payment_type, e.full_name,
                        r.due_date, r.prepaid, d.own_amt AS total, -d.app_amt AS paid, d.own_amt + d.app_amt AS left_amt,
-                       (SELECT coalesce(sum(dl.damaged_qty * dl.price), 0) FROM receipt_line dl WHERE dl.receipt_id = r.id AND dl.damaged_qty > 0 AND dl.price IS NOT NULL) AS damaged
+                       (SELECT coalesce(sum(yuzplus_qty_amount(dl.price, dl.damaged_qty, dl.product_id)), 0) FROM receipt_line dl WHERE dl.receipt_id = r.id AND dl.damaged_qty > 0 AND dl.price IS NOT NULL) AS damaged
                 FROM d JOIN receipt r ON r.id = d.doc_id JOIN branch b ON b.id = r.branch_id JOIN counterparty c ON c.id = r.supplier_id
                      LEFT JOIN employee e ON e.id = r.owner_id
                 WHERE d.own_amt + d.app_amt > 0 OR (r.prepaid AND r.receipt_date >= :since)
@@ -328,7 +328,7 @@ class Debts {
         List<Raw> raw = jdbc.sql("""
                 SELECT pl.occurred_at, coalesce(rc.invoice_date, ek.waybill_date, (pl.occurred_at AT TIME ZONE 'Asia/Tashkent')::date) AS d,
                        pl.doc_type, pl.doc_id, pl.doc_number, pl.note, pl.amount,
-                       CASE WHEN rc.id IS NOT NULL AND pl.amount > 0 THEN (SELECT coalesce(sum(dl.damaged_qty * dl.price), 0) FROM receipt_line dl
+                       CASE WHEN rc.id IS NOT NULL AND pl.amount > 0 THEN (SELECT coalesce(sum(yuzplus_qty_amount(dl.price, dl.damaged_qty, dl.product_id)), 0) FROM receipt_line dl
                             WHERE dl.receipt_id = rc.id AND dl.damaged_qty > 0 AND dl.price IS NOT NULL) ELSE 0 END AS damaged
                 FROM party_ledger pl
                      LEFT JOIN receipt rc ON pl.side = 'SUPPLIER' AND pl.doc_type = 'KR' AND rc.id = pl.doc_id

@@ -46,6 +46,22 @@ class MoneyTest {
     }
 
     @Test
+    void qtyScalesDefaultToWholeUnits() {
+        // KS5-3: roʻyxatda yoʻq mahsulot — butun birlik (0); bor boʻlsa — narx × miqdor / 10^aniqlik
+        QtyScales.Scales sc = new QtyScales.Scales(java.util.Map.of(7L, 3));
+        assertThat(sc.scale(7)).isEqualTo(3);
+        assertThat(sc.scale(8)).isZero();
+        assertThat(sc.amount(Money.of("10000.55"), 7, 1250)).isEqualTo(Money.of("12500.69"));
+        assertThat(sc.amount(Money.of("10000.55"), 8, 3)).isEqualTo(Money.of("30001.65"));
+        assertThat(QtyScales.Scales.NONE.amount(Money.of("1.10"), 7, 2)).isEqualTo(Money.of("2.20"));
+        // FS: baza = tannarx × miqdor / 10^aniqlik, QQS ustiga (12%)
+        var fs = uz.yuzplus.inventory.transfer.FsPricing.line(new java.math.BigDecimal("8000.00"), 2_500L, 3, new java.math.BigDecimal("12"));
+        assertThat(fs.net()).isEqualTo(Money.of("20000.00"));
+        assertThat(fs.vat()).isEqualTo(Money.of("2400.00"));
+        assertThat(fs.gross()).isEqualTo(Money.of("22400.00"));
+    }
+
+    @Test
     void arithmeticKeepsScale() {
         Money price = Money.of("12500.50");
         assertThat(price.times(3)).isEqualTo(Money.of("37501.50"));

@@ -39,6 +39,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -63,9 +64,12 @@ class ExpectedReceipts {
     private final DocumentSequenceService numbers;
     private final Clock clock;
     private final Receipts receipts;
+    private final QtyScales qtyScales;
 
-    ExpectedReceipts(JdbcClient jdbc, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock, Receipts receipts) {
+    ExpectedReceipts(JdbcClient jdbc, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock, Receipts receipts,
+            QtyScales qtyScales) {
         this.receipts = receipts;
+        this.qtyScales = qtyScales;
         this.jdbc = jdbc;
         this.parties = parties;
         this.audit = audit;
@@ -178,7 +182,7 @@ class ExpectedReceipts {
         HeadRow h = head.get();
         List<ExpectedReceiptLine> lines = jdbc.sql("""
                 SELECT l.id, l.line_no, l.product_id, p.code, p.name, l.qty, l.price, l.vat_rate, l.batch_number, l.expiry_date,
-                       l.received_qty, l.written_off_qty
+                       l.received_qty, l.written_off_qty, yuzplus_qty_amount(l.price, l.qty, l.product_id) AS amount
                 FROM expected_receipt_line l JOIN product p ON p.id = l.product_id
                 WHERE l.expected_receipt_id = :id ORDER BY l.line_no""")
                 .param("id", id)
@@ -190,7 +194,7 @@ class ExpectedReceipts {
                     Integer vat = rs.getObject("vat_rate") == null ? null : rs.getInt("vat_rate");
                     return new ExpectedReceiptLine(rs.getLong("id"), rs.getInt("line_no"), rs.getLong("product_id"), rs.getString("code"),
                             rs.getString("name"), qty, prices ? money(price) : null,
-                            prices && price != null ? new Money(price).times(qty).toString() : null, vat, rs.getString("batch_number"),
+                            prices && price != null ? new Money(rs.getBigDecimal("amount")).toString() : null, vat, rs.getString("batch_number"),
                             localDate(rs.getDate("expiry_date")), received, off, Math.max(0, qty - received - off));
                 })
                 .list();
@@ -380,6 +384,7 @@ class ExpectedReceipts {
         Set<String> seen = new HashSet<>();
         Money total = Money.ZERO;
         int no = 0;
+        QtyScales.Scales sc = qtyScales.of(lines.stream().map(ExpectedReceiptLineRequest::productId).toList());
         for (ExpectedReceiptLineRequest l : lines) {
             no++;
             if (!active.contains(l.productId())) {
@@ -396,7 +401,7 @@ class ExpectedReceipts {
                 price = kept.get(l.productId());
             }
             if (price != null) {
-                total = total.plus(new Money(price).times(l.qty()));
+                total = total.plus(sc.amount(new Money(price), l.productId(), l.qty()));
             }
             jdbc.sql("""
                     INSERT INTO expected_receipt_line (expected_receipt_id, line_no, product_id, qty, price, vat_rate, batch_number, expiry_date)
@@ -437,19 +442,20 @@ class ExpectedReceipts {
         Head h = lock(id, actor);
         requireStatus(h, KkStatus.DRAFT);
         checkSupplier(h.supplierId());
-        record LineRow(int qty, BigDecimal price) {}
-        List<LineRow> rows = jdbc.sql("SELECT qty, price FROM expected_receipt_line WHERE expected_receipt_id = :id")
+        record LineRow(long productId, int qty, BigDecimal price) {}
+        List<LineRow> rows = jdbc.sql("SELECT product_id, qty, price FROM expected_receipt_line WHERE expected_receipt_id = :id")
                 .param("id", id).query(LineRow.class).list();
         if (rows.isEmpty()) {
             throw YuzplusException.badRequest("kk.noLines");
         }
         Money total = Money.ZERO;
         boolean missing = false;
+        QtyScales.Scales sc = qtyScales.of(rows.stream().map(LineRow::productId).toList());
         for (LineRow l : rows) {
             if (l.price() == null) {
                 missing = true;
             } else {
-                total = total.plus(new Money(l.price()).times(l.qty()));
+                total = total.plus(sc.amount(new Money(l.price()), l.productId(), l.qty()));
             }
         }
         boolean credit = h.paymentKind() == PaymentKind.CREDIT;
@@ -595,15 +601,16 @@ class ExpectedReceipts {
         if (pending) {
             throw YuzplusException.conflict("kk.closePending");
         }
-        record Rest(int remaining, BigDecimal price) {}
+        record Rest(long productId, int remaining, BigDecimal price) {}
         List<Rest> rest = jdbc.sql("""
-                SELECT qty - received_qty - written_off_qty AS remaining, price FROM expected_receipt_line
+                SELECT product_id, qty - received_qty - written_off_qty AS remaining, price FROM expected_receipt_line
                 WHERE expected_receipt_id = :id AND qty - received_qty - written_off_qty > 0""")
                 .param("id", id).query(Rest.class).list();
         Money amount = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(rest.stream().map(Rest::productId).toList());
         for (Rest r : rest) {
             if (r.price() != null) {
-                amount = amount.plus(new Money(r.price()).times(r.remaining()));
+                amount = amount.plus(sc.amount(new Money(r.price()), r.productId(), r.remaining()));
             }
         }
         if (h.paymentKind() == PaymentKind.CREDIT && amount.isPositive()) {

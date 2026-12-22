@@ -57,6 +57,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -108,6 +109,7 @@ class Orders {
     private final Texts texts;
     private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
     private final OrderQueue orderQueue;
+    private final QtyScales qtyScales;
 
     private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram;
 
@@ -115,8 +117,9 @@ class Orders {
             DocumentSequenceService numbers, Clock clock, StockReservations reservations, StockLedger stock,
             org.springframework.context.ApplicationEventPublisher events, Notifications notifications, Texts texts,
             SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope, OrderQueue orderQueue,
-            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram) {
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram, QtyScales qtyScales) {
         this.telegram = telegram;
+        this.qtyScales = qtyScales;
         this.orderQueue = orderQueue;
         this.zoneScope = zoneScope;
         this.settings = settings;
@@ -150,7 +153,8 @@ class Orders {
 
     /** Baholash natijasi: qator narxlari, jami, muammolar va tasdiq darajasi. */
     record Evaluation(Map<Long, Quote> quotes, Map<Long, Available> available, Map<Long, Product> products, Money total,
-            List<OrderIssue> issues, ApprovalLevel level, CustomerCredit credit, Money gross, Map<Long, BigDecimal> discounts) {
+            List<OrderIssue> issues, ApprovalLevel level, CustomerCredit credit, Money gross, Map<Long, BigDecimal> discounts,
+            QtyScales.Scales scales) {
 
         /** Qator chegirmasi, % (mahsulot bo'yicha). */
         BigDecimal discount(long productId) {
@@ -257,6 +261,7 @@ class Orders {
         }
         List<Long> ids = lines.stream().map(OrderLineRequest::productId).distinct().toList();
         Map<Long, Product> products = products(ids);
+        QtyScales.Scales scales = qtyScales.of(ids);
         LocalDate minExpiry = today.plusDays(t.minShelfLifeDays() == null ? 0 : t.minShelfLifeDays());
         Map<Long, Quote> quotes = prices.quotes(branchId, t.priceTypeId(), batchShares(warehouseId, minExpiry, lines), today);
         Map<Long, Available> available = availability.available(warehouseId, ids, minExpiry);
@@ -288,8 +293,8 @@ class Orders {
             if (q == null) {
                 issues.add(issue(IssueLevel.ERROR, "order.noPrice", no, no, p.name()));
             } else {
-                gross = gross.plus(q.price().times(l.qty()));
-                total = total.plus(discounted(q.price(), d).times(l.qty()));
+                gross = gross.plus(scales.amount(q.price(), p.id(), l.qty()));
+                total = total.plus(scales.amount(discounted(q.price(), d), p.id(), l.qty()));
             }
             int have = Optional.ofNullable(available.get(p.id())).map(Available::qty).orElse(0);
             if (l.qty() > have) {
@@ -330,7 +335,7 @@ class Orders {
         CustomerCredit credit = new CustomerCredit(t.priceType(), cs.debt().toString(), cs.overdue().toString(), cs.overdueDays(),
                 t.creditLimit() == null ? null : new Money(t.creditLimit()).toString(), limitLeft == null ? null : limitLeft.toString(),
                 t.paymentDays(), t.minShelfLifeDays(), c.blocked(), license);
-        return new Evaluation(quotes, available, products, total, issues, level, credit, gross, discounts);
+        return new Evaluation(quotes, available, products, total, issues, level, credit, gross, discounts, scales);
     }
 
     private static ApprovalLevel max(ApprovalLevel a, ApprovalLevel b) {
@@ -665,14 +670,14 @@ class Orders {
             Money current = q == null ? null : discounted(q.price(), r.discountPct());
             Money list = draft ? (q == null ? null : q.price()) : r.listPrice() == null ? stored : new Money(r.listPrice());
             if (!draft && list != null) {
-                storedGross = storedGross.plus(list.times(r.qty()));
+                storedGross = storedGross.plus(ev.scales().amount(list, r.productId(), r.qty()));
             }
             if (draft && stored != null && current != null && stored.compareTo(current) != 0) {
                 priceChanged = true;
             }
             Money shown = draft ? current : stored;
             Available a = ev.available().get(r.productId());
-            Money amount = shown == null ? null : shown.times(r.qty());
+            Money amount = shown == null ? null : ev.scales().amount(shown, r.productId(), r.qty());
             // QQS narx ichida (SPEC 68): qator QQSi = summa × stavka / (100 + stavka), HALF_UP — sotuvdagi kabi
             Money vat = amount == null ? null : includedVat(amount, p.vatRate());
             if (vat != null) {
@@ -1115,6 +1120,7 @@ class Orders {
         LocalDate minExpiry = today().plusDays(t.minShelfLifeDays() == null ? 0 : t.minShelfLifeDays());
         Map<Long, Quote> quotes = prices.quotes(branchId, t.priceTypeId(), batchShares(r.warehouseId(), minExpiry, r.lines()), today());
         Map<Long, Product> products = products(List.copyOf(merged.keySet()));
+        QtyScales.Scales scales = qtyScales.of(merged.keySet());
         int no = 0;
         Money total = Money.ZERO;
         for (Map.Entry<Long, Integer> e : merged.entrySet()) {
@@ -1130,7 +1136,7 @@ class Orders {
             BigDecimal d = given.getOrDefault(e.getKey(), standard);
             Money net = q == null ? null : discounted(q.price(), d);
             if (net != null) {
-                total = total.plus(net.times(e.getValue()));
+                total = total.plus(scales.amount(net, e.getKey(), e.getValue()));
             }
             jdbc.sql("""
                     INSERT INTO sales_order_line (order_id, line_no, product_id, qty, price, price_type_id, discount_pct, list_price)

@@ -323,12 +323,14 @@ class BranchSales {
         Money total = Money.ZERO;
         Money vatTotal = Money.ZERO;
         for (LineRow l : lines) {
-            record Price(BigDecimal cost, BigDecimal vatRate) {}
-            Price p = jdbc.sql("SELECT b.cost, p.vat_rate FROM batch b JOIN product p ON p.id = b.product_id WHERE b.id = :b")
+            record Price(BigDecimal cost, BigDecimal vatRate, int scale) {}
+            Price p = jdbc.sql("""
+                    SELECT b.cost, p.vat_rate, u.scale FROM batch b JOIN product p ON p.id = b.product_id JOIN unit u ON u.id = p.unit_id
+                    WHERE b.id = :b""")
                     .param("b", l.batchId())
-                    .query((rs, n) -> new Price(rs.getBigDecimal("cost"), rs.getBigDecimal("vat_rate")))
+                    .query((rs, n) -> new Price(rs.getBigDecimal("cost"), rs.getBigDecimal("vat_rate"), rs.getInt("scale")))
                     .single();
-            FsPricing.Line priced = FsPricing.line(p.cost(), l.qty(), p.vatRate());
+            FsPricing.Line priced = FsPricing.line(p.cost(), l.qty(), p.scale(), p.vatRate());
             Money amount = priced.gross();
             Money vat = priced.vat();
             jdbc.sql("""

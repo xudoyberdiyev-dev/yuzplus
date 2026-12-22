@@ -413,7 +413,7 @@ class Migrations {
         List<Program> program = new ArrayList<>();
         program.addAll(jdbc.sql("""
                 SELECT ob.branch_id, b.name, ob.warehouse_id, w.name, ob.number, ob.status, count(l.id), coalesce(sum(l.qty), 0),
-                       coalesce(sum(l.qty * l.cost), 0)
+                       coalesce(sum(yuzplus_qty_amount(l.cost, l.qty, l.product_id)), 0)
                 FROM migration_run_doc d JOIN opening_balance ob ON ob.id = d.doc_id
                 JOIN branch b ON b.id = ob.branch_id JOIN warehouse w ON w.id = ob.warehouse_id
                 LEFT JOIN opening_balance_line l ON l.opening_id = ob.id

@@ -22,6 +22,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
@@ -45,10 +46,12 @@ class OrderSales {
     private final Clock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final CustodyJournal custody;
+    private final QtyScales qtyScales;
 
     OrderSales(JdbcClient jdbc, StockLedger stock, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit, Clock clock,
-            org.springframework.context.ApplicationEventPublisher events, CustodyJournal custody) {
+            org.springframework.context.ApplicationEventPublisher events, CustodyJournal custody, QtyScales qtyScales) {
         this.custody = custody;
+        this.qtyScales = qtyScales;
         this.events = events;
         this.jdbc = jdbc;
         this.stock = stock;
@@ -118,15 +121,16 @@ class OrderSales {
         Money total = Money.ZERO;
         Money vatTotal = Money.ZERO;
         Money costTotal = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(pieces.stream().map(Piece::productId).toList());
         for (Piece p : pieces) {
-            Money amount = new Money(p.price()).times(p.qty());
+            Money amount = sc.amount(new Money(p.price()), p.productId(), p.qty());
             // Narx QQS bilan: QQS = summa × stavka / (100 + stavka), HALF_UP
             Money vat = new Money(amount.amount().multiply(p.vatRate())
                     .divide(BigDecimal.valueOf(100).add(p.vatRate()), Money.SCALE, RoundingMode.HALF_UP));
             calcs.add(new Calc(p, amount, vat));
             total = total.plus(amount);
             vatTotal = vatTotal.plus(vat);
-            costTotal = costTotal.plus(new Money(p.cost()).times(p.qty()));
+            costTotal = costTotal.plus(sc.amount(new Money(p.cost()), p.productId(), p.qty()));
         }
         long saleId = jdbc.sql("""
                 INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
@@ -179,7 +183,7 @@ class OrderSales {
         // S1: berilgan chegirma (E7) — savdo hisoboti uchun bir marta yoziladi (har hisobotda qatorlardan qayta hisoblanmaydi)
         jdbc.sql("""
                 UPDATE sale SET discount_total = (
-                    SELECT coalesce(sum(sl.qty * greatest(coalesce(ol.list_price, sl.price) - sl.price, 0)), 0)
+                    SELECT coalesce(sum(yuzplus_qty_amount(greatest(coalesce(ol.list_price, sl.price) - sl.price, 0), sl.qty, ol.product_id)), 0)
                     FROM sale_line sl JOIN sales_order_line ol ON ol.id = sl.order_line_id WHERE sl.sale_id = :s)
                 WHERE id = :s""")
                 .param("s", saleId)
@@ -388,18 +392,19 @@ class OrderSales {
         Money total = Money.ZERO;
         Money vatTotal = Money.ZERO;
         Money costTotal = Money.ZERO;
+        QtyScales.Scales sc = qtyScales.of(lines.values().stream().map(L::productId).toList());
         for (L l : lines.values()) {
             int q = returned.getOrDefault(l.id(), 0);
             if (q == 0) {
                 continue;
             }
-            Money amount = new Money(l.price()).times(q);
+            Money amount = sc.amount(new Money(l.price()), l.productId(), q);
             Money vat = new Money(amount.amount().multiply(l.vatRate())
                     .divide(BigDecimal.valueOf(100).add(l.vatRate()), Money.SCALE, RoundingMode.HALF_UP));
             calcs.add(new C(l, q, amount, vat));
             total = total.plus(amount);
             vatTotal = vatTotal.plus(vat);
-            costTotal = costTotal.plus(new Money(l.cost()).times(q));
+            costTotal = costTotal.plus(sc.amount(new Money(l.cost()), l.productId(), q));
         }
         long qmId = jdbc.sql("""
                 INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, trip_id, return_date, total, vat_total,

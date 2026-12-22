@@ -39,6 +39,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.settings.SettingKey;
@@ -68,10 +69,12 @@ class CustomerReturns {
     private final Clock clock;
     private final PriceBook prices;
     private final SystemSettings settings;
+    private final QtyScales qtyScales;
 
     CustomerReturns(JdbcClient jdbc, StockLedger stock, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit,
-            Notifications notifications, Clock clock, PriceBook prices, SystemSettings settings) {
+            Notifications notifications, Clock clock, PriceBook prices, SystemSettings settings, QtyScales qtyScales) {
         this.jdbc = jdbc;
+        this.qtyScales = qtyScales;
         this.stock = stock;
         this.parties = parties;
         this.numbers = numbers;
@@ -369,6 +372,7 @@ class CustomerReturns {
         Money total = Money.ZERO;
         record P(CustomerReturnLineRequest req, ReturnableLine line, Money amount) {}
         List<P> priced = new ArrayList<>();
+        QtyScales.Scales sc = qtyScales.of(avail.values().stream().map(ReturnableLine::productId).toList());
         for (CustomerReturnLineRequest l : requested) {
             ReturnableLine a = avail.get(l.saleLineId());
             if (a == null || !seen.add(l.saleLineId())) {
@@ -380,7 +384,7 @@ class CustomerReturns {
             if (l.reason() == Reason.OTHER && note == null) {
                 throw YuzplusException.badRequest("qm.noteRequired");
             }
-            Money amount = new Money(new BigDecimal(a.price())).times(l.qty());
+            Money amount = sc.amount(new Money(new BigDecimal(a.price())), a.productId(), l.qty());
             total = total.plus(amount);
             priced.add(new P(l, a, amount));
         }
@@ -490,13 +494,14 @@ class CustomerReturns {
         Money vatTotal = Money.ZERO;
         Money costTotal = Money.ZERO;
         List<BigDecimal> vats = new ArrayList<>();
+        QtyScales.Scales sc = qtyScales.of(lines.stream().map(L::productId).toList());
         for (L l : lines) {
             Money vat = new Money(l.amount().multiply(l.vatRate()).divide(BigDecimal.valueOf(100).add(l.vatRate()), Money.SCALE,
                     RoundingMode.HALF_UP));
             vats.add(vat.amount());
             total = total.plus(new Money(l.amount()));
             vatTotal = vatTotal.plus(vat);
-            costTotal = costTotal.plus(new Money(l.cost()).times(l.qty()));
+            costTotal = costTotal.plus(sc.amount(new Money(l.cost()), l.productId(), l.qty()));
         }
         String reasons = lines.stream().map(L::reason).distinct().collect(Collectors.joining(", "));
         String why = h.note() == null ? reasons : reasons + ": " + h.note();

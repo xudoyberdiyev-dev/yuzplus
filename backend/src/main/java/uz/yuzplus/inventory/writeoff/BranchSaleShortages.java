@@ -64,7 +64,7 @@ class BranchSaleShortages {
     private record Sale(long id, String number, long sellerBranchId, String sellerName, long buyerBranchId, String buyerName,
             long fromZoneId, Long toZoneId, String status, int shortageQty) {}
 
-    private record Missing(long batchId, int qty, BigDecimal unitCost, BigDecimal vatRate) {}
+    private record Missing(long batchId, int qty, BigDecimal unitCost, BigDecimal vatRate, int scale) {}
 
     private final JdbcClient jdbc;
     private final WriteOffs writeOffs;
@@ -106,7 +106,7 @@ class BranchSaleShortages {
         List<LineQty> lines = new ArrayList<>();
         for (Missing m : missing) {
             // Qarzdagi summa QQS bilan (jo'natishdagi kabi, E2)
-            amount = amount.plus(FsPricing.line(m.unitCost(), m.qty(), m.vatRate()).gross());
+            amount = amount.plus(FsPricing.line(m.unitCost(), m.qty(), m.scale(), m.vatRate()).gross());
             lines.add(new LineQty(m.batchId(), m.qty()));
         }
         Long writeOffId = null;
@@ -170,7 +170,7 @@ class BranchSaleShortages {
         if (canSeeCost && s.shortageQty() > 0) {
             Money total = Money.ZERO;
             for (Missing m : missing(s.id())) {
-                total = total.plus(FsPricing.line(m.unitCost(), m.qty(), m.vatRate()).gross());
+                total = total.plus(FsPricing.line(m.unitCost(), m.qty(), m.scale(), m.vatRate()).gross());
             }
             amount = total.amount().toPlainString();
         }
@@ -191,11 +191,12 @@ class BranchSaleShortages {
 
     private List<Missing> missing(long saleId) {
         return jdbc.sql("""
-                SELECT batch_id, qty - received_qty AS missing, unit_cost, vat_rate FROM branch_sale_line
-                WHERE sale_id = :s AND received_qty IS NOT NULL AND received_qty < qty ORDER BY line_no""")
+                SELECT l.batch_id, l.qty - l.received_qty AS missing, l.unit_cost, l.vat_rate, u.scale
+                FROM branch_sale_line l JOIN product p ON p.id = l.product_id JOIN unit u ON u.id = p.unit_id
+                WHERE l.sale_id = :s AND l.received_qty IS NOT NULL AND l.received_qty < l.qty ORDER BY l.line_no""")
                 .param("s", saleId)
                 .query((rs, n) -> new Missing(rs.getLong("batch_id"), rs.getInt("missing"), rs.getBigDecimal("unit_cost"),
-                        rs.getBigDecimal("vat_rate")))
+                        rs.getBigDecimal("vat_rate"), rs.getInt("scale")))
                 .list();
     }
 

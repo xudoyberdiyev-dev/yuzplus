@@ -100,7 +100,7 @@ class OpeningBalances {
                 FROM opening_balance o
                 JOIN warehouse w ON w.id = o.warehouse_id
                 JOIN employee e ON e.id = o.created_by
-                LEFT JOIN (SELECT opening_id, count(*) AS lines, sum(qty) AS qty, sum(cost * qty) AS cost
+                LEFT JOIN (SELECT opening_id, count(*) AS lines, sum(qty) AS qty, sum(yuzplus_qty_amount(cost, qty, product_id)) AS cost
                            FROM opening_balance_line GROUP BY opening_id) t ON t.opening_id = o.id""" + where
                         + " ORDER BY o.created_at DESC, o.id DESC LIMIT :l OFFSET :o")
                 .params(params)
@@ -143,14 +143,14 @@ class OpeningBalances {
         long[] totalQty = {0};
         List<OpeningLine> lines = jdbc.sql("""
                 SELECT l.id, l.line_no, l.product_id, p.code, p.name, l.zone_id, z.name AS zone, z.type, l.batch_number, l.produced_on,
-                       l.expiry_date, l.cost, l.bonus, l.qty, l.batch_id
+                       l.expiry_date, l.cost, l.bonus, l.qty, l.batch_id, (SELECT u.scale FROM unit u WHERE u.id = p.unit_id) AS qty_scale
                 FROM opening_balance_line l JOIN product p ON p.id = l.product_id JOIN zone z ON z.id = l.zone_id
                 WHERE l.opening_id = :id ORDER BY l.line_no""")
                 .param("id", id)
                 .query((rs, n) -> {
                     Money cost = new Money(rs.getBigDecimal("cost"));
                     int qty = rs.getInt("qty");
-                    totalCost[0] = totalCost[0].plus(cost.times(qty));
+                    totalCost[0] = totalCost[0].plus(cost.times(qty, rs.getInt("qty_scale")));
                     totalQty[0] += qty;
                     LocalDate expiry = rs.getDate("expiry_date").toLocalDate();
                     Date produced = rs.getDate("produced_on");
