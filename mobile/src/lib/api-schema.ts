@@ -1254,6 +1254,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/company/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA2-2: tarif limitlari
+         * @description Faol filiallar, faol xodimlar va omborlar soni hamda tarif limiti. Filial va foydalanuvchi limiti — ogohlantirish (oshsa qoʻshimcha toʻlov), ombor limiti — qatʼiy. Kompaniyada ombor limiti yozilmagan boʻlsa (1-kompaniya) — cheklovsiz.
+         */
+        get: operations["limits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/company/logo": {
         parameters: {
             query?: never;
@@ -14416,6 +14436,15 @@ export interface components {
             recentAudit: components["schemas"]["PlatformAuditRow"][];
             schema: string;
         };
+        CompanyLimits: {
+            branches: components["schemas"]["LimitUse"];
+            /** @description Filial yoki foydalanuvchi limitdan oshgan — keyingi hisob-fakturada qoʻshimcha toʻlov */
+            exceeded: boolean;
+            /** @description Tarif kodi (START, BUSINESS, CORPORATE); null — cheklovsiz */
+            tariff?: string;
+            users: components["schemas"]["LimitUse"];
+            warehouses: components["schemas"]["LimitUse"];
+        };
         CompanyList: {
             companies: components["schemas"]["CompanyRow"][];
             /** @description Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish */
@@ -17301,6 +17330,13 @@ export interface components {
             number: string;
             /** Format: date */
             validUntil?: string;
+        };
+        LimitUse: {
+            /** Format: int32 */
+            max?: number;
+            over: boolean;
+            /** Format: int32 */
+            used: number;
         };
         Line: {
             /** Format: int64 */
@@ -26594,6 +26630,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyOverview"];
+                };
+            };
+        };
+    };
+    limits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyLimits"];
                 };
             };
         };
