@@ -375,10 +375,13 @@ Holat (21.12 egasi chatida tekshirildi): XV (30.11) 🟠 5/6 tuzatilgan; tarixda
 
 ## 🟢 TM — TAʼMINOT («Aqlli taʼminot») (egasi 22.12.2026 12:16: «mijoz mayli desa qilamiz, yoʻq desa ham dasturimiz kelajagi uchun qilamiz») — QILINADI; NAVBAT 5-oʻrin (SA dan keyin), egasi «boshla» desa SA dan oldinga olinadi
 Mijoz soʻrovi: nomenklatura 5 000 (bozorda 16 000), 180 yetkazib beruvchi; call-markaz yoʻq/kam tovarni yozadi → taʼminot; tovar kelganda kim nimani ololmagani operatorga; prays-listlar yuklanadi, buyurtma avtomatik shakllanadi, menejer beradi. Demo: `design/taminot/demo.html` (https://claude.ai/artifact/DCwBxXvp3CHVmq7UeisKq2), taqdimot: https://claude.ai/artifact/W2nqUrkhrJDi5UHuyioE3d.
+**Asosiy maqsad (egasi 22.12.2026 12:26 aniqlashtirdi):** avvalo distribyutorning OʻZI uchun — omborda dori kam qolganda dastur oʻzi sezadi va eng arzon/qulay taklifni topib turadi («shu dori kam qolyapti, topib qoʻydim»), yoki foydalanuvchi AI dan soʻraydi. Mijoz soʻrovlari — ikkinchi manba.
+- [ ] TM-0 «Tugayotgan dorilar»: mavjud «Oʻrtacha sotuv» («Buyurtma berish kerak») ustiga har dori yonida eng maʼqul taklif (TM-3 narxlaridan; narx, muddat ≥ chegara, toʻlov sharti; sababi yozilgan), ogohlantirish bildirishnomasi (Telegram ham). Taklif faqat yuklangan prays-listlardan.
 - [ ] TM-1 Yetishmagan tovarlar: mijoz soʻrovi (mahsulot yoki «bozor roʻyxati»dagi, bizda yoʻq dori), soni, holat; MNN boʻyicha oʻrinbosar (doza farqi — ogohlantirish); kirim oʻtganda soʻragan mijozlar operatorga (bildirishnoma + roʻyxat → buyurtma).
 - [ ] TM-2 Yetkazib beruvchiga buyurtma hujjati (menejer tasdiqlaydi, oʻzi yuborilmaydi); «Oʻrtacha sotuv» tavsiyasi + TM-1 soʻrovlari; KK/kirimga bogʻlanadi. TK-11 shu yerga kiradi.
 - [ ] TM-3 Prays-listlar: Excel yuklash, nom moslash (tasdiqlangan moslik eslab qolinadi; doza/shakl/soni farq qilsa oʻzi birlashtirilmaydi), narx + muddat + toʻlov sharti + eng kam buyurtma solishtirish.
 - [ ] TM-4 AI: nom moslash taklifi, rasm/PDF oʻqish — haqiqiy prays-listlarda sinab, xarajati egasi bilan kelishilgach.
+- [ ] TM-4b AI savol-javob («amoksitsillinni kimdan olsak yaxshi?») — raqamlar faqat bazadan (AI hisoblamaydi, toʻqimaydi), ruxsat va filial filtri bilan.
 - [ ] TM-5 Lekko / Dorim ulanishi — ularning API/shartlari maʼlum boʻlsa (ochiq API topilmadi, 22.12).
 - Mijozdan kutilmoqda: «mavjud dastur» qaysi; 3–5 haqiqiy prays-list; kelish kanali va davriyligi; 16 000 lik roʻyxat; tanlash mezoni. TM-1/TM-2 bu javoblarsiz ham boshlanishi mumkin, TM-3/4 — fayllar kerak.
 
