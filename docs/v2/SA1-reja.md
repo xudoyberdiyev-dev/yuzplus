@@ -38,3 +38,14 @@ Matritsa kodda qatʼiy (`PlatformRole` enum → ruxsatlar toʻplami); UI’da ta
 ## Ochiq savollar (egasiga, ishni toʻxtatmaydi)
 1. Taklif va parol tiklash xatlari — qaysi pochta xizmati (SA4: pullik provayder boʻlishi mumkin). Hozircha havola Egasiga ekranda koʻrsatiladi (nusxa olish).
 2. «Kompaniya nomidan kirish · tahrirlash» — egasi ruxsati har safar alohidami yoki vaqtinchami (SA5 da hal qilinadi).
+
+## Holat (22.12.2026 14:00 oyna)
+- **SA1-1 ✅** (22.12 ertalab). **SA1-2 ✅** P7 (`platform_admin` holat/ism/email/telefon, `platform_invite`, `platform_admin_session`), `PlatformStaffController`
+  (`/api/platform/staff…`): roʻyxat, taklif/qayta yuborish/bekor qilish, rol, bloklash/qayta yoqish, 2FA qayta oʻrnatish, seanslar, oxirgi 5 harakat;
+  seans kaliti sessiyada (id ga bogʻlanmagan — kompaniyaga kirishda saqlanadi), «kamida bitta faol Egasi» qatorlarni qulflash bilan; `PlatformStaffIT`.
+- **SA1-3 ✅** P8 (`platform_backup_code` — HMAC xesh, `platform_password_reset`), zaxira kodlar (ilova ulanganda 10 ta, bir martalik, qayta yaratish — ilova kodi bilan),
+  email bilan kirish, 30 daqiqa harakatsizlik, taklifni qabul qilish (`/api/platform/invite/{token}` → parol ≥12 → SETUP → kodlar), parolni tiklash
+  (Egasi havola yaratadi — 1 soat; «Parolni unutdim» auditga), kirishdan oldingi endpointlarga chastota cheklovi. Login — email boshidan (`madina.e`), band boʻlsa raqam.
+- **SA1-4 ✅** `/admin/staff` (xodimlar + takliflar, amallar sabab bilan, seanslar paneli, «Rollar va ruxsatlar» matritsasi), kirishda zaxira kod,
+  kodlar ekrani (saqlash majburiy), `/admin/invite/[token]`, `/admin/reset/[token]`, harakatsizlik ogohlantirishi (varaqlar orasida), kodlar kam qolsa ogohlantirish.
+  Menyu bandlari rol boʻyicha. E2E — yoʻq (platforma kirishi TOTP + server kaliti talab qiladi; backend IT lar oqimni qamraydi).
