@@ -47,9 +47,15 @@ public class PlatformAdmins {
     private final byte[] key;
     private final SecureRandom random = new SecureRandom();
 
+    private final uz.yuzplus.shared.web.RateLimits limits;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
+
     PlatformAdmins(JdbcClient jdbc, @Value("${yuzplus.platform.owner-login:}") String ownerLogin,
-            @Value("${yuzplus.platform.secret-key:}") String secretKey) {
+            @Value("${yuzplus.platform.secret-key:}") String secretKey, uz.yuzplus.shared.web.RateLimits limits,
+            org.springframework.transaction.support.TransactionTemplate tx) {
         this.jdbc = jdbc;
+        this.limits = limits;
+        this.tx = tx;
         this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(java.util.Locale.ROOT);
         this.key = secretKey == null || secretKey.isBlank() ? null : sha256(secretKey);
     }
@@ -172,13 +178,15 @@ public class PlatformAdmins {
                 codes.add(b.toString());
             }
         }
-        TenantContext.runPlatform(() -> {
+        // bitta tranzaksiya, hisob qatori qulflanadi — parallel qayta yaratishda ham faqat bitta 10 talik toʻplam qoladi
+        TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
+            jdbc.sql("SELECT id FROM platform.account WHERE id = :a FOR UPDATE").param("a", accountId).query(Long.class).list();
             jdbc.sql("DELETE FROM platform.platform_backup_code WHERE account_id = :a").param("a", accountId).update();
             for (String c : codes) {
                 jdbc.sql("INSERT INTO platform.platform_backup_code (account_id, code_hash) VALUES (:a, :h)")
                         .param("a", accountId).param("h", backupHash(c)).update();
             }
-        });
+        }));
         return codes;
     }
 
@@ -213,6 +221,18 @@ public class PlatformAdmins {
             return hex(mac.doFinal(("backup:" + code).getBytes(StandardCharsets.UTF_8)));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * SA1-3: kirishdan oldingi endpointlar chastotasi — tashqi IP boʻyicha (lokal/ichki manzillar chetda, XH-3 dagidek) va
+     * kalit (login/email/token) boʻyicha, bir daqiqalik oyna. Oshsa — 429.
+     */
+    void throttle(String bucket, String ip, String key, int perIpPerMinute, int perKeyPerMinute) {
+        boolean ok = (!uz.yuzplus.identity.security.LoginIpThrottle.limited(ip) || limits.tryAcquire("platform." + bucket + ".ip", ip, perIpPerMinute))
+                && (key == null || limits.tryAcquire("platform." + bucket + ".key", key.strip().toLowerCase(java.util.Locale.ROOT), perKeyPerMinute));
+        if (!ok) {
+            throw new uz.yuzplus.shared.error.YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "error.tooManyRequests");
         }
     }
 

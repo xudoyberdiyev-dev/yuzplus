@@ -134,6 +134,7 @@ class PlatformController {
             throw YuzplusException.conflict("platform.keyMissing");
         }
         String login = body.login().strip().toLowerCase(java.util.Locale.ROOT);
+        admins.throttle("login", request.getRemoteAddr(), login, 30, 10);
         var admin = admins.find(login).filter(a -> encoder.matches(body.password(), a.passwordHash()))
                 .orElseThrow(() -> YuzplusException.unauthorized("auth.badCredentials"));
         String secret = admins.secretOf(admin);

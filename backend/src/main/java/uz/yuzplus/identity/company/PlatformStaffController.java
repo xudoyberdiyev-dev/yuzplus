@@ -237,6 +237,9 @@ class PlatformStaffController {
             jdbc.sql("""
                     UPDATE platform.platform_admin SET status = 'BLOCKED', blocked_at = now(), blocked_reason = :w, updated_at = now()
                     WHERE account_id = :a""").param("w", body.reason().strip()).param("a", accountId).update();
+            jdbc.sql("""
+                    UPDATE platform.platform_password_reset SET revoked_at = now()
+                    WHERE account_id = :a AND used_at IS NULL AND revoked_at IS NULL""").param("a", accountId).update();
             return (long) endSessions(accountId, null, "BLOCKED");
         }));
         admins.audit(me, "platform.staffBlock", null, Map.of("account", accountId, "reason", body.reason().strip(), "sessions", ended),

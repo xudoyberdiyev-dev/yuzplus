@@ -67,7 +67,8 @@ class PlatformAccessController {
     @GetMapping("/invite/{token}")
     @PreAuthorize("permitAll()")
     @Operation(summary = "SA1-3: taklif havolasi", description = "Notoʻgʻri/ishlatilgan/bekor qilingan — 404, muddati oʻtgan — 409.")
-    InviteInfo invite(@PathVariable String token) {
+    InviteInfo invite(@PathVariable String token, HttpServletRequest request) {
+        admins.throttle("invite", request.getRemoteAddr(), null, 30, 0);
         record Row(String email, String fullName, PlatformRole role, Instant expiresAt, boolean expired) {}
         Row r = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT email, full_name, role, expires_at, expires_at <= now() FROM platform.platform_invite
@@ -89,6 +90,7 @@ class PlatformAccessController {
         if (!admins.configured()) {
             throw YuzplusException.conflict("platform.keyMissing");
         }
+        admins.throttle("invite", request.getRemoteAddr(), null, 30, 0);
         record Created(long accountId, String login, String email) {}
         Created c = TenantContext.callPlatform(() -> tx.execute(st -> {
             record Inv(long id, String email, String fullName, String phone, String role, long invitedBy, boolean expired) {}
@@ -108,9 +110,14 @@ class PlatformAccessController {
             }
             String login = freeLogin(inv.email());
             checkPassword(body.password(), login, inv.email());
-            long accountId = jdbc.sql("""
+            long accountId;
+            try {
+                accountId = jdbc.sql("""
                     INSERT INTO platform.account (login, phone, password_hash, must_change_password) VALUES (:l, :p, :h, false) RETURNING id""")
                     .param("l", login).param("p", inv.phone()).param("h", encoder.encode(body.password())).query(Long.class).single();
+            } catch (org.springframework.dao.DuplicateKeyException e) {
+                throw YuzplusException.conflict("employee.loginTaken", login); // bir vaqtda shu login band qilindi — qayta urinish yetarli
+            }
             jdbc.sql("""
                     INSERT INTO platform.platform_admin (account_id, role, full_name, email, phone, invited_by)
                     VALUES (:a, :r, :n, :e, :p, :b)""")
@@ -122,6 +129,13 @@ class PlatformAccessController {
         }));
         admins.audit(c.accountId(), "platform.staffInviteAccept", null, Map.of("email", c.email()), request.getRemoteAddr());
         String fresh = admins.newSecret();
+        // shu brauzerdagi boshqa platforma seansi (masalan Egasi havolani oʻzida ochgan) yangi xodimga oʻtib ketmasin
+        var existing = request.getSession(false);
+        if (existing != null) {
+            admins.endSession(existing);
+            existing.removeAttribute(PlatformAdmins.SESSION_ATTR);
+            request.changeSessionId();
+        }
         request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, c.accountId() + ":" + fresh);
         return new Accepted(c.login(), new PlatformController.PlatformLoginResult(PlatformController.LoginStatus.SETUP,
                 Totp.uri("100+", c.email(), fresh), fresh));
@@ -134,6 +148,7 @@ class PlatformAccessController {
             + "pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.")
     void forgot(@Valid @RequestBody Forgot body, HttpServletRequest request) {
         String email = body.email().strip().toLowerCase(Locale.ROOT);
+        admins.throttle("forgot", request.getRemoteAddr(), email, 10, 3);
         Long account = TenantContext.callPlatform(() -> jdbc.sql("""
                 SELECT p.account_id FROM platform.platform_admin p WHERE lower(p.email) = :e AND p.status = 'ACTIVE'""")
                 .param("e", email).query(Long.class).optional().orElse(null));
@@ -148,18 +163,22 @@ class PlatformAccessController {
     @Operation(summary = "SA1-3: yangi parol (tiklash havolasi boʻyicha)", description = "Havola 1 soat, bir martalik; barcha seanslar tugaydi. "
             + "«100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.")
     void reset(@PathVariable String token, @Valid @RequestBody NewPassword body, HttpServletRequest request) {
+        admins.throttle("reset", request.getRemoteAddr(), null, 30, 0);
         long accountId = TenantContext.callPlatform(() -> tx.execute(st -> {
-            record Rst(long id, long accountId, boolean expired, String login) {}
+            record Rst(long id, long accountId, boolean expired, String login, String email) {}
+            // faqat faol xodim va faol hisob (bloklangan xodimning havolasi ishlamaydi)
             Rst r = jdbc.sql("""
-                            SELECT r.id, r.account_id, r.expires_at <= now(), a.login FROM platform.platform_password_reset r
+                            SELECT r.id, r.account_id, r.expires_at <= now(), a.login, p.email FROM platform.platform_password_reset r
                             JOIN platform.account a ON a.id = r.account_id
-                            WHERE r.token_hash = :h AND r.used_at IS NULL AND r.revoked_at IS NULL FOR UPDATE OF r""").param("h", hash(token))
-                    .query((rs, n) -> new Rst(rs.getLong(1), rs.getLong(2), rs.getBoolean(3), rs.getString(4)))
+                            JOIN platform.platform_admin p ON p.account_id = r.account_id
+                            WHERE r.token_hash = :h AND r.used_at IS NULL AND r.revoked_at IS NULL
+                              AND a.status = 'ACTIVE' AND p.status = 'ACTIVE' FOR UPDATE OF r""").param("h", hash(token))
+                    .query((rs, n) -> new Rst(rs.getLong(1), rs.getLong(2), rs.getBoolean(3), rs.getString(4), rs.getString(5)))
                     .optional().orElseThrow(() -> YuzplusException.notFound("platform.reset.invalid"));
             if (r.expired()) {
                 throw YuzplusException.conflict("platform.reset.expired");
             }
-            checkPassword(body.password(), r.login(), null);
+            checkPassword(body.password(), r.login(), r.email());
             jdbc.sql("UPDATE platform.account SET password_hash = :h, must_change_password = false, updated_at = now() WHERE id = :a")
                     .param("h", encoder.encode(body.password())).param("a", r.accountId()).update();
             jdbc.sql("UPDATE platform.platform_password_reset SET used_at = now() WHERE id = :i").param("i", r.id()).update();

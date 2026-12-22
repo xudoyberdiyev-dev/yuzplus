@@ -22,7 +22,7 @@ import uz.yuzplus.shared.error.YuzplusException;
  * mumkin) cheklanmaydi. Xotirada (bitta server nusxasi uchun); login boʻyicha bazadagi cheklov baribir ishlaydi.
  */
 @Component
-class LoginIpThrottle {
+public class LoginIpThrottle {
 
     static final int MAX_FAILURES = 30;
     static final int MIN_LOGINS = 5;
@@ -104,7 +104,7 @@ class LoginIpThrottle {
     }
 
     /** Lokal, ichki (RFC 1918, CGNAT 100.64/10, link-local) va IPv6 lokal manzillar cheklanmaydi. */
-    static boolean limited(String ip) {
+    public static boolean limited(String ip) {
         if (ip == null || ip.isBlank()) {
             return false;
         }
