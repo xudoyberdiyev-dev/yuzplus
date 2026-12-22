@@ -16,6 +16,7 @@ import { can, canAny } from "@/features/auth/can";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { TariffLimitsCard } from "@/features/organization/tariff-limits";
 import { formatDateTime, formatQuantity } from "@/lib/format";
 
 /** Yordam telefoni: raqam, «+», boʻsh joy, qavs, chiziqcha (backend bilan bir xil). */
@@ -107,6 +108,7 @@ export function CompanyPage() {
             )}
           </Card>
         )}
+        {d ? <TariffLimitsCard className="mt-4" /> : null}
         {d ? (
           <Card
             className="mt-4"

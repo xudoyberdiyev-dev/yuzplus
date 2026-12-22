@@ -2888,6 +2888,26 @@
         "tags" : [ "company" ]
       }
     },
+    "/api/company/limits" : {
+      "get" : {
+        "description" : "Faol filiallar, faol xodimlar va omborlar soni hamda tarif limiti. Filial va foydalanuvchi limiti — ogohlantirish (oshsa qoʻshimcha toʻlov), ombor limiti — qatʼiy. Kompaniyada ombor limiti yozilmagan boʻlsa (1-kompaniya) — cheklovsiz.",
+        "operationId" : "limits",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyLimits"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA2-2: tarif limitlari",
+        "tags" : [ "company" ]
+      }
+    },
     "/api/company/logo" : {
       "get" : {
         "operationId" : "logo",
@@ -31633,6 +31653,29 @@
         },
         "required" : [ "company", "recentAudit", "schema" ]
       },
+      "CompanyLimits" : {
+        "type" : "object",
+        "properties" : {
+          "branches" : {
+            "$ref" : "#/components/schemas/LimitUse"
+          },
+          "exceeded" : {
+            "type" : "boolean",
+            "description" : "Filial yoki foydalanuvchi limitdan oshgan — keyingi hisob-fakturada qoʻshimcha toʻlov"
+          },
+          "tariff" : {
+            "type" : "string",
+            "description" : "Tarif kodi (START, BUSINESS, CORPORATE); null — cheklovsiz"
+          },
+          "users" : {
+            "$ref" : "#/components/schemas/LimitUse"
+          },
+          "warehouses" : {
+            "$ref" : "#/components/schemas/LimitUse"
+          }
+        },
+        "required" : [ "branches", "exceeded", "users", "warehouses" ]
+      },
       "CompanyList" : {
         "type" : "object",
         "properties" : {
@@ -38936,6 +38979,23 @@
           }
         },
         "required" : [ "controlledAllowed", "kind", "number" ]
+      },
+      "LimitUse" : {
+        "type" : "object",
+        "properties" : {
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "over" : {
+            "type" : "boolean"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "over", "used" ]
       },
       "Line" : {
         "type" : "object",
