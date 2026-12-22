@@ -27,18 +27,18 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "platform", description = "Super admin")
 class PlatformBillingController {
 
-    record NewInvoice(@NotNull @Schema(description = "Davr boshi (bir oy)") LocalDate periodStart,
+    record NewBillingInvoice(@NotNull @Schema(description = "Davr boshi (bir oy)") LocalDate periodStart,
             @NotNull @Schema(description = "Toʻlov muddati") LocalDate dueDate,
             @Size(max = 500) @Schema(nullable = true) String note) {}
 
-    record NewPayment(@NotBlank @Schema(description = "Summa, soʻm («1200000.00»); koʻpi bilan 2 xona tiyin") String amount,
-            @NotNull PlatformBilling.Method method,
+    record NewBillingPayment(@NotBlank @Schema(description = "Summa, soʻm («1200000.00»); koʻpi bilan 2 xona tiyin") String amount,
+            @NotNull PlatformBilling.PaymentMethod method,
             @NotNull @Schema(description = "Pul tushgan kun (kelajakda emas)") LocalDate paidOn,
             @Size(max = 64) @Schema(nullable = true, description = "Bank hujjati / kvitansiya raqami") String reference,
             @Size(max = 500) @Schema(nullable = true) String note,
             @Schema(nullable = true, description = "Birinchi navbatda shu hisob-fakturaga; boʻlmasa — eng eski ochiq hisob-faktura") Long invoiceId) {}
 
-    record CancelInvoice(@NotBlank @Size(max = 500) String reason) {}
+    record CancelBillingInvoice(@NotBlank @Size(max = 500) String reason) {}
 
     private final PlatformBilling billing;
     private final PlatformAdmins admins;
@@ -52,7 +52,7 @@ class PlatformBillingController {
     @PreAuthorize("@platformAdmins.can('billing.view')")
     @Operation(summary = "SA3: kompaniya balansi, hisob-fakturalar va toʻlovlar",
             description = "Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.")
-    PlatformBilling.Summary summary(@PathVariable long id) {
+    PlatformBilling.BillingSummary summary(@PathVariable long id) {
         return billing.summary(id);
     }
 
@@ -60,7 +60,7 @@ class PlatformBillingController {
     @PreAuthorize("@platformAdmins.can('billing.manage')")
     @Operation(summary = "SA3: hisob-faktura yaratish", description = "Raqam HF-YYYY-NNNN. Summa — joriy tarif + limitdan oshish (filial, "
             + "foydalanuvchi). Shu davrga bekor qilinmagan hisob-faktura bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi. Platforma auditiga yoziladi.")
-    PlatformBilling.InvoiceRow createInvoice(@PathVariable long id, @Valid @RequestBody NewInvoice body, HttpServletRequest request) {
+    PlatformBilling.BillingInvoice createInvoice(@PathVariable long id, @Valid @RequestBody NewBillingInvoice body, HttpServletRequest request) {
         return billing.createInvoice(id, body.periodStart(), body.dueDate(), body.note(), admins.currentAccountId(), request.getRemoteAddr());
     }
 
@@ -68,7 +68,7 @@ class PlatformBillingController {
     @PreAuthorize("@platformAdmins.can('billing.manage')")
     @Operation(summary = "SA3: hisob-fakturani bekor qilish", description = "Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). "
             + "Toʻlov taqsimlangan hisob-fakturani bekor qilib boʻlmaydi — 409.")
-    PlatformBilling.InvoiceRow cancelInvoice(@PathVariable long id, @Valid @RequestBody CancelInvoice body, HttpServletRequest request) {
+    PlatformBilling.BillingInvoice cancelInvoice(@PathVariable long id, @Valid @RequestBody CancelBillingInvoice body, HttpServletRequest request) {
         return billing.cancelInvoice(id, body.reason(), admins.currentAccountId(), request.getRemoteAddr());
     }
 
@@ -76,7 +76,7 @@ class PlatformBillingController {
     @PreAuthorize("@platformAdmins.can('billing.manage')")
     @Operation(summary = "SA3: toʻlovni qoʻlda kiritish", description = "Shu tranzaksiyada ochiq hisob-fakturalarga taqsimlanadi; ortgani — avans. "
             + "Kim, qachon, usul va izoh platforma auditiga yoziladi.")
-    PlatformBilling.PaymentRow pay(@PathVariable long id, @Valid @RequestBody NewPayment body, HttpServletRequest request) {
+    PlatformBilling.BillingPayment pay(@PathVariable long id, @Valid @RequestBody NewBillingPayment body, HttpServletRequest request) {
         return billing.pay(id, body.amount(), body.method(), body.paidOn(), body.reference(), body.note(), body.invoiceId(),
                 admins.currentAccountId(), request.getRemoteAddr());
     }
