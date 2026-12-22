@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api/client";
 import { BACKUP_LEFT_STORAGE, BACKUP_LOW, normalizeCode, usePlatformLogout, usePlatformMe, useRegenerateBackupCodes } from "./api";
-import { Secret } from "./new-company-modal";
+import { Secret } from "./secret";
 
 /** Faollikda serverga «tirikman» belgisi koʻpi bilan daqiqada bir marta (server `last_seen_at` ni ham daqiqada bir yangilaydi). */
 const PING_MS = 60_000;

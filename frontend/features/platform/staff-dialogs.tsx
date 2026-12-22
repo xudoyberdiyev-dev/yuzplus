@@ -30,7 +30,7 @@ import {
   type PlatformRole,
   type StaffRow,
 } from "./api";
-import { Secret } from "./new-company-modal";
+import { Secret } from "./secret";
 
 export type StaffAction = "role" | "block" | "unblock" | "totp" | "reset";
 type Link = { path: string; expiresAt: string };

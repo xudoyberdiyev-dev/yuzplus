@@ -211,6 +211,8 @@ export function useCreateCompany() {
       await ensureCsrf();
       return unwrap(api.POST("/api/platform/companies", { body }));
     },
+    // Javobda vaqtinchalik parol — mutatsiya keshida saqlanmaydi
+    gcTime: 0,
     onSuccess: () => qc.invalidateQueries({ queryKey: PLATFORM_COMPANIES_KEY }),
   });
 }
