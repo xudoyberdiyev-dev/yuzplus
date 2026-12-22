@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDIT_KEYS, expiryFlag, gridKeys, lineSum, nextCell } from "./receipt-lines";
+import { EDIT_KEYS, expiryFlag, gridKeys, lineCents, lineSum, nextCell, qtyText } from "./receipt-lines";
 
 describe("kirim qatorlar jadvali", () => {
   it("ustunlar rejimga va narx huquqiga qarab", () => {
@@ -14,6 +14,18 @@ describe("kirim qatorlar jadvali", () => {
     expect(lineSum("0.01", "7")).toBe("0.07");
     expect(lineSum("", "3")).toBeNull();
     expect(lineSum("100", "1,5")).toBeNull();
+  });
+
+  it("KS5: kasr miqdor — narx × miqdor / 10^aniqlik, HALF_UP (server bilan bir xil)", () => {
+    expect(lineSum("10000,55", "1,25", 3)).toBe("12500.69");
+    expect(lineSum("10000.55", "1,213", 3)).toBe("12130.67");
+    expect(lineSum("0.01", "0,499", 3)).toBe("0.00");
+    expect(lineSum("0.01", "0,5", 3)).toBe("0.01");
+    expect(lineSum("100", "1,2505", 3)).toBeNull();
+    expect(lineCents("1000", "3", 0)).toBe(300000n);
+    expect(qtyText(1250, 3)).toBe("1,250");
+    expect(qtyText(1234500, 3)).toBe("1234,500");
+    expect(qtyText(12, 0)).toBe("12");
   });
 
   it("yaroqlilik belgisi", () => {

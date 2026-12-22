@@ -53,7 +53,8 @@ import { useEmployeeOptions } from "@/features/products/api";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { formatDateTime, formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
+import { useQtyScale, type QtyScaleOf } from "@/features/qty/use-qty-scale";
 import {
   BONUS_CONFIRM,
   RECEIPT_ACCEPT,
@@ -76,7 +77,7 @@ import {
   type Resolution,
 } from "./api";
 import { ReceiptCatalogPage } from "./receipt-catalog-dialog";
-import { expiryFlag } from "./receipt-lines";
+import { expiryFlag, lineCents, qtyText } from "./receipt-lines";
 import { useThresholds } from "@/features/settings/thresholds";
 import { ReceiptLinesGrid } from "./receipt-lines-grid";
 import { readReceiptBackup, writeReceiptBackup } from "./receipt-backup";
@@ -118,8 +119,9 @@ export function ReceiptDrawer(props: {
   const tr = useTranslations("receipts");
   const tc = useTranslations("common");
   const doc = useReceipt(props.id ?? props.copyFrom ?? null);
+  const scales = useQtyScale();
   const isCopy = props.id === null && props.copyFrom !== undefined;
-  if (props.frame === "page" && (props.id !== null || isCopy) && (doc.error || !doc.data))
+  if (props.frame === "page" && (props.id !== null || isCopy) && (doc.error || !doc.data || !scales.ready))
     return (
       <div className="flex flex-col gap-4">
         <DocumentHeader
@@ -136,7 +138,7 @@ export function ReceiptDrawer(props: {
         <ErrorState onRetry={() => doc.refetch()} />
       </Drawer>
     );
-  if (props.id !== null && !doc.data)
+  if ((props.id !== null && !doc.data) || !scales.ready)
     return (
       <Drawer open onClose={props.onClose} size="lg" kind={t("kind")} title={tc("loading")}>
         <Skeleton className="h-40 w-full" />
@@ -160,7 +162,7 @@ interface DraftLine {
   price: string;
 }
 
-function toDraft(d: ReceiptDetail): DraftLine[] {
+function toDraft(d: ReceiptDetail, scaleOf: QtyScaleOf): DraftLine[] {
   return d.lines.map((l) => ({
     productId: l.productId,
     productCode: l.productCode,
@@ -169,8 +171,8 @@ function toDraft(d: ReceiptDetail): DraftLine[] {
     producedOn: formatIsoDate(l.producedOn),
     expiryDate: formatIsoDate(l.expiryDate),
     zoneId: l.zoneId,
-    qty: String(l.qty),
-    bonusQty: String(l.bonusQty),
+    qty: qtyText(l.qty, scaleOf(l.productId)),
+    bonusQty: qtyText(l.bonusQty, scaleOf(l.productId)),
     price: l.price ?? "",
   }));
 }
@@ -185,7 +187,6 @@ const emptyAdd = {
   bonus: "",
   price: "",
 };
-const isInt = (s: string) => /^\d+$/.test(s.trim());
 
 /** Yangi kirimni YB bonus balansidan boshlash (prototip Payables → «Bonus hisobidan kirim»). */
 export interface BonusPreset {
@@ -216,6 +217,7 @@ function Editor({
   const me = useMe();
   // KS4: «Partiya va muddat» moduli oʻchiq — partiya muddatsiz (server 9999-12-31 yozadi)
   const expiryOn = moduleShown(me.data, "mod_batch_expiry");
+  const { of: scaleOf } = useQtyScale();
   const router = useRouter();
   const warehouses = useWarehouses();
   const employees = useEmployeeOptions();
@@ -256,7 +258,7 @@ function Editor({
   const [discountDate, setDiscountDate] = useState(rb?.discountDate ?? formatIsoDate(doc?.discountDate));
   const [note, setNote] = useState(rb?.note ?? init?.note ?? "");
   const [factura, setFactura] = useState(rb?.factura ?? doc?.facturaNumber ?? "");
-  const [lines, setLines] = useState<DraftLine[]>(rb ? rb.lines : init ? toDraft(init) : []);
+  const [lines, setLines] = useState<DraftLine[]>(rb ? rb.lines : init ? toDraft(init, scaleOf) : []);
   const { receiptMinShelfDays } = useThresholds();
   // HQ3: yaroqlilik muddati chegaradan kam qolgan qatorlar (bloklamaydi — ogohlantirish)
   const shortShelf = lines.filter((l) => expiryFlag(l.expiryDate, todayTashkent(), receiptMinShelfDays) !== null).length;
@@ -399,8 +401,11 @@ function Editor({
       if (expiryOn && !expiry) return (setLocal(t("errors.lineExpiry", { where })), null);
       const produced = parseUzDate(l.producedOn);
       if (produced === null) return (setLocal(t("errors.lineProduced", { where })), null);
-      if (!isInt(l.qty) || Number(l.qty) < 1) return (setLocal(t("errors.lineQty", { where })), null);
-      if (l.bonusQty && !isInt(l.bonusQty)) return (setLocal(t("errors.lineBonus", { where })), null);
+      const sc = scaleOf(l.productId);
+      const qty = parseQuantity(l.qty, sc);
+      if (qty === null || qty < 1) return (setLocal(t("errors.lineQty", { where })), null);
+      const bonusQty = l.bonusQty.trim() ? parseQuantity(l.bonusQty, sc) : 0;
+      if (bonusQty === null) return (setLocal(t("errors.lineBonus", { where })), null);
       const price = pricesVisible ? parseMoneyInput(l.price) : undefined;
       if (pricesVisible && l.price && !price) return (setLocal(t("errors.linePrice", { where })), null);
       out.push({
@@ -409,8 +414,8 @@ function Editor({
         producedOn: produced,
         expiryDate: expiry ?? undefined,
         zoneId: l.zoneId,
-        qty: Number(l.qty),
-        bonusQty: l.bonusQty ? Number(l.bonusQty) : 0,
+        qty,
+        bonusQty,
         price: price ?? undefined,
       });
     }
@@ -466,8 +471,10 @@ function Editor({
     if (!adding.batch.trim()) return setLocal(t("errors.batch"));
     if (expiryOn && !parseUzDate(adding.expiry)) return setLocal(t("errors.expiry"));
     if (!adding.zone) return setLocal(t("errors.zone"));
-    if (!isInt(adding.qty) || Number(adding.qty) < 1) return setLocal(t("errors.qty"));
-    if (adding.bonus && !isInt(adding.bonus)) return setLocal(t("errors.bonus"));
+    const addScale = scaleOf(Number(adding.product));
+    const addQty = parseQuantity(adding.qty, addScale);
+    if (addQty === null || addQty < 1) return setLocal(t("errors.qty"));
+    if (adding.bonus.trim() && parseQuantity(adding.bonus, addScale) === null) return setLocal(t("errors.bonus"));
     if (pricesVisible && adding.price && !parseMoneyInput(adding.price)) return setLocal(t("errors.price"));
     const key = `${adding.product}|${adding.batch.trim().toUpperCase()}`;
     if (lines.some((l) => `${l.productId}|${l.batchNumber.trim().toUpperCase()}` === key)) return setLocal(t("errors.duplicate"));
@@ -490,15 +497,11 @@ function Editor({
     setLocal(null);
   }
 
+  // KS5: tanlangan mahsulot kasr birlikli boʻlsa — vergul bilan kiritiladi («1,25»), «dona» yozilmaydi
+  const addingScale = adding.product ? scaleOf(Number(adding.product)) : 0;
   let amount = 0n;
-  for (const l of lines) {
-    const p = parseMoneyInput(l.price);
-    if (p && isInt(l.qty)) {
-      const [w, f = ""] = p.split(".");
-      amount += (BigInt(w) * 100n + BigInt((f + "00").slice(0, 2))) * BigInt(l.qty);
-    }
-  }
-  const amountStr = `${(amount / 100n).toString()}.${(amount % 100n).toString().padStart(2, "0")}`;
+  for (const l of lines) amount += lineCents(l.price, l.qty, scaleOf(l.productId)) ?? 0n;
+  const amountStr = centsToMoney(amount);
 
   const primaryIsAccept = doc?.status === "DRAFT" && canAccept;
   const actions = (
@@ -769,17 +772,17 @@ function Editor({
             label={t("field.qty")}
             value={adding.qty}
             onChange={(v) => setAdding((a) => ({ ...a, qty: v }))}
-            inputMode="numeric"
+            inputMode={addingScale > 0 ? "decimal" : "numeric"}
             grouped
-            suffix={tr("pcs")}
+            suffix={addingScale > 0 ? undefined : tr("pcs")}
           />
           <TextField
             label={t("field.bonus")}
             value={adding.bonus}
             onChange={(v) => setAdding((a) => ({ ...a, bonus: v }))}
-            inputMode="numeric"
+            inputMode={addingScale > 0 ? "decimal" : "numeric"}
             grouped
-            suffix={tr("pcs")}
+            suffix={addingScale > 0 ? undefined : tr("pcs")}
             hint={t("field.bonusHint")}
           />
           {pricesVisible ? (
@@ -1263,6 +1266,7 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const t = useTranslations("receipts.accept");
   const tr = useTranslations("receipts");
   const doc = useReceipt(id);
+  const { of: scaleOf } = useQtyScale();
   const warehouses = useWarehouses("all");
   const accept = useAcceptReceipt();
   const [rows, setRows] = useState<Record<number, CountRow>>({});
@@ -1270,17 +1274,18 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const err = describeError(accept.error);
   const lines = doc.data?.lines ?? [];
   const zones = (warehouses.data ?? []).find((w) => w.id === doc.data?.warehouseId)?.zones.filter((z) => TARGET_ZONES.has(z.type)) ?? [];
-  const row = (lineId: number, qty: number, zoneId: number): CountRow =>
-    rows[lineId] ?? { received: String(qty), damaged: "0", zone: String(zoneId) };
+  const row = (lineId: number, qty: number, zoneId: number, scale: number): CountRow =>
+    rows[lineId] ?? { received: qtyText(qty, scale), damaged: "0", zone: String(zoneId) };
   const set = (lineId: number, base: CountRow, patch: Partial<CountRow>) => setRows((r) => ({ ...r, [lineId]: { ...base, ...patch } }));
 
   function submit() {
     const out = [];
     for (const l of lines) {
-      const r = row(l.id, l.qty, l.zoneId);
-      if (!isInt(r.received) || !isInt(r.damaged || "0")) return setLocal(t("lineQty", { n: l.lineNo }));
-      const received = Number(r.received);
-      const damaged = Number(r.damaged || "0");
+      const sc = scaleOf(l.productId);
+      const r = row(l.id, l.qty, l.zoneId, sc);
+      const received = parseQuantity(r.received, sc);
+      const damaged = parseQuantity(r.damaged || "0", sc);
+      if (received === null || damaged === null) return setLocal(t("lineQty", { n: l.lineNo }));
       // Sabab soniga qarab aniqlanadi (server qoidasi bilan bir xil) — xodim faqat sonlarni kiritadi.
       const expected = expectedReason(l.qty, received, damaged);
       out.push({
@@ -1310,9 +1315,11 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
       <div className="flex flex-col gap-3">
         <p className="text-text-secondary">{t("intro")}</p>
         {lines.map((l) => {
-          const r = row(l.id, l.qty, l.zoneId);
-          const expected =
-            isInt(r.received) && isInt(r.damaged || "0") ? expectedReason(l.qty, Number(r.received), Number(r.damaged || "0")) : null;
+          const sc = scaleOf(l.productId);
+          const r = row(l.id, l.qty, l.zoneId, sc);
+          const got = parseQuantity(r.received, sc);
+          const bad = parseQuantity(r.damaged || "0", sc);
+          const expected = got !== null && bad !== null ? expectedReason(l.qty, got, bad) : null;
           return (
             <div
               key={l.id}
@@ -1321,8 +1328,8 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
               <div className="flex flex-col">
                 <span>{l.productName}</span>
                 <span className="text-caption text-text-secondary">
-                  {t("inDoc", { batch: l.batchNumber, qty: formatQuantity(l.qty) })}
-                  {l.bonusQty ? t("bonusPart", { qty: formatQuantity(l.bonusQty) }) : ""}
+                  {t("inDoc", { batch: l.batchNumber, qty: formatQuantity(l.qty, sc) })}
+                  {l.bonusQty ? t("bonusPart", { qty: formatQuantity(l.bonusQty, sc) }) : ""}
                 </span>
               </div>
               <TextField
@@ -1330,7 +1337,7 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
                 size="sm"
                 value={r.received}
                 onChange={(v) => set(l.id, r, { received: v })}
-                inputMode="numeric"
+                inputMode={sc > 0 ? "decimal" : "numeric"}
                 grouped
               />
               <TextField
@@ -1338,7 +1345,7 @@ function AcceptDialog({ id, onClose }: { id: number; onClose: () => void }) {
                 size="sm"
                 value={r.damaged}
                 onChange={(v) => set(l.id, r, { damaged: v })}
-                inputMode="numeric"
+                inputMode={sc > 0 ? "decimal" : "numeric"}
                 grouped
               />
               <div className="flex flex-col gap-1">

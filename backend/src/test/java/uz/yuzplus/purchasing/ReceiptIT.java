@@ -464,6 +464,9 @@ class ReceiptIT {
                     .param("pr", price).param("q", q).param("p", sugar).query(String.class).single();
             assertThat(sql).isEqualTo(uz.yuzplus.shared.money.Money.of(price).times(q, 3).amount().toPlainString());
         }
+        // Ochiq qarz boshqa testlardagi muddat eslatmalariga aralashmasin
+        send(post("/api/receipts/" + doc + "/cancel"), admin, "{\"reason\":\"KS5 sinov\"}").andExpect(status().isOk());
+        assertThat(debt(p.branchId(), sup)).isEqualTo("0.00");
     }
 
     @Test

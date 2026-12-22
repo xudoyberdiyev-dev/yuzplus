@@ -15,7 +15,8 @@ import { ZONE_ICON } from "@/features/stock/zone-icon";
 import { maskUzDate } from "@/lib/date-mask";
 import { groupDigits, onGroupedChange } from "@/lib/digit-group";
 import { cn } from "@/lib/cn";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity, parseQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import type { ReceiptDetail } from "./api";
 import { EDIT_KEYS, expiryFlag, gridKeys, lineSum, nextCell, type GridKey, type GridMode } from "./receipt-lines";
 
@@ -61,7 +62,6 @@ const RIGHT = new Set<GridKey>(["qty", "fact", "bonusQty", "price", "sum"]);
 /** Minglar boʻsh joy bilan koʻrinadigan raqam ustunlari (egasi 24.11: «1 000 000»). */
 const NUM = new Set<GridKey>(["qty", "fact", "bonusQty", "price"]);
 const REQUIRED = new Set<GridKey>(["product", "batch", "exp", "zone", "qty", "price"]);
-const isInt = (s: string) => /^\d+$/.test(s.trim());
 
 /**
  * Kirim qatorlari — prototip `DocumentLinesGrid` (Receipts): №, Mahsulot (yopishqoq; ishlab chiqaruvchi, nazorat/markirovka
@@ -95,6 +95,7 @@ export function ReceiptLinesGrid({
   onAdd?: () => void;
 }) {
   const t = useTranslations("receipts.grid");
+  const { of: scaleOf } = useQtyScale();
   const tr = useTranslations("receipts");
   const root = useRef<HTMLDivElement>(null);
   const hasFact = server.some((l) => l.receivedQty != null);
@@ -131,6 +132,7 @@ export function ReceiptLinesGrid({
 
   function view(l: GridLine, i: number, key: GridKey) {
     const s = server[i];
+    const sc = scaleOf(l.productId);
     switch (key) {
       case "product": {
         const m = meta(l.productId);
@@ -190,20 +192,24 @@ export function ReceiptLinesGrid({
           </span>
         );
       }
-      case "qty":
-        return <span className="font-medium tabular-nums">{isInt(l.qty) ? formatQuantity(Number(l.qty)) : l.qty || "0"}</span>;
+      case "qty": {
+        const q = parseQuantity(l.qty, sc);
+        return <span className="font-medium tabular-nums">{q !== null ? formatQuantity(q, sc) : l.qty || "0"}</span>;
+      }
       case "fact": {
         if (s?.receivedQty == null) return "—";
         const fact = s.receivedQty + (s.damagedQty ?? 0);
         const d = fact - s.qty;
         return (
           <span className="flex flex-col items-end">
-            <span className={cn("font-semibold tabular-nums", d !== 0 && "text-warning")}>{formatQuantity(fact)}</span>
+            <span className={cn("font-semibold tabular-nums", d !== 0 && "text-warning")}>{formatQuantity(fact, sc)}</span>
             {d !== 0 ? (
-              <span className="text-caption tabular-nums text-warning">{`${d > 0 ? "+" : "−"}${formatQuantity(Math.abs(d))}`}</span>
+              <span className="text-caption tabular-nums text-warning">{`${d > 0 ? "+" : "−"}${formatQuantity(Math.abs(d), sc)}`}</span>
             ) : null}
             {s.damagedQty ? (
-              <span className="text-caption tabular-nums text-text-secondary">{t("damaged", { qty: formatQuantity(s.damagedQty) })}</span>
+              <span className="text-caption tabular-nums text-text-secondary">
+                {t("damaged", { qty: formatQuantity(s.damagedQty, sc) })}
+              </span>
             ) : null}
           </span>
         );
@@ -214,7 +220,7 @@ export function ReceiptLinesGrid({
         return l.bonusQty && l.bonusQty !== "0" ? (
           <span className="flex flex-col items-end">
             <span className="font-medium tabular-nums text-success">
-              +{isInt(l.bonusQty) ? formatQuantity(Number(l.bonusQty)) : l.bonusQty}
+              +{parseQuantity(l.bonusQty, sc) !== null ? formatQuantity(parseQuantity(l.bonusQty, sc)!, sc) : l.bonusQty}
             </span>
             {l.batchNumber ? <span className="font-mono text-caption text-success">{s?.bonusBatch ?? `${l.batchNumber}-B`}</span> : null}
           </span>
@@ -228,7 +234,7 @@ export function ReceiptLinesGrid({
           <span className="text-text-secondary">0,00</span>
         );
       case "sum": {
-        const sum = lineSum(l.price, l.qty);
+        const sum = lineSum(l.price, l.qty, sc);
         return sum ? <span className="font-medium tabular-nums">{formatMoney(sum)}</span> : <span className="text-text-secondary">—</span>;
       }
     }
@@ -239,8 +245,8 @@ export function ReceiptLinesGrid({
     if (editable && field) {
       const value = l[field];
       const bad =
-        (key === "qty" && value !== "" && (!isInt(value) || Number(value) < 1)) ||
-        (key === "bonusQty" && value !== "" && !isInt(value)) ||
+        (key === "qty" && value !== "" && (parseQuantity(value, scaleOf(l.productId)) ?? 0) < 1) ||
+        (key === "bonusQty" && value !== "" && parseQuantity(value, scaleOf(l.productId)) === null) ||
         (key === "price" && value !== "" && !lineSum(value, "1")) ||
         (key === "batch" && !value.trim()) ||
         (key === "mfg" && value.trim() !== "" && parseUzDate(value) == null);

@@ -1,4 +1,5 @@
 import { parseMoneyInput, parseUzDate } from "@/features/counterparties/api";
+import { formatQuantity, parseQuantity } from "@/lib/format";
 
 /** Kirim qatorlar jadvali (prototip `DocumentLinesGrid` + `Receipts`) — sof hisob-kitoblar. */
 
@@ -24,13 +25,34 @@ export function gridKeys(mode: GridMode, hasFact: boolean, pricesVisible: boolea
 /** Tahrirlanadigan ustunlar (Enter/Tab shu tartibda yuradi). */
 export const EDIT_KEYS: GridKey[] = ["batch", "mfg", "exp", "zone", "qty", "bonusQty", "price"];
 
-/** Pul satri × miqdor → «123.45» (tiyingacha aniq, BigInt). Narx yoki miqdor xato — null. */
-export function lineSum(price: string, qty: string): string | null {
+/**
+ * Qator summasi tiyinda: narx × miqdor (BigInt). KS5: `qty` — kiritilgan matn («1,25»), `scale` — birlik aniqligi;
+ * summa = narx × kichik birlik / 10^scale, HALF_UP (server bilan bir xil). Narx yoki miqdor xato — null.
+ */
+export function lineCents(price: string, qty: string, scale = 0): bigint | null {
   const p = parseMoneyInput(price);
-  if (!p || !/^\d+$/.test(qty.trim())) return null;
+  const q = parseQuantity(qty, scale);
+  if (!p || q === null) return null;
   const [w, f = ""] = p.split(".");
-  const cents = (BigInt(w) * 100n + BigInt((f + "00").slice(0, 2))) * BigInt(qty.trim());
+  const raw = (BigInt(w) * 100n + BigInt((f + "00").slice(0, 2))) * BigInt(q);
+  if (scale === 0) return raw;
+  const div = 10n ** BigInt(scale);
+  return (raw * 2n + div) / (2n * div); // HALF_UP (manfiy emas)
+}
+
+function centsToMoney(cents: bigint): string {
   return `${(cents / 100n).toString()}.${(cents % 100n).toString().padStart(2, "0")}`;
+}
+
+/** Pul satri × miqdor → «123.45» (tiyingacha aniq, BigInt). Narx yoki miqdor xato — null. */
+export function lineSum(price: string, qty: string, scale = 0): string | null {
+  const c = lineCents(price, qty, scale);
+  return c === null ? null : centsToMoney(c);
+}
+
+/** KS5: serverdagi kichik birlik → tahrir maydoni matni (butun birlikda «12», kgda «1,250»). */
+export function qtyText(qty: number, scale = 0): string {
+  return scale === 0 ? String(qty) : formatQuantity(qty, scale).replace(/\u00a0/g, "");
 }
 
 /** Yaroqlilik belgisi: muddati oʻtgan / N kun qoldi (ogohlantirish chegarasi ichida) / yoʻq. */
