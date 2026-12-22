@@ -1,6 +1,6 @@
 # INT1 + INT2 — Asl Belgisi va Didox (reja, 22.12.2026)
 
-Holat: **reja tayyor, kod boshlanmagan — egasi «boshla» deyishini kutadi.**
+Holat: **TASDIQLANDI — egasi 22.12.2026 14:40, mijoz rozi.** INT-0/INT-1 — navbatda (SA dan keyin); INT-2…4 — Didox tokeni, API hujjati va sinov serveri kelgach.
 Manba: egasi bergan tadqiqot «Didox va Asl belgisi API boʻyicha 15 savol» https://claude.ai/artifact/YUyvyq7shah6EZM1r6NdRF (22.12.2026).
 Qayta tekshirildi (22.12): API kalit 90 kun va roli, faktura tekshiruvi — CRPT Turon yordam markazi; Didox narxi — buxgalter.uz solishtiruvi. Didox API’ning oʻzi (token, maydonlar, sinov serveri) **rasmiy tasdiqlanmagan**.
 
