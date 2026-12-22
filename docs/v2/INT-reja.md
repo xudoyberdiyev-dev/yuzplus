@@ -30,7 +30,7 @@ Markirovkali dori topshirilganda kodlar hisob-fakturaga yoziladi, xaridor ERI bi
 - Markirovkadan keyin, faktura oldidan: kod bor-yoʻqligi, holati, **egasi bizmi**, tovar (GTIN) mosligi. Natija qator boʻyicha: «3 ta kod muammoli» + sababi + nima qilish.
 - Soʻrovlar 1 000 tadan toʻplanadi; cheklov sozlanadigan (hozir soniyasiga 100, 10 ga tushishi rejalashtirilgan → boshidan 10 ga moslab yoziladi).
 - Quti kodi → ichidagi donalar (100 tagacha quti bir soʻrovda).
-- Kalit muddati: 14 kun oldin ogohlantirish; API orqali yangilash (imkoni tekshirilib).
+- Kalit muddati: 14 kun oldin ogohlantirish; API orqali yangilash (`…/api-keys/refresh`, rasmiy hujjatda bor — 9-boʻlim).
 - Standart — **ogohlantirish rejimi** (buyurtma toʻxtamaydi); qatʼiy rejim — sozlama.
 - **Qabul mezoni:** xato, begona va takror kod fakturadan oldin topiladi; xizmat ishlamasa buyurtma davom etadi.
 
@@ -75,3 +75,19 @@ INT-0 va INT-2 — umumiy asos (faktura hammaga kerak). INT-1 — «Markirovka»
 2. Token/API uchun alohida toʻlov bormi?
 3. Markirovka va quti kodlari API’da qaysi maydonda?
 4. Koʻp fakturani bir martada imzolash bormi?
+
+## 9. Asl Belgisi API usullari (xTrace Open API v1.45.0, 14.09.2026, rasmiy PDF; 22.12 da oʻqildi — 1–9-boʻlimlari, 10–12 (tovar, hujjat, kontragent) kod oldidan oʻqilsin)
+PDF: https://help.crpt-turon.uz/hc/en-us/article_attachments/50850611073041
+
+**Ishlatamiz (faqat oʻqish + kalit):**
+| Vazifa | Usul | Rol | Cheklov |
+|---|---|---|---|
+| Kalit shu kompaniyanikimi va qachon tugaydi | GET `/public/api/v1/party/parties/tin/api-keys/check` | Default | 100 / sutka |
+| Kalitni yangilash | POST `/public/api/v1/party/parties/tin/api-keys/refresh` | API key manager | 100 / sutka |
+| Kod haqida umumiy maʼlumot | POST `/public/api/cod/public/codes` | Default | 1 000 kod / soʻrov |
+| Kod haqida batafsil | POST `/public/api/cod/private/codes` | Observer («Marking Codes») | begona kodda 307 |
+| Quti ichi va egasi | POST `/public/api/cod/nested-codes/owner-check` | Observer («Marking Codes») | 100 kod / soʻrov |
+| Toʻliq kodlarni tekshirish | `/public/api/v1/code-verification/verify` | Observer («Marking Codes») | HTTP usuli kodda aniqlansin |
+| Bizdagi kodlar roʻyxati | `/public/api/cod/exports` (+ status, result) | Observer («Marking Codes») | 100 / s (10 ga tushadi) |
+
+**ISHLATMAYMIZ (yozadigan usullar):** kod buyurtmasi, qoʻllash/agregatsiya/disagregatsiya hisobotlari, kod maʼlumotini tuzatish, kod oʻtkazish soʻrovi, AIC. Mijoz kalitida ularning rollari ham berilmasin.
