@@ -25,6 +25,7 @@ import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
 import { ApiError } from "@/lib/api/errors";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useQtyScale } from "@/features/qty/use-qty-scale";
 import { useBranchStore } from "@/lib/stores/branch";
 import {
   QM_APPROVE,
@@ -100,6 +101,7 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
   const t = useTranslations("customerReturns");
   const tc = useTranslations("common");
   const me = useMe();
+  const { of: scaleOf } = useQtyScale();
   const approve = useApproveCustomerReturn();
   const reject = useRejectCustomerReturn();
   const [confirming, setConfirming] = useState(false);
@@ -116,7 +118,7 @@ function View({ doc, onClose, page = false }: { doc: CustomerReturnDetail; onClo
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
     { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (l) => day(l.expiryDate) },
-    { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty) },
+    { key: "qty", title: t("col.qty"), align: "right", render: (l) => formatQuantity(l.qty, scaleOf(l.productId)) },
     { key: "price", title: t("col.price"), align: "right", render: (l) => formatMoney(l.price) },
     { key: "amount", title: t("col.sum"), align: "right", render: (l) => formatMoney(l.amount) },
     { key: "reason", title: t("col.reason"), render: (l) => t(`reason.${l.reason}`) },
@@ -376,6 +378,7 @@ export function CreateForm({
   const t = useTranslations("customerReturns");
   const me = useMe();
   const selectedBranch = useBranchStore((s) => s.branchId);
+  const { of: scaleOf } = useQtyScale();
   const create = useCreateCustomerReturn();
   const seen = useRef(new Map<string, string>());
   const [customer, setCustomer] = useState<string | null>(null);
@@ -393,13 +396,13 @@ export function CreateForm({
   const canLate = can(me.data, "qm.late");
 
   const sale = (sales.data ?? []).find((s) => String(s.id) === saleId);
-  const rows = lines.data ?? [];
+  const rows = (lines.data ?? []).map((r) => ({ ...r, scale: scaleOf(r.productId) }));
   const picked = qmLinesFrom(rows, { qty, reason: reasons });
   const total = qmTotal(rows, qty);
   const pickedQty = picked.lines.reduce((a, l) => a + l.qty, 0);
   const errText = (e: QmLineError) =>
     e.kind === "left"
-      ? `${e.line}. ${e.product}: ${t("err.left", { n: formatQuantity(e.left) })}`
+      ? `${e.line}. ${e.product}: ${t("err.left", { n: formatQuantity(e.left, e.scale ?? 0) })}`
       : `${e.line}. ${e.product}: ${t(e.kind === "qty" ? "err.qty" : "err.reason")}`;
   const otherNote = picked.lines.some((l) => l.reason === "OTHER") && note.trim() === "";
   const errors = [
@@ -410,12 +413,12 @@ export function CreateForm({
     ...(otherNote ? [t("err.otherNote")] : []),
   ];
 
-  const columns: TableColumn<ReturnableLine>[] = [
+  const columns: TableColumn<ReturnableLine & { scale: number }>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
     { key: "batchNumber", title: t("col.batch"), mono: true },
     { key: "expiryDate", hidden: !expiryOn, title: t("col.expiry"), render: (r) => day(r.expiryDate) },
-    { key: "sold", title: t("col.sold"), align: "right", render: (r) => formatQuantity(r.sold) },
-    { key: "returned", title: t("col.prior"), align: "right", render: (r) => formatQuantity(r.returned) },
+    { key: "sold", title: t("col.sold"), align: "right", render: (r) => formatQuantity(r.sold, r.scale) },
+    { key: "returned", title: t("col.prior"), align: "right", render: (r) => formatQuantity(r.returned, r.scale) },
     { key: "price", title: t("col.price"), align: "right", render: (r) => formatMoney(r.price) },
     {
       key: "qty",
@@ -428,9 +431,9 @@ export function CreateForm({
             className="[&>label]:sr-only"
             value={qty[r.saleLineId] ?? ""}
             onChange={(v) => (setQty((q) => ({ ...q, [r.saleLineId]: v })), setError(null))}
-            placeholder={r.left > 0 ? `≤ ${r.left}` : "0"}
+            placeholder={r.left > 0 ? `≤ ${formatQuantity(r.left, r.scale)}` : "0"}
             disabled={r.left === 0}
-            inputMode="numeric"
+            inputMode={r.scale > 0 ? "decimal" : "numeric"}
           />
         </div>
       ),
