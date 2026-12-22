@@ -22732,6 +22732,8 @@ export interface components {
             todayCount: number;
         };
         StatusChange: {
+            /** @description SA2-4: sabab (kartadan majburiy; auditga yoziladi) */
+            reason?: string;
             /** @enum {string} */
             status: "ACTIVE" | "SUSPENDED";
         };

@@ -51740,6 +51740,12 @@
       "StatusChange" : {
         "type" : "object",
         "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "SA2-4: sabab (kartadan majburiy; auditga yoziladi)",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "SUSPENDED" ]
