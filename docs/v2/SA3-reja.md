@@ -47,4 +47,6 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   toʻlov kiritish va hisob-faktura yaratish; sarlavhada «Toʻlov kutilmoqda · N kun» belgisi. **Qabul:** vitest, skrinshot, uch til.
 
 ## Holat
-- 23.12 00:00 oyna: reja yozildi; SA3-1 — `ish/a-sa3` (pastdagi hisobotga qarang).
+- 23.12 00:00 oyna: reja yozildi. **SA3-1 kodi `ish/a-sa3` da** (P10, `BillingMath` + `BillingMathTest`, `PlatformBilling`,
+  `PlatformBillingController`, `PlatformBillingIT`, i18n `billing.*`) — **CI’da hali tekshirilmagan** (sessiyada push taqiqlandi);
+  keyingi qadam: push → CI → OpenAPI’ni CI logidan yangilash (`pnpm api:gen`) → tekshiruv.
