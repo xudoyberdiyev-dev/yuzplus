@@ -43,6 +43,8 @@ import uz.yuzplus.catalog.counterparty.CounterpartyModels.TermsRequest;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.text.SearchMatch;
@@ -57,11 +59,13 @@ class Counterparties {
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final Clock clock;
+    private final Features features;
 
-    Counterparties(JdbcClient jdbc, AuditLog audit, Clock clock) {
+    Counterparties(JdbcClient jdbc, AuditLog audit, Clock clock, Features features) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
+        this.features = features;
     }
 
     // ===== O'qish =====
@@ -84,9 +88,11 @@ class Counterparties {
             Long zoneOperator, Long managerId, boolean noManager) {
         StringBuilder where = new StringBuilder(" WHERE true");
         Map<String, Object> params = new HashMap<>();
-        if (noManager) {
-            where.append(" AND c.manager_employee_id IS NULL");
-        } else if (managerId != null) {
+        // Kalit oʻchiq — masʼul maydoni ham, uning filtrlari ham yoʻq
+        boolean withManager = features.isOn(Feature.NEW_FEATURES);
+        if (withManager && noManager) {
+            where.append(" AND c.is_customer AND c.manager_employee_id IS NULL");
+        } else if (withManager && managerId != null) {
             where.append(" AND c.manager_employee_id = :manager");
             params.put("manager", managerId);
         }
@@ -131,7 +137,7 @@ class Counterparties {
                 .params(params)
                 .param("limit", size)
                 .param("offset", (long) page * size)
-                .query((rs, n) -> row(rs, nq.isEmpty() ? null : q))
+                .query((rs, n) -> row(rs, nq.isEmpty() ? null : q, withManager))
                 .list();
         return new CounterpartyPage(items, total, page, size);
     }
@@ -219,7 +225,8 @@ class Counterparties {
                 b.kind() == null ? null : Kind.valueOf(b.kind()),
                 b.regionId() == null ? null : new Ref(b.regionId(), b.region()), b.address(), b.phone(), b.contactPerson(), b.email(),
                 b.bankName(), b.bankAccount(), b.bankMfo(), b.vatCode(), b.note(), b.blocked(), b.blockedReason(), b.active(),
-                licenses, contacts, contracts, terms, b.treasuryAccount(), b.treasuryTin(), geo.district(), geo.point(), geo.manager()));
+                licenses, contacts, contracts, terms, b.treasuryAccount(), b.treasuryTin(), geo.district(), geo.point(),
+                features.isOn(Feature.NEW_FEATURES) ? geo.manager() : null));
     }
 
     // ===== Karta =====
@@ -773,7 +780,7 @@ class Counterparties {
         };
     }
 
-    private static CounterpartyRow row(ResultSet rs, String query) throws SQLException {
+    private static CounterpartyRow row(ResultSet rs, String query, boolean withManager) throws SQLException {
         String tin = rs.getString("tin");
         String name = rs.getString("name");
         String legalName = rs.getString("legal_name");
@@ -784,7 +791,7 @@ class Counterparties {
         return new CounterpartyRow(rs.getLong("id"), tin, name, legalName,
                 rs.getBoolean("is_customer"), rs.getBoolean("is_supplier"), rs.getString("region"), phone,
                 date(rs, "license_valid_until"), rs.getBoolean("blocked"), rs.getBoolean("active"), match,
-                ref(rs, "manager_employee_id", "manager"));
+                withManager ? ref(rs, "manager_employee_id", "manager") : null);
     }
 
     private static LocalDate date(ResultSet rs, String col) throws SQLException {

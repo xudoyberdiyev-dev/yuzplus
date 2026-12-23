@@ -21,6 +21,8 @@ import uz.yuzplus.finance.DebtSummaries;
 import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -102,11 +104,13 @@ class CounterpartyOverview {
     private final JdbcClient jdbc;
     private final DebtSummaries debts;
     private final Clock clock;
+    private final Features features;
 
-    CounterpartyOverview(JdbcClient jdbc, DebtSummaries debts, Clock clock) {
+    CounterpartyOverview(JdbcClient jdbc, DebtSummaries debts, Clock clock, Features features) {
         this.jdbc = jdbc;
         this.debts = debts;
         this.clock = clock;
+        this.features = features;
     }
 
     @Transactional(readOnly = true)
@@ -118,6 +122,7 @@ class CounterpartyOverview {
         LocalDate today = LocalDate.now(clock.withZone(TASHKENT));
         Side side = customers ? Side.CUSTOMER : Side.SUPPLIER;
         Map<Long, DebtSummaries.PartyDebt> debt = debts.byParty(actor, side, scope);
+        boolean withManager = features.isOn(Feature.NEW_FEATURES);
         String terms = "FROM counterparty_branch_terms t WHERE t.counterparty_id = c.id AND (CAST(:b AS BIGINT) IS NULL OR t.branch_id = :b)";
         List<OverviewRow> rows = jdbc.sql("""
                 SELECT c.id, c.tin, c.name, c.legal_name, c.is_customer, c.is_supplier, c.kind, r.name AS region, c.phone, c.contact_person,
@@ -165,7 +170,7 @@ class CounterpartyOverview {
                 .param("customers", customers)
                 .param("side", side.name())
                 .param("pd", customers ? "MT" : "YT")
-                .query((rs, n) -> row(rs, debt.get(rs.getLong("id")), contacts))
+                .query((rs, n) -> row(rs, debt.get(rs.getLong("id")), contacts, withManager))
                 .list();
         List<OverviewBranch> branches = jdbc.sql("SELECT code, name FROM branch WHERE active ORDER BY code")
                 .query(OverviewBranch.class)
@@ -244,7 +249,7 @@ class CounterpartyOverview {
                 rs.getObject("id", Long.class));
     }
 
-    private static OverviewRow row(ResultSet rs, DebtSummaries.PartyDebt d, boolean contacts) throws SQLException {
+    private static OverviewRow row(ResultSet rs, DebtSummaries.PartyDebt d, boolean contacts, boolean withManager) throws SQLException {
         CounterpartyState status = rs.getBoolean("blocked") ? CounterpartyState.BLOCKED : rs.getBoolean("active") ? CounterpartyState.ACTIVE : CounterpartyState.INACTIVE;
         String kind = rs.getString("kind");
         String pay = rs.getString("main_pay");
@@ -260,7 +265,7 @@ class CounterpartyOverview {
                 split(rs.getString("pay_days"), "\\|").stream().map(Integer::valueOf).sorted().toList(), split(rs.getString("buyers"), "\\|"),
                 pay == null ? null : PaymentType.valueOf(pay), date(rs, "receipt_date"), rs.getString("receipt_no"),
                 rs.getObject("receipt_id", Long.class), date(rs, "last_pay"), date(rs, "created_on"), split(rs.getString("zones"), "\\|"),
-                manager(rs));
+                withManager ? manager(rs) : null);
     }
 
     private static Ref manager(ResultSet rs) throws SQLException {

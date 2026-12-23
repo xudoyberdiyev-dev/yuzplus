@@ -18,12 +18,11 @@ CREATE FUNCTION yuzplus_sales_order_manager_snapshot() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
 BEGIN
+    -- INSERT: har doim mijozdan (soʻrovda berilgan qiymat eʼtiborsiz)
     IF TG_OP = 'INSERT' THEN
-        IF NEW.manager_employee_id IS NULL THEN
-            SELECT c.manager_employee_id INTO NEW.manager_employee_id FROM counterparty c WHERE c.id = NEW.customer_id;
-        END IF;
+        NEW.manager_employee_id := (SELECT c.manager_employee_id FROM counterparty c WHERE c.id = NEW.customer_id);
     ELSIF NEW.customer_id IS DISTINCT FROM OLD.customer_id THEN
-        SELECT c.manager_employee_id INTO NEW.manager_employee_id FROM counterparty c WHERE c.id = NEW.customer_id;
+        NEW.manager_employee_id := (SELECT c.manager_employee_id FROM counterparty c WHERE c.id = NEW.customer_id);
     ELSE
         NEW.manager_employee_id := OLD.manager_employee_id;
     END IF;

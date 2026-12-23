@@ -40791,6 +40791,10 @@
             "format" : "int64",
             "description" : "BRANCH: shu filialda sharti bor mijozlar"
           },
+          "dryRun" : {
+            "type" : "boolean",
+            "description" : "true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false"
+          },
           "employeeId" : {
             "type" : "integer",
             "format" : "int64",
@@ -40833,7 +40837,7 @@
           "changed" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "Masʼuli oʻzgargan mijozlar soni"
+            "description" : "Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni"
           }
         },
         "required" : [ "changed" ]

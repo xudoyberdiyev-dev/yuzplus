@@ -18182,6 +18182,8 @@ export interface components {
              * @description BRANCH: shu filialda sharti bor mijozlar
              */
             branchId?: number;
+            /** @description true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false */
+            dryRun?: boolean;
             /**
              * Format: int64
              * @description Yangi masʼul (faol xodim); NULL — masʼulni olib tashlash
@@ -18207,7 +18209,7 @@ export interface components {
         ManagerAssignResult: {
             /**
              * Format: int32
-             * @description Masʼuli oʻzgargan mijozlar soni
+             * @description Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni
              */
             changed: number;
         };

@@ -147,6 +147,23 @@ export function useAssignManagers() {
   });
 }
 
+/**
+ * V2-M2: ommaviy biriktirishdan oldin — nechta mijozga taʼsir qilishi (server «dryRun», xuddi shu doira va ruxsat; hech narsa
+ * oʻzgarmaydi). {@code body} null — soʻralmaydi.
+ */
+export function useManagerAssignPreview(body: ManagerAssignRequest | null) {
+  return useQuery({
+    queryKey: [...KEY, "manager-preview", body],
+    queryFn: async () => {
+      if (body === null) throw new Error("body");
+      await ensureCsrf();
+      return unwrap(api.POST("/api/counterparties/managers/assign", { body: { ...body, dryRun: true } }));
+    },
+    enabled: body !== null,
+    staleTime: 0,
+  });
+}
+
 /** HT-1: xaritadagi nuqtani qoʻlda belgilash. */
 export const useSetCounterpartyPoint = () =>
   useCpMutation(({ id, lat, lng }: { id: number; lat: string; lng: string }) =>

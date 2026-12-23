@@ -385,6 +385,7 @@
     "managerSave": "Saqlash",
     "managerSaved": "Masʼul saqlandi",
     "managerFailed": "Masʼul saqlanmadi. Xodim faolligini tekshirib, qayta urinib koʻring.",
+    "managerInactive": "{name} (nofaol)",
     "managerHint": "Istalgan faol xodim. Yangi buyurtmalarga avtomatik yoziladi; eski buyurtmalar oʻzgarmaydi."
   },
   "docs": {
@@ -625,7 +626,13 @@
     "remove": "Olib tashlash",
     "done": "Masʼuli oʻzgargan mijozlar: {count}",
     "failed": "Biriktirilmadi. Tanlovni tekshirib, qayta urinib koʻring.",
-    "leaveT": "Bu xodim {count} ta mijozning masʼuli",
+    "scopeALLBranches": "Barcha filiallardagi mijozlar",
+    "fromHintAll": "Barcha filiallardagi mijozlari oʻtkaziladi. Ishdan ketgan yoki nofaol xodim ham tanlanadi",
+    "preview": "Oʻzgaradigan mijozlar: {count}",
+    "previewLoading": "Mijozlar sanalmoqda…",
+    "previewNone": "Bu tanlovda oʻzgaradigan mijoz yoʻq. Doira yoki xodimni oʻzgartiring.",
+    "previewFailed": "Mijozlar sanalmadi. Tanlovni tekshirib, qayta urinib koʻring.",
+    "leaveT": "Bu xodim masʼul boʻlgan mijozlar: {count}",
     "leaveText": "Bloklagandan keyin mijozlarini boshqa xodimga oʻtkazing: «Masʼul biriktirish» → «Bir xodimning barcha mijozlarini boshqasiga oʻtkazish».",
     "leaveLink": "Mijozlarga oʻtish"
   }

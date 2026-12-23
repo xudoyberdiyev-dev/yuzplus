@@ -206,7 +206,9 @@ final class CounterpartyModels {
             @Schema(nullable = true, description = "SELECTED: tanlangan mijozlar") @Size(max = 5000) List<Long> ids,
             @Schema(nullable = true, description = "FROM_EMPLOYEE: kimdan oʻtkaziladi") Long fromEmployeeId,
             @Schema(nullable = true, description = "true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false")
-                    Boolean onlyUnassigned) {}
+                    Boolean onlyUnassigned,
+            @Schema(nullable = true, description = "true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false")
+                    Boolean dryRun) {}
 
-    record ManagerAssignResult(@Schema(description = "Masʼuli oʻzgargan mijozlar soni") int changed) {}
+    record ManagerAssignResult(@Schema(description = "Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni") int changed) {}
 }

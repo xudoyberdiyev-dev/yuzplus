@@ -35,14 +35,16 @@ class CounterpartyManagers {
         if (employeeId == null) {
             return;
         }
+        // FOR SHARE: tranzaksiya tugaguncha xodim holati oʻzgarmaydi (parallel bloklash bilan kelishilgan)
         boolean ok = jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM employee e WHERE e.id = :e AND e.status = 'ACTIVE'
-                                 AND (:all OR e.all_branches OR e.branch_id = :b))""")
+                SELECT e.id FROM employee e WHERE e.id = :e AND e.status = 'ACTIVE'
+                  AND (:all OR e.all_branches OR e.branch_id = :b) FOR SHARE""")
                 .param("e", employeeId)
                 .param("all", actor.allBranches())
                 .param("b", actor.branchId() == null ? -1L : actor.branchId())
-                .query(Boolean.class)
-                .single();
+                .query(Long.class)
+                .optional()
+                .isPresent();
         if (!ok) {
             throw YuzplusException.badRequest("counterparty.managerInvalid");
         }
@@ -79,6 +81,7 @@ class CounterpartyManagers {
     /**
      * Ommaviy biriktirish / oʻtkazish. Doira har doim xodimning filial doirasi bilan toraytiriladi: barcha filiallarni
      * koʻrmaydigan xodim — faqat oʻz filialida sharti bor mijozlar; zonaga cheklangan operator — faqat oʻz zonalari mijozlari.
+     * {@code dryRun} — faqat soni (tasdiqlashdan oldin koʻrsatish uchun).
      */
     @Transactional
     int assign(Actor actor, ManagerAssignRequest r, Long zoneOperator) {
@@ -141,6 +144,10 @@ class CounterpartyManagers {
         }
         where.append(" AND c.manager_employee_id IS DISTINCT FROM CAST(:to AS BIGINT)");
         p.put("to", r.employeeId());
+        if (Boolean.TRUE.equals(r.dryRun())) {
+            // Oldindan koʻrish: xuddi shu doira va ruxsat, hech narsa yozilmaydi
+            return jdbc.sql("SELECT count(*) FROM counterparty c" + where).params(p).query(Long.class).single().intValue();
+        }
         record Changed(long id, Long before) {}
         List<Changed> changed = jdbc.sql("""
                 WITH sel AS (SELECT c.id, c.manager_employee_id AS before FROM counterparty c""" + where + """

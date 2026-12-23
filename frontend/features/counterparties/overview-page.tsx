@@ -815,6 +815,7 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
         <ManagerAssignDialog
           open
           selectedIds={selRows.map((r) => r.id)}
+          branchId={branchId}
           fromOptions={managerFacet(all)}
           onClose={() => setAssigning(false)}
           onDone={() => {

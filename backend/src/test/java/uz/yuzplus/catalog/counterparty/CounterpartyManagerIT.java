@@ -181,6 +181,34 @@ class CounterpartyManagerIT {
         assertThat(orderManager(o1)).isEqualTo(eA);
         assertThat(orderManager(order(a, warehouse, c1, eA))).isEqualTo(eA2);
         assertThat(orderManager(order(a, warehouse, c2, eA))).isNull();
+        // Yaratishda berilgan begona qiymat eʼtiborsiz — har doim mijozdan
+        long o2 = jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, created_by,
+                                         manager_employee_id)
+                VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', :e, :m) RETURNING id""")
+                .param("n", "BY-MG-" + UUID.randomUUID().toString().substring(0, 8))
+                .param("b", a).param("w", warehouse).param("c", c2).param("e", eA).param("m", eB)
+                .query(Long.class)
+                .single();
+        assertThat(orderManager(o2)).isNull();
+        // Qoralamada mijoz almashsa — yangi mijozning masʼuli
+        jdbc.sql("UPDATE sales_order SET customer_id = :c WHERE id = :id").param("c", c1).param("id", o2).update();
+        assertThat(orderManager(o2)).isEqualTo(eA2);
+        jdbc.sql("UPDATE sales_order SET customer_id = :c WHERE id = :id").param("c", c2).param("id", o2).update();
+        assertThat(orderManager(o2)).isNull();
+
+        // Oldindan koʻrish (dryRun): xuddi shu doira soni, hech narsa oʻzgarmaydi va auditga yozilmaydi
+        long auditBefore = jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'counterparty.manager'").query(Long.class).single();
+        assign(boss, "{\"scope\":\"BRANCH\",\"branchId\":" + a + ",\"employeeId\":" + eA + ",\"dryRun\":true}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.changed").value(2));
+        assign(boss, "{\"scope\":\"ALL\",\"employeeId\":" + eA + ",\"dryRun\":true}").andExpect(jsonPath("$.changed").value(2));
+        assign(boss, "{\"scope\":\"BRANCH\",\"branchId\":" + b + ",\"employeeId\":" + eA + ",\"dryRun\":true}")
+                .andExpect(status().isForbidden());
+        assertThat(manager(c1)).isEqualTo(eA2);
+        assertThat(manager(c2)).isNull();
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'counterparty.manager'").query(Long.class).single())
+                .isEqualTo(auditBefore);
 
         // Ommaviy: filial A — faqat A mijozlari; begona filial — 403; tanlangan begona mijoz — oʻzgarmaydi
         assign(boss, "{\"scope\":\"BRANCH\",\"branchId\":" + a + ",\"employeeId\":" + eA + "}").andExpect(status().isOk())
@@ -226,6 +254,28 @@ class CounterpartyManagerIT {
         // Barcha filiallarni koʻradigan xodim boshqa filial xodimini ham biriktira oladi
         setOne(director, c3, eB).andExpect(status().isOk()).andExpect(jsonPath("$.manager.id").value(eB));
 
+        // Zonaga cheklangan operator (clients.zoneOnly + clients.create): faqat bugun oʻziga biriktirilgan zona mijozlari
+        long eA3 = employee("OPERATOR", a, "ACTIVE");
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_MANAGER", "OPERATOR", "clients.zoneOnly", "clients.create");
+        Cookie operator = loginAs(zoneRole, a);
+        long operatorId = jdbc.sql("SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = :r ORDER BY e.id DESC LIMIT 1")
+                .param("r", zoneRole).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :by)""")
+                .param("z", zone).param("e", operatorId).param("by", eA)
+                .update();
+        assign(operator, "{\"scope\":\"ALL\",\"employeeId\":" + eA3 + ",\"dryRun\":true}").andExpect(jsonPath("$.changed").value(1));
+        assign(operator, "{\"scope\":\"SELECTED\",\"ids\":[" + c2 + "],\"employeeId\":" + eA3 + "}")
+                .andExpect(jsonPath("$.changed").value(0));
+        assign(operator, "{\"scope\":\"FROM_EMPLOYEE\",\"fromEmployeeId\":" + eA2 + ",\"employeeId\":" + eA3 + "}")
+                .andExpect(jsonPath("$.changed").value(0));
+        assign(operator, "{\"scope\":\"ALL\",\"employeeId\":" + eA3 + "}").andExpect(jsonPath("$.changed").value(1));
+        setOne(operator, c2, eA3).andExpect(status().isNotFound());
+        assertThat(manager(c1)).isEqualTo(eA3);
+        assertThat(manager(c2)).isEqualTo(eA2);
+        assertThat(manager(c3)).isEqualTo(eB);
+
         // Ruxsatsiz — 403; kalit oʻchiq — 403, hech narsa oʻzgarmaydi
         Cookie keeper = loginAs("WAREHOUSE_MANAGER", a);
         setOne(keeper, c1, eA2).andExpect(status().isForbidden());
@@ -233,6 +283,15 @@ class CounterpartyManagerIT {
         jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
         setOne(boss, c1, eA2).andExpect(status().isForbidden());
         assign(boss, "{\"scope\":\"ALL\",\"employeeId\":" + eA2 + "}").andExpect(status().isForbidden());
-        assertThat(manager(c1)).isEqualTo(eA);
+        assertThat(manager(c1)).isEqualTo(eA3);
+        // Kalit oʻchiq — roʻyxat va kartada masʼul maydoni yoʻq (filtr ham ishlamaydi)
+        mvc.perform(get("/api/counterparties").cookie(director).param("q", tag).param("role", "CUSTOMER")
+                        .param("managerId", String.valueOf(eA3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.items[*].manager").doesNotExist());
+        mvc.perform(get("/api/counterparties/" + c1).cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.manager").doesNotExist());
     }
 }

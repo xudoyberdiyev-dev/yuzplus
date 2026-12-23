@@ -545,10 +545,13 @@ function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean 
   const employees = useEmployeeOptions(canEdit && open);
   const [value, setValue] = useState<string | null>(null);
   const current = c.manager ? String(c.manager.id) : NO_MANAGER;
-  const options = [
-    { value: NO_MANAGER, label: t("managerNone") },
-    ...(employees.data ?? []).map((e) => ({ value: String(e.id), label: e.fullName, sub: e.roleName })),
-  ];
+  const people = (employees.data ?? []).map((e) => ({ value: String(e.id), label: e.fullName, sub: e.roleName }));
+  // Joriy masʼul faol xodimlar roʻyxatida boʻlmasa (bloklangan) — tanlovda «(nofaol)» belgisi bilan koʻrinadi
+  const inactive =
+    c.manager && employees.data && !people.some((p) => p.value === current)
+      ? [{ value: current, label: t("managerInactive", { name: c.manager.name }) }]
+      : [];
+  const options = [{ value: NO_MANAGER, label: t("managerNone") }, ...inactive, ...people];
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       {c.manager ? <span>{c.manager.name}</span> : <span className="text-text-secondary">{t("managerNone")}</span>}
@@ -581,7 +584,7 @@ function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean 
                   setOpen(false);
                   toast({ tone: "success", title: t("managerSaved") });
                 },
-                onError: () => toast({ tone: "danger", title: t("managerFailed") }),
+                onError: (e) => toast({ tone: "danger", title: t("managerFailed"), description: e.message || undefined }),
               },
             ),
         }}

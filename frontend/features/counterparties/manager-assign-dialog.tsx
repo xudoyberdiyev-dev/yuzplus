@@ -12,24 +12,28 @@ import { useBranches } from "@/features/employees/api";
 import { useEmployeeOptions } from "@/features/products/api";
 import { useSalesZones } from "@/features/sales-zones/api";
 import { formatQuantity } from "@/lib/format";
-import { useAssignManagers } from "./api";
+import { useAssignManagers, useManagerAssignPreview } from "./api";
 import { assignBody, scopesFor, toRequest, type AssignForm } from "./manager-model";
 import { NO_MANAGER } from "./overview-model";
 
 /**
  * V2-M2: ommaviy «Masʼul biriktirish» — tanlanganlar / hammasi / filial / savdo zonasi yoki bir xodimning barcha mijozlarini
- * boshqasiga oʻtkazish. Server xodimning filial doirasini oʻzi toraytiradi; natijada oʻzgargan mijozlar soni koʻrsatiladi.
+ * boshqasiga oʻtkazish. Server xodimning filial doirasini oʻzi toraytiradi. Tasdiqlashdan oldin nechta mijozga taʼsir qilishi
+ * (server «dryRun») koʻrsatiladi; yuqori panelda filial tanlangan boʻlsa — «Filial mijozlari» shu filial bilan boshlanadi.
  */
 export function ManagerAssignDialog({
   open,
   onClose,
   selectedIds,
+  branchId = null,
   fromOptions,
   onDone,
 }: {
   open: boolean;
   onClose: () => void;
   selectedIds: number[];
+  /** Yuqori paneldagi tanlangan filial (barcha filiallarni koʻradigan xodim uchun); null — tanlanmagan. */
+  branchId?: number | null;
   /** «Kimdan»: hozir masʼul boʻlgan xodimlar (bloklanganlari ham) — mijozlar roʻyxatidan olinadi. */
   fromOptions: { value: string; label: string; count?: number }[];
   onDone: () => void;
@@ -42,9 +46,9 @@ export function ManagerAssignDialog({
   const assign = useAssignManagers();
   const scopes = scopesFor(selectedIds.length);
   const [f, setF] = useState<AssignForm>({
-    scope: scopes[0],
+    scope: selectedIds.length === 0 && branchId !== null ? "BRANCH" : scopes[0],
     employeeId: null,
-    branchId: null,
+    branchId: branchId === null ? null : String(branchId),
     zoneId: null,
     fromEmployeeId: null,
     onlyUnassigned: false,
@@ -59,6 +63,15 @@ export function ManagerAssignDialog({
     .filter((z) => visibleBranch(z.branchId))
     .map((z) => ({ value: String(z.id), label: z.name, sub: z.branch }));
   const body = f.employeeId === null ? null : assignBody(f, selectedIds);
+  const request = body ? toRequest(body) : null;
+  const preview = useManagerAssignPreview(open ? request : null);
+  const affected = preview.data?.changed;
+  const allBranches = Boolean(me.data?.allBranches);
+  const scopeLabel = (s: AssignForm["scope"]) => {
+    if (s === "SELECTED") return t("scopeSELECTED", { count: formatQuantity(selectedIds.length) });
+    if (s === "ALL" && allBranches) return t("scopeALLBranches");
+    return t(`scope${s}`);
+  };
 
   return (
     <Modal
@@ -69,10 +82,10 @@ export function ManagerAssignDialog({
       primaryAction={{
         label: f.employeeId === NO_MANAGER ? t("remove") : t("assign"),
         loading: assign.isPending,
-        disabled: body === null,
+        disabled: request === null || preview.isPending || affected === 0,
         onClick: () => {
-          if (!body) return;
-          assign.mutate(toRequest(body), {
+          if (!request) return;
+          assign.mutate(request, {
             onSuccess: (r) => {
               toast({ tone: "success", title: t("done", { count: formatQuantity(r.changed) }) });
               onDone();
@@ -90,7 +103,7 @@ export function ManagerAssignDialog({
               name="manager-scope"
               value={s}
               checked={f.scope === s}
-              label={s === "SELECTED" ? t("scopeSELECTED", { count: formatQuantity(selectedIds.length) }) : t(`scope${s}`)}
+              label={scopeLabel(s)}
               onChange={() => set({ scope: s })}
             />
           ))}
@@ -119,7 +132,7 @@ export function ManagerAssignDialog({
               label: o.label,
               sub: o.count === undefined ? undefined : formatQuantity(o.count),
             }))}
-            hint={t("fromHint")}
+            hint={allBranches ? t("fromHintAll") : t("fromHint")}
           />
         ) : null}
         <Select
@@ -134,6 +147,17 @@ export function ManagerAssignDialog({
         {f.scope !== "FROM_EMPLOYEE" ? (
           <Checkbox label={t("onlyUnassigned")} checked={f.onlyUnassigned} onChange={(v) => set({ onlyUnassigned: v })} />
         ) : null}
+        {request === null ? null : preview.isError ? (
+          <Alert tone="danger" title={t("previewFailed")}>
+            {preview.error.message}
+          </Alert>
+        ) : affected === undefined ? (
+          <p className="text-table text-text-secondary">{t("previewLoading")}</p>
+        ) : affected === 0 ? (
+          <Alert tone="info" title={t("previewNone")} />
+        ) : (
+          <Alert tone="warning" title={t("preview", { count: formatQuantity(affected) })} />
+        )}
         {assign.error ? (
           <Alert tone="danger" title={t("failed")}>
             {assign.error.message}
