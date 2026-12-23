@@ -2817,7 +2817,7 @@
     "/api/cash/overview" : {
       "get" : {
         "description" : "Qoldiq, masʼul, bugungi kirim/chiqim, oxirgi yopilgan kun.",
-        "operationId" : "overview_7",
+        "operationId" : "overview_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -3304,7 +3304,7 @@
     "/api/counterparties/overview" : {
       "get" : {
         "description" : "To'liq ro'yxat: filial shartlari, litsenziya, qarz, oxirgi sotuv/kirim. branchId — faqat barcha filiallarni ko'radiganlar uchun.",
-        "operationId" : "overview_6",
+        "operationId" : "overview_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "role",
@@ -5251,7 +5251,7 @@
     "/api/dictionaries-overview" : {
       "get" : {
         "description" : "branchId — mashina/haydovchi soni shu filial bo'yicha (F1).",
-        "operationId" : "overview_5",
+        "operationId" : "overview_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7283,7 +7283,7 @@
     },
     "/api/inventory-counts/overview" : {
       "get" : {
-        "operationId" : "overview_4",
+        "operationId" : "overview_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -14214,7 +14214,7 @@
     },
     "/api/payments/overview" : {
       "get" : {
-        "operationId" : "overview_3",
+        "operationId" : "overview_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -14737,6 +14737,43 @@
           }
         },
         "summary" : "SA3-2: qarzdorlar",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/billing/overview" : {
+      "get" : {
+        "description" : "KPI: davrda tushgan, kutilayotgan, qarz, avans; davr boshi oraliqdagi hisob-fakturalar va toʻlov sanasi oraliqdagi toʻlovlar (har biri ≤ 500, eng yangisi birinchi). Oraliq koʻpi bilan 366 kun; berilmasa — joriy oy (Toshkent). Asosiy kompaniya kirmaydi.",
+        "operationId" : "overview_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3-3: toʻlovlar va hisob-fakturalar (barcha kompaniyalar)",
         "tags" : [ "platform" ]
       }
     },
@@ -29852,6 +29889,19 @@
         },
         "required" : [ "amount", "invoiceId", "invoiceNumber" ]
       },
+      "BillingCompanyName" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
       "BillingDebtor" : {
         "type" : "object",
         "properties" : {
@@ -30015,6 +30065,61 @@
           }
         },
         "required" : [ "amount", "kind", "qty", "unitPrice" ]
+      },
+      "BillingOverview" : {
+        "type" : "object",
+        "properties" : {
+          "advance" : {
+            "type" : "string",
+            "description" : "Avans: taqsimlanmagan toʻlovlar (davrdan qatʼi nazar)"
+          },
+          "companies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingCompanyName"
+            }
+          },
+          "debt" : {
+            "type" : "string",
+            "description" : "Qarz: muddati oʻtgan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar)"
+          },
+          "expected" : {
+            "type" : "string",
+            "description" : "Kutilayotgan: muddati oʻtmagan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar)"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "invoices" : {
+            "type" : "array",
+            "description" : "Davr boshi shu oraliqdagi hisob-fakturalar",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingInvoice"
+            }
+          },
+          "payments" : {
+            "type" : "array",
+            "description" : "Toʻlov sanasi shu oraliqdagi toʻlovlar",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingPayment"
+            }
+          },
+          "received" : {
+            "type" : "string",
+            "description" : "Davrda tushgan: toʻlovlar − qaytarilgani, soʻm"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Hisob sanasi (Toshkent)"
+          }
+        },
+        "required" : [ "advance", "companies", "debt", "expected", "from", "invoices", "payments", "received", "to", "today" ]
       },
       "BillingPayment" : {
         "type" : "object",

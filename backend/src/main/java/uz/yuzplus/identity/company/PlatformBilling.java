@@ -449,6 +449,67 @@ class PlatformBilling {
         }));
     }
 
+    /** SA3-3: kompaniya nomi (roʻyxatlar uchun). */
+    record BillingCompanyName(long id, String name) {}
+
+    /** SA3-3: barcha kompaniyalar boʻyicha koʻrinish — KPI va davr ichidagi hisob-fakturalar/toʻlovlar (har biri koʻpi bilan 500). */
+    record BillingOverview(LocalDate from, LocalDate to, @Schema(description = "Hisob sanasi (Toshkent)") LocalDate today,
+            @Schema(description = "Davrda tushgan: toʻlovlar − qaytarilgani, soʻm") String received,
+            @Schema(description = "Kutilayotgan: muddati oʻtmagan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar)") String expected,
+            @Schema(description = "Qarz: muddati oʻtgan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar)") String debt,
+            @Schema(description = "Avans: taqsimlanmagan toʻlovlar (davrdan qatʼi nazar)") String advance,
+            @Schema(description = "Davr boshi shu oraliqdagi hisob-fakturalar") List<BillingInvoice> invoices,
+            @Schema(description = "Toʻlov sanasi shu oraliqdagi toʻlovlar") List<BillingPayment> payments,
+            List<BillingCompanyName> companies) {}
+
+    static final int OVERVIEW_LIMIT = 500;
+
+    /** Bitta suratdan (read-only {@code REPEATABLE READ}); asosiy kompaniya kirmaydi. */
+    BillingOverview overview(LocalDate from, LocalDate to) {
+        if (to.isBefore(from) || to.isAfter(from.plusDays(366))) {
+            throw YuzplusException.badRequest("billing.filterRange");
+        }
+        long main = Tenant.DEFAULT.companyId();
+        return TenantContext.callPlatform(() -> readTx.execute(st -> {
+            LocalDate today = today();
+            Map<String, Object> range = Map.of("from", from, "to", to, "main", main);
+            List<BillingInvoice> invoices = invoices("i.company_id <> :main AND i.period_start BETWEEN CAST(:from AS date) AND CAST(:to AS date)"
+                    + " AND i.id IN (SELECT id FROM platform.billing_invoice WHERE company_id <> :main"
+                    + " AND period_start BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY due_date DESC, id DESC LIMIT " + OVERVIEW_LIMIT + ")",
+                    range);
+            List<BillingPayment> payments = payments("p.company_id <> :main AND p.paid_on BETWEEN CAST(:from AS date) AND CAST(:to AS date)"
+                    + " AND p.id IN (SELECT id FROM platform.billing_payment WHERE company_id <> :main"
+                    + " AND paid_on BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY paid_on DESC, id DESC LIMIT " + OVERVIEW_LIMIT + ")",
+                    range);
+            record Kpi(Money received, Money expected, Money debt, Money advance) {}
+            Kpi k = jdbc.sql("""
+                            WITH open AS (
+                                SELECT i.due_date,
+                                       i.amount - coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.invoice_id = i.id), 0) AS left_amount
+                                FROM platform.billing_invoice i
+                                WHERE i.company_id <> :main AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)),
+                            pay AS (
+                                SELECT p.paid_on, p.amount,
+                                       coalesce((SELECT sum(r.amount) FROM platform.billing_refund r WHERE r.payment_id = p.id), 0) AS refunded,
+                                       coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.payment_id = p.id), 0) AS allocated
+                                FROM platform.billing_payment p WHERE p.company_id <> :main)
+                            SELECT (SELECT coalesce(sum(amount - refunded), 0) FROM pay
+                                    WHERE paid_on BETWEEN CAST(:from AS date) AND CAST(:to AS date)),
+                                   (SELECT coalesce(sum(left_amount), 0) FROM open WHERE left_amount > 0 AND due_date >= CAST(:today AS date)),
+                                   (SELECT coalesce(sum(left_amount), 0) FROM open WHERE left_amount > 0 AND due_date < CAST(:today AS date)),
+                                   (SELECT coalesce(sum(amount - refunded - allocated), 0) FROM pay)""")
+                    .param("main", main).param("from", from).param("to", to).param("today", today)
+                    .query((rs, n) -> new Kpi(money(rs, 1), money(rs, 2), money(rs, 3), money(rs, 4))).single();
+            java.util.Set<Long> ids = new java.util.LinkedHashSet<>();
+            invoices.forEach(i -> ids.add(i.companyId()));
+            payments.forEach(p -> ids.add(p.companyId()));
+            List<BillingCompanyName> names = ids.isEmpty() ? List.of() : jdbc.sql("SELECT id, name FROM platform.company WHERE id IN (:ids) ORDER BY name, id")
+                    .param("ids", List.copyOf(ids)).query((rs, n) -> new BillingCompanyName(rs.getLong(1), rs.getString(2))).list();
+            return new BillingOverview(from, to, today, k.received().toString(), k.expected().toString(), k.debt().toString(),
+                    k.advance().toString(), invoices, payments, names);
+        }));
+    }
+
     BillingInvoice invoice(long id) {
         return TenantContext.callPlatform(() -> invoices("i.id = :k", id)).stream().findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -460,6 +521,10 @@ class PlatformBilling {
     }
 
     private List<BillingInvoice> invoices(String where, long key) {
+        return invoices(where, Map.of("k", key));
+    }
+
+    private List<BillingInvoice> invoices(String where, Map<String, ?> params) {
         LocalDate today = today();
         record Raw(long id, String number, long companyId, String tariff, LocalDate ps, LocalDate pe, LocalDate due, Money amount, Money paid,
                 String note, Instant createdAt, String cancelReason, Instant cancelledAt) {}
@@ -470,7 +535,7 @@ class PlatformBilling {
                         FROM platform.billing_invoice i JOIN platform.tariff t ON t.id = i.tariff_id
                         LEFT JOIN platform.billing_invoice_cancel x ON x.invoice_id = i.id
                         WHERE""" + " " + where + " ORDER BY i.due_date DESC, i.id DESC")
-                .param("k", key)
+                .params(params)
                 .query((rs, n) -> new Raw(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getObject(5, LocalDate.class),
                         rs.getObject(6, LocalDate.class), rs.getObject(7, LocalDate.class), money(rs, 8), money(rs, 9), rs.getString(10),
                         instant(rs, 11), rs.getString(12), instant(rs, 13)))
@@ -497,13 +562,17 @@ class PlatformBilling {
     }
 
     private List<BillingPayment> payments(String where, long key) {
+        return payments(where, Map.of("k", key));
+    }
+
+    private List<BillingPayment> payments(String where, Map<String, ?> params) {
         record Raw(long id, long companyId, Money amount, String method, String source, LocalDate paidOn, String reference, String note,
                 String createdBy, Instant createdAt) {}
         List<Raw> raw = jdbc.sql("""
                         SELECT p.id, p.company_id, p.amount, p.method, p.source, p.paid_on, p.reference, p.note, acc.login, p.created_at
                         FROM platform.billing_payment p LEFT JOIN platform.account acc ON acc.id = p.created_by
                         WHERE""" + " " + where + " ORDER BY p.paid_on DESC, p.id DESC")
-                .param("k", key)
+                .params(params)
                 .query((rs, n) -> new Raw(rs.getLong(1), rs.getLong(2), money(rs, 3), rs.getString(4), rs.getString(5),
                         rs.getObject(6, LocalDate.class), rs.getString(7), rs.getString(8), rs.getString(9), instant(rs, 10)))
                 .list();
