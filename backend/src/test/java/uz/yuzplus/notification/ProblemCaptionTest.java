@@ -31,4 +31,32 @@ class ProblemCaptionTest {
         String c = ProblemReports.caption(new Who("A", "R", "F", "K"), 1, "/", AT, "x".repeat(2000), null, null);
         assertThat(c).hasSizeLessThanOrEqualTo(1024).endsWith("…");
     }
+
+    @Test
+    void blankLettersSpacesAndUserAgent() {
+        assertThat(ProblemReports.clean("a\u3164\u115F\u1160\uFFA0\u2800b \u00A0\u2003  c")).isEqualTo("ab c");
+        assertThat(ProblemReports.cleanComment("\u3164\n\u2800\nIzoh")).isEqualTo("Izoh");
+        String ua = ProblemReports.cleanMeta("Mozilla/5.0 (X11; Linux x86_64) Kompaniya: soxta " + "x".repeat(200), 80);
+        assertThat(ua).doesNotContain(":").hasSizeLessThanOrEqualTo(80);
+    }
+
+    @Test
+    void globalLimitPerMinuteAndDay() {
+        ProblemReports r = new ProblemReports(null, null, null, null);
+        long t = 1_800_000_000_000L;
+        for (int i = 0; i < ProblemReports.GLOBAL_PER_MINUTE; i++) {
+            assertThat(r.globalAcquire(t)).isTrue();
+        }
+        assertThat(r.globalAcquire(t + 1000)).isFalse();
+        int day = ProblemReports.GLOBAL_PER_MINUTE;
+        long m = t;
+        while (day < ProblemReports.GLOBAL_PER_DAY) {
+            m += 60_000;
+            if (r.globalAcquire(m)) {
+                day++;
+            }
+        }
+        assertThat(r.globalAcquire(m + 60_000)).isFalse();
+        assertThat(r.globalAcquire(m + 86_400_000L)).isTrue();
+    }
 }

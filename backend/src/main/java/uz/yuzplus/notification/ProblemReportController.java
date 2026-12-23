@@ -29,6 +29,13 @@ class ProblemReportController {
         this.currentActor = currentActor;
     }
 
+    /** Rasm (2 MB) + matn maydonlari + multipart sarlavhalari. */
+    static final long MAX_REQUEST_BYTES = 2_300_000;
+
+    private static boolean tooLong(String s, int max) {
+        return s != null && s.length() > max;
+    }
+
     @Schema(name = "ProblemReportResult")
     record ProblemReportResult(@Schema(description = "Telegram'ga yetkazildi; false — saqlandi, lekin yuborilmadi (Telegram sozlanmagan yoki javob bermadi)")
             boolean delivered) {}
@@ -42,6 +49,13 @@ class ProblemReportController {
             @RequestParam(value = "comment", required = false) String comment, @RequestParam(value = "screen", required = false) String screen,
             HttpServletRequest request) throws IOException {
         var actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+        if (request.getContentLengthLong() > MAX_REQUEST_BYTES) {
+            throw YuzplusException.badRequest("feedback.fileSize", ProblemReports.MAX_BYTES / (1024 * 1024));
+        }
+        // Xom uzunlik — tozalash/regexdan OLDIN (katta matn bilan resurs band qilinmasin)
+        if (tooLong(comment, 2000) || tooLong(page, 1000) || tooLong(screen, 500) || tooLong(request.getHeader("User-Agent"), 500)) {
+            throw YuzplusException.badRequest("feedback.commentLength", ProblemReports.MAX_COMMENT);
+        }
         if (file.getSize() > ProblemReports.MAX_BYTES) {
             throw YuzplusException.badRequest("feedback.fileSize", ProblemReports.MAX_BYTES / (1024 * 1024));
         }

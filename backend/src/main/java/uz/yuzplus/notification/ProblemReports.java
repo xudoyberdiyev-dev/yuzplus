@@ -22,6 +22,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * TK-14 «Muammo yuborish»: xodim ekran rasmi (PNG/JPEG ≤ 2 MB, turi magic bytes boʻyicha), sahifa va izoh → tizim Telegram
  * chatiga (egasi). Xodim, rol, filial va kompaniya — sessiyadan (klientdan olinmaydi). Cheklov: xodimga daqiqasiga
  * {@value #PER_MINUTE} ta va kuniga (Toshkent) {@value #PER_DAY} ta. Har yuborish audit jurnaliga yoziladi (rasmsiz).
+ * Cheklovdan (429) yoki tekshiruvdan (400) oʻtmagan soʻrov audit jurnaliga yozilmaydi va Telegram'ga ketmaydi.
  * Telegram sozlanmagan yoki javob bermasa — xato emas: {@code delivered=false} qaytadi, frontend buni aniq aytadi.
  */
 @Service
@@ -33,14 +34,24 @@ class ProblemReports {
     static final int PER_MINUTE = 1;
     static final int PER_DAY = 20;
     static final int PER_COMPANY_DAY = 100;
-    static final String ACTION_RESULT = "feedback.problem.result";
+    static final String ACTION_RESULT = "feedback.problemResult";
     private static final int MAX_PAGE = 200;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final Pattern PAGE_UNSAFE = Pattern.compile("[^A-Za-z0-9/_\\-.~%]");
     /** Boshqaruv (\\p{Cc}, yangi qatordan tashqari), formatlash (\\p{Cf}: RLO, ZWJ …), qator/abzas ajratgichlari (U+2028/2029). */
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}&&[^\\n]]");
-    private static final Pattern META_UNSAFE = Pattern.compile("[^A-Za-z0-9 ×x.,;:()/_\\-+]");
+    private static final Pattern META_UNSAFE = Pattern.compile("[^A-Za-z0-9 ×x.,;()/_\\-+]");
+    /** Boʻsh koʻrinadigan harflar (Hangul/Braille toʻldiruvchilari) — soxta boʻsh qator yasalmasin. */
+    private static final Pattern BLANK_LETTERS = Pattern.compile("[\\u3164\\u115F\\u1160\\uFFA0\\u2800]");
+    private static final Pattern SPACES = Pattern.compile("\\p{Zs}+");
+    static final int GLOBAL_PER_MINUTE = 10;
+    static final int GLOBAL_PER_DAY = 300;
+    private final Object globalLock = new Object();
+    private long globalMinute = -1;
+    private int globalMinuteCount;
+    private java.time.LocalDate globalDay;
+    private int globalDayCount;
 
     record Submitted(boolean delivered) {}
 
@@ -82,7 +93,7 @@ class ProblemReports {
             audit.record(AuditEntry.of(ACTION, "feedback", null).change(null, value), actor);
         });
         Who who = who(actor.employeeId());
-        String caption = caption(who, companyId, path, ZonedDateTime.now(TASHKENT), text, cleanMeta(screen, 40), cleanMeta(userAgent, 160));
+        String caption = caption(who, companyId, path, ZonedDateTime.now(TASHKENT), text, cleanMeta(screen, 40), cleanMeta(userAgent, 80));
         // Telegram tarmoq chaqiruvi tranzaksiyadan tashqarida (baza ulanishi band boʻlmasin); natija — alohida audit yozuvi
         TelegramDelivery delivery = telegram.send(image, type, caption);
         tx.executeWithoutResult(s -> audit.record(AuditEntry.of(ACTION_RESULT, "feedback", null).change(null, Map.of("delivery", delivery.name())), actor));
@@ -110,6 +121,9 @@ class ProblemReports {
         }
         if (((Number) c.get("company")).longValue() >= PER_COMPANY_DAY) {
             throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.companyDailyLimit", PER_COMPANY_DAY);
+        }
+        if (!globalAcquire(System.currentTimeMillis())) {
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.globalLimit");
         }
     }
 
@@ -157,7 +171,37 @@ class ProblemReports {
 
     /** Izoh: boshqaruv belgilari (yangi qatordan tashqari) olib tashlanadi. */
     static String cleanComment(String raw) {
-        return raw == null ? "" : CONTROL.matcher(raw.replace("\r\n", "\n")).replaceAll("").strip();
+        return raw == null ? "" : clean(raw.replace("\r\n", "\n")).strip();
+    }
+
+    /** Boshqaruv/formatlash belgilari va boʻsh koʻrinadigan harflar oʻchiriladi, probellar ketma-ketligi — bitta probel. */
+    static String clean(String s) {
+        return SPACES.matcher(BLANK_LETTERS.matcher(CONTROL.matcher(s).replaceAll("")).replaceAll("")).replaceAll(" ");
+    }
+
+    /**
+     * Barcha kompaniyalar uchun umumiy chegara (shu server nusxasi xotirasida; bitta nusxa ishlaydi): daqiqasiga
+     * {@value #GLOBAL_PER_MINUTE}, kuniga (Toshkent) {@value #GLOBAL_PER_DAY} — egasining chati toʻlib ketmasin.
+     */
+    boolean globalAcquire(long nowMillis) {
+        long minute = nowMillis / 60_000;
+        java.time.LocalDate day = java.time.Instant.ofEpochMilli(nowMillis).atZone(TASHKENT).toLocalDate();
+        synchronized (globalLock) {
+            if (minute != globalMinute) {
+                globalMinute = minute;
+                globalMinuteCount = 0;
+            }
+            if (!day.equals(globalDay)) {
+                globalDay = day;
+                globalDayCount = 0;
+            }
+            if (globalMinuteCount >= GLOBAL_PER_MINUTE || globalDayCount >= GLOBAL_PER_DAY) {
+                return false;
+            }
+            globalMinuteCount++;
+            globalDayCount++;
+            return true;
+        }
     }
 
     static String cleanMeta(String raw, int max) {
@@ -198,7 +242,7 @@ class ProblemReports {
         if (s == null || s.isBlank()) {
             return "—";
         }
-        String v = CONTROL.matcher(s.replace('\n', ' ')).replaceAll("").strip();
+        String v = clean(s.replace('\n', ' ')).strip();
         return v.length() > 100 ? v.substring(0, 100) : v;
     }
 

@@ -171,6 +171,11 @@ class ProblemReportIT {
         mvc.perform(send(big, "image/png").with(csrf()).cookie(s.cookie()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("feedback.fileSize"));
+        mvc.perform(send(PNG, "image/png").param("comment", "a".repeat(2001)).with(csrf()).cookie(s.cookie()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("feedback.commentLength"));
+        mvc.perform(send(PNG, "image/png").param("page", "/" + "p".repeat(1000)).with(csrf()).cookie(s.cookie()))
+                .andExpect(status().isBadRequest());
         mvc.perform(send(PNG, "image/png").param("comment", "a".repeat(501)).with(csrf()).cookie(s.cookie()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("feedback.commentLength"));
@@ -192,7 +197,7 @@ class ProblemReportIT {
     void dailyLimitPerEmployee() throws Exception {
         Session s = login("OPERATOR");
         for (int i = 0; i < ProblemReports.PER_DAY; i++) {
-            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type, occurred_at) VALUES (:e, 'feedback.problem', 'feedback', now() - interval '90 seconds')")
+            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type, occurred_at) VALUES (:e, 'feedback.problem', 'feedback', greatest(now() - interval '90 seconds', date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'))")
                     .param("e", s.id())
                     .update();
         }
@@ -236,7 +241,7 @@ class ProblemReportIT {
     void companyDailyLimit() throws Exception {
         Session s = login("OPERATOR");
         for (int i = 0; i < ProblemReports.PER_COMPANY_DAY; i++) {
-            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type, occurred_at) VALUES (NULL, 'feedback.problem', 'feedback', now() - interval '90 seconds')").update();
+            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type, occurred_at) VALUES (NULL, 'feedback.problem', 'feedback', greatest(now() - interval '90 seconds', date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'))").update();
         }
         mvc.perform(send(PNG, "image/png").with(csrf()).cookie(s.cookie()))
                 .andExpect(status().isTooManyRequests())
