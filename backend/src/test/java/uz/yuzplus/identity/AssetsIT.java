@@ -218,6 +218,11 @@ class AssetsIT {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
         mvc.perform(get(URL + "/by-employee/" + foreignWorker).cookie(director.cookie())).andExpect(status().isNotFound());
 
+        // Filialni oʻzgartirish: joriy masʼul yangi filialga mos emas — 400 (avval qaytarib olish kerak)
+        send(realDirector, "PUT", URL + "/" + id, asset(number, other, "1300000").replace("}", ",\"version\":" + version(id) + "}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("assets.holderBranch"));
+        Assertions.assertThat(jdbc.sql("SELECT branch_id FROM asset WHERE id = :id").param("id", id).query(Long.class).single()).isEqualTo(b);
+
         // Qaytarish → masʼul yoʻq; qayta qaytarish — 409
         send(director, "POST", URL + "/" + id + "/return", "{\"note\":\"Taʼtilga chiqdi\",\"version\":" + version(id) + "}")
                 .andExpect(status().isOk())

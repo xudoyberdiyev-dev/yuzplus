@@ -8,7 +8,8 @@
   "fBranch": "Filial",
   "clear": "Filtrlarni tozalash",
   "holderChip": "Masʼul: {name}",
-  "holderUnknown": "tanlangan xodim",
+  "holderChipId": "Masʼul: #{id}",
+  "fAll": "Hammasi",
   "loading": "Yuklanmoqda…",
   "emptyTitle": "Hali buyum yoʻq",
   "emptyText": "Kompyuter, mebel va uskunalarni qoʻshing — kimga topshirilganini shu yerda kuzatasiz.",
@@ -73,9 +74,10 @@
     "note": "Izoh",
     "save": "Saqlash",
     "required": "Maydon toʻldirilmagan. Qiymatni kiriting.",
-    "costInvalid": "Summa notoʻgʻri. Faqat raqam, masalan 1 250 000,00.",
+    "costInvalid": "Summa notoʻgʻri. Faqat raqam, masalan 1 250 000,00.",
     "dateInvalid": "Sana notoʻgʻri. KK.OO.YYYY koʻrinishida kiriting.",
-    "saved": "«{name}» saqlandi"
+    "saved": "«{name}» saqlandi",
+    "currency": "soʻm"
   },
   "issue": {
     "title": "{name} — xodimga topshirish",

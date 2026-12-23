@@ -286,6 +286,20 @@ class Assets {
         AssetRow a = lockForChange(actor, id, req.version());
         if (a.branchId() != req.branchId()) {
             requireBranch(actor, req.branchId());
+            // Joriy masʼul yangi filial xodimi yoki «Barcha filiallar» xodimi boʻlishi kerak (avval qaytarib oling)
+            if (a.holderId() != null) {
+                record HolderBranch(String name, Long branchId, boolean all) {}
+                HolderBranch h = jdbc.sql("""
+                        SELECT e.full_name, e.branch_id, e.all_branches, r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e""")
+                        .param("e", a.holderId())
+                        .query((rs, n) -> new HolderBranch(rs.getString(1), (Long) rs.getObject(2),
+                                YuzplusPrincipal.allBranches(rs.getString(4), rs.getBoolean(3))))
+                        .single();
+                if (!h.all() && (h.branchId() == null || h.branchId() != req.branchId())) {
+                    String target = jdbc.sql("SELECT name FROM branch WHERE id = :b").param("b", req.branchId()).query(String.class).single();
+                    throw YuzplusException.badRequest("assets.holderBranch", h.name(), target);
+                }
+            }
         }
         String number = req.invNumber().strip();
         requireFreeNumber(number, id);
