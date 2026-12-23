@@ -71,9 +71,13 @@ class CustomerReturns {
     private final SystemSettings settings;
     private final QtyScales qtyScales;
 
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+
     CustomerReturns(JdbcClient jdbc, StockLedger stock, PartyLedger parties, DocumentSequenceService numbers, AuditLog audit,
-            Notifications notifications, Clock clock, PriceBook prices, SystemSettings settings, QtyScales qtyScales) {
+            Notifications notifications, Clock clock, PriceBook prices, SystemSettings settings, QtyScales qtyScales,
+            uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
         this.qtyScales = qtyScales;
         this.stock = stock;
         this.parties = parties;
@@ -107,6 +111,11 @@ class CustomerReturns {
             where.append(" AND h.branch_id = :b");
             params.put("b", branchId);
         }
+        // OK2: zonaga cheklangan operator — faqat oʻz zonalari mijozlari (yoki oʻzi yaratgan) QM
+        zoneScope.restrictedOperator().ifPresent(op -> {
+            where.append(" AND ").append(uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("h.customer_id", "h.created_by"));
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, op);
+        });
         if (customerId != null) {
             where.append(" AND h.customer_id = :c");
             params.put("c", customerId);
@@ -159,13 +168,13 @@ class CustomerReturns {
                 LocalDate saleDate, long orderId, String orderNumber, long warehouseId, String warehouse, String quarantine, LocalDate date,
                 String status, String note, BigDecimal total, String createdBy, Timestamp createdAt, String postedBy, Timestamp postedAt,
                 String rejectedBy, Timestamp rejectedAt, String rejectReason, String cancelledBy, Timestamp cancelledAt, String cancelReason,
-                boolean late) {}
+                boolean late, long createdById) {}
         Optional<H> head = jdbc.sql("""
                 SELECT h.id, h.number, h.branch_id, br.name AS branch, h.customer_id, c.name AS customer, h.sale_id, s.number AS sale_number,
                        s.sale_date, h.order_id, o.number AS order_number, h.warehouse_id, w.name AS warehouse,
                        (SELECT z.name FROM zone z WHERE z.warehouse_id = h.warehouse_id AND z.type = 'QUARANTINE' AND z.active
                         ORDER BY z.id LIMIT 1) AS quarantine,
-                       h.return_date, h.status, h.note, h.total, cb.full_name AS created_by, h.created_at, pb.full_name AS posted_by,
+                       h.return_date, h.status, h.note, h.total, cb.full_name AS created_by, h.created_by AS created_by_id, h.created_at, pb.full_name AS posted_by,
                        h.posted_at, rb.full_name AS rejected_by, h.rejected_at, h.reject_reason,
                        xb.full_name AS cancelled_by, h.cancelled_at, h.cancel_reason, h.late
                 FROM customer_return h
@@ -187,9 +196,10 @@ class CustomerReturns {
                         rs.getString("note"), rs.getBigDecimal("total"), rs.getString("created_by"), rs.getTimestamp("created_at"),
                         rs.getString("posted_by"), rs.getTimestamp("posted_at"), rs.getString("rejected_by"), rs.getTimestamp("rejected_at"),
                         rs.getString("reject_reason"), rs.getString("cancelled_by"), rs.getTimestamp("cancelled_at"),
-                        rs.getString("cancel_reason"), rs.getBoolean("late")))
+                        rs.getString("cancel_reason"), rs.getBoolean("late"), rs.getLong("created_by_id")))
                 .optional()
-                .filter(h -> actor.canAccessBranch(h.branchId()));
+                .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdById()));
         if (head.isEmpty()) {
             return Optional.empty();
         }
@@ -227,6 +237,7 @@ class CustomerReturns {
         int limit = returnDays();
         Map<String, Object> params = new HashMap<>();
         params.put("c", customerId);
+        zoneScope.requireVisible(customerId);
         if (!actor.allBranches()) {
             where.append(" AND s.branch_id = :own");
             params.put("own", actor.branchId() == null ? -1L : actor.branchId());
@@ -320,7 +331,7 @@ class CustomerReturns {
                         : null)
                 .optional()
                 .orElse(null);
-        if (s == null || !actor.canAccessBranch(s.branchId())) {
+        if (s == null || !actor.canAccessBranch(s.branchId()) || !zoneScope.visible(s.customerId())) {
             throw YuzplusException.notFound("qm.saleNotFound");
         }
         return s;
@@ -446,16 +457,20 @@ class CustomerReturns {
         doPost(actor, id);
     }
 
-    private record Head(long id, String number, long branchId, long saleId, long customerId, long warehouseId, String note, String status) {}
+    private record Head(long id, String number, long branchId, long saleId, long customerId, long warehouseId, String note, String status,
+            long createdBy) {}
 
     private Head lockHead(Actor actor, long id) {
         Head h = jdbc.sql("""
-                SELECT id, number, branch_id, sale_id, customer_id, warehouse_id, note, status FROM customer_return WHERE id = :id FOR UPDATE""")
+                SELECT id, number, branch_id, sale_id, customer_id, warehouse_id, note, status, created_by FROM customer_return
+                WHERE id = :id FOR UPDATE""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("sale_id"),
-                        rs.getLong("customer_id"), rs.getLong("warehouse_id"), rs.getString("note"), rs.getString("status")))
+                        rs.getLong("customer_id"), rs.getLong("warehouse_id"), rs.getString("note"), rs.getString("status"),
+                        rs.getLong("created_by")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if (!"PENDING".equals(h.status())) {
             throw YuzplusException.conflict("qm.notPending");
@@ -580,16 +595,17 @@ class CustomerReturns {
     @Transactional
     void cancel(Actor actor, long id, String reason) {
         record C(String number, long branchId, long saleId, long customerId, long warehouseId, String status, Long srId, Timestamp postedAt,
-                BigDecimal total) {}
+                BigDecimal total, long createdBy) {}
         C h = jdbc.sql("""
-                SELECT number, branch_id, sale_id, customer_id, warehouse_id, status, sales_return_id, posted_at, total
+                SELECT number, branch_id, sale_id, customer_id, warehouse_id, status, sales_return_id, posted_at, total, created_by
                 FROM customer_return WHERE id = :id FOR UPDATE""")
                 .param("id", id)
                 .query((rs, n) -> new C(rs.getString("number"), rs.getLong("branch_id"), rs.getLong("sale_id"), rs.getLong("customer_id"),
                         rs.getLong("warehouse_id"), rs.getString("status"), (Long) rs.getObject("sales_return_id"), rs.getTimestamp("posted_at"),
-                        rs.getBigDecimal("total")))
+                        rs.getBigDecimal("total"), rs.getLong("created_by")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if (!"POSTED".equals(h.status()) || h.srId() == null) {
             throw YuzplusException.conflict("qm.notPosted");

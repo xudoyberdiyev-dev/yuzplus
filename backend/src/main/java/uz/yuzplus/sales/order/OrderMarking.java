@@ -62,10 +62,13 @@ class OrderMarking {
     /** INT-1: Asl Belgisi «qatʼiy rejimi» (integration moduli beradi; boʻlmasa — tekshiruv yoʻq). */
     private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates;
 
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+
     OrderMarking(JdbcClient jdbc, AuditLog audit, OrderQueue orderQueue, uz.yuzplus.shared.settings.SystemSettings settings,
             uz.yuzplus.notification.Notifications notifications,
-            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates) {
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
         this.codeGates = codeGates;
+        this.zoneScope = zoneScope;
         this.orderQueue = orderQueue;
         this.settings = settings;
         this.notifications = notifications;
@@ -780,6 +783,11 @@ class OrderMarking {
             where.append(" AND o.branch_id = :branch");
             params.put("branch", actor.branchId());
         }
+        // OK2: zonaga cheklangan operator — faqat koʻrinadigan buyurtmalar
+        zoneScope.restrictedOperator().ifPresent(op -> {
+            where.append(" AND ").append(uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("o.customer_id", "o.created_by"));
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, op);
+        });
         if (q != null && !q.isBlank()) {
             where.append(" AND (m.gtin LIKE :q OR upper(m.serial) LIKE :q OR upper(m.batch_no) LIKE :q OR o.number LIKE :q)");
             params.put("q", "%" + q.strip().toUpperCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");

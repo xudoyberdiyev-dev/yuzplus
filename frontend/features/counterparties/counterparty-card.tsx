@@ -571,7 +571,7 @@ function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean 
         open={open}
         onClose={() => setOpen(false)}
         title={t("managerTitle")}
-        size="sm"
+        size="md"
         primaryAction={{
           label: t("managerSave"),
           loading: save.isPending,
@@ -589,15 +589,18 @@ function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean 
             ),
         }}
       >
-        <Select
-          label={t("manager")}
-          searchable
-          value={value}
-          onChange={setValue}
-          options={options}
-          loading={employees.isPending}
-          hint={t("managerHint")}
-        />
+        {/* Ochiladigan roʻyxat (qidiruv + 18rem) oyna ichida kesilmasin — joy oldindan ajratiladi */}
+        <div className="min-h-96">
+          <Select
+            label={t("manager")}
+            searchable
+            value={value}
+            onChange={setValue}
+            options={options}
+            loading={employees.isPending}
+            hint={t("managerHint")}
+          />
+        </div>
       </Modal>
     </span>
   );

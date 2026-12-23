@@ -263,6 +263,7 @@ class OrderController {
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Mijozning oxirgi 5 ta buyurtmasi", description = "«Oldingi buyurtmani takrorlash» uchun.")
     List<PreviousOrder> previous(@RequestParam long customerId) {
+        zoneScope.requireVisible(customerId);
         return orders.previous(actor(), customerId);
     }
 
@@ -270,6 +271,7 @@ class OrderController {
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Mijoz holati", description = "Buyurtma kiritishda mijoz qatori: narx turi, qarz, muddati o'tgan, limit, qolgan limit, blok, litsenziya.")
     OrderModels.CustomerCredit customerCredit(@RequestParam long warehouseId, @RequestParam long customerId) {
+        zoneScope.requireVisible(customerId);
         return orders.customerCredit(actor(), warehouseId, customerId);
     }
 
@@ -277,7 +279,8 @@ class OrderController {
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "To'lov turi standarti", description = "Mijozning oxirgi buyurtmasidan, bo'lmasa Perechisleniye.")
     PaymentType defaultPaymentType(@RequestParam long customerId) {
-        return orders.defaultPaymentType(customerId);
+        zoneScope.requireVisible(customerId);
+        return orders.defaultPaymentType(actor(), customerId);
     }
 
     @PostMapping

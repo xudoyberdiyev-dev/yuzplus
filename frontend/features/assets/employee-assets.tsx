@@ -10,7 +10,7 @@ import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 import { placeLabel } from "./assets-model";
 import { StatusBadge } from "./status-badge";
 
@@ -32,7 +32,9 @@ export function EmployeeAssets({ employeeId, blocked }: { employeeId: number; bl
     <section className="mt-4 max-w-[820px] rounded-card border border-border bg-surface">
       <div className="flex items-center gap-3 border-b border-border px-5 py-3">
         <h2 className="min-w-0 flex-1 text-[15px] font-semibold">{t("employee.title")}</h2>
-        {rows.length ? <span className="text-caption text-text-secondary">{t("employee.count", { n: rows.length })}</span> : null}
+        {rows.length ? (
+          <span className="text-caption text-text-secondary">{t("employee.count", { n: formatQuantity(rows.length) })}</span>
+        ) : null}
         {rows.length ? (
           <Link href={`/assets?holderId=${employeeId}`} className="text-caption font-medium text-primary hover:underline">
             {t("employee.open")}
