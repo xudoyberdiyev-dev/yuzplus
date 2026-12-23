@@ -85,10 +85,11 @@ class BatchEditController {
     @Transactional(readOnly = true)
     @Operation(summary = "Qoldiqdagi partiyalar (tahrirlash uchun)", description = "Filial omborlarida qoldigʻi bor partiyalar; muddati yaqinlari birinchi.")
     EditableBatches batchEditList(@RequestParam long branchId, @RequestParam(required = false) String q) {
-        actor(branchId);
+        Actor a = actor(branchId);
         StringBuilder where = new StringBuilder();
         Map<String, Object> params = new HashMap<>();
         params.put("b", branchId);
+        params.put("all", a.allBranches());
         String nq = SearchText.normalize(q);
         if (!nq.isEmpty()) {
             String[] parts = nq.split(" ");
@@ -103,7 +104,7 @@ class BatchEditController {
         }
         List<EditableBatch> rows = jdbc.sql("""
                 SELECT b.id, p.id AS product_id, p.code, p.name, b.number, b.produced_on, b.expiry_date, s.qty,
-                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id)::int AS edits
+                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id AND (CAST(:all AS BOOLEAN) OR e.branch_id = :b))::int AS edits
                 FROM (SELECT batch_id, sum(qty) AS qty FROM stock_balance WHERE branch_id = :b AND qty > 0 GROUP BY batch_id) s
                 JOIN batch b ON b.id = s.batch_id JOIN product p ON p.id = b.product_id
                 WHERE true""" + where + " ORDER BY b.expiry_date, p.name, b.number LIMIT " + (LIMIT + 1))
@@ -136,9 +137,11 @@ class BatchEditController {
         }
         // Partiya umumiy (filialsiz): boshqa filialda ham qoldigʻi boʻlsa — faqat barcha filiallar xodimi tahrirlaydi
         if (!a.allBranches()) {
-            boolean elsewhere = jdbc.sql("SELECT EXISTS (SELECT 1 FROM stock_balance WHERE batch_id = :id AND branch_id <> :b AND qty > 0)")
-                    .param("id", batchId).param("b", r.branchId()).query(Boolean.class).single();
-            if (elsewhere) {
+            // Qatorlar FOR SHARE bilan qulflanadi: tahrir tugaguncha boshqa filial qoldigʻi oʻzgarmaydi (yangi qator esa
+            // partiya qatoridagi FOR UPDATE tufayli kutadi) — tekshiruv va tahrir orasida holat oʻzgarmaydi
+            List<Long> elsewhere = jdbc.sql("SELECT qty FROM stock_balance WHERE batch_id = :id AND branch_id <> :b FOR SHARE")
+                    .param("id", batchId).param("b", r.branchId()).query(Long.class).list();
+            if (elsewhere.stream().anyMatch(q -> q > 0)) {
                 throw YuzplusException.conflict("batchEdit.otherBranches");
             }
         }
@@ -180,9 +183,9 @@ class BatchEditController {
         return jdbc.sql("""
                 SELECT b.id, p.id AS product_id, p.code, p.name, b.number, b.produced_on, b.expiry_date,
                        coalesce((SELECT sum(qty) FROM stock_balance WHERE batch_id = b.id AND branch_id = :b), 0) AS qty,
-                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id)::int AS edits
+                       (SELECT count(*) FROM batch_edit e WHERE e.batch_id = b.id AND (CAST(:all AS BOOLEAN) OR e.branch_id = :b))::int AS edits
                 FROM batch b JOIN product p ON p.id = b.product_id WHERE b.id = :id""")
-                .param("id", batchId).param("b", r.branchId())
+                .param("id", batchId).param("b", r.branchId()).param("all", a.allBranches())
                 .query((rs, n) -> new EditableBatch(rs.getLong("id"), rs.getLong("product_id"), rs.getString("code"), rs.getString("name"),
                         rs.getString("number"), rs.getObject("produced_on", LocalDate.class), rs.getObject("expiry_date", LocalDate.class),
                         rs.getLong("qty"), rs.getInt("edits")))

@@ -244,5 +244,12 @@ class BatchEditIT {
         mvc.perform(get("/api/stock/batch-edit/" + batch + "/history").param("branchId", String.valueOf(other)).cookie(director))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+        // Roʻyxatdagi tahrirlar soni ham shu shartda
+        mvc.perform(get("/api/stock/batch-edit").param("branchId", String.valueOf(other)).cookie(wmOther))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.batchId == " + batch + ")].edits").value(0));
+        mvc.perform(get("/api/stock/batch-edit").param("branchId", String.valueOf(br)).cookie(wm))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.batchId == " + batch + ")].edits").value(1));
     }
 }
