@@ -40752,7 +40752,7 @@
           },
           "onlyUnassigned" : {
             "type" : "boolean",
-            "description" : "true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED)"
+            "description" : "true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false"
           },
           "scope" : {
             "type" : "string",
@@ -40764,7 +40764,7 @@
             "description" : "ZONE: shu savdo zonasidagi mijozlar"
           }
         },
-        "required" : [ "onlyUnassigned", "scope" ]
+        "required" : [ "scope" ]
       },
       "ManagerAssignResult" : {
         "type" : "object",

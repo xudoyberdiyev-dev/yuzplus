@@ -18174,8 +18174,8 @@ export interface components {
             fromEmployeeId?: number;
             /** @description SELECTED: tanlangan mijozlar */
             ids?: number[];
-            /** @description true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED) */
-            onlyUnassigned: boolean;
+            /** @description true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false */
+            onlyUnassigned?: boolean;
             /** @enum {string} */
             scope: "ALL" | "BRANCH" | "ZONE" | "SELECTED" | "FROM_EMPLOYEE";
             /**

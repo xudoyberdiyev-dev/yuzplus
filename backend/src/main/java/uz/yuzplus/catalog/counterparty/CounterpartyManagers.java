@@ -130,7 +130,7 @@ class CounterpartyManagers {
                 p.put("from", r.fromEmployeeId());
             }
         }
-        if (r.onlyUnassigned() && r.scope() != CounterpartyModels.ManagerScope.FROM_EMPLOYEE) {
+        if (Boolean.TRUE.equals(r.onlyUnassigned()) && r.scope() != CounterpartyModels.ManagerScope.FROM_EMPLOYEE) {
             where.append(" AND c.manager_employee_id IS NULL");
         }
         where.append(" AND c.manager_employee_id IS DISTINCT FROM CAST(:to AS BIGINT)");
