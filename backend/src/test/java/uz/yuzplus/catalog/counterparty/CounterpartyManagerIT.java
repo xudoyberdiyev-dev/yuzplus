@@ -189,6 +189,12 @@ class CounterpartyManagerIT {
         assign(boss, "{\"scope\":\"SELECTED\",\"ids\":[" + c3 + "],\"employeeId\":" + eA + "}").andExpect(jsonPath("$.changed").value(0));
         assign(boss, "{\"scope\":\"ALL\",\"employeeId\":" + eA + "}").andExpect(jsonPath("$.changed").value(0));
         assertThat(manager(c3)).isNull();
+        // Kartadan ham: faqat boshqa filialda sharti bor mijoz — 404, masʼul va audit oʻzgarmaydi
+        setOne(boss, c3, eA).andExpect(status().isNotFound());
+        setOne(boss, c3, null).andExpect(status().isNotFound());
+        assertThat(manager(c3)).isNull();
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'counterparty.manager' AND entity_id = :id")
+                .param("id", String.valueOf(c3)).query(Long.class).single()).isZero();
         assign(boss, "{\"scope\":\"ALL\",\"employeeId\":" + eB + "}").andExpect(status().isBadRequest());
         assign(boss, "{\"scope\":\"ZONE\"}").andExpect(status().isBadRequest());
 

@@ -51,15 +51,21 @@ class CounterpartyManagers {
     /** Bitta mijoz (karta): ruxsat va koʻrinish controllerda tekshirilgan. */
     @Transactional
     void setOne(Actor actor, long counterpartyId, Long employeeId) {
-        requireAssignable(actor, employeeId);
         // Qiymat NULL boʻlishi mumkin — optional() uni «topilmadi» deb oladi, shuning uchun oʻram ichida
         record Current(Long manager) {}
-        Long before = jdbc.sql("SELECT manager_employee_id FROM counterparty WHERE id = :id FOR UPDATE")
+        // Barcha filiallarni koʻrmaydigan xodim — faqat oʻz filialida sharti bor mijoz (ommaviy biriktirish bilan bir xil doira);
+        // aks holda 404: mijoz mavjudligi oshkor qilinmaydi
+        Long before = jdbc.sql("SELECT c.manager_employee_id FROM counterparty c WHERE c.id = :id"
+                        + " AND (:all OR EXISTS (SELECT 1 FROM counterparty_branch_terms ab WHERE ab.counterparty_id = c.id"
+                        + " AND ab.branch_id = :ab)) FOR NO KEY UPDATE")
                 .param("id", counterpartyId)
+                .param("all", actor.allBranches())
+                .param("ab", actor.branchId() == null ? -1L : actor.branchId())
                 .query((rs, n) -> new Current(rs.getObject("manager_employee_id", Long.class)))
                 .optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"))
                 .manager();
+        requireAssignable(actor, employeeId);
         if (java.util.Objects.equals(before, employeeId)) {
             return;
         }
@@ -138,7 +144,7 @@ class CounterpartyManagers {
         record Changed(long id, Long before) {}
         List<Changed> changed = jdbc.sql("""
                 WITH sel AS (SELECT c.id, c.manager_employee_id AS before FROM counterparty c""" + where + """
-                 ORDER BY c.id FOR UPDATE)
+                 ORDER BY c.id FOR NO KEY UPDATE OF c)
                 UPDATE counterparty u SET manager_employee_id = CAST(:to AS BIGINT), updated_at = now()
                 FROM sel WHERE u.id = sel.id
                 RETURNING u.id, sel.before""")
