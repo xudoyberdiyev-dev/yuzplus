@@ -144,7 +144,7 @@ export function AssetFormModal({
             variant="amount"
             value={cost}
             onChange={setCost}
-            suffix="soʻm"
+            suffix={t("form.currency")}
             required
             error={err.fields.cost ?? req("cost")}
           />

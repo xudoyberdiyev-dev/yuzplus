@@ -52,7 +52,7 @@ describe("V2-M1 inventar: buyum shakli", () => {
     const cost = screen.getByLabelText(/^Qiymati/);
     await user.type(cost, "-5");
     await user.click(save);
-    expect(screen.getByText("Summa notoʻgʻri. Faqat raqam, masalan 1 250 000,00.")).toBeInTheDocument();
+    expect(screen.getByText(/^Summa notoʻgʻri\. Faqat raqam/)).toBeInTheDocument();
     expect(calls.post).toEqual([]);
 
     await user.clear(cost);

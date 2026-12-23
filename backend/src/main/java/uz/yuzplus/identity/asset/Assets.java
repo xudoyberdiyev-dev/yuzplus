@@ -286,6 +286,10 @@ class Assets {
         AssetRow a = lockForChange(actor, id, req.version());
         if (a.branchId() != req.branchId()) {
             requireBranch(actor, req.branchId());
+            // Masʼul yangi filialga ruxsat etilgan boʻlishi shart (issue() qoidasi): aks holda avval buyumni qaytarib olish kerak
+            if (a.holderId() != null && !holderFitsBranch(a.holderId(), req.branchId())) {
+                throw YuzplusException.conflict("assets.returnFirst");
+            }
         }
         String number = req.invNumber().strip();
         requireFreeNumber(number, id);
@@ -324,6 +328,18 @@ class Assets {
                 .optional()
                 .filter(h -> actor.allBranches() || h.grant() || (h.branchId() != null && actor.canAccessBranch(h.branchId())))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+    }
+
+    /** Xodim shu filial xodimi yoki «Barcha filiallar» xodimimi (koʻrinish filtrisiz — mavjud masʼulni tekshirish uchun). */
+    private boolean holderFitsBranch(long employeeId, long branchId) {
+        return jdbc.sql("SELECT e.branch_id, e.all_branches, r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e")
+                .param("e", employeeId)
+                .query((rs, n) -> {
+                    Long b = (Long) rs.getObject(1);
+                    return YuzplusPrincipal.allBranches(rs.getString(3), rs.getBoolean(2)) || (b != null && b == branchId);
+                })
+                .optional()
+                .orElse(false);
     }
 
     private void bump(long id, Long holderId, String status) {
