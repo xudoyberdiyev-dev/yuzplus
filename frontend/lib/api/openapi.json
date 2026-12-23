@@ -60,6 +60,9 @@
     "description" : "Mahsulotlar",
     "name" : "products"
   }, {
+    "description" : "Inventar — korxona mol-mulki",
+    "name" : "assets"
+  }, {
     "description" : "Mijozlar va yetkazib beruvchilar qarzi (muddat guruhlari)",
     "name" : "debts"
   }, {
@@ -591,6 +594,365 @@
         },
         "summary" : "Buyurtma mijozining kredit tafsiloti: qarz yoshi, oxirgi to'lovlar, to'lov intizomi (so'nggi 6 oy)",
         "tags" : [ "approvals" ]
+      }
+    },
+    "/api/assets" : {
+      "get" : {
+        "description" : "V2-M1: qidiruv (nom, inventar raqami, xona, masʼul), holat, toifa, filial va masʼul boʻyicha filtr; filial doirasi serverda. ≤ 1000 qator.",
+        "operationId" : "assetList",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "holderId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetListView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Inventar roʻyxati",
+        "tags" : [ "assets" ]
+      },
+      "post" : {
+        "description" : "V2-M1: inventar raqami kompaniyada takrorlanmaydi; qiymati ≥ 0.",
+        "operationId" : "assetCreate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buyum qoʻshish",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/by-employee/{employeeId}" : {
+      "get" : {
+        "description" : "V2-M1: xodim kartasi va ishdan ketishda — undagi buyumlar.",
+        "operationId" : "assetsByEmployee",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "employeeId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssetRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xodimdagi buyumlar",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/holders" : {
+      "get" : {
+        "operationId" : "assetHolders",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssetHolderOption"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Topshirish uchun faol xodimlar",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}" : {
+      "get" : {
+        "operationId" : "assetCard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buyum kartasi va tarixi",
+        "tags" : [ "assets" ]
+      },
+      "put" : {
+        "description" : "V2-M1: version majburiy (boshqa xodim oʻzgartirgan boʻlsa — 409).",
+        "operationId" : "assetUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buyumni tahrirlash",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}/issue" : {
+      "post" : {
+        "description" : "V2-M1: jurnalga yozuv va joriy masʼul — bitta tranzaksiyada.",
+        "operationId" : "assetIssue",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetIssueRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xodimga topshirish",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}/return" : {
+      "post" : {
+        "operationId" : "assetReturn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetReturnRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xodimdan qaytarish",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}/status" : {
+      "post" : {
+        "operationId" : "assetStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Holat: ishlayapti / taʼmirda",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}/write-off" : {
+      "post" : {
+        "description" : "V2-M1: sabab majburiy; shundan keyin buyum oʻzgartirilmaydi.",
+        "operationId" : "assetWriteOff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssetWriteOffRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssetCard"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Hisobdan chiqarish",
+        "tags" : [ "assets" ]
       }
     },
     "/api/audit" : {
@@ -28967,6 +29329,329 @@
           }
         },
         "required" : [ "orders", "prices", "resolvedToday" ]
+      },
+      "AssetBranch" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "AssetCard" : {
+        "type" : "object",
+        "properties" : {
+          "asset" : {
+            "$ref" : "#/components/schemas/AssetRow"
+          },
+          "history" : {
+            "type" : "array",
+            "description" : "Harakatlar tarixi (yangisi birinchi)",
+            "items" : {
+              "$ref" : "#/components/schemas/AssetMovement"
+            }
+          }
+        },
+        "required" : [ "asset", "history" ]
+      },
+      "AssetHolderOption" : {
+        "type" : "object",
+        "properties" : {
+          "allBranches" : {
+            "type" : "boolean",
+            "description" : "Barcha filiallar xodimi — har filial buyumini olishi mumkin"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "roleName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "allBranches", "fullName", "id", "roleName" ]
+      },
+      "AssetIssueRequest" : {
+        "type" : "object",
+        "properties" : {
+          "employeeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "employeeId", "version" ]
+      },
+      "AssetListView" : {
+        "type" : "object",
+        "properties" : {
+          "branches" : {
+            "type" : "array",
+            "description" : "Xodim koʻra oladigan filiallar (shakl va filtr uchun)",
+            "items" : {
+              "$ref" : "#/components/schemas/AssetBranch"
+            }
+          },
+          "categories" : {
+            "type" : "array",
+            "description" : "Filial doirasidagi barcha toifalar (filtr uchun)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AssetRow"
+            }
+          },
+          "totalCost" : {
+            "type" : "string",
+            "description" : "Filtrga mos barcha buyumlar qiymati jami, soʻm («1250000.00»)"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Filtrga mos barcha buyumlar soni (roʻyxat qisqartirilgan boʻlsa ham)"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "branches", "categories", "rows", "totalCost", "totalCount", "truncated" ]
+      },
+      "AssetMovement" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "employeeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Qabul qilgan xodim (ISSUE)"
+          },
+          "employeeName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "description" : "ISSUE — topshirildi, RETURN — qaytarildi, STATUS — holat, WRITE_OFF — hisobdan chiqarildi"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "prevEmployeeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Oldingi masʼul"
+          },
+          "prevEmployeeName" : {
+            "type" : "string"
+          },
+          "statusFrom" : {
+            "type" : "string"
+          },
+          "statusTo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "by", "id", "kind" ]
+      },
+      "AssetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "category" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "cost" : {
+            "type" : "string",
+            "description" : "Qiymati, soʻm («1250000.50», «1250000,50» yoki «1 250 000,50»); tekshiruv boʻsh joylar olib tashlangach",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "invNumber" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "purchasedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "room" : {
+            "type" : "string",
+            "description" : "Xona / joy",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tahrirda majburiy — kartadagi version"
+          }
+        },
+        "required" : [ "branchId", "category", "cost", "invNumber", "name" ]
+      },
+      "AssetReturnRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "AssetRow" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "cost" : {
+            "type" : "string",
+            "description" : "Qiymati, soʻm («1250000.00»)"
+          },
+          "holderId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Joriy masʼul xodim"
+          },
+          "holderName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "invNumber" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "purchasedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "room" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "IN_USE — ishlayapti, REPAIR — taʼmirda, WRITTEN_OFF — hisobdan chiqarilgan"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "writtenOffAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "writtenOffReason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "branchName", "category", "cost", "id", "invNumber", "name", "status", "version" ]
+      },
+      "AssetStatusRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "IN_USE yoki REPAIR",
+            "minLength" : 1
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "status", "version" ]
+      },
+      "AssetWriteOffRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "reason", "version" ]
       },
       "AssignMarkerRequest" : {
         "type" : "object",

@@ -165,6 +165,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inventar roʻyxati
+         * @description V2-M1: qidiruv (nom, inventar raqami, xona, masʼul), holat, toifa, filial va masʼul boʻyicha filtr; filial doirasi serverda. ≤ 1000 qator.
+         */
+        get: operations["assetList"];
+        put?: never;
+        /**
+         * Buyum qoʻshish
+         * @description V2-M1: inventar raqami kompaniyada takrorlanmaydi; qiymati ≥ 0.
+         */
+        post: operations["assetCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/by-employee/{employeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xodimdagi buyumlar
+         * @description V2-M1: xodim kartasi va ishdan ketishda — undagi buyumlar.
+         */
+        get: operations["assetsByEmployee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topshirish uchun faol xodimlar */
+        get: operations["assetHolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buyum kartasi va tarixi */
+        get: operations["assetCard"];
+        /**
+         * Buyumni tahrirlash
+         * @description V2-M1: version majburiy (boshqa xodim oʻzgartirgan boʻlsa — 409).
+         */
+        put: operations["assetUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xodimga topshirish
+         * @description V2-M1: jurnalga yozuv va joriy masʼul — bitta tranzaksiyada.
+         */
+        post: operations["assetIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Xodimdan qaytarish */
+        post: operations["assetReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Holat: ishlayapti / taʼmirda */
+        post: operations["assetStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hisobdan chiqarish
+         * @description V2-M1: sabab majburiy; shundan keyin buyum oʻzgartirilmaydi.
+         */
+        post: operations["assetWriteOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -13363,6 +13519,138 @@ export interface components {
             prices: components["schemas"]["PriceApproval"][];
             resolvedToday: components["schemas"]["ResolvedApproval"][];
         };
+        AssetBranch: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        AssetCard: {
+            asset: components["schemas"]["AssetRow"];
+            /** @description Harakatlar tarixi (yangisi birinchi) */
+            history: components["schemas"]["AssetMovement"][];
+        };
+        AssetHolderOption: {
+            /** @description Barcha filiallar xodimi — har filial buyumini olishi mumkin */
+            allBranches: boolean;
+            /** Format: int64 */
+            branchId?: number;
+            branchName?: string;
+            fullName: string;
+            /** Format: int64 */
+            id: number;
+            roleName: string;
+        };
+        AssetIssueRequest: {
+            /** Format: int64 */
+            employeeId: number;
+            note?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AssetListView: {
+            /** @description Xodim koʻra oladigan filiallar (shakl va filtr uchun) */
+            branches: components["schemas"]["AssetBranch"][];
+            /** @description Filial doirasidagi barcha toifalar (filtr uchun) */
+            categories: string[];
+            rows: components["schemas"]["AssetRow"][];
+            /** @description Filtrga mos barcha buyumlar qiymati jami, soʻm («1250000.00») */
+            totalCost: string;
+            /**
+             * Format: int64
+             * @description Filtrga mos barcha buyumlar soni (roʻyxat qisqartirilgan boʻlsa ham)
+             */
+            totalCount: number;
+            truncated: boolean;
+        };
+        AssetMovement: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            /**
+             * Format: int64
+             * @description Qabul qilgan xodim (ISSUE)
+             */
+            employeeId?: number;
+            employeeName?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description ISSUE — topshirildi, RETURN — qaytarildi, STATUS — holat, WRITE_OFF — hisobdan chiqarildi */
+            kind: string;
+            note?: string;
+            /**
+             * Format: int64
+             * @description Oldingi masʼul
+             */
+            prevEmployeeId?: number;
+            prevEmployeeName?: string;
+            statusFrom?: string;
+            statusTo?: string;
+        };
+        AssetRequest: {
+            /** Format: int64 */
+            branchId: number;
+            category: string;
+            /** @description Qiymati, soʻm («1250000.50», «1250000,50» yoki «1 250 000,50»); tekshiruv boʻsh joylar olib tashlangach */
+            cost: string;
+            invNumber: string;
+            name: string;
+            note?: string;
+            /** Format: date */
+            purchasedOn?: string;
+            /** @description Xona / joy */
+            room?: string;
+            /**
+             * Format: int64
+             * @description Tahrirda majburiy — kartadagi version
+             */
+            version?: number;
+        };
+        AssetReturnRequest: {
+            note?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AssetRow: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            category: string;
+            /** @description Qiymati, soʻm («1250000.00») */
+            cost: string;
+            /**
+             * Format: int64
+             * @description Joriy masʼul xodim
+             */
+            holderId?: number;
+            holderName?: string;
+            /** Format: int64 */
+            id: number;
+            invNumber: string;
+            name: string;
+            note?: string;
+            /** Format: date */
+            purchasedOn?: string;
+            room?: string;
+            /** @description IN_USE — ishlayapti, REPAIR — taʼmirda, WRITTEN_OFF — hisobdan chiqarilgan */
+            status: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            writtenOffAt?: string;
+            writtenOffReason?: string;
+        };
+        AssetStatusRequest: {
+            note?: string;
+            /** @description IN_USE yoki REPAIR */
+            status: string;
+            /** Format: int64 */
+            version: number;
+        };
+        AssetWriteOffRequest: {
+            reason: string;
+            /** Format: int64 */
+            version: number;
+        };
         AssignMarkerRequest: {
             /** Format: int64 */
             markerId: number;
@@ -25975,6 +26263,250 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditDetail"];
+                };
+            };
+        };
+    };
+    assetList: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                category?: string;
+                branchId?: number;
+                holderId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetListView"];
+                };
+            };
+        };
+    };
+    assetCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetsByEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employeeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRow"][];
+                };
+            };
+        };
+    };
+    assetHolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetHolderOption"][];
+                };
+            };
+        };
+    };
+    assetCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
+                };
+            };
+        };
+    };
+    assetWriteOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetWriteOffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCard"];
                 };
             };
         };
