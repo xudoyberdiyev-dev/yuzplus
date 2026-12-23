@@ -313,6 +313,9 @@ public class Employees {
         checkNotPlatformAccount(id, grantor);
         int n = jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         n += revokeMobileTokens(id);
+        // veb-seanslar kabi — barcha kompaniyalardagi mobil tokenlar ham
+        n += jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'ADMIN') FROM employee WHERE id = :id AND account_id IS NOT NULL")
+                .param("id", id).query(Integer.class).list().stream().mapToInt(Integer::intValue).sum();
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
         return n;
     }
@@ -401,17 +404,27 @@ public class Employees {
      * huquqli (teng huquqli) xodimni — faqat Direktor. Oʻzini — alohida qoidalar.
      */
     private void checkCredentialsManageable(Actor actor, Employee e, Grantor g) {
-        if (g == null || g.director() || e.id() == actor.employeeId()) {
+        if (g == null || e.id() == actor.employeeId()) {
+            return;
+        }
+        // hisob boshqa kompaniyada ham ishlatiladi — kirish maʼlumotlari u yerga ham taʼsir qiladi: faqat xodimning oʻzi
+        boolean shared = jdbc.sql("SELECT COALESCE(yuzplus_account_shared(account_id), false) FROM employee WHERE id = :id")
+                .param("id", e.id()).query(Boolean.class).optional().orElse(false);
+        if (shared) {
+            throw YuzplusException.forbidden("employee.sharedAccount");
+        }
+        if (g.director()) {
             return;
         }
         List<String> keys = jdbc.sql("""
                 SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
                 JOIN permission p ON p.key = rp.permission_key
-                WHERE r.code = :c AND (p.grp IN ('money', 'admin') OR p.lock_kind IN ('dir', 'top') OR rp.permission_key IN (:s))
+                WHERE r.code = :c AND p.kind <> 'view'
+                  AND (p.grp IN ('money', 'admin') OR p.lock_kind IN ('dir', 'top') OR rp.permission_key IN (:s))
                 ORDER BY 1""")
                 .param("c", e.roleCode()).param("s", SENSITIVE).query(String.class).list();
         if (keys.contains("staff.edit") || !g.permissions().containsAll(keys)) {
-            throw YuzplusException.forbidden("employee.manageForbidden");
+            throw YuzplusException.forbidden("employee.credentialsDirectorOnly");
         }
     }
 

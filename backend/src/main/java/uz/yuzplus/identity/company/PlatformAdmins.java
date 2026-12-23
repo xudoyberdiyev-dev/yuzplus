@@ -75,10 +75,11 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
         });
     }
 
-    /** Egasi hisobi (faqat 1-kompaniya aʼzosi yoki aʼzoligi yoʻq) → {@code platform_admin}. */
+    /** Egasi hisobi (faqat 1-kompaniya aʼzosi) → {@code platform_admin}. */
     private void ensureOwnerRow() {
         jdbc.sql("""
                 INSERT INTO platform.platform_admin (account_id) SELECT a.id FROM platform.account a WHERE a.login = :l
+                  AND EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id = 1)
                   AND NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id <> 1)
                 ON CONFLICT (account_id) DO NOTHING""").param("l", ownerLogin).update();
     }
@@ -179,13 +180,22 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
             if (!ownerLogin.isEmpty() && ownerLogin.equals(login)) {
                 ensureOwnerRow();
             }
-            return jdbc.sql("""
+            Optional<Admin> found = jdbc.sql("""
                     SELECT a.id, a.login, a.password_hash, a.totp_secret FROM platform.account a
                     JOIN platform.platform_admin p ON p.account_id = a.id
                     WHERE (a.login = :l OR lower(p.email) = :l) AND a.status = 'ACTIVE' AND p.status = 'ACTIVE'""")
                     .param("l", login)
                     .query((rs, n) -> new Admin(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                     .optional();
+            // platforma hisobi 1-kompaniyadan boshqa kompaniyada ham aʼzo — kirish rad etiladi (egasi koʻrib chiqadi)
+            if (found.isPresent() && jdbc.sql(
+                    "SELECT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = :a AND m.company_id <> 1)")
+                    .param("a", found.get().accountId()).query(Boolean.class).single()) {
+                org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class)
+                        .error("Super admin kirishi rad etildi: hisob boshqa kompaniyada ham aʼzo (hisob {})", found.get().accountId());
+                return Optional.<Admin>empty();
+            }
+            return found;
         });
     }
 
@@ -270,6 +280,32 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
     static String throttleKey(Optional<Admin> admin, String login, String ip) {
         String subject = admin.map(a -> "id:" + a.accountId()).orElseGet(() -> "login:" + login.strip().toLowerCase(java.util.Locale.ROOT));
         return uz.yuzplus.identity.security.ThrottleKeys.of("platform-login", subject, ip == null ? "" : ip);
+    }
+
+    /** Ichki manzildan: hisob (yoki login) va manzil boʻyicha daqiqasiga urinishlar (qulf oʻrniga). */
+    static final int LOGIN_PER_MINUTE = 20;
+    /** Hisob boʻyicha umumiy xatolar (1 soat ichida) — chegarada faqat ogohlantirish (qulf emas). */
+    static final int LOGIN_ALERT_FAILURES = 50;
+
+    /**
+     * Har notoʻgʻri urinish (barcha manzillar) hisob boʻyicha sanaladi; {@value #LOGIN_ALERT_FAILURES} ga yetganda — audit va
+     * jurnalda ogohlantirish. Hisob topilmasa ham bir xil yozuv bajariladi (javob vaqti bir xil).
+     */
+    void noteLoginFailure(Long accountId, java.time.Instant now, String ip) {
+        String k = uz.yuzplus.identity.security.ThrottleKeys.of("platform-login-total", accountId == null ? "none" : "id:" + accountId);
+        int failed = TenantContext.callPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
+                ON CONFLICT (login) DO UPDATE SET
+                    failed_count = CASE WHEN t.updated_at < :since THEN 1 ELSE t.failed_count + 1 END, updated_at = :now
+                RETURNING failed_count""")
+                .param("k", k).param("now", java.sql.Timestamp.from(now))
+                .param("since", java.sql.Timestamp.from(now.minus(java.time.Duration.ofHours(1))))
+                .query(Integer.class).single());
+        if (accountId != null && failed == LOGIN_ALERT_FAILURES) {
+            audit(accountId, "platform.loginManyFailures", null, Map.of("count", failed), ip);
+            org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class)
+                    .warn("Super admin hisobiga koʻp notoʻgʻri kirish urinishi (hisob {}, {} ta / 1 soat)", accountId, failed);
+        }
     }
 
     /** Ilovani ulash davomida tasdiqlash kodi urinishlari (bitta kutilayotgan sir uchun). */

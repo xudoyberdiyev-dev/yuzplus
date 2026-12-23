@@ -212,7 +212,7 @@ class LoginGuardIT {
         for (long t : new long[] {hrB, op}) {
             mvc.perform(json(post("/api/employees/" + t + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("employee.manageForbidden"));
+                    .andExpect(jsonPath("$.code").value("employee.credentialsDirectorOnly"));
             mvc.perform(post("/api/employees/" + t + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isForbidden());
         }
         // nishon rolining barcha ruxsatlari beruvchida boʻlsa — mumkin
@@ -314,6 +314,80 @@ class LoginGuardIT {
         })).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginCodeLocked'")
                 .param("a", id).query(Long.class).single()).isEqualTo(1L);
+    }
+
+    @Test
+    void sharedAccountCredentialsChangeOnlyBySelf() throws Exception {
+        String x = uniq("lg-x");
+        long xid = employee(x, "CASHIER", branch());
+        long cid = linkOtherCompany(accountId(x));
+        try {
+            sharedAccountChecks(x, xid);
+        } finally {
+            unlink(cid);
+        }
+    }
+
+    private void sharedAccountChecks(String x, long xid) throws Exception {
+        String dir = uniq("lg-d");
+        employee(dir, "DIRECTOR", null);
+        Cookie s = login(dir, PASSWORD);
+        mvc.perform(json(post("/api/employees/" + xid + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.sharedAccount"));
+        mvc.perform(post("/api/employees/" + xid + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+        // oʻzi — mumkin
+        mvc.perform(json(post("/api/auth/password"), login(x, PASSWORD),
+                        "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void internalAddressDoesNotLockAccount() throws Exception {
+        String l = uniq("sa-lg-i");
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT')").param("a", id).update();
+        grantSetup(id);
+        String secret = enroll(l);
+        for (int i = 0; i < 12; i++) {
+            mvc.perform(platformLogin(l, "Notogri-parol-1", "123456")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(platformLogin(l, PASSWORD, TotpCodes.next(secret)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OK"));
+    }
+
+    @Test
+    void platformAccountSharedWithOtherCompanyCannotLogIn() throws Exception {
+        String l = uniq("sa-lg-o");
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT')").param("a", id).update();
+        grantSetup(id);
+        long cid = linkOtherCompany(id);
+        try {
+            mvc.perform(platformLogin(l, PASSWORD, null))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.secret").doesNotExist());
+        } finally {
+            unlink(cid);
+        }
+    }
+
+    /** Eski (tekshiruvdan oldingi) bogʻlanish: hisob boshqa kompaniyada ham aʼzo. */
+    private long linkOtherCompany(long accountId) {
+        long cid = 900_000 + ThreadLocalRandom.current().nextInt(99_999);
+        jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'LG eski', :s, 'SUSPENDED')")
+                .param("i", cid).param("s", "c_" + cid).update();
+        jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, 1)")
+                .param("a", accountId).param("c", cid).update();
+        return cid;
+    }
+
+    private void unlink(long cid) {
+        jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", cid).update();
+        jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", cid).update();
     }
 
     // ===== yordamchi =====

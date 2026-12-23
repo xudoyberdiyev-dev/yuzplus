@@ -440,7 +440,10 @@ class PlatformStaffIT {
                 futures.add(pool.submit(() -> {
                     go.await();
                     return mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                            .content(body(who, "000000"))).andReturn().getResponse().getStatus();
+                            .content(body(who, "000000")).with(r -> {
+                                r.setRemoteAddr("203.0.113.21");
+                                return r;
+                            })).andReturn().getResponse().getStatus();
                 }));
             }
             go.countDown();
@@ -455,8 +458,11 @@ class PlatformStaffIT {
         assertThat(codeChecks).isLessThanOrEqualTo(PlatformAdmins.LOGIN_MAX_ATTEMPTS);
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginLocked'")
                 .param("a", id).query(Long.class).single()).isPositive();
-        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null)))
-                .andExpect(status().isTooManyRequests());
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null))
+                .with(r -> {
+                    r.setRemoteAddr("203.0.113.21");
+                    return r;
+                })).andExpect(status().isTooManyRequests());
     }
 
     @Test

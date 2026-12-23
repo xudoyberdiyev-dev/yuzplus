@@ -160,7 +160,13 @@ class PlatformController {
         var found = admins.find(login);
         String key = PlatformAdmins.throttleKey(found, login, ip);
         Long accountId = found.map(PlatformAdmins.Admin::accountId).orElse(null);
-        admins.loginAcquire(key, now, accountId, ip);
+        // ichki/proksi manzil (hamma uchun bir xil boʻlishi mumkin) — qulf yoʻq, faqat daqiqalik chastota
+        boolean lockable = uz.yuzplus.identity.security.LoginIpThrottle.limited(ip);
+        if (lockable) {
+            admins.loginAcquire(key, now, accountId, ip);
+        } else {
+            admins.throttle("loginAccount", ip, key, 30, PlatformAdmins.LOGIN_PER_MINUTE);
+        }
         // Login topilmasa ham parol tekshiruvi (javob vaqti bir xil)
         boolean passwordOk = encoder.matches(body.password(), found.map(PlatformAdmins.Admin::passwordHash).orElse(dummyHash));
         var admin = found.filter(a -> passwordOk).orElse(null);
@@ -169,7 +175,7 @@ class PlatformController {
             if (!admins.setupAllowed(admin)) {
                 // ilovani ulashga ruxsat yoʻq — Egasi 2FA’ni qayta oʻrnatishi kerak; javob notoʻgʻri koddagidek
                 admins.audit(admin.accountId(), "platform.totpSetupDenied", null, Map.of(), ip);
-                admins.loginFailed(key, now, accountId, ip);
+                loginFailed(lockable, key, now, accountId, ip);
                 boolean withCode = body.code() != null && !body.code().isBlank();
                 throw YuzplusException.unauthorized(withCode ? "platform.loginWrong" : "platform.codeWrong");
             }
@@ -182,16 +188,18 @@ class PlatformController {
         String code = body.code() == null ? "" : body.code().strip();
         if (code.isEmpty()) {
             // Kod bosqichiga — parol toʻgʻri-notoʻgʻriligi bildirilmaydi
-            admins.loginFailed(key, now, accountId, ip);
+            loginFailed(lockable, key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
         if (admin == null) {
-            admins.loginFailed(key, now, accountId, ip);
+            // kod bosqichidagi xato bilan bir xil ish hajmi (audit yozuvi) — javob vaqti parol toʻgʻriligini bildirmasin
+            admins.audit(accountId, "platform.loginPasswordWrong", null, Map.of(), ip);
+            loginFailed(lockable, key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.loginWrong");
         }
         if (admins.codeLocked(admin.accountId(), now)) {
             // hisobning kod bosqichi yopiq — kod tekshirilmaydi, javob notoʻgʻri koddagidek
-            admins.loginFailed(key, now, accountId, ip);
+            loginFailed(lockable, key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.loginWrong");
         }
         if (PlatformAdmins.looksLikeBackupCode(code)) {
@@ -199,7 +207,7 @@ class PlatformController {
             if (left == null) {
                 admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), ip);
                 admins.codeFailed(admin.accountId(), now, ip);
-                admins.loginFailed(key, now, accountId, ip);
+                loginFailed(lockable, key, now, accountId, ip);
                 throw YuzplusException.unauthorized("platform.loginWrong");
             }
             admins.loginSucceeded(key);
@@ -210,12 +218,19 @@ class PlatformController {
         if (!admins.useTotpStep(admin.accountId(), Totp.matchedStep(secret, code, now.getEpochSecond()))) {
             admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), ip);
             admins.codeFailed(admin.accountId(), now, ip);
-            admins.loginFailed(key, now, accountId, ip);
+            loginFailed(lockable, key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.loginWrong");
         }
         admins.loginSucceeded(key);
         establish(request, admin.accountId());
         return new PlatformLoginResult(LoginStatus.OK, null, null);
+    }
+
+    private void loginFailed(boolean lockable, String key, java.time.Instant now, Long accountId, String ip) {
+        if (lockable) {
+            admins.loginFailed(key, now, accountId, ip);
+        }
+        admins.noteLoginFailure(accountId, now, ip);
     }
 
     @PostMapping("/totp/confirm")
