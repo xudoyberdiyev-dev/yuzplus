@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.text.Texts;
 
@@ -77,6 +78,18 @@ class PlatformBillingController {
     BillingDebtorList debtors() {
         LocalDate today = billing.today();
         return new BillingDebtorList(today, debtors.debtors(today));
+    }
+
+    @GetMapping("/billing/overview")
+    @PreAuthorize("@platformAdmins.can('billing.view')")
+    @Operation(summary = "SA3-3: toʻlovlar va hisob-fakturalar (barcha kompaniyalar)", description = "KPI: davrda tushgan, kutilayotgan, qarz, avans; "
+            + "davr boshi oraliqdagi hisob-fakturalar va toʻlov sanasi oraliqdagi toʻlovlar (har biri ≤ 500, eng yangisi birinchi). "
+            + "Oraliq koʻpi bilan 366 kun; berilmasa — joriy oy (Toshkent). Asosiy kompaniya kirmaydi.")
+    PlatformBilling.BillingOverview overview(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to) {
+        LocalDate today = billing.today();
+        LocalDate f = from == null ? today.withDayOfMonth(1) : from;
+        LocalDate t = to == null ? (from == null ? today.withDayOfMonth(today.lengthOfMonth()) : f.plusMonths(1).minusDays(1)) : to;
+        return billing.overview(f, t);
     }
 
     @GetMapping("/companies/{id}/billing")
