@@ -118,13 +118,13 @@ class CounterpartyManagerIT {
     }
 
     private Long manager(long counterparty) {
-        return jdbc.sql("SELECT manager_employee_id FROM counterparty WHERE id = :id").param("id", counterparty)
-                .query((rs, n) -> rs.getObject(1, Long.class)).single();
+        return jdbc.sql("SELECT coalesce(manager_employee_id, 0) FROM counterparty WHERE id = :id").param("id", counterparty)
+                .query(Long.class).optional().filter(v -> v != 0).orElse(null);
     }
 
     private Long orderManager(long order) {
-        return jdbc.sql("SELECT manager_employee_id FROM sales_order WHERE id = :id").param("id", order)
-                .query((rs, n) -> rs.getObject(1, Long.class)).single();
+        return jdbc.sql("SELECT coalesce(manager_employee_id, 0) FROM sales_order WHERE id = :id").param("id", order)
+                .query(Long.class).optional().filter(v -> v != 0).orElse(null);
     }
 
     private ResultActions setOne(Cookie s, long id, Long employee) throws Exception {

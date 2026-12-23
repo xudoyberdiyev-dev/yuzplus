@@ -57,3 +57,16 @@ export function assignBody(f: AssignForm, selectedIds: number[]): AssignBody | n
 export function scopesFor(selectedCount: number): ManagerScope[] {
   return selectedCount > 0 ? ["SELECTED", "ALL", "BRANCH", "ZONE", "FROM_EMPLOYEE"] : ["ALL", "BRANCH", "ZONE", "FROM_EMPLOYEE"];
 }
+
+/** Server soʻrovi: NULL maydonlar yuborilmaydi (server ularni NULL deb oladi). */
+export function toRequest(b: AssignBody) {
+  return {
+    scope: b.scope,
+    onlyUnassigned: b.onlyUnassigned,
+    employeeId: b.employeeId ?? undefined,
+    branchId: b.branchId ?? undefined,
+    zoneId: b.zoneId ?? undefined,
+    ids: b.ids ?? undefined,
+    fromEmployeeId: b.fromEmployeeId ?? undefined,
+  };
+}

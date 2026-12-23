@@ -130,7 +130,7 @@ export const useSaveCounterparty = () =>
 /** V2-M2: mijozning masʼul menejeri (NULL — olib tashlash). */
 export const useSetCounterpartyManager = () =>
   useCpMutation(({ id, employeeId }: { id: number; employeeId: number | null }) =>
-    unwrap(api.PUT("/api/counterparties/{id}/manager", { params: { path: { id } }, body: { employeeId } })),
+    unwrap(api.PUT("/api/counterparties/{id}/manager", { params: { path: { id } }, body: { employeeId: employeeId ?? undefined } })),
   );
 
 export type ManagerAssignRequest = components["schemas"]["ManagerAssignRequest"];

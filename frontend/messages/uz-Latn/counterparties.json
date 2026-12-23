@@ -624,6 +624,9 @@
     "assign": "Biriktirish",
     "remove": "Olib tashlash",
     "done": "Masʼuli oʻzgargan mijozlar: {count}",
-    "failed": "Biriktirilmadi. Tanlovni tekshirib, qayta urinib koʻring."
+    "failed": "Biriktirilmadi. Tanlovni tekshirib, qayta urinib koʻring.",
+    "leaveT": "Bu xodim {count} ta mijozning masʼuli",
+    "leaveText": "Bloklagandan keyin mijozlarini boshqa xodimga oʻtkazing: «Masʼul biriktirish» → «Bir xodimning barcha mijozlarini boshqasiga oʻtkazish».",
+    "leaveLink": "Mijozlarga oʻtish"
   }
 }

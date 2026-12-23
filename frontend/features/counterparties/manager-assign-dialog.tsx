@@ -13,7 +13,7 @@ import { useEmployeeOptions } from "@/features/products/api";
 import { useSalesZones } from "@/features/sales-zones/api";
 import { formatQuantity } from "@/lib/format";
 import { useAssignManagers } from "./api";
-import { assignBody, scopesFor, type AssignForm } from "./manager-model";
+import { assignBody, scopesFor, toRequest, type AssignForm } from "./manager-model";
 import { NO_MANAGER } from "./overview-model";
 
 /**
@@ -69,7 +69,7 @@ export function ManagerAssignDialog({
         disabled: body === null,
         onClick: () => {
           if (!body) return;
-          assign.mutate(body, {
+          assign.mutate(toRequest(body), {
             onSuccess: (r) => {
               toast({ tone: "success", title: t("done", { count: formatQuantity(r.changed) }) });
               onDone();

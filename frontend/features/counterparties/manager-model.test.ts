@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignBody, scopesFor, type AssignForm } from "./manager-model";
+import { assignBody, scopesFor, toRequest, type AssignForm } from "./manager-model";
 import { EMPTY_FILTERS, NO_MANAGER, activeFilterCount, applyFilters, managerMatches, type OverviewLike } from "./overview-model";
 
 const form = (p: Partial<AssignForm>): AssignForm => ({
@@ -60,7 +60,10 @@ describe("V2-M2 masʼul menejer — ommaviy biriktirish", () => {
   });
 
   it("«Masʼulni olib tashlash» — employeeId null", () => {
-    expect(assignBody(form({ employeeId: NO_MANAGER }), [])?.employeeId).toBeNull();
+    const body = assignBody(form({ employeeId: NO_MANAGER }), []);
+    expect(body?.employeeId).toBeNull();
+    // NULL maydon yuborilmaydi — server uni NULL (olib tashlash) deb oladi
+    expect(body && "employeeId" in JSON.parse(JSON.stringify(toRequest(body)))).toBe(false);
   });
 
   it("tanlangan mijoz boʻlsa «Tanlanganlar» birinchi", () => {

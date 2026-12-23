@@ -52,11 +52,14 @@ class CounterpartyManagers {
     @Transactional
     void setOne(Actor actor, long counterpartyId, Long employeeId) {
         requireAssignable(actor, employeeId);
+        // Qiymat NULL boʻlishi mumkin — optional() uni «topilmadi» deb oladi, shuning uchun oʻram ichida
+        record Current(Long manager) {}
         Long before = jdbc.sql("SELECT manager_employee_id FROM counterparty WHERE id = :id FOR UPDATE")
                 .param("id", counterpartyId)
-                .query((rs, n) -> rs.getObject("manager_employee_id", Long.class))
+                .query((rs, n) -> new Current(rs.getObject("manager_employee_id", Long.class)))
                 .optional()
-                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"))
+                .manager();
         if (java.util.Objects.equals(before, employeeId)) {
             return;
         }
