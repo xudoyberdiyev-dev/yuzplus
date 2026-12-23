@@ -14,6 +14,9 @@ const state: { permissions: string[]; overview: BillingOverview | undefined; deb
 };
 const calls: { pay: unknown[]; cancel: unknown[]; refund: unknown[] } = { pay: [], cancel: [], refund: [] };
 let refundResult: BillingRefundResult | null = null;
+const toasts: { tone: string; title: string; description?: string }[] = [];
+
+vi.mock("@/components/ui/toast", () => ({ toast: (o: { tone: string; title: string; description?: string }) => toasts.push(o) }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/features/platform/platform-shell", () => ({ PlatformPage: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -24,6 +27,7 @@ vi.mock("@/features/platform/api", async (orig) => {
     usePlatformMe: () => ({ isSuccess: true, isError: false, data: { login: "egasi", permissions: state.permissions } }),
     useBillingOverview: () => ({ isError: false, data: state.overview, refetch: vi.fn() }),
     useBillingDebtors: () => ({ isError: false, data: state.debtors, refetch: vi.fn() }),
+    useTariffs: () => ({ data: [{ code: "BUSINESS", name: "Biznes" }] }),
     useCompanies: () => ({ isPending: false, data: { companies: [{ id: 7, name: "Shifo-Nur Farm", tin: "305482917" }] } }),
     useCompanyBilling: (id: number | null) => ({
       isPending: false,
@@ -168,15 +172,37 @@ describe("SA3-3 /admin/billing", () => {
 
   it("Sotuv (faqat koʻrish): eksport bor, «Toʻlovni qoʻlda kiritish» va «Bekor qilish» yoʻq; «tez kunda» belgisi", async () => {
     render(<BillingScreen />);
-    expect(screen.getByRole("link", { name: /Excelga eksport/ })).toHaveAttribute(
-      "href",
-      "/api/platform/billing/export?from=2026-12-01&to=2026-12-31",
-    );
+    expect(screen.getByRole("button", { name: /Excelga eksport/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Toʻlovni qoʻlda kiritish/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("billing-soon")).toHaveTextContent("Tez kunda");
     await userEvent.click(screen.getByText("HF-2026-0412"));
     expect(screen.getByTestId("invoice-drawer")).toBeInTheDocument();
+    // tarif nomi (kod emas)
+    expect(screen.getByTestId("invoice-drawer")).toHaveTextContent("Biznes");
+    expect(screen.getByTestId("invoice-drawer")).not.toHaveTextContent("BUSINESS");
     expect(screen.queryByRole("button", { name: "Bekor qilish" })).not.toBeInTheDocument();
+  });
+
+  it("eksport: davr boʻyicha fetch; xato fayl boʻlib yuklanmaydi — toast", async () => {
+    toasts.length = 0;
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ status: 400, detail: "Oraliq 366 kundan oshmasin. Davrni qisqartiring." }), {
+          status: 400,
+          headers: { "Content-Type": "application/problem+json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const created = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
+    render(<BillingScreen />);
+    await userEvent.click(screen.getByRole("button", { name: /Excelga eksport/ }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/platform/billing/export?from=2026-12-01&to=2026-12-31", { credentials: "same-origin" });
+    expect(created).not.toHaveBeenCalled();
+    expect(toasts.at(-1)?.tone).toBe("danger");
+    expect(toasts.at(-1)?.title).toBe("Eksport yuklab olinmadi");
+    expect(toasts.at(-1)?.description).toContain("366 kundan");
+    vi.unstubAllGlobals();
   });
 
   it("toʻlov oynasi: boʻsh forma yuborilmaydi (xatolar), toʻldirilgani yuboriladi", async () => {

@@ -167,3 +167,105 @@ export function validateRefund(amount: string, reason: string, max: string): Ref
 export function billingExportHref(range: { from: string; to: string } | null): string {
   return range ? `/api/platform/billing/export?from=${range.from}&to=${range.to}` : "/api/platform/billing/export";
 }
+
+// ===== SA3-4: kompaniya kartasidagi «Obuna va toʻlovlar» varagʻi =====
+
+export type AutoInvoiceStatus = components["schemas"]["AutoInvoiceStatus"];
+
+/** Kompaniya balansi: musbat — qarz, manfiy — avans, nol — hisob-kitob yopiq. `amount` — musbat satr. */
+export function balanceView(s: Pick<BillingSummary, "balance">): { kind: "debt" | "advance" | "zero"; amount: string } {
+  const v = toCents(s.balance);
+  if (v > 0n) return { kind: "debt", amount: fromCents(v) };
+  if (v < 0n) return { kind: "advance", amount: fromCents(-v) };
+  return { kind: "zero", amount: "0.00" };
+}
+
+/** Toʻlovlar jami (qaytarilgani ayirilgan) va soni. */
+export function paymentsTotal(payments: readonly Pick<BillingPayment, "amount" | "refunded">[]): { count: number; sum: string } {
+  const sum = payments.reduce((acc, p) => acc + toCents(p.amount) - toCents(p.refunded), 0n);
+  return { count: payments.length, sum: fromCents(sum) };
+}
+
+function isoOf(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/** ISO sanaga kun qoʻshish (UTC, vaqt mintaqasiz). */
+export function addIsoDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return isoOf(d);
+}
+
+/** ISO sanaga oy qoʻshish; kun oy oxiridan oshsa — oy oxiri (31.01 + 1 oy = 28.02). */
+export function addIsoMonths(iso: string, months: number): string {
+  const [y, m, day] = iso.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return isoOf(new Date(Date.UTC(y, m - 1 + months, Math.min(day, last))));
+}
+
+/** Taxminiy davr oxiri: boshi + 1 oy − 1 kun (aniq oxirini server langar boʻyicha hisoblaydi). */
+export function periodEndOf(startIso: string): string {
+  return addIsoDays(addIsoMonths(startIso, 1), -1);
+}
+
+/**
+ * Yangi hisob-faktura uchun taklif: avto-faktura keyingi davri → oxirgi (bekor qilinmagan) davrdan keyingi kun → bugun.
+ * Muddat — davr boshi (oʻtgan boʻlsa — bugun), davr oxiridan kech emas.
+ */
+export function suggestInvoice(
+  invoices: readonly Pick<BillingInvoice, "status" | "periodEnd">[],
+  auto: Pick<AutoInvoiceStatus, "periodStart"> | undefined,
+  today: string,
+): { periodStart: string; dueDate: string } {
+  const lastEnd = invoices
+    .filter((i) => i.status !== "CANCELLED")
+    .map((i) => i.periodEnd)
+    .sort()
+    .at(-1);
+  const periodStart = auto?.periodStart ?? (lastEnd ? addIsoDays(lastEnd, 1) : today);
+  const end = periodEndOf(periodStart);
+  const due = periodStart < today ? today : periodStart;
+  return { periodStart, dueDate: due > end ? end : due };
+}
+
+export type InvoiceErrorKey = "blErrDateRequired" | "blDateInvalid" | "blErrDueRange";
+export type InvoiceFormErrors = Partial<Record<"periodStart" | "dueDate", InvoiceErrorKey>>;
+
+/** Validatsiya (`parseUzDate` natijalari): muddat davr boshidan koʻpi bilan 31 kun oldin va davr oxiridan kech emas (server qoidasi). */
+export function validateInvoice(startIso: string | null | undefined, dueIso: string | null | undefined): InvoiceFormErrors {
+  const e: InvoiceFormErrors = {};
+  if (startIso === undefined) e.periodStart = "blErrDateRequired";
+  else if (startIso === null) e.periodStart = "blDateInvalid";
+  if (dueIso === undefined) e.dueDate = "blErrDateRequired";
+  else if (dueIso === null) e.dueDate = "blDateInvalid";
+  else if (startIso && dueIso < addIsoDays(startIso, -31)) e.dueDate = "blErrDueRange";
+  return e;
+}
+
+/**
+ * Muddat davr oxiridan kech — faqat maslahat (bloklamaydi): yuqori chegarani server tekshiradi (400/409 → oynadagi Alert),
+ * mijozdagi davr oxiri taxminiy boʻlgani uchun uni bu yerda taqiqlamaymiz.
+ */
+export function dueAfterPeriod(startIso: string | null | undefined, dueIso: string | null | undefined): boolean {
+  return Boolean(startIso && dueIso && dueIso > periodEndOf(startIso));
+}
+
+/** Tarif kodi → nomi (tariflar roʻyxatidan); topilmasa — kod. */
+export function tariffLabel(code: string, tariffs: readonly { code: string; name: string }[] | undefined): string {
+  return tariffs?.find((p) => p.code === code)?.name ?? code;
+}
+
+/** Fayl nomi `Content-Disposition` sarlavhasidan (filename* yoki filename); boʻlmasa — `fallback`. */
+export function fileNameFrom(header: string | null, fallback: string): string {
+  if (!header) return fallback;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+  if (star) {
+    try {
+      return decodeURIComponent(star);
+    } catch {
+      /* notoʻgʻri kodlash — oddiy nomga oʻtamiz */
+    }
+  }
+  return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? fallback;
+}
