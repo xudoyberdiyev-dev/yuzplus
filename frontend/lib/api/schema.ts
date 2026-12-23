@@ -2986,6 +2986,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Muammo yuborish
+         * @description Ekran rasmi (PNG/JPEG ≤ 2 MB), sahifa yoʻli (soʻrov parametrlarisiz), izoh (≤ 500). Xodim, rol, filial, kompaniya — sessiyadan. Cheklov: xodimga daqiqasiga 1 ta, kuniga 20 ta (429).
+         */
+        post: operations["submit_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/home/accountant": {
         parameters: {
             query?: never;
@@ -21113,6 +21133,10 @@ export interface components {
             invoiceVariant?: "PRICE" | "NOPRICE";
             reprintMark?: boolean;
         };
+        ProblemReportResult: {
+            /** @description Telegram'ga yetkazildi; false — saqlandi, lekin yuborilmadi (Telegram sozlanmagan yoki javob bermadi) */
+            delivered: boolean;
+        };
         ProductDetail: {
             active: boolean;
             barcodes: string[];
@@ -29933,6 +29957,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpenseItem"];
+                };
+            };
+        };
+    };
+    submit_4: {
+        parameters: {
+            query?: {
+                page?: string;
+                comment?: string;
+                screen?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemReportResult"];
                 };
             };
         };

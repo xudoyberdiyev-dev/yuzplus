@@ -103,6 +103,7 @@ export function TextField({
           id={id}
           data-slash-focus={slash ? "" : undefined}
           type={variant === "password" && !showPassword ? "password" : variant === "search" ? "search" : "text"}
+          data-sensitive={variant === "password" ? "" : undefined}
           inputMode={isAmount ? "decimal" : variant === "date" ? "numeric" : undefined}
           maxLength={variant === "date" ? 10 : undefined}
           autoComplete={variant === "date" ? "off" : undefined}

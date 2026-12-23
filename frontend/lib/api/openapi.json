@@ -102,6 +102,9 @@
     "description" : "Bu hafta olmagan mijozlar — qoʻngʻiroq roʻyxati",
     "name" : "lapsed-customers"
   }, {
+    "description" : "Muammo yuborish (TK-14)",
+    "name" : "feedback"
+  }, {
     "description" : "Tezlik oʻlchovi (brauzer)",
     "name" : "telemetry"
   }, {
@@ -6828,6 +6831,64 @@
         },
         "summary" : "Nofaol qilish",
         "tags" : [ "expense-items" ]
+      }
+    },
+    "/api/feedback/problem" : {
+      "post" : {
+        "description" : "Ekran rasmi (PNG/JPEG ≤ 2 MB), sahifa yoʻli (soʻrov parametrlarisiz), izoh (≤ 500). Xodim, rol, filial, kompaniya — sessiyadan. Cheklov: xodimga daqiqasiga 1 ta, kuniga 20 ta (429).",
+        "operationId" : "submit_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "comment",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "screen",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemReportResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Muammo yuborish",
+        "tags" : [ "feedback" ]
       }
     },
     "/api/home/accountant" : {
@@ -47545,6 +47606,16 @@
             "type" : "boolean"
           }
         }
+      },
+      "ProblemReportResult" : {
+        "type" : "object",
+        "properties" : {
+          "delivered" : {
+            "type" : "boolean",
+            "description" : "Telegram'ga yetkazildi; false — saqlandi, lekin yuborilmadi (Telegram sozlanmagan yoki javob bermadi)"
+          }
+        },
+        "required" : [ "delivered" ]
       },
       "ProductDetail" : {
         "type" : "object",

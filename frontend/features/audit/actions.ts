@@ -20,6 +20,8 @@ export const AUDIT_ACTIONS = [
   "product.vatBulk",
   "branch.signers",
   "batch.edit",
+  "feedback.problem",
+  "feedback.problemResult",
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
