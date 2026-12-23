@@ -16061,6 +16061,15 @@ export interface components {
             /** Format: date */
             today: string;
             totals: components["schemas"]["Buckets"];
+            /** @description V2-M2: menejer filtri tanlovi — hisobotdagi (filtrsiz) qarzdor mijozlarning masʼullari; kalit oʻchiq yoki YB — null */
+            managers?: components["schemas"]["DebtManagerOption"][];
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id)
+             */
+            managerId?: number;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
         };
         DebtRequest: {
             customer: string;
@@ -16117,6 +16126,13 @@ export interface components {
             /** @description Mijoz: savdo zonasi (O6; filial tanlanmasa — barcha filiallardagilar) */
             salesZone?: string;
             tin: string;
+            /**
+             * Format: int64
+             * @description V2-M2: mijozning hozirgi masʼul menejeri (xodim id); kalit oʻchiq yoki masʼuli yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: mijozning hozirgi masʼul menejeri (ism) */
+            manager?: string;
         };
         DebtSources: {
             driverTotal: string;
@@ -22999,9 +23015,9 @@ export interface components {
             /** Format: date */
             from: string;
             /** @enum {string} */
-            groupBy: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+            groupBy: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
             /** @enum {string} */
-            groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+            groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
             mineOnly: boolean;
             /** @enum {string} */
             paymentType?: "CASH" | "TRANSFER" | "ONLINE";
@@ -23012,6 +23028,15 @@ export interface components {
             to: string;
             total: components["schemas"]["SalesRow"];
             truncated: boolean;
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
+            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi buyurtmalarga yozilganlar; kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
         };
         SalesRow: {
             /** @description Guruh 2 (groupBy2) bo'yicha ichki qatorlar; groupBy2 berilmasa — null */
@@ -25670,6 +25695,17 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        SalesManagerOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        /** @description V2-M2: menejer filtri tanlovi */
+        DebtManagerOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
     };
     responses: never;
@@ -28656,6 +28692,8 @@ export interface operations {
         parameters: {
             query?: {
                 branchId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -39267,10 +39305,12 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
-                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
+                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
                 paymentType?: "CASH" | "TRANSFER" | "ONLINE";
                 regionId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -39295,10 +39335,12 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
-                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH";
+                groupBy?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
+                groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
                 paymentType?: "CASH" | "TRANSFER" | "ONLINE";
                 regionId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;

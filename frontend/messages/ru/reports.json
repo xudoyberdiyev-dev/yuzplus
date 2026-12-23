@@ -140,7 +140,8 @@
       "SALES_ZONE": "Торговая зона",
       "PAYMENT_TYPE": "Тип оплаты",
       "WEEK": "Неделя",
-      "MONTH": "Месяц"
+      "MONTH": "Месяц",
+      "MANAGER": "Менеджер"
     },
     "sales": "Продажи",
     "discount": "Скидка",
@@ -161,6 +162,9 @@
     "allPayments": "Все типы оплаты",
     "region": "Регион",
     "allRegions": "Все регионы",
+    "manager": "Менеджер",
+    "allManagers": "Все менеджеры",
+    "noManager": "Без ответственного",
     "unspecified": "Не указан",
     "kpi": {
       "net": "Чистые продажи",

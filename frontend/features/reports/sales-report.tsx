@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { can } from "@/features/auth/can";
+import { useFeature } from "@/features/auth/use-feature";
 import { useMe } from "@/features/auth/session";
 import { formatIsoDate } from "@/features/counterparties/api";
 import { useDictionary } from "@/features/dictionaries/api";
@@ -17,6 +18,7 @@ import { PeriodPicker } from "@/features/home/period-picker";
 import { reportHref } from "@/lib/saved-reports";
 import { ReportActions, ReportCrumbs, useReportPeriod } from "./saved-reports";
 import { averageDoc, dayBars, previousRange, returnShare } from "./sales-kpis";
+import { managerOptions, managerQuery, setManagerParams, type ManagerQuery } from "./manager-filter";
 import { SalesDayChart } from "./sales-chart";
 import { Delta } from "@/features/home/branch-home";
 import { api, unwrap } from "@/lib/api/client";
@@ -44,7 +46,15 @@ export const GROUP_LABELS: Record<GroupBy, string> = {
   PAYMENT_TYPE: "Toʻlov turi",
   WEEK: "Hafta",
   MONTH: "Oy",
+  MANAGER: "Menejer",
 };
+
+/** Mavjud guruhlar: Operator/Filial — faqat toʻliq doira; Menejer (V2-M2) — faqat «Yangi imkoniyatlar» kaliti bilan. */
+export function availableGroups(fullScope: boolean, managersOn: boolean): GroupBy[] {
+  return (Object.keys(GROUP_LABELS) as GroupBy[]).filter(
+    (g) => (fullScope || (g !== "OPERATOR" && g !== "BRANCH")) && (managersOn || g !== "MANAGER"),
+  );
+}
 
 /** .xlsx eksport havolasi — jadvaldagi filtrlar bilan. */
 export function salesExportHref(f: {
@@ -55,6 +65,7 @@ export function salesExportHref(f: {
   groupBy2?: GroupBy | null;
   paymentType?: PaymentType | null;
   regionId?: number | null;
+  manager?: ManagerQuery;
 }): string {
   const p = new URLSearchParams();
   if (f.branchId != null) p.set("branchId", String(f.branchId));
@@ -64,6 +75,7 @@ export function salesExportHref(f: {
   if (f.groupBy2) p.set("groupBy2", f.groupBy2);
   if (f.paymentType) p.set("paymentType", f.paymentType);
   if (f.regionId != null) p.set("regionId", String(f.regionId));
+  if (f.manager) setManagerParams(p, f.manager);
   return `/api/reports/sales/export?${p.toString()}`;
 }
 
@@ -153,7 +165,8 @@ export function SalesReportPage() {
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
   const period = useReportPeriod();
   const { from, to } = period.range;
-  const groups = (Object.keys(GROUP_LABELS) as GroupBy[]).filter((g) => fullScope || (g !== "OPERATOR" && g !== "BRANCH"));
+  const managersOn = useFeature("new_features");
+  const groups = availableGroups(fullScope, managersOn);
   const regions = useDictionary("REGION");
   const params = useSearchParams();
   // Ruxsatlar yuklangach URL'dagi guruh qoʻllanadi; foydalanuvchi tanlasa — oʻsha.
@@ -165,6 +178,8 @@ export function SalesReportPage() {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [paymentType, setPaymentType] = useState<PaymentType | null>(null);
   const [regionId, setRegionId] = useState<number | null>(null);
+  const [manager, setManager] = useState<string | null>(null);
+  const mq = managerQuery(manager, managersOn);
   const fetchSales = (range: { from: string; to: string }, by: GroupBy = groupBy, by2: GroupBy | null = null) =>
     unwrap(
       api.GET("/api/reports/sales", {
@@ -177,29 +192,33 @@ export function SalesReportPage() {
             groupBy2: by2 ?? undefined,
             paymentType: paymentType ?? undefined,
             regionId: regionId ?? undefined,
+            ...mq,
           },
         },
       }),
     );
   const report = useQuery({
-    queryKey: ["reports", "sales", branchId, from, to, groupBy, groupBy2, paymentType, regionId],
+    queryKey: ["reports", "sales", branchId, from, to, groupBy, groupBy2, paymentType, regionId, mq],
     queryFn: () => fetchSales({ from: from ?? "", to: to ?? "" }, groupBy, groupBy2),
     enabled: allowed && !!from && !!to,
   });
   // KPI taqqoslashi (prototip): oldingi teng davr, xuddi shu filtrlar bilan
   const prevRange = from && to ? previousRange(from, to) : null;
   const prev = useQuery({
-    queryKey: ["reports", "sales", branchId, prevRange?.from, prevRange?.to, groupBy, paymentType, regionId],
+    queryKey: ["reports", "sales", branchId, prevRange?.from, prevRange?.to, groupBy, paymentType, regionId, mq],
     queryFn: () => fetchSales(prevRange ?? { from: "", to: "" }),
     enabled: allowed && !!prevRange,
   });
 
   // «Sof savdo — davr boʻyicha» grafigi: kunlar kesimi (joriy guruh «Kun» boʻlsa — shu soʻrov)
   const daily = useQuery({
-    queryKey: ["reports", "sales", branchId, from, to, "DAY", paymentType, regionId],
+    queryKey: ["reports", "sales", branchId, from, to, "DAY", paymentType, regionId, mq],
     queryFn: () => fetchSales({ from: from ?? "", to: to ?? "" }, "DAY"),
     enabled: allowed && !!from && !!to && groupBy !== "DAY",
   });
+  // Menejer tanlovi: filtr almashganda (yangi javob kelguncha) oxirgi maʼlum roʻyxat qoladi
+  const [knownManagers, setKnownManagers] = useState(report.data?.managers);
+  if (report.data?.managers && report.data.managers !== knownManagers) setKnownManagers(report.data.managers);
   const dayRows = groupBy === "DAY" ? report.data : daily.data;
   const bars = dayRows && from && to ? dayBars(from, to, dayRows.rows) : [];
 
@@ -221,7 +240,7 @@ export function SalesReportPage() {
           by === "PAYMENT_TYPE" && isPaymentType(x.key) ? (
             t(`sales.payment.${x.key}`)
           ) : x.name === "" ? (
-            <span className="text-text-secondary">{t("sales.unspecified")}</span>
+            <span className="text-text-secondary">{by === "MANAGER" ? t("sales.noManager") : t("sales.unspecified")}</span>
           ) : (
             x.name
           );
@@ -286,7 +305,7 @@ export function SalesReportPage() {
           <ReportActions
             href={reportHref("/reports/sales", period.preset, { groupBy, groupBy2, vat: gross ? "gross" : null })}
             defaultName={t("sales.title")}
-            exportHref={from && to ? salesExportHref({ branchId, from, to, groupBy, groupBy2, paymentType, regionId }) : null}
+            exportHref={from && to ? salesExportHref({ branchId, from, to, groupBy, groupBy2, paymentType, regionId, manager: mq }) : null}
           />
         </div>
       </div>
@@ -377,6 +396,20 @@ export function SalesReportPage() {
               options={(regions.data ?? []).map((x) => ({ value: String(x.id), label: x.name }))}
             />
           </div>
+          {managersOn ? (
+            <div className="w-52">
+              <Select
+                label={t("sales.manager")}
+                size="sm"
+                searchable
+                value={manager}
+                onChange={setManager}
+                placeholder={t("sales.allManagers")}
+                className="[&>span:first-child]:sr-only"
+                options={managerOptions(knownManagers, t("sales.noManager"))}
+              />
+            </div>
+          ) : null}
         </div>
         <div className="flex items-center gap-4 text-caption text-text-secondary">
           {r ? (

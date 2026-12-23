@@ -43,11 +43,21 @@ class Debts {
             @Schema(nullable = true, description = "Masʼul operator (filial shartidan; filial tanlanmasa — barcha filiallardagilar)")
             String operator,
             @Schema(nullable = true, description = "To'lov sharti, kun (faqat bitta filial tanlanganda)") Integer paymentDays,
-            @Schema(nullable = true, description = "Mijoz: savdo zonasi (O6; filial tanlanmasa — barcha filiallardagilar)") String salesZone) {}
+            @Schema(nullable = true, description = "Mijoz: savdo zonasi (O6; filial tanlanmasa — barcha filiallardagilar)") String salesZone,
+            @Schema(nullable = true, description = "V2-M2: mijozning hozirgi masʼul menejeri (xodim id); kalit oʻchiq yoki masʼuli yoʻq — null")
+            Long managerId,
+            @Schema(nullable = true, description = "V2-M2: mijozning hozirgi masʼul menejeri (ism)") String manager) {}
 
     record DebtReport(@Schema(nullable = true) Long branchId, LocalDate today, Buckets totals, List<DebtRow> rows,
             @Schema(description = "Guruh ichidagi (filiallararo, FS) ochiq qarz — jamiga kirmaydi") String groupDebt,
-            @Schema(description = "Guruh ichidagi qarz juftliklari (faqat musbat) — «Guruh ichidagini yashirish» oʻchirilganda qator") List<GroupDebtRow> groupRows) {}
+            @Schema(description = "Guruh ichidagi qarz juftliklari (faqat musbat) — «Guruh ichidagini yashirish» oʻchirilganda qator") List<GroupDebtRow> groupRows,
+            @Schema(nullable = true, description = "V2-M2: menejer filtri tanlovi — hisobotdagi (filtrsiz) qarzdor mijozlarning masʼullari; kalit oʻchiq yoki YB — null")
+            List<DebtManagerOption> managers,
+            @Schema(nullable = true, description = "V2-M2: qoʻllangan menejer filtri (xodim id)") Long managerId,
+            @Schema(description = "V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi") boolean noManager) {}
+
+    @Schema(description = "V2-M2: menejer filtri tanlovi")
+    record DebtManagerOption(long id, String name) {}
 
     @Schema(description = "Filiallararo qarz: debitor filial kreditor filialga qarzdor")
     record GroupDebtRow(long debtorId, String debtor, long creditorId, String creditor, String amount) {}
@@ -158,14 +168,29 @@ class Debts {
 
     @Transactional(readOnly = true)
     DebtReport report(Actor actor, Side side, Long branchId) {
+        return report(actor, side, branchId, false, null, false);
+    }
+
+    /**
+     * V2-M2: {@code withManager} («Yangi imkoniyatlar» kaliti yoqilgan, faqat mijozlar) — har qatorda mijozning hozirgi masʼuli va
+     * {@code managerId} / {@code noManager} filtri (jamilar ham filtrdan keyin). Kalit oʻchiq — filtr eʼtiborsiz, maydonlar null.
+     * Filtr qoʻllanganda guruh ichidagi (filiallararo) qarz koʻrsatilmaydi — u mijozga emas, filialga tegishli.
+     */
+    @Transactional(readOnly = true)
+    DebtReport report(Actor actor, Side side, Long branchId, boolean withManager, Long managerId, boolean noManager) {
+        boolean wm = withManager && side == Side.CUSTOMER;
+        Long mgId = wm && !noManager ? managerId : null;
+        boolean mgNone = wm && noManager;
+        boolean filtered = mgId != null || mgNone;
         LocalDate today = today();
         Map<Long, Aging.Result> byParty = aging(actor, side, branchId, today);
         if (byParty.isEmpty()) {
-            List<GroupDebtRow> group = groupRows(side, branchId);
-            return new DebtReport(branchId, today, Buckets.of(Aging.Result.EMPTY), List.of(), groupSum(group), group);
+            List<GroupDebtRow> group = filtered ? List.of() : groupRows(side, branchId);
+            return new DebtReport(branchId, today, Buckets.of(Aging.Result.EMPTY), List.of(), groupSum(group), group, wm ? List.of() : null,
+                    mgId, mgNone);
         }
         record Info(String name, String tin, String phone, BigDecimal limit, LocalDate lastPayment, String region, String operator, Integer days,
-                String zone) {}
+                String zone, Long managerId, String manager) {}
         String payDoc = side == Side.CUSTOMER ? "MT" : "YT";
         Map<Long, Info> info = new LinkedHashMap<>();
         jdbc.sql("""
@@ -176,9 +201,11 @@ class Debts {
                        (SELECT string_agg(DISTINCT e.full_name, ', ') FROM counterparty_branch_terms ot JOIN employee e ON e.id = ot.operator_employee_id
                         WHERE ot.counterparty_id = c.id AND (CAST(:b AS BIGINT) IS NULL OR ot.branch_id = :b)) AS operator,
                        (SELECT string_agg(DISTINCT sz.name, ', ') FROM counterparty_branch_terms zt JOIN sales_zone sz ON sz.id = zt.sales_zone_id
-                        WHERE zt.counterparty_id = c.id AND (CAST(:b AS BIGINT) IS NULL OR zt.branch_id = :b)) AS zone
+                        WHERE zt.counterparty_id = c.id AND (CAST(:b AS BIGINT) IS NULL OR zt.branch_id = :b)) AS zone,
+                       c.manager_employee_id AS manager_id, mg.full_name AS manager
                 FROM counterparty c LEFT JOIN counterparty_branch_terms t ON t.counterparty_id = c.id AND t.branch_id = :b
                 LEFT JOIN region rg ON rg.id = c.region_id
+                LEFT JOIN employee mg ON mg.id = c.manager_employee_id
                 WHERE c.id IN (:ids)""".formatted(side == Side.CUSTOMER ? "payment_days" : "supplier_payment_days"))
                 .param("s", side.name())
                 .param("pd", payDoc)
@@ -189,24 +216,38 @@ class Debts {
                             side == Side.CUSTOMER ? rs.getBigDecimal("credit_limit") : null,
                             rs.getDate("last_pay") == null ? null : rs.getDate("last_pay").toLocalDate(), rs.getString("region"),
                             side == Side.CUSTOMER ? rs.getString("operator") : null, Rows.intOrNull(rs, "pay_days"),
-                            side == Side.CUSTOMER ? rs.getString("zone") : null));
+                            side == Side.CUSTOMER ? rs.getString("zone") : null, wm ? rs.getObject("manager_id", Long.class) : null,
+                            wm ? rs.getString("manager") : null));
                     return 0;
                 })
                 .list();
         Aging.Result total = Aging.Result.EMPTY;
         List<DebtRow> rows = new ArrayList<>();
+        // Filtr tanlovi — filtrdan oldingi barcha qarzdorlar masʼullari (hisobot doirasidagi mijozlar)
+        Map<Long, String> managers = new LinkedHashMap<>();
         for (Map.Entry<Long, Aging.Result> e : byParty.entrySet()) {
             Aging.Result r = e.getValue();
-            total = total.plus(r);
             Info c = info.get(e.getKey());
+            if (c.managerId() != null) {
+                managers.putIfAbsent(c.managerId(), c.manager());
+            }
+            if (mgNone ? c.managerId() != null : mgId != null && !mgId.equals(c.managerId())) {
+                continue;
+            }
+            total = total.plus(r);
             rows.add(new DebtRow(e.getKey(), c.name(), c.tin(), c.phone(), Buckets.of(r), r.maxOverdueDays(),
-                    c.limit() == null ? null : new Money(c.limit()).toString(), c.lastPayment(), c.region(), c.operator(), c.days(), c.zone()));
+                    c.limit() == null ? null : new Money(c.limit()).toString(), c.lastPayment(), c.region(), c.operator(), c.days(), c.zone(),
+                    c.managerId(), c.manager()));
         }
+        List<DebtManagerOption> managerOptions = wm
+                ? managers.entrySet().stream().map(m -> new DebtManagerOption(m.getKey(), m.getValue()))
+                        .sorted(Comparator.comparing(DebtManagerOption::name).thenComparingLong(DebtManagerOption::id)).toList()
+                : null;
         // Eng ko'p muddati o'tgan qarz birinchi, keyin umumiy qarz
         rows.sort(Comparator.comparing((DebtRow r) -> Money.of(r.buckets().overdue())).reversed()
                 .thenComparing((DebtRow r) -> Money.of(r.buckets().debt()), Comparator.reverseOrder()));
-        List<GroupDebtRow> group = groupRows(side, branchId);
-        return new DebtReport(branchId, today, Buckets.of(total), rows, groupSum(group), group);
+        List<GroupDebtRow> group = filtered ? List.of() : groupRows(side, branchId);
+        return new DebtReport(branchId, today, Buckets.of(total), rows, groupSum(group), group, managerOptions, mgId, mgNone);
     }
 
     /**

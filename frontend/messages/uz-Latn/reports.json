@@ -140,7 +140,8 @@
       "SALES_ZONE": "Savdo zonasi",
       "PAYMENT_TYPE": "Toʻlov turi",
       "WEEK": "Hafta",
-      "MONTH": "Oy"
+      "MONTH": "Oy",
+      "MANAGER": "Menejer"
     },
     "sales": "Sotuv",
     "discount": "Chegirma",
@@ -161,6 +162,9 @@
     "allPayments": "Barcha toʻlov turlari",
     "region": "Hudud",
     "allRegions": "Barcha hududlar",
+    "manager": "Menejer",
+    "allManagers": "Barcha menejerlar",
+    "noManager": "Masʼuli yoʻq",
     "unspecified": "Koʻrsatilmagan",
     "kpi": {
       "net": "Sof savdo",
