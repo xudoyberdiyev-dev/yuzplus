@@ -138,6 +138,9 @@ function ProviderCard({
   const days = keyDays(c);
   const dTone = expiryTone(days);
   const hasKey = c.status !== "NOT_CONNECTED";
+  const keyExpired = (days !== null && days < 0) || c.lastErrorCode === "integration.keyExpired";
+  // muddat yaqin yoki tugagan — asosiy amal: kalitni almashtirish
+  const keyUrgent = hasKey && (c.keyExpiringSoon || keyExpired);
 
   async function check() {
     setChecking(true);
@@ -231,7 +234,9 @@ function ProviderCard({
                 {c.lastError}
               </Alert>
             ) : null}
-            {hasKey && c.provider === "ASL_BELGISI" ? <p className="text-caption text-text-secondary">{t("autoCheckNote")}</p> : null}
+            {hasKey && c.provider === "ASL_BELGISI" && !keyExpired ? (
+              <p className="text-caption text-text-secondary">{t("autoCheckNote")}</p>
+            ) : null}
             {hasKey && c.provider === "ASL_BELGISI" ? (
               <Switch
                 label={t("strictLabel")}
@@ -248,7 +253,12 @@ function ProviderCard({
                   <Button variant="secondary" icon={RefreshCw} loading={checking} onClick={() => void check()}>
                     {t("check")}
                   </Button>
-                  <Button variant="secondary" icon={KeyRound} disabled={!canEnterKey} onClick={() => setDialog("key")}>
+                  <Button
+                    variant={keyUrgent ? "primary" : "secondary"}
+                    icon={KeyRound}
+                    disabled={!canEnterKey}
+                    onClick={() => setDialog("key")}
+                  >
                     {t("replaceKey")}
                   </Button>
                   <Button variant="tertiary" icon={Unplug} onClick={() => setDialog("disconnect")}>

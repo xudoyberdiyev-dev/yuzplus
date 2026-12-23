@@ -72,12 +72,19 @@ class AslKeyExpiryWatch {
         if (!features.isOn(Feature.NEW_FEATURES)) {
             return Result.NONE;
         }
-        int checked = checkEnabled ? connections.autoCheck(MIN_INTERVAL) : 0;
+        // avval muddati oʻtganlar «Xato» ga — ularga tashqi soʻrov ketmaydi
         int expired = connections.markExpired();
+        int checked = checkEnabled ? connections.autoCheck(MIN_INTERVAL) : 0;
         int notified = 0;
         Instant now = connections.now();
         for (ExpiringKey k : connections.expiringKeys()) {
-            notified += warn(k, now);
+            try {
+                notified += warn(k, now);
+            } catch (RuntimeException e) {
+                // bitta kalitdagi xato qolganlarini toʻxtatmaydi; logda kalit yoʻq
+                log.warn("Kalit muddati bildirishnomasi yuborilmadi: ulanish {}, filial {} — {}", k.connectionId(), k.branchId(),
+                        e.getClass().getSimpleName());
+            }
         }
         if (checked + expired + notified > 0) {
             log.info("Asl Belgisi kalit muddati: {} ta tekshirildi, {} ta muddati tugadi, {} ta bildirishnoma", checked, expired, notified);

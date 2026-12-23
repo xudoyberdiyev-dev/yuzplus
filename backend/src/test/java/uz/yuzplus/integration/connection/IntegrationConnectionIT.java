@@ -530,4 +530,96 @@ class IntegrationConnectionIT {
         assertThat(IntegrationConnections.expiringSoon(java.time.Instant.parse("2027-01-07T10:00:00Z"), now)).isFalse();
         assertThat(IntegrationConnections.expiringSoon(java.time.Instant.parse("2026-12-22T19:00:00Z"), now)).isFalse();
     }
+
+    private long employee(String role, long branchId) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                SELECT :login, 'Sinov ' || :role, id, :b, :hash, false FROM role WHERE code = :role RETURNING id""")
+                .param("login", "intx" + UUID.randomUUID().toString().substring(0, 8))
+                .param("hash", encoder.encode(PASSWORD))
+                .param("role", role)
+                .param("b", branchId)
+                .query(Long.class)
+                .single();
+    }
+
+    private void connectWith(Cookie dir, Branch b, String key, int days) throws Exception {
+        FAKE.set(new Fake(200, "{\"tin\":\"" + b.tin() + "\",\"expireDate\":\"" + inDays(days) + "\"}", 0));
+        mvc.perform(put("/api/integrations/ASL_BELGISI").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content(connectBody(b.id(), key)))
+                .andExpect(jsonPath("$.status").value("CONNECTED"));
+    }
+
+    private void onlyDue(Branch b) {
+        jdbc.sql("UPDATE integration_connection SET last_checked_at = now() WHERE branch_id <> :b AND key_cipher IS NOT NULL").param("b", b.id()).update();
+        jdbc.sql("UPDATE integration_connection SET last_checked_at = now() - interval '21 hours' WHERE branch_id = :b").param("b", b.id()).update();
+    }
+
+    private String lastError(Branch b) {
+        return jdbc.sql("SELECT status || ':' || coalesce(last_error, '') FROM integration_connection WHERE branch_id = :b AND provider = 'ASL_BELGISI'")
+                .param("b", b.id()).query(String.class).single();
+    }
+
+    @Test
+    void autoCheckSkipsExpiredKeyAndSurvivesProviderFailures() throws Exception {
+        Cookie dir = loginAs("DIRECTOR", null);
+        watch.checkEnabled(true);
+        try {
+            // muddati oʻtgan kalit — tashqi soʻrov yoʻq, «Xato: muddati tugagan»
+            Branch expired = branch();
+            connectWith(dir, expired, "eskirgan-kalit-1357", 30);
+            jdbc.sql("UPDATE integration_connection SET key_expires_at = now() - interval '1 hour' WHERE branch_id = :b").param("b", expired.id()).update();
+            onlyDue(expired);
+            int calls = CALLS.get();
+            AslKeyExpiryWatch.Result r = watch.run();
+            assertThat(CALLS.get()).isEqualTo(calls);
+            assertThat(r.checked()).isZero();
+            assertThat(lastError(expired)).isEqualTo("ERROR:integration.keyExpired");
+            // ertasi kuni ham soʻralmaydi (yangi kalit kiritilguncha)
+            onlyDue(expired);
+            watch.run();
+            assertThat(CALLS.get()).isEqualTo(calls);
+
+            // xizmat 500 — vazifa yiqilmaydi, ERROR + sabab
+            Branch b = branch();
+            connectWith(dir, b, "xizmat-xato-kalit-8642", 30);
+            onlyDue(b);
+            FAKE.set(new Fake(500, "oops", 0));
+            assertThat(watch.run().checked()).isEqualTo(1);
+            assertThat(lastError(b)).isEqualTo("ERROR:integration.providerError");
+
+            // xizmat jim (timeout) — ham yiqilmaydi
+            onlyDue(b);
+            FAKE.set(new Fake(200, "{}", 4000));
+            assertThat(watch.run().checked()).isEqualTo(1);
+            assertThat(lastError(b)).isEqualTo("ERROR:integration.providerTimeout");
+        } finally {
+            watch.checkEnabled(false);
+            FAKE.set(new Fake(200, "{}", 0));
+        }
+    }
+
+    @Test
+    void expiryNoticeGoesOnlyToBranchScopeHolders() throws Exception {
+        Branch own = branch();
+        Branch other = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        connectWith(dir, own, "doira-kalit-9753", 5);
+        long id = connectionId(own);
+        jdbc.sql("""
+                INSERT INTO role_permission (role_id, permission_key) SELECT id, 'integrations.manage' FROM role WHERE code = 'BRANCH_MANAGER'
+                ON CONFLICT DO NOTHING""").update();
+        try {
+            long ownManager = employee("BRANCH_MANAGER", own.id());
+            long otherManager = employee("BRANCH_MANAGER", other.id());
+            watch.run();
+            String q = "SELECT count(*) FROM notification WHERE employee_id = :e AND dedup_key LIKE :d";
+            assertThat(jdbc.sql(q).param("e", ownManager).param("d", "intKey:" + id + ":%").query(Long.class).single()).isEqualTo(1);
+            assertThat(jdbc.sql(q).param("e", otherManager).param("d", "intKey:" + id + ":%").query(Long.class).single()).isZero();
+        } finally {
+            jdbc.sql("""
+                    DELETE FROM role_permission WHERE permission_key = 'integrations.manage'
+                      AND role_id = (SELECT id FROM role WHERE code = 'BRANCH_MANAGER')""").update();
+        }
+    }
 }

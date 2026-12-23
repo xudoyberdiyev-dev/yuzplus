@@ -158,9 +158,11 @@ class IntegrationConnections {
         Row r = row.get();
         String error = r.error() == null ? null : texts.find(r.error()).orElse(texts.get("integration.providerError"));
         Instant now = clock.instant();
-        Integer days = r.cipher() == null ? null : daysLeft(r.expiresAt(), now);
+        boolean hasKey = r.cipher() != null;
+        Integer days = hasKey ? daysLeft(r.expiresAt(), now) : null;
+        boolean soon = hasKey && expiringSoon(r.expiresAt(), now);
         return new ConnectionView(p, p.available(), r.status(), r.last4(), r.expiresAt(), r.checkedAt(), error, r.error(), r.connectedBy(),
-                r.connectedAt(), r.strictCodes(), days, expiringSoon(r.expiresAt(), now));
+                r.connectedAt(), r.strictCodes(), days, soon);
     }
 
     /** Muddat tugashiga necha kalendar kun qoldi (Toshkent kuni boʻyicha: 01.01.2027 − 22.12.2026 = 10); muddat nomaʼlum — null. */
@@ -478,39 +480,62 @@ class IntegrationConnections {
         if (!p.available() || vault.cipher().isEmpty()) {
             return 0;
         }
-        List<Branch> due = jdbc.sql("""
-                SELECT b.id, b.name, b.tin FROM integration_connection c JOIN branch b ON b.id = c.branch_id
+        Instant now = clock.instant();
+        Timestamp since = Timestamp.from(now.minus(minInterval));
+        // muddati tugagan yoki ochilmaydigan kalit — soʻrov foydasiz (yangi kalit kiritilguncha), hisob sarflanmaydi
+        List<Due> due = jdbc.sql("""
+                SELECT c.id AS connection_id, b.id, b.name, b.tin FROM integration_connection c JOIN branch b ON b.id = c.branch_id
                 WHERE c.provider = :p AND c.key_cipher IS NOT NULL AND b.active
                   AND (c.last_checked_at IS NULL OR c.last_checked_at < :since)
+                  AND (c.key_expires_at IS NULL OR c.key_expires_at > :now)
+                  AND (c.last_error IS NULL OR c.last_error NOT IN ('integration.keyExpired', 'integration.keyUnreadable'))
                 ORDER BY b.id""")
                 .param("p", p.name())
-                .param("since", Timestamp.from(clock.instant().minus(minInterval)))
-                .query((rs, i) -> new Branch(rs.getLong("id"), rs.getString("name"), rs.getString("tin")))
+                .param("since", since)
+                .param("now", Timestamp.from(now))
+                .query((rs, i) -> new Due(rs.getLong("connection_id"), new Branch(rs.getLong("id"), rs.getString("name"), rs.getString("tin"))))
                 .list();
         int sent = 0;
-        for (Branch b : due) {
+        for (Due d : due) {
+            Branch b = d.branch();
+            // band qilish: bir nechta nusxa ishlasa ham bitta ulanishga kuniga bitta soʻrov (versiya oʻzgarmaydi — runCheck yozadi)
+            boolean claimed = jdbc.sql("""
+                    UPDATE integration_connection SET last_checked_at = now()
+                    WHERE id = :id AND key_cipher IS NOT NULL AND (last_checked_at IS NULL OR last_checked_at < :since)
+                    RETURNING id""")
+                    .param("id", d.connectionId())
+                    .param("since", since)
+                    .query(Long.class)
+                    .optional()
+                    .isPresent();
+            if (!claimed) {
+                continue;
+            }
             try {
                 runCheck(null, p, b);
                 sent++;
-            } catch (YuzplusException e) {
-                // shu daqiqada qoʻlda tekshirilgan (cheklov) yoki shu orada uzilgan — bugun qayta soʻralmaydi
-                log.info("Kalitni avtomatik tekshirish oʻtkazib yuborildi: filial {}, {} — {}", b.id(), p, e.getMessage());
+            } catch (RuntimeException e) {
+                // cheklov, shu orada uzilgan yoki kutilmagan xato — vazifa toʻxtamaydi, bugun qayta soʻralmaydi; logda kalit yoʻq
+                log.warn("Kalitni avtomatik tekshirish oʻtkazib yuborildi: filial {}, {} — {}", b.id(), p, e.getClass().getSimpleName());
             }
         }
         return sent;
     }
 
-    /**
-     * Muddati oʻtgan, lekin hali «Ulangan» kalitlar — tashqi soʻrovsiz «Xato: kalit muddati tugagan» ga oʻtadi (auditda, tizim
-     * nomidan). Qaytaradi — oʻtkazilganlar soni.
-     */
+    private record Due(long connectionId, Branch branch) {}
+
     private record Expired(long branchId, String provider) {}
 
+    /**
+     * Muddati oʻtgan, lekin hali «Ulangan» Asl Belgisi kalitlari — tashqi soʻrovsiz «Xato: kalit muddati tugagan» ga oʻtadi (auditda,
+     * tizim nomidan). Qaytaradi — oʻtkazilganlar soni.
+     */
     int markExpired() {
         Integer n = tx.execute(s -> {
             List<Expired> changed = jdbc.sql("""
                     UPDATE integration_connection SET status = 'ERROR', last_error = 'integration.keyExpired', version = version + 1
-                    WHERE status = 'CONNECTED' AND key_cipher IS NOT NULL AND key_expires_at IS NOT NULL AND key_expires_at <= :now
+                    WHERE provider = 'ASL_BELGISI' AND status = 'CONNECTED' AND key_cipher IS NOT NULL AND key_expires_at IS NOT NULL
+                      AND key_expires_at <= :now
                     RETURNING branch_id, provider""")
                     .param("now", Timestamp.from(clock.instant()))
                     .query((rs, i) -> new Expired(rs.getLong("branch_id"), rs.getString("provider")))
