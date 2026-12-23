@@ -58,6 +58,9 @@
     },
     "batch": {
       "edit": "Partiya maʼlumoti tahrirlandi"
+    },
+    "feedback": {
+      "problem": "Muammo xabari yuborildi"
     }
   },
   "role": "Rol",
