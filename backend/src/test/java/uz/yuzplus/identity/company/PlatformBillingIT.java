@@ -235,10 +235,6 @@ class PlatformBillingIT {
     }
 
     /**
-     * Bekor qilish toʻlangan qismni qaytaradi: avansdan yopilgan va toʻgʻridan-toʻgʻri toʻlangan hisob-faktura — summa avansga qaytadi va
-     * boshqa ochiq hisob-fakturaga yoziladi; boshqa kompaniyaning hisob-fakturasiga toʻlov — 404; limitdan oshish qatorlari.
-     */
-    /**
      * SA3-4: kompaniya kartasidagi «Obuna va toʻlovlar» — server kompaniya boʻyicha filtrlaydi: boshqa kompaniyaning hisob-fakturasi va toʻlovi
      * chiqmaydi, boshqa kompaniyaning hisob-fakturasiga toʻlov yozilmaydi; avto-faktura holati — billing.view (Qoʻllab-quvvatlash — 403).
      */
@@ -286,6 +282,10 @@ class PlatformBillingIT {
         mvc.perform(get("/api/platform/companies/" + a + "/billing").cookie(support)).andExpect(status().isForbidden());
     }
 
+    /**
+     * Bekor qilish toʻlangan qismni qaytaradi: avansdan yopilgan va toʻgʻridan-toʻgʻri toʻlangan hisob-faktura — summa avansga qaytadi va
+     * boshqa ochiq hisob-fakturaga yoziladi; boshqa kompaniyaning hisob-fakturasiga toʻlov — 404; limitdan oshish qatorlari.
+     */
     @Test
     void cancelReturnsPaymentsToAdvance() throws Exception {
         Cookie owner = staff("sa-bl-egasi", null);
