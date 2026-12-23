@@ -24,11 +24,14 @@ export function ManagerAssignDialog({
   open,
   onClose,
   selectedIds,
+  fromOptions,
   onDone,
 }: {
   open: boolean;
   onClose: () => void;
   selectedIds: number[];
+  /** «Kimdan»: hozir masʼul boʻlgan xodimlar (bloklanganlari ham) — mijozlar roʻyxatidan olinadi. */
+  fromOptions: { value: string; label: string; count?: number }[];
   onDone: () => void;
 }) {
   const t = useTranslations("counterparties.manager");
@@ -111,8 +114,11 @@ export function ManagerAssignDialog({
             searchable
             value={f.fromEmployeeId}
             onChange={(v) => set({ fromEmployeeId: v })}
-            options={people}
-            loading={employees.isPending}
+            options={fromOptions.map((o) => ({
+              value: o.value,
+              label: o.label,
+              sub: o.count === undefined ? undefined : formatQuantity(o.count),
+            }))}
             hint={t("fromHint")}
           />
         ) : null}

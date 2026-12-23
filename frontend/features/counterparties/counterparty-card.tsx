@@ -540,8 +540,9 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
 function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean }) {
   const t = useTranslations("counterparties.card");
   const save = useSetCounterpartyManager();
-  const employees = useEmployeeOptions();
   const [open, setOpen] = useState(false);
+  // Tahrir huquqi boʻlmasa xodimlar roʻyxati soʻralmaydi
+  const employees = useEmployeeOptions(canEdit && open);
   const [value, setValue] = useState<string | null>(null);
   const current = c.manager ? String(c.manager.id) : NO_MANAGER;
   const options = [

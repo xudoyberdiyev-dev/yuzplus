@@ -33,7 +33,7 @@ export function ManagedCustomersNote({ employeeId }: { employeeId: number }) {
   return (
     <Alert tone="warning" title={t("leaveT", { count: formatQuantity(total) })}>
       {t("leaveText")}{" "}
-      <Link href="/customers" className="text-link hover:underline">
+      <Link href={`/customers?managerId=${employeeId}`} className="text-link hover:underline">
         {t("leaveLink")}
       </Link>
     </Alert>

@@ -207,6 +207,8 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
     ...EMPTY_FILTERS,
     view: initialView,
     lic: params.get("lic") ? [params.get("lic") as LicenseState] : [],
+    // Bloklash eslatmasidan: /customers?managerId=<id> — shu xodim mijozlari
+    managers: managersOn && /^\d+$/.test(params.get("managerId") ?? "") ? [params.get("managerId") as string] : [],
   });
   const [more, setMore] = useState(false);
   const [sort, setSort] = useState<{ key: Col; dir: "asc" | "desc" } | null>(null);
@@ -498,12 +500,12 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="flex items-baseline gap-2 text-page-title">
           {customers ? t("titleC") : t("titleS")}
           {data ? <span className="text-body font-normal text-text-secondary tabular-nums">{formatQuantity(all.length)}</span> : null}
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canAssign ? (
             <Button variant="secondary" icon={UserCog} onClick={() => setAssigning(true)}>
               {t("assignManager")}
@@ -813,6 +815,7 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
         <ManagerAssignDialog
           open
           selectedIds={selRows.map((r) => r.id)}
+          fromOptions={managerFacet(all)}
           onClose={() => setAssigning(false)}
           onDone={() => {
             setAssigning(false);
