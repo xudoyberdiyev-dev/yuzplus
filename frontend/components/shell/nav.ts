@@ -6,6 +6,7 @@ import {
   Boxes,
   Building,
   Building2,
+  Calculator,
   CalendarClock,
   ChartColumn,
   ChartLine,
@@ -551,6 +552,8 @@ export const navigationV2: NavGroup[] = [
         anyOf: hubAny("cashBank"),
       },
       { key: "invoices", label: "Fakturalar", href: "/invoices", icon: FileText, anyOf: ["invoices.view"] },
+      // V2-M3 (egasi 23.12.2026): oy boʻyicha kirim, sotuv va fakturalar yigʻmasi — faqat oʻqish (faqat «Yangi imkoniyatlar»)
+      { key: "accounting", label: "Buxgalteriya", href: "/accounting", icon: Calculator, anyOf: ["invoices.view"] },
       {
         key: "debts",
         label: "Qarzlar",

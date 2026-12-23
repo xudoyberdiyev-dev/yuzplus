@@ -132,7 +132,10 @@ function ToastCard({ item }: { item: ToastItem }) {
 export function Toaster() {
   const list = useSyncExternalStore(toastStore.subscribe, toastStore.getSnapshot, toastStore.getServerSnapshot);
   return (
-    <div className="pointer-events-none fixed top-[calc(var(--spacing-topbar)+16px)] right-4 z-50 flex w-toast max-w-[calc(100vw-32px)] flex-col gap-2">
+    <div
+      data-screenshot-exclude=""
+      className="pointer-events-none fixed top-[calc(var(--spacing-topbar)+16px)] right-4 z-50 flex w-toast max-w-[calc(100vw-32px)] flex-col gap-2"
+    >
       {list.map((item) => (
         <ToastCard key={item.id} item={item} />
       ))}

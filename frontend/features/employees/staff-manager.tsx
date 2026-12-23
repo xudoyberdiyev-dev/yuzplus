@@ -836,7 +836,10 @@ export function StaffManager({
                 <div className="flex flex-col">
                   <span className="text-table font-medium">{t("fPw")}</span>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <span className="h-[34px] w-[200px] rounded-control border border-border bg-background px-3 font-mono text-table leading-[32px] tracking-[0.04em]">
+                    <span
+                      data-sensitive=""
+                      className="h-[34px] w-[200px] rounded-control border border-border bg-background px-3 font-mono text-table leading-[32px] tracking-[0.04em]"
+                    >
                       {showPw ? panel.pw : "••••••••••"}
                     </span>
                     <Button variant="secondary" size="sm" icon={showPw ? EyeOff : Eye} onClick={() => setShowPw(!showPw)}>
@@ -972,7 +975,9 @@ export function StaffManager({
                 <div key={l.label} className="flex items-center gap-3 border-b border-border px-3.5 py-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-caption text-text-secondary">{l.label}</span>
-                    <span className="font-mono text-[16px] leading-[22px] break-all">{l.value}</span>
+                    <span data-sensitive={l.label === t("fPw") ? "" : undefined} className="font-mono text-[16px] leading-[22px] break-all">
+                      {l.value}
+                    </span>
                   </div>
                   <Button variant="secondary" size="sm" icon={Copy} onClick={() => copy(l.value, t("copied"))}>
                     {t("copy")}

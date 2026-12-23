@@ -88,3 +88,4 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
 - 23.12 (3-tur): keyingi davr doim oxirgi davrdan keyingi kun (uzluksiz); davr oxiri — boshi langar toʻrida boʻlsa toʻr boʻyicha (qoʻlda ham:
   langar 31 da qoʻlda 28.02 → 30.03, keyingi avto 31.03), aks holda boshi + 1 oy − 1. Davr uzunligi xatosi — `billing.periodRange`; qarzdorlar
   roʻyxatida asosiy kompaniya yoʻq.
+- 23.12 14:00 oyna: **SA3-3 2-qism ✅ develop’da** (7b0245b2): toʻlovni qoʻlda kiritish oynasi, hisob-faktura paneli + bekor qilish, toʻlov qaytarish (qayta ochilgan hisob-faktura ogohlantirishi), `GET /api/platform/billing/export` (billing.view, audit `platform.billingExport`), Click/Payme/Uzum va e-faktura «tez kunda». Kichik qoldiq: tarif nomi panelda kod koʻrinishida, eksport xatosi brauzerda fayl boʻlib yuklanadi (fetch+toast kerak), 20 000 chegara belgisi. Keyingi — SA3-4.
