@@ -38,8 +38,11 @@ public class AuthService {
 
     private final PasswordPolicy passwords;
 
+    private final CurrentPasswordCheck currentPasswordCheck;
+
     AuthService(EmployeeAccounts accounts, PasswordEncoder encoder, Clock clock, AuditLog audit, LoginThrottle throttle,
-            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords) {
+            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords, CurrentPasswordCheck currentPasswordCheck) {
+        this.currentPasswordCheck = currentPasswordCheck;
         this.passwords = passwords;
         this.alerts = alerts;
         this.ipThrottle = ipThrottle;
@@ -140,12 +143,10 @@ public class AuthService {
     }
 
     /** {@code keepSessionId} — joriy seans (qoladi); qolgan seanslar va mobil tokenlar bekor qilinadi. */
-    @Transactional
+    @Transactional(noRollbackFor = YuzplusException.class)
     public void changePassword(long employeeId, String currentPassword, String newPassword, String keepSessionId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        if (!encoder.matches(currentPassword, a.passwordHash())) {
-            throw YuzplusException.badRequest("auth.currentPasswordWrong");
-        }
+        currentPasswordCheck.verify(a.login(), () -> encoder.matches(currentPassword, a.passwordHash()));
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");
         }

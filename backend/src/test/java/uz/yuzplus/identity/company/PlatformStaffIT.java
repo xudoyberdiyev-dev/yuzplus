@@ -227,6 +227,11 @@ class PlatformStaffIT {
         long id = accountId("sa-st-olti");
         jdbc.sql("INSERT INTO platform.platform_admin (account_id, role, email) VALUES (:a, 'SALES', 'Olti@100plus.uz') ON CONFLICT DO NOTHING")
                 .param("a", id).update();
+        // ilovani ulashga bir martalik ruxsat (Egasi 2FA’ni qayta oʻrnatgandek)
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                SELECT id, 'platform.staffTotpReset', jsonb_build_object('account', id::text) FROM platform.account WHERE login = :l""")
+                .param("l", "sa-st-olti").update();
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(body("sa-st-olti", null))).andExpect(jsonPath("$.status").value("SETUP")).andReturn();
         String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
@@ -491,6 +496,11 @@ class PlatformStaffIT {
 
     /** Birinchi kirish: ilovani ulash (SETUP → tasdiqlash). */
     private Session enroll(String login) throws Exception {
+        // ilovani ulashga bir martalik ruxsat (Egasi 2FA’ni qayta oʻrnatgandek)
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                SELECT id, 'platform.staffTotpReset', jsonb_build_object('account', id::text) FROM platform.account WHERE login = :l""")
+                .param("l", login).update();
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body(login, null)))
                 .andExpect(jsonPath("$.status").value("SETUP")).andReturn();

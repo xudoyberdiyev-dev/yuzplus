@@ -147,11 +147,6 @@ public class Employees {
     }
 
     @Transactional
-    public Employee block(Actor actor, long id, String reason) {
-        return block(actor, id, reason, null);
-    }
-
-    @Transactional
     public Employee block(Actor actor, long id, String reason, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
@@ -175,11 +170,6 @@ public class Employees {
     }
 
     @Transactional
-    public Employee unblock(Actor actor, long id) {
-        return unblock(actor, id, null);
-    }
-
-    @Transactional
     public Employee unblock(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
@@ -199,14 +189,13 @@ public class Employees {
 
     /** Vaqtinchalik parol beradi; xodim keyingi kirishda almashtiradi. Ochiq sessiyalar tugatiladi. */
     @Transactional
-    public Employee resetPassword(Actor actor, long id, String temporaryPassword) {
-        return resetPassword(actor, id, temporaryPassword, null);
-    }
-
-    @Transactional
     public Employee resetPassword(Actor actor, long id, String temporaryPassword, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
+        if (e.id() == actor.employeeId()) {
+            // oʻz paroli — faqat joriy parol bilan (/api/auth/password)
+            throw YuzplusException.badRequest("employee.cannotResetOwnPassword");
+        }
         passwords.check(temporaryPassword, e.login());
         jdbc.sql("UPDATE employee SET password_hash = :h, must_change_password = true, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("h", encoder.encode(temporaryPassword))
@@ -310,11 +299,6 @@ public class Employees {
 
     /** Xodimning barcha ochiq sessiyalarini tugatadi; tugatilganlar sonini qaytaradi. */
     @Transactional
-    public int endSessions(Actor actor, long id) {
-        return endSessions(actor, id, null);
-    }
-
-    @Transactional
     public int endSessions(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         int n = jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
@@ -324,11 +308,6 @@ public class Employees {
     }
 
     /** PIN-kodni bekor qiladi — xodim keyingi kirishda yangisini oʻrnatadi. */
-    @Transactional
-    public Employee resetPin(Actor actor, long id) {
-        return resetPin(actor, id, null);
-    }
-
     @Transactional
     public Employee resetPin(Actor actor, long id, Grantor grantor) {
         manageable(actor, id, grantor);
@@ -433,8 +412,9 @@ public class Employees {
         }
     }
 
+    /** Birinchi sozlash (ustoz) — beruvchi tekshiruvisiz; boshqa joydan chaqirilmaydi. */
     @Transactional
-    public Employee create(NewEmployee n) {
+    public Employee createDuringSetup(NewEmployee n) {
         return create(n, null);
     }
 
@@ -453,7 +433,7 @@ public class Employees {
             }
         }
         String login = n.login().strip().toLowerCase(Locale.ROOT);
-        if (loginTaken(login, null)) {
+        if (loginTaken(login, null) || loginReserved(login)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
         }
         long id;
@@ -491,11 +471,6 @@ public class Employees {
      * Xodim maʼlumotlarini tahrirlash (prototip WizStaff/AdminStaff paneli). Login oʻzgarsa ochiq sessiyalari tugatiladi.
      * Oʻz rolini oʻzgartirib boʻlmaydi (oʻzini qulflab qoʻymasin).
      */
-    @Transactional
-    public Employee update(Actor actor, long id, EmployeeChange c) {
-        return update(actor, id, c, null);
-    }
-
     @Transactional
     public Employee update(Actor actor, long id, EmployeeChange c, Grantor grantor) {
         Employee before = manageable(actor, id, grantor);
@@ -700,6 +675,11 @@ public class Employees {
         if (!branchExists) {
             throw YuzplusException.badRequest("employee.branchUnknown");
         }
+    }
+
+    /** «100+ ID» hisobi shu kompaniyaga ulanib boʻlmaydigan login (bazadagi funksiya; platforma yoʻq boʻlsa — false). */
+    private boolean loginReserved(String login) {
+        return jdbc.sql("SELECT yuzplus_account_login_reserved(:l)").param("l", login).query(Boolean.class).single();
     }
 
     private boolean loginTaken(String login, Long exceptId) {

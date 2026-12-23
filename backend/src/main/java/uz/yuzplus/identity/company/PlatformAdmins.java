@@ -241,7 +241,33 @@ public class PlatformAdmins {
     static final java.time.Duration LOGIN_LOCK = java.time.Duration.ofMinutes(15);
 
     static String throttleKey(Optional<Admin> admin, String login) {
-        return "platform-admin:" + admin.map(a -> String.valueOf(a.accountId())).orElse(login);
+        return admin.map(a -> "platform-admin:id:" + a.accountId())
+                .orElseGet(() -> "platform-admin:login:" + login.strip().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Ilovani ulash davomida tasdiqlash kodi urinishlari (bitta kutilayotgan sir uchun). */
+    static final int TOTP_CONFIRM_MAX_ATTEMPTS = 5;
+
+    /**
+     * Telefon ilovasi ulanmagan hisobga kirishda ulash (SETUP) beriladimi: faqat (a) muhitdagi Egasi hisobi hali hech qachon
+     * ulamagan boʻlsa, yoki (b) soʻnggi 48 soatda taklif qabul qilingan yoki Egasi 2FA’ni qayta oʻrnatgan va shundan keyin
+     * ilova hali ulanmagan boʻlsa (bir martalik ruxsat).
+     */
+    boolean setupAllowed(Admin admin) {
+        boolean owner = !ownerLogin.isEmpty() && ownerLogin.equals(admin.login());
+        return TenantContext.callPlatform(() -> jdbc.sql("""
+                WITH g AS (
+                    SELECT max(t) AS at FROM (
+                        SELECT i.used_at AS t FROM platform.platform_invite i WHERE i.account_id = :a AND i.used_at IS NOT NULL
+                        UNION ALL
+                        SELECT x.occurred_at FROM platform.platform_audit x
+                        WHERE x.action = 'platform.staffTotpReset' AND x.details ->> 'account' = CAST(:a AS text)) s),
+                e AS (SELECT max(occurred_at) AS at FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.totpEnrolled')
+                SELECT CASE
+                    WHEN CAST(:owner AS boolean) AND e.at IS NULL THEN true
+                    WHEN g.at IS NULL OR g.at <= now() - interval '48 hours' THEN false
+                    ELSE e.at IS NULL OR e.at < g.at END
+                FROM g, e""").param("a", admin.accountId()).param("owner", owner).query(Boolean.class).single());
     }
 
     /** Tekshiruvdan OLDIN urinishni atomik hisoblaydi; yopiq boʻlsa yoki chegaradan oshsa — 429. */

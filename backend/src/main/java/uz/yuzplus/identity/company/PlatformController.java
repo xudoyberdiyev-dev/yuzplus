@@ -48,7 +48,8 @@ class PlatformController {
 
     enum LoginStatus { OK, SETUP }
 
-    record PlatformLogin(@NotBlank String login, @NotBlank String password, @Schema(nullable = true) String code) {}
+    record PlatformLogin(@NotBlank @Size(max = 254) String login, @NotBlank @Size(max = 128) String password,
+            @Schema(nullable = true) @Size(max = 16) String code) {}
 
     record PlatformLoginResult(LoginStatus status,
             @Schema(nullable = true, description = "Faqat SETUP: ilovaga qoʻshish havolasi (bir marta)") String otpauthUri,
@@ -64,7 +65,7 @@ class PlatformController {
 
     record BackupCodes(@Schema(description = "Yangi 10 ta kod — faqat shu javobda; eskilari endi ishlamaydi") List<String> codes) {}
 
-    record TotpConfirm(@NotBlank String code) {}
+    record TotpConfirm(@NotBlank @Size(max = 16) String code) {}
 
     record PlatformMe(String login, @Schema(description = "SA1-2: platforma roli") PlatformRole role,
             @Schema(description = "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda") List<String> permissions,
@@ -165,9 +166,16 @@ class PlatformController {
         var admin = found.filter(a -> passwordOk).orElse(null);
         String secret = admin == null ? null : admins.secretOf(admin);
         if (admin != null && secret == null) {
+            if (!admins.setupAllowed(admin)) {
+                // ilovani ulashga ruxsat yoʻq — Egasi 2FA’ni qayta oʻrnatishi kerak; javob notoʻgʻri koddagidek
+                admins.audit(admin.accountId(), "platform.totpSetupDenied", null, Map.of(), ip);
+                admins.loginFailed(key, now, accountId, ip);
+                throw YuzplusException.unauthorized("platform.codeWrong");
+            }
             admins.loginSucceeded(key);
             String fresh = admins.newSecret();
             request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, admin.accountId() + ":" + fresh);
+            request.getSession().removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
             return new PlatformLoginResult(LoginStatus.SETUP, Totp.uri("100+", login, fresh), fresh);
         }
         String code = body.code() == null ? "" : body.code().strip();
@@ -213,9 +221,19 @@ class PlatformController {
         }
         long accountId = Long.parseLong(p.substring(0, p.indexOf(':')));
         String secret = p.substring(p.indexOf(':') + 1);
+        admins.throttle("totpConfirm", request.getRemoteAddr(), "account:" + accountId, 30, 10);
         if (!Totp.verify(secret, body.code(), clock.instant().getEpochSecond())) {
+            int tries = session.getAttribute(PlatformAdmins.PENDING_ATTR + ".tries") instanceof Integer n ? n + 1 : 1;
+            if (tries >= PlatformAdmins.TOTP_CONFIRM_MAX_ATTEMPTS) {
+                // urinishlar tugadi — ulash qaytadan (kirish orqali) boshlanadi
+                session.removeAttribute(PlatformAdmins.PENDING_ATTR);
+                session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
+            } else {
+                session.setAttribute(PlatformAdmins.PENDING_ATTR + ".tries", tries);
+            }
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
+        session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
         admins.saveSecret(accountId, secret);
         session.removeAttribute(PlatformAdmins.PENDING_ATTR);
         admins.audit(accountId, "platform.totpEnrolled", null, Map.of(), request.getRemoteAddr());

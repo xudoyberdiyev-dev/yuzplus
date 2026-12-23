@@ -1,0 +1,38 @@
+package uz.yuzplus.identity.security;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.function.BooleanSupplier;
+import org.springframework.stereotype.Component;
+import uz.yuzplus.shared.error.YuzplusException;
+
+/**
+ * Joriy parol bilan tasdiqlanadigan amallar (parolni almashtirish, PIN oʻrnatish): notoʻgʻri urinishlar kirishdagi kabi
+ * hisoblanadi ({@link LoginThrottle}, alohida kalit), chegaradan keyin — {@code auth.locked} (429). Chaqiruvchi tranzaksiyasi
+ * {@link YuzplusException} da orqaga qaytmasligi kerak (hisoblagich saqlansin).
+ */
+@Component
+public class CurrentPasswordCheck {
+
+    private final LoginThrottle throttle;
+    private final Clock clock;
+
+    CurrentPasswordCheck(LoginThrottle throttle, Clock clock) {
+        this.throttle = throttle;
+        this.clock = clock;
+    }
+
+    public void verify(String login, BooleanSupplier matches) {
+        String key = "current-password:" + login;
+        Instant now = clock.instant();
+        throttle.acquire(key, now);
+        if (!matches.getAsBoolean()) {
+            YuzplusException f = throttle.fail(key, now);
+            if ("auth.locked".equals(f.code())) {
+                throw f;
+            }
+            throw YuzplusException.badRequest("auth.currentPasswordWrong");
+        }
+        throttle.reset(key);
+    }
+}
