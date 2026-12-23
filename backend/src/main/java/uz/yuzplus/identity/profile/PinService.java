@@ -53,7 +53,7 @@ class PinService implements PinVerifier {
     @Transactional(noRollbackFor = YuzplusException.class)
     void setPin(long employeeId, String currentPassword, String pin) {
         PinRow r = row(employeeId);
-        currentPasswordCheck.verify(r.login(), () -> encoder.matches(currentPassword, r.passwordHash()));
+        currentPasswordCheck.verify(employeeId, () -> encoder.matches(currentPassword, r.passwordHash()));
         if (!pin.matches("^[0-9]{4,6}$") || isTrivial(pin)) {
             throw YuzplusException.badRequest("pin.weak");
         }

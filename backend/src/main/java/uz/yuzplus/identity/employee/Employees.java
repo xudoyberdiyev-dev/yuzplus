@@ -383,6 +383,10 @@ public class Employees {
         if (g == null) {
             return;
         }
+        checkNotPlatformAccount(id);
+    }
+
+    private void checkNotPlatformAccount(long id) {
         boolean platform = jdbc.sql("""
                 SELECT e.login = :owner OR COALESCE(yuzplus_account_is_platform(e.account_id, e.login), false) FROM employee e WHERE e.id = :id""")
                 .param("id", id).param("owner", ownerLogin).query(Boolean.class).optional().orElse(false);
@@ -583,6 +587,10 @@ public class Employees {
     public Employee updateSelf(long id, SelfChange c) {
         Employee before = get(id);
         String login = c.login().strip().toLowerCase(Locale.ROOT);
+        if (!before.login().equals(login)) {
+            // platforma hisobining logini faqat platformada oʻzgaradi
+            checkNotPlatformAccount(id);
+        }
         if (loginTaken(login, id)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
         }
@@ -653,6 +661,10 @@ public class Employees {
                 .query((rs, n) -> new LoginHolder(rs.getObject(1, Long.class), rs.getString(2), rs.getString(3), rs.getBoolean(4)))
                 .optional();
         if (holder.isEmpty()) {
+            if (loginUnavailableFor(l, exceptId)) {
+                // boshqa joyda band yoki platformaga ajratilgan — sababi va egasi aytilmaydi (create/update dagidek)
+                return new LoginCheck(suggested, false, null, null, List.of(freeWithNumber(l, exceptId)));
+            }
             return new LoginCheck(suggested, true, null, null, List.of());
         }
         LoginHolder h = holder.get();
@@ -662,15 +674,24 @@ public class Employees {
         if (branchId != null) {
             jdbc.sql("SELECT lower(code) FROM branch WHERE id = :b").param("b", branchId).query(String.class).optional()
                     .map(c -> l + "." + latin(c))
-                    .filter(c -> c.length() <= 64 && !loginTaken(c, exceptId))
+                    .filter(c -> c.length() <= 64 && !loginTaken(c, exceptId) && !loginUnavailableFor(c, exceptId))
                     .ifPresent(alts::add);
         }
         return new LoginCheck(suggested, false, h.allBranches() ? null : h.branchName(), visible ? h.fullName() : null, List.copyOf(alts));
     }
 
+    /** Shu kompaniyada boʻsh login ishlatib boʻlmaydimi ({@code exceptId} xodimning hozirgi logini — boʻsh). */
+    private boolean loginUnavailableFor(String login, Long exceptId) {
+        if (exceptId != null && jdbc.sql("SELECT EXISTS (SELECT 1 FROM employee WHERE id = :x AND login = :l)")
+                .param("x", exceptId).param("l", login).query(Boolean.class).single()) {
+            return false;
+        }
+        return login.equals(ownerLogin) || loginReserved(login);
+    }
+
     private String freeWithNumber(String base, Long exceptId) {
         String candidate = base;
-        for (int i = 2; loginTaken(candidate, exceptId); i++) {
+        for (int i = 2; loginTaken(candidate, exceptId) || loginUnavailableFor(candidate, exceptId); i++) {
             candidate = base + i;
         }
         return candidate;

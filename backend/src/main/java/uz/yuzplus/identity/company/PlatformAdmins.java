@@ -344,6 +344,55 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
         TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :k").param("k", key).update());
     }
 
+    /**
+     * Kod bosqichi (parol toʻgʻri, kod/zaxira kod notoʻgʻri) — IP’siz, hisob boʻyicha umumiy hisoblagich: oxirgi xatodan
+     * {@link #CODE_WINDOW} ichida {@value #CODE_MAX_FAILURES} ta xato — hisobning kod bosqichi {@link #CODE_LOCK} yopiq
+     * (koʻp manzildan terib boʻlmasin). Muvaffaqiyatli kirish hisoblagichni nolga tushirmaydi.
+     */
+    static final int CODE_MAX_FAILURES = 30;
+    static final java.time.Duration CODE_WINDOW = java.time.Duration.ofHours(1);
+    static final java.time.Duration CODE_LOCK = java.time.Duration.ofHours(1);
+
+    static String codeThrottleKey(long accountId) {
+        return uz.yuzplus.identity.security.ThrottleKeys.of("platform-code", "id:" + accountId);
+    }
+
+    /** Hisobning kod bosqichi hozir yopiqmi. */
+    boolean codeLocked(long accountId, java.time.Instant now) {
+        return TenantContext.callPlatform(() -> jdbc.sql(
+                        "SELECT EXISTS (SELECT 1 FROM platform.login_throttle WHERE login = :k AND locked_until > :now)")
+                .param("k", codeThrottleKey(accountId)).param("now", java.sql.Timestamp.from(now))
+                .query(Boolean.class).single());
+    }
+
+    /** Kod bosqichidagi xato: chegaraga yetsa — kod bosqichi yopiladi (auditga va jurnalga yoziladi). */
+    void codeFailed(long accountId, java.time.Instant now, String ip) {
+        String k = codeThrottleKey(accountId);
+        boolean lockedNow = TenantContext.callPlatform(() -> {
+            int failed = jdbc.sql("""
+                    INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
+                    ON CONFLICT (login) DO UPDATE SET
+                        failed_count = CASE WHEN t.updated_at < :since THEN 1 ELSE t.failed_count + 1 END,
+                        updated_at = :now
+                    RETURNING failed_count""")
+                    .param("k", k).param("now", java.sql.Timestamp.from(now))
+                    .param("since", java.sql.Timestamp.from(now.minus(CODE_WINDOW)))
+                    .query(Integer.class).single();
+            if (failed < CODE_MAX_FAILURES) {
+                return false;
+            }
+            jdbc.sql("UPDATE platform.login_throttle SET failed_count = 0, locked_until = :u, updated_at = :now WHERE login = :k")
+                    .param("k", k).param("u", java.sql.Timestamp.from(now.plus(CODE_LOCK))).param("now", java.sql.Timestamp.from(now))
+                    .update();
+            return true;
+        });
+        if (lockedNow) {
+            audit(accountId, "platform.loginCodeLocked", null, Map.of("minutes", CODE_LOCK.toMinutes()), ip);
+            org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class)
+                    .warn("Super admin kod bosqichi yopildi: koʻp notoʻgʻri kod (hisob {})", accountId);
+        }
+    }
+
     private java.time.Instant lockLogin(String key, java.time.Instant now) {
         java.time.Instant until = now.plus(LOGIN_LOCK);
         jdbc.sql("""

@@ -189,10 +189,16 @@ class PlatformController {
             admins.loginFailed(key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.loginWrong");
         }
+        if (admins.codeLocked(admin.accountId(), now)) {
+            // hisobning kod bosqichi yopiq — kod tekshirilmaydi, javob notoʻgʻri koddagidek
+            admins.loginFailed(key, now, accountId, ip);
+            throw YuzplusException.unauthorized("platform.loginWrong");
+        }
         if (PlatformAdmins.looksLikeBackupCode(code)) {
             Long left = admins.useBackupCode(admin.accountId(), code).orElse(null);
             if (left == null) {
                 admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), ip);
+                admins.codeFailed(admin.accountId(), now, ip);
                 admins.loginFailed(key, now, accountId, ip);
                 throw YuzplusException.unauthorized("platform.loginWrong");
             }
@@ -203,6 +209,7 @@ class PlatformController {
         }
         if (!admins.useTotpStep(admin.accountId(), Totp.matchedStep(secret, code, now.getEpochSecond()))) {
             admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), ip);
+            admins.codeFailed(admin.accountId(), now, ip);
             admins.loginFailed(key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.loginWrong");
         }

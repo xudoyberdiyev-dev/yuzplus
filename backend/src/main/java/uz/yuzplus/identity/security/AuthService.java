@@ -147,7 +147,8 @@ public class AuthService {
         return authenticationFor(a);
     }
 
-    @Transactional
+    /** Ichki chaqiruvda 4 argumentli metod sozlamasi ishlamaydi — shu yerda ham: notoʻgʻri urinishlar hisoblagichi saqlansin. */
+    @Transactional(noRollbackFor = YuzplusException.class)
     public void changePassword(long employeeId, String currentPassword, String newPassword) {
         changePassword(employeeId, currentPassword, newPassword, null);
     }
@@ -156,7 +157,7 @@ public class AuthService {
     @Transactional(noRollbackFor = YuzplusException.class)
     public void changePassword(long employeeId, String currentPassword, String newPassword, String keepSessionId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        currentPasswordCheck.verify(a.login(), () -> encoder.matches(currentPassword, a.passwordHash()));
+        currentPasswordCheck.verify(employeeId, () -> encoder.matches(currentPassword, a.passwordHash()));
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");
         }

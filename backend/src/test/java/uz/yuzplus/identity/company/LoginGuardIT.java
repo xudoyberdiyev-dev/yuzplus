@@ -3,6 +3,7 @@ package uz.yuzplus.identity.company;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.identity.employee.Employees;
+import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.Tenants;
@@ -52,6 +56,9 @@ class LoginGuardIT {
 
     @Autowired
     Tenants tenants;
+
+    @Autowired
+    Employees employees;
 
     @Test
     void ownerLoginIsReservedInOtherCompanies() throws Exception {
@@ -235,6 +242,80 @@ class LoginGuardIT {
                 .andExpect(jsonPath("$.code").value("platform.loginWrong"));
     }
 
+    @Test
+    void currentPasswordCounterSurvivesLoginChange() throws Exception {
+        String l = uniq("lg-c");
+        employee(l, "OPERATOR", branch());
+        Cookie s = login(l, PASSWORD);
+        String wrongBody = "{\"currentPassword\":\"Notogri-parol-1\",\"newPassword\":\"Yangi-parol-2026x\"}";
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(json(post("/api/auth/password"), s, wrongBody)).andExpect(status().isBadRequest());
+        }
+        // loginni parolsiz almashtirish hisoblagichni nolga tushirmaydi
+        mvc.perform(json(put("/api/profile"), s, """
+                        {"login":"%s","lastName":"Sinov","firstName":"Yangi"}""".formatted(uniq("lg-c2"))))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(json(post("/api/auth/password"), s, wrongBody)).andExpect(status().isTooManyRequests());
+        mvc.perform(json(post("/api/auth/password"), s, "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void platformAccountCannotChangeOwnLoginInProfile() {
+        String l = uniq("sa-lg-p");
+        long emp = employee(l, "DIRECTOR", null);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT')").param("a", accountId(l)).update();
+        assertThatThrownBy(() -> employees.updateSelf(emp, new Employees.SelfChange(uniq("lg-p2"), "Sinov", "Yangi", null, null, null, null, null)))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("employee.platformAccount"));
+        assertThat(jdbc.sql("SELECT login FROM employee WHERE id = :id").param("id", emp).query(String.class).single()).isEqualTo(l);
+        // loginsiz oʻzgarishlar — ishlaydi
+        employees.updateSelf(emp, new Employees.SelfChange(l, "Sinov", "Boshqa", null, null, null, null, null));
+    }
+
+    @Test
+    void loginCheckReportsUnavailableLogins() throws Exception {
+        String dir = uniq("lg-k");
+        employee(dir, "DIRECTOR", null);
+        Cookie s = login(dir, PASSWORD);
+        String orphan = uniq("lg-o");
+        jdbc.sql("INSERT INTO platform.account (login, password_hash, must_change_password) VALUES (:l, :h, false)")
+                .param("l", orphan).param("h", encoder.encode(PASSWORD)).update();
+        mvc.perform(get("/api/employees/login-check").param("login", orphan).cookie(s))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.takenBy").doesNotExist())
+                .andExpect(jsonPath("$.alternatives[0]").value(orphan + "2"));
+        mvc.perform(get("/api/employees/login-check").param("login", OWNER).cookie(s))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false));
+        mvc.perform(get("/api/employees/login-check").param("login", uniq("lg-f")).cookie(s))
+                .andExpect(jsonPath("$.available").value(true));
+    }
+
+    @Test
+    void codeStageIsLimitedPerAccountAcrossAddresses() throws Exception {
+        String l = uniq("sa-lg-m");
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT')").param("a", id).update();
+        grantSetup(id);
+        String secret = enroll(l);
+        for (int i = 0; i < PlatformAdmins.CODE_MAX_FAILURES; i++) {
+            String ip = "203.0.113." + (40 + i / 8);
+            mvc.perform(platformLogin(l, PASSWORD, wrongCode(secret)).with(r -> {
+                r.setRemoteAddr(ip);
+                return r;
+            })).andExpect(status().isUnauthorized());
+        }
+        // yangi manzildan toʻgʻri kod ham rad etiladi
+        mvc.perform(platformLogin(l, PASSWORD, TotpCodes.next(secret)).with(r -> {
+            r.setRemoteAddr("198.51.100.9");
+            return r;
+        })).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginCodeLocked'")
+                .param("a", id).query(Long.class).single()).isEqualTo(1L);
+    }
+
     // ===== yordamchi =====
 
     private long employee(String login, String role, Long branch) {
@@ -307,6 +388,17 @@ class LoginGuardIT {
     private static MockHttpServletRequestBuilder platformLogin(String login, String password, String code) {
         return post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"login\":\"" + login + "\",\"password\":\"" + password + "\"" + (code == null ? "" : ",\"code\":\"" + code + "\"") + "}");
+    }
+
+    /** Joriy va qoʻshni oynalardagi koddan farqli kod. */
+    private static String wrongCode(String secret) {
+        long step = Instant.now().getEpochSecond() / Totp.STEP_SECONDS;
+        for (int i = 0; ; i++) {
+            String c = String.format("%06d", i);
+            if (!c.equals(Totp.code(secret, step - 1)) && !c.equals(Totp.code(secret, step)) && !c.equals(Totp.code(secret, step + 1))) {
+                return c;
+            }
+        }
     }
 
     private static String uniq(String prefix) {
