@@ -210,7 +210,8 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
     // Bloklash eslatmasidan: /customers?managerId=<id> — shu xodim mijozlari
     managers: managersOn && /^\d+$/.test(params.get("managerId") ?? "") ? [params.get("managerId") as string] : [],
   });
-  const [more, setMore] = useState(false);
+  // ?managerId= bilan kelganda masʼul filtri koʻrinib tursin
+  const [more, setMore] = useState(() => f.managers.length > 0);
   const [sort, setSort] = useState<{ key: Col; dir: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<PageSize>(25);
