@@ -82,8 +82,12 @@ export function BillingScreen() {
       const a = document.createElement("a");
       a.href = url;
       a.download = fileNameFrom(res.headers.get("Content-Disposition"), "100plus-tolovlar.xlsx");
+      // Firefox/Safari: havola hujjatda boʻlishi kerak; URL yuklab olish boshlangach (keyingi tsiklda) boʻshatiladi
+      a.style.display = "none";
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (e) {
       toast({ tone: "danger", title: t("blExportFailed"), description: e instanceof ApiError ? e.message : t("blTryAgain") });
     } finally {

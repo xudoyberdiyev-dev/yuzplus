@@ -138,6 +138,7 @@ export function CompanyCardScreen({ id }: { id: number }) {
               <CompanyBilling
                 company={{ id: c.id, name: c.name }}
                 canManage={hasPlatformPermission(me.data, "billing.manage")}
+                currentTariff={plan?.name ?? c.tariff}
                 tariffName={(code) => tariffLabel(code, tariffs.data)}
               />
             ) : current === "modules" ? (
@@ -194,6 +195,8 @@ function Header({
   const canTariff = permissions.includes("companies.tariff") && tariffsReady;
   const canTrial = permissions.includes("companies.trial") && c.status === "TRIAL" && trialDaysLeft(c.createdAt, c.trialEndsAt) > 0;
   const canStatus = permissions.includes("companies.suspend") && c.id !== MAIN_COMPANY_ID;
+  // «Toʻlov kutilmoqda · N kun» — moliyaviy holat, faqat billing.view bilan
+  const canBilling = permissions.includes("billing.view");
 
   // Asosiy tugma: toʻxtatilgan — qayta faollashtirish, aks holda — tarifni oʻzgartirish (dizayn I3)
   const primary = suspended && canStatus ? "status" : canTariff ? "tariff" : null;
@@ -215,7 +218,7 @@ function Header({
       <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-[8px]">
         <div className="flex flex-wrap items-center gap-[12px]">
           <h1 className="text-page-title">{c.name}</h1>
-          {c.paymentOverdueDays != null && !suspended ? (
+          {c.paymentOverdueDays != null && !suspended && canBilling ? (
             <Badge tone="danger" icon={CircleAlert}>
               <span data-testid="badge-payment-awaited">{t("statusPaymentAwaited", { n: c.paymentOverdueDays })}</span>
             </Badge>

@@ -12,6 +12,7 @@ import {
   suggestInvoice,
   tariffLabel,
   validateInvoice,
+  dueAfterPeriod,
 } from "./billing";
 
 describe("SA3-4 kartadagi billing yordamchilari", () => {
@@ -56,7 +57,10 @@ describe("SA3-4 kartadagi billing yordamchilari", () => {
     expect(validateInvoice("2026-12-13", "2026-11-11")).toEqual({ dueDate: "blErrDueRange" });
     expect(validateInvoice("2026-12-13", "2026-11-12")).toEqual({});
     expect(validateInvoice("2026-12-13", "2027-01-12")).toEqual({});
-    expect(validateInvoice("2026-12-13", "2027-01-13")).toEqual({ dueDate: "blErrDueRange" });
+    // yuqori chegara bloklamaydi (server tekshiradi) — faqat maslahat
+    expect(validateInvoice("2026-12-13", "2027-01-13")).toEqual({});
+    expect(dueAfterPeriod("2026-12-13", "2027-01-13")).toBe(true);
+    expect(dueAfterPeriod("2026-12-13", "2027-01-12")).toBe(false);
   });
 
   it("tarif nomi, fayl nomi, eksport havolasi", () => {

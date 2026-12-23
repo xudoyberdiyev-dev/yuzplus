@@ -22,8 +22,8 @@ vi.mock("@/features/platform/company-billing", async (orig) => {
   const real = await orig<typeof import("@/features/platform/company-billing")>();
   return {
     ...real,
-    CompanyBilling: ({ company, canManage }: { company: { id: number }; canManage: boolean }) => (
-      <div data-testid="billing-tab">{`${company.id}:${canManage ? "manage" : "view"}`}</div>
+    CompanyBilling: ({ company, canManage, currentTariff }: { company: { id: number }; canManage: boolean; currentTariff: string }) => (
+      <div data-testid="billing-tab">{`${company.id}:${canManage ? "manage" : "view"}:${currentTariff}`}</div>
     ),
   };
 });
@@ -63,7 +63,7 @@ describe("SA3-4 kompaniya kartasi: «Obuna va toʻlovlar» varagʻi va belgilar"
   it("billing.view bor — varaq koʻrinadi, ochiladi (kompaniya id si bilan)", async () => {
     render(<CompanyCardScreen id={7} />);
     await userEvent.click(screen.getByRole("tab", { name: "Obuna va toʻlovlar" }));
-    expect(screen.getByTestId("billing-tab")).toHaveTextContent("7:manage");
+    expect(screen.getByTestId("billing-tab")).toHaveTextContent("7:manage:Biznes");
   });
 
   it("Sotuv — faqat koʻrish rejimi uzatiladi", async () => {
@@ -89,6 +89,13 @@ describe("SA3-4 kompaniya kartasi: «Obuna va toʻlovlar» varagʻi va belgilar"
     expect(screen.queryByText("Faol")).not.toBeInTheDocument();
     unmount();
     state.company = { ...base, status: "SUSPENDED", paymentOverdueDays: 20 };
+    render(<CompanyCardScreen id={7} />);
+    expect(screen.queryByTestId("badge-payment-awaited")).not.toBeInTheDocument();
+  });
+
+  it("billing.view yoʻq — «Toʻlov kutilmoqda» belgisi koʻrinmaydi", () => {
+    state.permissions = ["companies.view"];
+    state.company = { ...base, paymentOverdueDays: 12 };
     render(<CompanyCardScreen id={7} />);
     expect(screen.queryByTestId("badge-payment-awaited")).not.toBeInTheDocument();
   });

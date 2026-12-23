@@ -35,6 +35,7 @@ import {
   refundable,
   validatePayment,
   validateInvoice,
+  dueAfterPeriod,
   validateRefund,
   type BillingInvoice,
   type InvoiceFormErrors,
@@ -719,6 +720,7 @@ export function CreateInvoiceDialog({
             placeholder="04.10.2026"
             value={form.dueDate}
             onChange={(v) => set("dueDate", v)}
+            hint={dueAfterPeriod(startIso, parseUzDate(form.dueDate)) ? t("blDueLateHint") : undefined}
             error={errors.dueDate ? t(errors.dueDate) : undefined}
           />
         </div>

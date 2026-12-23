@@ -239,8 +239,16 @@ export function validateInvoice(startIso: string | null | undefined, dueIso: str
   else if (startIso === null) e.periodStart = "blDateInvalid";
   if (dueIso === undefined) e.dueDate = "blErrDateRequired";
   else if (dueIso === null) e.dueDate = "blDateInvalid";
-  else if (startIso && (dueIso < addIsoDays(startIso, -31) || dueIso > periodEndOf(startIso))) e.dueDate = "blErrDueRange";
+  else if (startIso && dueIso < addIsoDays(startIso, -31)) e.dueDate = "blErrDueRange";
   return e;
+}
+
+/**
+ * Muddat davr oxiridan kech — faqat maslahat (bloklamaydi): yuqori chegarani server tekshiradi (400/409 → oynadagi Alert),
+ * mijozdagi davr oxiri taxminiy boʻlgani uchun uni bu yerda taqiqlamaymiz.
+ */
+export function dueAfterPeriod(startIso: string | null | undefined, dueIso: string | null | undefined): boolean {
+  return Boolean(startIso && dueIso && dueIso > periodEndOf(startIso));
 }
 
 /** Tarif kodi → nomi (tariflar roʻyxatidan); topilmasa — kod. */

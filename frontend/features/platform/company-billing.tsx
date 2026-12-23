@@ -32,7 +32,16 @@ import { tashkentDay } from "./company-card";
 type T = ReturnType<typeof useTranslations<"platform">>;
 
 /** Avto-faktura holati → matn (kartadagi «Keyingi hisob-faktura»). */
+/** Davr boʻlmasa matn oxirida qolgan « · » ajratgichni olib tashlaydi. */
+function trimSep(s: string): string {
+  return s.replace(/\s*·\s*$/, "");
+}
+
 function autoText(t: T, a: AutoInvoiceStatus): string {
+  return trimSep(autoTextRaw(t, a));
+}
+
+function autoTextRaw(t: T, a: AutoInvoiceStatus): string {
   const period = a.periodStart && a.periodEnd ? `${formatIsoDate(a.periodStart)} – ${formatIsoDate(a.periodEnd)}` : "";
   if (a.state === "NOT_ELIGIBLE") return t("blAutoNotEligible");
   if (a.state === "STALLED") return t("blAutoStalledShort", { period });
@@ -65,10 +74,13 @@ export function AutoInvoiceStalledBar({ status }: { status: AutoInvoiceStatus })
 export function CompanyBilling({
   company,
   canManage,
+  currentTariff,
   tariffName,
 }: {
   company: { id: number; name: string };
   canManage: boolean;
+  /** Kompaniyaning JORIY tarifi (nomi bilan) — yangi hisob-faktura shu tarif boʻyicha hisoblanadi (oxirgi hisob-fakturadagi emas). */
+  currentTariff: string;
   tariffName: (code: string) => string;
 }) {
   const t = useTranslations("platform");
@@ -104,7 +116,6 @@ export function CompanyBilling({
   const paid = paymentsTotal(data.payments);
   const openInvoice = data.invoices.find((i) => i.id === invoiceId) ?? null;
   const openPayment = data.payments.find((p) => p.id === paymentId) ?? null;
-  const latestTariff = data.invoices[0]?.tariff;
 
   const invoiceColumns: TableColumn<BillingInvoice>[] = [
     { key: "number", title: t("blColNumber"), mono: true, width: 150 },
@@ -200,7 +211,7 @@ export function CompanyBilling({
         {canManage ? (
           <div className="flex flex-wrap items-center gap-[8px]">
             <Button variant="secondary" icon={FilePlus} onClick={() => setDialog("invoice")}>
-              {t("blInvCreateTitle")}
+              {t("blInvCreateAction")}
             </Button>
             <Button icon={Plus} onClick={() => setDialog("pay")}>
               {t("blAddPayment")}
@@ -263,6 +274,7 @@ export function CompanyBilling({
       <Card
         title={t("blTabPayments")}
         flush
+        wrapActions
         actions={
           paid.count > 0 ? (
             <span className="text-table text-text-secondary">{t("blPaidTotal", { n: paid.count, sum: formatMoney(paid.sum) })}</span>
@@ -287,7 +299,7 @@ export function CompanyBilling({
         <CreateInvoiceDialog
           company={company}
           suggestion={suggestInvoice(data.invoices, auto.data, today)}
-          tariffName={latestTariff ? tariffName(latestTariff) : "—"}
+          tariffName={currentTariff}
           onClose={() => setDialog(null)}
         />
       ) : null}
