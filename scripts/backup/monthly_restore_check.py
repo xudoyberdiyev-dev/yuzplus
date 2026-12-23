@@ -266,7 +266,8 @@ class Railway:
         body = json.dumps({"query": query, "variables": variables or {}}).encode()
         req = urllib.request.Request(API_URL, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            # API_URL — oʻzgarmas https manzil (Railway GraphQL)
+            with urllib.request.urlopen(req, timeout=60) as resp:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
                 data = json.loads(resp.read())
         except urllib.error.HTTPError as e:
             raise RailwayError(f"Railway API HTTP {e.code}") from None
@@ -636,7 +637,8 @@ def cmd_notify() -> int:
     mask(token)
     data = urllib.parse.urlencode({"chat_id": chat, "text": text, "disable_web_page_preview": "true"}).encode()
     try:
-        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=30):
+        # manzil oʻzgarmas https (Telegram Bot API), faqat token qoʻshiladi
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=30):  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             pass
     except urllib.error.URLError as e:
         print(f"::warning::Telegram xabari yuborilmadi ({getattr(e, 'code', '') or 'tarmoq'})")
