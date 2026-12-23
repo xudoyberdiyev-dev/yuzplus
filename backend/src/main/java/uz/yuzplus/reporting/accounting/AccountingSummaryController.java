@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.CurrentActor;
 
 /** V2-M3: Buxgalteriya paneli — faktura navbati ruxsati (invoices.view: Direktor, Admin, Filial rahbari, Buxgalter). */
@@ -26,11 +28,13 @@ class AccountingSummaryController {
     private final AccountingSummary summary;
     private final CurrentActor currentActor;
     private final Clock clock;
+    private final Features features;
 
-    AccountingSummaryController(AccountingSummary summary, CurrentActor currentActor, Clock clock) {
+    AccountingSummaryController(AccountingSummary summary, CurrentActor currentActor, Clock clock, Features features) {
         this.summary = summary;
         this.currentActor = currentActor;
         this.clock = clock;
+        this.features = features;
     }
 
     @GetMapping("/api/accounting/summary")
@@ -41,6 +45,8 @@ class AccountingSummaryController {
     AccountingSummary.AccountingSummaryView get(
             @RequestParam(required = false) @Schema(description = "YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent)") String month,
             @RequestParam(required = false) Long branchId, Authentication auth) {
+        // V2: faqat «Yangi imkoniyatlar» kaliti yoqilganda (kalit oʻchiq — 403 feature.off)
+        features.require(Feature.NEW_FEATURES);
         YearMonth m;
         try {
             m = month == null || month.isBlank()

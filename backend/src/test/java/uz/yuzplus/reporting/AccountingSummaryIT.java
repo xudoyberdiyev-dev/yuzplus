@@ -219,8 +219,21 @@ class AccountingSummaryIT {
         invoiceTask(b, order(b, wz[0], cust, who.id(), "CANCELLED"), at(d, 12), null);
     }
 
+    private void newFeatures(boolean on) {
+        jdbc.sql("UPDATE company_feature SET enabled = :on WHERE key = 'new_features'").param("on", on).update();
+    }
+
     @Test
     void monthTotalsBranchWallAndCost() throws Exception {
+        newFeatures(true);
+        try {
+            scenario();
+        } finally {
+            newFeatures(false);
+        }
+    }
+
+    private void scenario() throws Exception {
         long b = branch();
         long other = branch();
         Session accountant = loginAs("ACCOUNTANT", b);
@@ -309,5 +322,11 @@ class AccountingSummaryIT {
         // Ruxsatsiz rol — 403
         Session cashier = loginAs("CASHIER", b);
         mvc.perform(get("/api/accounting/summary").cookie(cashier.cookie())).andExpect(status().isForbidden());
+
+        // «Yangi imkoniyatlar» kaliti oʻchiq — ruxsati bor buxgalterga ham 403 feature.off
+        newFeatures(false);
+        mvc.perform(get("/api/accounting/summary").param("month", month.toString()).cookie(accountant.cookie()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("feature.off"));
     }
 }

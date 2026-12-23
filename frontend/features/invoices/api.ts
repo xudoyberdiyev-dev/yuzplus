@@ -35,7 +35,7 @@ export function invoiceFilterFromParams(p: Pick<URLSearchParams, "get">): Invoic
   const branch = Number(p.get("branchId"));
   return {
     status,
-    branchId: Number.isInteger(branch) && branch > 0 ? branch : null,
+    branchId: Number.isSafeInteger(branch) && branch > 0 ? branch : null,
     from: from && ISO_DAY.test(from) ? from : null,
     to: to && ISO_DAY.test(to) ? to : null,
     q: "",
