@@ -1,1 +1,1 @@
-▶️ 100+: 06:06 sessiya boshlandi — reja: mobile CI (domutils audit) tuzatish; A — SA3-2 tuzatish+tekshiruv; B — INT-1 qoldig'i/INT tekshiruv
+▶️ 100+: 14:06 sessiya boshlandi — reja: A — SA3-3 2-qism (super admin toʻlovlar), B — INT-1 kichik tuzatishlar → V2-M3 Buxgalteriya paneli, C — TK-14 «Muammo yuborish»; 3 quruvchi + kod va xavfsizlik tekshiruvchilari
