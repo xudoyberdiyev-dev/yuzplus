@@ -236,6 +236,66 @@ public class PlatformAdmins {
         }
     }
 
+    /** Super admin kirishi: hisob boʻyicha urinishlar (login, email, parol, kod — bitta hisoblagich). */
+    static final int LOGIN_MAX_ATTEMPTS = 10;
+    static final java.time.Duration LOGIN_LOCK = java.time.Duration.ofMinutes(15);
+
+    static String throttleKey(Optional<Admin> admin, String login) {
+        return "platform-admin:" + admin.map(a -> String.valueOf(a.accountId())).orElse(login);
+    }
+
+    /** Tekshiruvdan OLDIN urinishni atomik hisoblaydi; yopiq boʻlsa yoki chegaradan oshsa — 429. */
+    void loginAcquire(String key, java.time.Instant now) {
+        var until = TenantContext.callPlatform(() -> {
+            var row = jdbc.sql("""
+                    INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
+                    ON CONFLICT (login) DO UPDATE SET
+                        failed_count = CASE WHEN t.locked_until > :now THEN t.failed_count ELSE t.failed_count + 1 END,
+                        updated_at = :now
+                    RETURNING failed_count, locked_until""")
+                    .param("k", key).param("now", java.sql.Timestamp.from(now))
+                    .query((rs, i) -> new Object[] {rs.getInt(1), rs.getTimestamp(2)})
+                    .single();
+            java.sql.Timestamp t = (java.sql.Timestamp) row[1];
+            if (t != null && t.toInstant().isAfter(now)) {
+                return t.toInstant();
+            }
+            return (Integer) row[0] > LOGIN_MAX_ATTEMPTS ? lockLogin(key, now) : null;
+        });
+        if (until != null) {
+            throw lockedError(until, now);
+        }
+    }
+
+    /** Muvaffaqiyatsiz urinish: chegaraga yetsa — hisob yopiladi (auditga yoziladi). */
+    void loginFailed(String key, java.time.Instant now, Long accountId, String ip) {
+        Integer failed = TenantContext.callPlatform(() -> jdbc.sql("SELECT failed_count FROM platform.login_throttle WHERE login = :k")
+                .param("k", key).query(Integer.class).optional().orElse(0));
+        if (failed >= LOGIN_MAX_ATTEMPTS) {
+            TenantContext.runPlatform(() -> lockLogin(key, now));
+            audit(accountId, "platform.loginLocked", null, Map.of("minutes", LOGIN_LOCK.toMinutes()), ip);
+            org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class).warn("Super admin kirishi yopildi: koʻp notoʻgʻri urinish (hisob {})", accountId);
+        }
+    }
+
+    void loginSucceeded(String key) {
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :k").param("k", key).update());
+    }
+
+    private java.time.Instant lockLogin(String key, java.time.Instant now) {
+        java.time.Instant until = now.plus(LOGIN_LOCK);
+        jdbc.sql("""
+                INSERT INTO platform.login_throttle AS t (login, failed_count, locked_until, updated_at) VALUES (:k, 0, :u, :now)
+                ON CONFLICT (login) DO UPDATE SET failed_count = 0, locked_until = :u, updated_at = :now""")
+                .param("k", key).param("u", java.sql.Timestamp.from(until)).param("now", java.sql.Timestamp.from(now)).update();
+        return until;
+    }
+
+    private static uz.yuzplus.shared.error.YuzplusException lockedError(java.time.Instant until, java.time.Instant now) {
+        long minutes = Math.max(1, (java.time.Duration.between(now, until).toSeconds() + 59) / 60);
+        return new uz.yuzplus.shared.error.YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "auth.locked", minutes);
+    }
+
     String newSecret() {
         return Totp.newSecret(random);
     }

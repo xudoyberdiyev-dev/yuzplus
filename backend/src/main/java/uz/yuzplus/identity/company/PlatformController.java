@@ -140,7 +140,10 @@ class PlatformController {
         this.jdbc = jdbc;
         this.tenants = tenants;
         this.clock = clock;
+        this.dummyHash = encoder.encode("yuzplus-platform-dummy");
     }
+
+    private final String dummyHash;
 
     @PostMapping("/login")
     @PreAuthorize("permitAll()")
@@ -150,29 +153,51 @@ class PlatformController {
             throw YuzplusException.conflict("platform.keyMissing");
         }
         String login = body.login().strip().toLowerCase(java.util.Locale.ROOT);
-        admins.throttle("login", request.getRemoteAddr(), login, 30, 10);
-        var admin = admins.find(login).filter(a -> encoder.matches(body.password(), a.passwordHash()))
-                .orElseThrow(() -> YuzplusException.unauthorized("auth.badCredentials"));
-        String secret = admins.secretOf(admin);
-        if (secret == null) {
+        String ip = request.getRemoteAddr();
+        admins.throttle("login", ip, null, 30, 0);
+        var now = clock.instant();
+        var found = admins.find(login);
+        String key = PlatformAdmins.throttleKey(found, login);
+        admins.loginAcquire(key, now);
+        // Login topilmasa ham parol tekshiruvi (javob vaqti bir xil)
+        boolean passwordOk = encoder.matches(body.password(), found.map(PlatformAdmins.Admin::passwordHash).orElse(dummyHash));
+        var admin = found.filter(a -> passwordOk).orElse(null);
+        Long accountId = found.map(PlatformAdmins.Admin::accountId).orElse(null);
+        String secret = admin == null ? null : admins.secretOf(admin);
+        if (admin != null && secret == null) {
+            admins.loginSucceeded(key);
             String fresh = admins.newSecret();
             request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, admin.accountId() + ":" + fresh);
             return new PlatformLoginResult(LoginStatus.SETUP, Totp.uri("100+", login, fresh), fresh);
         }
-        if (PlatformAdmins.looksLikeBackupCode(body.code())) {
-            Long left = admins.useBackupCode(admin.accountId(), body.code()).orElse(null);
-            if (left == null) {
-                admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), request.getRemoteAddr());
-                throw YuzplusException.unauthorized("platform.backupWrong");
-            }
-            establish(request, admin.accountId());
-            admins.audit(admin.accountId(), "platform.loginBackup", null, Map.of("left", left), request.getRemoteAddr());
-            return new PlatformLoginResult(LoginStatus.OK, null, null, null, left);
-        }
-        if (!Totp.verify(secret, body.code(), clock.instant().getEpochSecond())) {
-            admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), request.getRemoteAddr());
+        String code = body.code() == null ? "" : body.code().strip();
+        if (code.isEmpty()) {
+            // Kod bosqichiga — parol toʻgʻri-notoʻgʻriligi bildirilmaydi
+            admins.loginFailed(key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
+        if (admin == null) {
+            admins.loginFailed(key, now, accountId, ip);
+            throw YuzplusException.unauthorized("platform.loginWrong");
+        }
+        if (PlatformAdmins.looksLikeBackupCode(code)) {
+            Long left = admins.useBackupCode(admin.accountId(), code).orElse(null);
+            if (left == null) {
+                admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), ip);
+                admins.loginFailed(key, now, accountId, ip);
+                throw YuzplusException.unauthorized("platform.loginWrong");
+            }
+            admins.loginSucceeded(key);
+            establish(request, admin.accountId());
+            admins.audit(admin.accountId(), "platform.loginBackup", null, Map.of("left", left), ip);
+            return new PlatformLoginResult(LoginStatus.OK, null, null, null, left);
+        }
+        if (!Totp.verify(secret, code, now.getEpochSecond())) {
+            admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), ip);
+            admins.loginFailed(key, now, accountId, ip);
+            throw YuzplusException.unauthorized("platform.loginWrong");
+        }
+        admins.loginSucceeded(key);
         establish(request, admin.accountId());
         return new PlatformLoginResult(LoginStatus.OK, null, null);
     }

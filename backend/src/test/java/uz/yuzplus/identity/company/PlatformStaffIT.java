@@ -245,7 +245,7 @@ class PlatformStaffIT {
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(0))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodesLeft").value(9));
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(0))))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.backupWrong"));
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("olti@100plus.uz", codes.get(1).replace("-", "").toLowerCase(java.util.Locale.ROOT))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodesLeft").value(8));
@@ -401,6 +401,57 @@ class PlatformStaffIT {
         go.await();
         return mvc.perform(put("/api/platform/staff/" + target + "/role").with(csrf()).cookie(actor.cookie).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"role\":\"SUPPORT\",\"reason\":\"parallel sinov\"}")).andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void platformLoginAttemptsCountedPerAccount() throws Exception {
+        employee("sa-st-qulf");
+        long id = accountId("sa-st-qulf");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role, email) VALUES (:a, 'SALES', 'qulf@100plus.uz') ON CONFLICT DO NOTHING")
+                .param("a", id).update();
+        enroll("sa-st-qulf");
+        String wrongPassword = "{\"login\":\"sa-st-qulf\",\"password\":\"Boshqa-parol-1\"%s}";
+        // Parol va kod xatolari bir xil javob
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(wrongPassword.formatted("")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.codeWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null)))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.codeWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(wrongPassword.formatted(",\"code\":\"123456\"")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", "000000")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-yoq-hisob", "000000")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+
+        // Parallel urinishlar (login va email — bitta hisoblagich)
+        int n = 20;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        var go = new CountDownLatch(1);
+        try {
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < n; i++) {
+                String who = i % 2 == 0 ? "sa-st-qulf" : "qulf@100plus.uz";
+                futures.add(pool.submit(() -> {
+                    go.await();
+                    return mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(who, "000000"))).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            for (var f : futures) {
+                assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isIn(401, 429);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        long codeChecks = jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginCodeWrong'")
+                .param("a", id).query(Long.class).single();
+        assertThat(codeChecks).isLessThanOrEqualTo(PlatformAdmins.LOGIN_MAX_ATTEMPTS);
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginLocked'")
+                .param("a", id).query(Long.class).single()).isPositive();
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null)))
+                .andExpect(status().isTooManyRequests());
     }
 
     private record Session(Cookie cookie, String secret) {}

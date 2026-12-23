@@ -51,7 +51,7 @@ function useQrSvg(uri: string | null): string | null {
 /**
  * Super admin kirishi (design/superadmin «Kirish va 2FA»): login + parol → telefon ilovasi kodi.
  * Birinchi marta (ilova ulanmagan) — QR va qoʻlda kalit, ilova kodi bilan tasdiqlash.
- * Backend bitta soʻrovda login+parol+kodni tekshiradi: kodsiz soʻrov `platform.codeWrong` qaytarsa — parol toʻgʻri, kod bosqichiga oʻtamiz.
+ * Backend bitta soʻrovda login+parol+kodni tekshiradi: kodsiz soʻrov `platform.codeWrong` qaytarsa — kod bosqichiga oʻtamiz.
  */
 export function PlatformLogin({ initial }: { initial?: Step } = {}) {
   const t = useTranslations("platform");
