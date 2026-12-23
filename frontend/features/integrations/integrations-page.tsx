@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, PlugZap, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
+import { CalendarClock, KeyRound, PlugZap, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -23,8 +23,9 @@ import { useBranchStore } from "@/lib/stores/branch";
 import {
   type BranchIntegrations,
   type ConnectionView,
-  daysLeft,
+  expiryIcon,
   expiryTone,
+  keyDays,
   keyProblem,
   maskedKey,
   type Provider,
@@ -134,7 +135,7 @@ function ProviderCard({
   const [savingStrict, setSavingStrict] = useState(false);
   const st = statusOf(c);
   const name = t(`provider.${c.provider}`);
-  const days = daysLeft(c.keyExpiresAt);
+  const days = keyDays(c);
   const dTone = expiryTone(days);
   const hasKey = c.status !== "NOT_CONNECTED";
 
@@ -199,7 +200,11 @@ function ProviderCard({
                 {c.keyExpiresAt ? (
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <span className="tabular-nums">{formatDate(new Date(c.keyExpiresAt))}</span>
-                    {dTone && days !== null ? <Badge tone={dTone}>{days < 0 ? t("expired") : t("daysLeft", { days })}</Badge> : null}
+                    {dTone && days !== null ? (
+                      <Badge tone={dTone} icon={expiryIcon(dTone)}>
+                        {days < 0 ? t("expired") : t("daysLeft", { days })}
+                      </Badge>
+                    ) : null}
                   </span>
                 ) : (
                   <span className="text-text-secondary">{t("unknown")}</span>
@@ -216,11 +221,17 @@ function ProviderCard({
                 </>
               ) : null}
             </dl>
+            {c.keyExpiringSoon && c.keyExpiresAt ? (
+              <Alert tone="warning" icon={CalendarClock} title={t("expiringTitle", { date: formatDate(new Date(c.keyExpiresAt)) })}>
+                {t("expiringText")}
+              </Alert>
+            ) : null}
             {c.status === "ERROR" && c.lastError ? (
               <Alert tone="danger" title={t("lastErrorTitle")}>
                 {c.lastError}
               </Alert>
             ) : null}
+            {hasKey && c.provider === "ASL_BELGISI" ? <p className="text-caption text-text-secondary">{t("autoCheckNote")}</p> : null}
             {hasKey && c.provider === "ASL_BELGISI" ? (
               <Switch
                 label={t("strictLabel")}

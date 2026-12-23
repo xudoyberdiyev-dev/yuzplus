@@ -32909,9 +32909,18 @@
           "connectedBy" : {
             "type" : "string"
           },
+          "keyDaysLeft" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "INT-1: kalit muddati tugashiga necha kalendar kun qoldi (Toshkent vaqti; manfiy — tugagan)"
+          },
           "keyExpiresAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "keyExpiringSoon" : {
+            "type" : "boolean",
+            "description" : "INT-1: muddat tugashiga 14 kun yoki kamroq qoldi (hali tugamagan) — kalitni yangilash kerak"
           },
           "keyLast4" : {
             "type" : "string",
@@ -32941,7 +32950,7 @@
             "description" : "INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi"
           }
         },
-        "required" : [ "available", "provider", "status", "strictCodes" ]
+        "required" : [ "available", "keyExpiringSoon", "provider", "status", "strictCodes" ]
       },
       "Contact" : {
         "type" : "object",

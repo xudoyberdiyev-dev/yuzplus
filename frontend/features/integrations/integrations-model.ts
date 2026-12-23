@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, CircleDashed, Clock } from "lucide-react";
+import { CalendarClock, CircleAlert, CircleCheck, CircleDashed, Clock } from "lucide-react";
 import type { Tone } from "@/components/ui/badge";
 import type { LucideIcon } from "@/components/ui/icon";
 import type { components } from "@/lib/api/schema";
@@ -51,6 +51,16 @@ export function expiryTone(days: number | null): "warning" | "danger" | null {
   if (days === null) return null;
   if (days < 0) return "danger";
   return days <= EXPIRY_WARN_DAYS ? "warning" : null;
+}
+
+/** Muddat belgisi ikonkasi (holat = ikonka + soʻz + rang): tugagan — ogohlantirish doirasi, yaqin — kalendar-soat. */
+export function expiryIcon(tone: "warning" | "danger"): LucideIcon {
+  return tone === "danger" ? CircleAlert : CalendarClock;
+}
+
+/** Qolgan kunlar: server hisoblagani (Toshkent kuni), boʻlmasa — mahalliy hisob. */
+export function keyDays(c: Pick<ConnectionView, "keyDaysLeft" | "keyExpiresAt">, now: Date = new Date()): number | null {
+  return c.keyDaysLeft ?? daysLeft(c.keyExpiresAt, now);
 }
 
 /** Kiritilgan kalit: faqat koʻrinadigan ASCII (server bilan bir xil: `^[\x21-\x7E]{8,512}$`). */
