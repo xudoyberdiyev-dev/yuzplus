@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { daysLeft, expiryIcon, expiryTone, keyDays, keyProblem, maskedKey, statusOf } from "./integrations-model";
+import {
+  type BranchIntegrations,
+  type ConnectionView,
+  daysLeft,
+  expiryIcon,
+  expiryTone,
+  firstUrgentCard,
+  isKeyExpired,
+  isKeyUrgent,
+  keyDays,
+  keyProblem,
+  maskedKey,
+  statusOf,
+} from "./integrations-model";
 
 describe("integrations-model", () => {
   it("holat: ulangan / xato / ulanmagan / tez kunda", () => {
@@ -38,6 +51,40 @@ describe("integrations-model", () => {
     expect(keyDays({ keyDaysLeft: undefined, keyExpiresAt: "2027-01-21T10:00:00+05:00" }, now)).toBe(30);
     expect(keyDays({ keyDaysLeft: undefined, keyExpiresAt: undefined }, now)).toBeNull();
     expect(expiryIcon("warning")).not.toBe(expiryIcon("danger"));
+  });
+
+  const conn = (over: Partial<ConnectionView>): ConnectionView => ({
+    provider: "ASL_BELGISI",
+    available: true,
+    status: "CONNECTED",
+    strictCodes: false,
+    keyExpiringSoon: false,
+    ...over,
+  });
+
+  it("muddat tugagani: bugun ertalab tugagan (days = 0) ham", () => {
+    const now = new Date("2026-12-23T09:00:00+05:00");
+    expect(isKeyExpired(conn({ keyDaysLeft: 0, keyExpiresAt: "2026-12-23T07:00:00+05:00" }), now)).toBe(true);
+    expect(isKeyExpired(conn({ keyDaysLeft: 0, keyExpiresAt: "2026-12-23T20:00:00+05:00" }), now)).toBe(false);
+    expect(isKeyExpired(conn({ keyDaysLeft: 5, keyExpiresAt: "2026-12-28T12:00:00+05:00" }), now)).toBe(false);
+    expect(isKeyExpired(conn({ status: "ERROR", lastErrorCode: "integration.keyExpired" }), now)).toBe(true);
+    expect(isKeyUrgent(conn({ keyDaysLeft: 0, keyExpiresAt: "2026-12-23T07:00:00+05:00" }), now)).toBe(true);
+    expect(isKeyUrgent(conn({ status: "NOT_CONNECTED", keyExpiringSoon: true }), now)).toBe(false);
+  });
+
+  it("bitta asosiy tugma: faqat birinchi shoshilinch karta", () => {
+    const now = new Date("2026-12-23T09:00:00+05:00");
+    const branch = (id: number, connections: ConnectionView[]): BranchIntegrations => ({
+      branchId: id,
+      branchName: `F${id}`,
+      tin: "1",
+      connections,
+    });
+    const ok = conn({ keyDaysLeft: 60, keyExpiresAt: "2027-02-21T12:00:00+05:00" });
+    const soon = conn({ keyDaysLeft: 3, keyExpiresAt: "2026-12-26T12:00:00+05:00", keyExpiringSoon: true });
+    expect(firstUrgentCard([branch(1, [ok]), branch(2, [soon]), branch(3, [soon])], now)).toBe("2:ASL_BELGISI");
+    expect(firstUrgentCard([branch(1, [ok])], now)).toBeNull();
+    expect(firstUrgentCard([], now)).toBeNull();
   });
 
   it("kalit tekshiruvi", () => {

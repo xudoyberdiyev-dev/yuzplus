@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatMoney } from "@/lib/format";
 import { renderIntl as render } from "@/test/render";
-import type { BillingDebtorList, BillingOverview } from "@/features/platform/billing";
+import type { BillingDebtorList, BillingOverview, BillingPayment, BillingRefundResult } from "@/features/platform/billing";
 import { BillingScreen } from "./billing-screen";
 
 const state: { permissions: string[]; overview: BillingOverview | undefined; debtors: BillingDebtorList | undefined } = {
@@ -12,6 +12,8 @@ const state: { permissions: string[]; overview: BillingOverview | undefined; deb
   overview: undefined,
   debtors: undefined,
 };
+const calls: { pay: unknown[]; cancel: unknown[]; refund: unknown[] } = { pay: [], cancel: [], refund: [] };
+let refundResult: BillingRefundResult | null = null;
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/features/platform/platform-shell", () => ({ PlatformPage: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -22,6 +24,31 @@ vi.mock("@/features/platform/api", async (orig) => {
     usePlatformMe: () => ({ isSuccess: true, isError: false, data: { login: "egasi", permissions: state.permissions } }),
     useBillingOverview: () => ({ isError: false, data: state.overview, refetch: vi.fn() }),
     useBillingDebtors: () => ({ isError: false, data: state.debtors, refetch: vi.fn() }),
+    useCompanies: () => ({ isPending: false, data: { companies: [{ id: 7, name: "Shifo-Nur Farm", tin: "305482917" }] } }),
+    useCompanyBilling: (id: number | null) => ({
+      isPending: false,
+      isError: false,
+      data:
+        id == null
+          ? undefined
+          : {
+              balance: "0.00",
+              debt: "0.00",
+              advance: "0.00",
+              invoices: state.overview?.invoices ?? [],
+              payments: state.overview?.payments ?? [],
+            },
+      refetch: vi.fn(),
+    }),
+    useRecordPayment: () => ({ mutate: (v: unknown) => calls.pay.push(v), isPending: false }),
+    useCancelInvoice: () => ({ mutate: (v: unknown) => calls.cancel.push(v), isPending: false }),
+    useRefundPayment: () => ({
+      mutate: (v: unknown, o?: { onSuccess?: (r: BillingRefundResult) => void }) => {
+        calls.refund.push(v);
+        if (refundResult) o?.onSuccess?.(refundResult);
+      },
+      isPending: false,
+    }),
   };
 });
 
@@ -73,11 +100,32 @@ const debtors: BillingDebtorList = {
   ],
 };
 
+const payment: BillingPayment = {
+  id: 31,
+  companyId: 7,
+  amount: "1500000.00",
+  allocated: "1200000.00",
+  unallocated: "0.00",
+  refunded: "300000.00",
+  method: "BANK",
+  source: "MANUAL",
+  paidOn: "2026-12-05",
+  reference: "PP-77",
+  createdBy: "buxgalter",
+  createdAt: "2026-12-05T06:00:00Z",
+  allocations: [{ invoiceId: 1, invoiceNumber: "HF-2026-0412", amount: "1200000.00" }],
+  refunds: [{ id: 2, amount: "300000.00", refundedOn: "2026-12-06", reason: "ortiqcha", createdAt: "2026-12-06T06:00:00Z" }],
+};
+
 describe("SA3-3 /admin/billing", () => {
   beforeEach(() => {
     state.permissions = ["billing.view"];
     state.overview = overview;
     state.debtors = debtors;
+    calls.pay = [];
+    calls.cancel = [];
+    calls.refund = [];
+    refundResult = null;
   });
 
   it("KPI, hisob-fakturalar (holat), faqat koʻrish ogohlantirishi", () => {
@@ -116,5 +164,96 @@ describe("SA3-3 /admin/billing", () => {
     state.overview = undefined;
     render(<BillingScreen />);
     expect(document.querySelector("[aria-busy]")).not.toBeNull();
+  });
+
+  it("Sotuv (faqat koʻrish): eksport bor, «Toʻlovni qoʻlda kiritish» va «Bekor qilish» yoʻq; «tez kunda» belgisi", async () => {
+    render(<BillingScreen />);
+    expect(screen.getByRole("link", { name: /Excelga eksport/ })).toHaveAttribute(
+      "href",
+      "/api/platform/billing/export?from=2026-12-01&to=2026-12-31",
+    );
+    expect(screen.queryByRole("button", { name: /Toʻlovni qoʻlda kiritish/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId("billing-soon")).toHaveTextContent("Tez kunda");
+    await userEvent.click(screen.getByText("HF-2026-0412"));
+    expect(screen.getByTestId("invoice-drawer")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bekor qilish" })).not.toBeInTheDocument();
+  });
+
+  it("toʻlov oynasi: boʻsh forma yuborilmaydi (xatolar), toʻldirilgani yuboriladi", async () => {
+    state.permissions = ["billing.view", "billing.manage"];
+    const user = userEvent.setup();
+    render(<BillingScreen />);
+    await user.click(screen.getByRole("button", { name: /Toʻlovni qoʻlda kiritish/ }));
+    const dialog = screen.getByTestId("payment-dialog");
+    await user.click(screen.getByRole("combobox", { name: /Usul/ }));
+    expect(screen.getByRole("option", { name: /Payme.*Tez kunda/ })).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Toʻlovni kiritish" }));
+    expect(calls.pay).toHaveLength(0);
+    expect(dialog).toHaveTextContent("Kompaniya tanlanmagan");
+    expect(dialog).toHaveTextContent("Summa kiritilmagan");
+    await user.click(screen.getByRole("combobox", { name: /Kompaniya/ }));
+    await user.click(screen.getByRole("option", { name: /Shifo-Nur Farm/ }));
+    await user.type(screen.getByLabelText(/^Summa/), "1200000");
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "Toʻlovni kiritish" }));
+    expect(calls.pay).toEqual([
+      {
+        companyId: 7,
+        body: { amount: "1200000.00", method: "BANK", paidOn: "2026-12-23", reference: undefined, note: undefined, invoiceId: undefined },
+      },
+    ]);
+  });
+
+  it("hisob-faktura paneli: tarkib va taqsimot; bekor qilish sababsiz yuborilmaydi", async () => {
+    state.permissions = ["billing.view", "billing.manage"];
+    state.overview = { ...overview, payments: [payment] };
+    const user = userEvent.setup();
+    render(<BillingScreen />);
+    await user.click(screen.getByText("HF-2026-0412"));
+    expect(screen.getByTestId("invoice-payments")).toHaveTextContent("PP-77");
+    await user.click(screen.getByRole("button", { name: "Bekor qilish" }));
+    const dialog = screen.getByTestId("cancel-dialog");
+    const confirm = screen.getAllByRole("button", { name: "Bekor qilish" }).at(-1)!;
+    await user.click(confirm);
+    expect(calls.cancel).toHaveLength(0);
+    expect(dialog).toHaveTextContent("Sababni yozing");
+    await user.type(screen.getByLabelText(/Sabab/), "davr xato");
+    await user.click(confirm);
+    expect(calls.cancel).toEqual([{ id: 1, reason: "davr xato" }]);
+  });
+
+  it("toʻlovni qaytarish: summa chegarasi, sabab majburiy, qayta ochilgan hisob-faktura ogohlantirishi", async () => {
+    state.permissions = ["billing.view", "billing.manage"];
+    state.overview = { ...overview, payments: [payment] };
+    refundResult = {
+      payment: { ...payment, refunded: "1500000.00" },
+      reopenedInvoices: [{ id: 1, number: "HF-2026-0412", dueDate: "2026-12-10", remaining: "1200000.00", daysOverdue: 13 }],
+      suspendNotBefore: "2027-01-06",
+    };
+    const user = userEvent.setup();
+    render(<BillingScreen />);
+    await user.click(screen.getByRole("tab", { name: /Toʻlovlar/ }));
+    await user.click(screen.getByText("PP-77"));
+    expect(screen.getByTestId("payment-refunds")).toHaveTextContent("ortiqcha");
+    await user.click(screen.getByRole("button", { name: "Toʻlovni qaytarish" }));
+    const dialog = screen.getByTestId("refund-dialog");
+    const amount = screen.getByLabelText(/Qaytariladigan summa/);
+    await user.clear(amount);
+    await user.type(amount, "1300000");
+    await user.tab();
+    const confirm = screen.getAllByRole("button", { name: "Toʻlovni qaytarish" }).at(-1)!;
+    await user.click(confirm);
+    expect(calls.refund).toHaveLength(0);
+    expect(dialog).toHaveTextContent("Summa toʻlovdan oshib ketdi");
+    expect(dialog).toHaveTextContent("Sababni yozing");
+    await user.clear(amount);
+    await user.type(amount, "1200000");
+    await user.tab();
+    await user.type(screen.getByLabelText(/Sabab/), "shartnoma qisqardi");
+    await user.click(confirm);
+    expect(calls.refund).toEqual([{ id: 31, amount: "1200000.00", reason: "shartnoma qisqardi" }]);
+    expect(screen.getByText("Hisob-faktura qayta ochildi")).toBeInTheDocument();
+    expect(document.body.textContent).toContain("06.01.2027");
   });
 });
