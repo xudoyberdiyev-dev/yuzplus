@@ -563,3 +563,30 @@ export function useResetPassword() {
     },
   });
 }
+
+/** SA3-3: barcha kompaniyalar boʻyicha billing (KPI, davr ichidagi hisob-fakturalar va toʻlovlar) — billing.view. */
+export const platformBillingOverviewKey = (from: string, to: string) => ["platform", "billing", "overview", from, to] as const;
+export const PLATFORM_BILLING_DEBTORS_KEY = ["platform", "billing", "debtors"] as const;
+
+export function useBillingOverview(range: { from: string; to: string } | null, enabled: boolean) {
+  return useQuery({
+    queryKey: platformBillingOverviewKey(range?.from ?? "", range?.to ?? ""),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/platform/billing/overview", {
+          params: { query: range ? { from: range.from, to: range.to } : {} },
+        }),
+      ),
+    enabled,
+    retry: (count, e) => !(e instanceof ApiError && e.isClientError) && count < 2,
+  });
+}
+
+export function useBillingDebtors(enabled: boolean) {
+  return useQuery({
+    queryKey: PLATFORM_BILLING_DEBTORS_KEY,
+    queryFn: () => unwrap(api.GET("/api/platform/billing/debtors")),
+    enabled,
+    retry: (count, e) => !(e instanceof ApiError && e.isClientError) && count < 2,
+  });
+}

@@ -1,0 +1,261 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, FileText, Info, Users, Wallet } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DayField } from "@/components/ui/day-field";
+import { Icon } from "@/components/ui/icon";
+import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { Table, type TableColumn } from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
+import { formatIsoDate } from "@/features/counterparties/api";
+import { hasPlatformPermission, useBillingDebtors, useBillingOverview, usePlatformMe } from "@/features/platform/api";
+import {
+  DEBTOR_STAGE,
+  INVOICE_STATUS,
+  PAYMENT_METHOD,
+  companyNames,
+  paymentInvoices,
+  shiftMonth,
+  type BillingDebtor,
+  type BillingInvoice,
+  type BillingPayment,
+  type BillingTab,
+} from "@/features/platform/billing";
+import { PlatformPage } from "@/features/platform/platform-shell";
+import { ApiError } from "@/lib/api/client";
+import { formatMoney } from "@/lib/format";
+
+const LIMIT = 500;
+
+/** SA3-3 (1-qism): «Toʻlovlar va hisob-fakturalar» — faqat koʻrish (KPI, hisob-fakturalar, toʻlovlar, qarzdorlar). */
+export function BillingScreen() {
+  const t = useTranslations("platform");
+  const router = useRouter();
+  const me = usePlatformMe();
+  const unauthorized = me.error instanceof ApiError && me.error.isUnauthorized;
+  const canView = me.data ? hasPlatformPermission(me.data, "billing.view") : false;
+  const canManage = me.data ? hasPlatformPermission(me.data, "billing.manage") : false;
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [tab, setTab] = useState<BillingTab>("invoices");
+  const overview = useBillingOverview(range, me.isSuccess && canView);
+  const debtors = useBillingDebtors(me.isSuccess && canView);
+
+  useEffect(() => {
+    if (unauthorized) router.replace("/admin/login");
+  }, [unauthorized, router]);
+
+  const data = overview.data;
+  const current = range ?? (data ? { from: data.from, to: data.to } : null);
+  const name = companyNames(data);
+  const forbidden = (me.isSuccess && !canView) || (overview.error instanceof ApiError && overview.error.isForbidden);
+
+  const kpis = [
+    { key: "received", label: t("blKpiReceived"), hint: t("blKpiReceivedHint"), value: data?.received, tone: "text-success" },
+    { key: "expected", label: t("blKpiExpected"), hint: t("blKpiExpectedHint"), value: data?.expected, tone: "text-text-primary" },
+    { key: "debt", label: t("blKpiDebt"), hint: t("blKpiDebtHint"), value: data?.debt, tone: "text-danger" },
+    { key: "advance", label: t("blKpiAdvance"), hint: t("blKpiAdvanceHint"), value: data?.advance, tone: "text-text-primary" },
+  ];
+
+  const invoiceColumns: TableColumn<BillingInvoice>[] = [
+    { key: "number", title: t("blColNumber"), mono: true, width: 150 },
+    { key: "company", title: t("blColCompany"), wrap: true, render: (r) => name(r.companyId) },
+    {
+      key: "period",
+      title: t("blColPeriod"),
+      hideBelow: "xl",
+      render: (r) => `${formatIsoDate(r.periodStart)} – ${formatIsoDate(r.periodEnd)}`,
+    },
+    { key: "amount", title: t("blColAmount"), align: "right", render: (r) => formatMoney(r.amount) },
+    { key: "remaining", title: t("blColRemaining"), align: "right", render: (r) => formatMoney(r.remaining) },
+    { key: "due", title: t("blColDue"), render: (r) => formatIsoDate(r.dueDate) },
+    {
+      key: "status",
+      title: t("blColStatus"),
+      render: (r) => {
+        const s = INVOICE_STATUS[r.status];
+        return (
+          <Badge tone={s.tone} icon={s.icon}>
+            {t(s.label)}
+          </Badge>
+        );
+      },
+    },
+  ];
+
+  const paymentColumns: TableColumn<BillingPayment>[] = [
+    { key: "date", title: t("blColDate"), width: 110, render: (r) => formatIsoDate(r.paidOn) },
+    { key: "company", title: t("blColCompany"), wrap: true, render: (r) => name(r.companyId) },
+    {
+      key: "invoices",
+      title: t("blColNumber"),
+      mono: true,
+      hideBelow: "xl",
+      render: (r) => paymentInvoices(r).join(", ") || "—",
+    },
+    { key: "amount", title: t("blColAmount"), align: "right", render: (r) => formatMoney(r.amount) },
+    { key: "unallocated", title: t("blColUnallocated"), align: "right", render: (r) => formatMoney(r.unallocated) },
+    { key: "refunded", title: t("blColRefunded"), align: "right", hideBelow: "2xl", render: (r) => formatMoney(r.refunded) },
+    { key: "method", title: t("blColMethod"), render: (r) => t(PAYMENT_METHOD[r.method]) },
+    { key: "reference", title: t("blColReference"), mono: true, hideBelow: "xl", render: (r) => r.reference ?? "—" },
+  ];
+
+  const debtorColumns: TableColumn<BillingDebtor>[] = [
+    { key: "company", title: t("blColCompany"), wrap: true, render: (r) => r.companyName },
+    {
+      key: "stage",
+      title: t("blColStatus"),
+      render: (r) => {
+        const s = DEBTOR_STAGE[r.stage];
+        return (
+          <Badge tone={s.tone} icon={s.icon}>
+            {t(s.label)}
+          </Badge>
+        );
+      },
+    },
+    { key: "debt", title: t("blColDebt"), align: "right", render: (r) => formatMoney(r.debt) },
+    { key: "overdue", title: t("blColOverdue"), align: "right", hideBelow: "xl", render: (r) => formatMoney(r.overdueDebt) },
+    { key: "invoice", title: t("blColNumber"), mono: true, hideBelow: "xl", render: (r) => r.oldestInvoiceNumber },
+    { key: "days", title: t("blColDays"), align: "right", render: (r) => t("blDays", { n: r.daysOverdue }) },
+    {
+      key: "suspendOn",
+      title: t("blColSuspendOn"),
+      render: (r) => (r.suspendOn ? formatIsoDate(r.suspendOn) : t("blNoSuspend")),
+    },
+  ];
+
+  const loadingRows = (
+    <div className="flex flex-col gap-[8px] p-[16px]" aria-busy>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Skeleton key={i} className="h-[40px] w-full" />
+      ))}
+    </div>
+  );
+
+  function body() {
+    if (tab === "debtors") {
+      if (debtors.isError) return <ErrorState error={debtors.error} onRetry={() => void debtors.refetch()} />;
+      if (!debtors.data) return loadingRows;
+      return (
+        <Table
+          caption={t("blTabDebtors")}
+          columns={debtorColumns}
+          rows={debtors.data.debtors}
+          rowKey={(r) => String(r.companyId)}
+          emptyState={<EmptyState icon={Users} title={t("blEmptyDebtors")} description={t("blEmptyDebtorsText")} />}
+        />
+      );
+    }
+    if (overview.isError) return <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />;
+    if (!data) return loadingRows;
+    return tab === "invoices" ? (
+      <Table
+        caption={t("blTabInvoices")}
+        columns={invoiceColumns}
+        rows={data.invoices}
+        rowKey={(r) => String(r.id)}
+        emptyState={<EmptyState icon={FileText} title={t("blEmptyInvoices")} description={t("blEmptyInvoicesText")} />}
+      />
+    ) : (
+      <Table
+        caption={t("blTabPayments")}
+        columns={paymentColumns}
+        rows={data.payments}
+        rowKey={(r) => String(r.id)}
+        emptyState={<EmptyState icon={Wallet} title={t("blEmptyPayments")} description={t("blEmptyPaymentsText")} />}
+      />
+    );
+  }
+
+  const shown = tab === "invoices" ? data?.invoices.length : tab === "payments" ? data?.payments.length : undefined;
+
+  return (
+    <PlatformPage login={me.data?.login} active="billing">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[16px] md:p-[24px]">
+        <div className="flex min-w-0 flex-col gap-[4px]">
+          <h1 className="text-page-title">{t("blTitle")}</h1>
+          <p className="text-body text-text-secondary">{t("blSub")}</p>
+        </div>
+        {me.isError && !unauthorized ? (
+          <ErrorState error={me.error} onRetry={() => void me.refetch()} />
+        ) : forbidden ? (
+          <div className="rounded-card border border-border bg-surface">
+            <ForbiddenState description={t("blForbidden")} />
+          </div>
+        ) : (
+          <>
+            {me.isSuccess && !canManage ? (
+              <p className="flex items-start gap-[8px] rounded-card bg-info-bg px-[12px] py-[10px] text-table text-info">
+                <Icon icon={Info} size={16} className="mt-[2px] shrink-0" />
+                {t("blViewOnly")}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-end gap-[8px]">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={ChevronLeft}
+                aria-label={t("blPrevMonth")}
+                disabled={!current}
+                onClick={() => current && setRange(shiftMonth(current.from, -1))}
+              />
+              <DayField
+                label={t("blFrom")}
+                value={current?.from ?? null}
+                invalid={t("blDateInvalid")}
+                onApply={(iso) => iso && current && setRange({ from: iso, to: current.to < iso ? iso : current.to })}
+              />
+              <DayField
+                label={t("blTo")}
+                value={current?.to ?? null}
+                invalid={t("blDateInvalid")}
+                onApply={(iso) => iso && current && setRange({ from: current.from > iso ? iso : current.from, to: iso })}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={ChevronRight}
+                aria-label={t("blNextMonth")}
+                disabled={!current}
+                onClick={() => current && setRange(shiftMonth(current.from, 1))}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-4">
+              {kpis.map((k) => (
+                <div key={k.key} className="flex flex-col gap-[4px] rounded-card border border-border bg-surface p-[16px]">
+                  <span className="text-table text-text-secondary">{k.label}</span>
+                  {k.value === undefined ? (
+                    <Skeleton className="h-[28px] w-[160px]" />
+                  ) : (
+                    <span className={`text-section-title tabular-nums ${k.tone}`}>
+                      {formatMoney(k.value)} <span className="text-table text-text-secondary">{t("blSum")}</span>
+                    </span>
+                  )}
+                  <span className="text-caption text-text-secondary">{k.hint}</span>
+                </div>
+              ))}
+            </div>
+            <Tabs
+              aria-label={t("blTitle")}
+              value={tab}
+              onChange={(k) => setTab(k as BillingTab)}
+              items={[
+                { key: "invoices", label: t("blTabInvoices"), count: data?.invoices.length },
+                { key: "payments", label: t("blTabPayments"), count: data?.payments.length },
+                { key: "debtors", label: t("blTabDebtors"), alert: debtors.data?.debtors.length },
+              ]}
+            />
+            <div className="overflow-x-auto rounded-card border border-border bg-surface">{body()}</div>
+            {shown !== undefined && shown >= LIMIT ? (
+              <p className="text-caption text-text-secondary">{t("blLimit", { n: LIMIT })}</p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </PlatformPage>
+  );
+}
