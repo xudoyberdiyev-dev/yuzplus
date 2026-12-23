@@ -4,6 +4,9 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,6 +48,11 @@ class IntegrationConnections {
 
     /** Kalit: faqat koʻrinadigan ASCII (HTTP sarlavhasiga xavfsiz), 8–512 belgi. */
     static final Pattern KEY_PATTERN = Pattern.compile("^[\\x21-\\x7E]{8,512}$");
+
+    /** INT-1: kalit muddati tugashiga shuncha kun (yoki kamroq) qolganda ogohlantiriladi (INT-reja 3-boʻlim). */
+    static final int EXPIRY_WARN_DAYS = 14;
+
+    static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -145,12 +153,30 @@ class IntegrationConnections {
 
     private ConnectionView view(Provider p, Optional<Row> row) {
         if (row.isEmpty()) {
-            return new ConnectionView(p, p.available(), Status.NOT_CONNECTED, null, null, null, null, null, null, null, false);
+            return new ConnectionView(p, p.available(), Status.NOT_CONNECTED, null, null, null, null, null, null, null, false, null, false);
         }
         Row r = row.get();
         String error = r.error() == null ? null : texts.find(r.error()).orElse(texts.get("integration.providerError"));
+        Instant now = clock.instant();
+        Integer days = r.cipher() == null ? null : daysLeft(r.expiresAt(), now);
         return new ConnectionView(p, p.available(), r.status(), r.last4(), r.expiresAt(), r.checkedAt(), error, r.error(), r.connectedBy(),
-                r.connectedAt(), r.strictCodes());
+                r.connectedAt(), r.strictCodes(), days, expiringSoon(r.expiresAt(), now));
+    }
+
+    /** Muddat tugashiga necha kalendar kun qoldi (Toshkent kuni boʻyicha: 01.01.2027 − 22.12.2026 = 10); muddat nomaʼlum — null. */
+    static Integer daysLeft(Instant expiresAt, Instant now) {
+        if (expiresAt == null) {
+            return null;
+        }
+        LocalDate end = LocalDate.ofInstant(expiresAt, TASHKENT);
+        LocalDate today = LocalDate.ofInstant(now, TASHKENT);
+        return Math.toIntExact(ChronoUnit.DAYS.between(today, end));
+    }
+
+    /** Hali tugamagan, lekin ≤ 14 kun qolgan. */
+    static boolean expiringSoon(Instant expiresAt, Instant now) {
+        Integer d = daysLeft(expiresAt, now);
+        return d != null && expiresAt.isAfter(now) && d <= EXPIRY_WARN_DAYS;
     }
 
     // --- yozish ---
@@ -437,6 +463,90 @@ class IntegrationConnections {
             log.warn("Integratsiya kaliti ochilmadi: filial {}, {}", branchId, p);
             throw new ProviderException("integration.keyUnreadable", null);
         }
+    }
+
+    // --- INT-1: kalit muddati nazorati (AslKeyExpiryWatch — kunlik rejali vazifa) ---
+
+    /**
+     * Kunlik avtomatik tekshiruv: kaliti saqlangan Asl Belgisi ulanishlari (faol filiallar), oxirgi tekshiruvi {@code minInterval}
+     * dan eski boʻlganlari — har biriga bitta {@code api-keys/check} soʻrovi (rasmiy cheklov 100 / sutka; qoʻlda tekshiruv ham
+     * hisobga olinadi — yaqinda tekshirilgan boʻlsa soʻrov ketmaydi). Natija INT-0 «tekshirish» bilan bir xil yoziladi (auditda,
+     * tizim nomidan). Qaytaradi — yuborilgan soʻrovlar soni.
+     */
+    int autoCheck(Duration minInterval) {
+        Provider p = Provider.ASL_BELGISI;
+        if (!p.available() || vault.cipher().isEmpty()) {
+            return 0;
+        }
+        List<Branch> due = jdbc.sql("""
+                SELECT b.id, b.name, b.tin FROM integration_connection c JOIN branch b ON b.id = c.branch_id
+                WHERE c.provider = :p AND c.key_cipher IS NOT NULL AND b.active
+                  AND (c.last_checked_at IS NULL OR c.last_checked_at < :since)
+                ORDER BY b.id""")
+                .param("p", p.name())
+                .param("since", Timestamp.from(clock.instant().minus(minInterval)))
+                .query((rs, i) -> new Branch(rs.getLong("id"), rs.getString("name"), rs.getString("tin")))
+                .list();
+        int sent = 0;
+        for (Branch b : due) {
+            try {
+                runCheck(null, p, b);
+                sent++;
+            } catch (YuzplusException e) {
+                // shu daqiqada qoʻlda tekshirilgan (cheklov) yoki shu orada uzilgan — bugun qayta soʻralmaydi
+                log.info("Kalitni avtomatik tekshirish oʻtkazib yuborildi: filial {}, {} — {}", b.id(), p, e.getMessage());
+            }
+        }
+        return sent;
+    }
+
+    /**
+     * Muddati oʻtgan, lekin hali «Ulangan» kalitlar — tashqi soʻrovsiz «Xato: kalit muddati tugagan» ga oʻtadi (auditda, tizim
+     * nomidan). Qaytaradi — oʻtkazilganlar soni.
+     */
+    private record Expired(long branchId, String provider) {}
+
+    int markExpired() {
+        Integer n = tx.execute(s -> {
+            List<Expired> changed = jdbc.sql("""
+                    UPDATE integration_connection SET status = 'ERROR', last_error = 'integration.keyExpired', version = version + 1
+                    WHERE status = 'CONNECTED' AND key_cipher IS NOT NULL AND key_expires_at IS NOT NULL AND key_expires_at <= :now
+                    RETURNING branch_id, provider""")
+                    .param("now", Timestamp.from(clock.instant()))
+                    .query((rs, i) -> new Expired(rs.getLong("branch_id"), rs.getString("provider")))
+                    .list();
+            for (Expired c : changed) {
+                audit.record(AuditEntry.of("integration.check", "integration_connection", c.branchId() + ":" + c.provider())
+                        .change(Map.of("status", Status.CONNECTED.name()), Map.of("status", Status.ERROR.name(), "error", "integration.keyExpired")),
+                        null);
+                log.info("Integratsiya: filial {}, {} — kalit muddati tugadi", c.branchId(), c.provider());
+            }
+            return changed.size();
+        });
+        return n == null ? 0 : n;
+    }
+
+    /** Muddati {@code EXPIRY_WARN_DAYS} kun ichida tugaydigan yoki tugagan saqlangan kalit (faol filial). */
+    record ExpiringKey(long connectionId, long branchId, String branchName, Instant expiresAt) {}
+
+    List<ExpiringKey> expiringKeys() {
+        Instant now = clock.instant();
+        return jdbc.sql("""
+                SELECT c.id, c.branch_id, b.name, c.key_expires_at FROM integration_connection c JOIN branch b ON b.id = c.branch_id
+                WHERE c.provider = :p AND c.key_cipher IS NOT NULL AND c.key_expires_at IS NOT NULL AND c.key_expires_at < :limit AND b.active
+                ORDER BY c.key_expires_at, c.id""")
+                .param("p", Provider.ASL_BELGISI.name())
+                .param("limit", Timestamp.from(now.plus(Duration.ofDays(EXPIRY_WARN_DAYS + 1L))))
+                .query((rs, i) -> new ExpiringKey(rs.getLong("id"), rs.getLong("branch_id"), rs.getString("name"),
+                        rs.getTimestamp("key_expires_at").toInstant()))
+                .list()
+                .stream()
+                .filter(k -> !k.expiresAt().isAfter(now) || daysLeft(k.expiresAt(), now) <= EXPIRY_WARN_DAYS)
+                .toList();
+    }
+
+    Instant now() {
+        return clock.instant();
     }
 
     /** Kalitni ochib boʻlmadi (master-kalit almashgan, boshqa qator yoki buzilgan qiymat). */
