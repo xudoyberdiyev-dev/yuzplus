@@ -185,6 +185,7 @@ class PlatformAccessController {
             jdbc.sql("UPDATE platform.platform_password_reset SET used_at = now() WHERE id = :i").param("i", r.id()).update();
             // kompaniyalardagi ochiq seanslar ham (parol hamma kompaniyada bitta)
             jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :l").param("l", r.login()).update();
+            jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'REPLACED')").param("a", r.accountId()).query(Integer.class).single();
             jdbc.sql("""
                     UPDATE platform.platform_admin_session SET ended_at = now(), end_reason = 'ENDED'
                     WHERE account_id = :a AND ended_at IS NULL""").param("a", r.accountId()).update();

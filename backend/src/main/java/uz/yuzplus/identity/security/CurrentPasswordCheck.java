@@ -23,7 +23,7 @@ public class CurrentPasswordCheck {
     }
 
     public void verify(String login, BooleanSupplier matches) {
-        String key = "current-password:" + login;
+        String key = ThrottleKeys.of("current-password", login);
         Instant now = clock.instant();
         throttle.acquire(key, now);
         if (!matches.getAsBoolean()) {

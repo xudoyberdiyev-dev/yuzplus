@@ -32,18 +32,24 @@ final class Totp {
     }
 
     static boolean verify(String secret, String code, long epochSeconds) {
+        return matchedStep(secret, code, epochSeconds) >= 0;
+    }
+
+    /** Kod mos kelgan qadam (joriy ±1) yoki −1. Qadam bir marta ishlatilishi uchun chaqiruvchi uni saqlaydi. */
+    static long matchedStep(String secret, String code, long epochSeconds) {
         if (secret == null || code == null || !code.strip().matches("\\d{6}")) {
-            return false;
+            return -1;
         }
         String c = code.strip();
         long step = epochSeconds / STEP_SECONDS;
+        long found = -1;
         for (long s = step - 1; s <= step + 1; s++) {
             if (java.security.MessageDigest.isEqual(code(secret, s).getBytes(java.nio.charset.StandardCharsets.US_ASCII),
                     c.getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
-                return true;
+                found = s;
             }
         }
-        return false;
+        return found;
     }
 
     static String code(String secret, long step) {

@@ -27,7 +27,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * {@code YUZPLUS_PLATFORM_SECRET_KEY} (faqat env; berilmagan boʻlsa super admin kira olmaydi).
  */
 @Component("platformAdmins")
-public class PlatformAdmins {
+public class PlatformAdmins implements org.springframework.boot.ApplicationRunner {
 
     static final String SESSION_ATTR = "YUZPLUS_PLATFORM_ADMIN";
     static final String PENDING_ATTR = "YUZPLUS_PLATFORM_TOTP_PENDING";
@@ -58,6 +58,34 @@ public class PlatformAdmins {
         this.tx = tx;
         this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(java.util.Locale.ROOT);
         this.key = secretKey == null || secretKey.isBlank() ? null : sha256(secretKey);
+    }
+
+    /**
+     * Ishga tushishda: Egasi logini platformaga ajratiladi (boshqa kompaniyada xodim boʻla olmaydi) va hisob mavjud boʻlsa —
+     * {@code platform_admin} qatori yaratiladi (kirish maʼlumotlari kompaniya ichida tiklanmaydi).
+     */
+    @Override
+    public void run(org.springframework.boot.ApplicationArguments args) {
+        if (ownerLogin.isEmpty()) {
+            return;
+        }
+        TenantContext.runPlatform(() -> {
+            jdbc.sql("INSERT INTO platform.reserved_login (login) VALUES (:l) ON CONFLICT (login) DO NOTHING").param("l", ownerLogin).update();
+            ensureOwnerRow();
+        });
+    }
+
+    /** Egasi hisobi (faqat 1-kompaniya aʼzosi yoki aʼzoligi yoʻq) → {@code platform_admin}. */
+    private void ensureOwnerRow() {
+        jdbc.sql("""
+                INSERT INTO platform.platform_admin (account_id) SELECT a.id FROM platform.account a WHERE a.login = :l
+                  AND NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id <> 1)
+                ON CONFLICT (account_id) DO NOTHING""").param("l", ownerLogin).update();
+    }
+
+    /** Sozlamadagi Egasi logini (kichik harf; berilmagan — boʻsh). */
+    public String ownerLogin() {
+        return ownerLogin;
     }
 
     boolean configured() {
@@ -149,9 +177,7 @@ public class PlatformAdmins {
     Optional<Admin> find(String login) {
         return TenantContext.callPlatform(() -> {
             if (!ownerLogin.isEmpty() && ownerLogin.equals(login)) {
-                jdbc.sql("""
-                        INSERT INTO platform.platform_admin (account_id) SELECT id FROM platform.account WHERE login = :l
-                        ON CONFLICT (account_id) DO NOTHING""").param("l", login).update();
+                ensureOwnerRow();
             }
             return jdbc.sql("""
                     SELECT a.id, a.login, a.password_hash, a.totp_secret FROM platform.account a
@@ -236,13 +262,14 @@ public class PlatformAdmins {
         }
     }
 
-    /** Super admin kirishi: hisob boʻyicha urinishlar (login, email, parol, kod — bitta hisoblagich). */
+    /** Super admin kirishi: hisob va IP boʻyicha urinishlar (login, email, parol, kod — bitta hisoblagich). */
     static final int LOGIN_MAX_ATTEMPTS = 10;
     static final java.time.Duration LOGIN_LOCK = java.time.Duration.ofMinutes(15);
 
-    static String throttleKey(Optional<Admin> admin, String login) {
-        return admin.map(a -> "platform-admin:id:" + a.accountId())
-                .orElseGet(() -> "platform-admin:login:" + login.strip().toLowerCase(java.util.Locale.ROOT));
+    /** Hisob (yoki notanish login) va IP juftligi — boshqa manzildan urinishlar Egasini yopib qoʻya olmaydi. */
+    static String throttleKey(Optional<Admin> admin, String login, String ip) {
+        String subject = admin.map(a -> "id:" + a.accountId()).orElseGet(() -> "login:" + login.strip().toLowerCase(java.util.Locale.ROOT));
+        return uz.yuzplus.identity.security.ThrottleKeys.of("platform-login", subject, ip == null ? "" : ip);
     }
 
     /** Ilovani ulash davomida tasdiqlash kodi urinishlari (bitta kutilayotgan sir uchun). */
@@ -250,7 +277,7 @@ public class PlatformAdmins {
 
     /**
      * Telefon ilovasi ulanmagan hisobga kirishda ulash (SETUP) beriladimi: faqat (a) muhitdagi Egasi hisobi hali hech qachon
-     * ulamagan boʻlsa, yoki (b) soʻnggi 48 soatda taklif qabul qilingan yoki Egasi 2FA’ni qayta oʻrnatgan va shundan keyin
+     * ulamagan boʻlsa (va parolni oʻzi oʻrnatgan — vaqtinchalik parol bilan emas), yoki (b) soʻnggi 48 soatda taklif qabul qilingan yoki Egasi 2FA’ni qayta oʻrnatgan va shundan keyin
      * ilova hali ulanmagan boʻlsa (bir martalik ruxsat).
      */
     boolean setupAllowed(Admin admin) {
@@ -264,7 +291,8 @@ public class PlatformAdmins {
                         WHERE x.action = 'platform.staffTotpReset' AND x.details ->> 'account' = CAST(:a AS text)) s),
                 e AS (SELECT max(occurred_at) AS at FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.totpEnrolled')
                 SELECT CASE
-                    WHEN CAST(:owner AS boolean) AND e.at IS NULL THEN true
+                    WHEN CAST(:owner AS boolean) AND e.at IS NULL
+                        THEN NOT (SELECT a.must_change_password FROM platform.account a WHERE a.id = :a)
                     WHEN g.at IS NULL OR g.at <= now() - interval '48 hours' THEN false
                     ELSE e.at IS NULL OR e.at < g.at END
                 FROM g, e""").param("a", admin.accountId()).param("owner", owner).query(Boolean.class).single());
@@ -334,9 +362,16 @@ public class PlatformAdmins {
         return Totp.newSecret(random);
     }
 
-    void saveSecret(long accountId, String secret) {
-        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s WHERE id = :a")
-                .param("s", encrypt(secret)).param("a", accountId).update());
+    void saveSecret(long accountId, String secret, long usedStep) {
+        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s, totp_last_step = :t WHERE id = :a")
+                .param("s", encrypt(secret)).param("t", usedStep).param("a", accountId).update());
+    }
+
+    /** Ilova kodi qadami bir marta: shu yoki oldingi qadam ishlatilgan boʻlsa — false (parallel ikki soʻrovdan bittasi oʻtadi). */
+    boolean useTotpStep(long accountId, long step) {
+        return step >= 0 && TenantContext.callPlatform(() -> jdbc.sql("""
+                UPDATE platform.account SET totp_last_step = :t WHERE id = :a AND (totp_last_step IS NULL OR totp_last_step < :t)""")
+                .param("t", step).param("a", accountId).update()) == 1;
     }
 
     String decryptSecret(String stored) {

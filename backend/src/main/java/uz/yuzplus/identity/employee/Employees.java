@@ -107,8 +107,13 @@ public class Employees {
 
     private final PasswordPolicy passwords;
 
+    /** Sozlamadagi platforma Egasi logini — kompaniya ichida unga tegishli kirish maʼlumotlari oʻzgartirilmaydi. */
+    private final String ownerLogin;
+
     Employees(JdbcClient jdbc, PasswordEncoder encoder, AuditLog audit, Warehouses warehouses, CashierAssignments cashiers,
-            @Value("${yuzplus.employees.limit:40}") int limit, PasswordPolicy passwords) {
+            @Value("${yuzplus.employees.limit:40}") int limit, PasswordPolicy passwords,
+            @Value("${yuzplus.platform.owner-login:}") String ownerLogin) {
+        this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(Locale.ROOT);
         this.passwords = passwords;
         this.jdbc = jdbc;
         this.encoder = encoder;
@@ -192,6 +197,7 @@ public class Employees {
     public Employee resetPassword(Actor actor, long id, String temporaryPassword, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
+        checkCredentialsManageable(actor, e, grantor);
         if (e.id() == actor.employeeId()) {
             // oʻz paroli — faqat joriy parol bilan (/api/auth/password)
             throw YuzplusException.badRequest("employee.cannotResetOwnPassword");
@@ -203,6 +209,9 @@ public class Employees {
                 .update();
         jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
+        // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham
+        jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'ADMIN') FROM employee WHERE id = :id AND account_id IS NOT NULL")
+                .param("id", id).query(Integer.class).list();
         audit.record(AuditEntry.of("employee.resetPassword", "employee", id));
         return get(id);
     }
@@ -301,6 +310,7 @@ public class Employees {
     @Transactional
     public int endSessions(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
+        checkNotPlatformAccount(id, grantor);
         int n = jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         n += revokeMobileTokens(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
@@ -310,7 +320,9 @@ public class Employees {
     /** PIN-kodni bekor qiladi — xodim keyingi kirishda yangisini oʻrnatadi. */
     @Transactional
     public Employee resetPin(Actor actor, long id, Grantor grantor) {
-        manageable(actor, id, grantor);
+        Employee e = manageable(actor, id, grantor);
+        checkNotPlatformAccount(id, grantor);
+        checkCredentialsManageable(actor, e, grantor);
         jdbc.sql("""
                 UPDATE employee SET pin_hash = NULL, pin_set_at = NULL, pin_failed_count = 0, pin_locked_until = NULL,
                        updated_at = now(), version = version + 1 WHERE id = :id""")
@@ -372,11 +384,36 @@ public class Employees {
             return;
         }
         boolean platform = jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM employee e JOIN platform.platform_admin p ON p.account_id = e.account_id WHERE e.id = :id)""")
-                .param("id", id).query(Boolean.class).single();
+                SELECT e.login = :owner OR COALESCE(yuzplus_account_is_platform(e.account_id, e.login), false) FROM employee e WHERE e.id = :id""")
+                .param("id", id).param("owner", ownerLogin).query(Boolean.class).optional().orElse(false);
         if (platform) {
             throw YuzplusException.forbidden("employee.platformAccount");
         }
+    }
+
+    /**
+     * Kirish maʼlumotlari (parol, PIN, login, telefon): Direktor boʻlmagan beruvchida nishon rolining barcha imtiyozli
+     * ruxsatlari (pul va boshqaruv guruhlari, Direktor/yuqori tasdiq, nozik kalitlar) boʻlishi shart; xodimlarni tahrirlash
+     * huquqli (teng huquqli) xodimni — faqat Direktor. Oʻzini — alohida qoidalar.
+     */
+    private void checkCredentialsManageable(Actor actor, Employee e, Grantor g) {
+        if (g == null || g.director() || e.id() == actor.employeeId()) {
+            return;
+        }
+        List<String> keys = jdbc.sql("""
+                SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                JOIN permission p ON p.key = rp.permission_key
+                WHERE r.code = :c AND (p.grp IN ('money', 'admin') OR p.lock_kind IN ('dir', 'top') OR rp.permission_key IN (:s))
+                ORDER BY 1""")
+                .param("c", e.roleCode()).param("s", SENSITIVE).query(String.class).list();
+        if (keys.contains("staff.edit") || !g.permissions().containsAll(keys)) {
+            throw YuzplusException.forbidden("employee.manageForbidden");
+        }
+    }
+
+    /** Login shu kompaniyada boʻsh, lekin ishlatib boʻlmaydi (boshqa joyda band yoki platformaga ajratilgan) — sababi aytilmaydi. */
+    private boolean loginUnavailable(String login, Grantor g) {
+        return loginReserved(login) || (g != null && login.equals(ownerLogin));
     }
 
     /** XV-2: kim rol beryapti — Direktormi va oʻz ruxsatlari. {@code null} — tekshiruvsiz (ichki: birinchi sozlash). */
@@ -433,8 +470,11 @@ public class Employees {
             }
         }
         String login = n.login().strip().toLowerCase(Locale.ROOT);
-        if (loginTaken(login, null) || loginReserved(login)) {
+        if (loginTaken(login, null)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
+        }
+        if (loginUnavailable(login, grantor)) {
+            throw YuzplusException.conflict("employee.loginUnavailable");
         }
         long id;
         try {
@@ -455,7 +495,8 @@ public class Employees {
                     .query(Long.class)
                     .single();
         } catch (DuplicateKeyException e) {
-            throw YuzplusException.conflict("employee.loginTaken", login);
+            // oldindan tekshirilgan — bu yerda faqat parallel yozuv yoki baza himoyasi (tranzaksiya endi yaroqsiz)
+            throw YuzplusException.conflict("employee.loginUnavailable");
         }
         assignPlaces(id, n.roleCode(), n.branchId(), n.warehouseIds(), n.cashAccountIds());
         Map<String, Object> snapshot = new HashMap<>();
@@ -489,9 +530,13 @@ public class Employees {
         if (!before.login().equals(login)
                 || !java.util.Objects.equals(Phones.normalizeChanged(c.phone(), before.phone()), before.phone())) {
             checkNotPlatformAccount(id, grantor);
+            checkCredentialsManageable(actor, before, grantor);
         }
         if (loginTaken(login, id)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
+        }
+        if (!before.login().equals(login) && (login.equals(ownerLogin) || loginUnavailable(login, grantor))) {
+            throw YuzplusException.conflict("employee.loginUnavailable");
         }
         String fullName = fullName(null, c.firstName(), c.lastName());
         try {
@@ -514,7 +559,8 @@ public class Employees {
                     .param("id", id)
                     .update();
         } catch (DuplicateKeyException e) {
-            throw YuzplusException.conflict("employee.loginTaken", login);
+            // oldindan tekshirilgan — bu yerda faqat parallel yozuv yoki baza himoyasi (tranzaksiya endi yaroqsiz)
+            throw YuzplusException.conflict("employee.loginUnavailable");
         }
         assignPlaces(id, c.roleCode(), c.branchId(), c.warehouseIds(), c.cashAccountIds());
         boolean access = !before.login().equals(login) || !before.roleCode().equals(c.roleCode())
@@ -540,6 +586,9 @@ public class Employees {
         if (loginTaken(login, id)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
         }
+        if (!before.login().equals(login) && (login.equals(ownerLogin) || loginReserved(login))) {
+            throw YuzplusException.conflict("employee.loginUnavailable");
+        }
         String fullName = fullName(null, c.firstName(), c.lastName());
         try {
             jdbc.sql("""
@@ -559,7 +608,8 @@ public class Employees {
                     .param("id", id)
                     .update();
         } catch (DuplicateKeyException e) {
-            throw YuzplusException.conflict("employee.loginTaken", login);
+            // oldindan tekshirilgan — bu yerda faqat parallel yozuv yoki baza himoyasi (tranzaksiya endi yaroqsiz)
+            throw YuzplusException.conflict("employee.loginUnavailable");
         }
         if (!before.login().equals(login)) {
             // Boshqa qurilmalardagi sessiyalar ham yangi login bilan topilsin (Faol sessiyalar, «boshqalarini tugatish»)

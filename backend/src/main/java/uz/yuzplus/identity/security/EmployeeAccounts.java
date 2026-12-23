@@ -117,6 +117,11 @@ class EmployeeAccounts {
                 WHERE employee_id = :id AND revoked_at IS NULL""")
                 .param("id", id)
                 .update();
+        // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham
+        jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'REPLACED') FROM employee WHERE id = :id AND account_id IS NOT NULL")
+                .param("id", id)
+                .query(Integer.class)
+                .list();
     }
 
     long count() {

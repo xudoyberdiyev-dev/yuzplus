@@ -10,6 +10,10 @@ BEGIN
     IF cid IS NULL THEN
         RETURN false;
     END IF;
+    -- platformaga ajratilgan login — faqat 1-kompaniyada (Egasining kompaniyasi) xodim boʻla oladi
+    IF cid <> 1 AND EXISTS (SELECT 1 FROM platform.reserved_login r WHERE r.login = l) THEN
+        RETURN true;
+    END IF;
     RETURN EXISTS (SELECT 1 FROM platform.account a WHERE a.login = l
         AND NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id = cid));
 END
@@ -25,6 +29,10 @@ DECLARE
 BEGIN
     IF cid IS NULL OR NEW.account_id IS NOT NULL THEN
         RETURN NEW;
+    END IF;
+    IF cid <> 1 AND EXISTS (SELECT 1 FROM platform.reserved_login r WHERE r.login = NEW.login) THEN
+        RAISE EXCEPTION USING ERRCODE = 'unique_violation', CONSTRAINT = 'employee_login_uq',
+            MESSAGE = 'login band: ' || NEW.login;
     END IF;
     EXECUTE 'SELECT a.id, a.password_hash, a.must_change_password, a.phone FROM platform.account a WHERE a.login = $1'
         INTO aid, ahash, amust, aphone USING NEW.login;
@@ -57,7 +65,8 @@ BEGIN
         RETURN NEW;
     END IF;
     IF NEW.login IS DISTINCT FROM OLD.login
-            AND EXISTS (SELECT 1 FROM platform.account a WHERE a.login = NEW.login AND a.id <> NEW.account_id) THEN
+            AND (EXISTS (SELECT 1 FROM platform.account a WHERE a.login = NEW.login AND a.id <> NEW.account_id)
+                 OR EXISTS (SELECT 1 FROM platform.reserved_login r WHERE r.login = NEW.login)) THEN
         RAISE EXCEPTION USING ERRCODE = 'unique_violation', CONSTRAINT = 'employee_login_uq',
             MESSAGE = 'login band (boshqa kompaniyada): ' || NEW.login;
     END IF;
@@ -73,5 +82,33 @@ BEGIN
                  WHERE account_id = $1 AND ended_at IS NULL' USING NEW.account_id;
     END IF;
     RETURN NEW;
+END
+$$;
+
+-- Hisob platforma xodimiga tegishlimi yoki login platformaga ajratilganmi (kompaniya baza rolida ham ishlaydi).
+CREATE OR REPLACE FUNCTION yuzplus_account_is_platform(aid bigint, l text) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER AS $$
+BEGIN
+    IF to_regclass('platform.reserved_login') IS NULL THEN
+        RETURN false;
+    END IF;
+    RETURN EXISTS (SELECT 1 FROM platform.platform_admin p WHERE p.account_id = aid)
+        OR EXISTS (SELECT 1 FROM platform.reserved_login r WHERE r.login = l);
+END
+$$;
+
+-- Tekshiruv (maʼlumot oʻzgartirilmaydi): platforma xodimi hisobi 1-kompaniyadan boshqa kompaniyada aʼzo boʻlsa — ogohlantirish
+-- (egasi koʻrib chiqadi). Faqat 1-kompaniya sxemasida bir marta.
+DO $$
+DECLARE
+    n bigint;
+BEGIN
+    IF yuzplus_platform_company(current_schema()) IS DISTINCT FROM 1 THEN
+        RETURN;
+    END IF;
+    SELECT count(DISTINCT p.account_id) INTO n FROM platform.platform_admin p
+    JOIN platform.membership m ON m.account_id = p.account_id AND m.company_id <> 1;
+    IF n > 0 THEN
+        RAISE WARNING 'Platforma xodimi hisoblari boshqa kompaniyada ham aʼzo: % ta — koʻrib chiqing (platform.membership)', n;
+    END IF;
 END
 $$;
