@@ -294,8 +294,15 @@ class PlatformController {
         long me = admins.currentAccountId();
         // holat va audit — bitta tranzaksiyada (audit yozilmasa holat ham oʻzgarmaydi)
         TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
-            int n = jdbc.sql("UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1 WHERE id = :c")
-                    .param("s", body.status().name()).param("c", id).update();
+            // SA3-2: qoʻlda qayta yoqilsa (SUSPENDED → ACTIVE) — 14 kun avto-toʻxtatish imtiyozi (darhol qayta toʻxtatilmasin)
+            int n = jdbc.sql("""
+                    UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1,
+                        billing_suspend_not_before = CASE WHEN status = 'SUSPENDED' AND :s = 'ACTIVE'
+                            THEN greatest(billing_suspend_not_before, CAST(:grace AS date)) ELSE billing_suspend_not_before END
+                    WHERE id = :c""")
+                    .param("s", body.status().name()).param("c", id)
+                    .param("grace", LocalDate.now(clock.withZone(PlatformBilling.TASHKENT)).plusDays(BillingDebtors.SUSPEND_GRACE_DAYS))
+                    .update();
             if (n == 0) {
                 throw YuzplusException.notFound("error.notFound");
             }

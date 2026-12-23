@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,10 @@ import uz.yuzplus.shared.tenant.Tenants;
  * <p>Poyga: toʻxtatish kompaniya qatorini {@code FOR NO KEY UPDATE} bilan qulflaydi — toʻlov ({@link PlatformBilling#pay}) bilan bir xil qulf, shuning
  * uchun ular ketma-ket; qulfdan keyin qarz qayta oʻqiladi (READ COMMITTED: yangi buyruq — yangi surat), toʻlov avval tushgan boʻlsa — toʻxtatilmaydi.
  * Takroriy ishga tushish: holat qayta tekshiriladi va {@code platform.billing_auto_suspend.invoice_id UNIQUE} — bitta hisob-faktura uchun bir marta.
+ *
+ * <p>Tekshiruv tuzatishlari: kunlik vazifa {@code yuzplus.billing.auto-suspend.enabled} sozlamasi ortida, standart OʻCHIQ (egasi yoqadi).
+ * Imtiyoz: {@code platform.company.billing_suspend_not_before} — qoʻlda qayta yoqilganda (SUSPENDED → ACTIVE) va qaytarish toʻlangan
+ * hisob-fakturani qayta ochganda = bugun + 14; shu sanadan oldin avtomatik toʻxtatilmaydi. Toʻxtatish sanasi = max(muddat + 14, imtiyoz).
  */
 @Component
 class BillingDebtors {
@@ -38,13 +43,15 @@ class BillingDebtors {
     static final int SUSPEND_AFTER_DAYS = 14;
     /** Toʻxtatishdan shuncha kun oldin — ogohlantirish (Qoidalar: 2 kun). */
     static final int WARN_BEFORE_DAYS = 2;
+    /** Qayta yoqish / qaytarishdan keyin avto-toʻxtatishgacha imtiyoz (kun). */
+    static final int SUSPEND_GRACE_DAYS = 14;
 
     enum Stage {
         /** Muddat oʻtgan, ogohlantirishgacha. */
         PAYMENT_AWAITED,
         /** Toʻxtatishgacha ≤ 2 kun. */
         WARNING,
-        /** 14 kun oʻtgan, kompaniya hali faol (vazifa hali ishlamagan yoki qoʻlda qayta yoqilgan). */
+        /** Toʻxtatish sanasi kelgan, kompaniya hali faol (vazifa hali ishlamagan, oʻchiq yoki qoʻlda qayta yoqilgan). */
         SUSPEND_DUE,
         /** Kompaniya toʻxtatilgan. */
         SUSPENDED
@@ -57,7 +64,7 @@ class BillingDebtors {
             long oldestInvoiceId, @Schema(description = "Eng eski muddati oʻtgan hisob-faktura") String oldestInvoiceNumber,
             LocalDate oldestDueDate,
             @Schema(description = "Muddatdan necha kun oʻtgan (Toshkent sanasi boʻyicha)") long daysOverdue,
-            @Schema(description = "Avto-toʻxtatish sanasi: eng eski muddat + 14 kun") LocalDate suspendOn,
+            @Schema(description = "Avto-toʻxtatish sanasi: max(eng eski muddat + 14 kun, qayta yoqish/qaytarish imtiyozi)") LocalDate suspendOn,
             @Schema(allowableValues = {"PAYMENT_AWAITED", "WARNING", "SUSPEND_DUE", "SUSPENDED"}) String stage,
             @Schema(nullable = true, description = "Oxirgi avto-toʻxtatish vaqti (ochiq hisob-faktura boʻyicha)") Instant autoSuspendedAt) {}
 
@@ -66,8 +73,11 @@ class BillingDebtors {
     private final PlatformAdmins admins;
     private final PlatformBilling billing;
     private final Tenants tenants;
+    private final boolean enabled;
 
-    BillingDebtors(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, PlatformBilling billing, Tenants tenants) {
+    BillingDebtors(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, PlatformBilling billing, Tenants tenants,
+            @Value("${yuzplus.billing.auto-suspend.enabled:false}") boolean enabled) {
+        this.enabled = enabled;
         this.jdbc = jdbc;
         this.tx = tx;
         this.admins = admins;
@@ -88,7 +98,7 @@ class BillingDebtors {
     /** Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar — eng uzoq kechikkan birinchi. */
     List<BillingDebtor> debtors(LocalDate today) {
         record Raw(long id, String name, String status, Money debt, Money overdue, long invoiceId, String number, LocalDate due,
-                Instant suspendedAt) {}
+                Instant suspendedAt, LocalDate notBefore) {}
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("WITH " + OPEN + """
                         , agg AS (
                             SELECT company_id, sum(left_amount) AS debt, sum(left_amount) FILTER (WHERE due_date < :today) AS overdue
@@ -96,7 +106,8 @@ class BillingDebtors {
                             HAVING min(due_date) < :today)
                         SELECT c.id, c.name, c.status, agg.debt, agg.overdue, o.id, o.number, o.due_date,
                                (SELECT max(s.created_at) FROM platform.billing_auto_suspend s JOIN open so ON so.id = s.invoice_id
-                                WHERE s.company_id = c.id AND so.left_amount > 0)
+                                WHERE s.company_id = c.id AND so.left_amount > 0),
+                               c.billing_suspend_not_before
                         FROM agg JOIN platform.company c ON c.id = agg.company_id
                         JOIN LATERAL (SELECT id, number, due_date FROM open WHERE company_id = c.id AND left_amount > 0
                                       ORDER BY due_date, id LIMIT 1) o ON true
@@ -104,30 +115,40 @@ class BillingDebtors {
                 .param("today", today)
                 .query((rs, n) -> new Raw(rs.getLong(1), rs.getString(2), rs.getString(3), new Money(rs.getBigDecimal(4)),
                         new Money(rs.getBigDecimal(5)), rs.getLong(6), rs.getString(7), rs.getObject(8, LocalDate.class),
-                        rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant()))
+                        rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant(), rs.getObject(10, LocalDate.class)))
                 .list());
         return raw.stream().map(r -> {
             long days = ChronoUnit.DAYS.between(r.due(), today);
+            LocalDate suspendOn = suspendOn(r.due(), r.notBefore());
             return new BillingDebtor(r.id(), r.name(), r.status(), r.debt().toString(), r.overdue().toString(), r.invoiceId(), r.number(), r.due(),
-                    days, r.due().plusDays(SUSPEND_AFTER_DAYS), stage(r.status(), days).name(), r.suspendedAt());
+                    days, suspendOn, stage(r.status(), today, suspendOn).name(), r.suspendedAt());
         }).toList();
     }
 
-    static Stage stage(String companyStatus, long daysOverdue) {
+    /** Toʻxtatish sanasi: muddat + 14, imtiyoz (qayta yoqish/qaytarish) undan keyin boʻlsa — imtiyoz sanasi. */
+    static LocalDate suspendOn(LocalDate dueDate, LocalDate notBefore) {
+        LocalDate byDue = dueDate.plusDays(SUSPEND_AFTER_DAYS);
+        return notBefore != null && notBefore.isAfter(byDue) ? notBefore : byDue;
+    }
+
+    static Stage stage(String companyStatus, LocalDate today, LocalDate suspendOn) {
         if ("SUSPENDED".equals(companyStatus)) {
             return Stage.SUSPENDED;
         }
-        if (daysOverdue >= SUSPEND_AFTER_DAYS) {
+        if (!today.isBefore(suspendOn)) {
             return Stage.SUSPEND_DUE;
         }
-        return daysOverdue >= SUSPEND_AFTER_DAYS - WARN_BEFORE_DAYS ? Stage.WARNING : Stage.PAYMENT_AWAITED;
+        return !today.isBefore(suspendOn.minusDays(WARN_BEFORE_DAYS)) ? Stage.WARNING : Stage.PAYMENT_AWAITED;
     }
 
     // ===== avto-toʻxtatish =====
 
-    /** Kunlik, Toshkent 00:05 — muddatdan 14 kun oʻtgan qarzli faol/sinovdagi kompaniyalarni toʻxtatadi. */
+    /** Kunlik, Toshkent 00:05 — muddatdan 14 kun oʻtgan qarzli faol/sinovdagi kompaniyalarni toʻxtatadi (sozlama yoqilgan boʻlsa). */
     @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Tashkent")
     void daily() {
+        if (!enabled) {
+            return;
+        }
         int n = run(billing.today());
         if (n > 0) {
             log.info("Avto-toʻxtatish: {} ta kompaniya toʻxtatildi", n);
@@ -154,9 +175,10 @@ class BillingDebtors {
         return TenantContext.callPlatform(() -> jdbc.sql("WITH " + OPEN + """
                         SELECT DISTINCT c.id FROM open o JOIN platform.company c ON c.id = o.company_id
                         WHERE o.left_amount > 0 AND o.due_date <= CAST(:last AS date) AND c.status IN ('ACTIVE', 'TRIAL') AND c.id <> :main
+                          AND (c.billing_suspend_not_before IS NULL OR c.billing_suspend_not_before <= CAST(:today AS date))
                           AND NOT EXISTS (SELECT 1 FROM platform.billing_auto_suspend s WHERE s.invoice_id = o.id)
                         ORDER BY c.id""")
-                .param("last", today.minusDays(SUSPEND_AFTER_DAYS)).param("main", Tenant.DEFAULT.companyId())
+                .param("today", today).param("last", today.minusDays(SUSPEND_AFTER_DAYS)).param("main", Tenant.DEFAULT.companyId())
                 .query(Long.class).list());
     }
 
@@ -169,10 +191,15 @@ class BillingDebtors {
             return false;
         }
         boolean done = Boolean.TRUE.equals(TenantContext.callPlatform(() -> tx.execute(st -> {
-            Optional<String> status = jdbc.sql("SELECT status FROM platform.company WHERE id = :c FOR NO KEY UPDATE")
-                    .param("c", companyId).query(String.class).optional();
+            record Row(String status, LocalDate notBefore) {}
+            Optional<Row> row = jdbc.sql("SELECT status, billing_suspend_not_before FROM platform.company WHERE id = :c FOR NO KEY UPDATE")
+                    .param("c", companyId).query((rs, n) -> new Row(rs.getString(1), rs.getObject(2, LocalDate.class))).optional();
+            Optional<String> status = row.map(Row::status);
             if (status.isEmpty() || !(status.get().equals("ACTIVE") || status.get().equals("TRIAL"))) {
                 return false;
+            }
+            if (row.get().notBefore() != null && today.isBefore(row.get().notBefore())) {
+                return false; // imtiyoz: qayta yoqilgan / qaytarish hisob-fakturani qayta ochgan
             }
             record Due(long invoiceId, String number, LocalDate due) {}
             Optional<Due> due = jdbc.sql("WITH " + OPEN + """

@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * SA3-1: kompaniya billingi API (docs/v2/SA3-reja.md, Qoidalar «Ruxsatlar»): koʻrish — {@code billing.view} (Egasi, Sotuv, Buxgalter;
@@ -44,13 +46,21 @@ class PlatformBillingController {
     record NewBillingRefund(@NotBlank @Schema(description = "Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin") String amount,
             @NotBlank @Size(max = 500) String reason) {}
 
+    record BillingRefundResult(PlatformBilling.BillingPayment payment,
+            @Schema(description = "Qaytarish natijasida qayta ochilgan (avval toʻliq toʻlangan) hisob-fakturalar; boʻsh — ogohlantirish yoʻq")
+            List<PlatformBilling.ReopenedInvoice> reopenedInvoices,
+            @Schema(nullable = true, description = "Qayta ochilgan boʻlsa: avto-toʻxtatish shu sanadan oldin emas (bugun + 14)") LocalDate suspendNotBefore,
+            @Schema(nullable = true, description = "Ogohlantirish matni (soʻrov tilida); qayta ochilmagan — null") String warning) {}
+
     record BillingDebtorList(@Schema(description = "Hisob sanasi (Toshkent)") LocalDate today, List<BillingDebtors.BillingDebtor> debtors) {}
 
     private final PlatformBilling billing;
     private final PlatformAdmins admins;
     private final BillingDebtors debtors;
+    private final Texts texts;
 
-    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins, BillingDebtors debtors) {
+    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins, BillingDebtors debtors, Texts texts) {
+        this.texts = texts;
         this.billing = billing;
         this.admins = admins;
         this.debtors = debtors;
@@ -102,8 +112,16 @@ class PlatformBillingController {
     @PostMapping("/payments/{id}/refund")
     @PreAuthorize("@platformAdmins.can('billing.manage')")
     @Operation(summary = "SA3-2: toʻlovni qaytarish", description = "Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). "
-            + "Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409.")
-    PlatformBilling.BillingPayment refund(@PathVariable long id, @Valid @RequestBody NewBillingRefund body, HttpServletRequest request) {
-        return billing.refund(id, body.amount(), body.reason(), admins.currentAccountId(), request.getRemoteAddr());
+            + "Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409. "
+            + "Toʻliq toʻlangan hisob-faktura qayta ochilsa — `reopenedInvoices`, `warning` va 14 kunlik avto-toʻxtatish imtiyozi.")
+    BillingRefundResult refund(@PathVariable long id, @Valid @RequestBody NewBillingRefund body, HttpServletRequest request) {
+        PlatformBilling.RefundOutcome r = billing.refund(id, body.amount(), body.reason(), admins.currentAccountId(), request.getRemoteAddr());
+        String warning = null;
+        if (!r.reopened().isEmpty()) {
+            String numbers = String.join(", ", r.reopened().stream().map(PlatformBilling.ReopenedInvoice::number).toList());
+            warning = texts.getIn(Texts.requestLocale(), "billing.refundReopened", numbers,
+                    r.suspendNotBefore().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")));
+        }
+        return new BillingRefundResult(r.payment(), r.reopened(), r.suspendNotBefore(), warning);
     }
 }

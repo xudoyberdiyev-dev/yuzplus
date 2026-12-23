@@ -170,3 +170,15 @@ BEGIN
     RETURN NEW;
 END
 $$;
+
+-- ===== SA3-2 tekshiruv tuzatishlari =====
+-- Avtomatik chiqarilgan hisob-faktura belgisi: avto-faktura faqat kamida bitta qoʻlda (auto = false) chiqarilgan kompaniyaga.
+-- (Ustun qoʻshish triggerlarni ishga tushirmaydi; mavjud hisob-fakturalar — qoʻlda.)
+ALTER TABLE platform.billing_invoice ADD COLUMN auto BOOLEAN NOT NULL DEFAULT false;
+COMMENT ON COLUMN platform.billing_invoice.auto IS 'SA3-2: oylik avtomatik chiqarilgan (BillingAutoInvoices); false — xodim qoʻlda';
+
+-- Avto-toʻxtatish imtiyozi: shu sanadan oldin avtomatik toʻxtatilmaydi. Qoʻlda qayta yoqilganda (SUSPENDED → ACTIVE) va toʻlovni qaytarish
+-- toʻlangan hisob-fakturani qayta ochganda — bugun + 14 kun (Qoidalar: toʻxtatishgacha 14 kun ogohlantirish muddati).
+ALTER TABLE platform.company ADD COLUMN billing_suspend_not_before DATE;
+COMMENT ON COLUMN platform.company.billing_suspend_not_before IS
+    'SA3-2: avto-toʻxtatish shu sanadan oldin emas (qayta yoqish / qaytarish imtiyozi — bugun + 14 kun)';

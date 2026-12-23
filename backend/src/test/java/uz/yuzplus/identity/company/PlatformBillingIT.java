@@ -494,11 +494,60 @@ class PlatformBillingIT {
                 .getContentAsString();
         assertThat(JsonPath.<List<Object>>read(companies, "$.companies[?(@.id == " + f + ")].paymentOverdueDays")).containsExactly(35);
         assertThat(JsonPath.<List<Object>>read(companies, "$.companies[?(@.id == " + e + ")].paymentOverdueDays")).containsExactly((Object) null);
+        // rejali vazifa standart oʻchiq (yuzplus.billing.auto-suspend.enabled=false): daily() hech narsa qilmaydi
+        debtors.daily();
+        assertThat(companyStatus(f)).isEqualTo("TRIAL");
+        assertThat(count(f, "platform.autoSuspend")).isZero();
         // kunlik vazifa (bugun): F toʻxtatiladi; ikkinchi ishga tushish — yangi audit yoʻq
         debtors.run(today);
         debtors.run(today);
         assertThat(companyStatus(f)).isEqualTo("SUSPENDED");
         assertThat(count(f, "platform.autoSuspend")).isEqualTo(1);
+    }
+
+    /**
+     * SA3-2 tekshiruv №3: qoʻlda qayta yoqilgan kompaniya boshqa (ikkinchi) muddati oʻtgan hisob-faktura sababli darhol qayta toʻxtatilmaydi —
+     * imtiyoz bugun + 14 kun; qarzdorlarda toʻxtatish sanasi = imtiyoz, ogohlantirish 2 kun oldin; imtiyoz tugagach — toʻxtatiladi.
+     */
+    @Test
+    void reactivationGrace() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie accountant = staff("sa-bl-buxgalter", "ACCOUNTANT");
+        LocalDate today = today();
+        long h = company(owner, "Qarzdor H");
+        LocalDate a = today.minusDays(75);
+        LocalDate b = a.plusMonths(1);
+        mvc.perform(json(post("/api/platform/companies/" + h + "/invoices"), accountant,
+                "{\"periodStart\":\"" + a + "\",\"dueDate\":\"" + a.plusDays(10) + "\"}")).andExpect(status().isOk());
+        mvc.perform(json(post("/api/platform/companies/" + h + "/invoices"), accountant,
+                "{\"periodStart\":\"" + b + "\",\"dueDate\":\"" + b.plusDays(10) + "\"}")).andExpect(status().isOk());
+        assertThat(b.plusDays(10 + 14)).isBefore(today); // ikkalasi ham 14 kundan oshib ketgan
+        assertThat(debtors.suspendIfDue(h, today)).isTrue();
+        assertThat(companyStatus(h)).isEqualTo("SUSPENDED");
+
+        mvc.perform(json(post("/api/platform/companies/" + h + "/status"), owner, "{\"status\":\"ACTIVE\",\"reason\":\"toʻlov vaʼdasi\"}"))
+                .andExpect(status().isOk());
+        LocalDate grace = today.plusDays(BillingDebtors.SUSPEND_GRACE_DAYS);
+        assertThat(jdbc.sql("SELECT billing_suspend_not_before FROM platform.company WHERE id = :c").param("c", h).query(LocalDate.class).single())
+                .isEqualTo(grace);
+        // ikkinchi hisob-faktura (avval sabab boʻlmagan) ham muddati oʻtgan — lekin imtiyoz ichida toʻxtatilmaydi
+        assertThat(debtors.candidates(today)).doesNotContain(h);
+        assertThat(debtors.suspendIfDue(h, today)).isFalse();
+        assertThat(debtors.suspendIfDue(h, grace.minusDays(1))).isFalse();
+        assertThat(companyStatus(h)).isEqualTo("ACTIVE");
+        BillingDebtors.BillingDebtor d = debtor(today, h);
+        assertThat(d.suspendOn()).isEqualTo(grace);
+        assertThat(d.stage()).isEqualTo("PAYMENT_AWAITED");
+        assertThat(debtor(grace.minusDays(2), h).stage()).isEqualTo("WARNING");
+        // takroriy «yoqish» (ACTIVE → ACTIVE) imtiyozni uzaytirmaydi
+        mvc.perform(json(post("/api/platform/companies/" + h + "/status"), owner, "{\"status\":\"ACTIVE\"}")).andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT billing_suspend_not_before FROM platform.company WHERE id = :c").param("c", h).query(LocalDate.class).single())
+                .isEqualTo(grace);
+        // imtiyoz tugadi — ikkinchi hisob-faktura sababli toʻxtatiladi
+        assertThat(debtors.candidates(grace)).contains(h);
+        assertThat(debtors.suspendIfDue(h, grace)).isTrue();
+        assertThat(companyStatus(h)).isEqualTo("SUSPENDED");
+        assertThat(count(h, "platform.autoSuspend")).isEqualTo(2);
     }
 
     /** SA3-2 poyga: toʻlov tranzaksiyasi ochiq turganda avto-toʻxtatish kutadi va toʻlovni koʻrib, toʻxtatmaydi. */
@@ -561,19 +610,33 @@ class PlatformBillingIT {
         // avansdan: taqsimot oʻzgarmaydi
         mvc.perform(json(post(url), accountant, refund("200000", "ortiqcha oʻtkazma")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.refunded").value("200000.00"))
-                .andExpect(jsonPath("$.unallocated").value("100000.00"))
-                .andExpect(jsonPath("$.allocated").value("1200000.00"))
-                .andExpect(jsonPath("$.refunds[0].reason").value("ortiqcha oʻtkazma"))
-                .andExpect(jsonPath("$.refunds[0].createdBy").value("sa-bl-buxgalter"));
+                .andExpect(jsonPath("$.payment.refunded").value("200000.00"))
+                .andExpect(jsonPath("$.payment.unallocated").value("100000.00"))
+                .andExpect(jsonPath("$.payment.allocated").value("1200000.00"))
+                .andExpect(jsonPath("$.payment.refunds[0].reason").value("ortiqcha oʻtkazma"))
+                .andExpect(jsonPath("$.payment.refunds[0].createdBy").value("sa-bl-buxgalter"))
+                .andExpect(jsonPath("$.reopenedInvoices").isEmpty())
+                .andExpect(jsonPath("$.warning").doesNotExist());
         summary(owner, r, "-100000.00", "0.00", "100000.00");
 
-        // avans yetmaydi: taqsimot teskari yozuv bilan qaytadi, qolgan 700 000 qayta yoziladi → hisob-faktura qisman, qarz 500 000
-        mvc.perform(json(post(url), owner, refund("600000", "shartnoma qisqardi")))
+        // avans yetmaydi: taqsimot teskari yozuv bilan qaytadi, qolgan 700 000 qayta yoziladi → hisob-faktura qisman, qarz 500 000;
+        // toʻlangan hisob-faktura qayta ochildi — ogohlantirish (soʻrov tilida) va 14 kunlik avto-toʻxtatish imtiyozi
+        String number = jdbc.sql("SELECT number FROM platform.billing_invoice WHERE id = :i").param("i", inv).query(String.class).single();
+        MvcResult reopened = mvc.perform(json(post(url), owner, refund("600000", "shartnoma qisqardi")).cookie(new Cookie("YUZPLUS_LOCALE", "ru")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.refunded").value("800000.00"))
-                .andExpect(jsonPath("$.allocated").value("700000.00"))
-                .andExpect(jsonPath("$.unallocated").value("0.00"));
+                .andExpect(jsonPath("$.payment.refunded").value("800000.00"))
+                .andExpect(jsonPath("$.payment.allocated").value("700000.00"))
+                .andExpect(jsonPath("$.payment.unallocated").value("0.00"))
+                .andExpect(jsonPath("$.reopenedInvoices[0].id").value(inv))
+                .andExpect(jsonPath("$.reopenedInvoices[0].number").value(number))
+                .andExpect(jsonPath("$.reopenedInvoices[0].remaining").value("500000.00"))
+                .andExpect(jsonPath("$.reopenedInvoices[0].daysOverdue").value(0))
+                .andExpect(jsonPath("$.suspendNotBefore").value(today.plusDays(14).toString()))
+                .andReturn();
+        String warning = JsonPath.read(reopened.getResponse().getContentAsString(), "$.warning");
+        assertThat(warning).contains(number).contains("Возврат");
+        assertThat(jdbc.sql("SELECT details->>'reopened' FROM platform.platform_audit WHERE company_id = :c AND action = 'platform.paymentRefund' "
+                + "AND details->>'reopened' IS NOT NULL").param("c", r).query(String.class).single()).contains(number);
         summary(owner, r, "500000.00", "500000.00", "0.00");
         mvc.perform(get("/api/platform/companies/" + r + "/billing").cookie(owner))
                 .andExpect(jsonPath("$.invoices[0].status").value("PARTIAL"))
@@ -608,13 +671,45 @@ class PlatformBillingIT {
                 .hasStackTraceContaining("faqat qoʻshiladi");
     }
 
+    /**
+     * SA3-2 tekshiruv №4 + №3: eski (muddati 30 kun oldin oʻtgan, toʻlangan) hisob-fakturani qaytarish qayta ochsa — javobda roʻyxat
+     * (kechikish kuni) va ogohlantirish (oʻzbekcha); ertasi kecha avtomatik toʻxtatilmaydi (imtiyoz bugun + 14), imtiyozdan keyin — ha.
+     */
+    @Test
+    void refundReopensOldInvoiceWithGrace() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie accountant = staff("sa-bl-buxgalter", "ACCOUNTANT");
+        LocalDate today = today();
+        long q = company(owner, "Qaytarish Q");
+        LocalDate ps = today.minusDays(40);
+        long inv = id(mvc.perform(json(post("/api/platform/companies/" + q + "/invoices"), accountant,
+                "{\"periodStart\":\"" + ps + "\",\"dueDate\":\"" + ps.plusDays(10) + "\"}")).andExpect(status().isOk()).andReturn());
+        long pay = id(mvc.perform(json(post("/api/platform/companies/" + q + "/payments"), accountant, payment("1200000", today, inv)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(debtors.candidates(today)).doesNotContain(q);
+        mvc.perform(json(post("/api/platform/payments/" + pay + "/refund"), accountant, refund("1200000", "bank qaytardi")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reopenedInvoices[0].id").value(inv))
+                .andExpect(jsonPath("$.reopenedInvoices[0].remaining").value("1200000.00"))
+                .andExpect(jsonPath("$.reopenedInvoices[0].daysOverdue").value(30))
+                .andExpect(jsonPath("$.suspendNotBefore").value(today.plusDays(14).toString()))
+                .andExpect(jsonPath("$.warning").value(org.hamcrest.Matchers.containsString("qayta ochdi")));
+        summary(owner, q, "1200000.00", "1200000.00", "0.00");
+        assertThat(debtors.candidates(today.plusDays(1))).doesNotContain(q);
+        assertThat(debtors.suspendIfDue(q, today.plusDays(1))).isFalse();
+        assertThat(debtor(today.plusDays(1), q).suspendOn()).isEqualTo(today.plusDays(14));
+        assertThat(debtors.suspendIfDue(q, today.plusDays(14))).isTrue();
+        assertThat(companyStatus(q)).isEqualTo("SUSPENDED");
+    }
+
     private static String refund(String amount, String reason) {
         return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\"}";
     }
 
     /**
-     * SA3-2: oylik hisob-faktura avtomatik — muddatdan 5 kun oldin (6 kun oldin — yoʻq), davr sinov tugagan kundan, keyingisi oldingi davr
-     * tugaganining ertasidan; parallel 3 marta ishga tushsa ham bitta; oʻtkazib yuborilgan kun — davr ichida chiqariladi, davr oʻtib ketgan — yoʻq.
+     * SA3-2: oylik hisob-faktura avtomatik — faqat qoʻlda kamida bitta chiqarilgan kompaniyaga (sinovdagi yangi kompaniyaga — yoʻq), muddatdan
+     * 5 kun oldin (6 kun oldin — yoʻq), keyingisi oldingi davr tugaganining ertasidan; parallel 3 marta ishga tushsa ham bitta; kechikib
+     * chiqarilsa muddat = bugun + 5 (oʻtgan muddat emas), muddat davrdan chiqib ketsa — chiqarilmaydi; SUSPENDED ga — yoʻq; vazifa standart oʻchiq.
      */
     @Test
     void autoMonthlyInvoice() throws Exception {
@@ -622,8 +717,17 @@ class PlatformBillingIT {
         long c = company(owner, "Avto C");
         LocalDate trialEnd = jdbc.sql("SELECT (trial_ends_at AT TIME ZONE 'Asia/Tashkent')::date FROM platform.company WHERE id = :c")
                 .param("c", c).query(LocalDate.class).single();
+        // qoʻlda hisob-faktura yoʻq — avtomatik chiqarilmaydi (mavjud kompaniyalarga eski davr uchun chiqmasin)
+        assertThat(auto.next(c)).isEmpty();
+        assertThat(auto.issueIfDue(c, trialEnd)).isEmpty();
+        // rejali vazifa standart oʻchiq
+        auto.daily();
+        assertThat(count(c, "platform.invoiceAuto")).isZero();
+
+        // birinchisi — qoʻlda (sinov tugagan kundan)
+        mvc.perform(json(post("/api/platform/companies/" + c + "/invoices"), owner, invoice(trialEnd))).andExpect(status().isOk());
         LocalDate ps = auto.next(c).orElseThrow().periodStart();
-        assertThat(ps).isEqualTo(trialEnd);
+        assertThat(ps).isEqualTo(trialEnd.plusMonths(1));
         assertThat(auto.issueIfDue(c, ps.minusDays(6))).isEmpty();
 
         ExecutorService pool = TestTenants.pool(3);
@@ -641,18 +745,36 @@ class PlatformBillingIT {
         }
         assertThat(made).hasSize(1);
         assertThat(made.get(0).periodStart()).isEqualTo(ps);
-        assertThat(made.get(0).dueDate()).isEqualTo(ps);
+        assertThat(made.get(0).dueDate()).isEqualTo(ps); // oʻz vaqtida — muddat davr boshi
         assertThat(made.get(0).periodEnd()).isEqualTo(ps.plusMonths(1).minusDays(1));
         assertThat(made.get(0).amount()).isEqualTo("1200000.00");
         assertThat(count(c, "platform.invoiceAuto")).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT auto FROM platform.billing_invoice WHERE id = :i").param("i", made.get(0).id()).query(Boolean.class).single())
+                .isTrue();
         assertThat(auto.issueIfDue(c, ps.minusDays(5))).isEmpty();
 
         LocalDate ps2 = ps.plusMonths(1);
         assertThat(auto.next(c).orElseThrow().periodStart()).isEqualTo(ps2);
         assertThat(auto.issueIfDue(c, ps2.plusMonths(1))).isEmpty(); // davr oʻtib ketgan
-        assertThat(auto.issueIfDue(c, ps2.plusDays(3))).isPresent(); // oʻtkazib yuborilgan kunlar — davr ichida
+        LocalDate pe2 = ps2.plusMonths(1).minusDays(1);
+        assertThat(auto.issueIfDue(c, pe2.minusDays(4))).isEmpty(); // muddat (bugun + 5) davrdan chiqadi — qoʻlda
+        // kechikib (server oʻchgan) chiqarildi: muddat oʻtgan sana emas — bugun + 5
+        var late = auto.issueIfDue(c, ps2.plusDays(3));
+        assertThat(late).isPresent();
+        assertThat(late.get().dueDate()).isEqualTo(ps2.plusDays(8));
+        assertThat(BillingAutoInvoices.dueDate(ps2, ps2.plusDays(3))).isEqualTo(ps2.plusDays(8));
+        assertThat(BillingAutoInvoices.dueDate(ps2, ps2.minusDays(5))).isEqualTo(ps2);
         assertThat(count(c, "platform.invoiceAuto")).isEqualTo(2);
-        summary(owner, c, "2400000.00", "2400000.00", "0.00");
+        summary(owner, c, "3600000.00", "3600000.00", "0.00");
+
+        // toʻxtatilgan kompaniyaga chiqmaydi; qayta yoqilgach — davom etadi
+        LocalDate ps3 = ps2.plusMonths(1);
+        mvc.perform(json(post("/api/platform/companies/" + c + "/status"), owner, "{\"status\":\"SUSPENDED\"}")).andExpect(status().isOk());
+        assertThat(auto.next(c)).isEmpty();
+        assertThat(auto.issueIfDue(c, ps3.minusDays(5))).isEmpty();
+        mvc.perform(json(post("/api/platform/companies/" + c + "/status"), owner, "{\"status\":\"ACTIVE\"}")).andExpect(status().isOk());
+        assertThat(auto.issueIfDue(c, ps3.minusDays(5))).isPresent();
+        assertThat(count(c, "platform.invoiceAuto")).isEqualTo(3);
     }
 
     private BillingDebtors.BillingDebtor debtor(LocalDate on, long company) {
