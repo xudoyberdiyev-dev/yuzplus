@@ -170,7 +170,7 @@ export interface paths {
             cookie?: never;
         };
         /** Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta) */
-        get: operations["export_9"];
+        get: operations["export_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1343,7 +1343,7 @@ export interface paths {
          * Excel'ga eksport (.xlsx)
          * @description Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.
          */
-        get: operations["export_8"];
+        get: operations["export_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3651,7 +3651,7 @@ export interface paths {
             cookie?: never;
         };
         /** Operatorlar KPI .xlsx */
-        get: operations["export_7"];
+        get: operations["export_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6786,6 +6786,26 @@ export interface paths {
          * @description Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → toʻxtatish). Eng uzoq kechikkan birinchi.
          */
         get: operations["debtors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/billing/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-3: toʻlovlar va hisob-fakturalar .xlsx
+         * @description Davr (from, to) — «overview» bilan bir xil qoida (berilmasa — joriy oy, koʻpi bilan 366 kun). Ikki varaq: Toʻlovlar, Hisob-fakturalar. Platforma auditiga yoziladi.
+         */
+        get: operations["export_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -25748,7 +25768,7 @@ export interface operations {
             };
         };
     };
-    export_9: {
+    export_10: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -27402,7 +27422,7 @@ export interface operations {
             };
         };
     };
-    export_8: {
+    export_9: {
         parameters: {
             query?: {
                 q?: string;
@@ -30656,7 +30676,7 @@ export interface operations {
             };
         };
     };
-    export_7: {
+    export_8: {
         parameters: {
             query?: {
                 from?: string;
@@ -35059,6 +35079,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BillingDebtorList"];
                 };
+            };
+        };
+    };
+    export_7: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
