@@ -12,7 +12,7 @@ describe("V2-M1 inventar modeli", () => {
 
   it("joyi: filial va xona", () => {
     expect(placeLabel({ branchName: "Toshkent", room: "2-xona" })).toBe("Toshkent · 2-xona");
-    expect(placeLabel({ branchName: "Toshkent", room: null })).toBe("Toshkent");
+    expect(placeLabel({ branchName: "Toshkent", room: undefined })).toBe("Toshkent");
   });
 
   it("holat: nomaʼlum qiymat — ishlayapti; har holatga uch tilda matn", () => {
@@ -26,7 +26,7 @@ describe("V2-M1 inventar modeli", () => {
 
   it("tarix matni", () => {
     const label = (s: string) => `[${s}]`;
-    const base = { employeeName: null, prevEmployeeName: null, statusFrom: null, statusTo: null };
+    const base = {};
     expect(movementText({ ...base, kind: "ISSUE", employeeName: "Ali" }, label)).toEqual({ key: "ISSUE", values: { to: "Ali" } });
     expect(movementText({ ...base, kind: "ISSUE", employeeName: "Ali", prevEmployeeName: "Vali" }, label)).toEqual({
       key: "ISSUE_FROM",

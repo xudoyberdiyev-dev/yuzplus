@@ -145,7 +145,11 @@ export function AssetFormModal({
             onChange={setCost}
             suffix="soʻm"
             required
-            error={err.fields.cost ?? req(cost) ?? (touched && cost.trim() && (parseAmount(cost) ?? "-").startsWith("-") ? t("form.costInvalid") : undefined)}
+            error={
+              err.fields.cost ??
+              req(cost) ??
+              (touched && cost.trim() && (parseAmount(cost) ?? "-").startsWith("-") ? t("form.costInvalid") : undefined)
+            }
           />
           <DayField label={t("form.purchased")} value={purchasedOn} onApply={setPurchased} invalid={t("form.dateInvalid")} />
         </div>

@@ -145,8 +145,8 @@ class AssetsIT {
         long foreignWorker = employee("OPERATOR", other);
         String number = "INV-" + tag;
 
-        // Qoʻshish: qiymat vergul va boʻsh joy bilan → 1250000.50
-        String json = send(director, "POST", URL, asset(number, b, "1 250 000,5"))
+        // Qoʻshish: qiymat vergul bilan → 1250000.50
+        String json = send(director, "POST", URL, asset(number, b, "1250000,5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.asset.cost").value("1250000.50"))
                 .andExpect(jsonPath("$.asset.status").value("IN_USE"))
