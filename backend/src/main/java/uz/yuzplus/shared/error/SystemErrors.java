@@ -80,19 +80,12 @@ public class SystemErrors {
         }
         String boundary = "yuzplus" + java.util.UUID.randomUUID().toString().replace("-", "");
         String text = caption == null ? "" : caption.length() <= CAPTION_MAX ? caption : caption.substring(0, CAPTION_MAX - 1) + "…";
-        String ext = "image/png".equals(contentType) ? "png" : "jpg";
-        var body = new java.io.ByteArrayOutputStream(image.length + 2048);
-        body.writeBytes(part(boundary, "chat_id", chatId));
-        body.writeBytes(part(boundary, "caption", text));
-        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"muammo." + ext
-                + "\"\r\nContent-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        body.writeBytes(image);
-        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        byte[] body = photoBody(boundary, chatId, text, image, contentType);
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot" + botToken + "/sendPhoto"))
                     .timeout(Duration.ofSeconds(20))
                     .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                     .build();
             try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
                 HttpResponse<Void> r = client.send(request, HttpResponse.BodyHandlers.discarding());
@@ -108,6 +101,19 @@ public class SystemErrors {
             Thread.currentThread().interrupt();
         }
         return TelegramDelivery.FAILED;
+    }
+
+    /** sendPhoto multipart tanasi: chat_id, caption (UTF-8 matn) va photo (PNG/JPEG). */
+    static byte[] photoBody(String boundary, String chatId, String caption, byte[] image, String contentType) {
+        String ext = "image/png".equals(contentType) ? "png" : "jpg";
+        var body = new java.io.ByteArrayOutputStream(image.length + 2048);
+        body.writeBytes(part(boundary, "chat_id", chatId));
+        body.writeBytes(part(boundary, "caption", caption));
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"muammo." + ext
+                + "\"\r\nContent-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(image);
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return body.toByteArray();
     }
 
     private static byte[] part(String boundary, String name, String value) {

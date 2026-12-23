@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { renderIntl as render } from "@/test/render";
 import { ProblemDialog } from "./problem-button";
-import { includeInScreenshot, isSensitive, maskClone, safePagePath, screenSize } from "./screenshot";
+import { TextField } from "@/components/ui/text-field";
+import { includeInScreenshot, isSensitive, isTransparent, maskClone, pageBackground, safePagePath, screenSize } from "./screenshot";
 
 const state: { error: unknown; calls: unknown[] } = { error: null, calls: [] };
 
@@ -61,6 +62,42 @@ describe("TK-14 ekran rasmi: maxfiy maydonlar", () => {
     expect(safePagePath("orders")).toBe("/orders");
     expect(screenSize({ innerWidth: 1440, innerHeight: 900, devicePixelRatio: 2 })).toBe("1440×900 @2x");
     expect(screenSize({ innerWidth: 390, innerHeight: 844, devicePixelRatio: 1 })).toBe("390×844");
+  });
+});
+
+describe("TK-14 tekshiruv tuzatishlari", () => {
+  it("koʻrsatilgan parol (type=text) ham maxfiy — nusxada boʻyaladi", async () => {
+    const user = userEvent.setup();
+    render(<TextField label="Parol" variant="password" value="Ochiq-parol-1" onChange={() => {}} />);
+    const input = screen.getByLabelText("Parol") as HTMLInputElement;
+    const toggle = screen.getAllByRole("button")[0]!;
+    await user.click(toggle);
+    expect(input.type).toBe("text");
+    expect(isSensitive(input)).toBe(true);
+    const clone = input.cloneNode(true) as HTMLInputElement;
+    clone.value = input.value;
+    maskClone(clone, "black");
+    expect(clone.value).toBe("");
+  });
+
+  it("shaffof body foni — html foni yoki token olinadi (rasm qora chiqmasin)", () => {
+    expect(isTransparent("rgba(0, 0, 0, 0)")).toBe(true);
+    expect(isTransparent("transparent")).toBe(true);
+    expect(isTransparent("rgb(245, 246, 248)")).toBe(false);
+    document.body.style.backgroundColor = "transparent";
+    document.documentElement.style.backgroundColor = "rgb(245, 246, 248)";
+    expect(pageBackground()).toBe("rgb(245, 246, 248)");
+    document.documentElement.style.backgroundColor = "";
+    document.documentElement.style.setProperty("--color-background", "rgb(1, 2, 3)");
+    expect(pageBackground()).toBe("rgb(1, 2, 3)");
+    document.documentElement.style.removeProperty("--color-background");
+    document.body.style.backgroundColor = "";
+  });
+
+  it("tarmoq xatosi — alohida tushunarli matn", () => {
+    state.error = new TypeError("Failed to fetch");
+    render(<ProblemDialog image={new Blob([])} previewUrl="blob:sinov" page="/" onClose={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Server bilan aloqa yoʻq");
   });
 });
 

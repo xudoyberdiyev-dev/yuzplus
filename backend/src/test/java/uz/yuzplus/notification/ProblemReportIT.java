@@ -18,7 +18,16 @@ import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.Timeout;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +50,7 @@ import uz.yuzplus.shared.error.SystemErrors.TelegramDelivery;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 @Timeout(value = 3, unit = TimeUnit.MINUTES)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ProblemReportIT {
 
     private static final String PASSWORD = "Sinov-parol-2026";
@@ -132,7 +142,7 @@ class ProblemReportIT {
                 .contains("Shifo Dori")
                 .contains("Sahifa: /orders/15\n")
                 .contains("Ekran: 1920×1080")
-                .contains("Izoh: Saqlash tugmasi ishlamayapti")
+                .contains("Izoh:\n│ Saqlash tugmasi ishlamayapti")
                 .doesNotContain("maxfiy")
                 .hasSizeLessThanOrEqualTo(1024);
         assertThat(audits(s.id())).isEqualTo(1);
@@ -182,11 +192,55 @@ class ProblemReportIT {
     void dailyLimitPerEmployee() throws Exception {
         Session s = login("OPERATOR");
         for (int i = 0; i < ProblemReports.PER_DAY; i++) {
-            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type) VALUES (:e, 'feedback.problem', 'feedback')").param("e", s.id()).update();
+            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type, occurred_at) VALUES (:e, 'feedback.problem', 'feedback', now() - interval '90 seconds')")
+                    .param("e", s.id())
+                    .update();
         }
         mvc.perform(send(PNG, "image/png").with(csrf()).cookie(s.cookie()))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("feedback.dailyLimit"));
+        verify(telegram, never()).send(any(), anyString(), anyString());
+    }
+
+    @Test
+    void parallelSubmitsFromOneEmployeePassOnlyOnce() throws Exception {
+        when(telegram.send(any(), anyString(), anyString())).thenReturn(TelegramDelivery.SENT);
+        Session s = login("OPERATOR");
+        int n = 6;
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(n);
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return mvc.perform(send(PNG, "image/png").with(csrf()).cookie(s.cookie())).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            List<Integer> codes = new ArrayList<>();
+            for (Future<Integer> f : results) {
+                codes.add(f.get());
+            }
+            assertThat(codes).containsOnly(200, 429);
+            assertThat(codes.stream().filter(c -> c == 200).count()).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(audits(s.id())).isEqualTo(1);
+    }
+
+    /** Oxirida: kompaniyaning bugungi hisobini toʻldiradi (audit jurnalidan oʻchirib boʻlmaydi). */
+    @Test
+    @Order(Integer.MAX_VALUE)
+    void companyDailyLimit() throws Exception {
+        Session s = login("OPERATOR");
+        for (int i = 0; i < ProblemReports.PER_COMPANY_DAY; i++) {
+            jdbc.sql("INSERT INTO audit_log (employee_id, action, entity_type, occurred_at) VALUES (NULL, 'feedback.problem', 'feedback', now() - interval '90 seconds')").update();
+        }
+        mvc.perform(send(PNG, "image/png").with(csrf()).cookie(s.cookie()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("feedback.companyDailyLimit"));
         verify(telegram, never()).send(any(), anyString(), anyString());
     }
 }

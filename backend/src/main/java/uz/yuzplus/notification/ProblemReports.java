@@ -16,7 +16,7 @@ import uz.yuzplus.shared.error.SystemErrors;
 import uz.yuzplus.shared.error.SystemErrors.TelegramDelivery;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
-import uz.yuzplus.shared.web.RateLimits;
+import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
  * TK-14 «Muammo yuborish»: xodim ekran rasmi (PNG/JPEG ≤ 2 MB, turi magic bytes boʻyicha), sahifa va izoh → tizim Telegram
@@ -32,11 +32,14 @@ class ProblemReports {
     static final int MAX_COMMENT = 500;
     static final int PER_MINUTE = 1;
     static final int PER_DAY = 20;
+    static final int PER_COMPANY_DAY = 100;
+    static final String ACTION_RESULT = "feedback.problem.result";
     private static final int MAX_PAGE = 200;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final Pattern PAGE_UNSAFE = Pattern.compile("[^A-Za-z0-9/_\\-.~%]");
-    private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
+    /** Boshqaruv (\\p{Cc}, yangi qatordan tashqari), formatlash (\\p{Cf}: RLO, ZWJ …), qator/abzas ajratgichlari (U+2028/2029). */
+    private static final Pattern CONTROL = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}&&[^\\n]]");
     private static final Pattern META_UNSAFE = Pattern.compile("[^A-Za-z0-9 ×x.,;:()/_\\-+]");
 
     record Submitted(boolean delivered) {}
@@ -45,14 +48,12 @@ class ProblemReports {
 
     private final JdbcClient jdbc;
     private final AuditLog audit;
-    private final RateLimits limits;
     private final ProblemTelegram telegram;
     private final TransactionTemplate tx;
 
-    ProblemReports(JdbcClient jdbc, AuditLog audit, RateLimits limits, ProblemTelegram telegram, TransactionTemplate tx) {
+    ProblemReports(JdbcClient jdbc, AuditLog audit, ProblemTelegram telegram, TransactionTemplate tx) {
         this.jdbc = jdbc;
         this.audit = audit;
-        this.limits = limits;
         this.telegram = telegram;
         this.tx = tx;
     }
@@ -70,33 +71,46 @@ class ProblemReports {
             throw YuzplusException.badRequest("feedback.commentLength", MAX_COMMENT);
         }
         String path = cleanPage(page);
-        if (todayCount(actor.employeeId()) >= PER_DAY) {
-            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.dailyLimit", PER_DAY);
-        }
-        if (!limits.tryAcquire(ACTION, String.valueOf(actor.employeeId()), PER_MINUTE)) {
-            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.tooFrequent");
-        }
-        Who who = who(actor.employeeId());
-        String caption = caption(who, path, ZonedDateTime.now(TASHKENT), text, cleanMeta(screen, 40), cleanMeta(userAgent, 160));
-        // Telegram tarmoq chaqiruvi tranzaksiyadan tashqarida (baza ulanishi band boʻlmasin); audit — keyin, oʻz tranzaksiyasida
-        TelegramDelivery delivery = telegram.send(image, type, caption);
+        long companyId = TenantContext.effective().companyId();
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("page", path);
         value.put("comment", text.isEmpty() ? null : text);
         value.put("bytes", image.length);
-        value.put("delivery", delivery.name());
-        tx.executeWithoutResult(s -> audit.record(AuditEntry.of(ACTION, "feedback", null).change(null, value), actor));
+        // Cheklov va yozuv — bitta tranzaksiyada, kompaniya boʻyicha qulf bilan; yozuv Telegram'dan OLDIN (urinish ham hisoblanadi)
+        tx.executeWithoutResult(s -> {
+            reserve(companyId, actor.employeeId());
+            audit.record(AuditEntry.of(ACTION, "feedback", null).change(null, value), actor);
+        });
+        Who who = who(actor.employeeId());
+        String caption = caption(who, companyId, path, ZonedDateTime.now(TASHKENT), text, cleanMeta(screen, 40), cleanMeta(userAgent, 160));
+        // Telegram tarmoq chaqiruvi tranzaksiyadan tashqarida (baza ulanishi band boʻlmasin); natija — alohida audit yozuvi
+        TelegramDelivery delivery = telegram.send(image, type, caption);
+        tx.executeWithoutResult(s -> audit.record(AuditEntry.of(ACTION_RESULT, "feedback", null).change(null, Map.of("delivery", delivery.name())), actor));
         return new Submitted(delivery == TelegramDelivery.SENT);
     }
 
-    private long todayCount(long employeeId) {
-        return jdbc.sql("""
-                SELECT count(*) FROM audit_log WHERE employee_id = :e AND action = :a
-                  AND occurred_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')""")
+    /** Kompaniya boʻyicha tranzaksiya qulfi ostida: daqiqalik (DB vaqti), xodimning va kompaniyaning kunlik chegaralari. */
+    private void reserve(long companyId, long employeeId) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k", ACTION + ":" + companyId).query((rs, n) -> 1).list();
+        Map<String, Object> c = jdbc.sql("""
+                SELECT count(*) FILTER (WHERE employee_id = :e) AS mine,
+                       count(*) AS company,
+                       count(*) FILTER (WHERE employee_id = :e AND occurred_at > clock_timestamp() - interval '60 seconds') AS recent
+                FROM audit_log WHERE action = :a
+                  AND occurred_at >= (date_trunc('day', clock_timestamp() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')""")
                 .param("e", employeeId)
                 .param("a", ACTION)
-                .query(Long.class)
-                .single();
+                .query()
+                .singleRow();
+        if (((Number) c.get("recent")).longValue() >= PER_MINUTE) {
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.tooFrequent");
+        }
+        if (((Number) c.get("mine")).longValue() >= PER_DAY) {
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.dailyLimit", PER_DAY);
+        }
+        if (((Number) c.get("company")).longValue() >= PER_COMPANY_DAY) {
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "feedback.companyDailyLimit", PER_COMPANY_DAY);
+        }
     }
 
     private Who who(long employeeId) {
@@ -155,10 +169,10 @@ class ProblemReports {
     }
 
     /** Telegram izohi (oddiy matn, parse_mode yoʻq): izoh oxirida — uzun boʻlsa faqat u kesiladi. */
-    static String caption(Who who, String page, ZonedDateTime at, String comment, String screen, String userAgent) {
+    static String caption(Who who, long companyId, String page, ZonedDateTime at, String comment, String screen, String userAgent) {
         StringBuilder sb = new StringBuilder("🐞 100+: muammo xabari\n");
         sb.append("Xodim: ").append(oneLine(who.fullName())).append(" (").append(oneLine(who.role())).append(")\n");
-        sb.append("Kompaniya: ").append(oneLine(who.company())).append('\n');
+        sb.append("Kompaniya: ").append(oneLine(who.company())).append(" [ID ").append(companyId).append("]\n");
         sb.append("Filial: ").append(who.branch() == null ? "—" : oneLine(who.branch())).append('\n');
         sb.append("Sahifa: ").append(page).append('\n');
         sb.append("Vaqt: ").append(TIME.format(at)).append(" (Toshkent)\n");
@@ -168,7 +182,15 @@ class ProblemReports {
         if (userAgent != null) {
             sb.append("Brauzer: ").append(userAgent).append('\n');
         }
-        sb.append("Izoh: ").append(comment.isEmpty() ? "—" : comment);
+        // Izohning har qatori «│ » bilan — foydalanuvchi soxta «Xodim:»/«Kompaniya:» qatorini yasay olmaydi
+        sb.append("Izoh:");
+        if (comment.isEmpty()) {
+            sb.append(" —");
+        } else {
+            for (String line : comment.split("\n", -1)) {
+                sb.append("\n│ ").append(line);
+            }
+        }
         return cut(sb.toString(), SystemErrors.CAPTION_MAX);
     }
 

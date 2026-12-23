@@ -98,10 +98,11 @@
     "cancel": "Bekor qilish",
     "sending": "Yuborilmoqda…",
     "sent": "Muammo yuborildi",
-    "sentText": "Egasi xabarni Telegram’da oldi.",
-    "notDelivered": "Xabar saqlandi, lekin Telegram’ga yuborilmadi",
+    "sentText": "Egasi xabarni Telegramʼda oldi.",
+    "notDelivered": "Xabar qayd etildi, lekin Telegramʼga yuborilmadi",
     "notDeliveredText": "Telegram hozir sozlanmagan yoki javob bermadi. Muammoni administratorga telefonda ayting.",
     "limitTitle": "Hozir yuborib boʻlmaydi",
-    "failed": "Muammo yuborilmadi"
+    "failed": "Muammo yuborilmadi",
+    "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshirib, qayta yuboring."
   }
 }

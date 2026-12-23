@@ -109,7 +109,7 @@ export function ProblemDialog({
         <p className="text-text-secondary">{t("intro")}</p>
         {error ? (
           <Alert tone="danger" title={isLimitError(error) ? t("limitTitle") : t("failed")}>
-            {error instanceof ApiError ? error.message : t("captureFailed")}
+            {error instanceof ApiError ? error.message : t("networkFailed")}
           </Alert>
         ) : null}
         {/* eslint-disable-next-line @next/next/no-img-element -- blob: rasm, Next Image kerak emas */}

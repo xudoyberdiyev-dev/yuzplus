@@ -789,7 +789,9 @@ export function StaffCardPage({ id }: { id: number }) {
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 border-b border-border py-2 last:border-b-0">
                   <dt className="text-table text-text-secondary">{k}</dt>
-                  <dd className="font-mono text-table font-medium break-all">{v}</dd>
+                  <dd data-sensitive={v === creds.pw ? "" : undefined} className="font-mono text-table font-medium break-all">
+                    {v}
+                  </dd>
                 </div>
               ))}
             </dl>

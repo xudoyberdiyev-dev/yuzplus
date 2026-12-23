@@ -57,6 +57,23 @@ export function screenSize(win: Pick<Window, "innerWidth" | "innerHeight" | "dev
   return `${win.innerWidth}×${win.innerHeight}${ratio}`;
 }
 
+/** Shaffof rang: `transparent`, `rgba(…, 0)` yoki boʻsh. */
+export function isTransparent(color: string | null | undefined): boolean {
+  if (!color) return true;
+  const c = color.replace(/\s+/g, "").toLowerCase();
+  return c === "transparent" || /^rgba\(\d+,\d+,\d+,0(\.0+)?\)$/.test(c) || /^rgb\(.*\/0(\.0+)?%?\)$/.test(c);
+}
+
+/** Rasm foni: body → html → `--color-background` tokeni — shaffof boʻlmagan birinchisi (shaffof fon JPEG da qora chiqadi). */
+export function pageBackground(): string {
+  const candidates = [
+    getComputedStyle(document.body).backgroundColor,
+    getComputedStyle(document.documentElement).backgroundColor,
+    getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim(),
+  ];
+  return candidates.find((c) => !isTransparent(c)) ?? "white";
+}
+
 function maskColor(): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue("--color-text-primary").trim();
   return v || "currentColor";
@@ -70,7 +87,7 @@ export async function captureScreen(): Promise<Blob> {
     width: window.innerWidth,
     height: window.innerHeight,
     scale: Math.min(window.devicePixelRatio || 1, 1.5),
-    backgroundColor: getComputedStyle(document.body).backgroundColor || null,
+    backgroundColor: pageBackground(),
     filter: includeInScreenshot,
     onCloneEachNode: (cloned) => maskClone(cloned, color),
     features: { restoreScrollPosition: true },
