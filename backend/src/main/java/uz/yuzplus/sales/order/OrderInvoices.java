@@ -24,9 +24,11 @@ import uz.yuzplus.shared.security.Actor;
 class OrderInvoices {
 
     private final JdbcClient jdbc;
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
-    OrderInvoices(JdbcClient jdbc) {
+    OrderInvoices(JdbcClient jdbc, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
     }
 
     private record Head(long saleId, long orderId, String invoiceNumber, String saleNumber, String orderNumber, long branchId, String status,
@@ -34,7 +36,7 @@ class OrderInvoices {
             String customerBank, String customerAccount, String customerMfo, String customerVat, String address, String paymentType,
             String warehouse, BigDecimal total, BigDecimal vatTotal, String contract, Date contractDate, String sellerName, String sellerTin,
             String sellerAddress, String sellerPhone, String sellerVat, String sellerBank, String sellerAccount, String sellerMfo,
-            String tripNumber, String vehicle, String driver) {}
+            String tripNumber, String vehicle, String driver, long customerId, long createdBy) {}
 
     private record Row(String productCode, String productName, String manufacturer, String batch, Date expiryDate, int qty, BigDecimal price,
             BigDecimal amount, BigDecimal vatRate, BigDecimal vatAmount, String ikpu, String unit, String unitCode, int marks,
@@ -50,7 +52,8 @@ class OrderInvoices {
                        w.name AS warehouse, s.total, s.vat_total, k.number AS contract, k.signed_on AS contract_date,
                        coalesce(br.legal_name, br.name) AS seller_name, br.tin AS seller_tin, coalesce(br.address, br.actual_address) AS seller_address,
                        br.phone AS seller_phone, br.vat_cert_no AS seller_vat, ba.bank_name AS seller_bank, ba.account AS seller_account,
-                       ba.mfo AS seller_mfo, tr.number AS trip_number, tr.plate_number AS vehicle, tr.driver
+                       ba.mfo AS seller_mfo, tr.number AS trip_number, tr.plate_number AS vehicle, tr.driver,
+                       o.customer_id, o.created_by
                 FROM sale s JOIN sales_order o ON o.id = s.order_id JOIN counterparty c ON c.id = s.customer_id
                 JOIN warehouse w ON w.id = s.warehouse_id JOIN branch br ON br.id = s.branch_id
                 LEFT JOIN LATERAL (SELECT kk.number, kk.signed_on FROM counterparty_contract kk
@@ -66,7 +69,8 @@ class OrderInvoices {
                 .param("id", orderId)
                 .query(Head.class)
                 .optional()
-                .filter(h -> actor.canAccessBranch(h.branchId()));
+                .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdBy()));
         if (head.isEmpty()) {
             return Optional.empty();
         }

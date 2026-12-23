@@ -257,7 +257,7 @@ class StockOverviewController {
                        a.last_in, se.full_name AS supply_by, p.marked, p.controlled, p.prescription, coalesce(a.bonus, false) AS bonus,
                        (SELECT string_agg(DISTINCT l.location, ', ') FROM product_location l WHERE l.product_id = p.id
                           AND l.warehouse_id IN (SELECT b2.warehouse_id FROM bal b2 WHERE b2.product_id = p.id)) AS location
-                """ + from + " ORDER BY " + orderBy(sort, desc) + ", p.id LIMIT :l OFFSET :o")
+                """ + from + " ORDER BY " + orderBy(visibleSort(sort, showCost), visibleSort(sort, showCost) == sort && desc) + ", p.id LIMIT :l OFFSET :o")
                 .params(params)
                 .param("l", safeSize)
                 .param("o", (long) safePage * safeSize)
@@ -385,7 +385,8 @@ class StockOverviewController {
                         + " bal.cost, bal.qscale, coalesce(yuzplus_scaled_amount(bal.sale_price, bal.qty, bal.qscale), 0) AS sale_sum, bal.receipt_id, bal.receipt_number, bal.receipt_date,"
                         + " cp.name AS supplier, p.marked, p.controlled, p.prescription, bal.bonus,"
                         + " (SELECT l.location FROM product_location l WHERE l.product_id = p.id AND l.warehouse_id = w.id) AS location"
-                        + from + " ORDER BY " + batchOrderBy(sort, desc) + ", bal.zone_id, bal.batch_id LIMIT :l OFFSET :o")
+                        + from + " ORDER BY " + batchOrderBy(visibleSort(sort, showCost), visibleSort(sort, showCost) == sort && desc)
+                        + ", bal.zone_id, bal.batch_id LIMIT :l OFFSET :o")
                 .params(fl.params())
                 .param("l", safeSize)
                 .param("o", (long) safePage * safeSize)
@@ -409,6 +410,15 @@ class StockOverviewController {
                 .list();
         return new BatchStockPage(items, t.total(), safePage, safeSize, t.totalQty(), t.reservedQty(), t.availableQty(),
                 showCost ? new Money(t.costSum()).toString() : null, new Money(t.saleSum()).toString());
+    }
+
+    /** Tannarx boʻyicha tartib faqat {@code prices.cost} ruxsati bilan; aks holda — standart tartib (yoʻnalishsiz). */
+    static BatchSort visibleSort(BatchSort sort, boolean showCost) {
+        return sort == BatchSort.COST_SUM && !showCost ? null : sort;
+    }
+
+    static ProductSort visibleSort(ProductSort sort, boolean showCost) {
+        return sort == ProductSort.COST_SUM && !showCost ? null : sort;
     }
 
     static String batchOrderBy(BatchSort sort, boolean desc) {
