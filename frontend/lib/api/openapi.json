@@ -29194,6 +29194,14 @@
       "AssetHolderOption" : {
         "type" : "object",
         "properties" : {
+          "allBranches" : {
+            "type" : "boolean",
+            "description" : "Barcha filiallar xodimi — har filial buyumini olishi mumkin"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "branchName" : {
             "type" : "string"
           },
@@ -29208,7 +29216,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "fullName", "id", "roleName" ]
+        "required" : [ "allBranches", "fullName", "id", "roleName" ]
       },
       "AssetIssueRequest" : {
         "type" : "object",
@@ -29252,11 +29260,20 @@
               "$ref" : "#/components/schemas/AssetRow"
             }
           },
+          "totalCost" : {
+            "type" : "string",
+            "description" : "Filtrga mos barcha buyumlar qiymati jami, soʻm («1250000.00»)"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Filtrga mos barcha buyumlar soni (roʻyxat qisqartirilgan boʻlsa ham)"
+          },
           "truncated" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "branches", "categories", "rows", "truncated" ]
+        "required" : [ "branches", "categories", "rows", "totalCost", "totalCount", "truncated" ]
       },
       "AssetMovement" : {
         "type" : "object",
@@ -29318,9 +29335,9 @@
           },
           "cost" : {
             "type" : "string",
-            "description" : "Qiymati, soʻm («1250000.50» yoki «1250000,50»)",
-            "minLength" : 1,
-            "pattern" : "^\\s*\\d{1,16}([.,]\\d{1,2})?\\s*$"
+            "description" : "Qiymati, soʻm («1250000.50», «1250000,50» yoki «1 250 000,50»); tekshiruv boʻsh joylar olib tashlangach",
+            "maxLength" : 40,
+            "minLength" : 0
           },
           "invNumber" : {
             "type" : "string",

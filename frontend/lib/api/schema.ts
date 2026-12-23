@@ -13490,6 +13490,10 @@ export interface components {
             history: components["schemas"]["AssetMovement"][];
         };
         AssetHolderOption: {
+            /** @description Barcha filiallar xodimi — har filial buyumini olishi mumkin */
+            allBranches: boolean;
+            /** Format: int64 */
+            branchId?: number;
             branchName?: string;
             fullName: string;
             /** Format: int64 */
@@ -13509,6 +13513,13 @@ export interface components {
             /** @description Filial doirasidagi barcha toifalar (filtr uchun) */
             categories: string[];
             rows: components["schemas"]["AssetRow"][];
+            /** @description Filtrga mos barcha buyumlar qiymati jami, soʻm («1250000.00») */
+            totalCost: string;
+            /**
+             * Format: int64
+             * @description Filtrga mos barcha buyumlar soni (roʻyxat qisqartirilgan boʻlsa ham)
+             */
+            totalCount: number;
             truncated: boolean;
         };
         AssetMovement: {
@@ -13539,7 +13550,7 @@ export interface components {
             /** Format: int64 */
             branchId: number;
             category: string;
-            /** @description Qiymati, soʻm («1250000.50» yoki «1250000,50») */
+            /** @description Qiymati, soʻm («1250000.50», «1250000,50» yoki «1 250 000,50»); tekshiruv boʻsh joylar olib tashlangach */
             cost: string;
             invNumber: string;
             name: string;
