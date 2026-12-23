@@ -30,6 +30,9 @@
     "description" : "Boshlangʻich qoldiq",
     "name" : "opening"
   }, {
+    "description" : "Buxgalteriya paneli",
+    "name" : "accounting"
+  }, {
     "description" : "Sozlash ustasi",
     "name" : "setup"
   }, {
@@ -241,6 +244,44 @@
     "name" : "money-accounts"
   } ],
   "paths" : {
+    "/api/accounting/summary" : {
+      "get" : {
+        "description" : "Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan; sotuv, QQS, sof sotuv va qaytarish summasi — faqat reports.all / reports.view bilan. Yil: 2000…joriy+1.",
+        "operationId" : "get_34",
+        "parameters" : [ {
+          "description" : "YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent)",
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "description" : "YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent)"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountingSummaryView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buxgalteriya paneli: oy boʻyicha kirim, sotuv, qaytarishlar va faktura navbati",
+        "tags" : [ "accounting" ]
+      }
+    },
     "/api/advance-offsets/customer" : {
       "get" : {
         "operationId" : "listCustomer",
@@ -28375,6 +28416,52 @@
         },
         "required" : [ "bankUnreconciled", "cashDaysOpen", "invoicesOverdue", "invoicesPending", "ytPending" ]
       },
+      "AccountingSummaryView" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "null — barcha filiallar"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "invoices" : {
+            "$ref" : "#/components/schemas/InvoiceTotals"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "YYYY-MM"
+          },
+          "netSales" : {
+            "type" : "string",
+            "description" : "Sof sotuv = sotuvlar − mijoz qaytarishlari (faqat reports.all / reports.view)"
+          },
+          "receipts" : {
+            "$ref" : "#/components/schemas/DocTotal"
+          },
+          "sales" : {
+            "$ref" : "#/components/schemas/DocTotal"
+          },
+          "salesReturns" : {
+            "$ref" : "#/components/schemas/DocTotal"
+          },
+          "salesVat" : {
+            "type" : "string",
+            "description" : "Sotuvlar QQS summasi (faqat reports.all / reports.view)"
+          },
+          "supplierReturns" : {
+            "$ref" : "#/components/schemas/DocTotal"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "from", "invoices", "month", "receipts", "sales", "salesReturns", "supplierReturns", "to" ]
+      },
       "Act" : {
         "type" : "object",
         "properties" : {
@@ -35873,6 +35960,20 @@
         },
         "required" : [ "amount", "branchCode", "branchName", "date", "id", "number", "status" ]
       },
+      "DocTotal" : {
+        "type" : "object",
+        "description" : "Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan; sotuv va qaytarish summasi — faqat hisobot ruxsati (reports.all / reports.view) bilan, aks holda null",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "count" ]
+      },
       "DriverCash" : {
         "type" : "object",
         "properties" : {
@@ -39477,6 +39578,29 @@
           }
         },
         "required" : [ "items", "page", "pending", "sent", "size", "total" ]
+      },
+      "InvoiceTotals" : {
+        "type" : "object",
+        "description" : "Faktura navbati: oy ichida navbatga tushganlar (holat boʻyicha) va hozir kutilayotganlarning hammasi",
+        "properties" : {
+          "overdueAll" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pendingAll" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sent" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "overdueAll", "pending", "pendingAll", "sent" ]
       },
       "IssueRequest" : {
         "type" : "object",
