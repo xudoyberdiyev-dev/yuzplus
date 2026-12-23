@@ -455,7 +455,8 @@ class PlatformStaffIT {
         }
         long codeChecks = jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginCodeWrong'")
                 .param("a", id).query(Long.class).single();
-        assertThat(codeChecks).isLessThanOrEqualTo(PlatformAdmins.LOGIN_MAX_ATTEMPTS);
+        // yuqoridagi bitta kod xatosi — boshqa (ichki) manzildan, u qulf hisoblagichiga kirmaydi
+        assertThat(codeChecks).isLessThanOrEqualTo(PlatformAdmins.LOGIN_MAX_ATTEMPTS + 1);
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginLocked'")
                 .param("a", id).query(Long.class).single()).isPositive();
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null))
