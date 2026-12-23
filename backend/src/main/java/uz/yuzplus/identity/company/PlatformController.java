@@ -158,11 +158,11 @@ class PlatformController {
         var now = clock.instant();
         var found = admins.find(login);
         String key = PlatformAdmins.throttleKey(found, login);
-        admins.loginAcquire(key, now);
+        Long accountId = found.map(PlatformAdmins.Admin::accountId).orElse(null);
+        admins.loginAcquire(key, now, accountId, ip);
         // Login topilmasa ham parol tekshiruvi (javob vaqti bir xil)
         boolean passwordOk = encoder.matches(body.password(), found.map(PlatformAdmins.Admin::passwordHash).orElse(dummyHash));
         var admin = found.filter(a -> passwordOk).orElse(null);
-        Long accountId = found.map(PlatformAdmins.Admin::accountId).orElse(null);
         String secret = admin == null ? null : admins.secretOf(admin);
         if (admin != null && secret == null) {
             admins.loginSucceeded(key);

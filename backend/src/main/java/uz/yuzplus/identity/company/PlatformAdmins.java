@@ -245,7 +245,7 @@ public class PlatformAdmins {
     }
 
     /** Tekshiruvdan OLDIN urinishni atomik hisoblaydi; yopiq boʻlsa yoki chegaradan oshsa — 429. */
-    void loginAcquire(String key, java.time.Instant now) {
+    void loginAcquire(String key, java.time.Instant now, Long accountId, String ip) {
         var until = TenantContext.callPlatform(() -> {
             var row = jdbc.sql("""
                     INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
@@ -260,7 +260,11 @@ public class PlatformAdmins {
             if (t != null && t.toInstant().isAfter(now)) {
                 return t.toInstant();
             }
-            return (Integer) row[0] > LOGIN_MAX_ATTEMPTS ? lockLogin(key, now) : null;
+            if ((Integer) row[0] > LOGIN_MAX_ATTEMPTS) {
+                locked(accountId, ip);
+                return lockLogin(key, now);
+            }
+            return null;
         });
         if (until != null) {
             throw lockedError(until, now);
@@ -273,9 +277,13 @@ public class PlatformAdmins {
                 .param("k", key).query(Integer.class).optional().orElse(0));
         if (failed >= LOGIN_MAX_ATTEMPTS) {
             TenantContext.runPlatform(() -> lockLogin(key, now));
-            audit(accountId, "platform.loginLocked", null, Map.of("minutes", LOGIN_LOCK.toMinutes()), ip);
-            org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class).warn("Super admin kirishi yopildi: koʻp notoʻgʻri urinish (hisob {})", accountId);
+            locked(accountId, ip);
         }
+    }
+
+    private void locked(Long accountId, String ip) {
+        audit(accountId, "platform.loginLocked", null, Map.of("minutes", LOGIN_LOCK.toMinutes()), ip);
+        org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class).warn("Super admin kirishi yopildi: koʻp notoʻgʻri urinish (hisob {})", accountId);
     }
 
     void loginSucceeded(String key) {
