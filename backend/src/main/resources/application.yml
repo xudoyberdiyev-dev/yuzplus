@@ -94,6 +94,10 @@ yuzplus:
       base-url: ${YUZPLUS_ASL_BELGISI_BASE_URL:}
       key-header: ${YUZPLUS_ASL_BELGISI_KEY_HEADER:X-API-KEY}
       timeout-ms: ${YUZPLUS_ASL_BELGISI_TIMEOUT_MS:8000}
+      # INT-1: kunlik (07:10) avtomatik api-keys/check — mijoz kaliti bilan haqiqiy tizimga soʻrov, shuning uchun standart oʻchiq
+      # (egasi/mijoz roziligidan keyin yoqiladi). Oʻchiq boʻlsa ham muddat ogohlantirishlari saqlangan muddat boʻyicha ishlaydi.
+      key-check:
+        enabled: ${YUZPLUS_ASL_BELGISI_KEY_CHECK_ENABLED:false}
   # SA3-2: platforma billing kunlik vazifalari — standart OʻCHIQ (egasi yoqadi). auto-suspend: muddatdan 14 kun oʻtgan qarzli kompaniyani
   # toʻxtatadi (00:05); auto-invoice: oylik hisob-faktura muddatdan 5 kun oldin (00:15), faqat qoʻlda kamida bitta chiqarilgan kompaniyaga.
   billing:

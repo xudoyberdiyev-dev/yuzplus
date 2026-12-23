@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysLeft, expiryTone, keyProblem, maskedKey, statusOf } from "./integrations-model";
+import { daysLeft, expiryIcon, expiryTone, keyDays, keyProblem, maskedKey, statusOf } from "./integrations-model";
 
 describe("integrations-model", () => {
   it("holat: ulangan / xato / ulanmagan / tez kunda", () => {
@@ -30,6 +30,14 @@ describe("integrations-model", () => {
     expect(expiryTone(0)).toBe("warning");
     expect(expiryTone(-1)).toBe("danger");
     expect(expiryTone(null)).toBeNull();
+  });
+
+  it("muddat: server hisobi ustun, ikonka bilan", () => {
+    const now = new Date("2026-12-22T10:00:00+05:00");
+    expect(keyDays({ keyDaysLeft: 3, keyExpiresAt: "2027-01-21T10:00:00+05:00" }, now)).toBe(3);
+    expect(keyDays({ keyDaysLeft: undefined, keyExpiresAt: "2027-01-21T10:00:00+05:00" }, now)).toBe(30);
+    expect(keyDays({ keyDaysLeft: undefined, keyExpiresAt: undefined }, now)).toBeNull();
+    expect(expiryIcon("warning")).not.toBe(expiryIcon("danger"));
   });
 
   it("kalit tekshiruvi", () => {

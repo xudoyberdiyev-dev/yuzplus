@@ -15140,8 +15140,15 @@ export interface components {
             /** Format: date-time */
             connectedAt?: string;
             connectedBy?: string;
+            /**
+             * Format: int32
+             * @description INT-1: kalit muddati tugashiga necha kalendar kun qoldi (Toshkent vaqti; manfiy — tugagan)
+             */
+            keyDaysLeft?: number;
             /** Format: date-time */
             keyExpiresAt?: string;
+            /** @description INT-1: muddat tugashiga 14 kun yoki kamroq qoldi (hali tugamagan) — kalitni yangilash kerak */
+            keyExpiringSoon: boolean;
             /** @description Kalitning oxirgi 4 belgisi («•••• 1234» uchun); kalitning oʻzi hech qachon qaytmaydi */
             keyLast4?: string;
             /** Format: date-time */

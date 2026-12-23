@@ -31,6 +31,7 @@ Markirovkali dori topshirilganda kodlar hisob-fakturaga yoziladi, xaridor ERI bi
 - Soʻrovlar 1 000 tadan toʻplanadi; cheklov sozlanadigan (hozir soniyasiga 100, 10 ga tushishi rejalashtirilgan → boshidan 10 ga moslab yoziladi).
 - Quti kodi → ichidagi donalar (100 tagacha quti bir soʻrovda).
 - Kalit muddati: 14 kun oldin ogohlantirish; API orqali yangilash (`…/api-keys/refresh`, rasmiy hujjatda bor — 9-boʻlim).
+  - **Holat (23.12.2026, `ish/b-int1-kalit`):** muddat nazorati QILINDI — `AslKeyExpiryWatch` har kuni 07:10 (Toshkent): `api-keys/check` kuniga ≤ 1 marta har ulanishga (sozlama `yuzplus.integration.asl-belgisi.key-check.enabled` / `YUZPLUS_ASL_BELGISI_KEY_CHECK_ENABLED`, standart **oʻchiq** — mijoz kaliti bilan haqiqiy soʻrov, roziligidan keyin yoqiladi); 14/3/1 kun qolganda va tugaganda `integrations.manage` egalariga bildirishnoma (har muddat × bosqich bir marta); tugagan kalit — tashqi soʻrovsiz «Xato: kalit muddati tugagan»; API `keyDaysLeft`/`keyExpiringSoon`, kartada ogohlantirish. **Qolgan:** `api-keys/refresh` (rasmiy javob formati tasdiqlanmagan).
 - Standart — **ogohlantirish rejimi** (buyurtma toʻxtamaydi); qatʼiy rejim — sozlama.
 - **Qabul mezoni:** xato, begona va takror kod fakturadan oldin topiladi; xizmat ishlamasa buyurtma davom etadi.
 
