@@ -13,7 +13,7 @@ import { hasPlatformPermission, usePlatformLogout, usePlatformMe } from "./api";
 import { PlatformSessionGuard } from "./session-guard";
 
 /** Super admin paneli sarlavhasi: «100+ · Platforma», «Platforma boshqaruvi» belgisi, til, chiqish. */
-export type PlatformSection = "companies" | "audit" | "staff";
+export type PlatformSection = "companies" | "billing" | "audit" | "staff";
 
 export function PlatformHeader({ login, active }: { login?: string; active?: PlatformSection }) {
   const t = useTranslations("platform");
@@ -24,27 +24,31 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
   const items = (
     [
       ["companies", "/admin", t("companiesTitle"), "companies.view"],
+      ["billing", "/admin/billing", t("billingNav"), "billing.view"],
       ["audit", "/admin/audit", t("auditTitle"), "audit.view"],
       ["staff", "/admin/staff", t("staffNav"), "staff.manage"],
     ] as const
   ).filter(([, , , perm]) => !me.data || hasPlatformPermission(me.data, perm));
   return (
-    <header className="flex h-[64px] items-center gap-[12px] border-b border-border bg-surface px-[24px]">
+    <header className="flex min-h-[64px] min-w-0 flex-wrap items-center gap-x-[12px] gap-y-[8px] border-b border-border bg-surface px-[16px] py-[8px] md:flex-nowrap md:px-[24px] md:py-0">
       <span className="text-section-title text-text-primary">100+</span>
-      <span className="text-body text-text-secondary">· {t("brand")}</span>
-      <span className="ml-[4px] inline-flex items-center gap-[6px] rounded-full bg-primary-soft px-[10px] py-[2px] text-caption font-medium text-link">
+      <span className="hidden text-body text-text-secondary sm:inline">· {t("brand")}</span>
+      <span className="ml-[4px] hidden items-center gap-[6px] rounded-full bg-primary-soft px-[10px] py-[2px] text-caption font-medium text-link lg:inline-flex">
         <Icon icon={ShieldCheck} size={14} />
         {t("badge")}
       </span>
       {login ? (
-        <nav className="ml-[16px] flex items-center gap-[4px]" aria-label={t("brand")}>
+        <nav
+          className="order-last flex w-full min-w-0 items-center gap-[4px] overflow-x-auto md:order-none md:ml-[16px] md:w-auto"
+          aria-label={t("brand")}
+        >
           {items.map(([key, href, label]) => (
             <Link
               key={key}
               href={href}
               aria-current={active === key ? "page" : undefined}
               className={cn(
-                "rounded-control px-[10px] py-[6px] text-table",
+                "shrink-0 whitespace-nowrap rounded-control px-[10px] py-[6px] text-table",
                 active === key ? "bg-primary-soft font-medium text-link" : "text-text-secondary hover:text-text-primary",
               )}
             >
@@ -57,7 +61,7 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
         <LocaleMenu />
         {login ? (
           <>
-            <span className="text-table text-text-secondary">{login}</span>
+            <span className="hidden text-table text-text-secondary sm:inline">{login}</span>
             <Button
               variant="secondary"
               size="sm"

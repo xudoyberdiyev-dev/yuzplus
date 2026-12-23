@@ -1221,7 +1221,7 @@ export interface paths {
          * Kassalar roʻyxati (kartalar)
          * @description Qoldiq, masʼul, bugungi kirim/chiqim, oxirgi yopilgan kun.
          */
-        get: operations["overview_7"];
+        get: operations["overview_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1427,7 +1427,7 @@ export interface paths {
          * Mijozlar / Yetkazib beruvchilar ro'yxati (prototip Counterparties)
          * @description To'liq ro'yxat: filial shartlari, litsenziya, qarz, oxirgi sotuv/kirim. branchId — faqat barcha filiallarni ko'radiganlar uchun.
          */
-        get: operations["overview_6"];
+        get: operations["overview_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2273,7 +2273,7 @@ export interface paths {
          * Boshqa ma'lumotnomalar: soni va oxirgi o'zgarish
          * @description branchId — mashina/haydovchi soni shu filial bo'yicha (F1).
          */
-        get: operations["overview_5"];
+        get: operations["overview_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3182,7 +3182,7 @@ export interface paths {
             cookie?: never;
         };
         /** Inventarizatsiya: holatlar soni va har ombor boʻyicha oxirgi toʻliq inventarizatsiya */
-        get: operations["overview_4"];
+        get: operations["overview_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6561,7 +6561,7 @@ export interface paths {
             cookie?: never;
         };
         /** To'lovlar ro'yxati: MT + YT bitta jadvalda (prototip Payments) */
-        get: operations["overview_3"];
+        get: operations["overview_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6786,6 +6786,26 @@ export interface paths {
          * @description Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → toʻxtatish). Eng uzoq kechikkan birinchi.
          */
         get: operations["debtors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/billing/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-3: toʻlovlar va hisob-fakturalar (barcha kompaniyalar)
+         * @description KPI: davrda tushgan, kutilayotgan, qarz, avans; davr boshi oraliqdagi hisob-fakturalar va toʻlov sanasi oraliqdagi toʻlovlar (har biri ≤ 500, eng yangisi birinchi). Oraliq koʻpi bilan 366 kun; berilmasa — joriy oy (Toshkent). Asosiy kompaniya kirmaydi.
+         */
+        get: operations["overview_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13768,6 +13788,11 @@ export interface components {
             invoiceId: number;
             invoiceNumber: string;
         };
+        BillingCompanyName: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         BillingDebtor: {
             /**
              * Format: date-time
@@ -13849,6 +13874,30 @@ export interface components {
             qty: number;
             /** @description Birlik narxi, soʻm («250000.00») */
             unitPrice: string;
+        };
+        BillingOverview: {
+            /** @description Avans: taqsimlanmagan toʻlovlar (davrdan qatʼi nazar) */
+            advance: string;
+            companies: components["schemas"]["BillingCompanyName"][];
+            /** @description Qarz: muddati oʻtgan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar) */
+            debt: string;
+            /** @description Kutilayotgan: muddati oʻtmagan ochiq hisob-fakturalar qoldigʻi (davrdan qatʼi nazar) */
+            expected: string;
+            /** Format: date */
+            from: string;
+            /** @description Davr boshi shu oraliqdagi hisob-fakturalar */
+            invoices: components["schemas"]["BillingInvoice"][];
+            /** @description Toʻlov sanasi shu oraliqdagi toʻlovlar */
+            payments: components["schemas"]["BillingPayment"][];
+            /** @description Davrda tushgan: toʻlovlar − qaytarilgani, soʻm */
+            received: string;
+            /** Format: date */
+            to: string;
+            /**
+             * Format: date
+             * @description Hisob sanasi (Toshkent)
+             */
+            today: string;
         };
         BillingPayment: {
             /** @description Hisob-fakturalarga taqsimlangan qism */
@@ -27168,7 +27217,7 @@ export interface operations {
             };
         };
     };
-    overview_7: {
+    overview_8: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -27481,7 +27530,7 @@ export interface operations {
             };
         };
     };
-    overview_6: {
+    overview_7: {
         parameters: {
             query?: {
                 role?: "CUSTOMER" | "SUPPLIER" | "ALL";
@@ -28654,7 +28703,7 @@ export interface operations {
             };
         };
     };
-    overview_5: {
+    overview_6: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30020,7 +30069,7 @@ export interface operations {
             };
         };
     };
-    overview_4: {
+    overview_5: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -34654,7 +34703,7 @@ export interface operations {
             };
         };
     };
-    overview_3: {
+    overview_4: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -35009,6 +35058,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingDebtorList"];
+                };
+            };
+        };
+    };
+    overview_3: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOverview"];
                 };
             };
         };

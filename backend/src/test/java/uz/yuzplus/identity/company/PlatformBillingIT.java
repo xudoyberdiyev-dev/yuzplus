@@ -706,6 +706,34 @@ class PlatformBillingIT {
         assertThat(companyStatus(q)).isEqualTo("SUSPENDED");
     }
 
+    /** SA3-3: umumiy koʻrinish — KPI, davr ichidagi roʻyxatlar, kompaniya nomlari; Sotuv koʻradi, Qoʻllab-quvvatlash — 403; notoʻgʻri davr — 400. */
+    @Test
+    void overview() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie sales = staff("sa-bl-sotuv", "SALES");
+        Cookie support = staff("sa-bl-yordam", "SUPPORT");
+        LocalDate today = today();
+        long o = company(owner, "Umumiy O");
+        long inv = id(mvc.perform(json(post("/api/platform/companies/" + o + "/invoices"), owner, invoice(today.withDayOfMonth(1))))
+                .andExpect(status().isOk()).andReturn());
+        mvc.perform(json(post("/api/platform/companies/" + o + "/payments"), owner, payment("1500000", today, inv))).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/billing/overview").cookie(support)).andExpect(status().isForbidden());
+        MvcResult r = mvc.perform(get("/api/platform/billing/overview").cookie(sales)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.from").value(today.withDayOfMonth(1).toString()))
+                .andExpect(jsonPath("$.to").value(today.withDayOfMonth(today.lengthOfMonth()).toString()))
+                .andReturn();
+        String body = r.getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(body, "$.invoices[?(@.id == " + inv + ")].status")).containsExactly("PAID");
+        assertThat(JsonPath.<List<Object>>read(body, "$.payments[?(@.companyId == " + o + ")].unallocated")).containsExactly("300000.00");
+        assertThat(JsonPath.<List<Object>>read(body, "$.companies[?(@.id == " + o + ")].name")).containsExactly("Umumiy O");
+        assertThat(new BigDecimal(JsonPath.<String>read(body, "$.received"))).isGreaterThanOrEqualTo(new BigDecimal("1500000"));
+        assertThat(new BigDecimal(JsonPath.<String>read(body, "$.advance"))).isGreaterThanOrEqualTo(new BigDecimal("300000"));
+        mvc.perform(get("/api/platform/billing/overview?from=" + today + "&to=" + today.minusDays(1)).cookie(sales))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/platform/billing/overview?from=" + today.minusYears(2)).cookie(sales)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.to").value(today.minusYears(2).plusMonths(1).minusDays(1).toString()));
+    }
+
     private static String refund(String amount, String reason) {
         return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\"}";
     }
