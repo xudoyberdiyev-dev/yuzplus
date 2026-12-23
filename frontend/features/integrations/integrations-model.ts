@@ -63,6 +63,31 @@ export function keyDays(c: Pick<ConnectionView, "keyDaysLeft" | "keyExpiresAt">,
   return c.keyDaysLeft ?? daysLeft(c.keyExpiresAt, now);
 }
 
+/** Kalit muddati tugaganmi: kun boʻyicha oʻtgan, vaqti oʻtgan (bugun ertalab tugagan — days = 0) yoki server shunday dedi. */
+export function isKeyExpired(c: Pick<ConnectionView, "keyDaysLeft" | "keyExpiresAt" | "lastErrorCode">, now: Date = new Date()): boolean {
+  if (c.lastErrorCode === "integration.keyExpired") return true;
+  const days = keyDays(c, now);
+  if (days !== null && days < 0) return true;
+  if (!c.keyExpiresAt) return false;
+  const end = new Date(c.keyExpiresAt).getTime();
+  return !Number.isNaN(end) && end <= now.getTime();
+}
+
+/** Kalitni almashtirish shoshilinchmi (muddat yaqin yoki tugagan). */
+export function isKeyUrgent(c: ConnectionView, now: Date = new Date()): boolean {
+  return c.status !== "NOT_CONNECTED" && (c.keyExpiringSoon || isKeyExpired(c, now));
+}
+
+/** Bitta asosiy tugma: faqat birinchi shoshilinch kartada «Kalitni almashtirish» asosiy («filial:provayder»). */
+export function firstUrgentCard(branches: BranchIntegrations[], now: Date = new Date()): string | null {
+  for (const b of branches) {
+    for (const c of b.connections) {
+      if (isKeyUrgent(c, now)) return `${b.branchId}:${c.provider}`;
+    }
+  }
+  return null;
+}
+
 /** Kiritilgan kalit: faqat koʻrinadigan ASCII (server bilan bir xil: `^[\x21-\x7E]{8,512}$`). */
 export function keyProblem(raw: string): "empty" | "spaces" | "chars" | "length" | null {
   const v = raw.trim();
