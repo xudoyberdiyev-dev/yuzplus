@@ -47,8 +47,10 @@ class Assets {
             @Schema(nullable = true) String note, @Schema(nullable = true) String writtenOffReason,
             @Schema(nullable = true) OffsetDateTime writtenOffAt, long version) {}
 
+    record AssetBranch(long id, String name) {}
+
     record AssetListView(List<AssetRow> rows, @Schema(description = "Filial doirasidagi barcha toifalar (filtr uchun)") List<String> categories,
-            boolean truncated) {}
+            @Schema(description = "Xodim koʻra oladigan filiallar (shakl va filtr uchun)") List<AssetBranch> branches, boolean truncated) {}
 
     record AssetMovement(long id, @Schema(description = "ISSUE — topshirildi, RETURN — qaytarildi, STATUS — holat, WRITE_OFF — hisobdan chiqarildi")
             String kind, @Schema(nullable = true, description = "Qabul qilgan xodim (ISSUE)") Long employeeId,
@@ -147,8 +149,12 @@ class Assets {
                 .query(Assets::row).list();
         List<String> categories = jdbc.sql("SELECT DISTINCT a.category FROM asset a WHERE " + scope(scoped) + " ORDER BY 1")
                 .query(String.class).list();
+        List<AssetBranch> branches = jdbc.sql("SELECT id, name FROM branch ORDER BY name, id")
+                .query((rs, n) -> new AssetBranch(rs.getLong(1), rs.getString(2))).list().stream()
+                .filter(x -> actor.canAccessBranch(x.id()))
+                .toList();
         boolean truncated = rows.size() > MAX_ROWS;
-        return new AssetListView(truncated ? List.copyOf(rows.subList(0, MAX_ROWS)) : rows, categories, truncated);
+        return new AssetListView(truncated ? List.copyOf(rows.subList(0, MAX_ROWS)) : rows, categories, branches, truncated);
     }
 
     /** Buyum filial doirasida boʻlishi kerak; begona yoki yoʻq — 404 (borligi oshkor qilinmaydi). */
