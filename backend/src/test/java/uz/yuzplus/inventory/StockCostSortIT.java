@@ -120,7 +120,7 @@ class StockCostSortIT {
         long br = branch();
         Warehouses.Warehouse w = tx.execute(s -> warehouses.create(br, "TS ombor " + UUID.randomUUID().toString().substring(0, 4), null, Set.of()));
         long zone = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
-        String tag = "tsort" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+        String tag = "qatorlar" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
         // Nom tartibi: alfa, beta, gamma; tannarx jami (kamayish): beta, gamma, alfa
         stocked(zone, tag + " alfa", "1.00");
         stocked(zone, tag + " beta", "1000.00");
