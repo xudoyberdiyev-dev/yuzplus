@@ -122,6 +122,9 @@ class IntegrationConnectionIT {
     @Autowired
     AslKeyExpiryWatch watch;
 
+    @Autowired
+    IntegrationConnections connections;
+
     @BeforeEach
     void featureOn() {
         jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
@@ -621,5 +624,43 @@ class IntegrationConnectionIT {
                     DELETE FROM role_permission WHERE permission_key = 'integrations.manage'
                       AND role_id = (SELECT id FROM role WHERE code = 'BRANCH_MANAGER')""").update();
         }
+    }
+
+    private java.sql.Timestamp claimNow(long id) {
+        return jdbc.sql("UPDATE integration_connection SET last_checked_at = now() WHERE id = :id RETURNING last_checked_at")
+                .param("id", id).query(java.sql.Timestamp.class).single();
+    }
+
+    private java.sql.Timestamp checkedAt(long id) {
+        return jdbc.sql("SELECT last_checked_at FROM integration_connection WHERE id = :id").param("id", id).query(java.sql.Timestamp.class)
+                .optional().orElse(null);
+    }
+
+    @Test
+    void releaseClaimRestoresPreviousValueOnlyIfUntouched() throws Exception {
+        Branch b = branch();
+        Cookie dir = loginAs("DIRECTOR", null);
+        connectWith(dir, b, "band-qilish-kalit-1122", 60);
+        long id = connectionId(b);
+
+        // (a) oldingi qiymat NULL — NULL ga qaytadi
+        jdbc.sql("UPDATE integration_connection SET last_checked_at = NULL WHERE id = :id").param("id", id).update();
+        java.sql.Timestamp claimed = claimNow(id);
+        assertThat(connections.releaseClaim(id, claimed, null)).isEqualTo(1);
+        assertThat(checkedAt(id)).isNull();
+
+        // (a) oldingi qiymat bor — oʻshanga qaytadi
+        jdbc.sql("UPDATE integration_connection SET last_checked_at = now() - interval '2 days' WHERE id = :id").param("id", id).update();
+        java.sql.Timestamp old = checkedAt(id);
+        claimed = claimNow(id);
+        assertThat(connections.releaseClaim(id, claimed, old)).isEqualTo(1);
+        assertThat(checkedAt(id)).isEqualTo(old);
+
+        // (b) orada boshqa yozuv (masalan qoʻlda tekshiruv) — tegilmaydi
+        claimed = claimNow(id);
+        jdbc.sql("UPDATE integration_connection SET last_checked_at = now() + interval '1 second' WHERE id = :id").param("id", id).update();
+        java.sql.Timestamp fresh = checkedAt(id);
+        assertThat(connections.releaseClaim(id, claimed, old)).isZero();
+        assertThat(checkedAt(id)).isEqualTo(fresh);
     }
 }

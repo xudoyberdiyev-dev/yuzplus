@@ -154,9 +154,10 @@ function ProviderCard({
   const st = statusOf(c);
   const name = t(`provider.${c.provider}`);
   const days = keyDays(c);
-  const dTone = expiryTone(days);
   const hasKey = c.status !== "NOT_CONNECTED";
   const keyExpired = isKeyExpired(c);
+  // bugun tugagan (days = 0) ham — «Muddati oʻtgan», qizil
+  const dTone = keyExpired ? "danger" : expiryTone(days);
   // muddat yaqin yoki tugagan — asosiy amal: kalitni almashtirish (sahifada faqat birinchi shunday kartada)
   const keyUrgent = primary && isKeyUrgent(c);
 
@@ -223,7 +224,7 @@ function ProviderCard({
                     <span className="tabular-nums">{formatDate(new Date(c.keyExpiresAt))}</span>
                     {dTone && days !== null ? (
                       <Badge tone={dTone} icon={expiryIcon(dTone)}>
-                        {days < 0 ? t("expired") : t("daysLeft", { days })}
+                        {keyExpired ? t("expired") : t("daysLeft", { days })}
                       </Badge>
                     ) : null}
                   </span>
@@ -242,7 +243,7 @@ function ProviderCard({
                 </>
               ) : null}
             </dl>
-            {c.keyExpiringSoon && c.keyExpiresAt ? (
+            {c.keyExpiringSoon && !keyExpired && c.keyExpiresAt ? (
               <Alert tone="warning" icon={CalendarClock} title={t("expiringTitle", { date: formatDate(new Date(c.keyExpiresAt)) })}>
                 {t("expiringText")}
               </Alert>
