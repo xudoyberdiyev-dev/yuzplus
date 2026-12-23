@@ -81,5 +81,6 @@
   },
   "notFound": "Hujjat topilmadi",
   "notFoundHint": "U oʻchirilgan yoki havola notoʻgʻri. Roʻyxatga qaytib, qaytadan oching.",
-  "selectLoading": "Yuklanmoqda…"
+  "selectLoading": "Yuklanmoqda…",
+  "back": "Ortga"
 }

@@ -200,7 +200,9 @@
       "more": "Koʻproq filtrlar",
       "reset": "Tozalash",
       "dateInvalid": "Sana notoʻgʻri: «gacha» «dan»dan oldin boʻlmasin",
-      "zone": "Savdo zonasi"
+      "zone": "Savdo zonasi",
+      "manager": "Masʼul",
+      "managerNone": "Masʼuli yoʻq"
     },
     "dk": {
       "last": "Oxirgi sotuv",
@@ -254,7 +256,8 @@
       "lastIn": "Oxirgi kirim",
       "buyer": "Taʼminotchi",
       "mainPay": "Asosiy toʻlov",
-      "zone": "Savdo zonasi"
+      "zone": "Savdo zonasi",
+      "manager": "Masʼul"
     },
     "late": "{n} kun kechikdi",
     "daysN": "{n} kun",
@@ -299,7 +302,8 @@
     "dInactGo": "Nofaol qilish",
     "tBlocked": "{count} ta kontragent bloklandi",
     "tInact": "{count} ta kontragent nofaol qilindi",
-    "tActivated": "{name} faollashtirildi"
+    "tActivated": "{name} faollashtirildi",
+    "assignManager": "Masʼul biriktirish"
   },
   "card": {
     "tabsLabel": "Kartochka boʻlimlari",
@@ -372,7 +376,17 @@
     "pointFailed": "Nuqta saqlanmadi — qayta urinib koʻring",
     "pointField": "Koordinata (kenglik, uzunlik)",
     "pointHint": "Xaritadan nusxa oling, masalan: 39.654200, 66.959700",
-    "pointInvalid": "Koordinata notoʻgʻri — ikki son, masalan: 39.654200, 66.959700"
+    "pointInvalid": "Koordinata notoʻgʻri — ikki son, masalan: 39.654200, 66.959700",
+    "manager": "Masʼul",
+    "managerNone": "Masʼuli yoʻq",
+    "managerSet": "Biriktirish",
+    "managerChange": "Almashtirish",
+    "managerTitle": "Masʼul menejer",
+    "managerSave": "Saqlash",
+    "managerSaved": "Masʼul saqlandi",
+    "managerFailed": "Masʼul saqlanmadi. Xodim faolligini tekshirib, qayta urinib koʻring.",
+    "managerInactive": "{name} (nofaol)",
+    "managerHint": "Istalgan faol xodim. Yangi buyurtmalarga avtomatik yoziladi; eski buyurtmalar oʻzgarmaydi."
   },
   "docs": {
     "tab": {
@@ -590,5 +604,36 @@
     },
     "emptyTitle": "Mijoz nomida kod yoʻq",
     "emptyDescription": "«Mijoz nomiga» egali buyurtmalar yetkazilgach, ularning kodlari shu yerda koʻrinadi."
+  },
+  "manager": {
+    "title": "Masʼul biriktirish",
+    "scope": "Qaysi mijozlarga",
+    "scopeSELECTED": "Tanlangan mijozlar ({count})",
+    "scopeALL": "Barcha mijozlar",
+    "scopeBRANCH": "Filial mijozlari",
+    "scopeZONE": "Savdo zonasi mijozlari",
+    "scopeFROM_EMPLOYEE": "Bir xodimning barcha mijozlarini boshqasiga oʻtkazish",
+    "branch": "Filial",
+    "zone": "Savdo zonasi",
+    "from": "Kimdan",
+    "fromHint": "Ishdan ketgan yoki nofaol xodim ham tanlanadi",
+    "to": "Kimga",
+    "employee": "Yangi masʼul",
+    "employeeHint": "Istalgan faol xodim (operator ham). Xodim ruxsatlari oʻzgarmaydi.",
+    "none": "Masʼulni olib tashlash",
+    "onlyUnassigned": "Faqat masʼuli yoʻq mijozlar",
+    "assign": "Biriktirish",
+    "remove": "Olib tashlash",
+    "done": "Masʼuli oʻzgargan mijozlar: {count}",
+    "failed": "Biriktirilmadi. Tanlovni tekshirib, qayta urinib koʻring.",
+    "scopeALLBranches": "Barcha filiallardagi mijozlar",
+    "fromHintAll": "Barcha filiallardagi mijozlari oʻtkaziladi. Ishdan ketgan yoki nofaol xodim ham tanlanadi",
+    "preview": "Oʻzgaradigan mijozlar: {count}",
+    "previewLoading": "Mijozlar sanalmoqda…",
+    "previewNone": "Bu tanlovda oʻzgaradigan mijoz yoʻq. Doira yoki xodimni oʻzgartiring.",
+    "previewFailed": "Mijozlar sanalmadi. Tanlovni tekshirib, qayta urinib koʻring.",
+    "leaveT": "Bu xodim masʼul boʻlgan mijozlar: {count}",
+    "leaveText": "Bloklagandan keyin mijozlarini boshqa xodimga oʻtkazing: «Masʼul biriktirish» → «Bir xodimning barcha mijozlarini boshqasiga oʻtkazish».",
+    "leaveLink": "Mijozlarga oʻtish"
   }
 }

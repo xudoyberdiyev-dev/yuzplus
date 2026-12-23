@@ -1436,6 +1436,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparties/managers/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * V2-M2: ommaviy biriktirish / boshqa xodimga oʻtkazish
+         * @description Doira: hammasi / filial / savdo zonasi / tanlanganlar / bir xodimdan. Xodimning filial doirasi bilan toraytiriladi.
+         */
+        post: operations["assign_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/counterparties/overview": {
         parameters: {
             query?: never;
@@ -1650,6 +1670,26 @@ export interface paths {
         get?: never;
         /** Litsenziyani tahrirlash */
         put: operations["updateLicense"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counterparties/{id}/manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * V2-M2: mijozning masʼul menejeri
+         * @description employeeId NULL — masʼulni olib tashlash. Auditga yoziladi.
+         */
+        put: operations["setManager"];
         post?: never;
         delete?: never;
         options?: never;
@@ -15366,6 +15406,8 @@ export interface components {
             kind?: "PHARMACY" | "CLINIC" | "HOSPITAL" | "DISTRIBUTOR" | "MAKER";
             legalName?: string;
             licenses: components["schemas"]["License"][];
+            /** @description V2-M2: masʼul menejer (NULL — masʼuli yoʻq) */
+            manager?: components["schemas"]["Ref"];
             name: string;
             note?: string;
             phone?: string;
@@ -15497,6 +15539,8 @@ export interface components {
              * @description Eng uzoq amal qiladigan litsenziya muddati
              */
             licenseValidUntil?: string;
+            /** @description V2-M2: masʼul menejer */
+            manager?: components["schemas"]["Ref"];
             match?: components["schemas"]["SearchMatch"];
             name: string;
             phone?: string;
@@ -18132,6 +18176,50 @@ export interface components {
             login: string;
             password: string;
         };
+        ManagerAssignRequest: {
+            /**
+             * Format: int64
+             * @description BRANCH: shu filialda sharti bor mijozlar
+             */
+            branchId?: number;
+            /** @description true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false */
+            dryRun?: boolean;
+            /**
+             * Format: int64
+             * @description Yangi masʼul (faol xodim); NULL — masʼulni olib tashlash
+             */
+            employeeId?: number;
+            /**
+             * Format: int64
+             * @description FROM_EMPLOYEE: kimdan oʻtkaziladi
+             */
+            fromEmployeeId?: number;
+            /** @description SELECTED: tanlangan mijozlar */
+            ids?: number[];
+            /** @description true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false */
+            onlyUnassigned?: boolean;
+            /** @enum {string} */
+            scope: "ALL" | "BRANCH" | "ZONE" | "SELECTED" | "FROM_EMPLOYEE";
+            /**
+             * Format: int64
+             * @description ZONE: shu savdo zonasidagi mijozlar
+             */
+            zoneId?: number;
+        };
+        ManagerAssignResult: {
+            /**
+             * Format: int32
+             * @description Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni
+             */
+            changed: number;
+        };
+        ManagerRequest: {
+            /**
+             * Format: int64
+             * @description Faol xodim; NULL — masʼulni olib tashlash
+             */
+            employeeId?: number;
+        };
         MarkBatch: {
             batch: string;
             /** Format: int64 */
@@ -19961,6 +20049,8 @@ export interface components {
             licenseValidUntil?: string;
             /** @enum {string} */
             mainPayment?: "CASH" | "TRANSFER" | "ONLINE";
+            /** @description V2-M2: masʼul menejer (NULL — masʼuli yoʻq) */
+            manager?: components["schemas"]["Ref"];
             /** Format: int32 */
             maxOverdueDays: number;
             name: string;
@@ -27487,6 +27577,10 @@ export interface operations {
                 desc?: boolean;
                 page?: number;
                 size?: number;
+                /** @description V2-M2: masʼul xodim boʻyicha */
+                managerId?: number;
+                /** @description V2-M2: «Masʼuli yoʻq» */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -27653,6 +27747,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportFile"];
+                };
+            };
+        };
+    };
+    assign_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerAssignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagerAssignResult"];
                 };
             };
         };
@@ -27992,6 +28110,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LicenseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartyDetail"];
+                };
+            };
+        };
+    };
+    setManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManagerRequest"];
             };
         };
         responses: {

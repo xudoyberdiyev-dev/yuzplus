@@ -3085,6 +3085,24 @@
             "format" : "int32",
             "default" : 50
           }
+        }, {
+          "description" : "V2-M2: masʼul xodim boʻyicha",
+          "in" : "query",
+          "name" : "managerId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "V2-M2: «Masʼuli yoʻq»",
+          "in" : "query",
+          "name" : "noManager",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {
@@ -3342,6 +3360,36 @@
           }
         },
         "summary" : "Import ustasi: faylni o'qish",
+        "tags" : [ "counterparties" ]
+      }
+    },
+    "/api/counterparties/managers/assign" : {
+      "post" : {
+        "description" : "Doira: hammasi / filial / savdo zonasi / tanlanganlar / bir xodimdan. Xodimning filial doirasi bilan toraytiriladi.",
+        "operationId" : "assign_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManagerAssignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ManagerAssignResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V2-M2: ommaviy biriktirish / boshqa xodimga oʻtkazish",
         "tags" : [ "counterparties" ]
       }
     },
@@ -3884,6 +3932,45 @@
           }
         },
         "summary" : "Litsenziyani tahrirlash",
+        "tags" : [ "counterparties" ]
+      }
+    },
+    "/api/counterparties/{id}/manager" : {
+      "put" : {
+        "description" : "employeeId NULL — masʼulni olib tashlash. Auditga yoziladi.",
+        "operationId" : "setManager",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ManagerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CounterpartyDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "V2-M2: mijozning masʼul menejeri",
         "tags" : [ "counterparties" ]
       }
     },
@@ -33697,6 +33784,10 @@
               "$ref" : "#/components/schemas/License"
             }
           },
+          "manager" : {
+            "$ref" : "#/components/schemas/Ref",
+            "description" : "V2-M2: masʼul menejer (NULL — masʼuli yoʻq)"
+          },
           "name" : {
             "type" : "string"
           },
@@ -34038,6 +34129,10 @@
             "type" : "string",
             "format" : "date",
             "description" : "Eng uzoq amal qiladigan litsenziya muddati"
+          },
+          "manager" : {
+            "$ref" : "#/components/schemas/Ref",
+            "description" : "V2-M2: masʼul menejer"
           },
           "match" : {
             "$ref" : "#/components/schemas/SearchMatch"
@@ -40688,6 +40783,75 @@
         },
         "required" : [ "login", "password" ]
       },
+      "ManagerAssignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "BRANCH: shu filialda sharti bor mijozlar"
+          },
+          "dryRun" : {
+            "type" : "boolean",
+            "description" : "true — hech narsa oʻzgarmaydi, faqat nechta mijozga taʼsir qilishi qaytadi; NULL — false"
+          },
+          "employeeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Yangi masʼul (faol xodim); NULL — masʼulni olib tashlash"
+          },
+          "fromEmployeeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "FROM_EMPLOYEE: kimdan oʻtkaziladi"
+          },
+          "ids" : {
+            "type" : "array",
+            "description" : "SELECTED: tanlangan mijozlar",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 5000,
+            "minItems" : 0
+          },
+          "onlyUnassigned" : {
+            "type" : "boolean",
+            "description" : "true — faqat masʼuli yoʻq mijozlar (ALL/BRANCH/ZONE/SELECTED); NULL — false"
+          },
+          "scope" : {
+            "type" : "string",
+            "enum" : [ "ALL", "BRANCH", "ZONE", "SELECTED", "FROM_EMPLOYEE" ]
+          },
+          "zoneId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "ZONE: shu savdo zonasidagi mijozlar"
+          }
+        },
+        "required" : [ "scope" ]
+      },
+      "ManagerAssignResult" : {
+        "type" : "object",
+        "properties" : {
+          "changed" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Masʼuli oʻzgargan (dryRun — oʻzgaradigan) mijozlar soni"
+          }
+        },
+        "required" : [ "changed" ]
+      },
+      "ManagerRequest" : {
+        "type" : "object",
+        "properties" : {
+          "employeeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Faol xodim; NULL — masʼulni olib tashlash"
+          }
+        }
+      },
       "MarkBatch" : {
         "type" : "object",
         "properties" : {
@@ -44850,6 +45014,10 @@
           "mainPayment" : {
             "type" : "string",
             "enum" : [ "CASH", "TRANSFER", "ONLINE" ]
+          },
+          "manager" : {
+            "$ref" : "#/components/schemas/Ref",
+            "description" : "V2-M2: masʼul menejer (NULL — masʼuli yoʻq)"
           },
           "maxOverdueDays" : {
             "type" : "integer",
