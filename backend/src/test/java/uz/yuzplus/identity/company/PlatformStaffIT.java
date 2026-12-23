@@ -523,7 +523,7 @@ class PlatformStaffIT {
     }
 
     private static String now(String secret) {
-        return Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+        return TotpCodes.next(secret);
     }
 
     private static String body(String login, String code) {

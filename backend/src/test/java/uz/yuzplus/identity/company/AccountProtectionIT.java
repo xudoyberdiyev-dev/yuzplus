@@ -66,7 +66,7 @@ class AccountProtectionIT {
                             {"login":"%s","lastName":"Sinov","firstName":"Yangi","roleCode":"OPERATOR","branchId":%d,
                              "temporaryPassword":"Abcdefgh23"}""".formatted(l, b)))
                     .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("employee.loginTaken"));
+                    .andExpect(jsonPath("$.code").value("employee.loginUnavailable"));
         }
         // bazada ham: toʻgʻridan-toʻgʻri yozuv rad etiladi
         assertThatThrownBy(() -> employee(orphan, "OPERATOR", b)).isInstanceOf(DuplicateKeyException.class);
@@ -262,7 +262,7 @@ class AccountProtectionIT {
     }
 
     private static String code(String secret) {
-        return Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+        return TotpCodes.next(secret);
     }
 
     /** Joriy oynadagi va qoʻshni oynalardagi koddan farqli kod. */

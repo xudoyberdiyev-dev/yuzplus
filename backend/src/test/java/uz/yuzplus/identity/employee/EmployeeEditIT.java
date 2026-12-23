@@ -296,6 +296,11 @@ class EmployeeEditIT {
         for (String k : new String[] {"staff.view", "staff.edit"}) {
             jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
         }
+        // kirish maʼlumotlarini tiklash uchun nishon rolining barcha ruxsatlari kerak
+        jdbc.sql("""
+                INSERT INTO role_permission (role_id, permission_key)
+                SELECT :r, rp.permission_key FROM role_permission rp JOIN role x ON x.id = rp.role_id WHERE x.code = 'OPERATOR'
+                ON CONFLICT DO NOTHING""").param("r", roleId).update();
         String hr = uniq("hr");
         employee(hr, code, b);
         Cookie s = login(hr);

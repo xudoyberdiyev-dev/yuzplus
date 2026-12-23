@@ -172,10 +172,12 @@ class AuthIT {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("auth.locked"));
         // Muddati o'tgach — kirish mumkin, hisoblagich tozalanadi
-        jdbc.sql("UPDATE platform.login_throttle SET locked_until = now() - interval '1 minute' WHERE login = :l").param("l", login).update();
+        jdbc.sql("UPDATE platform.login_throttle SET locked_until = now() - interval '1 minute' WHERE login = :l")
+                .param("l", uz.yuzplus.identity.security.ThrottleKeys.of("employee-login", login)).update();
         mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json(login, PASSWORD)))
                 .andExpect(status().isOk());
-        Long rows = jdbc.sql("SELECT count(*) FROM platform.login_throttle WHERE login = :l").param("l", login).query(Long.class).single();
+        Long rows = jdbc.sql("SELECT count(*) FROM platform.login_throttle WHERE login = :l")
+                .param("l", uz.yuzplus.identity.security.ThrottleKeys.of("employee-login", login)).query(Long.class).single();
         assertThat(rows).isZero();
     }
 

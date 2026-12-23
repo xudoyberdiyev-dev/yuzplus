@@ -1,0 +1,314 @@
+package uz.yuzplus.identity.company;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.Tenants;
+
+/** Kirish himoyasi: platforma Egasi logini, urinishlar cheklovi kalitlari, kirish maʼlumotlarini boshqarish huquqi, ilova kodi. */
+@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-lg-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class LoginGuardIT {
+
+    private static final String OWNER = "sa-lg-egasi";
+    private static final String PASSWORD = "Himoya-parol-2026";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    PasswordEncoder encoder;
+
+    @Autowired
+    CompanyProvisioner provisioner;
+
+    @Autowired
+    Tenants tenants;
+
+    @Test
+    void ownerLoginIsReservedInOtherCompanies() throws Exception {
+        CompanyProvisioner.Created b = provisioner.create("LG himoya", null, CompanyProvisioner.Industry.PHARMA, "LG Direktor", null);
+        Tenant tb = new Tenant(b.companyId(), b.schema());
+        try {
+            long branch = TenantContext.callAs(tb, () -> branchIn());
+            Cookie s = login(b.directorLogin(), b.temporaryPassword());
+            mvc.perform(json(post("/api/auth/password"), s,
+                    "{\"currentPassword\":\"" + b.temporaryPassword() + "\",\"newPassword\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().is2xxSuccessful());
+            s = login(b.directorLogin(), PASSWORD);
+            String body = """
+                    {"login":"%s","lastName":"Sinov","firstName":"Yangi","roleCode":"OPERATOR","branchId":%d,"temporaryPassword":"Abcdefgh23"}""";
+            mvc.perform(json(post("/api/employees"), s, body.formatted(OWNER, branch)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("employee.loginUnavailable"));
+            // bazada ham
+            assertThatThrownBy(() -> TenantContext.callAs(tb, () -> jdbc.sql("""
+                    INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                    SELECT :l, 'X', id, :b, 'h', false FROM role WHERE code = 'OPERATOR'""")
+                    .param("l", OWNER).param("b", branch).update())).isInstanceOf(DuplicateKeyException.class);
+
+            // mavjud xodim loginini Egasi loginiga oʻzgartirish
+            String l = uniq("lg-b");
+            MvcResult created = mvc.perform(json(post("/api/employees"), s, body.formatted(l, branch)))
+                    .andExpect(status().isCreated()).andReturn();
+            long id = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+            mvc.perform(json(put("/api/employees/" + id), s, """
+                            {"login":"%s","lastName":"Sinov","firstName":"Yangi","roleCode":"OPERATOR","branchId":%d}""".formatted(OWNER, branch)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("employee.loginUnavailable"));
+            // oʻz profilida ham
+            mvc.perform(json(put("/api/profile"), s, """
+                            {"login":"%s","lastName":"Direktor","firstName":"LG"}""".formatted(OWNER)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("employee.loginUnavailable"));
+            assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.account WHERE login = :l")
+                    .param("l", OWNER).query(Long.class).single())).isZero();
+        } finally {
+            TenantContext.runPlatform(() -> {
+                jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", b.companyId()).update();
+                jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", b.companyId()).update();
+                jdbc.sql("DROP SCHEMA " + b.schema() + " CASCADE").update();
+            });
+            tenants.invalidate();
+        }
+    }
+
+    @Test
+    void ownerCredentialsAreNotResetInCompany() throws Exception {
+        String dir = uniq("lg-d");
+        employee(dir, "DIRECTOR", null);
+        Cookie s = login(dir, PASSWORD);
+        // 1-kompaniyada Egasi loginli yangi xodim — kompaniya ichidan yaratilmaydi
+        mvc.perform(json(post("/api/employees"), s, """
+                        {"login":"%s","lastName":"Sinov","firstName":"Yangi","roleCode":"OPERATOR","branchId":%d,
+                         "temporaryPassword":"Abcdefgh23"}""".formatted(OWNER, branch())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("employee.loginUnavailable"));
+
+        // Egasi 1-kompaniya xodimi, platformaga hali kirmagan
+        long owner = employee(OWNER, "DIRECTOR", null);
+        String before = jdbc.sql("SELECT password_hash FROM employee WHERE id = :id").param("id", owner).query(String.class).single();
+        mvc.perform(json(post("/api/employees/" + owner + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.platformAccount"));
+        mvc.perform(post("/api/employees/" + owner + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/employees/" + owner + "/end-sessions").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+        assertThat(jdbc.sql("SELECT password_hash FROM employee WHERE id = :id").param("id", owner).query(String.class).single())
+                .isEqualTo(before);
+
+        // vaqtinchalik parol bilan (oʻzi oʻrnatmagan) — ilovani ulash berilmaydi
+        jdbc.sql("UPDATE employee SET must_change_password = true WHERE id = :id").param("id", owner).update();
+        mvc.perform(platformLogin(OWNER, PASSWORD, null))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.secret").doesNotExist());
+        jdbc.sql("UPDATE employee SET must_change_password = false WHERE id = :id").param("id", owner).update();
+        mvc.perform(platformLogin(OWNER, PASSWORD, null)).andExpect(jsonPath("$.status").value("SETUP"));
+    }
+
+    @Test
+    void throttleKeysCannotBeForged() throws Exception {
+        String l = uniq("sa-lg-t");
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT')").param("a", id).update();
+        grantSetup(id);
+        String secret = enroll(l);
+        for (String forged : new String[] {"platform-admin:id:" + id, "platform-login:id:" + id}) {
+            for (int i = 0; i < 12; i++) {
+                mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + forged + "\",\"password\":\"Notogri-parol-1\"}"))
+                        .andExpect(status().isUnauthorized());
+            }
+        }
+        // boshqa manzildan koʻp notoʻgʻri urinish — Egasi oʻz manzilidan kiradi
+        for (int i = 0; i < 12; i++) {
+            mvc.perform(platformLogin(l, "Notogri-parol-1", "123456").with(r -> {
+                r.setRemoteAddr("203.0.113.7");
+                return r;
+            }));
+        }
+        mvc.perform(platformLogin(l, PASSWORD, TotpCodes.next(secret)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OK"));
+
+        // joriy parol tekshiruvi kaliti
+        String victim = uniq("lg-v");
+        employee(victim, "OPERATOR", branch());
+        for (int i = 0; i < 12; i++) {
+            mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"login\":\"current-password:" + victim + "\",\"password\":\"Notogri-parol-1\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+        Cookie v = login(victim, PASSWORD);
+        mvc.perform(json(post("/api/auth/password"), v, "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().is2xxSuccessful());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.login_throttle WHERE login LIKE '%:%:%'").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void setupDeniedAnswersLikeWrongPassword() throws Exception {
+        String l = uniq("sa-lg-s");
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SALES')").param("a", id).update();
+        String right = mvc.perform(platformLogin(l, PASSWORD, "123456")).andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        String wrong = mvc.perform(platformLogin(l, "Notogri-parol-1", "123456")).andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(right, "$.code")).isEqualTo("platform.loginWrong").isEqualTo(JsonPath.read(wrong, "$.code"));
+        assertThat((String) JsonPath.read(right, "$.detail")).isEqualTo(JsonPath.read(wrong, "$.detail"));
+    }
+
+    @Test
+    void staffEditorNeedsAllTargetPermissions() throws Exception {
+        long b = branch();
+        String code = "LG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "LG " + code).query(Long.class).single();
+        for (String k : new String[] {"staff.view", "staff.edit"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        String hrA = uniq("lg-ha");
+        employee(hrA, code, b);
+        long hrB = employee(uniq("lg-hb"), code, b);
+        long op = employee(uniq("lg-op"), "OPERATOR", b);
+        Cookie s = login(hrA, PASSWORD);
+        for (long t : new long[] {hrB, op}) {
+            mvc.perform(json(post("/api/employees/" + t + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("employee.manageForbidden"));
+            mvc.perform(post("/api/employees/" + t + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+        }
+        // nishon rolining barcha ruxsatlari beruvchida boʻlsa — mumkin
+        jdbc.sql("""
+                INSERT INTO role_permission (role_id, permission_key)
+                SELECT :r, rp.permission_key FROM role_permission rp JOIN role x ON x.id = rp.role_id WHERE x.code = 'OPERATOR'
+                ON CONFLICT DO NOTHING""").param("r", roleId).update();
+        s = login(hrA, PASSWORD);
+        mvc.perform(json(post("/api/employees/" + op + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(json(post("/api/employees/" + hrB + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void totpCodeIsSingleUse() throws Exception {
+        String l = uniq("sa-lg-r");
+        employee(l, "DIRECTOR", null);
+        long id = accountId(l);
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT')").param("a", id).update();
+        grantSetup(id);
+        String secret = enroll(l);
+        String c = TotpCodes.next(secret);
+        mvc.perform(platformLogin(l, PASSWORD, c)).andExpect(jsonPath("$.status").value("OK"));
+        mvc.perform(platformLogin(l, PASSWORD, c))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("platform.loginWrong"));
+    }
+
+    // ===== yordamchi =====
+
+    private long employee(String login, String role, Long branch) {
+        return jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password)
+                SELECT :l, 'Sinov ' || :l, id, :b, :h, false FROM role WHERE code = :r RETURNING id""")
+                .param("l", login).param("b", branch).param("h", encoder.encode(PASSWORD)).param("r", role)
+                .query(Long.class).single();
+    }
+
+    private long accountId(String login) {
+        return jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", login).query(Long.class).single();
+    }
+
+    private void grantSetup(long accountId) {
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                VALUES (:a, 'platform.staffTotpReset', jsonb_build_object('account', CAST(:a AS text)))""").param("a", accountId).update();
+    }
+
+    private String enroll(String login) throws Exception {
+        MvcResult setup = mvc.perform(platformLogin(login, PASSWORD, null)).andExpect(jsonPath("$.status").value("SETUP")).andReturn();
+        String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
+        mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + TotpCodes.next(secret) + "\"}")).andExpect(status().isOk());
+        return secret;
+    }
+
+    private long branch() {
+        jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
+        return branchIn();
+    }
+
+    /** Joriy kompaniya sxemasida yangi filial. */
+    private long branchIn() {
+        jdbc.sql("INSERT INTO company (name) SELECT 'LG' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
+        var rnd = ThreadLocalRandom.current();
+        String code = "" + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26)) + (char) ('A' + rnd.nextInt(26));
+        return jdbc.sql("""
+                INSERT INTO branch (company_id, code, name, legal_name, tin)
+                SELECT id, :c, 'Filial ' || :c, 'MChJ', :t FROM company ORDER BY id LIMIT 1 ON CONFLICT DO NOTHING RETURNING id""")
+                .param("c", code)
+                .param("t", String.valueOf(500_000_000L + rnd.nextLong(99_999_999L)))
+                .query(Long.class)
+                .optional()
+                .orElseGet(this::branchIn);
+    }
+
+    private Cookie login(String login, String password) throws Exception {
+        MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + login + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return cookie(r);
+    }
+
+    private static Cookie cookie(MvcResult r) {
+        for (String h : r.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("YUZPLUS_SESSION=")) {
+                return new Cookie("YUZPLUS_SESSION", h.substring("YUZPLUS_SESSION=".length(), h.indexOf(';')));
+            }
+        }
+        throw new AssertionError("sessiya yoʻq");
+    }
+
+    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, Cookie s, String body) {
+        return b.with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static MockHttpServletRequestBuilder platformLogin(String login, String password, String code) {
+        return post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"" + login + "\",\"password\":\"" + password + "\"" + (code == null ? "" : ",\"code\":\"" + code + "\"") + "}");
+    }
+
+    private static String uniq(String prefix) {
+        return prefix + UUID.randomUUID().toString().substring(0, 6);
+    }
+}
