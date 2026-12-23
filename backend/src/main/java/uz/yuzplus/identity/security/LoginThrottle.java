@@ -3,7 +3,6 @@ package uz.yuzplus.identity.security;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -25,38 +24,52 @@ class LoginThrottle {
         this.jdbc = jdbc;
     }
 
-    /** Login yopiq bo'lsa — {@code auth.locked} (qolgan daqiqalar bilan). */
-    void checkNotLocked(String login, Instant now) {
-        Optional<Timestamp> until = jdbc.sql("SELECT locked_until FROM platform.login_throttle WHERE login = :l AND locked_until > :now")
-                .param("l", login)
-                .param("now", Timestamp.from(now))
-                .query(Timestamp.class)
-                .optional();
-        if (until.isPresent()) {
-            throw locked(until.get().toInstant(), now);
-        }
-    }
-
-    /** Noto'g'ri urinishni yozadi va xatoni qaytaradi: qolgan urinishlar soni yoki yopilganlik. */
-    YuzplusException fail(String login, Instant now) {
-        Instant lockUntil = now.plus(LOCK);
+    /**
+     * Urinishni parol tekshiruvidan OLDIN atomik hisoblaydi (qator shu tranzaksiya oxirigacha band — bir login boʻyicha
+     * urinishlar navbat bilan). Login yopiq boʻlsa — {@code auth.locked} (qolgan daqiqalar bilan).
+     */
+    void acquire(String login, Instant now) {
         var row = jdbc.sql("""
                 INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:l, 1, :now)
                 ON CONFLICT (login) DO UPDATE SET
-                    failed_count = CASE WHEN t.failed_count + 1 >= :max THEN 0 ELSE t.failed_count + 1 END,
-                    locked_until = CASE WHEN t.failed_count + 1 >= :max THEN :until ELSE t.locked_until END,
+                    failed_count = CASE WHEN t.locked_until > :now THEN t.failed_count ELSE t.failed_count + 1 END,
                     updated_at = :now
                 RETURNING failed_count, locked_until""")
                 .param("l", login)
                 .param("now", Timestamp.from(now))
-                .param("max", MAX_ATTEMPTS)
-                .param("until", Timestamp.from(lockUntil))
                 .query((rs, i) -> new Row(rs.getInt(1), rs.getTimestamp(2)))
                 .single();
         if (row.lockedUntil() != null && row.lockedUntil().toInstant().isAfter(now)) {
-            return locked(row.lockedUntil().toInstant(), now);
+            throw locked(row.lockedUntil().toInstant(), now);
         }
-        return YuzplusException.unauthorized("auth.badCredentialsLeft", MAX_ATTEMPTS - row.failed());
+        if (row.failed() > MAX_ATTEMPTS) {
+            throw lock(login, now);
+        }
+    }
+
+    /** Noto'g'ri urinish ({@link #acquire} hisoblagan) natijasi: qolgan urinishlar soni yoki yopilganlik. */
+    YuzplusException fail(String login, Instant now) {
+        int failed = jdbc.sql("SELECT failed_count FROM platform.login_throttle WHERE login = :l")
+                .param("l", login)
+                .query(Integer.class)
+                .optional()
+                .orElse(MAX_ATTEMPTS);
+        if (failed >= MAX_ATTEMPTS) {
+            return lock(login, now);
+        }
+        return YuzplusException.unauthorized("auth.badCredentialsLeft", MAX_ATTEMPTS - failed);
+    }
+
+    private YuzplusException lock(String login, Instant now) {
+        Instant until = now.plus(LOCK);
+        jdbc.sql("""
+                INSERT INTO platform.login_throttle AS t (login, failed_count, locked_until, updated_at) VALUES (:l, 0, :until, :now)
+                ON CONFLICT (login) DO UPDATE SET failed_count = 0, locked_until = :until, updated_at = :now""")
+                .param("l", login)
+                .param("until", Timestamp.from(until))
+                .param("now", Timestamp.from(now))
+                .update();
+        return locked(until, now);
     }
 
     void reset(String login) {

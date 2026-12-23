@@ -27,7 +27,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * {@code YUZPLUS_PLATFORM_SECRET_KEY} (faqat env; berilmagan boʻlsa super admin kira olmaydi).
  */
 @Component("platformAdmins")
-public class PlatformAdmins {
+public class PlatformAdmins implements org.springframework.boot.ApplicationRunner {
 
     static final String SESSION_ATTR = "YUZPLUS_PLATFORM_ADMIN";
     static final String PENDING_ATTR = "YUZPLUS_PLATFORM_TOTP_PENDING";
@@ -58,6 +58,35 @@ public class PlatformAdmins {
         this.tx = tx;
         this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(java.util.Locale.ROOT);
         this.key = secretKey == null || secretKey.isBlank() ? null : sha256(secretKey);
+    }
+
+    /**
+     * Ishga tushishda: Egasi logini platformaga ajratiladi (boshqa kompaniyada xodim boʻla olmaydi) va hisob mavjud boʻlsa —
+     * {@code platform_admin} qatori yaratiladi (kirish maʼlumotlari kompaniya ichida tiklanmaydi).
+     */
+    @Override
+    public void run(org.springframework.boot.ApplicationArguments args) {
+        if (ownerLogin.isEmpty()) {
+            return;
+        }
+        TenantContext.runPlatform(() -> {
+            jdbc.sql("INSERT INTO platform.reserved_login (login) VALUES (:l) ON CONFLICT (login) DO NOTHING").param("l", ownerLogin).update();
+            ensureOwnerRow();
+        });
+    }
+
+    /** Egasi hisobi (faqat 1-kompaniya aʼzosi) → {@code platform_admin}. */
+    private void ensureOwnerRow() {
+        jdbc.sql("""
+                INSERT INTO platform.platform_admin (account_id) SELECT a.id FROM platform.account a WHERE a.login = :l
+                  AND EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id = 1)
+                  AND NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id <> 1)
+                ON CONFLICT (account_id) DO NOTHING""").param("l", ownerLogin).update();
+    }
+
+    /** Sozlamadagi Egasi logini (kichik harf; berilmagan — boʻsh). */
+    public String ownerLogin() {
+        return ownerLogin;
     }
 
     boolean configured() {
@@ -149,17 +178,24 @@ public class PlatformAdmins {
     Optional<Admin> find(String login) {
         return TenantContext.callPlatform(() -> {
             if (!ownerLogin.isEmpty() && ownerLogin.equals(login)) {
-                jdbc.sql("""
-                        INSERT INTO platform.platform_admin (account_id) SELECT id FROM platform.account WHERE login = :l
-                        ON CONFLICT (account_id) DO NOTHING""").param("l", login).update();
+                ensureOwnerRow();
             }
-            return jdbc.sql("""
+            Optional<Admin> found = jdbc.sql("""
                     SELECT a.id, a.login, a.password_hash, a.totp_secret FROM platform.account a
                     JOIN platform.platform_admin p ON p.account_id = a.id
                     WHERE (a.login = :l OR lower(p.email) = :l) AND a.status = 'ACTIVE' AND p.status = 'ACTIVE'""")
                     .param("l", login)
                     .query((rs, n) -> new Admin(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                     .optional();
+            // platforma hisobi 1-kompaniyadan boshqa kompaniyada ham aʼzo — kirish rad etiladi (egasi koʻrib chiqadi)
+            if (found.isPresent() && jdbc.sql(
+                    "SELECT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = :a AND m.company_id <> 1)")
+                    .param("a", found.get().accountId()).query(Boolean.class).single()) {
+                org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class)
+                        .error("Super admin kirishi rad etildi: hisob boshqa kompaniyada ham aʼzo (hisob {})", found.get().accountId());
+                return Optional.<Admin>empty();
+            }
+            return found;
         });
     }
 
@@ -236,13 +272,191 @@ public class PlatformAdmins {
         }
     }
 
+    /** Super admin kirishi: hisob va IP boʻyicha urinishlar (login, email, parol, kod — bitta hisoblagich). */
+    static final int LOGIN_MAX_ATTEMPTS = 10;
+    static final java.time.Duration LOGIN_LOCK = java.time.Duration.ofMinutes(15);
+
+    /** Hisob (yoki notanish login) va IP juftligi — boshqa manzildan urinishlar Egasini yopib qoʻya olmaydi. */
+    static String throttleKey(Optional<Admin> admin, String login, String ip) {
+        String subject = admin.map(a -> "id:" + a.accountId()).orElseGet(() -> "login:" + login.strip().toLowerCase(java.util.Locale.ROOT));
+        return uz.yuzplus.identity.security.ThrottleKeys.of("platform-login", subject, ip == null ? "" : ip);
+    }
+
+    /** Ichki manzildan: hisob (yoki login) va manzil boʻyicha daqiqasiga urinishlar (qulf oʻrniga). */
+    static final int LOGIN_PER_MINUTE = 20;
+    /** Hisob boʻyicha umumiy xatolar (1 soat ichida) — chegarada faqat ogohlantirish (qulf emas). */
+    static final int LOGIN_ALERT_FAILURES = 50;
+
+    /**
+     * Har notoʻgʻri urinish (barcha manzillar) hisob boʻyicha sanaladi; {@value #LOGIN_ALERT_FAILURES} ga yetganda — audit va
+     * jurnalda ogohlantirish. Hisob topilmasa ham bir xil yozuv bajariladi (javob vaqti bir xil).
+     */
+    void noteLoginFailure(Long accountId, java.time.Instant now, String ip) {
+        String k = uz.yuzplus.identity.security.ThrottleKeys.of("platform-login-total", accountId == null ? "none" : "id:" + accountId);
+        int failed = TenantContext.callPlatform(() -> jdbc.sql("""
+                INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
+                ON CONFLICT (login) DO UPDATE SET
+                    failed_count = CASE WHEN t.updated_at < :since THEN 1 ELSE t.failed_count + 1 END, updated_at = :now
+                RETURNING failed_count""")
+                .param("k", k).param("now", java.sql.Timestamp.from(now))
+                .param("since", java.sql.Timestamp.from(now.minus(java.time.Duration.ofHours(1))))
+                .query(Integer.class).single());
+        if (accountId != null && failed == LOGIN_ALERT_FAILURES) {
+            audit(accountId, "platform.loginManyFailures", null, Map.of("count", failed), ip);
+            org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class)
+                    .warn("Super admin hisobiga koʻp notoʻgʻri kirish urinishi (hisob {}, {} ta / 1 soat)", accountId, failed);
+        }
+    }
+
+    /** Ilovani ulash davomida tasdiqlash kodi urinishlari (bitta kutilayotgan sir uchun). */
+    static final int TOTP_CONFIRM_MAX_ATTEMPTS = 5;
+
+    /**
+     * Telefon ilovasi ulanmagan hisobga kirishda ulash (SETUP) beriladimi: faqat (a) muhitdagi Egasi hisobi hali hech qachon
+     * ulamagan boʻlsa (va parolni oʻzi oʻrnatgan — vaqtinchalik parol bilan emas), yoki (b) soʻnggi 48 soatda taklif qabul qilingan yoki Egasi 2FA’ni qayta oʻrnatgan va shundan keyin
+     * ilova hali ulanmagan boʻlsa (bir martalik ruxsat).
+     */
+    boolean setupAllowed(Admin admin) {
+        boolean owner = !ownerLogin.isEmpty() && ownerLogin.equals(admin.login());
+        return TenantContext.callPlatform(() -> jdbc.sql("""
+                WITH g AS (
+                    SELECT max(t) AS at FROM (
+                        SELECT i.used_at AS t FROM platform.platform_invite i WHERE i.account_id = :a AND i.used_at IS NOT NULL
+                        UNION ALL
+                        SELECT x.occurred_at FROM platform.platform_audit x
+                        WHERE x.action = 'platform.staffTotpReset' AND x.details ->> 'account' = CAST(:a AS text)) s),
+                e AS (SELECT max(occurred_at) AS at FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.totpEnrolled')
+                SELECT CASE
+                    WHEN CAST(:owner AS boolean) AND e.at IS NULL
+                        THEN NOT (SELECT a.must_change_password FROM platform.account a WHERE a.id = :a)
+                    WHEN g.at IS NULL OR g.at <= now() - interval '48 hours' THEN false
+                    ELSE e.at IS NULL OR e.at < g.at END
+                FROM g, e""").param("a", admin.accountId()).param("owner", owner).query(Boolean.class).single());
+    }
+
+    /** Tekshiruvdan OLDIN urinishni atomik hisoblaydi; yopiq boʻlsa yoki chegaradan oshsa — 429. */
+    void loginAcquire(String key, java.time.Instant now, Long accountId, String ip) {
+        var until = TenantContext.callPlatform(() -> {
+            var row = jdbc.sql("""
+                    INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
+                    ON CONFLICT (login) DO UPDATE SET
+                        failed_count = CASE WHEN t.locked_until > :now THEN t.failed_count ELSE t.failed_count + 1 END,
+                        updated_at = :now
+                    RETURNING failed_count, locked_until""")
+                    .param("k", key).param("now", java.sql.Timestamp.from(now))
+                    .query((rs, i) -> new Object[] {rs.getInt(1), rs.getTimestamp(2)})
+                    .single();
+            java.sql.Timestamp t = (java.sql.Timestamp) row[1];
+            if (t != null && t.toInstant().isAfter(now)) {
+                return t.toInstant();
+            }
+            if ((Integer) row[0] > LOGIN_MAX_ATTEMPTS) {
+                locked(accountId, ip);
+                return lockLogin(key, now);
+            }
+            return null;
+        });
+        if (until != null) {
+            throw lockedError(until, now);
+        }
+    }
+
+    /** Muvaffaqiyatsiz urinish: chegaraga yetsa — hisob yopiladi (auditga yoziladi). */
+    void loginFailed(String key, java.time.Instant now, Long accountId, String ip) {
+        Integer failed = TenantContext.callPlatform(() -> jdbc.sql("SELECT failed_count FROM platform.login_throttle WHERE login = :k")
+                .param("k", key).query(Integer.class).optional().orElse(0));
+        if (failed >= LOGIN_MAX_ATTEMPTS) {
+            TenantContext.runPlatform(() -> lockLogin(key, now));
+            locked(accountId, ip);
+        }
+    }
+
+    private void locked(Long accountId, String ip) {
+        audit(accountId, "platform.loginLocked", null, Map.of("minutes", LOGIN_LOCK.toMinutes()), ip);
+        org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class).warn("Super admin kirishi yopildi: koʻp notoʻgʻri urinish (hisob {})", accountId);
+    }
+
+    void loginSucceeded(String key) {
+        TenantContext.runPlatform(() -> jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :k").param("k", key).update());
+    }
+
+    /**
+     * Kod bosqichi (parol toʻgʻri, kod/zaxira kod notoʻgʻri) — IP’siz, hisob boʻyicha umumiy hisoblagich: oxirgi xatodan
+     * {@link #CODE_WINDOW} ichida {@value #CODE_MAX_FAILURES} ta xato — hisobning kod bosqichi {@link #CODE_LOCK} yopiq
+     * (koʻp manzildan terib boʻlmasin). Muvaffaqiyatli kirish hisoblagichni nolga tushirmaydi.
+     */
+    static final int CODE_MAX_FAILURES = 30;
+    static final java.time.Duration CODE_WINDOW = java.time.Duration.ofHours(1);
+    static final java.time.Duration CODE_LOCK = java.time.Duration.ofHours(1);
+
+    static String codeThrottleKey(long accountId) {
+        return uz.yuzplus.identity.security.ThrottleKeys.of("platform-code", "id:" + accountId);
+    }
+
+    /** Hisobning kod bosqichi hozir yopiqmi. */
+    boolean codeLocked(long accountId, java.time.Instant now) {
+        return TenantContext.callPlatform(() -> jdbc.sql(
+                        "SELECT EXISTS (SELECT 1 FROM platform.login_throttle WHERE login = :k AND locked_until > :now)")
+                .param("k", codeThrottleKey(accountId)).param("now", java.sql.Timestamp.from(now))
+                .query(Boolean.class).single());
+    }
+
+    /** Kod bosqichidagi xato: chegaraga yetsa — kod bosqichi yopiladi (auditga va jurnalga yoziladi). */
+    void codeFailed(long accountId, java.time.Instant now, String ip) {
+        String k = codeThrottleKey(accountId);
+        boolean lockedNow = TenantContext.callPlatform(() -> {
+            int failed = jdbc.sql("""
+                    INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:k, 1, :now)
+                    ON CONFLICT (login) DO UPDATE SET
+                        failed_count = CASE WHEN t.updated_at < :since THEN 1 ELSE t.failed_count + 1 END,
+                        updated_at = :now
+                    RETURNING failed_count""")
+                    .param("k", k).param("now", java.sql.Timestamp.from(now))
+                    .param("since", java.sql.Timestamp.from(now.minus(CODE_WINDOW)))
+                    .query(Integer.class).single();
+            if (failed < CODE_MAX_FAILURES) {
+                return false;
+            }
+            jdbc.sql("UPDATE platform.login_throttle SET failed_count = 0, locked_until = :u, updated_at = :now WHERE login = :k")
+                    .param("k", k).param("u", java.sql.Timestamp.from(now.plus(CODE_LOCK))).param("now", java.sql.Timestamp.from(now))
+                    .update();
+            return true;
+        });
+        if (lockedNow) {
+            audit(accountId, "platform.loginCodeLocked", null, Map.of("minutes", CODE_LOCK.toMinutes()), ip);
+            org.slf4j.LoggerFactory.getLogger(PlatformAdmins.class)
+                    .warn("Super admin kod bosqichi yopildi: koʻp notoʻgʻri kod (hisob {})", accountId);
+        }
+    }
+
+    private java.time.Instant lockLogin(String key, java.time.Instant now) {
+        java.time.Instant until = now.plus(LOGIN_LOCK);
+        jdbc.sql("""
+                INSERT INTO platform.login_throttle AS t (login, failed_count, locked_until, updated_at) VALUES (:k, 0, :u, :now)
+                ON CONFLICT (login) DO UPDATE SET failed_count = 0, locked_until = :u, updated_at = :now""")
+                .param("k", key).param("u", java.sql.Timestamp.from(until)).param("now", java.sql.Timestamp.from(now)).update();
+        return until;
+    }
+
+    private static uz.yuzplus.shared.error.YuzplusException lockedError(java.time.Instant until, java.time.Instant now) {
+        long minutes = Math.max(1, (java.time.Duration.between(now, until).toSeconds() + 59) / 60);
+        return new uz.yuzplus.shared.error.YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "auth.locked", minutes);
+    }
+
     String newSecret() {
         return Totp.newSecret(random);
     }
 
-    void saveSecret(long accountId, String secret) {
-        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s WHERE id = :a")
-                .param("s", encrypt(secret)).param("a", accountId).update());
+    void saveSecret(long accountId, String secret, long usedStep) {
+        TenantContext.runPlatform(() -> jdbc.sql("UPDATE platform.account SET totp_secret = :s, totp_last_step = :t WHERE id = :a")
+                .param("s", encrypt(secret)).param("t", usedStep).param("a", accountId).update());
+    }
+
+    /** Ilova kodi qadami bir marta: shu yoki oldingi qadam ishlatilgan boʻlsa — false (parallel ikki soʻrovdan bittasi oʻtadi). */
+    boolean useTotpStep(long accountId, long step) {
+        return step >= 0 && TenantContext.callPlatform(() -> jdbc.sql("""
+                UPDATE platform.account SET totp_last_step = :t WHERE id = :a AND (totp_last_step IS NULL OR totp_last_step < :t)""")
+                .param("t", step).param("a", accountId).update()) == 1;
     }
 
     String decryptSecret(String stored) {

@@ -10,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
-import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -250,7 +249,7 @@ class PlatformAdminIT {
     }
 
     private static String now(String secret) {
-        return Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+        return TotpCodes.next(secret);
     }
 
     private static String body(String login, String password, String code) {

@@ -171,11 +171,16 @@ class PlatformCompanyIT {
 
     /** Birinchi kirish: ilovani ulash (SETUP → tasdiqlash). */
     private Cookie enroll(String login) throws Exception {
+        // ilovani ulashga bir martalik ruxsat (Egasi 2FA’ni qayta oʻrnatgandek)
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                SELECT id, 'platform.staffTotpReset', jsonb_build_object('account', id::text) FROM platform.account WHERE login = :l""")
+                .param("l", login).update();
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(jsonPath("$.status").value("SETUP")).andReturn();
         String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
-        String code = Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+        String code = TotpCodes.next(secret);
         MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).header("User-Agent", "SinovBrauzer/1.0")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
                 .andExpect(status().isOk()).andReturn();

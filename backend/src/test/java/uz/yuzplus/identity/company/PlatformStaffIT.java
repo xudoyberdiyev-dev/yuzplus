@@ -227,6 +227,11 @@ class PlatformStaffIT {
         long id = accountId("sa-st-olti");
         jdbc.sql("INSERT INTO platform.platform_admin (account_id, role, email) VALUES (:a, 'SALES', 'Olti@100plus.uz') ON CONFLICT DO NOTHING")
                 .param("a", id).update();
+        // ilovani ulashga bir martalik ruxsat (Egasi 2FA’ni qayta oʻrnatgandek)
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                SELECT id, 'platform.staffTotpReset', jsonb_build_object('account', id::text) FROM platform.account WHERE login = :l""")
+                .param("l", "sa-st-olti").update();
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(body("sa-st-olti", null))).andExpect(jsonPath("$.status").value("SETUP")).andReturn();
         String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
@@ -245,7 +250,7 @@ class PlatformStaffIT {
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(0))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodesLeft").value(9));
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-olti", codes.get(0))))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.backupWrong"));
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
         mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body("olti@100plus.uz", codes.get(1).replace("-", "").toLowerCase(java.util.Locale.ROOT))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.backupCodesLeft").value(8));
@@ -403,6 +408,86 @@ class PlatformStaffIT {
                 .content("{\"role\":\"SUPPORT\",\"reason\":\"parallel sinov\"}")).andReturn().getResponse().getStatus();
     }
 
+    @Test
+    void platformLoginAttemptsCountedPerAccount() throws Exception {
+        employee("sa-st-qulf");
+        long id = accountId("sa-st-qulf");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role, email) VALUES (:a, 'SALES', 'qulf@100plus.uz') ON CONFLICT DO NOTHING")
+                .param("a", id).update();
+        enroll("sa-st-qulf");
+        String wrongPassword = "{\"login\":\"sa-st-qulf\",\"password\":\"Boshqa-parol-1\"%s}";
+        // Parol va kod xatolari bir xil javob
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(wrongPassword.formatted("")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.codeWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null)))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.codeWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(wrongPassword.formatted(",\"code\":\"123456\"")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", "000000")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-yoq-hisob", "000000")))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("platform.loginWrong"));
+
+        // Parallel urinishlar (login va email — bitta hisoblagich)
+        int n = 20;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        var go = new CountDownLatch(1);
+        try {
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < n; i++) {
+                String who = i % 2 == 0 ? "sa-st-qulf" : "qulf@100plus.uz";
+                futures.add(pool.submit(() -> {
+                    go.await();
+                    return mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(who, "000000")).with(r -> {
+                                r.setRemoteAddr("203.0.113.21");
+                                return r;
+                            })).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            for (var f : futures) {
+                assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isIn(401, 429);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        long codeChecks = jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginCodeWrong'")
+                .param("a", id).query(Long.class).single();
+        // yuqoridagi bitta kod xatosi — boshqa (ichki) manzildan, u qulf hisoblagichiga kirmaydi
+        assertThat(codeChecks).isLessThanOrEqualTo(PlatformAdmins.LOGIN_MAX_ATTEMPTS + 1);
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND action = 'platform.loginLocked'")
+                .param("a", id).query(Long.class).single()).isPositive();
+        mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("sa-st-qulf", null))
+                .with(r -> {
+                    r.setRemoteAddr("203.0.113.21");
+                    return r;
+                })).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void companyCannotResetPlatformAccount() throws Exception {
+        employee("sa-st-ikki");
+        long acc = accountId("sa-st-ikki");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role, email) VALUES (:a, 'SALES', 'ikki@100plus.uz') ON CONFLICT DO NOTHING")
+                .param("a", acc).update();
+        employee("sa-st-dir-b");
+        MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"login\":\"sa-st-dir-b\",\"password\":\"" + PASSWORD + "\"}")).andExpect(status().isOk()).andReturn();
+        Cookie dir = cookie(r);
+        long target = jdbc.sql("SELECT id FROM employee WHERE login = 'sa-st-ikki'").query(Long.class).single();
+        String hash = jdbc.sql("SELECT password_hash FROM platform.account WHERE id = :a").param("a", acc).query(String.class).single();
+        mvc.perform(post("/api/employees/" + target + "/reset-password").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("employee.platformAccount"));
+        mvc.perform(post("/api/employees/" + target + "/block").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"sinov\"}"))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.sql("SELECT password_hash FROM platform.account WHERE id = :a").param("a", acc).query(String.class).single())
+                .isEqualTo(hash);
+    }
+
     private record Session(Cookie cookie, String secret) {}
 
     private void employee(String login) {
@@ -418,6 +503,11 @@ class PlatformStaffIT {
 
     /** Birinchi kirish: ilovani ulash (SETUP → tasdiqlash). */
     private Session enroll(String login) throws Exception {
+        // ilovani ulashga bir martalik ruxsat (Egasi 2FA’ni qayta oʻrnatgandek)
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                SELECT id, 'platform.staffTotpReset', jsonb_build_object('account', id::text) FROM platform.account WHERE login = :l""")
+                .param("l", login).update();
         MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body(login, null)))
                 .andExpect(jsonPath("$.status").value("SETUP")).andReturn();
@@ -440,7 +530,7 @@ class PlatformStaffIT {
     }
 
     private static String now(String secret) {
-        return Totp.code(secret, Instant.now().getEpochSecond() / Totp.STEP_SECONDS);
+        return TotpCodes.next(secret);
     }
 
     private static String body(String login, String code) {

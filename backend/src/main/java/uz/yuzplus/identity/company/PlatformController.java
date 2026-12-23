@@ -48,7 +48,8 @@ class PlatformController {
 
     enum LoginStatus { OK, SETUP }
 
-    record PlatformLogin(@NotBlank String login, @NotBlank String password, @Schema(nullable = true) String code) {}
+    record PlatformLogin(@NotBlank @Size(max = 254) String login, @NotBlank @Size(max = 128) String password,
+            @Schema(nullable = true) @Size(max = 16) String code) {}
 
     record PlatformLoginResult(LoginStatus status,
             @Schema(nullable = true, description = "Faqat SETUP: ilovaga qoʻshish havolasi (bir marta)") String otpauthUri,
@@ -64,7 +65,7 @@ class PlatformController {
 
     record BackupCodes(@Schema(description = "Yangi 10 ta kod — faqat shu javobda; eskilari endi ishlamaydi") List<String> codes) {}
 
-    record TotpConfirm(@NotBlank String code) {}
+    record TotpConfirm(@NotBlank @Size(max = 16) String code) {}
 
     record PlatformMe(String login, @Schema(description = "SA1-2: platforma roli") PlatformRole role,
             @Schema(description = "SA1-2: roli ruxsatlari (masalan «staff.manage») — faqat koʻrinish uchun, tekshiruv serverda") List<String> permissions,
@@ -140,7 +141,10 @@ class PlatformController {
         this.jdbc = jdbc;
         this.tenants = tenants;
         this.clock = clock;
+        this.dummyHash = encoder.encode("yuzplus-platform-dummy");
     }
+
+    private final String dummyHash;
 
     @PostMapping("/login")
     @PreAuthorize("permitAll()")
@@ -150,31 +154,83 @@ class PlatformController {
             throw YuzplusException.conflict("platform.keyMissing");
         }
         String login = body.login().strip().toLowerCase(java.util.Locale.ROOT);
-        admins.throttle("login", request.getRemoteAddr(), login, 30, 10);
-        var admin = admins.find(login).filter(a -> encoder.matches(body.password(), a.passwordHash()))
-                .orElseThrow(() -> YuzplusException.unauthorized("auth.badCredentials"));
-        String secret = admins.secretOf(admin);
-        if (secret == null) {
+        String ip = request.getRemoteAddr();
+        admins.throttle("login", ip, null, 30, 0);
+        var now = clock.instant();
+        var found = admins.find(login);
+        String key = PlatformAdmins.throttleKey(found, login, ip);
+        Long accountId = found.map(PlatformAdmins.Admin::accountId).orElse(null);
+        // ichki/proksi manzil (hamma uchun bir xil boʻlishi mumkin) — qulf yoʻq, faqat daqiqalik chastota
+        boolean lockable = uz.yuzplus.identity.security.LoginIpThrottle.limited(ip);
+        if (lockable) {
+            admins.loginAcquire(key, now, accountId, ip);
+        } else {
+            admins.throttle("loginAccount", ip, key, 30, PlatformAdmins.LOGIN_PER_MINUTE);
+        }
+        // Login topilmasa ham parol tekshiruvi (javob vaqti bir xil)
+        boolean passwordOk = encoder.matches(body.password(), found.map(PlatformAdmins.Admin::passwordHash).orElse(dummyHash));
+        var admin = found.filter(a -> passwordOk).orElse(null);
+        String secret = admin == null ? null : admins.secretOf(admin);
+        if (admin != null && secret == null) {
+            if (!admins.setupAllowed(admin)) {
+                // ilovani ulashga ruxsat yoʻq — Egasi 2FA’ni qayta oʻrnatishi kerak; javob notoʻgʻri koddagidek
+                admins.audit(admin.accountId(), "platform.totpSetupDenied", null, Map.of(), ip);
+                loginFailed(lockable, key, now, accountId, ip);
+                boolean withCode = body.code() != null && !body.code().isBlank();
+                throw YuzplusException.unauthorized(withCode ? "platform.loginWrong" : "platform.codeWrong");
+            }
+            admins.loginSucceeded(key);
             String fresh = admins.newSecret();
             request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, admin.accountId() + ":" + fresh);
+            request.getSession().removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
             return new PlatformLoginResult(LoginStatus.SETUP, Totp.uri("100+", login, fresh), fresh);
         }
-        if (PlatformAdmins.looksLikeBackupCode(body.code())) {
-            Long left = admins.useBackupCode(admin.accountId(), body.code()).orElse(null);
-            if (left == null) {
-                admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), request.getRemoteAddr());
-                throw YuzplusException.unauthorized("platform.backupWrong");
-            }
-            establish(request, admin.accountId());
-            admins.audit(admin.accountId(), "platform.loginBackup", null, Map.of("left", left), request.getRemoteAddr());
-            return new PlatformLoginResult(LoginStatus.OK, null, null, null, left);
-        }
-        if (!Totp.verify(secret, body.code(), clock.instant().getEpochSecond())) {
-            admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), request.getRemoteAddr());
+        String code = body.code() == null ? "" : body.code().strip();
+        if (code.isEmpty()) {
+            // Kod bosqichiga — parol toʻgʻri-notoʻgʻriligi bildirilmaydi
+            loginFailed(lockable, key, now, accountId, ip);
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
+        if (admin == null) {
+            // kod bosqichidagi xato bilan bir xil ish hajmi (audit yozuvi) — javob vaqti parol toʻgʻriligini bildirmasin
+            admins.audit(accountId, "platform.loginPasswordWrong", null, Map.of(), ip);
+            loginFailed(lockable, key, now, accountId, ip);
+            throw YuzplusException.unauthorized("platform.loginWrong");
+        }
+        if (admins.codeLocked(admin.accountId(), now)) {
+            // hisobning kod bosqichi yopiq — kod tekshirilmaydi, javob notoʻgʻri koddagidek
+            loginFailed(lockable, key, now, accountId, ip);
+            throw YuzplusException.unauthorized("platform.loginWrong");
+        }
+        if (PlatformAdmins.looksLikeBackupCode(code)) {
+            Long left = admins.useBackupCode(admin.accountId(), code).orElse(null);
+            if (left == null) {
+                admins.audit(admin.accountId(), "platform.loginBackupWrong", null, Map.of(), ip);
+                admins.codeFailed(admin.accountId(), now, ip);
+                loginFailed(lockable, key, now, accountId, ip);
+                throw YuzplusException.unauthorized("platform.loginWrong");
+            }
+            admins.loginSucceeded(key);
+            establish(request, admin.accountId());
+            admins.audit(admin.accountId(), "platform.loginBackup", null, Map.of("left", left), ip);
+            return new PlatformLoginResult(LoginStatus.OK, null, null, null, left);
+        }
+        if (!admins.useTotpStep(admin.accountId(), Totp.matchedStep(secret, code, now.getEpochSecond()))) {
+            admins.audit(admin.accountId(), "platform.loginCodeWrong", null, Map.of(), ip);
+            admins.codeFailed(admin.accountId(), now, ip);
+            loginFailed(lockable, key, now, accountId, ip);
+            throw YuzplusException.unauthorized("platform.loginWrong");
+        }
+        admins.loginSucceeded(key);
         establish(request, admin.accountId());
         return new PlatformLoginResult(LoginStatus.OK, null, null);
+    }
+
+    private void loginFailed(boolean lockable, String key, java.time.Instant now, Long accountId, String ip) {
+        if (lockable) {
+            admins.loginFailed(key, now, accountId, ip);
+        }
+        admins.noteLoginFailure(accountId, now, ip);
     }
 
     @PostMapping("/totp/confirm")
@@ -188,10 +244,21 @@ class PlatformController {
         }
         long accountId = Long.parseLong(p.substring(0, p.indexOf(':')));
         String secret = p.substring(p.indexOf(':') + 1);
-        if (!Totp.verify(secret, body.code(), clock.instant().getEpochSecond())) {
+        admins.throttle("totpConfirm", request.getRemoteAddr(), "account:" + accountId, 30, 10);
+        long step = Totp.matchedStep(secret, body.code(), clock.instant().getEpochSecond());
+        if (step < 0) {
+            int tries = session.getAttribute(PlatformAdmins.PENDING_ATTR + ".tries") instanceof Integer n ? n + 1 : 1;
+            if (tries >= PlatformAdmins.TOTP_CONFIRM_MAX_ATTEMPTS) {
+                // urinishlar tugadi — ulash qaytadan (kirish orqali) boshlanadi
+                session.removeAttribute(PlatformAdmins.PENDING_ATTR);
+                session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
+            } else {
+                session.setAttribute(PlatformAdmins.PENDING_ATTR + ".tries", tries);
+            }
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
-        admins.saveSecret(accountId, secret);
+        session.removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
+        admins.saveSecret(accountId, secret, step);
         session.removeAttribute(PlatformAdmins.PENDING_ATTR);
         admins.audit(accountId, "platform.totpEnrolled", null, Map.of(), request.getRemoteAddr());
         List<String> codes = admins.newBackupCodes(accountId);
@@ -206,7 +273,8 @@ class PlatformController {
         long id = admins.currentAccountId();
         String secret = TenantContext.callPlatform(() -> jdbc.sql("SELECT totp_secret FROM platform.account WHERE id = :a").param("a", id)
                 .query(String.class).optional().orElse(null));
-        if (secret == null || !Totp.verify(admins.decryptSecret(secret), body.code(), clock.instant().getEpochSecond())) {
+        if (secret == null
+                || !admins.useTotpStep(id, Totp.matchedStep(admins.decryptSecret(secret), body.code(), clock.instant().getEpochSecond()))) {
             throw YuzplusException.unauthorized("platform.codeWrong");
         }
         List<String> codes = admins.newBackupCodes(id);

@@ -92,7 +92,7 @@ export function isValidTin(tin: string): boolean {
 
 /**
  * Login+parol (kodsiz) soʻrovidan keyingi qadam. Backend bitta soʻrovda uchalasini tekshiradi:
- * `platform.codeWrong` — parol toʻgʻri, ilova ulangan → kod soʻraymiz; `SETUP` — ilova hali ulanmagan.
+ * `platform.codeWrong` — kod bosqichiga oʻtamiz (natija kod bilan birga tekshiriladi); `SETUP` — ilova hali ulanmagan.
  */
 export function credentialsOutcome(result: PlatformLoginResult | undefined, error?: unknown): "setup" | "otp" | "done" | "error" {
   if (error !== undefined) return error instanceof ApiError && error.code === "platform.codeWrong" ? "otp" : "error";
