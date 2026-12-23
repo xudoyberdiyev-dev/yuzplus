@@ -1,6 +1,7 @@
 import {
   MessagesSquare,
   Archive,
+  Armchair,
   ArrowLeftRight,
   Banknote,
   Boxes,
@@ -574,6 +575,8 @@ export const navigationV2: NavGroup[] = [
       { key: "suppliers", label: "Yetkazib beruvchilar", href: "/suppliers", icon: Factory, anyOf: ["suppliers.view"] },
       { key: "prices", label: "Narxlar", href: "/prices", also: hubPages("prices"), hub: "prices", icon: Tag, anyOf: hubAny("prices") },
       { key: "dictionaries", label: "Boshqa maʼlumotnomalar", href: "/dictionaries", icon: List, anyOf: ["lookups.view"] },
+      // V2-M1 (egasi 23.12.2026): korxona mol-mulki — kimda va qayerda (faqat «Yangi imkoniyatlar»)
+      { key: "assets", label: "Inventar", href: "/assets", icon: Armchair, anyOf: ["assets.view", "assets.manage"] },
     ],
   },
   {

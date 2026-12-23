@@ -81,5 +81,7 @@
   },
   "notFound": "Hujjat topilmadi",
   "notFoundHint": "U oʻchirilgan yoki havola notoʻgʻri. Roʻyxatga qaytib, qaytadan oching.",
-  "selectLoading": "Yuklanmoqda…"
+  "selectLoading": "Yuklanmoqda…",
+  "amountInvalid": "Summa notoʻgʻri. Masalan: 1 250 000,50.",
+  "back": "Ortga"
 }

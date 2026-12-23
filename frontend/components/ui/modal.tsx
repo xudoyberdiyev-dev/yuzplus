@@ -74,7 +74,7 @@ export function Modal({
       <div className="flex flex-wrap justify-end gap-2 border-t border-border px-6 py-4">
         {hideSecondary ? null : (
           <Button variant="secondary" autoFocus={danger} onClick={secondaryAction?.onClick ?? onClose}>
-            {secondaryAction?.label ?? "Ortga"}
+            {secondaryAction?.label ?? t("back")}
           </Button>
         )}
         <Button

@@ -53,6 +53,55 @@ describe("TextField", () => {
     expect(parseAmount("")).toBe("");
     expect(parseAmount("abc")).toBeNull();
     expect(parseAmount("1,234")).toBeNull();
+    // Kanonik va nuqtali kasr: oxirdagi bitta nuqta + 1–2 raqam — kasr ajratgichi
+    expect(parseAmount("1250000.50")).toBe("1250000.50");
+    expect(parseAmount("1250000.5")).toBe("1250000.50");
+    expect(parseAmount("0.05")).toBe("0.05");
+    expect(parseAmount("-5.00")).toBe("-5.00");
+    // Nuqtalar — minglar guruhi
+    expect(parseAmount("1.250.000")).toBe("1250000.00");
+    expect(parseAmount("1.250")).toBe("1250.00");
+    expect(parseAmount("12,")).toBe("12.00");
+    // Noaniq yoki aralash yozuv — null
+    expect(parseAmount("1,250.50")).toBeNull();
+    expect(parseAmount("1.250.000.5")).toBeNull();
+    expect(parseAmount("12.34.5")).toBeNull();
+    expect(parseAmount("1,2,3")).toBeNull();
+    expect(parseAmount("1.2345")).toBeNull();
+    expect(parseAmount(",5")).toBeNull();
+    expect(parseAmount("--5")).toBeNull();
+  });
+
+  it("summa maydoni: notoʻgʻri yozuv saqlanadi, xato koʻrsatiladi va qiymat boʻshatiladi", async () => {
+    const seen: string[] = [];
+    function Wrapper() {
+      const [v, setV] = useState("1250000.50");
+      return (
+        <TextField
+          label="Summa"
+          variant="amount"
+          value={v}
+          onChange={(x) => {
+            seen.push(x);
+            setV(x);
+          }}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<Wrapper />);
+    const input = screen.getByLabelText("Summa");
+    await user.clear(input);
+    await user.type(input, "1,250.50");
+    await user.tab();
+    expect(input).toHaveValue("1,250.50");
+    expect(screen.getByText(/Summa notoʻgʻri/)).toBeInTheDocument();
+    expect(seen.at(-1)).toBe("");
+    await user.clear(input);
+    await user.type(input, "1250000.5");
+    await user.tab();
+    expect(seen.at(-1)).toBe("1250000.50");
+    expect(screen.queryByText(/Summa notoʻgʻri/)).toBeNull();
   });
 
   it("sana maydoni: raqamlar yozilsa nuqtalar oʻzi qoʻyiladi, oʻchirishda nuqta ham oʻchadi (O1)", async () => {
@@ -327,6 +376,16 @@ describe("Tabs", () => {
 });
 
 describe("Modal", () => {
+  it("bekor qilish tugmasi tanlangan tilda", () => {
+    render(
+      <Modal open onClose={() => {}} title="T" primaryAction={{ label: "OK", onClick: () => {} }}>
+        x
+      </Modal>,
+      { locale: "ru" },
+    );
+    expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
+  });
+
   it("«Ortga» va asosiy tugma, xavfli tonda danger", async () => {
     const onClose = vi.fn();
     const onConfirm = vi.fn();

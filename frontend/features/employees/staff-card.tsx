@@ -39,6 +39,7 @@ import { can as canMe } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useWarehouses } from "@/features/organization/api";
 import { AllBranchesDialog } from "./all-branches-dialog";
+import { ManagedCustomersNote } from "@/features/counterparties/managed-customers-note";
 import { useRoleMatrix } from "@/features/roles/roles-matrix";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -58,6 +59,7 @@ import {
   type EmployeeJournal,
 } from "./api";
 import { displayName, generatePassword, staffStatus, type StaffStatus } from "./staff";
+import { EmployeeAssets } from "@/features/assets/employee-assets";
 
 type Tab = "info" | "perm" | "logins" | "acts";
 type LoginRow = EmployeeJournal["logins"][number];
@@ -432,7 +434,12 @@ export function StaffCardPage({ id }: { id: number }) {
 
       <Tabs aria-label={t("tabsLabel")} items={tabs} value={tab} onChange={(k) => setTab(k as Tab)} />
 
-      {tab === "info" ? <InfoGrid title={t("igPersonal")} rows={info} /> : null}
+      {tab === "info" ? (
+        <>
+          <InfoGrid title={t("igPersonal")} rows={info} />
+          <EmployeeAssets employeeId={e.id} blocked={off} />
+        </>
+      ) : null}
 
       {tab === "perm" ? (
         <>
@@ -669,6 +676,7 @@ export function StaffCardPage({ id }: { id: number }) {
       >
         <div className="flex flex-col gap-3">
           <p className="text-body">{t("blockText", { s: sessions })}</p>
+          <ManagedCustomersNote employeeId={e.id} />
           {reasonField}
         </div>
       </Modal>
