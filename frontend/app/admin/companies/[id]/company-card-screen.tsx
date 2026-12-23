@@ -1,6 +1,17 @@
 "use client";
 
-import { ArrowLeft, Building2, CalendarPlus, ChevronDown, CircleCheck, CirclePause, CirclePlay, Package, Timer } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  CalendarPlus,
+  ChevronDown,
+  CircleAlert,
+  CircleCheck,
+  CirclePause,
+  CirclePlay,
+  Package,
+  Timer,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,12 +27,15 @@ import {
   hasPlatformPermission,
   MAIN_COMPANY_ID,
   trialDaysLeft,
+  useCompanyAutoInvoice,
   useCompanyCard,
   usePlatformMe,
   useTariffs,
   type CompanyRow,
 } from "@/features/platform/api";
 import { AuditTable } from "@/features/platform/audit-table";
+import { tariffLabel } from "@/features/platform/billing";
+import { AutoInvoiceStalledBar, CompanyBilling } from "@/features/platform/company-billing";
 import { companyNotices } from "@/features/platform/company-card";
 import { StatusDialog, TariffDialog, TrialDialog } from "@/features/platform/company-dialogs";
 import { CompanyOverview, NoticeBar } from "@/features/platform/company-overview";
@@ -31,13 +45,14 @@ import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { formatDate, formatDateTime } from "@/lib/format";
 
-type Tab = "overview" | "modules" | "log";
+type Tab = "overview" | "billing" | "modules" | "log";
 type Dialog = "tariff" | "trial" | "status" | null;
 
 /**
  * Super admin: kompaniya kartasi (SA0-5, SA2-4 — dizayn `design/superadmin/Kompaniya kartasi*.dc.html`).
- * Sarlavha (holat, tarif, sinov), ogohlantirish chizigʻi va tablar: Umumiy · Modullar va limitlar · Faollik jurnali.
- * Dizayndagi «Obuna va toʻlovlar», «Foydalanuvchilar», «Filiallar», «Integratsiyalar», «Eslatmalar» va «Kompaniya nomidan kirish»
+ * Sarlavha (holat, tarif, sinov, «Toʻlov kutilmoqda · N kun»), ogohlantirish chizigʻi va tablar: Umumiy · Obuna va toʻlovlar (SA3-4, faqat
+ * `billing.view`) · Modullar va limitlar · Faollik jurnali.
+ * Dizayndagi «Foydalanuvchilar», «Filiallar», «Integratsiyalar», «Eslatmalar» va «Kompaniya nomidan kirish»
  * uchun API yoʻq (SA3/SA5) — koʻrsatilmaydi. Kompaniya ichidagi savdo, qarz, mijoz maʼlumoti bu yerda yoʻq (backend ham bermaydi).
  */
 export function CompanyCardScreen({ id }: { id: number }) {
@@ -59,6 +74,10 @@ export function CompanyCardScreen({ id }: { id: number }) {
   const c = card.data?.company;
   const notFound = card.error instanceof ApiError && card.error.status === 404;
   const plan = c ? tariffs.data?.find((p) => p.code === c.tariff) : undefined;
+  // SA3-4: «Obuna va toʻlovlar» — faqat billing.view (Qoʻllab-quvvatlashda varaq ham, soʻrov ham yoʻq; server ham 403)
+  const canBilling = hasPlatformPermission(me.data, "billing.view");
+  const autoInvoice = useCompanyAutoInvoice(id, me.isSuccess && canBilling && card.isSuccess);
+  const current: Tab = tab === "billing" && !canBilling ? "overview" : tab;
 
   return (
     <PlatformPage login={me.data?.login} active="companies">
@@ -94,26 +113,34 @@ export function CompanyCardScreen({ id }: { id: number }) {
             {companyNotices(c, plan, now).map((n) => (
               <NoticeBar key={n.kind} notice={n} />
             ))}
+            {canBilling && autoInvoice.data?.state === "STALLED" ? <AutoInvoiceStalledBar status={autoInvoice.data} /> : null}
 
             <Tabs
               aria-label={t("cardTabs")}
               items={[
                 { key: "overview", label: t("tabOverview") },
+                ...(canBilling ? [{ key: "billing", label: t("tabBilling") }] : []),
                 { key: "modules", label: t("tabModules") },
                 { key: "log", label: t("tabLog") },
               ]}
-              value={tab}
+              value={current}
               onChange={(k) => setTab(k as Tab)}
             />
 
-            {tab === "overview" ? (
+            {current === "overview" ? (
               <>
                 {tariffs.isError ? (
                   <ErrorState title={t("tariffsError")} error={tariffs.error} onRetry={() => void tariffs.refetch()} />
                 ) : null}
                 <CompanyOverview card={card.data} plan={plan} tariffsLoading={tariffs.isPending} />
               </>
-            ) : tab === "modules" ? (
+            ) : current === "billing" ? (
+              <CompanyBilling
+                company={{ id: c.id, name: c.name }}
+                canManage={hasPlatformPermission(me.data, "billing.manage")}
+                tariffName={(code) => tariffLabel(code, tariffs.data)}
+              />
+            ) : current === "modules" ? (
               <ModulesCard companyId={c.id} canEdit={hasPlatformPermission(me.data, "companies.modules")} />
             ) : (
               <Card
@@ -188,7 +215,11 @@ function Header({
       <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-[8px]">
         <div className="flex flex-wrap items-center gap-[12px]">
           <h1 className="text-page-title">{c.name}</h1>
-          {c.status === "TRIAL" ? (
+          {c.paymentOverdueDays != null && !suspended ? (
+            <Badge tone="danger" icon={CircleAlert}>
+              <span data-testid="badge-payment-awaited">{t("statusPaymentAwaited", { n: c.paymentOverdueDays })}</span>
+            </Badge>
+          ) : c.status === "TRIAL" ? (
             <Badge tone="info" icon={Timer}>
               {c.trialEndsAt ? t("statusTrialUntil", { date: formatDate(new Date(c.trialEndsAt)) }) : t("statusTrial")}
             </Badge>

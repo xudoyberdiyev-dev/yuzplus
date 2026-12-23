@@ -238,6 +238,54 @@ class PlatformBillingIT {
      * Bekor qilish toʻlangan qismni qaytaradi: avansdan yopilgan va toʻgʻridan-toʻgʻri toʻlangan hisob-faktura — summa avansga qaytadi va
      * boshqa ochiq hisob-fakturaga yoziladi; boshqa kompaniyaning hisob-fakturasiga toʻlov — 404; limitdan oshish qatorlari.
      */
+    /**
+     * SA3-4: kompaniya kartasidagi «Obuna va toʻlovlar» — server kompaniya boʻyicha filtrlaydi: boshqa kompaniyaning hisob-fakturasi va toʻlovi
+     * chiqmaydi, boshqa kompaniyaning hisob-fakturasiga toʻlov yozilmaydi; avto-faktura holati — billing.view (Qoʻllab-quvvatlash — 403).
+     */
+    @Test
+    void companyScopedBilling() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie sales = staff("sa-bl-sotuv", "SALES");
+        Cookie support = staff("sa-bl-yordam", "SUPPORT");
+        long a = company(owner, "Billing Devor A");
+        long b = company(owner, "Billing Devor B");
+        LocalDate today = today();
+        LocalDate p1 = today.withDayOfMonth(1);
+        long invA = id(mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), owner, invoice(p1))).andExpect(status().isOk()).andReturn());
+        long invB = id(mvc.perform(json(post("/api/platform/companies/" + b + "/invoices"), owner, invoice(p1))).andExpect(status().isOk()).andReturn());
+        mvc.perform(json(post("/api/platform/companies/" + b + "/payments"), owner, payment("100000", today, invB))).andExpect(status().isOk());
+
+        // A kartasi — faqat A ning hisob-fakturasi, toʻlovi yoʻq (B ning toʻlovi chiqmaydi)
+        MvcResult ra = mvc.perform(get("/api/platform/companies/" + a + "/billing").cookie(sales)).andExpect(status().isOk()).andReturn();
+        String bodyA = ra.getResponse().getContentAsString();
+        List<Number> invoiceCompaniesA = JsonPath.read(bodyA, "$.invoices[*].companyId");
+        List<Number> invoiceIdsA = JsonPath.read(bodyA, "$.invoices[*].id");
+        List<Number> paymentsA = JsonPath.read(bodyA, "$.payments[*].id");
+        assertThat(invoiceCompaniesA).extracting(Number::longValue).containsOnly(a);
+        assertThat(invoiceIdsA).extracting(Number::longValue).containsExactly(invA);
+        assertThat(paymentsA).isEmpty();
+        // B kartasi — faqat B
+        String bodyB = mvc.perform(get("/api/platform/companies/" + b + "/billing").cookie(owner)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Number> invoiceIdsB = JsonPath.read(bodyB, "$.invoices[*].id");
+        List<Number> paymentCompaniesB = JsonPath.read(bodyB, "$.payments[*].companyId");
+        assertThat(invoiceIdsB).extracting(Number::longValue).containsExactly(invB);
+        assertThat(paymentCompaniesB).extracting(Number::longValue).containsExactly(b);
+
+        // A nomidan B ning hisob-fakturasiga toʻlov — 404, hech narsa yozilmaydi
+        mvc.perform(json(post("/api/platform/companies/" + a + "/payments"), owner, payment("50000", today, invB))).andExpect(status().isNotFound());
+        summary(owner, a, "1200000.00", "1200000.00", "0.00");
+        summary(owner, b, "1100000.00", "1100000.00", "0.00");
+
+        // mavjud boʻlmagan kompaniya — 404; avto-faktura holati: Sotuv — koʻradi, Qoʻllab-quvvatlash — 403
+        mvc.perform(get("/api/platform/companies/999999999/billing").cookie(owner)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/platform/companies/999999999/billing/auto-invoice").cookie(owner)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/platform/companies/" + a + "/billing/auto-invoice").cookie(sales)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").exists());
+        mvc.perform(get("/api/platform/companies/" + a + "/billing/auto-invoice").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/companies/" + a + "/billing").cookie(support)).andExpect(status().isForbidden());
+    }
+
     @Test
     void cancelReturnsPaymentsToAdvance() throws Exception {
         Cookie owner = staff("sa-bl-egasi", null);
