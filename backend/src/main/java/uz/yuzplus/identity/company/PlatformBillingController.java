@@ -9,6 +9,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * SA3-1: kompaniya billingi API (docs/v2/SA3-reja.md, Qoidalar «Ruxsatlar»): koʻrish — {@code billing.view} (Egasi, Sotuv, Buxgalter;
@@ -40,12 +43,40 @@ class PlatformBillingController {
 
     record CancelBillingInvoice(@NotBlank @Size(max = 500) String reason) {}
 
+    record NewBillingRefund(@NotBlank @Schema(description = "Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin") String amount,
+            @NotBlank @Size(max = 500) String reason) {}
+
+    record BillingRefundResult(PlatformBilling.BillingPayment payment,
+            @Schema(description = "Qaytarish natijasida qayta ochilgan (avval toʻliq toʻlangan) hisob-fakturalar; boʻsh — ogohlantirish yoʻq")
+            List<PlatformBilling.ReopenedInvoice> reopenedInvoices,
+            @Schema(nullable = true, description = "Qayta ochilgan boʻlsa: avto-toʻxtatish shu sanadan oldin emas (bugun + 14)") LocalDate suspendNotBefore,
+            @Schema(nullable = true, description = "Ogohlantirish matni (soʻrov tilida); qayta ochilmagan — null") String warning) {}
+
+    record BillingDebtorList(@Schema(description = "Hisob sanasi (Toshkent)") LocalDate today, List<BillingDebtors.BillingDebtor> debtors) {}
+
     private final PlatformBilling billing;
     private final PlatformAdmins admins;
+    private final BillingDebtors debtors;
+    private final Texts texts;
+    private final BillingAutoInvoices autoInvoices;
 
-    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins) {
+    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins, BillingDebtors debtors, Texts texts,
+            BillingAutoInvoices autoInvoices) {
+        this.texts = texts;
+        this.autoInvoices = autoInvoices;
         this.billing = billing;
         this.admins = admins;
+        this.debtors = debtors;
+    }
+
+    @GetMapping("/billing/debtors")
+    @PreAuthorize("@platformAdmins.can('billing.view')")
+    @Operation(summary = "SA3-2: qarzdorlar", description = "Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan "
+            + "hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → "
+            + "toʻxtatish). Eng uzoq kechikkan birinchi.")
+    BillingDebtorList debtors() {
+        LocalDate today = billing.today();
+        return new BillingDebtorList(today, debtors.debtors(today));
     }
 
     @GetMapping("/companies/{id}/billing")
@@ -54,6 +85,15 @@ class PlatformBillingController {
             description = "Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.")
     PlatformBilling.BillingSummary summary(@PathVariable long id) {
         return billing.summary(id);
+    }
+
+    @GetMapping("/companies/{id}/billing/auto-invoice")
+    @PreAuthorize("@platformAdmins.can('billing.view')")
+    @Operation(summary = "SA3-2: avto-faktura holati", description = "Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va "
+            + "holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.")
+    BillingAutoInvoices.AutoInvoiceStatus autoInvoice(@PathVariable long id) {
+        billing.summary(id); // 404 — kompaniya yoʻq
+        return autoInvoices.status(id, billing.today());
     }
 
     @PostMapping("/companies/{id}/invoices")
@@ -79,5 +119,21 @@ class PlatformBillingController {
     PlatformBilling.BillingPayment pay(@PathVariable long id, @Valid @RequestBody NewBillingPayment body, HttpServletRequest request) {
         return billing.pay(id, body.amount(), body.method(), body.paidOn(), body.reference(), body.note(), body.invoiceId(),
                 admins.currentAccountId(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/payments/{id}/refund")
+    @PreAuthorize("@platformAdmins.can('billing.manage')")
+    @Operation(summary = "SA3-2: toʻlovni qaytarish", description = "Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). "
+            + "Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409. "
+            + "Toʻliq toʻlangan hisob-faktura qayta ochilsa — `reopenedInvoices`, `warning` va 14 kunlik avto-toʻxtatish imtiyozi.")
+    BillingRefundResult refund(@PathVariable long id, @Valid @RequestBody NewBillingRefund body, HttpServletRequest request) {
+        PlatformBilling.RefundOutcome r = billing.refund(id, body.amount(), body.reason(), admins.currentAccountId(), request.getRemoteAddr());
+        String warning = null;
+        if (!r.reopened().isEmpty()) {
+            String numbers = String.join(", ", r.reopened().stream().map(PlatformBilling.ReopenedInvoice::number).toList());
+            warning = texts.getIn(Texts.requestLocale(), "billing.refundReopened", numbers,
+                    r.suspendNotBefore().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")));
+        }
+        return new BillingRefundResult(r.payment(), r.reopened(), r.suspendNotBefore(), warning);
     }
 }

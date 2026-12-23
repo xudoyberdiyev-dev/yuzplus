@@ -6774,6 +6774,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/billing/debtors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-2: qarzdorlar
+         * @description Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → toʻxtatish). Eng uzoq kechikkan birinchi.
+         */
+        get: operations["debtors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies": {
         parameters: {
             query?: never;
@@ -6850,6 +6870,26 @@ export interface paths {
          * @description Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.
          */
         get: operations["summary_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/billing/auto-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-2: avto-faktura holati
+         * @description Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.
+         */
+        get: operations["autoInvoice"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7170,6 +7210,26 @@ export interface paths {
          * @description Havola 1 soat, bir martalik; barcha seanslar tugaydi. «100+ ID» paroli — hisob bogʻlangan kompaniyalarda ham shu parol.
          */
         post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/payments/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA3-2: toʻlovni qaytarish
+         * @description Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409. Toʻliq toʻlangan hisob-faktura qayta ochilsa — `reopenedInvoices`, `warning` va 14 kunlik avto-toʻxtatish imtiyozi.
+         */
+        post: operations["refund"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13275,6 +13335,21 @@ export interface components {
             /** @enum {string} */
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
         };
+        AutoInvoiceStatus: {
+            /** @description Kunlik vazifa yoqilganmi (yuzplus.billing.auto-invoice.enabled) */
+            enabled: boolean;
+            /**
+             * Format: date
+             * @description Chiqarish sanasi: davr boshi − 5 kun
+             */
+            issueOn?: string;
+            /** Format: date */
+            periodEnd?: string;
+            /** Format: date */
+            periodStart?: string;
+            /** @enum {string} */
+            state: "WAITING" | "DUE" | "STALLED" | "NOT_ELIGIBLE";
+        };
         AvgCheapest: {
             /** @description 1 dona narxi (faqat prices.cost) */
             price?: string;
@@ -13693,6 +13768,48 @@ export interface components {
             invoiceId: number;
             invoiceNumber: string;
         };
+        BillingDebtor: {
+            /**
+             * Format: date-time
+             * @description Oxirgi avto-toʻxtatish vaqti (ochiq hisob-faktura boʻyicha)
+             */
+            autoSuspendedAt?: string;
+            /** Format: int64 */
+            companyId: number;
+            companyName: string;
+            /** @enum {string} */
+            companyStatus: "ACTIVE" | "TRIAL" | "SUSPENDED";
+            /**
+             * Format: int64
+             * @description Muddatdan necha kun oʻtgan (Toshkent sanasi boʻyicha)
+             */
+            daysOverdue: number;
+            /** @description Ochiq hisob-fakturalar qoldigʻi, soʻm («1200000.00») */
+            debt: string;
+            /** Format: date */
+            oldestDueDate: string;
+            /** Format: int64 */
+            oldestInvoiceId: number;
+            /** @description Eng eski muddati oʻtgan hisob-faktura */
+            oldestInvoiceNumber: string;
+            /** @description Shundan muddati oʻtgani */
+            overdueDebt: string;
+            /** @enum {string} */
+            stage: "PAYMENT_AWAITED" | "WARNING" | "SUSPEND_DUE" | "SUSPENDED";
+            /**
+             * Format: date
+             * @description Avto-toʻxtatish sanasi: avto-toʻxtatish yozuvi YOʻQ eng eski ochiq hisob-faktura muddati + 14 kun va imtiyozdan kechrogʻi (vazifa bilan bir xil hisob); hammasi boʻyicha allaqachon toʻxtatilgan (qoʻlda qayta yoqilgan) — null
+             */
+            suspendOn?: string;
+        };
+        BillingDebtorList: {
+            debtors: components["schemas"]["BillingDebtor"][];
+            /**
+             * Format: date
+             * @description Hisob sanasi (Toshkent)
+             */
+            today: string;
+        };
         BillingInvoice: {
             /** @description Summa, soʻm («1200000.00») */
             amount: string;
@@ -13752,10 +13869,38 @@ export interface components {
             /** Format: date */
             paidOn: string;
             reference?: string;
+            /** @description SA3-2: qaytarilgan qism */
+            refunded: string;
+            refunds: components["schemas"]["BillingRefund"][];
             /** @enum {string} */
             source: "MANUAL";
-            /** @description Taqsimlanmagan qism — avans */
+            /** @description Taqsimlanmagan qism (qaytarilgani ayirilgan) — avans */
             unallocated: string;
+        };
+        BillingRefund: {
+            /** @description Qaytarilgan summa, soʻm */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Kiritgan xodim */
+            createdBy?: string;
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            /** Format: date */
+            refundedOn: string;
+        };
+        BillingRefundResult: {
+            payment: components["schemas"]["BillingPayment"];
+            /** @description Qaytarish natijasida qayta ochilgan (avval toʻliq toʻlangan) hisob-fakturalar; boʻsh — ogohlantirish yoʻq */
+            reopenedInvoices: components["schemas"]["ReopenedInvoice"][];
+            /**
+             * Format: date
+             * @description Qayta ochilgan boʻlsa: avto-toʻxtatish shu sanadan oldin emas (bugun + 14)
+             */
+            suspendNotBefore?: string;
+            /** @description Ogohlantirish matni (soʻrov tilida); qayta ochilmagan — null */
+            warning?: string;
         };
         BillingSummary: {
             /** @description Taqsimlanmagan toʻlovlar */
@@ -14862,6 +15007,11 @@ export interface components {
             /** Format: date-time */
             lastActivity?: string;
             name: string;
+            /**
+             * Format: int64
+             * @description SA3-2: «Toʻlov kutilmoqda» — eng eski muddati oʻtgan ochiq hisob-fakturadan beri kun (14 da avto-toʻxtatish); qarz muddati oʻtmagan — null
+             */
+            paymentOverdueDays?: number;
             status: string;
             /** @description SA2: tarif kodi (START, BUSINESS, CORPORATE …) */
             tariff: string;
@@ -18651,6 +18801,11 @@ export interface components {
             /** @description Bank hujjati / kvitansiya raqami */
             reference?: string;
         };
+        NewBillingRefund: {
+            /** @description Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin */
+            amount: string;
+            reason: string;
+        };
         NewCode: {
             code: string;
         };
@@ -22056,6 +22211,20 @@ export interface components {
         };
         RenameZoneRequest: {
             name: string;
+        };
+        ReopenedInvoice: {
+            /**
+             * Format: int64
+             * @description Muddatdan necha kun oʻtgan (Toshkent); oʻtmagan — 0
+             */
+            daysOverdue: number;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** @description Qaytarishdan keyingi qoldiq, soʻm */
+            remaining: string;
         };
         ReplyPreview: {
             deleted: boolean;
@@ -34824,6 +34993,26 @@ export interface operations {
             };
         };
     };
+    debtors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingDebtorList"];
+                };
+            };
+        };
+    };
     companies: {
         parameters: {
             query?: never;
@@ -34931,6 +35120,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingSummary"];
+                };
+            };
+        };
+    };
+    autoInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoInvoiceStatus"];
                 };
             };
         };
@@ -35341,6 +35552,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    refund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillingRefund"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRefundResult"];
+                };
             };
         };
     };

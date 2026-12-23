@@ -60,3 +60,31 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   `PlatformBillingController`, `PlatformBillingIT` — 4 test, i18n `billing.*`, OpenAPI + frontend/mobil tiplari). Tekshiruvchi kamchiliklari
   tuzatildi: bekor qilishda teskari taqsimot (avansga qaytadi), davr kesishuvi, `FOR NO KEY UPDATE`, `summary` — read-only REPEATABLE READ,
   bazada jurnal/summa triggerlari, raqam chegarasi 409. Branch CI yashil (backend + frontend + E2E). Keyingi: develop’ga birlashtirish → SA3-2.
+- 23.12 00:00 oyna (A oqim, `ish/a-sa3-2`): **SA3-2 bajarildi** — P11 (`billing_auto_suspend`, `billing_refund`, taqsimot/jurnal `refund_id`,
+  jurnal turi `REFUND`, triggerlar yangilandi). `BillingDebtors`: qarzdorlar (`GET /api/platform/billing/debtors`, billing.view — qarz, muddati
+  oʻtgan qism, eng eski hisob-faktura, kechikish kuni, toʻxtatish sanasi = muddat + 14, bosqich PAYMENT_AWAITED → WARNING (2 kun oldin, faqat
+  holat; xabar — SA4) → SUSPEND_DUE → SUSPENDED); kunlik 00:05 avto-toʻxtatish (kompaniya qatori `FOR NO KEY UPDATE` — toʻlov bilan bir qulf,
+  qulf ostida qarz qayta oʻqiladi; bitta hisob-faktura — bitta yozuv UNIQUE → takroriy/parallel ishga tushish bitta audit; qoʻlda qayta
+  yoqilgan kompaniya shu hisob-faktura uchun qayta toʻxtatilmaydi). `BillingAutoInvoices`: kunlik 00:15, muddatdan 5 kun oldin, davr — oxirgi
+  davrdan keyin / sinov tugagan kundan, muddat = davr boshi; davri butunlay oʻtgan (billingdan oldingi) — chiqarilmaydi (birinchisi qoʻlda).
+  `POST /api/platform/payments/{id}/refund` (billing.manage): sabab majburiy, avans yetmasa — teskari taqsimot. Kompaniyalar roʻyxatida
+  `paymentOverdueDays` («Toʻlov kutilmoqda»). IT: `PlatformBillingIT` (+4 test). **Ochiq:** 31-kun anchori (31.01 → 28.02 → 28.03 siljiydi) — keyin;
+  avto-toʻxtatilgan kompaniyani qarz toʻlanmaguncha yoqishni taqiqlash kerakmi — egasiga savol (hozir Qoidalar boʻyicha faqat Egasi/Buxgalter).
+- 23.12 06:00 oyna (A oqim, `ish/a-sa3-2`, tekshiruv tuzatishlari): (1) avto-faktura muddati = **max(davr boshi, bugun + 5)** — kechikib
+  chiqarilsa ham oʻtgan muddat boʻlmaydi; muddat davr oxiridan oshsa (davrning oxirgi 5 kuni / davr oʻtgan) — chiqarilmaydi, qoʻlda. (2) ikkala
+  kunlik vazifa `yuzplus.billing.auto-suspend.enabled` / `auto-invoice.enabled` (env `YUZPLUS_BILLING_AUTO_SUSPEND` / `_AUTO_INVOICE`) ortida,
+  **standart oʻchiq**; avto-faktura faqat kamida bitta qoʻlda (`billing_invoice.auto = false`, bekor qilinmagan) hisob-fakturasi bor kompaniyaga
+  (sinovdagiga ham — birinchisi doim qoʻlda). (3) SUSPENDED ga avto-faktura chiqmaydi; **imtiyoz** `company.billing_suspend_not_before`: qoʻlda
+  qayta yoqilganda (SUSPENDED → ACTIVE) = bugun + 14, toʻxtatish sanasi = max(muddat + 14, imtiyoz). (4) qaytarish toʻlangan hisob-fakturani
+  qayta ochsa — javob `BillingRefundResult {payment, reopenedInvoices, suspendNotBefore, warning}` (`billing.refundReopened`, 3 til; frontend
+  `platform.billingRefundReopened` — SA3-3 UI uchun) va shu imtiyoz (bugun + 14). P11 da 2 ustun; IT: `reactivationGrace`, `refundReopensOldInvoiceWithGrace`,
+  `autoMonthlyInvoice` qayta yozildi; `BillingScheduleTest`.
+- 23.12 06:00 (2-tur tuzatish): davr **langari** — birinchi qoʻlda hisob-faktura davri boshi; n-davr = [langar + n oy, langar + (n+1) oy − 1]
+  (31.01 → 28.02–30.03 → 31.03–29.04 …, 29.02.2028 → 29.03–28.04; 31-kun siljishi yopildi). Qarzdorlar roʻyxati va vazifa — bitta qoida
+  (`suspendOn`/`suspendDue`): sabab = avto-toʻxtatish yozuvi yoʻq eng eski ochiq hisob-faktura, max(muddat + 14, imtiyoz); hammasi boʻyicha
+  toʻxtatilgan (qoʻlda qayta yoqilgan) — `suspendOn = null`, bosqich PAYMENT_AWAITED. Imtiyoz SUSPENDED → ACTIVE/TRIAL. Avto-faktura holati:
+  `GET /api/platform/companies/{id}/billing/auto-invoice` (WAITING / DUE / **STALLED** — davrni qoʻlda chiqaring / NOT_ELIGIBLE) —
+  **SA3-3/SA3-4 UI** da kompaniya kartasida «Avto-faktura toʻxtagan — davrni qoʻlda chiqaring» belgisi sifatida koʻrsatilsin.
+- 23.12 (3-tur): keyingi davr doim oxirgi davrdan keyingi kun (uzluksiz); davr oxiri — boshi langar toʻrida boʻlsa toʻr boʻyicha (qoʻlda ham:
+  langar 31 da qoʻlda 28.02 → 30.03, keyingi avto 31.03), aks holda boshi + 1 oy − 1. Davr uzunligi xatosi — `billing.periodRange`; qarzdorlar
+  roʻyxatida asosiy kompaniya yoʻq.

@@ -98,6 +98,13 @@ yuzplus:
       # (egasi/mijoz roziligidan keyin yoqiladi). Oʻchiq boʻlsa ham muddat ogohlantirishlari saqlangan muddat boʻyicha ishlaydi.
       key-check:
         enabled: ${YUZPLUS_ASL_BELGISI_KEY_CHECK_ENABLED:false}
+  # SA3-2: platforma billing kunlik vazifalari — standart OʻCHIQ (egasi yoqadi). auto-suspend: muddatdan 14 kun oʻtgan qarzli kompaniyani
+  # toʻxtatadi (00:05); auto-invoice: oylik hisob-faktura muddatdan 5 kun oldin (00:15), faqat qoʻlda kamida bitta chiqarilgan kompaniyaga.
+  billing:
+    auto-suspend:
+      enabled: ${YUZPLUS_BILLING_AUTO_SUSPEND:false}
+    auto-invoice:
+      enabled: ${YUZPLUS_BILLING_AUTO_INVOICE:false}
   trips:
     # «Qaytish kutilmoqda»da shuncha soatdan ortiq tursa — Ombor mudiri / kassirga eslatma (T12-audit №23)
     return-wait-hours: 4

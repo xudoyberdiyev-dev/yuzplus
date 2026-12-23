@@ -14720,6 +14720,26 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/billing/debtors" : {
+      "get" : {
+        "description" : "Muddati oʻtgan ochiq hisob-fakturasi bor kompaniyalar: qarz, eng eski muddati oʻtgan hisob-faktura, kechikish kuni, avto-toʻxtatish sanasi (muddat + 14 kun) va bosqich (Toʻlov kutilmoqda → 2 kun oldin ogohlantirish → toʻxtatish). Eng uzoq kechikkan birinchi.",
+        "operationId" : "debtors",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingDebtorList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3-2: qarzdorlar",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies" : {
       "get" : {
         "description" : "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.",
@@ -14865,6 +14885,35 @@
           }
         },
         "summary" : "SA3: kompaniya balansi, hisob-fakturalar va toʻlovlar",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/billing/auto-invoice" : {
+      "get" : {
+        "description" : "Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.",
+        "operationId" : "autoInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AutoInvoiceStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3-2: avto-faktura holati",
         "tags" : [ "platform" ]
       }
     },
@@ -15427,6 +15476,45 @@
           }
         },
         "summary" : "SA1-3: yangi parol (tiklash havolasi boʻyicha)",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/payments/{id}/refund" : {
+      "post" : {
+        "description" : "Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409. Toʻliq toʻlangan hisob-faktura qayta ochilsa — `reopenedInvoices`, `warning` va 14 kunlik avto-toʻxtatish imtiyozi.",
+        "operationId" : "refund",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewBillingRefund"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BillingRefundResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3-2: toʻlovni qaytarish",
         "tags" : [ "platform" ]
       }
     },
@@ -28793,6 +28881,33 @@
         },
         "required" : [ "count", "view" ]
       },
+      "AutoInvoiceStatus" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Kunlik vazifa yoqilganmi (yuzplus.billing.auto-invoice.enabled)"
+          },
+          "issueOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Chiqarish sanasi: davr boshi − 5 kun"
+          },
+          "periodEnd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "DUE", "STALLED", "NOT_ELIGIBLE" ]
+          }
+        },
+        "required" : [ "enabled", "state" ]
+      },
       "AvgCheapest" : {
         "type" : "object",
         "properties" : {
@@ -29737,6 +29852,79 @@
         },
         "required" : [ "amount", "invoiceId", "invoiceNumber" ]
       },
+      "BillingDebtor" : {
+        "type" : "object",
+        "properties" : {
+          "autoSuspendedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Oxirgi avto-toʻxtatish vaqti (ochiq hisob-faktura boʻyicha)"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "companyStatus" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "TRIAL", "SUSPENDED" ]
+          },
+          "daysOverdue" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Muddatdan necha kun oʻtgan (Toshkent sanasi boʻyicha)"
+          },
+          "debt" : {
+            "type" : "string",
+            "description" : "Ochiq hisob-fakturalar qoldigʻi, soʻm («1200000.00»)"
+          },
+          "oldestDueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "oldestInvoiceId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "oldestInvoiceNumber" : {
+            "type" : "string",
+            "description" : "Eng eski muddati oʻtgan hisob-faktura"
+          },
+          "overdueDebt" : {
+            "type" : "string",
+            "description" : "Shundan muddati oʻtgani"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "PAYMENT_AWAITED", "WARNING", "SUSPEND_DUE", "SUSPENDED" ]
+          },
+          "suspendOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Avto-toʻxtatish sanasi: avto-toʻxtatish yozuvi YOʻQ eng eski ochiq hisob-faktura muddati + 14 kun va imtiyozdan kechrogʻi (vazifa bilan bir xil hisob); hammasi boʻyicha allaqachon toʻxtatilgan (qoʻlda qayta yoqilgan) — null"
+          }
+        },
+        "required" : [ "companyId", "companyName", "companyStatus", "daysOverdue", "debt", "oldestDueDate", "oldestInvoiceId", "oldestInvoiceNumber", "overdueDebt", "stage" ]
+      },
+      "BillingDebtorList" : {
+        "type" : "object",
+        "properties" : {
+          "debtors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingDebtor"
+            }
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Hisob sanasi (Toshkent)"
+          }
+        },
+        "required" : [ "debtors", "today" ]
+      },
       "BillingInvoice" : {
         "type" : "object",
         "properties" : {
@@ -29874,16 +30062,80 @@
           "reference" : {
             "type" : "string"
           },
+          "refunded" : {
+            "type" : "string",
+            "description" : "SA3-2: qaytarilgan qism"
+          },
+          "refunds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BillingRefund"
+            }
+          },
           "source" : {
             "type" : "string",
             "enum" : [ "MANUAL" ]
           },
           "unallocated" : {
             "type" : "string",
-            "description" : "Taqsimlanmagan qism — avans"
+            "description" : "Taqsimlanmagan qism (qaytarilgani ayirilgan) — avans"
           }
         },
-        "required" : [ "allocated", "allocations", "amount", "companyId", "createdAt", "id", "method", "paidOn", "source", "unallocated" ]
+        "required" : [ "allocated", "allocations", "amount", "companyId", "createdAt", "id", "method", "paidOn", "refunded", "refunds", "source", "unallocated" ]
+      },
+      "BillingRefund" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Qaytarilgan summa, soʻm"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string",
+            "description" : "Kiritgan xodim"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "refundedOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "amount", "createdAt", "id", "reason", "refundedOn" ]
+      },
+      "BillingRefundResult" : {
+        "type" : "object",
+        "properties" : {
+          "payment" : {
+            "$ref" : "#/components/schemas/BillingPayment"
+          },
+          "reopenedInvoices" : {
+            "type" : "array",
+            "description" : "Qaytarish natijasida qayta ochilgan (avval toʻliq toʻlangan) hisob-fakturalar; boʻsh — ogohlantirish yoʻq",
+            "items" : {
+              "$ref" : "#/components/schemas/ReopenedInvoice"
+            }
+          },
+          "suspendNotBefore" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Qayta ochilgan boʻlsa: avto-toʻxtatish shu sanadan oldin emas (bugun + 14)"
+          },
+          "warning" : {
+            "type" : "string",
+            "description" : "Ogohlantirish matni (soʻrov tilida); qayta ochilmagan — null"
+          }
+        },
+        "required" : [ "payment", "reopenedInvoices" ]
       },
       "BillingSummary" : {
         "type" : "object",
@@ -32610,6 +32862,11 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "paymentOverdueDays" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA3-2: «Toʻlov kutilmoqda» — eng eski muddati oʻtgan ochiq hisob-fakturadan beri kun (14 da avto-toʻxtatish); qarz muddati oʻtmagan — null"
           },
           "status" : {
             "type" : "string"
@@ -41870,6 +42127,22 @@
         },
         "required" : [ "amount", "method", "paidOn" ]
       },
+      "NewBillingRefund" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "string",
+            "description" : "Qaytariladigan summa, soʻm («300000.00»); koʻpi bilan 2 xona tiyin",
+            "minLength" : 1
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "reason" ]
+      },
       "NewCode" : {
         "type" : "object",
         "properties" : {
@@ -49959,6 +50232,32 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "ReopenedInvoice" : {
+        "type" : "object",
+        "properties" : {
+          "daysOverdue" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Muddatdan necha kun oʻtgan (Toshkent); oʻtmagan — 0"
+          },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "remaining" : {
+            "type" : "string",
+            "description" : "Qaytarishdan keyingi qoldiq, soʻm"
+          }
+        },
+        "required" : [ "daysOverdue", "dueDate", "id", "number", "remaining" ]
       },
       "ReplyPreview" : {
         "type" : "object",

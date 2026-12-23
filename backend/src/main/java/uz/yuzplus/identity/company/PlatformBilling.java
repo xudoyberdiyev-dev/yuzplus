@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,14 +57,26 @@ class PlatformBilling {
     record BillingAllocation(long invoiceId, String invoiceNumber,
             @Schema(description = "Musbat — hisob-fakturaga yozilgan; manfiy — hisob-faktura bekor qilinib, avansga qaytarilgan") String amount) {}
 
+    record BillingRefund(long id, @Schema(description = "Qaytarilgan summa, soʻm") String amount, LocalDate refundedOn, String reason,
+            @Schema(nullable = true, description = "Kiritgan xodim") String createdBy, Instant createdAt) {}
+
     record BillingPayment(long id, long companyId, String amount,
             @Schema(description = "Hisob-fakturalarga taqsimlangan qism") String allocated,
-            @Schema(description = "Taqsimlanmagan qism — avans") String unallocated,
+            @Schema(description = "Taqsimlanmagan qism (qaytarilgani ayirilgan) — avans") String unallocated,
+            @Schema(description = "SA3-2: qaytarilgan qism") String refunded,
             @Schema(allowableValues = {"BANK", "CASH", "CLICK", "PAYME", "UZUM"}) String method,
             @Schema(allowableValues = {"MANUAL"}) String source, LocalDate paidOn,
             @Schema(nullable = true) String reference, @Schema(nullable = true) String note,
             @Schema(nullable = true, description = "Kiritgan xodim") String createdBy, Instant createdAt,
-            List<BillingAllocation> allocations) {}
+            List<BillingAllocation> allocations, List<BillingRefund> refunds) {}
+
+    /** SA3-2: toʻlovni qaytarish toʻliq toʻlangan hisob-fakturani qayta ochdi (qoldiq paydo boʻldi). */
+    record ReopenedInvoice(long id, String number, LocalDate dueDate,
+            @Schema(description = "Qaytarishdan keyingi qoldiq, soʻm") String remaining,
+            @Schema(description = "Muddatdan necha kun oʻtgan (Toshkent); oʻtmagan — 0") long daysOverdue) {}
+
+    /** SA3-2: qaytarish natijasi — toʻlov, qayta ochilgan hisob-fakturalar va avto-toʻxtatish imtiyozi (qayta ochilgan boʻlsa). */
+    record RefundOutcome(BillingPayment payment, List<ReopenedInvoice> reopened, LocalDate suspendNotBefore) {}
 
     record BillingSummary(@Schema(description = "Jurnal yigʻindisi: musbat — qarz, manfiy — avans") String balance,
             @Schema(description = "Ochiq hisob-fakturalar qoldigʻi") String debt,
@@ -97,7 +110,23 @@ class PlatformBilling {
      * faol foydalanuvchi — aʼzoliklar). Bekor qilinmagan hisob-faktura davri shu davr bilan kesishsa — 409. Avans boʻlsa — darhol ayriladi.
      */
     BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip) {
-        LocalDate periodEnd = periodStart.plusMonths(1).minusDays(1);
+        // langar (birinchi qoʻlda hisob-faktura) toʻridagi davr — oxiri ham toʻr boʻyicha: avto davrlar bilan boʻshliq/kesishuv yoʻq
+        LocalDate anchor = TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT min(m.period_start) FROM platform.billing_invoice m WHERE m.company_id = :c AND NOT m.auto
+                          AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = m.id)""")
+                .param("c", companyId).query((rs, n) -> rs.getObject(1, LocalDate.class)).optional().orElse(null));
+        return createInvoice(companyId, periodStart, BillingAutoInvoices.periodEnd(anchor, periodStart), dueDate, note, accountId, ip, false);
+    }
+
+    /**
+     * {@code auto} — SA3-2 oylik avtomatik chiqarish: audit «platform.invoiceAuto», xodimsiz; davr oxiri langar boʻyicha
+     * ({@link BillingAutoInvoices#period}: 28.02 dan boshlangan davr 30.03 da tugashi mumkin).
+     */
+    BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate periodEnd, LocalDate dueDate, String note, Long accountId,
+            String ip, boolean auto) {
+        if (periodEnd.isBefore(periodStart.plusDays(26)) || periodEnd.isAfter(periodStart.plusDays(31))) {
+            throw YuzplusException.badRequest("billing.periodRange");
+        }
         if (dueDate.isBefore(periodStart.minusDays(31)) || dueDate.isAfter(periodEnd)) {
             throw YuzplusException.badRequest("billing.dueRange");
         }
@@ -131,9 +160,9 @@ class PlatformBilling {
             }
             String number = nextNumber(today().getYear());
             long invoiceId = jdbc.sql("""
-                    INSERT INTO platform.billing_invoice (number, company_id, tariff_id, period_start, period_end, due_date, amount, note, created_by)
-                    VALUES (:n, :c, :t, :ps, :pe, :d, :a, :note, :by) RETURNING id""")
-                    .param("n", number).param("c", companyId).param("t", plan.tariffId()).param("ps", periodStart).param("pe", periodEnd)
+                    INSERT INTO platform.billing_invoice (number, company_id, tariff_id, period_start, period_end, due_date, amount, note, created_by, auto)
+                    VALUES (:n, :c, :t, :ps, :pe, :d, :a, :note, :by, :auto) RETURNING id""")
+                    .param("auto", auto).param("n", number).param("c", companyId).param("t", plan.tariffId()).param("ps", periodStart).param("pe", periodEnd)
                     .param("d", dueDate).param("a", total.amount()).param("note", cleanNote).param("by", accountId)
                     .query(Long.class).single();
             int no = 1;
@@ -147,7 +176,7 @@ class PlatformBilling {
             jdbc.sql("INSERT INTO platform.billing_ledger (company_id, kind, invoice_id, amount) VALUES (:c, 'INVOICE', :i, :a)")
                     .param("c", companyId).param("i", invoiceId).param("a", total.amount()).update();
             List<Allocation> made = allocate(companyId, null, accountId);
-            admins.audit(accountId, "platform.invoiceCreate", companyId, Map.of("number", number, "amount", total.toString(),
+            admins.audit(accountId, auto ? "platform.invoiceAuto" : "platform.invoiceCreate", companyId, Map.of("number", number, "amount", total.toString(),
                     "tariff", plan.code(), "period", periodStart.toString(), "fromAdvance", sum(made).toString()), ip);
             return invoiceId;
         }));
@@ -262,13 +291,118 @@ class PlatformBilling {
         return payment(paymentId);
     }
 
+    /**
+     * SA3-2: toʻlovni qaytarish (qisman yoki toʻliq) — alohida yozuv, sabab majburiy; jurnalga «+». Taqsimlanmagan qism yetmasa, toʻlovning
+     * taqsimotlari (eng yangisi birinchi) teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi) va ortgani shu tranzaksiyada qayta
+     * taqsimlanadi (eng eski muddat). Kompaniya qatori qulflanadi — parallel qaytarishlar toʻlovdan oshmaydi.
+     *
+     * <p>Tekshiruv tuzatishi: avval toʻliq toʻlangan hisob-faktura qayta ochilsa — natijada roʻyxat (UI ogohlantiradi) va kompaniyaga
+     * avto-toʻxtatish imtiyozi {@code billing_suspend_not_before = bugun + 14} (eski muddatli hisob-faktura qayta ochilib, ertasi kecha
+     * ogohlantirishsiz toʻxtatilmasin).
+     */
+    RefundOutcome refund(long paymentId, String amountText, String reason, Long accountId, String ip) {
+        Money amount = BillingMath.parseAmount(amountText).orElseThrow(() -> YuzplusException.badRequest("billing.amountInvalid"));
+        String why = blankToNull(reason);
+        if (why == null) {
+            throw YuzplusException.badRequest("billing.reasonRequired");
+        }
+        record Done(List<ReopenedInvoice> reopened, LocalDate notBefore) {}
+        Done done = TenantContext.callPlatform(() -> tx.execute(st -> {
+            long companyId = jdbc.sql("SELECT company_id FROM platform.billing_payment WHERE id = :p").param("p", paymentId)
+                    .query(Long.class).optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+            lockCompany(companyId);
+            List<Long> paidBefore = jdbc.sql("""
+                            SELECT i.id FROM platform.billing_invoice i
+                            WHERE i.company_id = :c AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)
+                              AND i.amount = coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.invoice_id = i.id), 0)""")
+                    .param("c", companyId).query(Long.class).list();
+            record State(Money amount, Money allocated, Money refunded) {}
+            State s = jdbc.sql("""
+                            SELECT p.amount,
+                                   coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.payment_id = p.id), 0),
+                                   coalesce((SELECT sum(r.amount) FROM platform.billing_refund r WHERE r.payment_id = p.id), 0)
+                            FROM platform.billing_payment p WHERE p.id = :p""")
+                    .param("p", paymentId).query((rs, n) -> new State(money(rs, 1), money(rs, 2), money(rs, 3))).single();
+            Money available = s.amount().minus(s.refunded());
+            if (amount.compareTo(available) > 0) {
+                throw YuzplusException.conflict("billing.refundExceeds", available.toString());
+            }
+            long refundId = jdbc.sql("""
+                    INSERT INTO platform.billing_refund (payment_id, company_id, amount, refunded_on, reason, created_by)
+                    VALUES (:p, :c, :a, :d, :r, :by) RETURNING id""")
+                    .param("p", paymentId).param("c", companyId).param("a", amount.amount()).param("d", today()).param("r", why)
+                    .param("by", accountId).query(Long.class).single();
+            Money free = s.amount().minus(s.allocated()).minus(s.refunded());
+            Money reversed = Money.ZERO;
+            if (amount.compareTo(free) > 0) {
+                Money need = amount.minus(free);
+                record Live(long id, long invoiceId, Money amount) {}
+                List<Live> live = jdbc.sql("""
+                                SELECT a.id, a.invoice_id, a.amount FROM platform.billing_allocation a
+                                WHERE a.payment_id = :p AND a.reverses_id IS NULL
+                                  AND NOT EXISTS (SELECT 1 FROM platform.billing_allocation b WHERE b.reverses_id = a.id)
+                                ORDER BY a.id DESC""")
+                        .param("p", paymentId).query((rs, n) -> new Live(rs.getLong(1), rs.getLong(2), money(rs, 3))).list();
+                for (Live l : live) {
+                    if (reversed.compareTo(need) >= 0) {
+                        break;
+                    }
+                    jdbc.sql("""
+                            INSERT INTO platform.billing_allocation (payment_id, invoice_id, amount, reverses_id, refund_id, created_by)
+                            VALUES (:p, :i, :a, :o, :r, :by)""")
+                            .param("p", paymentId).param("i", l.invoiceId()).param("a", l.amount().amount().negate()).param("o", l.id())
+                            .param("r", refundId).param("by", accountId).update();
+                    reversed = reversed.plus(l.amount());
+                }
+            }
+            jdbc.sql("INSERT INTO platform.billing_ledger (company_id, kind, payment_id, refund_id, amount) VALUES (:c, 'REFUND', :p, :r, :a)")
+                    .param("c", companyId).param("p", paymentId).param("r", refundId).param("a", amount.amount()).update();
+            List<Allocation> made = allocate(companyId, null, accountId);
+            LocalDate today = today();
+            List<ReopenedInvoice> reopened = paidBefore.isEmpty() ? List.of() : jdbc.sql("""
+                            SELECT i.id, i.number, i.due_date,
+                                   i.amount - coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.invoice_id = i.id), 0) AS left_amount
+                            FROM platform.billing_invoice i WHERE i.id IN (:ids)
+                            ORDER BY i.due_date, i.id""")
+                    .param("ids", paidBefore)
+                    .query((rs, n) -> {
+                        LocalDate due = rs.getObject(3, LocalDate.class);
+                        return new ReopenedInvoice(rs.getLong(1), rs.getString(2), due, money(rs, 4).toString(),
+                                Math.max(0, ChronoUnit.DAYS.between(due, today)));
+                    }).list().stream().filter(r -> Money.of(r.remaining()).isPositive()).toList();
+            LocalDate notBefore = null;
+            if (!reopened.isEmpty()) {
+                notBefore = jdbc.sql("""
+                        UPDATE platform.company SET billing_suspend_not_before = greatest(billing_suspend_not_before, CAST(:d AS date))
+                        WHERE id = :c RETURNING billing_suspend_not_before""")
+                        .param("d", today.plusDays(BillingDebtors.SUSPEND_GRACE_DAYS)).param("c", companyId)
+                        .query(LocalDate.class).single();
+            }
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("paymentId", paymentId);
+            details.put("amount", amount.toString());
+            details.put("reason", why);
+            details.put("reversed", reversed.toString());
+            details.put("reallocated", sum(made).toString());
+            if (!reopened.isEmpty()) {
+                details.put("reopened", reopened.stream().map(ReopenedInvoice::number).toList());
+                details.put("suspendNotBefore", notBefore.toString());
+            }
+            admins.audit(accountId, "platform.paymentRefund", companyId, details, ip);
+            return new Done(reopened, notBefore);
+        }));
+        return new RefundOutcome(payment(paymentId), done.reopened(), done.notBefore());
+    }
+
     /** Kompaniya qatori qulflangan holda chaqiriladi: taqsimlanmagan toʻlovlarni ochiq hisob-fakturalarga yozadi. */
     private List<Allocation> allocate(long companyId, Long preferredInvoice, Long accountId) {
         List<Open> payments = jdbc.sql("""
-                        SELECT p.id, p.amount - coalesce(sum(a.amount), 0) FROM platform.billing_payment p
-                        LEFT JOIN platform.billing_allocation a ON a.payment_id = p.id
-                        WHERE p.company_id = :c GROUP BY p.id
-                        HAVING p.amount - coalesce(sum(a.amount), 0) > 0 ORDER BY p.paid_on, p.id""")
+                        SELECT id, free FROM (
+                            SELECT p.id, p.paid_on,
+                                   p.amount - coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.payment_id = p.id), 0)
+                                            - coalesce((SELECT sum(r.amount) FROM platform.billing_refund r WHERE r.payment_id = p.id), 0) AS free
+                            FROM platform.billing_payment p WHERE p.company_id = :c) x
+                        WHERE free > 0 ORDER BY paid_on, id""")
                 .param("c", companyId).query((rs, n) -> new Open(rs.getLong(1), money(rs, 2))).list();
         if (payments.isEmpty()) {
             return List.of();
@@ -376,6 +510,17 @@ class PlatformBilling {
         if (raw.isEmpty()) {
             return List.of();
         }
+        Map<Long, List<BillingRefund>> refunds = new LinkedHashMap<>();
+        jdbc.sql("""
+                        SELECT r.payment_id, r.id, r.amount, r.refunded_on, r.reason, acc.login, r.created_at FROM platform.billing_refund r
+                        LEFT JOIN platform.account acc ON acc.id = r.created_by
+                        WHERE r.payment_id IN (:ids) ORDER BY r.payment_id, r.id""")
+                .param("ids", raw.stream().map(Raw::id).toList())
+                .query((RowCallbackHandler) rs -> {
+                    refunds.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                            .add(new BillingRefund(rs.getLong(2), money(rs, 3).toString(), rs.getObject(4, LocalDate.class), rs.getString(5),
+                                    rs.getString(6), instant(rs, 7)));
+                });
         Map<Long, List<BillingAllocation>> allocations = new LinkedHashMap<>();
         jdbc.sql("""
                         SELECT a.payment_id, a.invoice_id, i.number, a.amount FROM platform.billing_allocation a
@@ -392,8 +537,14 @@ class PlatformBilling {
             for (BillingAllocation a : list) {
                 allocated = allocated.plus(Money.of(a.amount()));
             }
-            return new BillingPayment(r.id(), r.companyId(), r.amount().toString(), allocated.toString(), r.amount().minus(allocated).toString(),
-                    r.method(), r.source(), r.paidOn(), r.reference(), r.note(), r.createdBy(), r.createdAt(), list);
+            List<BillingRefund> back = refunds.getOrDefault(r.id(), List.of());
+            Money refunded = Money.ZERO;
+            for (BillingRefund x : back) {
+                refunded = refunded.plus(Money.of(x.amount()));
+            }
+            return new BillingPayment(r.id(), r.companyId(), r.amount().toString(), allocated.toString(),
+                    r.amount().minus(allocated).minus(refunded).toString(), refunded.toString(),
+                    r.method(), r.source(), r.paidOn(), r.reference(), r.note(), r.createdBy(), r.createdAt(), list, back);
         }).toList();
     }
 

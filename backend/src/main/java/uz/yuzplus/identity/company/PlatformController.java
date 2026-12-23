@@ -10,6 +10,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -74,7 +76,9 @@ class PlatformController {
             @Schema(description = "SA2: tarif kodi (START, BUSINESS, CORPORATE …)") String tariff,
             @Schema(nullable = true, description = "SA2: sinov tugashi (faqat «Sinov» holatida)") Instant trialEndsAt,
             @Schema(nullable = true, description = "SA2: faol filiallar (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)") Long branches,
-            @Schema(nullable = true, description = "SA2: faol omborlar") Long warehouses) {}
+            @Schema(nullable = true, description = "SA2: faol omborlar") Long warehouses,
+            @Schema(nullable = true, description = "SA3-2: «Toʻlov kutilmoqda» — eng eski muddati oʻtgan ochiq hisob-fakturadan beri kun "
+                    + "(14 da avto-toʻxtatish); qarz muddati oʻtmagan — null") Long paymentOverdueDays) {}
 
     record CompanyList(List<CompanyRow> companies,
             @Schema(description = "Ikkinchi qavat himoyasi (cheklangan baza foydalanuvchisi) yoqilganmi — oʻchiq boʻlsa ogohlantirish") boolean secondLayer) {}
@@ -243,19 +247,25 @@ class PlatformController {
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.name, c.tin, c.industry, c.status, c.created_at,
                                count(m.id) FILTER (WHERE m.status = 'ACTIVE'), max(m.last_used_at),
-                               t.code, CASE WHEN c.status = 'TRIAL' THEN c.trial_ends_at END, c.schema_name
+                               t.code, CASE WHEN c.status = 'TRIAL' THEN c.trial_ends_at END, c.schema_name,
+                               (SELECT CAST(:today AS date) - min(i.due_date) FROM platform.billing_invoice i
+                                WHERE i.company_id = c.id AND i.due_date < CAST(:today AS date)
+                                  AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id)
+                                  AND i.amount > coalesce((SELECT sum(a.amount) FROM platform.billing_allocation a WHERE a.invoice_id = i.id), 0))
                         FROM platform.company c JOIN platform.tariff t ON t.id = c.tariff_id
                         LEFT JOIN platform.membership m ON m.company_id = c.id
                         GROUP BY c.id, t.code ORDER BY c.id""")
+                .param("today", LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent"))))
                 .query((rs, n) -> new Raw(new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(),
-                        rs.getString(9), rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant(), null, null), rs.getString(11)))
+                        rs.getString(9), rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant(), null, null,
+                        rs.getObject(12) == null ? null : rs.getLong(12)), rs.getString(11)))
                 .list());
         List<CompanyRow> rows = raw.stream().map(r -> {
             CompanyRow c = r.row();
             long[] counts = usage(new Tenant(c.id(), r.schema()));
             return counts == null ? c : new CompanyRow(c.id(), c.name(), c.tin(), c.industry(), c.status(), c.createdAt(), c.employees(),
-                    c.lastActivity(), c.tariff(), c.trialEndsAt(), counts[0], counts[1]);
+                    c.lastActivity(), c.tariff(), c.trialEndsAt(), counts[0], counts[1], c.paymentOverdueDays());
         }).toList();
         return new CompanyList(rows, roles.secondLayer());
     }
@@ -284,8 +294,15 @@ class PlatformController {
         long me = admins.currentAccountId();
         // holat va audit — bitta tranzaksiyada (audit yozilmasa holat ham oʻzgarmaydi)
         TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
-            int n = jdbc.sql("UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1 WHERE id = :c")
-                    .param("s", body.status().name()).param("c", id).update();
+            // SA3-2: qoʻlda qayta yoqilsa (SUSPENDED → ACTIVE/TRIAL) — 14 kun avto-toʻxtatish imtiyozi (darhol qayta toʻxtatilmasin)
+            int n = jdbc.sql("""
+                    UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1,
+                        billing_suspend_not_before = CASE WHEN status = 'SUSPENDED' AND :s IN ('ACTIVE', 'TRIAL')
+                            THEN greatest(billing_suspend_not_before, CAST(:grace AS date)) ELSE billing_suspend_not_before END
+                    WHERE id = :c""")
+                    .param("s", body.status().name()).param("c", id)
+                    .param("grace", LocalDate.now(clock.withZone(PlatformBilling.TASHKENT)).plusDays(BillingDebtors.SUSPEND_GRACE_DAYS))
+                    .update();
             if (n == 0) {
                 throw YuzplusException.notFound("error.notFound");
             }

@@ -460,5 +460,6 @@
   "tabModules": "Modullar va limitlar",
   "tabLog": "Faollik jurnali",
   "logEmpty": "Hali platforma amallari yoʻq",
-  "logEmptyText": "Tarif, sinov yoki holat oʻzgarganda shu yerda koʻrinadi."
+  "logEmptyText": "Tarif, sinov yoki holat oʻzgarganda shu yerda koʻrinadi.",
+  "billingRefundReopened": "Qaytarish toʻlangan hisob-fakturani qayta ochdi: {numbers}. Qarz yana paydo boʻldi — kompaniya {date} gacha avtomatik toʻxtatilmaydi. Mijoz bilan qarzni kelishib oling."
 }
