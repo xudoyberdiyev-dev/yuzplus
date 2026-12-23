@@ -62,7 +62,7 @@ public class AuthService {
         var now = clock.instant();
         String ip = LoginIpThrottle.currentIp();
         ipThrottle.checkNotLocked(ip);
-        throttle.checkNotLocked(login, now);
+        throttle.acquire(login, now);
         var account = accounts.findByLogin(login);
         if (account.isEmpty()) {
             encoder.matches(password, dummyHash);
@@ -83,11 +83,11 @@ public class AuthService {
             }
             throw failure;
         }
+        throttle.reset(login);
         if (a.blocked()) {
             audit.record(AuditEntry.of("auth.loginBlocked", "employee", a.id()).change(null, device()), actor);
             throw YuzplusException.forbidden("auth.blocked");
         }
-        throttle.reset(login);
         var dev = device();
         if (PRIVILEGED.contains(a.roleCode()) && dev != null && accounts.isNewDevice(a.id(), dev.get("device"))) {
             alerts.toDirectors("ℹ️ 100+ xavfsizlik: «" + a.fullName() + "» (" + login + ") yangi qurilmadan kirdi."
