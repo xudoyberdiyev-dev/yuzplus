@@ -38,8 +38,11 @@ public class AuthService {
 
     private final PasswordPolicy passwords;
 
+    private final CurrentPasswordCheck currentPasswordCheck;
+
     AuthService(EmployeeAccounts accounts, PasswordEncoder encoder, Clock clock, AuditLog audit, LoginThrottle throttle,
-            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords) {
+            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords, CurrentPasswordCheck currentPasswordCheck) {
+        this.currentPasswordCheck = currentPasswordCheck;
         this.passwords = passwords;
         this.alerts = alerts;
         this.ipThrottle = ipThrottle;
@@ -50,6 +53,9 @@ public class AuthService {
         this.audit = audit;
         this.dummyHash = encoder.encode("yuzplus-dummy-password");
     }
+
+    /** Xodim logini formati (bazadagi {@code platform.account.login} cheklovi bilan bir xil). */
+    private static final java.util.regex.Pattern LOGIN_FORMAT = java.util.regex.Pattern.compile("^[a-z0-9._-]{3,64}$");
 
     public static String normalizeLogin(String login) {
         return login.strip().toLowerCase(Locale.ROOT);
@@ -62,12 +68,19 @@ public class AuthService {
         var now = clock.instant();
         String ip = LoginIpThrottle.currentIp();
         ipThrottle.checkNotLocked(ip);
-        throttle.checkNotLocked(login, now);
+        if (!LOGIN_FORMAT.matcher(login).matches()) {
+            // bunday login boʻlishi mumkin emas — javob va vaqt notanish logindagidek, cheklov yozuvi yaratilmaydi
+            encoder.matches(password, dummyHash);
+            ipFailed(ip, login);
+            throw YuzplusException.unauthorized("auth.badCredentialsLeft", LoginThrottle.MAX_ATTEMPTS - 1);
+        }
+        String key = ThrottleKeys.of("employee-login", login);
+        throttle.acquire(key, now);
         var account = accounts.findByLogin(login);
         if (account.isEmpty()) {
             encoder.matches(password, dummyHash);
             ipFailed(ip, login);
-            throw throttle.fail(login, now);
+            throw throttle.fail(key, now);
         }
         var a = account.get();
         var actor = new Actor(a.id(), a.branchId(), YuzplusPrincipal.allBranches(a.roleCode(), a.allBranches()));
@@ -75,7 +88,7 @@ public class AuthService {
             accounts.recordFailedLogin(a.id());
             audit.record(AuditEntry.of("auth.loginFailed", "employee", a.id()).change(null, device()), actor);
             ipFailed(ip, login);
-            YuzplusException failure = throttle.fail(login, now);
+            YuzplusException failure = throttle.fail(key, now);
             if ("auth.locked".equals(failure.getMessage())) {
                 alerts.toDirectors("⚠️ 100+ xavfsizlik: «" + a.fullName() + "» (" + login + ") hisobiga " + LoginThrottle.MAX_ATTEMPTS
                         + " marta notoʻgʻri parol kiritildi — kirish " + LoginThrottle.LOCK.toMinutes() + " daqiqaga yopildi."
@@ -83,11 +96,11 @@ public class AuthService {
             }
             throw failure;
         }
+        throttle.reset(key);
         if (a.blocked()) {
             audit.record(AuditEntry.of("auth.loginBlocked", "employee", a.id()).change(null, device()), actor);
             throw YuzplusException.forbidden("auth.blocked");
         }
-        throttle.reset(login);
         var dev = device();
         if (PRIVILEGED.contains(a.roleCode()) && dev != null && accounts.isNewDevice(a.id(), dev.get("device"))) {
             alerts.toDirectors("ℹ️ 100+ xavfsizlik: «" + a.fullName() + "» (" + login + ") yangi qurilmadan kirdi."
@@ -134,17 +147,23 @@ public class AuthService {
         return authenticationFor(a);
     }
 
-    @Transactional
+    /** Ichki chaqiruvda 4 argumentli metod sozlamasi ishlamaydi — shu yerda ham: notoʻgʻri urinishlar hisoblagichi saqlansin. */
+    @Transactional(noRollbackFor = YuzplusException.class)
     public void changePassword(long employeeId, String currentPassword, String newPassword) {
+        changePassword(employeeId, currentPassword, newPassword, null);
+    }
+
+    /** {@code keepSessionId} — joriy seans (qoladi); qolgan seanslar va mobil tokenlar bekor qilinadi. */
+    @Transactional(noRollbackFor = YuzplusException.class)
+    public void changePassword(long employeeId, String currentPassword, String newPassword, String keepSessionId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        if (!encoder.matches(currentPassword, a.passwordHash())) {
-            throw YuzplusException.badRequest("auth.currentPasswordWrong");
-        }
+        currentPasswordCheck.verify(employeeId, () -> encoder.matches(currentPassword, a.passwordHash()));
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");
         }
         passwords.check(newPassword, a.login());
         accounts.changePassword(employeeId, encoder.encode(newPassword), clock.instant());
+        accounts.endOtherSessions(employeeId, a.login(), keepSessionId);
         audit.record(AuditEntry.of("auth.passwordChanged", "employee", employeeId), new Actor(a.id(), a.branchId(), YuzplusPrincipal.allBranches(a.roleCode(), a.allBranches())));
     }
 

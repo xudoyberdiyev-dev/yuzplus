@@ -137,6 +137,7 @@ class PlatformAccessController {
             request.changeSessionId();
         }
         request.getSession(true).setAttribute(PlatformAdmins.PENDING_ATTR, c.accountId() + ":" + fresh);
+        request.getSession().removeAttribute(PlatformAdmins.PENDING_ATTR + ".tries");
         return new Accepted(c.login(), new PlatformController.PlatformLoginResult(PlatformController.LoginStatus.SETUP,
                 Totp.uri("100+", c.email(), fresh), fresh));
     }
@@ -182,6 +183,9 @@ class PlatformAccessController {
             jdbc.sql("UPDATE platform.account SET password_hash = :h, must_change_password = false, updated_at = now() WHERE id = :a")
                     .param("h", encoder.encode(body.password())).param("a", r.accountId()).update();
             jdbc.sql("UPDATE platform.platform_password_reset SET used_at = now() WHERE id = :i").param("i", r.id()).update();
+            // kompaniyalardagi ochiq seanslar ham (parol hamma kompaniyada bitta)
+            jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :l").param("l", r.login()).update();
+            jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'REPLACED')").param("a", r.accountId()).query(Integer.class).single();
             jdbc.sql("""
                     UPDATE platform.platform_admin_session SET ended_at = now(), end_reason = 'ENDED'
                     WHERE account_id = :a AND ended_at IS NULL""").param("a", r.accountId()).update();
@@ -219,7 +223,9 @@ class PlatformAccessController {
     }
 
     private boolean exists(String login) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l)").param("l", login).query(Boolean.class).single();
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l) OR EXISTS (SELECT 1 FROM platform.reserved_login WHERE login = :l)""")
+                .param("l", login).query(Boolean.class).single();
     }
 
     private static String hash(String token) {

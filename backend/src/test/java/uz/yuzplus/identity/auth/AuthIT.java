@@ -172,11 +172,53 @@ class AuthIT {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("auth.locked"));
         // Muddati o'tgach — kirish mumkin, hisoblagich tozalanadi
-        jdbc.sql("UPDATE platform.login_throttle SET locked_until = now() - interval '1 minute' WHERE login = :l").param("l", login).update();
+        jdbc.sql("UPDATE platform.login_throttle SET locked_until = now() - interval '1 minute' WHERE login = :l")
+                .param("l", uz.yuzplus.identity.security.ThrottleKeys.of("employee-login", login)).update();
         mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json(login, PASSWORD)))
                 .andExpect(status().isOk());
-        Long rows = jdbc.sql("SELECT count(*) FROM platform.login_throttle WHERE login = :l").param("l", login).query(Long.class).single();
+        Long rows = jdbc.sql("SELECT count(*) FROM platform.login_throttle WHERE login = :l")
+                .param("l", uz.yuzplus.identity.security.ThrottleKeys.of("employee-login", login)).query(Long.class).single();
         assertThat(rows).isZero();
+    }
+
+    @Test
+    void parallelLoginAttemptsCounted() throws Exception {
+        String login = newEmployee("ACTIVE", false);
+        int n = 20;
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < n; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                                    .content(json(login, "xato-parol-2")))
+                            .andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            int unauthorized = 0;
+            for (var f : futures) {
+                int st = f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                assertThat(st).isIn(401, 429);
+                if (st == 401) {
+                    unauthorized++;
+                }
+            }
+            assertThat(unauthorized).isLessThan(5);
+        } finally {
+            pool.shutdownNow();
+        }
+        Long checked = jdbc.sql("""
+                SELECT count(*) FROM audit_log a JOIN employee e ON a.employee_id = e.id
+                WHERE e.login = :l AND a.action = 'auth.loginFailed'""")
+                .param("l", login)
+                .query(Long.class)
+                .single();
+        assertThat(checked).isEqualTo(5L);
+        mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json(login, PASSWORD)))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test
@@ -281,6 +323,18 @@ class AuthIT {
         mvc.perform(get("/api/boshqa").cookie(session))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("error.notFound"));
+    }
+
+    @Test
+    void passwordChangeEndsOtherSessions() throws Exception {
+        String login = newEmployee("ACTIVE", false);
+        Cookie first = login(login);
+        Cookie second = login(login);
+        mvc.perform(post("/api/auth/password").with(csrf()).cookie(first).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2027\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").cookie(first)).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").cookie(second)).andExpect(status().isUnauthorized());
     }
 
     @Test

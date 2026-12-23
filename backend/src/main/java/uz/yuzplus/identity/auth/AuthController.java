@@ -134,7 +134,8 @@ class AuthController {
             @Valid @RequestBody ChangePasswordRequest body,
             HttpServletRequest request,
             HttpServletResponse response) {
-        auth.changePassword(principal.id(), body.currentPassword(), body.newPassword());
+        var existing = request.getSession(false);
+        auth.changePassword(principal.id(), body.currentPassword(), body.newPassword(), existing == null ? null : existing.getId());
         var current = SecurityContextHolder.getContext().getAuthentication();
         var updated = UsernamePasswordAuthenticationToken.authenticated(
                 principal.withPasswordChanged(), null, current.getAuthorities());
