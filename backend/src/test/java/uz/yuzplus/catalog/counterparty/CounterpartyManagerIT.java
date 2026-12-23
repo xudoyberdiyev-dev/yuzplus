@@ -1,8 +1,10 @@
 package uz.yuzplus.catalog.counterparty;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -289,9 +291,9 @@ class CounterpartyManagerIT {
                         .param("managerId", String.valueOf(eA3)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(3))
-                .andExpect(jsonPath("$.items[*].manager").doesNotExist());
+                .andExpect(jsonPath("$.items[*].manager", everyItem(nullValue())));
         mvc.perform(get("/api/counterparties/" + c1).cookie(director))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.manager").doesNotExist());
+                .andExpect(jsonPath("$.manager").value(nullValue()));
     }
 }
