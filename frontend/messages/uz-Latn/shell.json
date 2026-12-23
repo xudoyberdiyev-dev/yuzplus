@@ -81,5 +81,28 @@
     "m3": "Pul va qoldiq hujjatlarini oʻtkazishdan oldin summalarni tekshirib oling.",
     "show": "{n}-xabarni koʻrsatish",
     "close": "Bugunga yopish"
+  },
+  "problem": {
+    "button": "Muammo yuborish",
+    "title": "Muammo yuborish",
+    "intro": "Ekran rasmi egasiga Telegram orqali yuboriladi. Parol maydonlari rasmda yashirilgan. Yuborishdan oldin rasmni tekshiring.",
+    "previewAlt": "Joriy sahifaning ekran rasmi",
+    "capturing": "Ekran rasmi olinmoqda…",
+    "captureFailed": "Ekran rasmini olib boʻlmadi. Sahifani yangilab, qayta urinib koʻring.",
+    "commentLabel": "Nima boʻldi?",
+    "commentHint": "Qaysi tugmani bosdingiz va nima kutgan edingiz — koʻpi bilan {max} belgi.",
+    "commentPh": "Masalan: «Saqlash» bosilganda xato chiqdi",
+    "commentTooLong": "Izoh juda uzun: koʻpi bilan {max} belgi. Qisqartiring.",
+    "page": "Sahifa: {page}",
+    "send": "Yuborish",
+    "cancel": "Bekor qilish",
+    "sending": "Yuborilmoqda…",
+    "sent": "Muammo yuborildi",
+    "sentText": "Egasi xabarni Telegramʼda oldi.",
+    "notDelivered": "Xabar qayd etildi, lekin Telegramʼga yuborilmadi",
+    "notDeliveredText": "Telegram hozir sozlanmagan yoki javob bermadi. Muammoni administratorga telefonda ayting.",
+    "limitTitle": "Hozir yuborib boʻlmaydi",
+    "failed": "Muammo yuborilmadi",
+    "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshirib, qayta yuboring."
   }
 }

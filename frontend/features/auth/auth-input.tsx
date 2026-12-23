@@ -72,6 +72,7 @@ export function AuthInput({
           id={id}
           ref={inputRef}
           type={(password || masked) && !shown ? "password" : "text"}
+          data-sensitive={password || masked ? "" : undefined}
           value={value}
           disabled={disabled}
           aria-invalid={error ? true : undefined}

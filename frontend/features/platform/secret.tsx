@@ -11,7 +11,9 @@ export function Secret({ label, value, copyLabel, copiedLabel }: { label: string
     <div className="flex flex-col gap-[6px]">
       <span className="text-table font-medium text-text-secondary">{label}</span>
       <div className="flex items-center gap-[8px]">
-        <code className="flex-1 rounded-card bg-table-header px-[12px] py-[8px] font-mono text-mono break-all">{value}</code>
+        <code data-sensitive="" className="flex-1 rounded-card bg-table-header px-[12px] py-[8px] font-mono text-mono break-all">
+          {value}
+        </code>
         <Button
           type="button"
           variant="secondary"
