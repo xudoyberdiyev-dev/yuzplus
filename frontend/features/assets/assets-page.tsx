@@ -17,7 +17,7 @@ import { can } from "@/features/auth/can";
 import { useMe, useScopeBranchId } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 import { AssetDrawer } from "./asset-drawer";
 import { AssetFormModal } from "./asset-modals";
 import { ASSET_STATUSES, dayText, placeLabel, type AssetRow } from "./assets-model";
@@ -92,7 +92,10 @@ export function AssetsPage() {
     const rest = next.toString();
     router.replace(rest ? `${pathname}?${rest}` : pathname, { scroll: false });
   };
-  const holderName = rows.find((a) => a.holderId === holderId)?.holderName ?? t("holderUnknown");
+  const holderName = rows.find((a) => a.holderId === holderId)?.holderName;
+  const holderLabel = holderName ? t("holderChip", { name: holderName }) : t("holderChipId", { id: String(holderId ?? "") });
+  // Boʻsh roʻyxatda asosiy tugma bitta — boʻsh holatdagi; sarlavhadagisi yashiriladi
+  const emptyStart = !!list.data && rows.length === 0 && !filtered;
 
   const clear = () => {
     setQ("");
@@ -109,14 +112,17 @@ export function AssetsPage() {
           <h1 className="text-page-title">{t("title")}</h1>
           <p className="mt-1 text-[13px] text-text-secondary">{t("lead")}</p>
         </div>
-        {canManage ? (
+        {canManage && !emptyStart ? (
           <Button icon={Plus} onClick={() => setAdding(true)}>
             {t("add")}
           </Button>
         ) : null}
       </div>
 
-      <Card flush title={list.data ? t("summary", { n: list.data.totalCount, total: formatMoney(list.data.totalCost) }) : t("title")}>
+      <Card
+        flush
+        title={list.data ? t("summary", { n: formatQuantity(list.data.totalCount), total: formatMoney(list.data.totalCost) }) : t("title")}
+      >
         <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3">
           <div className="w-[280px] max-w-full">
             <TextField
@@ -135,7 +141,7 @@ export function AssetsPage() {
               size="sm"
               value={status}
               onChange={setStatus}
-              placeholder={t("fStatus")}
+              placeholder={t("fAll")}
               options={ASSET_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
             />
           </div>
@@ -146,7 +152,7 @@ export function AssetsPage() {
                 size="sm"
                 value={category}
                 onChange={setCategory}
-                placeholder={t("fCategory")}
+                placeholder={t("fAll")}
                 options={(list.data?.categories ?? []).map((c) => ({ value: c, label: c }))}
               />
             </div>
@@ -158,12 +164,12 @@ export function AssetsPage() {
                 size="sm"
                 value={branch}
                 onChange={setBranch}
-                placeholder={t("fBranch")}
+                placeholder={t("fAll")}
                 options={branches.map((b) => ({ value: String(b.id), label: b.name }))}
               />
             </div>
           ) : null}
-          {holderId ? <FilterChip label={t("holderChip", { name: holderName })} what={t("col.holder")} onClear={clearHolder} /> : null}
+          {holderId ? <FilterChip label={holderLabel} what={t("col.holder")} onClear={clearHolder} /> : null}
           {filtered ? (
             <Button variant="tertiary" size="sm" onClick={clear}>
               {t("clear")}
@@ -172,7 +178,7 @@ export function AssetsPage() {
         </div>
         {list.data?.truncated ? (
           <div className="px-5 pt-3">
-            <Alert tone="warning" title={t("truncated", { n: rows.length })} />
+            <Alert tone="warning" title={t("truncated", { n: formatQuantity(rows.length) })} />
           </div>
         ) : null}
         {list.isError ? (

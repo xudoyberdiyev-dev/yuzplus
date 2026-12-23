@@ -161,6 +161,7 @@ export function useManagerAssignPreview(body: ManagerAssignRequest | null) {
     },
     enabled: body !== null,
     staleTime: 0,
+    retry: false,
   });
 }
 

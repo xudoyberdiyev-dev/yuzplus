@@ -82,7 +82,7 @@ export function ManagerAssignDialog({
       primaryAction={{
         label: f.employeeId === NO_MANAGER ? t("remove") : t("assign"),
         loading: assign.isPending,
-        disabled: request === null || preview.isPending || affected === 0,
+        disabled: request === null || preview.isPending || preview.isError || affected === 0,
         onClick: () => {
           if (!request) return;
           assign.mutate(request, {
