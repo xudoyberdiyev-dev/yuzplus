@@ -63,6 +63,58 @@ public class SystemErrors {
         return true;
     }
 
+    /** TK-14: rasmli xabar natijasi. */
+    public enum TelegramDelivery { SENT, NOT_CONFIGURED, FAILED }
+
+    /** TK-14: Telegram matn izohi (caption) chegarasi — Bot API. */
+    public static final int CAPTION_MAX = 1024;
+
+    /**
+     * TK-14: tizim Telegram chatiga (faqat egasi) rasm + izoh ({@code sendPhoto}, multipart). Izoh oddiy matn —
+     * {@code parse_mode} berilmaydi, shuning uchun HTML/Markdown injeksiyasi imkonsiz; {@value #CAPTION_MAX} belgidan uzuni kesiladi.
+     * Token/chat berilmagan boʻlsa — hech narsa yuborilmaydi ({@link TelegramDelivery#NOT_CONFIGURED}).
+     */
+    public TelegramDelivery telegramPhoto(byte[] image, String contentType, String caption) {
+        if (botToken.isBlank() || chatId.isBlank()) {
+            return TelegramDelivery.NOT_CONFIGURED;
+        }
+        String boundary = "yuzplus" + java.util.UUID.randomUUID().toString().replace("-", "");
+        String text = caption == null ? "" : caption.length() <= CAPTION_MAX ? caption : caption.substring(0, CAPTION_MAX - 1) + "…";
+        String ext = "image/png".equals(contentType) ? "png" : "jpg";
+        var body = new java.io.ByteArrayOutputStream(image.length + 2048);
+        body.writeBytes(part(boundary, "chat_id", chatId));
+        body.writeBytes(part(boundary, "caption", text));
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"muammo." + ext
+                + "\"\r\nContent-Type: " + contentType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(image);
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot" + botToken + "/sendPhoto"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+                    .build();
+            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
+                HttpResponse<Void> r = client.send(request, HttpResponse.BodyHandlers.discarding());
+                if (r.statusCode() != 200) {
+                    log.warn("Telegram rasmi yuborilmadi: HTTP {}", r.statusCode());
+                    return TelegramDelivery.FAILED;
+                }
+                return TelegramDelivery.SENT;
+            }
+        } catch (java.io.IOException e) {
+            log.warn("Telegram rasmi yuborilmadi: {}", e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return TelegramDelivery.FAILED;
+    }
+
+    private static byte[] part(String boundary, String name, String value) {
+        return ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"
+                + value + "\r\n").getBytes(StandardCharsets.UTF_8);
+    }
+
     /** Ushlanmagan xatoni yozadi (o'z tranzaksiyasisiz — chaqiruvchi tranzaksiyasi allaqachon bekor qilingan). */
     public void record(String method, String path, Throwable e) {
         try {
