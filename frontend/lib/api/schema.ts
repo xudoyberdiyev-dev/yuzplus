@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Buxgalteriya paneli: oy boʻyicha kirim, sotuv, qaytarishlar va faktura navbati
-         * @description Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan.
+         * @description Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan; sotuv, QQS, sof sotuv va qaytarish summasi — faqat reports.all / reports.view bilan. Yil: 2000…joriy+1.
          */
         get: operations["get_34"];
         put?: never;
@@ -13168,13 +13168,13 @@ export interface components {
             invoices: components["schemas"]["InvoiceTotals"];
             /** @description YYYY-MM */
             month: string;
-            /** @description Sof sotuv = sotuvlar − mijoz qaytarishlari */
-            netSales: string;
+            /** @description Sof sotuv = sotuvlar − mijoz qaytarishlari (faqat reports.all / reports.view) */
+            netSales?: string;
             receipts: components["schemas"]["DocTotal"];
             sales: components["schemas"]["DocTotal"];
             salesReturns: components["schemas"]["DocTotal"];
-            /** @description Sotuvlar QQS summasi */
-            salesVat: string;
+            /** @description Sotuvlar QQS summasi (faqat reports.all / reports.view) */
+            salesVat?: string;
             supplierReturns: components["schemas"]["DocTotal"];
             /** Format: date */
             to: string;
@@ -16233,7 +16233,7 @@ export interface components {
             /** @description Hujjat holati (bazadagi kod: DRAFT, POSTED, CANCELLED, …) */
             status: string;
         };
-        /** @description Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan, aks holda null */
+        /** @description Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan; sotuv va qaytarish summasi — faqat hisobot ruxsati (reports.all / reports.view) bilan, aks holda null */
         DocTotal: {
             amount?: string;
             /** Format: int32 */

@@ -243,7 +243,7 @@
   "paths" : {
     "/api/accounting/summary" : {
       "get" : {
-        "description" : "Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan.",
+        "description" : "Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan; sotuv, QQS, sof sotuv va qaytarish summasi — faqat reports.all / reports.view bilan. Yil: 2000…joriy+1.",
         "operationId" : "get_34",
         "parameters" : [ {
           "description" : "YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent)",
@@ -28376,7 +28376,7 @@
           },
           "netSales" : {
             "type" : "string",
-            "description" : "Sof sotuv = sotuvlar − mijoz qaytarishlari"
+            "description" : "Sof sotuv = sotuvlar − mijoz qaytarishlari (faqat reports.all / reports.view)"
           },
           "receipts" : {
             "$ref" : "#/components/schemas/DocTotal"
@@ -28389,7 +28389,7 @@
           },
           "salesVat" : {
             "type" : "string",
-            "description" : "Sotuvlar QQS summasi"
+            "description" : "Sotuvlar QQS summasi (faqat reports.all / reports.view)"
           },
           "supplierReturns" : {
             "$ref" : "#/components/schemas/DocTotal"
@@ -28399,7 +28399,7 @@
             "format" : "date"
           }
         },
-        "required" : [ "from", "invoices", "month", "netSales", "receipts", "sales", "salesReturns", "salesVat", "supplierReturns", "to" ]
+        "required" : [ "from", "invoices", "month", "receipts", "sales", "salesReturns", "supplierReturns", "to" ]
       },
       "Act" : {
         "type" : "object",
@@ -35901,7 +35901,7 @@
       },
       "DocTotal" : {
         "type" : "object",
-        "description" : "Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan, aks holda null",
+        "description" : "Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan; sotuv va qaytarish summasi — faqat hisobot ruxsati (reports.all / reports.view) bilan, aks holda null",
         "properties" : {
           "amount" : {
             "type" : "string"
