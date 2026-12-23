@@ -6878,6 +6878,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/companies/{id}/billing/auto-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA3-2: avto-faktura holati
+         * @description Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.
+         */
+        get: operations["autoInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies/{id}/invoices": {
         parameters: {
             query?: never;
@@ -13315,6 +13335,21 @@ export interface components {
             /** @enum {string} */
             view: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
         };
+        AutoInvoiceStatus: {
+            /** @description Kunlik vazifa yoqilganmi (yuzplus.billing.auto-invoice.enabled) */
+            enabled: boolean;
+            /**
+             * Format: date
+             * @description Chiqarish sanasi: davr boshi − 5 kun
+             */
+            issueOn?: string;
+            /** Format: date */
+            periodEnd?: string;
+            /** Format: date */
+            periodStart?: string;
+            /** @enum {string} */
+            state: "WAITING" | "DUE" | "STALLED" | "NOT_ELIGIBLE";
+        };
         AvgCheapest: {
             /** @description 1 dona narxi (faqat prices.cost) */
             price?: string;
@@ -13763,9 +13798,9 @@ export interface components {
             stage: "PAYMENT_AWAITED" | "WARNING" | "SUSPEND_DUE" | "SUSPENDED";
             /**
              * Format: date
-             * @description Avto-toʻxtatish sanasi: max(eng eski muddat + 14 kun, qayta yoqish/qaytarish imtiyozi)
+             * @description Avto-toʻxtatish sanasi: avto-toʻxtatish yozuvi YOʻQ eng eski ochiq hisob-faktura muddati + 14 kun va imtiyozdan kechrogʻi (vazifa bilan bir xil hisob); hammasi boʻyicha allaqachon toʻxtatilgan (qoʻlda qayta yoqilgan) — null
              */
-            suspendOn: string;
+            suspendOn?: string;
         };
         BillingDebtorList: {
             debtors: components["schemas"]["BillingDebtor"][];
@@ -35078,6 +35113,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingSummary"];
+                };
+            };
+        };
+    };
+    autoInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoInvoiceStatus"];
                 };
             };
         };

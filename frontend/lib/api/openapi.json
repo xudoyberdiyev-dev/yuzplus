@@ -14888,6 +14888,35 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/companies/{id}/billing/auto-invoice" : {
+      "get" : {
+        "description" : "Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.",
+        "operationId" : "autoInvoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AutoInvoiceStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3-2: avto-faktura holati",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies/{id}/invoices" : {
       "post" : {
         "description" : "Raqam HF-YYYY-NNNN. Summa — joriy tarif + limitdan oshish (filial, foydalanuvchi). Shu davrga bekor qilinmagan hisob-faktura bor boʻlsa — 409. Avans boʻlsa — darhol ayriladi. Platforma auditiga yoziladi.",
@@ -28852,6 +28881,33 @@
         },
         "required" : [ "count", "view" ]
       },
+      "AutoInvoiceStatus" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Kunlik vazifa yoqilganmi (yuzplus.billing.auto-invoice.enabled)"
+          },
+          "issueOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Chiqarish sanasi: davr boshi − 5 kun"
+          },
+          "periodEnd" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodStart" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "DUE", "STALLED", "NOT_ELIGIBLE" ]
+          }
+        },
+        "required" : [ "enabled", "state" ]
+      },
       "AvgCheapest" : {
         "type" : "object",
         "properties" : {
@@ -29847,10 +29903,10 @@
           "suspendOn" : {
             "type" : "string",
             "format" : "date",
-            "description" : "Avto-toʻxtatish sanasi: max(eng eski muddat + 14 kun, qayta yoqish/qaytarish imtiyozi)"
+            "description" : "Avto-toʻxtatish sanasi: avto-toʻxtatish yozuvi YOʻQ eng eski ochiq hisob-faktura muddati + 14 kun va imtiyozdan kechrogʻi (vazifa bilan bir xil hisob); hammasi boʻyicha allaqachon toʻxtatilgan (qoʻlda qayta yoqilgan) — null"
           }
         },
-        "required" : [ "companyId", "companyName", "companyStatus", "daysOverdue", "debt", "oldestDueDate", "oldestInvoiceId", "oldestInvoiceNumber", "overdueDebt", "stage", "suspendOn" ]
+        "required" : [ "companyId", "companyName", "companyStatus", "daysOverdue", "debt", "oldestDueDate", "oldestInvoiceId", "oldestInvoiceNumber", "overdueDebt", "stage" ]
       },
       "BillingDebtorList" : {
         "type" : "object",

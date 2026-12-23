@@ -783,7 +783,7 @@ class PlatformBillingIT {
 
     /**
      * SA3-2 №1: oy oxiri siljimaydi — langar birinchi qoʻlda hisob-faktura kuni: 31.01.2027 → 28.02–30.03 → 31.03–29.04 → 30.04–30.05 →
-     * 31.05–30.06; kabisa 29.02.2028 → 29.03–28.04 → 29.04–28.05. №4: avto-faktura holati (WAITING / DUE / STALLED / NOT_ELIGIBLE).
+     * 31.05–29.06; kabisa 29.02.2028 → 29.03–28.04 → 29.04–28.05. №4: avto-faktura holati (WAITING / DUE / STALLED / NOT_ELIGIBLE).
      */
     @Test
     void autoInvoiceMonthEndAnchor() throws Exception {
@@ -796,7 +796,7 @@ class PlatformBillingIT {
             {LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 30)},
             {LocalDate.of(2027, 3, 31), LocalDate.of(2027, 4, 29)},
             {LocalDate.of(2027, 4, 30), LocalDate.of(2027, 5, 30)},
-            {LocalDate.of(2027, 5, 31), LocalDate.of(2027, 6, 30)}};
+            {LocalDate.of(2027, 5, 31), LocalDate.of(2027, 6, 29)}};
         for (LocalDate[] w : want) {
             var made = auto.issueIfDue(c, w[0].minusDays(5)).orElseThrow();
             assertThat(made.periodStart()).isEqualTo(w[0]);

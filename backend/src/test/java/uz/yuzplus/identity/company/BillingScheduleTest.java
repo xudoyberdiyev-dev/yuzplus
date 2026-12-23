@@ -30,7 +30,7 @@ class BillingScheduleTest {
     void periodsKeepMonthEndAnchor() {
         LocalDate a = LocalDate.of(2027, 1, 31);
         LocalDate end = a.plusMonths(1).minusDays(1); // qoʻlda: 31.01–27.02
-        String[] expected = {"2027-02-28/2027-03-30", "2027-03-31/2027-04-29", "2027-04-30/2027-05-30", "2027-05-31/2027-06-30",
+        String[] expected = {"2027-02-28/2027-03-30", "2027-03-31/2027-04-29", "2027-04-30/2027-05-30", "2027-05-31/2027-06-29",
             "2027-06-30/2027-07-30", "2027-07-31/2027-08-30"};
         for (String e : expected) {
             BillingAutoInvoices.Next n = BillingAutoInvoices.period(a, end);
