@@ -25,7 +25,10 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
 import { Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
+import { Select } from "@/components/ui/select";
+import { useEmployeeOptions } from "@/features/products/api";
 import { mapHref, parseCoords } from "./point-model";
+import { NO_MANAGER } from "./overview-model";
 import { useFeature } from "@/features/auth/use-feature";
 
 import {
@@ -35,6 +38,7 @@ import {
   useActivateCounterparty,
   useBlockCounterparty,
   useSetCounterpartyPoint,
+  useSetCounterpartyManager,
   useCounterparty,
   useCounterpartySummary,
   type CounterpartyDetail,
@@ -324,6 +328,8 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
                   ? ([
                       [t("district"), c.district?.name],
                       [t("point"), <PointValue key="point" c={c} canEdit={canEdit} />],
+                      // V2-M2: masʼul menejer
+                      [t("manager"), <ManagerValue key="manager" c={c} canEdit={can(me.data, "clients.create")} />],
                     ] as [string, ReactNode, boolean?][])
                   : []),
                 [t("address"), c.address],
@@ -527,6 +533,69 @@ function Card({ c, role }: { c: CounterpartyDetail; role: CounterpartyRole }) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** V2-M2: masʼul menejer — istalgan faol xodim; tahrirlash huquqi boʻlsa almashtirish yoki olib tashlash. */
+function ManagerValue({ c, canEdit }: { c: CounterpartyDetail; canEdit: boolean }) {
+  const t = useTranslations("counterparties.card");
+  const save = useSetCounterpartyManager();
+  const employees = useEmployeeOptions();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState<string | null>(null);
+  const current = c.manager ? String(c.manager.id) : NO_MANAGER;
+  const options = [
+    { value: NO_MANAGER, label: t("managerNone") },
+    ...(employees.data ?? []).map((e) => ({ value: String(e.id), label: e.fullName, sub: e.roleName })),
+  ];
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {c.manager ? <span>{c.manager.name}</span> : <span className="text-text-secondary">{t("managerNone")}</span>}
+      {canEdit ? (
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => {
+            setValue(current);
+            setOpen(true);
+          }}
+        >
+          {c.manager ? t("managerChange") : t("managerSet")}
+        </button>
+      ) : null}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("managerTitle")}
+        size="sm"
+        primaryAction={{
+          label: t("managerSave"),
+          loading: save.isPending,
+          disabled: (value ?? NO_MANAGER) === current,
+          onClick: () =>
+            save.mutate(
+              { id: c.id, employeeId: value && value !== NO_MANAGER ? Number(value) : null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  toast({ tone: "success", title: t("managerSaved") });
+                },
+                onError: () => toast({ tone: "danger", title: t("managerFailed") }),
+              },
+            ),
+        }}
+      >
+        <Select
+          label={t("manager")}
+          searchable
+          value={value}
+          onChange={setValue}
+          options={options}
+          loading={employees.isPending}
+          hint={t("managerHint")}
+        />
+      </Modal>
+    </span>
   );
 }
 

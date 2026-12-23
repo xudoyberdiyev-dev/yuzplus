@@ -127,6 +127,26 @@ export const useSaveCounterparty = () =>
       : unwrap(api.POST("/api/counterparties", { body })),
   );
 
+/** V2-M2: mijozning masʼul menejeri (NULL — olib tashlash). */
+export const useSetCounterpartyManager = () =>
+  useCpMutation(({ id, employeeId }: { id: number; employeeId: number | null }) =>
+    unwrap(api.PUT("/api/counterparties/{id}/manager", { params: { path: { id } }, body: { employeeId } })),
+  );
+
+export type ManagerAssignRequest = components["schemas"]["ManagerAssignRequest"];
+
+/** V2-M2: ommaviy biriktirish / boshqa xodimga oʻtkazish. */
+export function useAssignManagers() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ManagerAssignRequest) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/counterparties/managers/assign", { body }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 /** HT-1: xaritadagi nuqtani qoʻlda belgilash. */
 export const useSetCounterpartyPoint = () =>
   useCpMutation(({ id, lat, lng }: { id: number; lat: string; lng: string }) =>
