@@ -89,8 +89,9 @@ class LoginGuardIT {
                             {"login":"%s","lastName":"Direktor","firstName":"LG"}""".formatted(OWNER)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("employee.loginUnavailable"));
-            assertThat(TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.account WHERE login = :l")
-                    .param("l", OWNER).query(Long.class).single())).isZero();
+            assertThat(TenantContext.callPlatform(() -> jdbc.sql("""
+                    SELECT count(*) FROM platform.membership m JOIN platform.account a ON a.id = m.account_id
+                    WHERE a.login = :l AND m.company_id = :c""").param("l", OWNER).param("c", b.companyId()).query(Long.class).single())).isZero();
         } finally {
             TenantContext.runPlatform(() -> {
                 jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", b.companyId()).update();

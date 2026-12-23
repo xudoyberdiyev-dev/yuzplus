@@ -223,7 +223,9 @@ class PlatformAccessController {
     }
 
     private boolean exists(String login) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l)").param("l", login).query(Boolean.class).single();
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l) OR EXISTS (SELECT 1 FROM platform.reserved_login WHERE login = :l)""")
+                .param("l", login).query(Boolean.class).single();
     }
 
     private static String hash(String token) {
