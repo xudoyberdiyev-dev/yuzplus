@@ -1,6 +1,7 @@
 package uz.yuzplus.reporting.sales;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -46,10 +47,11 @@ class ProductSalesReportController {
     }
 
     private ProductSalesReport.ProductSalesView build(Long branchId, LocalDate from, LocalDate to, ProductSalesReport.GroupBy groupBy,
-            Long customerId, Long categoryId, Long manufacturerId, Authentication auth) {
+            Long customerId, Long categoryId, Long manufacturerId, Long managerId, Boolean noManager, Authentication auth) {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         boolean full = has(auth, "reports.all") || has(auth, "reports.view");
-        return report.report(actor, branchId, from, to, groupBy, customerId, categoryId, manufacturerId, full, has(auth, "prices.cost"));
+        return report.report(actor, branchId, from, to, groupBy, customerId, categoryId, manufacturerId, managerId, Boolean.TRUE.equals(noManager),
+                full, has(auth, "prices.cost"));
     }
 
     @GetMapping("/api/reports/product-sales")
@@ -60,8 +62,12 @@ class ProductSalesReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) ProductSalesReport.GroupBy groupBy, @RequestParam(required = false) Long customerId,
-            @RequestParam(required = false) Long categoryId, @RequestParam(required = false) Long manufacturerId, Authentication auth) {
-        return build(branchId, from, to, groupBy, customerId, categoryId, manufacturerId, auth);
+            @RequestParam(required = false) Long categoryId, @RequestParam(required = false) Long manufacturerId,
+            @Parameter(description = "V2-M2: buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
+            @RequestParam(required = false) Long managerId,
+            @Parameter(description = "V2-M2: faqat masʼuli yoʻq buyurtmalar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
+            @RequestParam(required = false) Boolean noManager, Authentication auth) {
+        return build(branchId, from, to, groupBy, customerId, categoryId, manufacturerId, managerId, noManager, auth);
     }
 
     @GetMapping("/api/reports/product-sales/export")
@@ -71,9 +77,11 @@ class ProductSalesReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) ProductSalesReport.GroupBy groupBy, @RequestParam(required = false) Long customerId,
-            @RequestParam(required = false) Long categoryId, @RequestParam(required = false) Long manufacturerId, Authentication auth,
+            @RequestParam(required = false) Long categoryId, @RequestParam(required = false) Long manufacturerId,
+            @RequestParam(required = false) Long managerId, @RequestParam(required = false) Boolean noManager, Authentication auth,
             HttpServletResponse response) throws IOException {
-        ProductSalesReport.ProductSalesView r = build(branchId, from, to, groupBy, customerId, categoryId, manufacturerId, auth);
+        ProductSalesReport.ProductSalesView r = build(branchId, from, to, groupBy, customerId, categoryId, manufacturerId, managerId, noManager,
+                auth);
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"mahsulotlar-savdosi-" + r.from() + "-" + r.to() + ".xlsx\"");
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {

@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MultiFilter } from "@/components/ui/multi-filter";
+import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState, NoResultsState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
@@ -16,6 +17,8 @@ import { TextField } from "@/components/ui/text-field";
 import { Checkbox } from "@/components/ui/selection-controls";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
+import { managerOptions, managerQuery } from "@/features/reports/manager-filter";
 import { formatIsoDate, todayTashkent } from "@/features/counterparties/api";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -60,11 +63,15 @@ export function DebtsPage({ side }: { side: Side }) {
   const allowed = can(me.data, cfg.permission);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
   const ready = allowed && me.data != null && (me.data.allBranches || branchId != null);
+  // V2-M2: «Menejer» filtri (mijozning hozirgi masʼuli) — serverda; kalit oʻchiq boʻlsa yuborilmaydi
+  const managersOn = useFeature("new_features") && side === "CUSTOMER";
+  const [manager, setManager] = useState<string | null>(null);
+  const mq = managerQuery(manager, managersOn);
   const report = useQuery({
-    queryKey: ["debts", cfg.path, branchId],
+    queryKey: ["debts", cfg.path, branchId, mq],
     queryFn: () =>
       side === "CUSTOMER"
-        ? unwrap(api.GET("/api/debts/customers", { params: { query: { branchId: branchId ?? undefined } } }))
+        ? unwrap(api.GET("/api/debts/customers", { params: { query: { branchId: branchId ?? undefined, ...mq } } }))
         : unwrap(api.GET("/api/debts/suppliers", { params: { query: { branchId: branchId ?? undefined } } })),
     enabled: ready,
   });
@@ -79,6 +86,9 @@ export function DebtsPage({ side }: { side: Side }) {
   const [operators, setOperators] = useState<string[]>([]);
   const [zones, setZones] = useState<string[]>([]);
   const all = useMemo(() => report.data?.rows ?? [], [report.data]);
+  // Filtr almashganda (yangi javob kelguncha) oxirgi maʼlum menejerlar roʻyxati qoladi
+  const [knownManagers, setKnownManagers] = useState(report.data?.managers);
+  if (report.data?.managers && report.data.managers !== knownManagers) setKnownManagers(report.data.managers);
   const rows = useMemo(
     () =>
       all.filter(
@@ -96,7 +106,14 @@ export function DebtsPage({ side }: { side: Side }) {
     [all, q, overdueOnly, isCustomer, tab, ages, statuses, regions, operators, zones],
   );
   const filtered = isCustomer
-    ? q !== "" || tab !== "all" || ages.length > 0 || statuses.length > 0 || regions.length > 0 || operators.length > 0 || zones.length > 0
+    ? q !== "" ||
+      tab !== "all" ||
+      ages.length > 0 ||
+      statuses.length > 0 ||
+      regions.length > 0 ||
+      operators.length > 0 ||
+      zones.length > 0 ||
+      manager != null
     : q !== "" || overdueOnly;
   const clearFilters = () => {
     setQ("");
@@ -107,6 +124,7 @@ export function DebtsPage({ side }: { side: Side }) {
     setRegions([]);
     setZones([]);
     setOperators([]);
+    setManager(null);
   };
   const tr = useTranslations("debts.recv");
   const [hideGroup, setHideGroup] = useState(true);
@@ -206,6 +224,15 @@ export function DebtsPage({ side }: { side: Side }) {
         </div>
       ),
     },
+    ...(managersOn
+      ? [
+          {
+            key: "manager",
+            title: tr("col.manager"),
+            render: (r: DebtRow) => r.manager ?? <span className="text-text-secondary">{tr("noManager")}</span>,
+          },
+        ]
+      : []),
     { key: "debt", title: t("col.debt"), align: "right", render: (r) => <span className="font-semibold">{money(r.buckets.debt)}</span> },
     { key: "overdue", title: tr("col.overdue"), align: "right", render: (r) => dangerMoney(r.buckets.overdue) },
     {
@@ -380,6 +407,20 @@ export function DebtsPage({ side }: { side: Side }) {
                   <MultiFilter label={tr("regionFilter")} options={regionOptions} selected={regions} onChange={setRegions} />
                   <MultiFilter label={tr("operatorFilter")} options={operatorOptions} selected={operators} onChange={setOperators} />
                   <MultiFilter label={tr("zoneFilter")} options={zoneOptions} selected={zones} onChange={setZones} />
+                  {managersOn ? (
+                    <div className="w-52">
+                      <Select
+                        label={tr("managerFilter")}
+                        size="sm"
+                        searchable
+                        value={manager}
+                        onChange={setManager}
+                        placeholder={tr("allManagers")}
+                        className="[&>span:first-child]:sr-only"
+                        options={managerOptions(knownManagers, tr("noManager"))}
+                      />
+                    </div>
+                  ) : null}
                   <MultiFilter
                     label={tr("statusFilter")}
                     options={(["ok", "overdue", "limit", "adv"] as const).map((v) => ({

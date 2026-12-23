@@ -155,11 +155,15 @@
     "col": {
       "overdue": "Муддати ўтган",
       "oldest": "Энг эски",
+      "manager": "Менежер",
       "used": "Ишлатилган",
       "status": "Ҳолат"
     },
     "regionFilter": "Ҳудуд",
     "operatorFilter": "Оператор",
+    "managerFilter": "Менежер",
+    "allManagers": "Барча менежерлар",
+    "noManager": "Масъули йўқ",
     "noValue": "Кўрсатилмаган",
     "ageFilter": "Муддат бўлаги",
     "statusFilter": "Ҳолат",

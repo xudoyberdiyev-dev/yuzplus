@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -43,7 +45,9 @@ class SalesReport {
         /** Hafta (dushanbadan): kalit — dushanba sanasi YYYY-MM-DD. */
         WEEK("to_char(date_trunc('week', x.d), 'YYYY-MM-DD')", "to_char(date_trunc('week', x.d), 'DD.MM.YYYY')", "", "k"),
         /** Oy: kalit — YYYY-MM, nom — MM.YYYY. */
-        MONTH("to_char(x.d, 'YYYY-MM')", "to_char(x.d, 'MM.YYYY')", "", "k");
+        MONTH("to_char(x.d, 'YYYY-MM')", "to_char(x.d, 'MM.YYYY')", "", "k"),
+        /** V2-M2: buyurtmaga yaratilgan paytda yozilgan masʼul menejer; masʼuli yoʻq — boʻsh kalit. Faqat «Yangi imkoniyatlar» kaliti bilan. */
+        MANAGER("coalesce(x.manager_id::text, '')", "coalesce(mg.full_name, '')", "LEFT JOIN employee mg ON mg.id = x.manager_id", "net DESC, name");
 
         final String key;
         final String name;
@@ -77,25 +81,48 @@ class SalesReport {
 
     public record SalesReportView(LocalDate from, LocalDate to, @Schema(nullable = true) Long branchId, GroupBy groupBy,
             @Schema(nullable = true) GroupBy groupBy2, boolean mineOnly,
-            @Schema(nullable = true) PaymentType paymentType, @Schema(nullable = true) Long regionId, boolean costVisible, List<SalesRow> rows, SalesRow total, boolean truncated) {}
+            @Schema(nullable = true) PaymentType paymentType, @Schema(nullable = true) Long regionId, boolean costVisible, List<SalesRow> rows, SalesRow total, boolean truncated,
+            @Schema(nullable = true, description = "V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null") Long managerId,
+            @Schema(description = "V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi") boolean noManager,
+            @Schema(nullable = true, description = "V2-M2: filtr uchun menejerlar — shu davr va doiradagi buyurtmalarga yozilganlar; kalit oʻchiq — null")
+            List<SalesManagerOption> managers) {}
+
+    /** V2-M2: menejer filtri tanlovi. */
+    public record SalesManagerOption(long id, String name) {}
+
+    /** V2-M2: menejer filtri — {@code managerId} yoki {@code none} («Masʼuli yoʻq»); ikkalasi yoʻq — filtrsiz. */
+    record ManagerFilter(Long managerId, boolean none) {
+        static final ManagerFilter OFF = new ManagerFilter(null, false);
+    }
 
     private record Raw(String pk, String k, String name, int orders, BigDecimal sales, BigDecimal discount, BigDecimal returns,
             BigDecimal salesVat, BigDecimal returnsVat, BigDecimal cost) {}
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final Features features;
 
-    SalesReport(JdbcClient jdbc, Clock clock) {
+    SalesReport(JdbcClient jdbc, Clock clock, Features features) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.features = features;
     }
 
     /**
-     * @param fullScope reports.all yoki reports.view — aks holda (faqat reports.own) o'z buyurtmalari
+     * @param fullScope reports.all yoki reports.view — aks holda (faqat reports.own) o'z buyurtmalari. V2-M2: {@code managerId} / {@code noManager} — buyurtmaga yozilgan masʼul boʻyicha filtr. «Yangi imkoniyatlar» kaliti oʻchiq
+     * boʻlsa filtr eʼtiborsiz qoldiriladi, «Menejer» guruhi «Mijoz» bilan almashadi va menejerlar roʻyxati yuborilmaydi.
      */
     @Transactional(readOnly = true)
     public SalesReportView report(Actor actor, Long requestedBranch, LocalDate from, LocalDate to, GroupBy groupBy, GroupBy groupBy2,
-            PaymentType paymentType, Long regionId, boolean fullScope, boolean canSeeCost) {
+            PaymentType paymentType, Long regionId, Long managerId, boolean noManager, boolean fullScope, boolean canSeeCost) {
+        boolean withManager = features.isOn(Feature.NEW_FEATURES);
+        ManagerFilter mf = !withManager ? ManagerFilter.OFF : noManager ? new ManagerFilter(null, true) : new ManagerFilter(managerId, false);
+        if (!withManager && groupBy == GroupBy.MANAGER) {
+            groupBy = GroupBy.CUSTOMER;
+        }
+        if (!withManager && groupBy2 == GroupBy.MANAGER) {
+            groupBy2 = null;
+        }
         Long branchId = requestedBranch == null && !actor.allBranches() ? actor.branchId() : requestedBranch;
         if (branchId == null ? !actor.allBranches() : !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
@@ -113,8 +140,8 @@ class SalesReport {
         Long mine = fullScope ? null : actor.employeeId();
 
         GroupBy g2 = groupBy2 == g ? null : groupBy2;
-        List<Raw> raw = query(f, t, branchId, mine, paymentType, regionId, null, g);
-        List<Raw> sub = g2 == null ? List.of() : query(f, t, branchId, mine, paymentType, regionId, g, g2);
+        List<Raw> raw = query(f, t, branchId, mine, paymentType, regionId, mf, null, g);
+        List<Raw> sub = g2 == null ? List.of() : query(f, t, branchId, mine, paymentType, regionId, mf, g, g2);
         Map<String, List<SalesRow>> children = new HashMap<>();
         for (Raw r : sub) {
             children.computeIfAbsent(r.pk(), k -> new ArrayList<>()).add(row(r, canSeeCost, null));
@@ -145,14 +172,37 @@ class SalesReport {
         // Kun bo'yicha guruhlashda bitta buyurtma bir necha kunda bo'lmaydi (sotuv bir marta) — jami buyurtmalar yig'indisi to'g'ri;
         // boshqa guruhlarda ham buyurtma bitta mijoz/operator/filialga tegishli.
         SalesRow total = row("", "Jami", orders, sales, discount, returns, salesVat, returnsVat, cost, canSeeCost, null);
-        return new SalesReportView(f, t, branchId, g, g2, mine != null, paymentType, regionId, canSeeCost, rows, total, truncated);
+        return new SalesReportView(f, t, branchId, g, g2, mine != null, paymentType, regionId, canSeeCost, rows, total, truncated,
+                mf.managerId(), mf.none(), withManager ? managers(jdbc, f, t, branchId, mine) : null);
+    }
+
+    /**
+     * V2-M2: filtr tanlovi — shu davrda hisobot doirasidagi (filial, reports.own) sotuv/qaytarish buyurtmalariga yozilgan menejerlar.
+     * Hisobot qatorlaridagi ismlar bilan bir doira: boshqa buyurtmalar menejerlari koʻrsatilmaydi.
+     */
+    static List<SalesManagerOption> managers(JdbcClient jdbc, LocalDate f, LocalDate t, Long branchId, Long mine) {
+        return jdbc.sql("""
+                SELECT e.id, e.full_name FROM employee e
+                WHERE e.id IN (
+                    SELECT o.manager_employee_id FROM sale s JOIN sales_order o ON o.id = s.order_id
+                    WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t AND o.manager_employee_id IS NOT NULL
+                      AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
+                    UNION
+                    SELECT o.manager_employee_id FROM sales_return r JOIN sales_order o ON o.id = r.order_id
+                    WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t AND o.manager_employee_id IS NOT NULL
+                      AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e))
+                ORDER BY e.full_name, e.id""")
+                .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine)
+                .query((rs, n) -> new SalesManagerOption(rs.getLong("id"), rs.getString("full_name")))
+                .list();
     }
 
     /**
      * Bitta guruhlash darajasi. {@code parent} berilsa — Guruh 2: har qator ota guruh kaliti ({@code pk}) bilan. Kalit/nom ifodalari va
      * JOIN'lar faqat {@link GroupBy} konstantalaridan (alias'lar turli: c, e, b, rg).
      */
-    private List<Raw> query(LocalDate f, LocalDate t, Long branchId, Long mine, PaymentType paymentType, Long regionId, GroupBy parent, GroupBy g) {
+    private List<Raw> query(LocalDate f, LocalDate t, Long branchId, Long mine, PaymentType paymentType, Long regionId, ManagerFilter mf,
+            GroupBy parent, GroupBy g) {
         String pk = parent == null ? "''" : parent.key;
         String joins = parent == null ? g.join : parent.join + " " + g.join;
         String groupCols = parent == null ? "2, 3" : "1, 2, 3";
@@ -165,7 +215,8 @@ class SalesReport {
                            -- HQ1: QQS to'lovchi filialda tannarx ham QQSsiz (tushum QQSsiz bilan solishtiriladi)
                            CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(sl.cost, sl.qty, sl.product_id) * 100 / (100 + sl.vat_rate), 2)), 0) FROM sale_line sl
                                                          WHERE sl.sale_id = s.id) ELSE s.cost_total END AS cost,
-                           o.payment_type, cp.region_id, zt.sales_zone_id AS zone_id, s.discount_total AS discount
+                           o.payment_type, cp.region_id, zt.sales_zone_id AS zone_id, s.discount_total AS discount,
+                           o.manager_employee_id AS manager_id
                     FROM sale s JOIN sales_order o ON o.id = s.order_id JOIN counterparty cp ON cp.id = s.customer_id JOIN branch br ON br.id = s.branch_id
                          LEFT JOIN counterparty_branch_terms zt ON zt.counterparty_id = s.customer_id AND zt.branch_id = s.branch_id
                     WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t
@@ -174,7 +225,7 @@ class SalesReport {
                     SELECT r.branch_id, r.customer_id, o.created_by, r.return_date, NULL, 0, r.total, 0, r.vat_total,
                            -(CASE WHEN br.vat_payer THEN (SELECT coalesce(sum(round(yuzplus_qty_amount(rl.cost, rl.qty, rl.product_id) * 100 / (100 + rl.vat_rate), 2)), 0) FROM sales_return_line rl
                                                          WHERE rl.return_id = r.id) ELSE r.cost_total END),
-                           o.payment_type, cp.region_id, zt.sales_zone_id, 0
+                           o.payment_type, cp.region_id, zt.sales_zone_id, 0, o.manager_employee_id
                     FROM sales_return r JOIN sales_order o ON o.id = r.order_id JOIN counterparty cp ON cp.id = r.customer_id JOIN branch br ON br.id = r.branch_id
                          LEFT JOIN counterparty_branch_terms zt ON zt.counterparty_id = r.customer_id AND zt.branch_id = r.branch_id
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t
@@ -184,9 +235,11 @@ class SalesReport {
                        sum(x.returns) AS returns, sum(x.svat) AS svat, sum(x.rvat) AS rvat, sum(x.cost) AS cost, sum(x.sales) - sum(x.returns) AS net
                 FROM x %s
                 WHERE (CAST(:pt AS VARCHAR) IS NULL OR x.payment_type = :pt) AND (CAST(:rg AS BIGINT) IS NULL OR x.region_id = :rg)
+                  AND (CAST(:mg AS BIGINT) IS NULL OR x.manager_id = :mg) AND (NOT :nomg OR x.manager_id IS NULL)
                 GROUP BY %s ORDER BY %s LIMIT :lim""".formatted(pk, g.key, g.name, joins, groupCols, order))
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine)
                 .param("pt", paymentType == null ? null : paymentType.name()).param("rg", regionId)
+                .param("mg", mf.managerId()).param("nomg", mf.none())
                 .param("lim", limit)
                 .query((rs, n) -> new Raw(rs.getString("pk"), rs.getString("k"), rs.getString("name"), rs.getInt("orders"), rs.getBigDecimal("sales"),
                         rs.getBigDecimal("discount"), rs.getBigDecimal("returns"), rs.getBigDecimal("svat"), rs.getBigDecimal("rvat"),

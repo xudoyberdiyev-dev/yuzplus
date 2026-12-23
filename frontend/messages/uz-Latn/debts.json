@@ -155,11 +155,15 @@
     "col": {
       "overdue": "Muddati oʻtgan",
       "oldest": "Eng eski",
+      "manager": "Menejer",
       "used": "Ishlatilgan",
       "status": "Holat"
     },
     "regionFilter": "Hudud",
     "operatorFilter": "Operator",
+    "managerFilter": "Menejer",
+    "allManagers": "Barcha menejerlar",
+    "noManager": "Masʼuli yoʻq",
     "noValue": "Koʻrsatilmagan",
     "ageFilter": "Muddat boʻlagi",
     "statusFilter": "Holat",

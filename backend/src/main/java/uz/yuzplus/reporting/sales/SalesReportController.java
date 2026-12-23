@@ -1,6 +1,7 @@
 package uz.yuzplus.reporting.sales;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -43,10 +44,12 @@ class SalesReportController {
     }
 
     private SalesReport.SalesReportView build(Long branchId, LocalDate from, LocalDate to, SalesReport.GroupBy groupBy,
-            SalesReport.GroupBy groupBy2, SalesReport.PaymentType paymentType, Long regionId, Authentication auth) {
+            SalesReport.GroupBy groupBy2, SalesReport.PaymentType paymentType, Long regionId, Long managerId, Boolean noManager,
+            Authentication auth) {
         Actor actor = currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         boolean full = has(auth, "reports.all") || has(auth, "reports.view");
-        return report.report(actor, branchId, from, to, groupBy, groupBy2, paymentType, regionId, full, has(auth, "prices.cost"));
+        return report.report(actor, branchId, from, to, groupBy, groupBy2, paymentType, regionId, managerId, Boolean.TRUE.equals(noManager), full,
+                has(auth, "prices.cost"));
     }
 
     @GetMapping("/api/reports/sales")
@@ -57,8 +60,12 @@ class SalesReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) SalesReport.GroupBy groupBy, @RequestParam(required = false) SalesReport.GroupBy groupBy2,
             @RequestParam(required = false) SalesReport.PaymentType paymentType,
-            @RequestParam(required = false) Long regionId, Authentication auth) {
-        return build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, auth);
+            @RequestParam(required = false) Long regionId,
+            @Parameter(description = "V2-M2: buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
+            @RequestParam(required = false) Long managerId,
+            @Parameter(description = "V2-M2: faqat masʼuli yoʻq buyurtmalar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
+            @RequestParam(required = false) Boolean noManager, Authentication auth) {
+        return build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, managerId, noManager, auth);
     }
 
     @GetMapping("/api/reports/sales/export")
@@ -69,9 +76,10 @@ class SalesReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) SalesReport.GroupBy groupBy, @RequestParam(required = false) SalesReport.GroupBy groupBy2,
             @RequestParam(required = false) SalesReport.PaymentType paymentType,
-            @RequestParam(required = false) Long regionId, Authentication auth, HttpServletResponse response)
+            @RequestParam(required = false) Long regionId, @RequestParam(required = false) Long managerId,
+            @RequestParam(required = false) Boolean noManager, Authentication auth, HttpServletResponse response)
             throws IOException {
-        SalesReport.SalesReportView r = build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, auth);
+        SalesReport.SalesReportView r = build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, managerId, noManager, auth);
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"savdo-hisoboti-" + r.from() + "-" + r.to() + ".xlsx\"");
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {
@@ -96,6 +104,7 @@ class SalesReportController {
                 case PAYMENT_TYPE -> "Toʻlov turi";
                 case WEEK -> "Hafta";
                 case MONTH -> "Oy";
+                case MANAGER -> "Menejer";
             };
             List<String> titles = new ArrayList<>(List.of(first, "Buyurtmalar", "Sotuv", "Chegirma", "Qaytarish", "Sof savdo (QQS bilan)", "QQS",
                     "Sof savdo (QQSsiz)"));
@@ -103,7 +112,8 @@ class SalesReportController {
                 titles.addAll(List.of("Tannarx", "Yalpi foyda (QQSsiz)"));
             }
             Row period = sheet.createRow(0);
-            period.createCell(0).setCellValue("Savdo hisoboti: " + format(r.from()) + " – " + format(r.to()) + (r.mineOnly() ? " · oʻz buyurtmalarim" : ""));
+            period.createCell(0).setCellValue("Savdo hisoboti: " + format(r.from()) + " – " + format(r.to()) + (r.mineOnly() ? " · oʻz buyurtmalarim" : "")
+                    + managerCaption(r));
             Row h = sheet.createRow(2);
             for (int i = 0; i < titles.size(); i++) {
                 Cell c = h.createCell(i);
@@ -127,6 +137,17 @@ class SalesReportController {
             sheet.createFreezePane(0, 3);
             wb.write(response.getOutputStream());
         }
+    }
+
+    /** V2-M2: qoʻllangan menejer filtri sarlavhada (filtr — ism tanlov roʻyxatidan, hisobot doirasida). */
+    private static String managerCaption(SalesReport.SalesReportView r) {
+        if (r.noManager()) {
+            return " · Menejer: masʼuli yoʻq";
+        }
+        if (r.managerId() == null || r.managers() == null) {
+            return "";
+        }
+        return r.managers().stream().filter(m -> m.id() == r.managerId()).findFirst().map(m -> " · Menejer: " + m.name()).orElse("");
     }
 
     private static String format(LocalDate d) {

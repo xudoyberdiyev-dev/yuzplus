@@ -155,11 +155,15 @@
     "col": {
       "overdue": "Просрочено",
       "oldest": "Самый старый",
+      "manager": "Менеджер",
       "used": "Использовано",
       "status": "Статус"
     },
     "regionFilter": "Регион",
     "operatorFilter": "Оператор",
+    "managerFilter": "Менеджер",
+    "allManagers": "Все менеджеры",
+    "noManager": "Без ответственного",
     "noValue": "Не указан",
     "ageFilter": "Срок",
     "statusFilter": "Статус",

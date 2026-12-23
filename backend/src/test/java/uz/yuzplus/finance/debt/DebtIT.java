@@ -353,4 +353,72 @@ class DebtIT {
             assertThat(all.toString()).contains("Chegirma (bonus) hisobi").contains("Davr oxiridagi bonus balans").contains("105\u00A0000,00");
         }
     }
+
+    /** V2-M2: mijozlar qarzida «Menejer» ustuni (mijozning hozirgi masʼuli) va serverdagi filtr; kalit oʻchiq boʻlsa eʼtiborsiz. */
+    @Test
+    void customerDebtManagerColumnAndFilter() throws Exception {
+        long b = branch();
+        long c1 = party(false);
+        long c2 = party(false);
+        long c3 = party(false);
+        Session m1 = loginAs("OPERATOR", b);
+        Session m2 = loginAs("OPERATOR", b);
+        jdbc.sql("UPDATE employee SET full_name = :n WHERE id = :e").param("n", "Aa Menejer").param("e", m1.id()).update();
+        jdbc.sql("UPDATE employee SET full_name = :n WHERE id = :e").param("n", "Bb Menejer").param("e", m2.id()).update();
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m1.id()).param("c", c1).update();
+        jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m2.id()).param("c", c3).update();
+        LocalDate t = today();
+        long doc = 9_480_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        entry(b, c1, "CUSTOMER", "SV", doc + 1, "3000.00", t.minusDays(40), null, null);
+        entry(b, c2, "CUSTOMER", "SV", doc + 2, "2000.00", t.minusDays(20), null, null);
+        entry(b, c3, "CUSTOMER", "SV", doc + 3, "1000.00", t.minusDays(5), null, null);
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            mvc.perform(get("/api/debts/customers").param("branchId", "" + b).cookie(cashier))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rows.length()").value(3))
+                    .andExpect(jsonPath("$.rows[0].counterpartyId").value(c1))
+                    .andExpect(jsonPath("$.rows[0].managerId").value(m1.id()))
+                    .andExpect(jsonPath("$.rows[0].manager").value("Aa Menejer"))
+                    .andExpect(jsonPath("$.rows[1].counterpartyId").value(c2))
+                    .andExpect(jsonPath("$.rows[1].managerId").doesNotExist())
+                    .andExpect(jsonPath("$.totals.debt").value("6000.00"))
+                    .andExpect(jsonPath("$.managers.length()").value(2))
+                    .andExpect(jsonPath("$.managers[0].id").value(m1.id()))
+                    .andExpect(jsonPath("$.managers[1].name").value("Bb Menejer"))
+                    .andExpect(jsonPath("$.noManager").value(false));
+            // Filtr serverda: qatorlar va jamilar; tanlov roʻyxati filtrsiz qoladi; guruh ichidagi qarz koʻrsatilmaydi
+            mvc.perform(get("/api/debts/customers").param("branchId", "" + b).param("managerId", "" + m2.id()).cookie(cashier))
+                    .andExpect(jsonPath("$.managerId").value(m2.id()))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].counterpartyId").value(c3))
+                    .andExpect(jsonPath("$.totals.debt").value("1000.00"))
+                    .andExpect(jsonPath("$.managers.length()").value(2))
+                    .andExpect(jsonPath("$.groupRows.length()").value(0))
+                    .andExpect(jsonPath("$.groupDebt").value("0.00"));
+            mvc.perform(get("/api/debts/customers").param("branchId", "" + b).param("noManager", "true").cookie(cashier))
+                    .andExpect(jsonPath("$.noManager").value(true))
+                    .andExpect(jsonPath("$.rows.length()").value(1))
+                    .andExpect(jsonPath("$.rows[0].counterpartyId").value(c2))
+                    .andExpect(jsonPath("$.totals.debt").value("2000.00"));
+            // Masʼul almashsa — qarz hisobotida mijozning HOZIRGI masʼuli
+            jdbc.sql("UPDATE counterparty SET manager_employee_id = :m WHERE id = :c").param("m", m2.id()).param("c", c1).update();
+            mvc.perform(get("/api/debts/customers").param("branchId", "" + b).param("managerId", "" + m2.id()).cookie(cashier))
+                    .andExpect(jsonPath("$.rows.length()").value(2))
+                    .andExpect(jsonPath("$.totals.debt").value("4000.00"));
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+
+        // Kalit oʻchiq: filtr eʼtiborsiz, ustun va tanlov roʻyxati yoʻq
+        mvc.perform(get("/api/debts/customers").param("branchId", "" + b).param("managerId", "" + m1.id()).cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(3))
+                .andExpect(jsonPath("$.rows[0].manager").doesNotExist())
+                .andExpect(jsonPath("$.managers").doesNotExist())
+                .andExpect(jsonPath("$.managerId").doesNotExist())
+                .andExpect(jsonPath("$.totals.debt").value("6000.00"));
+    }
 }

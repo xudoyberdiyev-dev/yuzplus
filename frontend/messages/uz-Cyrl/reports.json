@@ -140,7 +140,8 @@
       "SALES_ZONE": "Савдо зонаси",
       "PAYMENT_TYPE": "Тўлов тури",
       "WEEK": "Ҳафта",
-      "MONTH": "Ой"
+      "MONTH": "Ой",
+      "MANAGER": "Менежер"
     },
     "sales": "Сотув",
     "discount": "Чегирма",
@@ -161,6 +162,9 @@
     "allPayments": "Барча тўлов турлари",
     "region": "Ҳудуд",
     "allRegions": "Барча ҳудудлар",
+    "manager": "Менежер",
+    "allManagers": "Барча менежерлар",
+    "noManager": "Масъули йўқ",
     "unspecified": "Кўрсатилмаган",
     "kpi": {
       "net": "Соф савдо",
