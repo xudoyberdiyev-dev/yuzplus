@@ -264,6 +264,27 @@ class AssetsIT {
         mvc.perform(get(URL + "?branchId=" + b + "&q=" + tag).cookie(foreignDirector.cookie()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(0));
 
+        // Filialni oʻzgartirish: masʼul yangi filialga mos boʻlmasa — 409 (avval qaytarish); qaytarilgach — 200;
+        // «Barcha filiallar» xodimidagi buyum filiali oʻzgaraveradi
+        String moveNumber = "INVM-" + tag;
+        String moved = send(director, "POST", URL, asset(moveNumber, b, "100")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long mid = ((Number) JsonPath.read(moved, "$.asset.id")).longValue();
+        send(director, "POST", URL + "/" + mid + "/issue", "{\"employeeId\":" + worker + ",\"version\":" + version(mid) + "}")
+                .andExpect(status().isOk());
+        send(realDirector, "PUT", URL + "/" + mid, asset(moveNumber, other, "100").replace("}", ",\"version\":" + version(mid) + "}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("assets.returnFirst"));
+        Assertions.assertThat(jdbc.sql("SELECT branch_id FROM asset WHERE id = :id").param("id", mid).query(Long.class).single())
+                .isEqualTo(b);
+        send(director, "POST", URL + "/" + mid + "/return", "{\"version\":" + version(mid) + "}").andExpect(status().isOk());
+        send(realDirector, "PUT", URL + "/" + mid, asset(moveNumber, other, "100").replace("}", ",\"version\":" + version(mid) + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.asset.branchId").value(other));
+        send(realDirector, "POST", URL + "/" + mid + "/issue", "{\"employeeId\":" + realDirector.id() + ",\"version\":" + version(mid) + "}")
+                .andExpect(status().isOk());
+        send(realDirector, "PUT", URL + "/" + mid, asset(moveNumber, b, "100").replace("}", ",\"version\":" + version(mid) + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.asset.branchId").value(b))
+                .andExpect(jsonPath("$.asset.holderId").value(realDirector.id()));
+
         // Hisobdan chiqarish: sabab majburiy; keyin oʻzgartirib boʻlmaydi
         send(director, "POST", URL + "/" + id + "/write-off", "{\"reason\":\" \",\"version\":" + version(id) + "}")
                 .andExpect(status().isBadRequest());
