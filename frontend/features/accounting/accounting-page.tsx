@@ -13,6 +13,7 @@ import {
   PackagePlus,
   Send,
   ShoppingCart,
+  ToggleLeft,
   TrendingUp,
   Undo2,
 } from "lucide-react";
@@ -64,6 +65,8 @@ export function AccountingPage() {
     enabled: allowed,
   });
 
+  // Kalit oʻchiq — alohida holat (ruxsat emas): Direktor Sozlamalarda yoqadi
+  if (me.data && !v2) return <EmptyState icon={ToggleLeft} title={t("featureOffTitle")} description={t("featureOff")} />;
   if (me.data && !allowed) return <ForbiddenState />;
 
   const go = (m: string) => router.replace(m === now ? "/accounting" : `/accounting?month=${m}`, { scroll: false });
@@ -108,7 +111,7 @@ export function AccountingPage() {
 function Loading() {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-      {Array.from({ length: 6 }, (_, i) => (
+      {Array.from({ length: 8 }, (_, i) => (
         <Skeleton key={i} className="h-28 w-full rounded-card" />
       ))}
     </div>
@@ -117,7 +120,7 @@ function Loading() {
 
 function Body({ s, month, label }: { s: AccountingSummary; month: string; label: string }) {
   const t = useTranslations("accounting");
-  const links = accountingLinks(month);
+  const links = accountingLinks(month, s.branchId ?? null);
   const n = (v: number) => formatQuantity(v);
   return (
     <div className="flex flex-col gap-6">
@@ -142,25 +145,31 @@ function Body({ s, month, label }: { s: AccountingSummary; month: string; label:
           <StatCard
             icon={ShoppingCart}
             label={t("sales")}
-            value={formatMoney(s.sales.amount ?? "0")}
+            value={s.sales.amount == null ? null : formatMoney(s.sales.amount)}
             unit={t("soum")}
-            note={t("salesNote", { n: n(s.sales.count), vat: formatMoney(s.salesVat) })}
+            note={
+              s.sales.amount == null || s.salesVat == null
+                ? t("noReports", { n: n(s.sales.count) })
+                : t("salesNote", { n: n(s.sales.count), vat: formatMoney(s.salesVat) })
+            }
             href={links.sales}
           />
           <StatCard
             icon={TrendingUp}
             label={t("netSales")}
-            value={formatMoney(s.netSales)}
+            value={s.netSales == null ? null : formatMoney(s.netSales)}
             unit={t("soum")}
-            note={t("netSalesNote")}
+            note={s.netSales == null ? t("noReportsShort") : t("netSalesNote")}
             href={links.sales}
           />
           <StatCard
             icon={Undo2}
             label={t("salesReturns")}
-            value={formatMoney(s.salesReturns.amount ?? "0")}
+            value={s.salesReturns.amount == null ? null : formatMoney(s.salesReturns.amount)}
             unit={t("soum")}
-            note={t("docsNote", { n: n(s.salesReturns.count) })}
+            note={
+              s.salesReturns.amount == null ? t("noReports", { n: n(s.salesReturns.count) }) : t("docsNote", { n: n(s.salesReturns.count) })
+            }
             href={links.salesReturns}
           />
           <StatCard

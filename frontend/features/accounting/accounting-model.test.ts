@@ -55,11 +55,22 @@ describe("Buxgalteriya paneli — oy", () => {
   it("kartalar mavjud roʻyxatlarga shu oy oraligʻi bilan olib boradi", () => {
     const l = accountingLinks("2026-11");
     expect(l.receipts).toBe("/receipts?status=posted&from=2026-11-01&to=2026-11-30");
-    expect(l.sales).toBe("/reports/sales?from=2026-11-01&to=2026-11-30");
+    expect(l.sales).toBe("/reports/sales?from=2026-11-01&to=2026-11-30&vat=gross");
+    expect(l.supplierReturns).toBe("/supplier-returns?status=POSTED");
     expect(l.salesReturns).toBe("/reports/returns?from=2026-11-01&to=2026-11-30");
     expect(l.invoicesPending).toBe("/invoices?status=pending&from=2026-11-01&to=2026-11-30");
     expect(l.invoicesSent).toBe("/invoices?status=sent&from=2026-11-01&to=2026-11-30");
     expect(l.invoicesPendingAll).toBe("/invoices?status=pending");
+  });
+
+  it("fakturalar havolasida tanlangan filial (musbat butun son)", () => {
+    const l = accountingLinks("2026-11", 5);
+    expect(l.invoicesPending).toBe("/invoices?status=pending&from=2026-11-01&to=2026-11-30&branchId=5");
+    expect(l.invoicesSent).toBe("/invoices?status=sent&from=2026-11-01&to=2026-11-30&branchId=5");
+    expect(l.invoicesPendingAll).toBe("/invoices?status=pending&branchId=5");
+    expect(l.receipts).not.toContain("branchId");
+    expect(accountingLinks("2026-11", -1).invoicesPendingAll).toBe("/invoices?status=pending");
+    expect(accountingLinks("2026-11", null).invoicesSent).not.toContain("branchId");
   });
 
   it("boʻsh oy: hujjat yoʻq; hozir kutilayotgan eski fakturalar oyni boʻsh emas qilmaydi", () => {

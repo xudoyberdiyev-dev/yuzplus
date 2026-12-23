@@ -26,5 +26,9 @@
   "invOverdue": "{n} tasi 1 kundan koʻp kutmoqda — Fakturalar sahifasida yuboring",
   "invNoOverdue": "1 kundan koʻp kutayotgani yoʻq",
   "empty": "{month} oyida hujjat yoʻq",
-  "emptyHint": "Bu oyda oʻtkazilgan kirim, sotuv yoki hisob-faktura topilmadi. Boshqa oyni tanlang."
+  "emptyHint": "Bu oyda oʻtkazilgan kirim, sotuv yoki hisob-faktura topilmadi. Boshqa oyni tanlang.",
+  "noReports": "{n} ta hujjat · summa faqat hisobot ruxsati bilan koʻrinadi",
+  "noReportsShort": "Summa faqat hisobot ruxsati bilan koʻrinadi",
+  "featureOffTitle": "Funksiya oʻchiq",
+  "featureOff": "Buxgalteriya paneli «Yangi imkoniyatlar» kaliti yoqilganda ochiladi. Direktor uni Sozlamalarda yoqadi."
 }

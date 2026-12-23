@@ -36,4 +36,8 @@ describe("invoiceFilterFromParams (Buxgalteriya panelidan oʻtish)", () => {
     expect(invoiceFilterFromParams(p("status=all")).status).toBeNull();
     expect(invoiceFilterFromParams(p("status=xyz&from=01.12.2026")).from).toBeNull();
   });
+  it("filial: faqat musbat butun son", () => {
+    expect(invoiceFilterFromParams(p("branchId=7")).branchId).toBe(7);
+    for (const bad of ["0", "-3", "2.5", "abc", ""]) expect(invoiceFilterFromParams(p(`branchId=${bad}`)).branchId).toBeNull();
+  });
 });

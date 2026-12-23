@@ -25,7 +25,8 @@ class AccountingSummary {
 
     static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
-    @Schema(description = "Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan, aks holda null")
+    @Schema(description = "Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan; "
+            + "sotuv va qaytarish summasi — faqat hisobot ruxsati (reports.all / reports.view) bilan, aks holda null")
     record DocTotal(int count, @Schema(nullable = true) String amount) {}
 
     @Schema(description = "Faktura navbati: oy ichida navbatga tushganlar (holat boʻyicha) va hozir kutilayotganlarning hammasi")
@@ -39,9 +40,9 @@ class AccountingSummary {
             DocTotal receipts,
             DocTotal supplierReturns,
             DocTotal sales,
-            @Schema(description = "Sotuvlar QQS summasi") String salesVat,
+            @Schema(nullable = true, description = "Sotuvlar QQS summasi (faqat reports.all / reports.view)") String salesVat,
             DocTotal salesReturns,
-            @Schema(description = "Sof sotuv = sotuvlar − mijoz qaytarishlari") String netSales,
+            @Schema(nullable = true, description = "Sof sotuv = sotuvlar − mijoz qaytarishlari (faqat reports.all / reports.view)") String netSales,
             InvoiceTotals invoices) {}
 
     private final JdbcClient jdbc;
@@ -65,7 +66,7 @@ class AccountingSummary {
     }
 
     @Transactional(readOnly = true)
-    AccountingSummaryView summary(Actor actor, YearMonth month, Long branchId, boolean costVisible) {
+    AccountingSummaryView summary(Actor actor, YearMonth month, Long branchId, boolean costVisible, boolean salesVisible) {
         Long b = scope(actor, branchId);
         LocalDate from = month.atDay(1);
         LocalDate to = month.atEndOfMonth();
@@ -76,9 +77,7 @@ class AccountingSummary {
         Row receipts = jdbc.sql("""
                 SELECT count(DISTINCT r.id) AS n, coalesce(sum(yuzplus_scaled_amount(rl.price, rl.qty, u.scale)), 0) AS amount, 0 AS vat
                 FROM receipt r
-                LEFT JOIN receipt_line rl ON rl.receipt_id = r.id
-                LEFT JOIN product p ON p.id = rl.product_id
-                LEFT JOIN unit u ON u.id = p.unit_id
+                LEFT JOIN (receipt_line rl JOIN product p ON p.id = rl.product_id JOIN unit u ON u.id = p.unit_id) ON rl.receipt_id = r.id
                 WHERE r.status = 'POSTED' AND r.receipt_date BETWEEN :f AND :t AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b)""")
                 .param("f", Date.valueOf(from)).param("t", Date.valueOf(to)).param("b", b)
                 .query((rs, n) -> new Row(rs.getInt("n"), rs.getBigDecimal("amount"), rs.getBigDecimal("vat"))).single();
@@ -116,8 +115,9 @@ class AccountingSummary {
         return new AccountingSummaryView(month.toString(), from, to, b,
                 new DocTotal(receipts.count(), costVisible ? money(receipts.amount()).toString() : null),
                 new DocTotal(supplierReturns.count(), costVisible ? money(supplierReturns.amount()).toString() : null),
-                new DocTotal(sales.count(), salesAmount.toString()), money(sales.vat()).toString(),
-                new DocTotal(returns.count(), returnsAmount.toString()), salesAmount.minus(returnsAmount).toString(), invoices);
+                new DocTotal(sales.count(), salesVisible ? salesAmount.toString() : null), salesVisible ? money(sales.vat()).toString() : null,
+                new DocTotal(returns.count(), salesVisible ? returnsAmount.toString() : null),
+                salesVisible ? salesAmount.minus(returnsAmount).toString() : null, invoices);
     }
 
     private static Money money(BigDecimal v) {

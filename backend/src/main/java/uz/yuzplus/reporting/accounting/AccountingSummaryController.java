@@ -20,6 +20,9 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Tag(name = "accounting", description = "Buxgalteriya paneli")
 class AccountingSummaryController {
 
+    /** Oy yili: 2000 ≤ yil ≤ joriy + 1 (juda katta/kichik yil — 400). */
+    static final int MIN_YEAR = 2000;
+
     private final AccountingSummary summary;
     private final CurrentActor currentActor;
     private final Clock clock;
@@ -34,7 +37,7 @@ class AccountingSummaryController {
     @PreAuthorize("hasAuthority('invoices.view')")
     @Operation(summary = "Buxgalteriya paneli: oy boʻyicha kirim, sotuv, qaytarishlar va faktura navbati",
             description = "Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — "
-                    + "faqat prices.cost bilan.")
+                    + "faqat prices.cost bilan; sotuv, QQS, sof sotuv va qaytarish summasi — faqat reports.all / reports.view bilan. Yil: 2000…joriy+1.")
     AccountingSummary.AccountingSummaryView get(
             @RequestParam(required = false) @Schema(description = "YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent)") String month,
             @RequestParam(required = false) Long branchId, Authentication auth) {
@@ -46,7 +49,16 @@ class AccountingSummaryController {
         } catch (DateTimeParseException e) {
             throw YuzplusException.badRequest("accounting.monthInvalid");
         }
-        boolean cost = auth.getAuthorities().stream().anyMatch(a -> "prices.cost".equals(a.getAuthority()));
-        return summary.summary(currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized")), m, branchId, cost);
+        int maxYear = LocalDate.now(clock.withZone(AccountingSummary.TASHKENT)).getYear() + 1;
+        if (m.getYear() < MIN_YEAR || m.getYear() > maxYear) {
+            throw YuzplusException.badRequest("accounting.monthInvalid");
+        }
+        boolean cost = has(auth, "prices.cost");
+        boolean sales = has(auth, "reports.all") || has(auth, "reports.view");
+        return summary.summary(currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized")), m, branchId, cost, sales);
+    }
+
+    private static boolean has(Authentication auth, String key) {
+        return auth.getAuthorities().stream().anyMatch(a -> key.equals(a.getAuthority()));
     }
 }

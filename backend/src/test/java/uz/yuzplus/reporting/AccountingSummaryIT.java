@@ -254,6 +254,12 @@ class AccountingSummaryIT {
         // Boshqa filial — 404; oy formati notoʻgʻri — 400
         mvc.perform(get("/api/accounting/summary").param("branchId", "" + other).cookie(accountant.cookie())).andExpect(status().isNotFound());
         mvc.perform(get("/api/accounting/summary").param("month", "2026-13").cookie(accountant.cookie())).andExpect(status().isBadRequest());
+        // Yil chegarasi: 2000 ≤ yil ≤ joriy + 1
+        mvc.perform(get("/api/accounting/summary").param("month", "+999999999-12").cookie(accountant.cookie())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("accounting.monthInvalid"));
+        mvc.perform(get("/api/accounting/summary").param("month", "1999-12").cookie(accountant.cookie())).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/accounting/summary").param("month", month.plusYears(2).toString()).cookie(accountant.cookie()))
+                .andExpect(status().isBadRequest());
 
         // Oldingi oy: shu filialning oldingi oy hujjatlari
         mvc.perform(get("/api/accounting/summary").param("month", month.minusMonths(1).toString()).cookie(accountant.cookie()))
@@ -276,14 +282,29 @@ class AccountingSummaryIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.branchId").doesNotExist());
 
-        // Tannarx ruxsatisiz (invoices.view bor, prices.cost yoʻq): kirim va YB qaytarishi summasi yuborilmaydi, soni qoladi
+        // Tannarx va hisobot ruxsatisiz (invoices.view bor, prices.cost va reports.* yoʻq): kirim, YB qaytarishi, sotuv, QQS, sof sotuv
+        // va qaytarish summasi yuborilmaydi — sonlar va fakturalar qoladi
         Session noCost = loginAs(TestRoles.copy(jdbc, "T_OPERATOR_INVOICES", "OPERATOR", "invoices.view"), b);
         mvc.perform(get("/api/accounting/summary").param("month", month.toString()).cookie(noCost.cookie()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.receipts.count").value(2))
                 .andExpect(jsonPath("$.receipts.amount").doesNotExist())
                 .andExpect(jsonPath("$.supplierReturns.amount").doesNotExist())
-                .andExpect(jsonPath("$.sales.amount").value("1680000.00"));
+                .andExpect(jsonPath("$.sales.count").value(2))
+                .andExpect(jsonPath("$.sales.amount").doesNotExist())
+                .andExpect(jsonPath("$.salesVat").doesNotExist())
+                .andExpect(jsonPath("$.netSales").doesNotExist())
+                .andExpect(jsonPath("$.salesReturns.count").value(1))
+                .andExpect(jsonPath("$.salesReturns.amount").doesNotExist())
+                .andExpect(jsonPath("$.invoices.sent").value(1));
+
+        // Faqat hisobot ruxsati qoʻshilsa (reports.view) — sotuv summalari qaytadi, kirim summasi esa yoʻq (prices.cost yoʻq)
+        Session reportsOnly = loginAs(TestRoles.copy(jdbc, "T_OPERATOR_INV_REP", "OPERATOR", "invoices.view", "reports.view"), b);
+        mvc.perform(get("/api/accounting/summary").param("month", month.toString()).cookie(reportsOnly.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sales.amount").value("1680000.00"))
+                .andExpect(jsonPath("$.netSales").value("1568000.00"))
+                .andExpect(jsonPath("$.receipts.amount").doesNotExist());
 
         // Ruxsatsiz rol — 403
         Session cashier = loginAs("CASHIER", b);

@@ -40,18 +40,22 @@ export function monthParts(month: string): { key: `m${number}`; year: number } {
   return { key: `m${m}`, year: y };
 }
 
-/** Kartalardan mavjud roʻyxatlarga oʻtish (filtrlar URL'da; shu oy oraligʻi bilan). */
-export function accountingLinks(month: string) {
+/**
+ * Kartalardan mavjud roʻyxatlarga oʻtish (filtrlar URL'da; shu oy oraligʻi bilan). Sotuv kartasi QQS bilan summa koʻrsatadi — hisobot
+ * ham `vat=gross`. Fakturalar — tanlangan filial bilan (`branchId`). YB qaytarishlari roʻyxatida sana filtri yoʻq — faqat holat.
+ */
+export function accountingLinks(month: string, branchId: number | null = null) {
   const { from, to } = monthRange(month);
   const range = `from=${from}&to=${to}`;
+  const br = branchId != null && Number.isInteger(branchId) && branchId > 0 ? `&branchId=${branchId}` : "";
   return {
     receipts: `/receipts?status=posted&${range}`,
-    supplierReturns: "/supplier-returns",
-    sales: `/reports/sales?${range}`,
+    supplierReturns: "/supplier-returns?status=POSTED",
+    sales: `/reports/sales?${range}&vat=gross`,
     salesReturns: `/reports/returns?${range}`,
-    invoicesPending: `/invoices?status=pending&${range}`,
-    invoicesSent: `/invoices?status=sent&${range}`,
-    invoicesPendingAll: "/invoices?status=pending",
+    invoicesPending: `/invoices?status=pending&${range}${br}`,
+    invoicesSent: `/invoices?status=sent&${range}${br}`,
+    invoicesPendingAll: `/invoices?status=pending${br}`,
   } as const;
 }
 
