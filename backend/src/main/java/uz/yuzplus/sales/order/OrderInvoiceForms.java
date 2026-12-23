@@ -170,7 +170,7 @@ class OrderInvoiceForms {
             @Schema(nullable = true, description = "Faktura turi → yashirilgan ustun kalitlari") Map<String, List<String>> hidden) {}
 
     private record Head(long id, String number, LocalDate date, String customer, String tin, String warehouse, long warehouseId, long branchId,
-            long customerId, String status) {}
+            long customerId, String status, long createdBy) {}
 
     /** O25: zahira olinmagan holatlar — FEFO faqat taklif (hech narsa yozilmaydi). */
     private static final java.util.Set<String> PROPOSAL_STATUSES = java.util.Set.of("DRAFT", "PENDING_APPROVAL");
@@ -186,8 +186,12 @@ class OrderInvoiceForms {
     private final java.time.Clock clock;
     private final JsonMapper json;
 
-    OrderInvoiceForms(JdbcClient jdbc, AuditLog audit, StockReservations reservations, java.time.Clock clock, JsonMapper json) {
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
+
+    OrderInvoiceForms(JdbcClient jdbc, AuditLog audit, StockReservations reservations, java.time.Clock clock, JsonMapper json,
+            uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
         this.audit = audit;
         this.reservations = reservations;
         this.clock = clock;
@@ -207,15 +211,16 @@ class OrderInvoiceForms {
     private Head head(Actor actor, long id) {
         return jdbc.sql("""
                 SELECT o.id, o.number, o.created_at, coalesce(nullif(btrim(c.legal_name), ''), c.name) AS customer, c.tin, w.name AS warehouse,
-                       o.warehouse_id, o.branch_id, o.customer_id, o.status
+                       o.warehouse_id, o.branch_id, o.customer_id, o.status, o.created_by
                 FROM sales_order o JOIN counterparty c ON c.id = o.customer_id JOIN warehouse w ON w.id = o.warehouse_id WHERE o.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"),
                         rs.getTimestamp("created_at").toInstant().atZone(TASHKENT).toLocalDate(), rs.getString("customer"), rs.getString("tin"),
                         rs.getString("warehouse"), rs.getLong("warehouse_id"), rs.getLong("branch_id"), rs.getLong("customer_id"),
-                        rs.getString("status")))
+                        rs.getString("status"), rs.getLong("created_by")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdBy()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 

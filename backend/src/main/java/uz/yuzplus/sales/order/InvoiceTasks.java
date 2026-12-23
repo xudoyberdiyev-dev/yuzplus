@@ -45,8 +45,10 @@ class InvoiceTasks {
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final Clock clock;
+    private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
-    InvoiceTasks(JdbcClient jdbc, AuditLog audit, Clock clock) {
+    InvoiceTasks(JdbcClient jdbc, AuditLog audit, Clock clock, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
@@ -117,6 +119,12 @@ class InvoiceTasks {
             where.append(" AND t.branch_id = :branch");
             params.put("branch", f.branchId());
         }
+        // OK2: zonaga cheklangan operator — faqat koʻrinadigan buyurtmalar vazifalari
+        zoneScope.restrictedOperator().ifPresent(op -> {
+            where.append(" AND EXISTS (SELECT 1 FROM sales_order zo WHERE zo.id = t.order_id AND ")
+                    .append(uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("zo.customer_id", "zo.created_by")).append(")");
+            params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, op);
+        });
         if (f.from() != null) {
             where.append(" AND t.opened_at >= :from");
             params.put("from", Timestamp.from(f.from().atStartOfDay(TASHKENT).toInstant()));
@@ -155,12 +163,14 @@ class InvoiceTasks {
     }
 
     private Optional<InvoiceTask> find(Actor actor, String cond, long id) {
-        record Row(long branchId, InvoiceTask t) {}
-        return jdbc.sql(SELECT + ", t.branch_id AS task_branch" + FROM + " WHERE " + cond + " = :id")
+        record Row(long branchId, long customerId, long createdBy, InvoiceTask t) {}
+        return jdbc.sql(SELECT + ", t.branch_id AS task_branch, o.customer_id AS zone_customer, o.created_by AS zone_creator" + FROM
+                        + " WHERE " + cond + " = :id")
                 .param("id", id)
-                .query((rs, n) -> new Row(rs.getLong("task_branch"), task(rs)))
+                .query((rs, n) -> new Row(rs.getLong("task_branch"), rs.getLong("zone_customer"), rs.getLong("zone_creator"), task(rs)))
                 .optional()
                 .filter(r -> actor.canAccessBranch(r.branchId()))
+                .filter(r -> zoneScope.orderVisible(r.customerId(), r.createdBy()))
                 .map(Row::t);
     }
 
@@ -185,14 +195,17 @@ class InvoiceTasks {
                 .list();
     }
 
-    private record Head(long branchId, String status) {}
+    private record Head(long branchId, String status, long customerId, long createdBy) {}
 
     private Head lock(Actor actor, long id) {
-        return jdbc.sql("SELECT branch_id, status FROM invoice_task WHERE id = :id FOR UPDATE")
+        return jdbc.sql("""
+                SELECT t.branch_id, t.status, o.customer_id, o.created_by FROM invoice_task t JOIN sales_order o ON o.id = t.order_id
+                WHERE t.id = :id FOR UPDATE OF t""")
                 .param("id", id)
-                .query((rs, n) -> new Head(rs.getLong("branch_id"), rs.getString("status")))
+                .query((rs, n) -> new Head(rs.getLong("branch_id"), rs.getString("status"), rs.getLong("customer_id"), rs.getLong("created_by")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -267,15 +280,17 @@ class InvoiceTasks {
 
     @Transactional(readOnly = true)
     FileData file(Actor actor, long fileId) {
-        record Row(long branchId, FileData f) {}
+        record Row(long branchId, long customerId, long createdBy, FileData f) {}
         return jdbc.sql("""
-                SELECT t.branch_id, f.file_name, f.content_type, f.data FROM invoice_task_file f JOIN invoice_task t ON t.id = f.task_id
+                SELECT t.branch_id, o.customer_id, o.created_by, f.file_name, f.content_type, f.data
+                FROM invoice_task_file f JOIN invoice_task t ON t.id = f.task_id JOIN sales_order o ON o.id = t.order_id
                 WHERE f.id = :id""")
                 .param("id", fileId)
-                .query((rs, n) -> new Row(rs.getLong("branch_id"), new FileData(rs.getString("file_name"), rs.getString("content_type"),
-                        rs.getBytes("data"))))
+                .query((rs, n) -> new Row(rs.getLong("branch_id"), rs.getLong("customer_id"), rs.getLong("created_by"),
+                        new FileData(rs.getString("file_name"), rs.getString("content_type"), rs.getBytes("data"))))
                 .optional()
                 .filter(r -> actor.canAccessBranch(r.branchId()))
+                .filter(r -> zoneScope.orderVisible(r.customerId(), r.createdBy()))
                 .map(Row::f)
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }

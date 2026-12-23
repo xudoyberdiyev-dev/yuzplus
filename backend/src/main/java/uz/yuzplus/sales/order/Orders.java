@@ -1035,9 +1035,14 @@ class Orders {
 
     /** To'lov turi standarti: mijozning oxirgi buyurtmasidan, bo'lmasa Perechisleniye (SPEC 5.3). */
     @Transactional(readOnly = true)
-    PaymentType defaultPaymentType(long customerId) {
-        return jdbc.sql("SELECT payment_type FROM sales_order WHERE customer_id = :c ORDER BY created_at DESC, id DESC LIMIT 1")
+    PaymentType defaultPaymentType(Actor actor, long customerId) {
+        // Faqat xodim koʻradigan filiallar buyurtmalaridan
+        return jdbc.sql("""
+                SELECT payment_type FROM sales_order WHERE customer_id = :c AND (:all OR branch_id = :b)
+                ORDER BY created_at DESC, id DESC LIMIT 1""")
                 .param("c", customerId)
+                .param("all", actor.allBranches())
+                .param("b", actor.branchId() == null ? -1L : actor.branchId())
                 .query(String.class)
                 .optional()
                 .map(PaymentType::valueOf)
