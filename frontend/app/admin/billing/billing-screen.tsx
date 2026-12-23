@@ -12,8 +12,9 @@ import { Icon } from "@/components/ui/icon";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
+import { toast } from "@/components/ui/toast";
 import { formatIsoDate } from "@/features/counterparties/api";
-import { hasPlatformPermission, useBillingDebtors, useBillingOverview, usePlatformMe } from "@/features/platform/api";
+import { hasPlatformPermission, useBillingDebtors, useBillingOverview, usePlatformMe, useTariffs } from "@/features/platform/api";
 import { InvoiceDrawer, PaymentDialog, PaymentDrawer } from "@/features/platform/billing-dialogs";
 import {
   DEBTOR_STAGE,
@@ -28,9 +29,12 @@ import {
   type BillingRefundResult,
   type BillingTab,
   billingExportHref,
+  fileNameFrom,
+  tariffLabel,
 } from "@/features/platform/billing";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
+import { toApiError } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/format";
 
 const LIMIT = 500;
@@ -54,6 +58,8 @@ export function BillingScreen() {
   const [invoiceId, setInvoiceId] = useState<number | null>(null);
   const [paymentId, setPaymentId] = useState<number | null>(null);
   const [reopened, setReopened] = useState<BillingRefundResult | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const tariffs = useTariffs(me.isSuccess && canView);
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
@@ -65,6 +71,29 @@ export function BillingScreen() {
   const openInvoice = data?.invoices.find((i) => i.id === invoiceId) ?? null;
   const openPayment = data?.payments.find((p) => p.id === paymentId) ?? null;
   const forbidden = (me.isSuccess && !canView) || (overview.error instanceof ApiError && overview.error.isForbidden);
+
+  /** Eksport: fetch → fayl; xato (403, 400 …) brauzerda fayl boʻlib yuklanmaydi — toast bilan koʻrsatiladi. */
+  async function downloadExport() {
+    setExporting(true);
+    try {
+      const res = await fetch(billingExportHref(current), { credentials: "same-origin" });
+      if (!res.ok) throw toApiError(res.status, await res.json().catch(() => undefined));
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileNameFrom(res.headers.get("Content-Disposition"), "100plus-tolovlar.xlsx");
+      // Firefox/Safari: havola hujjatda boʻlishi kerak; URL yuklab olish boshlangach (keyingi tsiklda) boʻshatiladi
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (e) {
+      toast({ tone: "danger", title: t("blExportFailed"), description: e instanceof ApiError ? e.message : t("blTryAgain") });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const kpis = [
     { key: "received", label: t("blKpiReceived"), hint: t("blKpiReceivedHint"), value: data?.received, tone: "text-success" },
@@ -200,14 +229,9 @@ export function BillingScreen() {
           </div>
           {me.isSuccess && canView && !forbidden ? (
             <div className="flex flex-wrap items-center gap-[8px]">
-              <a
-                href={billingExportHref(current)}
-                download
-                className="inline-flex h-control-md items-center gap-2 rounded-control border border-border bg-surface px-4 text-body font-medium hover:bg-background"
-              >
-                <Icon icon={FileDown} size={16} />
+              <Button variant="secondary" icon={FileDown} loading={exporting} onClick={() => void downloadExport()}>
                 {t("blExport")}
-              </a>
+              </Button>
               {canManage ? (
                 <Button icon={Plus} disabled={!data} onClick={() => setPaying(true)}>
                   {t("blAddPayment")}
@@ -323,6 +347,7 @@ export function BillingScreen() {
         <InvoiceDrawer
           invoice={openInvoice}
           companyName={name(openInvoice.companyId)}
+          tariffName={tariffLabel(openInvoice.tariff, tariffs.data)}
           canManage={canManage}
           onClose={() => setInvoiceId(null)}
         />
