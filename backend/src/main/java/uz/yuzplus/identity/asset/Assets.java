@@ -286,19 +286,9 @@ class Assets {
         AssetRow a = lockForChange(actor, id, req.version());
         if (a.branchId() != req.branchId()) {
             requireBranch(actor, req.branchId());
-            // Joriy masʼul yangi filial xodimi yoki «Barcha filiallar» xodimi boʻlishi kerak (avval qaytarib oling)
-            if (a.holderId() != null) {
-                record HolderBranch(String name, Long branchId, boolean all) {}
-                HolderBranch h = jdbc.sql("""
-                        SELECT e.full_name, e.branch_id, e.all_branches, r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e""")
-                        .param("e", a.holderId())
-                        .query((rs, n) -> new HolderBranch(rs.getString(1), (Long) rs.getObject(2),
-                                YuzplusPrincipal.allBranches(rs.getString(4), rs.getBoolean(3))))
-                        .single();
-                if (!h.all() && (h.branchId() == null || h.branchId() != req.branchId())) {
-                    String target = jdbc.sql("SELECT name FROM branch WHERE id = :b").param("b", req.branchId()).query(String.class).single();
-                    throw YuzplusException.badRequest("assets.holderBranch", h.name(), target);
-                }
+            // Masʼul yangi filialga ruxsat etilgan boʻlishi shart (issue() qoidasi): aks holda avval buyumni qaytarib olish kerak
+            if (a.holderId() != null && !holderFitsBranch(a.holderId(), req.branchId())) {
+                throw YuzplusException.conflict("assets.returnFirst");
             }
         }
         String number = req.invNumber().strip();
@@ -338,6 +328,18 @@ class Assets {
                 .optional()
                 .filter(h -> actor.allBranches() || h.grant() || (h.branchId() != null && actor.canAccessBranch(h.branchId())))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+    }
+
+    /** Xodim shu filial xodimi yoki «Barcha filiallar» xodimimi (koʻrinish filtrisiz — mavjud masʼulni tekshirish uchun). */
+    private boolean holderFitsBranch(long employeeId, long branchId) {
+        return jdbc.sql("SELECT e.branch_id, e.all_branches, r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e")
+                .param("e", employeeId)
+                .query((rs, n) -> {
+                    Long b = (Long) rs.getObject(1);
+                    return YuzplusPrincipal.allBranches(rs.getString(3), rs.getBoolean(2)) || (b != null && b == branchId);
+                })
+                .optional()
+                .orElse(false);
     }
 
     private void bump(long id, Long holderId, String status) {
