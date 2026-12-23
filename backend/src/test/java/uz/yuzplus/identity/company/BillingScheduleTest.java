@@ -54,6 +54,19 @@ class BillingScheduleTest {
     }
 
     @Test
+    void periodEndFollowsAnchorGrid() {
+        LocalDate a = LocalDate.of(2027, 1, 31);
+        assertThat(BillingAutoInvoices.periodEnd(null, LocalDate.of(2027, 2, 28))).isEqualTo(LocalDate.of(2027, 3, 27));
+        assertThat(BillingAutoInvoices.periodEnd(a, LocalDate.of(2027, 2, 28))).isEqualTo(LocalDate.of(2027, 3, 30)); // toʻrda
+        assertThat(BillingAutoInvoices.periodEnd(a, LocalDate.of(2027, 3, 15))).isEqualTo(LocalDate.of(2027, 4, 14)); // toʻrdan tashqari
+        assertThat(BillingAutoInvoices.periodEnd(a, LocalDate.of(2026, 12, 31))).isEqualTo(LocalDate.of(2027, 1, 30)); // langardan oldin
+        // toʻrdan tashqari qoʻlda davrdan keyin ham uzluksiz
+        BillingAutoInvoices.Next n = BillingAutoInvoices.period(a, LocalDate.of(2027, 4, 14));
+        assertThat(n.periodStart()).isEqualTo(LocalDate.of(2027, 4, 15));
+        assertThat(n.periodEnd()).isEqualTo(LocalDate.of(2027, 5, 14));
+    }
+
+    @Test
     void stages() {
         assertThat(BillingDebtors.stage("ACTIVE", LocalDate.of(2027, 5, 1), null)).isEqualTo(BillingDebtors.Stage.PAYMENT_AWAITED);
         assertThat(BillingDebtors.suspendDue(LocalDate.of(2027, 5, 1), null)).isFalse();

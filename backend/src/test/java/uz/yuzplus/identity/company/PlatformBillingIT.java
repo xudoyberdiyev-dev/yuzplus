@@ -812,6 +812,16 @@ class PlatformBillingIT {
         assertThat(auto.status(c, LocalDate.of(2027, 7, 27)).state()).isEqualTo("STALLED"); // muddat 01.08 — davrdan tashqarida
         assertThat(auto.issueIfDue(c, LocalDate.of(2027, 7, 27))).isEmpty();
 
+        // STALLED davrni qoʻlda chiqarish: langar 31 da qoʻlda 28.02 → davr oxiri toʻr boʻyicha 30.03, keyingi avto davr 31.03 — boʻshliqsiz
+        long m = company(owner, "Langar 31 qoʻlda");
+        mvc.perform(json(post("/api/platform/companies/" + m + "/invoices"), owner, invoice(LocalDate.of(2027, 1, 31)))).andExpect(status().isOk());
+        mvc.perform(json(post("/api/platform/companies/" + m + "/invoices"), owner,
+                        "{\"periodStart\":\"2027-02-28\",\"dueDate\":\"2027-03-10\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.periodEnd").value("2027-03-30"));
+        BillingAutoInvoices.Next after = auto.next(m).orElseThrow();
+        assertThat(after.periodStart()).isEqualTo(LocalDate.of(2027, 3, 31));
+        assertThat(after.periodEnd()).isEqualTo(LocalDate.of(2027, 4, 29));
+
         long l = company(owner, "Langar 29");
         mvc.perform(json(post("/api/platform/companies/" + l + "/invoices"), owner, invoice(LocalDate.of(2028, 2, 29)))).andExpect(status().isOk());
         LocalDate[][] leap = {

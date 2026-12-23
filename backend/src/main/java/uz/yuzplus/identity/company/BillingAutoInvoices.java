@@ -117,14 +117,27 @@ class BillingAutoInvoices {
                 .map(r -> period(r.anchor(), r.lastEnd())));
     }
 
-    /** Langar boʻyicha {@code lastEnd} dan keyin boshlanadigan birinchi davr (n ≥ 1). */
+    /** Keyingi davr: oxirgi davrdan keyingi kun (uzluksiz, ustma-ust emas), oxiri — {@link #periodEnd}. */
     static Next period(LocalDate anchor, LocalDate lastEnd) {
-        int n = 1;
-        while (!anchor.plusMonths(n).isAfter(lastEnd)) {
-            n++;
+        LocalDate ps = lastEnd.plusDays(1);
+        return new Next(ps, periodEnd(anchor, ps), ps);
+    }
+
+    /**
+     * Davr oxiri: boshi langar toʻrida ({@code anchor + n oy}) boʻlsa — {@code anchor + (n+1) oy − 1} (oy oxiri siljimaydi); aks holda (langar
+     * yoʻq, boshi langardan oldin yoki toʻrdan tashqari qoʻlda davr) — {@code boshi + 1 oy − 1}. Qoʻlda va avtomatik chiqarishda bir xil.
+     */
+    static LocalDate periodEnd(LocalDate anchor, LocalDate periodStart) {
+        if (anchor != null && !periodStart.isBefore(anchor)) {
+            int n = 0;
+            while (anchor.plusMonths(n).isBefore(periodStart)) {
+                n++;
+            }
+            if (anchor.plusMonths(n).equals(periodStart)) {
+                return anchor.plusMonths(n + 1L).minusDays(1);
+            }
         }
-        LocalDate ps = anchor.plusMonths(n);
-        return new Next(ps, anchor.plusMonths(n + 1L).minusDays(1), ps);
+        return periodStart.plusMonths(1).minusDays(1);
     }
 
     /** Xodim uchun holat (kompaniya kartasi / SA3-3): jim toʻxtab qolgan avto-fakturani koʻrsatadi. */

@@ -123,8 +123,9 @@ class BillingDebtors {
                         LEFT JOIN LATERAL (SELECT due_date FROM open WHERE company_id = c.id AND left_amount > 0
                                              AND NOT EXISTS (SELECT 1 FROM platform.billing_auto_suspend s WHERE s.invoice_id = open.id)
                                            ORDER BY due_date, id LIMIT 1) nc ON true
+                        WHERE c.id <> :main
                         ORDER BY o.due_date, c.id""")
-                .param("today", today)
+                .param("today", today).param("main", Tenant.DEFAULT.companyId())
                 .query((rs, n) -> new Raw(rs.getLong(1), rs.getString(2), rs.getString(3), new Money(rs.getBigDecimal(4)),
                         new Money(rs.getBigDecimal(5)), rs.getLong(6), rs.getString(7), rs.getObject(8, LocalDate.class),
                         rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant(), rs.getObject(10, LocalDate.class), rs.getObject(11, LocalDate.class)))

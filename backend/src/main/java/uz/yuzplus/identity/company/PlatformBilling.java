@@ -110,7 +110,12 @@ class PlatformBilling {
      * faol foydalanuvchi — aʼzoliklar). Bekor qilinmagan hisob-faktura davri shu davr bilan kesishsa — 409. Avans boʻlsa — darhol ayriladi.
      */
     BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip) {
-        return createInvoice(companyId, periodStart, periodStart.plusMonths(1).minusDays(1), dueDate, note, accountId, ip, false);
+        // langar (birinchi qoʻlda hisob-faktura) toʻridagi davr — oxiri ham toʻr boʻyicha: avto davrlar bilan boʻshliq/kesishuv yoʻq
+        LocalDate anchor = TenantContext.callPlatform(() -> jdbc.sql("""
+                        SELECT min(m.period_start) FROM platform.billing_invoice m WHERE m.company_id = :c AND NOT m.auto
+                          AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = m.id)""")
+                .param("c", companyId).query((rs, n) -> rs.getObject(1, LocalDate.class)).optional().orElse(null));
+        return createInvoice(companyId, periodStart, BillingAutoInvoices.periodEnd(anchor, periodStart), dueDate, note, accountId, ip, false);
     }
 
     /**
@@ -120,7 +125,7 @@ class PlatformBilling {
     BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate periodEnd, LocalDate dueDate, String note, Long accountId,
             String ip, boolean auto) {
         if (periodEnd.isBefore(periodStart.plusDays(26)) || periodEnd.isAfter(periodStart.plusDays(31))) {
-            throw YuzplusException.badRequest("billing.dueRange");
+            throw YuzplusException.badRequest("billing.periodRange");
         }
         if (dueDate.isBefore(periodStart.minusDays(31)) || dueDate.isAfter(periodEnd)) {
             throw YuzplusException.badRequest("billing.dueRange");

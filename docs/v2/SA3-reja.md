@@ -85,3 +85,6 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   toʻxtatilgan (qoʻlda qayta yoqilgan) — `suspendOn = null`, bosqich PAYMENT_AWAITED. Imtiyoz SUSPENDED → ACTIVE/TRIAL. Avto-faktura holati:
   `GET /api/platform/companies/{id}/billing/auto-invoice` (WAITING / DUE / **STALLED** — davrni qoʻlda chiqaring / NOT_ELIGIBLE) —
   **SA3-3/SA3-4 UI** da kompaniya kartasida «Avto-faktura toʻxtagan — davrni qoʻlda chiqaring» belgisi sifatida koʻrsatilsin.
+- 23.12 (3-tur): keyingi davr doim oxirgi davrdan keyingi kun (uzluksiz); davr oxiri — boshi langar toʻrida boʻlsa toʻr boʻyicha (qoʻlda ham:
+  langar 31 da qoʻlda 28.02 → 30.03, keyingi avto 31.03), aks holda boshi + 1 oy − 1. Davr uzunligi xatosi — `billing.periodRange`; qarzdorlar
+  roʻyxatida asosiy kompaniya yoʻq.
