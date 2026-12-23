@@ -26,5 +26,10 @@
     "perm": {
       "migration_run": "Кўчиш устаси: SmartUp / 1C / Excel’дан кўчириш"
     }
+  },
+  "platform": {
+    "blMethodClick": "Click",
+    "blMethodPayme": "Payme",
+    "blMethodUzum": "Uzum"
   }
 }

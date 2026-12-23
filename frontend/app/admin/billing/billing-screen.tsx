@@ -195,14 +195,24 @@ export function BillingScreen() {
               </p>
             ) : null}
             <div className="flex flex-wrap items-end gap-[8px]">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={ChevronLeft}
-                aria-label={t("blPrevMonth")}
-                disabled={!current}
-                onClick={() => current && setRange(shiftMonth(current.from, -1))}
-              />
+              <div className="flex items-center gap-[4px]">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={ChevronLeft}
+                  aria-label={t("blPrevMonth")}
+                  disabled={!current}
+                  onClick={() => current && setRange(shiftMonth(current.from, -1))}
+                />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={ChevronRight}
+                  aria-label={t("blNextMonth")}
+                  disabled={!current}
+                  onClick={() => current && setRange(shiftMonth(current.from, 1))}
+                />
+              </div>
               <DayField
                 label={t("blFrom")}
                 value={current?.from ?? null}
@@ -215,20 +225,14 @@ export function BillingScreen() {
                 invalid={t("blDateInvalid")}
                 onApply={(iso) => iso && current && setRange({ from: current.from > iso ? iso : current.from, to: iso })}
               />
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={ChevronRight}
-                aria-label={t("blNextMonth")}
-                disabled={!current}
-                onClick={() => current && setRange(shiftMonth(current.from, 1))}
-              />
             </div>
             <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-4">
               {kpis.map((k) => (
                 <div key={k.key} className="flex flex-col gap-[4px] rounded-card border border-border bg-surface p-[16px]">
                   <span className="text-table text-text-secondary">{k.label}</span>
-                  {k.value === undefined ? (
+                  {overview.isError ? (
+                    <span className="text-section-title text-text-secondary">—</span>
+                  ) : k.value === undefined ? (
                     <Skeleton className="h-[28px] w-[160px]" />
                   ) : (
                     <span className={`text-section-title tabular-nums ${k.tone}`}>
