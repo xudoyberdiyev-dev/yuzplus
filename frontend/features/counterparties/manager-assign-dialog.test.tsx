@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl as render } from "@/test/render";
 import { ManagerAssignDialog } from "./manager-assign-dialog";
 
-const state: { previewArgs: unknown[]; assigned: unknown[]; changed: number } = { previewArgs: [], assigned: [], changed: 12 };
+const state: { previewArgs: unknown[]; assigned: unknown[]; changed: number; fail: boolean } = {
+  previewArgs: [],
+  assigned: [],
+  changed: 12,
+  fail: false,
+};
 
 vi.mock("./api", async (orig) => {
   const real = await orig<typeof import("./api")>();
@@ -13,9 +18,9 @@ vi.mock("./api", async (orig) => {
     useAssignManagers: () => ({ mutate: (body: unknown) => state.assigned.push(body), isPending: false, error: null }),
     useManagerAssignPreview: (body: unknown) => {
       state.previewArgs.push(body);
-      return body === null
-        ? { data: undefined, isPending: true, isError: false, error: null }
-        : { data: { changed: state.changed }, isPending: false, isError: false, error: null };
+      if (body === null) return { data: undefined, isPending: true, isError: false, error: null };
+      if (state.fail) return { data: undefined, isPending: false, isError: true, error: new Error("Ruxsat yoʻq") };
+      return { data: { changed: state.changed }, isPending: false, isError: false, error: null };
     },
   };
 });
@@ -40,6 +45,7 @@ beforeEach(() => {
   state.previewArgs = [];
   state.assigned = [];
   state.changed = 12;
+  state.fail = false;
 });
 
 async function pickEmployee() {
@@ -72,5 +78,13 @@ describe("V2-M2 ommaviy masʼul biriktirish oynasi", () => {
     expect(screen.getByText(/Bu tanlovda oʻzgaradigan mijoz yoʻq/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Biriktirish" })).toBeDisabled();
     expect(state.assigned).toEqual([]);
+  });
+
+  it("sanash xato bersa — xato koʻrinadi va tugma oʻchiq", async () => {
+    state.fail = true;
+    render(<ManagerAssignDialog open onClose={() => {}} selectedIds={[]} fromOptions={[]} onDone={() => {}} />);
+    await pickEmployee();
+    expect(screen.getByText("Ruxsat yoʻq")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Biriktirish" })).toBeDisabled();
   });
 });
