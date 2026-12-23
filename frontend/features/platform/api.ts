@@ -654,3 +654,25 @@ export function useRefundPayment() {
     onSuccess: invalidate,
   });
 }
+
+/** SA3-4: avto-faktura holati (WAITING / DUE / STALLED — davrni qoʻlda chiqaring / NOT_ELIGIBLE) — billing.view. */
+export function useCompanyAutoInvoice(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["platform", "billing", "auto-invoice", id] as const,
+    queryFn: () => unwrap(api.GET("/api/platform/companies/{id}/billing/auto-invoice", { params: { path: { id } } })),
+    enabled,
+    retry: (count, e) => !(e instanceof ApiError && e.isClientError) && count < 2,
+  });
+}
+
+/** SA3-4: hisob-faktura yaratish (billing.manage) — summa serverda (tarif + limitdan oshish), davr kesishsa — 409. */
+export function useCreateInvoice() {
+  const invalidate = useBillingInvalidate();
+  return useMutation({
+    mutationFn: async ({ companyId, body }: { companyId: number; body: components["schemas"]["NewBillingInvoice"] }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/companies/{id}/invoices", { params: { path: { id: companyId } }, body }));
+    },
+    onSuccess: invalidate,
+  });
+}
