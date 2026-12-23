@@ -59,6 +59,7 @@ import {
   type EmployeeJournal,
 } from "./api";
 import { displayName, generatePassword, staffStatus, type StaffStatus } from "./staff";
+import { EmployeeAssets } from "@/features/assets/employee-assets";
 
 type Tab = "info" | "perm" | "logins" | "acts";
 type LoginRow = EmployeeJournal["logins"][number];
@@ -433,7 +434,12 @@ export function StaffCardPage({ id }: { id: number }) {
 
       <Tabs aria-label={t("tabsLabel")} items={tabs} value={tab} onChange={(k) => setTab(k as Tab)} />
 
-      {tab === "info" ? <InfoGrid title={t("igPersonal")} rows={info} /> : null}
+      {tab === "info" ? (
+        <>
+          <InfoGrid title={t("igPersonal")} rows={info} />
+          <EmployeeAssets employeeId={e.id} blocked={off} />
+        </>
+      ) : null}
 
       {tab === "perm" ? (
         <>
