@@ -573,7 +573,7 @@ def restored_db_url(rw: Railway, cfg: Config, svc_id: str, proxy: dict, deadline
     raise RuntimeError("tiklangan xizmatning ochiq manzili (TCP proxy) tayyor boʻlmadi")
 
 
-def cmd_cleanup(rw_factory=Railway) -> int:
+def cmd_cleanup(rw_factory=Railway, sleep=time.sleep) -> int:
     state = load_state()
     token = os.environ.get("RAILWAY_RESTORE_TOKEN", "")
     if state.get("status") in (None, "token_missing") or not state.get("service_name") or not token:
@@ -588,6 +588,12 @@ def cmd_cleanup(rw_factory=Railway) -> int:
         current = rw.services(project_id)
         svc_id = state.get("service_id") or next(
             (i for i, n in current.items() if n == name and i not in pre), None)
+        # tiklash so'ralgan, lekin xizmat hali ko'rinmagan (masalan, vaqt tugadi) — paydo bo'lishini biroz kutamiz
+        wait_until = time.time() + int(os.environ.get("CLEANUP_WAIT_MIN", "10")) * 60
+        while not svc_id and state.get("workflow_id") and time.time() < wait_until:
+            sleep(20)
+            current = rw.services(project_id)
+            svc_id = next((i for i, n in current.items() if n == name and i not in pre), None)
         if not svc_id or svc_id not in current:
             state["cleanup"] = {"status": "nothing"}
             save_state(state)

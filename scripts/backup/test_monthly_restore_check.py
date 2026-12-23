@@ -251,6 +251,22 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(m.cmd_cleanup(rw_factory=lambda t, k: fake), 1)
         self.assertEqual([c for c in fake.calls if c[0].endswith("delete")], [])
 
+    def test_cleanup_waits_for_late_service(self):
+        """Vaqt tugab, xizmat keyinroq paydo bo'lsa ham — o'chiriladi (yetim qolmaydi)."""
+        fake = FakeRailway()
+        m.save_state({"status": "error", "service_name": "pitr-sinov-late", "workflow_id": "wf-1", "project_id": "proj",
+                      "environment_id": "env", "protected_ids": [PG_ID, BE_ID],
+                      "pre_existing_ids": [PG_ID, BE_ID, OTHER_ID], "pre_volume_ids": ["vol-prod"]})
+        ticks = []
+
+        def sleep(_):
+            ticks.append(1)
+            if len(ticks) == 2:
+                fake.svcs[TEMP_ID] = "pitr-sinov-late"
+        self.assertEqual(m.cmd_cleanup(rw_factory=lambda t, k: fake, sleep=sleep), 0)
+        self.assertIn(("service_delete", TEMP_ID), fake.calls)
+        self.assertEqual(m.load_state()["cleanup"], {"status": "deleted"})
+
     def test_existing_name_refuses_to_start(self):
         fake = FakeRailway()
         name = m.new_service_name(dt.datetime(2027, 1, 2, 21, 30, tzinfo=dt.timezone.utc))

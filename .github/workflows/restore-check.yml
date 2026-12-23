@@ -1,0 +1,74 @@
+# TK-18: har oyning 1-yakshanbasi 02:37 (Toshkent) — Railway PITR'dan YANGI vaqtinchalik xizmatga tiklash sinovi.
+# Production Postgres/backend'ga yozilmaydi, ular qayta ishga tushirilmaydi; asl bazadan faqat o'qiladi.
+# Vaqtinchalik `pitr-sinov-…` xizmati va volume'i har holda o'chiriladi; natija egasiga Telegram'ga.
+# Mantiq va himoya: scripts/backup/monthly_restore_check.py; yo'riqnoma: docs/zaxira-tiklash.md → «Oylik avtomatik sinov».
+# Sirlar: RAILWAY_RESTORE_TOKEN (egasi qo'yadi; bo'lmasa — «token kutilmoqda», yiqilmaydi), TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+# Ixtiyoriy repo o'zgaruvchilari (vars): RAILWAY_PROJECT_ID (workspace token uchun majburiy), RAILWAY_ENVIRONMENT_ID,
+#   RAILWAY_PG_SERVICE_ID, RAILWAY_BACKEND_SERVICE_ID, RAILWAY_TOKEN_KIND (auto | project | bearer).
+# Repo ommaviy: logga raqamlar chiqmaydi (faqat «mos/FARQ» va daqiqa), raqamlar faqat Telegram'ga.
+name: Zaxiradan tiklash sinovi (oylik)
+
+on:
+  schedule:
+    - cron: "37 21 * * 6" # har shanba 21:37 UTC = yakshanba 02:37 Toshkent; oyning 1-yakshanbasi — pastdagi qadamda
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-check
+  cancel-in-progress: false
+
+jobs:
+  restore-check:
+    if: ${{ github.repository == 'xudoyberdiyev-dev/yuzplus' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      STATE_DIR: /tmp/restore-check
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Oyning 1-yakshanbasimi
+        id: when
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          day=$(TZ=Asia/Tashkent date +%-d); dow=$(TZ=Asia/Tashkent date +%u)
+          if [ "$EVENT" = "workflow_dispatch" ] || { [ "$dow" = "7" ] && [ "$day" -le 7 ]; }; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Bugun oyning 1-yakshanbasi emas — oʻtkazildi."; echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.when.outputs.go == 'true'
+      - name: Skript testlari (Railway'siz)
+        if: steps.when.outputs.go == 'true'
+        run: python3 -m unittest discover -s scripts/backup -p 'test_*.py'
+      - name: psql bormi
+        if: steps.when.outputs.go == 'true'
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+      - name: Tiklash va solishtirish
+        id: run
+        if: steps.when.outputs.go == 'true'
+        env:
+          RAILWAY_RESTORE_TOKEN: ${{ secrets.RAILWAY_RESTORE_TOKEN }}
+          RAILWAY_TOKEN_KIND: ${{ vars.RAILWAY_TOKEN_KIND || 'auto' }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_PG_SERVICE_ID: ${{ vars.RAILWAY_PG_SERVICE_ID }}
+          RAILWAY_BACKEND_SERVICE_ID: ${{ vars.RAILWAY_BACKEND_SERVICE_ID }}
+          RESTORE_TIMEOUT_MIN: "45"
+        run: python3 scripts/backup/monthly_restore_check.py run
+      - name: Vaqtinchalik xizmatni oʻchirish (har holda)
+        if: always() && steps.when.outputs.go == 'true'
+        env:
+          RAILWAY_RESTORE_TOKEN: ${{ secrets.RAILWAY_RESTORE_TOKEN }}
+          RAILWAY_TOKEN_KIND: ${{ vars.RAILWAY_TOKEN_KIND || 'auto' }}
+        run: python3 scripts/backup/monthly_restore_check.py cleanup
+      - name: Natija Telegram'ga
+        if: always() && steps.when.outputs.go == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/backup/monthly_restore_check.py notify
