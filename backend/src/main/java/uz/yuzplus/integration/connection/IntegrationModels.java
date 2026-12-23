@@ -47,7 +47,11 @@ final class IntegrationModels {
             @Schema(nullable = true) String lastErrorCode,
             @Schema(nullable = true) String connectedBy,
             @Schema(nullable = true) Instant connectedAt,
-            @Schema(description = "INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi") boolean strictCodes) {}
+            @Schema(description = "INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi") boolean strictCodes,
+            @Schema(nullable = true, description = "INT-1: kalit muddati tugashiga necha kalendar kun qoldi (Toshkent vaqti; manfiy — tugagan)")
+            Integer keyDaysLeft,
+            @Schema(description = "INT-1: muddat tugashiga 14 kun yoki kamroq qoldi (hali tugamagan) — kalitni yangilash kerak")
+            boolean keyExpiringSoon) {}
 
     record BranchIntegrations(long branchId, String branchName, String tin, List<ConnectionView> connections) {}
 
