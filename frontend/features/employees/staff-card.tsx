@@ -39,6 +39,7 @@ import { can as canMe } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useWarehouses } from "@/features/organization/api";
 import { AllBranchesDialog } from "./all-branches-dialog";
+import { ManagedCustomersNote } from "@/features/counterparties/managed-customers-note";
 import { useRoleMatrix } from "@/features/roles/roles-matrix";
 import { api, unwrap } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
@@ -675,6 +676,7 @@ export function StaffCardPage({ id }: { id: number }) {
       >
         <div className="flex flex-col gap-3">
           <p className="text-body">{t("blockText", { s: sessions })}</p>
+          <ManagedCustomersNote employeeId={e.id} />
           {reasonField}
         </div>
       </Modal>
