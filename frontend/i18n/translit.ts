@@ -70,6 +70,7 @@ const KEEP = new Set([
   "SKU",
   "csv",
   "EAN",
+  "GTIN",
   "Farm",
   // Mahsulot/xizmat nomlari (INT-0): «Didox», «ERP» kirillda ham lotincha
   "ERP",

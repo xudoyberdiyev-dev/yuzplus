@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
+import { Switch } from "@/components/ui/selection-controls";
 import { ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
@@ -78,6 +79,7 @@ export function IntegrationsPage() {
               branch={b}
               showHeading={list.data.branches.length > 1}
               canEnterKey={list.data.masterKeyConfigured}
+              strictAvailable={list.data.strictCodesAvailable}
             />
           ))}
         </>
@@ -86,7 +88,17 @@ export function IntegrationsPage() {
   );
 }
 
-function BranchBlock({ branch, showHeading, canEnterKey }: { branch: BranchIntegrations; showHeading: boolean; canEnterKey: boolean }) {
+function BranchBlock({
+  branch,
+  showHeading,
+  canEnterKey,
+  strictAvailable,
+}: {
+  branch: BranchIntegrations;
+  showHeading: boolean;
+  canEnterKey: boolean;
+  strictAvailable: boolean;
+}) {
   const t = useTranslations("integrations");
   return (
     <section className="flex flex-col gap-3" aria-label={branch.branchName}>
@@ -97,7 +109,7 @@ function BranchBlock({ branch, showHeading, canEnterKey }: { branch: BranchInteg
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {branch.connections.map((c) => (
-          <ProviderCard key={c.provider} branch={branch} connection={c} canEnterKey={canEnterKey} />
+          <ProviderCard key={c.provider} branch={branch} connection={c} canEnterKey={canEnterKey} strictAvailable={strictAvailable} />
         ))}
       </div>
     </section>
@@ -108,15 +120,18 @@ function ProviderCard({
   branch,
   connection: c,
   canEnterKey,
+  strictAvailable,
 }: {
   branch: BranchIntegrations;
   connection: ConnectionView;
   canEnterKey: boolean;
+  strictAvailable: boolean;
 }) {
   const t = useTranslations("integrations");
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<"key" | "disconnect" | null>(null);
   const [checking, setChecking] = useState(false);
+  const [savingStrict, setSavingStrict] = useState(false);
   const st = statusOf(c);
   const name = t(`provider.${c.provider}`);
   const days = daysLeft(c.keyExpiresAt);
@@ -139,6 +154,25 @@ function ProviderCard({
       toast({ tone: "danger", title: t("checkFailed", { name }), description: describeError(e).message ?? undefined });
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function setStrict(enabled: boolean) {
+    setSavingStrict(true);
+    try {
+      await ensureCsrf();
+      await unwrap(
+        api.PUT("/api/integrations/{provider}/strict-codes", {
+          params: { path: { provider: c.provider } },
+          body: { branchId: branch.branchId, enabled },
+        }),
+      );
+      await qc.invalidateQueries({ queryKey: [QUERY_KEY] });
+      toast({ tone: "success", title: enabled ? t("strictOn") : t("strictOff") });
+    } catch (e) {
+      toast({ tone: "danger", title: t("strictFailed"), description: describeError(e).message ?? undefined });
+    } finally {
+      setSavingStrict(false);
     }
   }
 
@@ -186,6 +220,16 @@ function ProviderCard({
               <Alert tone="danger" title={t("lastErrorTitle")}>
                 {c.lastError}
               </Alert>
+            ) : null}
+            {hasKey && c.provider === "ASL_BELGISI" ? (
+              <Switch
+                label={t("strictLabel")}
+                // PDF tasdiqlanguncha yoqib boʻlmaydi (server ham rad etadi); avval yoqilgan boʻlsa — amal qilmaydi, oʻchirish mumkin
+                description={strictAvailable ? t("strictHint") : c.strictCodes ? t("strictInactive") : t("strictUnavailable")}
+                checked={c.strictCodes}
+                disabled={savingStrict || (!strictAvailable && !c.strictCodes)}
+                onChange={(v) => void setStrict(v)}
+              />
             ) : null}
             <div className="flex flex-wrap gap-2">
               {hasKey ? (

@@ -1,1 +1,1 @@
-▶️ 100+: 00:10 sessiya boshlandi — reja: A — SA2-4 kartani tuzatib birlashtirish, keyin SA3 billing; B — INT-1 Asl Belgisi kod tekshiruvi (soxta server bilan)
+▶️ 100+: 06:06 sessiya boshlandi — reja: mobile CI (domutils audit) tuzatish; A — SA3-2 tuzatish+tekshiruv; B — INT-1 qoldig'i/INT tekshiruv

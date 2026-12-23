@@ -6986,6 +6986,61 @@
         "tags" : [ "integrations" ]
       }
     },
+    "/api/integrations/asl-belgisi/orders/{orderId}/codes-check" : {
+      "get" : {
+        "operationId" : "latest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeCheckLatest"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Oxirgi tekshiruv natijasi",
+        "tags" : [ "integrations" ]
+      },
+      "post" : {
+        "description" : "POST /public/api/cod/public/codes — 1 000 tadan, soniyasiga koʻpi bilan 10 soʻrov. Xizmat ishlamasa kodlar «tekshirib boʻlmadi» va buyurtma toʻxtamaydi (ogohlantirish rejimi).",
+        "operationId" : "check_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeCheckView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kodlarni Asl Belgisida tekshirish",
+        "tags" : [ "integrations" ]
+      }
+    },
     "/api/integrations/{provider}" : {
       "delete" : {
         "operationId" : "disconnect",
@@ -7093,6 +7148,45 @@
           }
         },
         "summary" : "Ulanishni tekshirish",
+        "tags" : [ "integrations" ]
+      }
+    },
+    "/api/integrations/{provider}/strict-codes" : {
+      "put" : {
+        "description" : "Yoqilsa — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi; xizmat ishlamasa toʻxtatmaydi. Standart — oʻchiq.",
+        "operationId" : "strictCodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASL_BELGISI", "DIDOX" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StrictCodesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConnectionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "INT-1: qatʼiy rejimni yoqish/oʻchirish",
         "tags" : [ "integrations" ]
       }
     },
@@ -32295,6 +32389,89 @@
         },
         "required" : [ "changedAt", "newCode", "oldCode" ]
       },
+      "CodeCheckLatest" : {
+        "type" : "object",
+        "description" : "Oxirgi tekshiruv (boʻlmasa — null) va qatʼiy rejim holati",
+        "properties" : {
+          "last" : {
+            "$ref" : "#/components/schemas/CodeCheckView"
+          },
+          "strict" : {
+            "type" : "boolean",
+            "description" : "Filialda qatʼiy rejim yoqilgan: yakunlash uchun joriy kodlar boʻyicha tekshiruv kerak"
+          }
+        },
+        "required" : [ "strict" ]
+      },
+      "CodeCheckView" : {
+        "type" : "object",
+        "description" : "Buyurtma kodlarini Asl Belgisida tekshirish natijasi",
+        "properties" : {
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "checkedBy" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "Muammoli va tekshirib boʻlmagan kodlar (koʻpi bilan 2 000 ta)",
+            "items" : {
+              "$ref" : "#/components/schemas/CodeProblem"
+            }
+          },
+          "ok" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "problems" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Aniq muammoli kodlar (takror, topilmadi, egasi boshqa, holati, GTIN)"
+          },
+          "serviceError" : {
+            "type" : "string",
+            "description" : "Xizmat xatosi — foydalanuvchi tilida"
+          },
+          "serviceErrorCode" : {
+            "type" : "string"
+          },
+          "stale" : {
+            "type" : "boolean",
+            "description" : "Tekshiruvdan keyin kodlar oʻzgargan — qayta tekshiring"
+          },
+          "strict" : {
+            "type" : "boolean",
+            "description" : "Filialda qatʼiy rejim yoqilgan"
+          },
+          "summary" : {
+            "type" : "string",
+            "description" : "Xulosa: «3 ta kod muammoli»"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "truncated" : {
+            "type" : "boolean",
+            "description" : "Roʻyxat qisqartirilgan (koʻp kod)"
+          },
+          "unverified" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tekshirib boʻlmagan kodlar (xizmat ishlamadi yoki javob noaniq) — buyurtmani toʻxtatmaydi"
+          }
+        },
+        "required" : [ "checkedAt", "items", "ok", "orderId", "orderNumber", "problems", "stale", "strict", "summary", "total", "truncated", "unverified" ]
+      },
       "CodeCount" : {
         "type" : "object",
         "properties" : {
@@ -32307,6 +32484,39 @@
           }
         },
         "required" : [ "code", "count" ]
+      },
+      "CodeProblem" : {
+        "type" : "object",
+        "description" : "Muammoli yoki tekshirib boʻlmagan bitta kod",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "description" : "Nima qilish kerak — foydalanuvchi tilida"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "issue" : {
+            "type" : "string",
+            "enum" : [ "OK", "DUPLICATE", "NOT_FOUND", "FOREIGN_OWNER", "BAD_STATUS", "GTIN_MISMATCH", "UNVERIFIED" ]
+          },
+          "markId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Nima boʻldi — foydalanuvchi tilida"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Asl Belgisidagi holat (BAD_STATUS uchun)"
+          }
+        },
+        "required" : [ "action", "code", "issue", "markId", "productName", "reason" ]
       },
       "CodesOwnerRequest" : {
         "type" : "object",
@@ -32901,9 +33111,13 @@
           "status" : {
             "type" : "string",
             "enum" : [ "NOT_CONNECTED", "CONNECTED", "ERROR" ]
+          },
+          "strictCodes" : {
+            "type" : "boolean",
+            "description" : "INT-1: qatʼiy rejim — aniq muammoli kod boʻlsa markirovkani yakunlab boʻlmaydi"
           }
         },
-        "required" : [ "available", "provider", "status" ]
+        "required" : [ "available", "provider", "status", "strictCodes" ]
       },
       "Contact" : {
         "type" : "object",
@@ -37771,9 +37985,13 @@
           "masterKeyConfigured" : {
             "type" : "boolean",
             "description" : "Serverda master-kalit sozlanganmi; false — kalit kiritib boʻlmaydi"
+          },
+          "strictCodesAvailable" : {
+            "type" : "boolean",
+            "description" : "INT-1: qatʼiy rejimni yoqish mumkinmi (Asl Belgisi rasmiy hujjati tasdiqlanguncha — yoʻq)"
           }
         },
-        "required" : [ "branches", "masterKeyConfigured" ]
+        "required" : [ "branches", "masterKeyConfigured", "strictCodesAvailable" ]
       },
       "InventoryBatchHit" : {
         "type" : "object",
@@ -53014,6 +53232,19 @@
           }
         },
         "required" : [ "stopIds" ]
+      },
+      "StrictCodesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "branchId", "enabled" ]
       },
       "StuckGroup" : {
         "type" : "object",
