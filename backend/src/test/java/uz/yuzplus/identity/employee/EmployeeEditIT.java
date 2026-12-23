@@ -286,4 +286,61 @@ class EmployeeEditIT {
         mvc.perform(json(post("/api/employees"), login(dir), body.formatted(uniq("x."), "ADMIN", b)))
                 .andExpect(status().isCreated());
     }
+
+    @Test
+    void staffEditorCannotManageStrongerEmployees() throws Exception {
+        long b = branch();
+        String code = "MG_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "MG " + code).query(Long.class).single();
+        for (String k : new String[] {"staff.view", "staff.edit"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        String hr = uniq("hr");
+        employee(hr, code, b);
+        Cookie s = login(hr);
+        String dirLogin = uniq("dir");
+        long dir = employee(dirLogin, "DIRECTOR", b);
+        long adm = employee(uniq("adm"), "ADMIN", b);
+        long mgr = employee(uniq("bm"), "BRANCH_MANAGER", b);
+        String wide = uniq("op");
+        long allOp = employee(wide, "OPERATOR", b);
+        jdbc.sql("UPDATE employee SET all_branches = true WHERE id = :id").param("id", allOp).update();
+        String opLogin = uniq("op");
+        long op = employee(opLogin, "OPERATOR", b);
+        String hashBefore = jdbc.sql("SELECT password_hash FROM employee WHERE id = :id").param("id", dir).query(String.class).single();
+
+        for (long t : new long[] {dir, adm, mgr, allOp}) {
+            mvc.perform(json(post("/api/employees/" + t + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("employee.manageForbidden"));
+            mvc.perform(json(post("/api/employees/" + t + "/block"), s, "{\"reason\":\"sinov\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/employees/" + t + "/unblock").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/employees/" + t + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/employees/" + t + "/end-sessions").with(csrf()).cookie(s)).andExpect(status().isForbidden());
+        }
+        mvc.perform(json(put("/api/employees/" + dir), s, """
+                        {"login":"%s","lastName":"Sinov","firstName":"Dir","roleCode":"DIRECTOR","branchId":%d}""".formatted(uniq("x."), b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.manageForbidden"));
+        org.junit.jupiter.api.Assertions.assertEquals(hashBefore,
+                jdbc.sql("SELECT password_hash FROM employee WHERE id = :id").param("id", dir).query(String.class).single());
+        org.junit.jupiter.api.Assertions.assertEquals(dirLogin,
+                jdbc.sql("SELECT login FROM employee WHERE id = :id").param("id", dir).query(String.class).single());
+
+        // Oddiy xodim — mumkin
+        mvc.perform(json(post("/api/employees/" + op + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/employees/" + op + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isOk());
+        mvc.perform(json(put("/api/employees/" + op), s, """
+                        {"login":"%s","lastName":"Sinov","firstName":"Op","roleCode":"OPERATOR","branchId":%d}""".formatted(opLogin, b)))
+                .andExpect(status().isOk());
+
+        // Direktor — istalgan xodimni
+        String d2 = uniq("dir");
+        employee(d2, "DIRECTOR", null);
+        mvc.perform(json(post("/api/employees/" + adm + "/reset-password"), login(d2), "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isOk());
+    }
 }
