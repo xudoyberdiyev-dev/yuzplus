@@ -136,6 +136,12 @@ public class AuthService {
 
     @Transactional
     public void changePassword(long employeeId, String currentPassword, String newPassword) {
+        changePassword(employeeId, currentPassword, newPassword, null);
+    }
+
+    /** {@code keepSessionId} — joriy seans (qoladi); qolgan seanslar va mobil tokenlar bekor qilinadi. */
+    @Transactional
+    public void changePassword(long employeeId, String currentPassword, String newPassword, String keepSessionId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
         if (!encoder.matches(currentPassword, a.passwordHash())) {
             throw YuzplusException.badRequest("auth.currentPasswordWrong");
@@ -145,6 +151,7 @@ public class AuthService {
         }
         passwords.check(newPassword, a.login());
         accounts.changePassword(employeeId, encoder.encode(newPassword), clock.instant());
+        accounts.endOtherSessions(employeeId, a.login(), keepSessionId);
         audit.record(AuditEntry.of("auth.passwordChanged", "employee", employeeId), new Actor(a.id(), a.branchId(), YuzplusPrincipal.allBranches(a.roleCode(), a.allBranches())));
     }
 

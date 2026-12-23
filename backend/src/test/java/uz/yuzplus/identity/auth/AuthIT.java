@@ -324,6 +324,18 @@ class AuthIT {
     }
 
     @Test
+    void passwordChangeEndsOtherSessions() throws Exception {
+        String login = newEmployee("ACTIVE", false);
+        Cookie first = login(login);
+        Cookie second = login(login);
+        mvc.perform(post("/api/auth/password").with(csrf()).cookie(first).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2027\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me").cookie(first)).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").cookie(second)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void logoutEndsSession() throws Exception {
         String login = newEmployee("ACTIVE", false);
         Cookie session = login(login);

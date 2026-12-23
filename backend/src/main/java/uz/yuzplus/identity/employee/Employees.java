@@ -154,6 +154,7 @@ public class Employees {
     @Transactional
     public Employee block(Actor actor, long id, String reason, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
+        checkNotPlatformAccount(id, grantor);
         if (e.id() == actor.employeeId()) {
             throw YuzplusException.badRequest("employee.cannotBlockSelf");
         }
@@ -181,6 +182,7 @@ public class Employees {
     @Transactional
     public Employee unblock(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
+        checkNotPlatformAccount(id, grantor);
         if ("BLOCKED".equals(e.status()) && limit > 0) {
             jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit')::bigint # yuzplus_lock_salt())").query(Object.class).single();
             if (seats().used() >= limit) {
@@ -204,6 +206,7 @@ public class Employees {
     @Transactional
     public Employee resetPassword(Actor actor, long id, String temporaryPassword, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
+        checkNotPlatformAccount(id, grantor);
         passwords.check(temporaryPassword, e.login());
         jdbc.sql("UPDATE employee SET password_hash = :h, must_change_password = true, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("h", encoder.encode(temporaryPassword))
@@ -384,6 +387,19 @@ public class Employees {
         return e;
     }
 
+    /** Hisob platforma administratoriga tegishli boʻlsa — kirish maʼlumotlari faqat platformada tiklanadi. */
+    private void checkNotPlatformAccount(long id, Grantor g) {
+        if (g == null) {
+            return;
+        }
+        boolean platform = jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM employee e JOIN platform.platform_admin p ON p.account_id = e.account_id WHERE e.id = :id)""")
+                .param("id", id).query(Boolean.class).single();
+        if (platform) {
+            throw YuzplusException.forbidden("employee.platformAccount");
+        }
+    }
+
     /** XV-2: kim rol beryapti — Direktormi va oʻz ruxsatlari. {@code null} — tekshiruvsiz (ichki: birinchi sozlash). */
     public record Grantor(boolean director, Set<String> permissions) {}
 
@@ -495,6 +511,10 @@ public class Employees {
         }
         checkBranch(c.branchId());
         String login = c.login().strip().toLowerCase(Locale.ROOT);
+        if (!before.login().equals(login)
+                || !java.util.Objects.equals(Phones.normalizeChanged(c.phone(), before.phone()), before.phone())) {
+            checkNotPlatformAccount(id, grantor);
+        }
         if (loginTaken(login, id)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
         }
