@@ -134,6 +134,14 @@ class BatchEditController {
         if (!inBranch) {
             throw YuzplusException.notFound("error.notFound");
         }
+        // Partiya umumiy (filialsiz): boshqa filialda ham qoldigʻi boʻlsa — faqat barcha filiallar xodimi tahrirlaydi
+        if (!a.allBranches()) {
+            boolean elsewhere = jdbc.sql("SELECT EXISTS (SELECT 1 FROM stock_balance WHERE batch_id = :id AND branch_id <> :b AND qty > 0)")
+                    .param("id", batchId).param("b", r.branchId()).query(Boolean.class).single();
+            if (elsewhere) {
+                throw YuzplusException.conflict("batchEdit.otherBranches");
+            }
+        }
         String number = r.number().strip();
         // KS4: modul oʻchiq kompaniyada muddat koʻrsatilmaydi — boʻsh kelsa avvalgi muddat (yoki muddatsiz belgisi) saqlanadi
         LocalDate expiry = r.expiryDate();
@@ -186,13 +194,14 @@ class BatchEditController {
     @Transactional(readOnly = true)
     @Operation(summary = "Partiya tahrirlash tarixi")
     List<BatchEditRow> batchEditHistory(@PathVariable long batchId, @RequestParam long branchId) {
-        actor(branchId);
+        Actor a = actor(branchId);
         return jdbc.sql("""
                 SELECT e.created_at, em.full_name, e.old_number, e.new_number, e.old_produced, e.new_produced, e.old_expiry, e.new_expiry, e.reason
                 FROM batch_edit e LEFT JOIN employee em ON em.id = e.employee_id
                 WHERE e.batch_id = :id AND EXISTS (SELECT 1 FROM stock_balance s WHERE s.batch_id = e.batch_id AND s.branch_id = :b)
+                  AND (CAST(:all AS BOOLEAN) OR e.branch_id = :b)
                 ORDER BY e.created_at DESC, e.id DESC""")
-                .param("id", batchId).param("b", branchId)
+                .param("id", batchId).param("b", branchId).param("all", a.allBranches())
                 .query((rs, n) -> new BatchEditRow(rs.getTimestamp(1).toInstant(), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getObject(5, LocalDate.class), rs.getObject(6, LocalDate.class), rs.getObject(7, LocalDate.class),
                         rs.getObject(8, LocalDate.class), rs.getString(9)))
