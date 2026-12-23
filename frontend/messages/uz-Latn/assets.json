@@ -1,0 +1,117 @@
+{
+  "title": "Inventar",
+  "lead": "Korxona mol-mulki: kompyuter, mebel, uskuna — kimda va qayerda turgani.",
+  "add": "Buyum qoʻshish",
+  "search": "Nom, inventar raqami, xona yoki masʼul",
+  "fStatus": "Holat",
+  "fCategory": "Toifa",
+  "fBranch": "Filial",
+  "clear": "Filtrlarni tozalash",
+  "loading": "Yuklanmoqda…",
+  "emptyTitle": "Hali buyum yoʻq",
+  "emptyText": "Kompyuter, mebel va uskunalarni qoʻshing — kimga topshirilganini shu yerda kuzatasiz.",
+  "noResultsTitle": "Hech narsa topilmadi",
+  "noResultsText": "Qidiruv yoki filtrlarni oʻzgartiring.",
+  "truncated": "Faqat birinchi {n} ta buyum koʻrsatildi. Filtr bilan toraytiring.",
+  "summary": "{n} ta buyum · {total} soʻm",
+  "status": {
+    "IN_USE": "Ishlayapti",
+    "REPAIR": "Taʼmirda",
+    "WRITTEN_OFF": "Hisobdan chiqarilgan"
+  },
+  "col": {
+    "number": "Inventar raqami",
+    "name": "Nomi",
+    "category": "Toifa",
+    "place": "Joyi",
+    "holder": "Masʼul",
+    "cost": "Qiymati, soʻm",
+    "purchased": "Sotib olingan",
+    "status": "Holat"
+  },
+  "noHolder": "Hech kimda emas",
+  "kind": "Buyum",
+  "card": {
+    "details": "Maʼlumotlar",
+    "history": "Tarix",
+    "historyEmpty": "Hali harakat yoʻq",
+    "historyEmptyText": "Topshirish, qaytarish va holat oʻzgarishlari shu yerda koʻrinadi.",
+    "note": "Izoh",
+    "writtenOff": "Hisobdan chiqarilgan: {date}. Sabab: {reason}"
+  },
+  "move": {
+    "ISSUE": "Topshirildi: {to}",
+    "ISSUE_FROM": "Topshirildi: {from} → {to}",
+    "RETURN": "Qaytarildi: {from}",
+    "STATUS": "Holat: {from} → {to}",
+    "WRITE_OFF": "Hisobdan chiqarildi"
+  },
+  "act": {
+    "edit": "Tahrirlash",
+    "issue": "Xodimga topshirish",
+    "return": "Qaytarib olish",
+    "repair": "Taʼmirga berish",
+    "back": "Ishga qaytarish",
+    "writeOff": "Hisobdan chiqarish"
+  },
+  "form": {
+    "newTitle": "Yangi buyum",
+    "editTitle": "{number} — tahrirlash",
+    "number": "Inventar raqami",
+    "numberHint": "Masalan, INV-0012",
+    "name": "Nomi",
+    "nameHint": "Masalan, Noutbuk Lenovo ThinkPad",
+    "category": "Toifa",
+    "categoryHint": "Masalan, Kompyuter, Mebel, Uskuna",
+    "cost": "Qiymati",
+    "purchased": "Sotib olingan sana",
+    "branch": "Filial",
+    "room": "Xona / joy",
+    "roomHint": "Masalan, Buxgalteriya, 2-xona",
+    "note": "Izoh",
+    "save": "Saqlash",
+    "required": "Maydon toʻldirilmagan. Qiymatni kiriting.",
+    "costInvalid": "Summa notoʻgʻri. Faqat raqam, masalan 1 250 000,00.",
+    "dateInvalid": "Sana notoʻgʻri. KK.OO.YYYY koʻrinishida kiriting.",
+    "saved": "«{name}» saqlandi"
+  },
+  "issue": {
+    "title": "{name} — xodimga topshirish",
+    "employee": "Xodim",
+    "employeeHint": "Ismini yozing",
+    "note": "Izoh",
+    "noteHint": "Masalan, zaryadlovchi bilan",
+    "submit": "Topshirish",
+    "done": "Topshirildi: {name}"
+  },
+  "giveBack": {
+    "title": "{name} — qaytarib olish",
+    "text": "Buyum xodimdan ({holder}) qaytariladi va hech kimda boʻlmaydi.",
+    "note": "Izoh",
+    "submit": "Qaytarib olish",
+    "done": "Buyum qaytarib olindi"
+  },
+  "statusChange": {
+    "repairTitle": "{name} — taʼmirga berish",
+    "backTitle": "{name} — ishga qaytarish",
+    "note": "Izoh",
+    "noteHint": "Masalan, servis markazi, kutilgan muddat",
+    "submit": "Holatni oʻzgartirish",
+    "done": "Holat oʻzgartirildi"
+  },
+  "writeOff": {
+    "title": "{name} — hisobdan chiqarish",
+    "text": "Hisobdan chiqarilgan buyumni keyin oʻzgartirib yoki topshirib boʻlmaydi. Masʼul boʻlsa, buyum undan qaytariladi.",
+    "reason": "Sabab",
+    "reasonHint": "Masalan, ekrani singan, taʼmirlab boʻlmaydi",
+    "submit": "Hisobdan chiqarish",
+    "done": "Buyum hisobdan chiqarildi"
+  },
+  "employee": {
+    "title": "Xodimdagi buyumlar",
+    "empty": "Xodimda buyum yoʻq",
+    "count": "{n} ta buyum",
+    "leaving": "Xodim bloklangan: buyumlarni qaytarib oling yoki boshqa xodimga topshiring.",
+    "open": "Inventarda ochish"
+  }
+}
