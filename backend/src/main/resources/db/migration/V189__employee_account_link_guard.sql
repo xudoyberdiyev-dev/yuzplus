@@ -2,7 +2,7 @@
 -- Yangi xodim faqat yangi hisob oladi yoki shu kompaniyadagi aʼzoligi bor hisobga ulanadi; mavjud hisob maʼlumoti
 -- (parol, telefon) yangi xodim yozuvidan hech qachon ustidan yozilmaydi — xodim hisobdagi qiymatni oladi.
 
--- Login yangi xodim uchun yopiqmi: hisob bor va u platforma xodimiga tegishli yoki shu kompaniyada aʼzoligi yoʻq.
+-- Login yangi xodim uchun yopiqmi: hisob bor, lekin shu kompaniyada aʼzoligi yoʻq (platforma xodimi, boshqa kompaniya, bogʻlanmagan).
 CREATE OR REPLACE FUNCTION yuzplus_account_login_reserved(l text) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER AS $$
 DECLARE
     cid bigint := yuzplus_platform_company(current_schema());
@@ -11,8 +11,7 @@ BEGIN
         RETURN false;
     END IF;
     RETURN EXISTS (SELECT 1 FROM platform.account a WHERE a.login = l
-        AND (EXISTS (SELECT 1 FROM platform.platform_admin p WHERE p.account_id = a.id)
-             OR NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id = cid)));
+        AND NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = a.id AND m.company_id = cid));
 END
 $$;
 
@@ -30,8 +29,7 @@ BEGIN
     EXECUTE 'SELECT a.id, a.password_hash, a.must_change_password, a.phone FROM platform.account a WHERE a.login = $1'
         INTO aid, ahash, amust, aphone USING NEW.login;
     IF aid IS NOT NULL THEN
-        IF EXISTS (SELECT 1 FROM platform.platform_admin p WHERE p.account_id = aid)
-                OR NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = aid AND m.company_id = cid) THEN
+        IF NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.account_id = aid AND m.company_id = cid) THEN
             RAISE EXCEPTION USING ERRCODE = 'unique_violation', CONSTRAINT = 'employee_login_uq',
                 MESSAGE = 'login band: ' || NEW.login;
         END IF;
