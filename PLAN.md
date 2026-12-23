@@ -354,7 +354,7 @@ Hozirgi ilova imkoniyatlarining hammasi saqlanadi (mobile/messages/uz-Latn.json 
 ## 🔴 NAVBAT — HV DAN KEYIN (egasi 21.12.2026 00:10: «1 dan 4 gacha tasdiqlayman, qilaver; qolganlari haqida keyin javob beraman; hammasi boʻlgach menga ayt»)
 **👥 22.12.2026 16:29 dan — IKKI OQIM (egasi: «agentlarni koʻpaytir»; qoidasi CLAUDE.md → «Parallel jamoa»):**
 - **A oqim:** 4-band — SA (SA2 → SA3 → SA4; `platform` moduli, `/admin`, `P…` migratsiyalar).
-- **B oqim:** 5-band — INT-0 → INT-1 (`integration` moduli, Sozlamalar → Integratsiyalar, `V…` migratsiyalar; soxta server bilan, haqiqiy kalitsiz). **INT-1 dan ochiq ish qolmagach → V2-M3 Buxgalteriya paneli (TASDIQLANDI — egasi 23.12.2026 12:10) → V2-M2 Masʼul menejer (TASDIQLANDI — egasi 23.12.2026 12:14).** M3: Faqat oʻqish: mavjud maʼlumotdan yigʻma sahifa; yangi biznes qoidasi va pul harakati YOʻQ. Qolgan 25 ta ish — egasi bugun kechgacha javob beradi (qaror hujjati https://claude.ai/artifact/YRAEU7zXsuduUVTS2jdoaz), javobsiz BOSHLANMAYDI.
+- **B oqim:** 5-band — INT-0 → INT-1 (`integration` moduli, Sozlamalar → Integratsiyalar, `V…` migratsiyalar; soxta server bilan, haqiqiy kalitsiz). **INT-1 dan ochiq ish qolmagach → V2-M3 Buxgalteriya paneli (TASDIQLANDI — egasi 23.12.2026 12:10) → V2-M2 Masʼul menejer (TASDIQLANDI — egasi 23.12.2026 12:14) → TK-10 Ertalabki Telegram xulosa (TASDIQLANDI — egasi 23.12.2026 12:18).** M3: Faqat oʻqish: mavjud maʼlumotdan yigʻma sahifa; yangi biznes qoidasi va pul harakati YOʻQ. Qolgan 24 ta ish — egasi bugun kechgacha javob beradi (qaror hujjati https://claude.ai/artifact/YRAEU7zXsuduUVTS2jdoaz), javobsiz BOSHLANMAYDI.
 - Tegishish nuqtasi: modul/tarif kalitlari (`CompanyModule`, `platform.tariff`) — faqat A oqim oʻzgartiradi, B kerak boʻlsa boshqaruvchiga aytadi.
 
 HV tugagach oynalar shu tartibda ishlaydi (bir oqim ichida biri tugamaguncha keyingisiga oʻtilmaydi; HT-1 yakuni/HT-2 va DOP — egasi maʼlumoti kelsa, navbatdan oldin qoʻshiladi):
@@ -449,7 +449,7 @@ Pul:
 - TK-8 ~~Mijozga qarz eslatmasi Telegram orqali~~ → **B2B (V3/V4) ga koʻchirildi** (egasi 19.12.2026 11:16).
 - TK-9 Tannarxdan past sotuv → direktor tasdigʻi. SPEC ruxsat/narx qoidasiga tegadi → egasi bilan kelishiladi.
 Rahbar:
-- TK-10 ★ pilotdan oldin — Ertalabki Telegram xulosa direktorga (08:00: savdo, tushum, muddati oʻtgan qarz, tugagan tovar, tasdiq kutayotganlar).
+- TK-10 ★ (✅ TASDIQLANDI egasi 23.12.2026 12:18 — NAVBAT, B oqim, M2 dan keyin; kechki `TelegramDailyReport` (Q12-5) yoniga: oʻsha qabul qiluvchilar sozlamasi, alohida yoqish/vaqt — standart 08:00 Toshkent, kuniga bir marta, mijoz nomlarisiz; kechagi kun maʼlumoti) — Ertalabki Telegram xulosa direktorga (08:00: savdo, tushum, muddati oʻtgan qarz, tugagan tovar, tasdiq kutayotganlar).
 - TK-11 ★ Xarid tavsiyasi (Oʻrtacha sotuv asosida «necha kunda tugaydi» → taʼminotchiga buyurtma loyihasi).
 - TK-12 Filiallar reytingi (savdo, qarz yigʻish %, yetkazish tezligi).
 Xodimlar va oʻqitish:
