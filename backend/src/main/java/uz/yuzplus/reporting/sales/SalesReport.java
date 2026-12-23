@@ -173,14 +173,14 @@ class SalesReport {
         // boshqa guruhlarda ham buyurtma bitta mijoz/operator/filialga tegishli.
         SalesRow total = row("", "Jami", orders, sales, discount, returns, salesVat, returnsVat, cost, canSeeCost, null);
         return new SalesReportView(f, t, branchId, g, g2, mine != null, paymentType, regionId, canSeeCost, rows, total, truncated,
-                mf.managerId(), mf.none(), withManager ? managers(f, t, branchId, mine) : null);
+                mf.managerId(), mf.none(), withManager ? managers(jdbc, f, t, branchId, mine) : null);
     }
 
     /**
      * V2-M2: filtr tanlovi — shu davrda hisobot doirasidagi (filial, reports.own) sotuv/qaytarish buyurtmalariga yozilgan menejerlar.
      * Hisobot qatorlaridagi ismlar bilan bir doira: boshqa buyurtmalar menejerlari koʻrsatilmaydi.
      */
-    private List<SalesManagerOption> managers(LocalDate f, LocalDate t, Long branchId, Long mine) {
+    static List<SalesManagerOption> managers(JdbcClient jdbc, LocalDate f, LocalDate t, Long branchId, Long mine) {
         return jdbc.sql("""
                 SELECT e.id, e.full_name FROM employee e
                 WHERE e.id IN (

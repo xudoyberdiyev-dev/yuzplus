@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -53,22 +55,32 @@ class ProductSalesReport {
     public record ProductSalesView(LocalDate from, LocalDate to, @Schema(nullable = true) Long branchId,
             @Schema(nullable = true) Long customerId, @Schema(nullable = true) Long categoryId,
             @Schema(nullable = true) Long manufacturerId, GroupBy groupBy, boolean mineOnly, boolean costVisible, List<ProductSalesRow> rows,
-            ProductSalesRow total, boolean truncated) {}
+            ProductSalesRow total, boolean truncated,
+            @Schema(nullable = true, description = "V2-M2: qoʻllangan menejer filtri (buyurtmaga yozilgan masʼul, xodim id)") Long managerId,
+            @Schema(description = "V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi") boolean noManager,
+            @Schema(nullable = true, description = "V2-M2: filtr uchun menejerlar (shu davr va doiradagi buyurtmalardan); kalit oʻchiq — null")
+            List<SalesReport.SalesManagerOption> managers) {}
 
     private record Raw(String k, String name, String code, int qs, int qr, BigDecimal sales, BigDecimal returns, BigDecimal vat,
             BigDecimal cost) {}
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final Features features;
 
-    ProductSalesReport(JdbcClient jdbc, Clock clock) {
+    ProductSalesReport(JdbcClient jdbc, Clock clock, Features features) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.features = features;
     }
 
+    /** V2-M2: {@code managerId} / {@code noManager} — buyurtmaga yozilgan masʼul boʻyicha filtr; «Yangi imkoniyatlar» oʻchiq — eʼtiborsiz. */
     @Transactional(readOnly = true)
     public ProductSalesView report(Actor actor, Long requestedBranch, LocalDate from, LocalDate to, GroupBy groupBy, Long customerId,
-            Long categoryId, Long manufacturerId, boolean fullScope, boolean canSeeCost) {
+            Long categoryId, Long manufacturerId, Long managerId, boolean noManager, boolean fullScope, boolean canSeeCost) {
+        boolean withManager = features.isOn(Feature.NEW_FEATURES);
+        Long mgId = withManager && !noManager ? managerId : null;
+        boolean mgNone = withManager && noManager;
         Long branchId = requestedBranch == null && !actor.allBranches() ? actor.branchId() : requestedBranch;
         if (branchId == null ? !actor.allBranches() : !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
@@ -94,6 +106,7 @@ class ProductSalesReport {
                     WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t
                       AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                       AND (CAST(:c AS BIGINT) IS NULL OR s.customer_id = :c)
+                      AND (CAST(:mg AS BIGINT) IS NULL OR o.manager_employee_id = :mg) AND (NOT :nomg OR o.manager_employee_id IS NULL)
                     UNION ALL
                     SELECT l.product_id, 0, l.qty, 0, l.amount, -l.vat_amount,
                            -(CASE WHEN br.vat_payer THEN round(yuzplus_qty_amount(l.cost, l.qty, l.product_id) * 100 / (100 + l.vat_rate), 2) ELSE yuzplus_qty_amount(l.cost, l.qty, l.product_id) END)
@@ -102,6 +115,7 @@ class ProductSalesReport {
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t
                       AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                       AND (CAST(:c AS BIGINT) IS NULL OR r.customer_id = :c)
+                      AND (CAST(:mg AS BIGINT) IS NULL OR o.manager_employee_id = :mg) AND (NOT :nomg OR o.manager_employee_id IS NULL)
                 )
                 SELECT %s AS k, %s AS name, %s AS code, sum(x.qs) AS qs, sum(x.qr) AS qr, sum(x.sales) AS sales, sum(x.returns) AS returns,
                        sum(x.vat) AS vat, sum(x.cost) AS cost
@@ -112,6 +126,7 @@ class ProductSalesReport {
                 GROUP BY 1, 2, 3 ORDER BY sum(x.sales) - sum(x.returns) DESC, 2 LIMIT :lim""".formatted(g.key, g.name, g.code))
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine).param("c", customerId)
                 .param("cat", categoryId).param("mf", manufacturerId).param("lim", MAX_ROWS + 1)
+                .param("mg", mgId).param("nomg", mgNone)
                 .query((rs, n) -> new Raw(rs.getString("k"), rs.getString("name"), rs.getString("code"), rs.getInt("qs"), rs.getInt("qr"),
                         rs.getBigDecimal("sales"), rs.getBigDecimal("returns"), rs.getBigDecimal("vat"), rs.getBigDecimal("cost")))
                 .list();
@@ -137,7 +152,7 @@ class ProductSalesReport {
                 .toList();
         ProductSalesRow total = row("", "Jami", null, qs, qr, sales, returns, vat, cost, canSeeCost);
         return new ProductSalesView(f, t, branchId, customerId, categoryId, manufacturerId, g, mine != null, canSeeCost, rows, total,
-                truncated);
+                truncated, mgId, mgNone, withManager ? SalesReport.managers(jdbc, f, t, branchId, mine) : null);
     }
 
     static ProductSalesRow row(String k, String name, String code, int qs, int qr, Money sales, Money returns, Money vat, Money cost,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { managerOptions, managerQuery, NO_MANAGER } from "./manager-filter";
+import { productSalesExportHref } from "./product-sales-report";
 import { availableGroups, salesExportHref } from "./sales-report";
 
 describe("V2-M2 menejer filtri", () => {
@@ -45,5 +46,11 @@ describe("V2-M2 menejer filtri", () => {
     const plain = salesExportHref(base);
     expect(plain).not.toContain("manager");
     expect(plain).toContain("groupBy=MANAGER");
+  });
+
+  it("mahsulotlar savdosi eksportida menejer filtri", () => {
+    const base = { branchId: null, from: "2026-12-01", to: "2026-12-24", groupBy: "PRODUCT" as const };
+    expect(productSalesExportHref({ ...base, manager: { managerId: 9 } })).toContain("managerId=9");
+    expect(productSalesExportHref({ ...base, manager: {} })).not.toContain("anager");
   });
 });

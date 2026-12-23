@@ -16045,6 +16045,12 @@ export interface components {
             /** Format: int32 */
             score?: number;
         };
+        /** @description V2-M2: menejer filtri tanlovi */
+        DebtManagerOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         DebtRange: {
             high: string;
             low: string;
@@ -16057,19 +16063,19 @@ export interface components {
             groupDebt: string;
             /** @description Guruh ichidagi qarz juftliklari (faqat musbat) — «Guruh ichidagini yashirish» oʻchirilganda qator */
             groupRows: components["schemas"]["GroupDebtRow"][];
-            rows: components["schemas"]["DebtRow"][];
-            /** Format: date */
-            today: string;
-            totals: components["schemas"]["Buckets"];
-            /** @description V2-M2: menejer filtri tanlovi — hisobotdagi (filtrsiz) qarzdor mijozlarning masʼullari; kalit oʻchiq yoki YB — null */
-            managers?: components["schemas"]["DebtManagerOption"][];
             /**
              * Format: int64
              * @description V2-M2: qoʻllangan menejer filtri (xodim id)
              */
             managerId?: number;
+            /** @description V2-M2: menejer filtri tanlovi — hisobotdagi (filtrsiz) qarzdor mijozlarning masʼullari; kalit oʻchiq yoki YB — null */
+            managers?: components["schemas"]["DebtManagerOption"][];
             /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
             noManager: boolean;
+            rows: components["schemas"]["DebtRow"][];
+            /** Format: date */
+            today: string;
+            totals: components["schemas"]["Buckets"];
         };
         DebtRequest: {
             customer: string;
@@ -16110,6 +16116,13 @@ export interface components {
             creditLimit?: string;
             /** Format: date */
             lastPayment?: string;
+            /** @description V2-M2: mijozning hozirgi masʼul menejeri (ism) */
+            manager?: string;
+            /**
+             * Format: int64
+             * @description V2-M2: mijozning hozirgi masʼul menejeri (xodim id); kalit oʻchiq yoki masʼuli yoʻq — null
+             */
+            managerId?: number;
             /** Format: int32 */
             maxOverdueDays: number;
             name: string;
@@ -16126,13 +16139,6 @@ export interface components {
             /** @description Mijoz: savdo zonasi (O6; filial tanlanmasa — barcha filiallardagilar) */
             salesZone?: string;
             tin: string;
-            /**
-             * Format: int64
-             * @description V2-M2: mijozning hozirgi masʼul menejeri (xodim id); kalit oʻchiq yoki masʼuli yoʻq — null
-             */
-            managerId?: number;
-            /** @description V2-M2: mijozning hozirgi masʼul menejeri (ism) */
-            manager?: string;
         };
         DebtSources: {
             driverTotal: string;
@@ -21332,9 +21338,18 @@ export interface components {
             from: string;
             /** @enum {string} */
             groupBy: "PRODUCT" | "CATEGORY" | "MANUFACTURER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (buyurtmaga yozilgan masʼul, xodim id)
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar (shu davr va doiradagi buyurtmalardan); kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             /** Format: int64 */
             manufacturerId?: number;
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             rows: components["schemas"]["ProductSalesRow"][];
             /** Format: date */
             to: string;
@@ -22969,6 +22984,11 @@ export interface components {
             /** Format: int32 */
             docs: number;
         };
+        SalesManagerOption: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         SalesPlan: {
             active: boolean;
             /** Format: date */
@@ -23018,7 +23038,16 @@ export interface components {
             groupBy: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
             /** @enum {string} */
             groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi buyurtmalarga yozilganlar; kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             /** @enum {string} */
             paymentType?: "CASH" | "TRANSFER" | "ONLINE";
             /** Format: int64 */
@@ -23028,15 +23057,6 @@ export interface components {
             to: string;
             total: components["schemas"]["SalesRow"];
             truncated: boolean;
-            /**
-             * Format: int64
-             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
-             */
-            managerId?: number;
-            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
-            noManager: boolean;
-            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi buyurtmalarga yozilganlar; kalit oʻchiq — null */
-            managers?: components["schemas"]["SalesManagerOption"][];
         };
         SalesRow: {
             /** @description Guruh 2 (groupBy2) bo'yicha ichki qatorlar; groupBy2 berilmasa — null */
@@ -25695,17 +25715,6 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
-        };
-        SalesManagerOption: {
-            /** Format: int64 */
-            id: number;
-            name: string;
-        };
-        /** @description V2-M2: menejer filtri tanlovi */
-        DebtManagerOption: {
-            /** Format: int64 */
-            id: number;
-            name: string;
         };
     };
     responses: never;
@@ -28692,7 +28701,9 @@ export interface operations {
         parameters: {
             query?: {
                 branchId?: number;
+                /** @description V2-M2: mijozning hozirgi masʼul menejeri (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
                 managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq mijozlar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
                 noManager?: boolean;
             };
             header?: never;
@@ -39203,6 +39214,10 @@ export interface operations {
                 customerId?: number;
                 categoryId?: number;
                 manufacturerId?: number;
+                /** @description V2-M2: buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -39231,6 +39246,8 @@ export interface operations {
                 customerId?: number;
                 categoryId?: number;
                 manufacturerId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -39309,7 +39326,9 @@ export interface operations {
                 groupBy2?: "CUSTOMER" | "OPERATOR" | "BRANCH" | "DAY" | "REGION" | "SALES_ZONE" | "PAYMENT_TYPE" | "WEEK" | "MONTH" | "MANAGER";
                 paymentType?: "CASH" | "TRANSFER" | "ONLINE";
                 regionId?: number;
+                /** @description V2-M2: buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
                 managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
                 noManager?: boolean;
             };
             header?: never;
