@@ -24,6 +24,23 @@ export type InvoiceFilter = {
   q: string;
 };
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** V2-M3: Buxgalteriya panelidan oʻtish — `?status=pending|sent|all&from=YYYY-MM-DD&to=YYYY-MM-DD` (berilmasa — «Kutilayotgan»). */
+export function invoiceFilterFromParams(p: Pick<URLSearchParams, "get">): InvoiceFilter {
+  const raw = p.get("status")?.toUpperCase();
+  const status: InvoiceTaskStatus | null = raw === "ALL" ? null : raw === "SENT" ? "SENT" : "PENDING";
+  const from = p.get("from");
+  const to = p.get("to");
+  return {
+    status,
+    branchId: null,
+    from: from && ISO_DAY.test(from) ? from : null,
+    to: to && ISO_DAY.test(to) ? to : null,
+    q: "",
+  };
+}
+
 function query(f: InvoiceFilter) {
   return {
     status: f.status ?? undefined,

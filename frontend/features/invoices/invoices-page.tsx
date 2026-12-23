@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleCheck, FileSpreadsheet, FileText, Hourglass, Printer, Send, Upload } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -27,6 +28,7 @@ import {
   INVOICES_SEND,
   INVOICES_VIEW,
   invoiceCodesUrl,
+  invoiceFilterFromParams,
   invoicePdfUrl,
   invoiceXlsxUrl,
   uploadInvoiceFile,
@@ -59,7 +61,8 @@ export function InvoicesPage() {
   const t = useTranslations("invoices");
   const me = useMe();
   const branches = useBranchList();
-  const [f, setF] = useState<InvoiceFilter>({ status: "PENDING", branchId: null, from: null, to: null, q: "" });
+  const params = useSearchParams();
+  const [f, setF] = useState<InvoiceFilter>(() => invoiceFilterFromParams(params));
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<PageSize>(50);
   const [sending, setSending] = useState<InvoiceTask | null>(null);

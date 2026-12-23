@@ -207,6 +207,7 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
           [
             "cashBank→/cash",
             "invoices→/invoices",
+            "accounting→/accounting",
             "debts→/debts/customers",
           ],
         ],
@@ -238,7 +239,7 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
         ],
       ]
     `);
-    expect(v2keys(director, "director")).toHaveLength(26);
+    expect(v2keys(director, "director")).toHaveLength(27); // +V2-M3 «Buxgalteriya»
     expect(keys(director, "director").length).toBeGreaterThan(v2keys(director, "director").length);
   });
 
