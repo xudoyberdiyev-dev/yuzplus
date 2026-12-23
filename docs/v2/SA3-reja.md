@@ -70,3 +70,12 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   `POST /api/platform/payments/{id}/refund` (billing.manage): sabab majburiy, avans yetmasa — teskari taqsimot. Kompaniyalar roʻyxatida
   `paymentOverdueDays` («Toʻlov kutilmoqda»). IT: `PlatformBillingIT` (+4 test). **Ochiq:** 31-kun anchori (31.01 → 28.02 → 28.03 siljiydi) — keyin;
   avto-toʻxtatilgan kompaniyani qarz toʻlanmaguncha yoqishni taqiqlash kerakmi — egasiga savol (hozir Qoidalar boʻyicha faqat Egasi/Buxgalter).
+- 23.12 06:00 oyna (A oqim, `ish/a-sa3-2`, tekshiruv tuzatishlari): (1) avto-faktura muddati = **max(davr boshi, bugun + 5)** — kechikib
+  chiqarilsa ham oʻtgan muddat boʻlmaydi; muddat davr oxiridan oshsa (davrning oxirgi 5 kuni / davr oʻtgan) — chiqarilmaydi, qoʻlda. (2) ikkala
+  kunlik vazifa `yuzplus.billing.auto-suspend.enabled` / `auto-invoice.enabled` (env `YUZPLUS_BILLING_AUTO_SUSPEND` / `_AUTO_INVOICE`) ortida,
+  **standart oʻchiq**; avto-faktura faqat kamida bitta qoʻlda (`billing_invoice.auto = false`, bekor qilinmagan) hisob-fakturasi bor kompaniyaga
+  (sinovdagiga ham — birinchisi doim qoʻlda). (3) SUSPENDED ga avto-faktura chiqmaydi; **imtiyoz** `company.billing_suspend_not_before`: qoʻlda
+  qayta yoqilganda (SUSPENDED → ACTIVE) = bugun + 14, toʻxtatish sanasi = max(muddat + 14, imtiyoz). (4) qaytarish toʻlangan hisob-fakturani
+  qayta ochsa — javob `BillingRefundResult {payment, reopenedInvoices, suspendNotBefore, warning}` (`billing.refundReopened`, 3 til; frontend
+  `platform.billingRefundReopened` — SA3-3 UI uchun) va shu imtiyoz (bugun + 14). P11 da 2 ustun; IT: `reactivationGrace`, `refundReopensOldInvoiceWithGrace`,
+  `autoMonthlyInvoice` qayta yozildi; `BillingScheduleTest`.

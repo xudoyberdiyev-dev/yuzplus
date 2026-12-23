@@ -7207,7 +7207,7 @@ export interface paths {
         put?: never;
         /**
          * SA3-2: toʻlovni qaytarish
-         * @description Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409.
+         * @description Qisman yoki toʻliq; sabab majburiy; alohida yozuv (toʻlov oʻzgarmaydi). Avans yetmasa — toʻlov taqsimoti teskari yozuv bilan qaytariladi (hisob-faktura qayta ochiladi). Toʻlovdan ortiq — 409. Toʻliq toʻlangan hisob-faktura qayta ochilsa — `reopenedInvoices`, `warning` va 14 kunlik avto-toʻxtatish imtiyozi.
          */
         post: operations["refund"];
         delete?: never;
@@ -13763,7 +13763,7 @@ export interface components {
             stage: "PAYMENT_AWAITED" | "WARNING" | "SUSPEND_DUE" | "SUSPENDED";
             /**
              * Format: date
-             * @description Avto-toʻxtatish sanasi: eng eski muddat + 14 kun
+             * @description Avto-toʻxtatish sanasi: max(eng eski muddat + 14 kun, qayta yoqish/qaytarish imtiyozi)
              */
             suspendOn: string;
         };
@@ -13854,6 +13854,18 @@ export interface components {
             reason: string;
             /** Format: date */
             refundedOn: string;
+        };
+        BillingRefundResult: {
+            payment: components["schemas"]["BillingPayment"];
+            /** @description Qaytarish natijasida qayta ochilgan (avval toʻliq toʻlangan) hisob-fakturalar; boʻsh — ogohlantirish yoʻq */
+            reopenedInvoices: components["schemas"]["ReopenedInvoice"][];
+            /**
+             * Format: date
+             * @description Qayta ochilgan boʻlsa: avto-toʻxtatish shu sanadan oldin emas (bugun + 14)
+             */
+            suspendNotBefore?: string;
+            /** @description Ogohlantirish matni (soʻrov tilida); qayta ochilmagan — null */
+            warning?: string;
         };
         BillingSummary: {
             /** @description Taqsimlanmagan toʻlovlar */
@@ -22157,6 +22169,20 @@ export interface components {
         };
         RenameZoneRequest: {
             name: string;
+        };
+        ReopenedInvoice: {
+            /**
+             * Format: int64
+             * @description Muddatdan necha kun oʻtgan (Toshkent); oʻtmagan — 0
+             */
+            daysOverdue: number;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int64 */
+            id: number;
+            number: string;
+            /** @description Qaytarishdan keyingi qoldiq, soʻm */
+            remaining: string;
         };
         ReplyPreview: {
             deleted: boolean;
@@ -35486,7 +35512,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BillingPayment"];
+                    "application/json": components["schemas"]["BillingRefundResult"];
                 };
             };
         };
