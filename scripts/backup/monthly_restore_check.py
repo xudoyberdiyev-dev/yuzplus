@@ -199,7 +199,7 @@ def build_message(state: dict) -> str:
     run_url = os.environ.get("RUN_URL", "")
     status = state.get("status")
     if status == "token_missing":
-        return ("⏸ 100+: oylik zaxiradan tiklash sinovi oʻtkazilmadi — RAILWAY_RESTORE_TOKEN kutilmoqda "
+        return ("⏸ 100+: oylik zaxiradan tiklash sinovi oʻtkazilmadi — token kutilmoqda: RAILWAY_RESTORE_TOKEN "
                 "(GitHub → Settings → Secrets → Actions; yoʻriqnoma: docs/zaxira-tiklash.md → «Oylik avtomatik sinov»).")
     lines: list[str] = []
     cmp = state.get("comparison") or {}
