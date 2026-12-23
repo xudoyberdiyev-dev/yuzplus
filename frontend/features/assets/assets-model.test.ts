@@ -1,13 +1,29 @@
 import { describe, expect, it } from "vitest";
 import uz from "@/messages/uz-Latn/assets.json";
 import ru from "@/messages/ru/assets.json";
-import { ASSET_STATUSES, assetStatus, dayText, movementText, placeLabel, totalCost } from "./assets-model";
+import { ASSET_STATUSES, assetStatus, dayText, movementText, placeLabel, canHold, validateAssetForm } from "./assets-model";
 
 describe("V2-M1 inventar modeli", () => {
-  it("qiymatlar yigʻindisi tiyingacha aniq (float yoʻq)", () => {
-    expect(totalCost([])).toBe("0.00");
-    expect(totalCost([{ cost: "0.10" }, { cost: "0.20" }])).toBe("0.30");
-    expect(totalCost([{ cost: "1250000.50" }, { cost: "99999999999999.99" }])).toBe("100000001250000.49");
+  it("shakl: boʻsh maydonlar majburiy, manfiy yoki notoʻgʻri qiymat rad etiladi", () => {
+    const ok = { invNumber: "INV-1", name: "Noutbuk", category: "Kompyuter", cost: "1250000.50", branchId: "3" };
+    expect(validateAssetForm(ok)).toEqual({});
+    expect(validateAssetForm({ ...ok, cost: "0.00" })).toEqual({});
+    expect(validateAssetForm({ invNumber: " ", name: "", category: "", cost: "", branchId: null })).toEqual({
+      invNumber: "required",
+      name: "required",
+      category: "required",
+      cost: "required",
+      branchId: "required",
+    });
+    expect(validateAssetForm({ ...ok, cost: "-5.00" })).toEqual({ cost: "costInvalid" });
+    expect(validateAssetForm({ ...ok, cost: "12a" })).toEqual({ cost: "costInvalid" });
+  });
+
+  it("topshirish: faqat buyum filiali yoki barcha filiallar xodimi", () => {
+    expect(canHold({ branchId: 3, allBranches: false }, 3)).toBe(true);
+    expect(canHold({ branchId: 4, allBranches: false }, 3)).toBe(false);
+    expect(canHold({ branchId: null, allBranches: true }, 3)).toBe(true);
+    expect(canHold({ branchId: undefined, allBranches: false }, 3)).toBe(false);
   });
 
   it("joyi: filial va xona", () => {

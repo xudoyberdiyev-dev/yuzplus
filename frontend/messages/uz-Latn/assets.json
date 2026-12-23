@@ -7,6 +7,8 @@
   "fCategory": "Toifa",
   "fBranch": "Filial",
   "clear": "Filtrlarni tozalash",
+  "holderChip": "Masʼul: {name}",
+  "holderUnknown": "tanlangan xodim",
   "loading": "Yuklanmoqda…",
   "emptyTitle": "Hali buyum yoʻq",
   "emptyText": "Kompyuter, mebel va uskunalarni qoʻshing — kimga topshirilganini shu yerda kuzatasiz.",
@@ -112,6 +114,7 @@
     "empty": "Xodimda buyum yoʻq",
     "count": "{n} ta buyum",
     "leaving": "Xodim bloklangan: buyumlarni qaytarib oling yoki boshqa xodimga topshiring.",
-    "open": "Inventarda ochish"
+    "open": "Inventarda ochish",
+    "emptyText": "Xodimga buyum topshirilsa, shu yerda koʻrinadi. Topshirish — Inventar boʻlimidagi buyum kartasidan."
   }
 }

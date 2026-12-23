@@ -40,6 +40,14 @@ END;
 $$;
 CREATE TRIGGER asset_guard BEFORE UPDATE OR DELETE ON asset FOR EACH ROW EXECUTE FUNCTION yuzplus_asset_guard();
 
+-- TRUNCATE (qatorlik triggerlarni chetlab oʻtadi) ham taqiqlanadi — buyumlar va tarix yaxlit saqlanadi.
+CREATE FUNCTION yuzplus_asset_no_truncate() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION '%: tozalab (TRUNCATE) boʻlmaydi', TG_TABLE_NAME USING ERRCODE = 'check_violation';
+END;
+$$;
+CREATE TRIGGER asset_no_truncate BEFORE TRUNCATE ON asset FOR EACH STATEMENT EXECUTE FUNCTION yuzplus_asset_no_truncate();
+
 -- Harakat jurnali: ISSUE — xodimga topshirildi (prev_employee_id — oldingi masʼul, boʻlsa), RETURN — qaytarildi,
 -- STATUS — holat oʻzgardi (ishlayapti ↔ taʼmirda), WRITE_OFF — hisobdan chiqarildi. Faqat qoʻshiladi.
 CREATE TABLE asset_movement (
@@ -67,6 +75,8 @@ END;
 $$;
 CREATE TRIGGER asset_movement_append_only BEFORE UPDATE OR DELETE ON asset_movement
     FOR EACH ROW EXECUTE FUNCTION yuzplus_asset_movement_append_only();
+CREATE TRIGGER asset_movement_no_truncate BEFORE TRUNCATE ON asset_movement
+    FOR EACH STATEMENT EXECUTE FUNCTION yuzplus_asset_no_truncate();
 
 -- Ruxsatlar: koʻrish va boshqarish — standart faqat Direktor va Bosh administrator (boshqa rolga egasi beradi).
 INSERT INTO permission (key, module, description, grp, kind, page) VALUES

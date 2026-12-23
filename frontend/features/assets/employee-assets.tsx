@@ -44,7 +44,7 @@ export function EmployeeAssets({ employeeId, blocked }: { employeeId: number; bl
       ) : items.isLoading ? (
         <p className="px-5 py-4 text-text-secondary">{t("loading")}</p>
       ) : rows.length === 0 ? (
-        <EmptyState icon={Armchair} title={t("employee.empty")} description={t("emptyText")} />
+        <EmptyState icon={Armchair} title={t("employee.empty")} description={t("employee.emptyText")} />
       ) : (
         <>
           {blocked ? (

@@ -7,13 +7,13 @@ import { Alert } from "@/components/ui/alert";
 import { DayField } from "@/components/ui/day-field";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { TextField, parseAmount } from "@/components/ui/text-field";
+import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import type { AssetRow } from "./assets-model";
+import { canHold, validateAssetForm, type AssetFormValues, type AssetRow } from "./assets-model";
 
 type Branch = components["schemas"]["AssetBranch"];
 
@@ -57,12 +57,13 @@ export function AssetFormModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const err = describeError(error);
-  const req = (v: string | null) => (touched && !v?.trim() ? t("form.required") : undefined);
+  const invalid = validateAssetForm({ invNumber, name, category, cost, branchId });
+  const req = (f: keyof AssetFormValues) =>
+    touched && invalid[f] ? t(invalid[f] === "costInvalid" ? "form.costInvalid" : "form.required") : undefined;
 
   async function save() {
     setTouched(true);
-    const amount = parseAmount(cost);
-    if (!invNumber.trim() || !name.trim() || !category.trim() || !cost.trim() || !branchId || !amount || amount.startsWith("-")) return;
+    if (Object.keys(invalid).length > 0) return;
     setSaving(true);
     setError(null);
     try {
@@ -71,7 +72,7 @@ export function AssetFormModal({
         invNumber: invNumber.trim(),
         name: name.trim(),
         category: category.trim(),
-        cost: amount,
+        cost: cost.trim(),
         purchasedOn: purchasedOn ?? undefined,
         branchId: Number(branchId),
         room: room.trim() || undefined,
@@ -110,7 +111,7 @@ export function AssetFormModal({
             placeholder={t("form.numberHint")}
             maxLength={40}
             required
-            error={err.fields.invNumber ?? req(invNumber)}
+            error={err.fields.invNumber ?? req("invNumber")}
           />
           <TextField
             label={t("form.category")}
@@ -120,7 +121,7 @@ export function AssetFormModal({
             maxLength={80}
             required
             list="asset-categories"
-            error={err.fields.category ?? req(category)}
+            error={err.fields.category ?? req("category")}
           />
         </div>
         <datalist id="asset-categories">
@@ -135,7 +136,7 @@ export function AssetFormModal({
           placeholder={t("form.nameHint")}
           maxLength={200}
           required
-          error={err.fields.name ?? req(name)}
+          error={err.fields.name ?? req("name")}
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
@@ -145,11 +146,7 @@ export function AssetFormModal({
             onChange={setCost}
             suffix="soʻm"
             required
-            error={
-              err.fields.cost ??
-              req(cost) ??
-              (touched && cost.trim() && (parseAmount(cost) ?? "-").startsWith("-") ? t("form.costInvalid") : undefined)
-            }
+            error={err.fields.cost ?? req("cost")}
           />
           <DayField label={t("form.purchased")} value={purchasedOn} onApply={setPurchased} invalid={t("form.dateInvalid")} />
         </div>
@@ -160,7 +157,7 @@ export function AssetFormModal({
             onChange={setBranchId}
             required
             options={branches.map((b) => ({ value: String(b.id), label: b.name }))}
-            error={err.fields.branchId ?? req(branchId)}
+            error={err.fields.branchId ?? req("branchId")}
           />
           <TextField label={t("form.room")} value={room} onChange={setRoom} placeholder={t("form.roomHint")} maxLength={120} />
         </div>
@@ -263,7 +260,7 @@ export function AssetActionModal({ asset, action, onClose }: { asset: AssetRow; 
             placeholder={t("issue.employeeHint")}
             loading={holders.isLoading}
             options={(holders.data ?? [])
-              .filter((h) => h.id !== asset.holderId)
+              .filter((h) => h.id !== asset.holderId && canHold(h, asset.branchId))
               .map((h) => ({ value: String(h.id), label: h.fullName, sub: h.branchName ? `${h.roleName} · ${h.branchName}` : h.roleName }))}
             error={err.fields.employeeId ?? (touched && !employee ? t("form.required") : undefined)}
           />

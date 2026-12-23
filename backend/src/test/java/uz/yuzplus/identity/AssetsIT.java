@@ -162,6 +162,13 @@ class AssetsIT {
         send(director, "POST", URL, asset("INV2-" + tag, b, "-5")).andExpect(status().isBadRequest());
         send(director, "POST", URL, asset("INV2-" + tag, b, "100").replace("2026-03-15", "2999-01-01"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("assets.dateFuture"));
+        // Qiymat minglar ajratgichi bilan (oddiy boʻsh joy va U+00A0) — qabul qilinadi
+        send(director, "POST", URL, asset("INVS-" + tag, b, "1 250 000,50")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.asset.cost").value("1250000.50"));
+        send(director, "POST", URL, asset("INVN-" + tag, b, "1\u00A0250\u00A0000,50")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.asset.cost").value("1250000.50"));
+        send(director, "POST", URL, asset("INV5-" + tag, b, "12a")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("validation.money"));
         // Begona filialga qoʻshib boʻlmaydi
         send(director, "POST", URL, asset("INV3-" + tag, other, "100")).andExpect(status().isNotFound());
 
@@ -230,14 +237,27 @@ class AssetsIT {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(1))
                 .andExpect(jsonPath("$.categories[0]").value("Kompyuter"));
         mvc.perform(get(URL + "?status=IN_USE&q=" + tag).cookie(director.cookie()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(2));
+        // Jami — butun filtr boʻyicha serverda: 1 300 000,00 + 2 × 1 250 000,50
+        mvc.perform(get(URL + "?q=" + tag).cookie(director.cookie()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(3))
+                .andExpect(jsonPath("$.totalCount").value(3)).andExpect(jsonPath("$.totalCost").value("3800001.00"));
+        mvc.perform(get(URL + "?status=REPAIR&q=" + tag).cookie(director.cookie()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1)).andExpect(jsonPath("$.totalCost").value("1300000.00"));
 
         // Direktor (barcha filiallar) — koʻradi
         mvc.perform(get(URL + "/" + id).cookie(realDirector.cookie())).andExpect(status().isOk());
 
+        // Topshirish: boshqa filial xodimiga — 400 (aniq sabab); «Barcha filiallar» xodimiga (Direktor) — mumkin
+        send(realDirector, "POST", URL + "/" + id + "/issue", "{\"employeeId\":" + foreignWorker + ",\"version\":" + version(id) + "}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("assets.holderBranch"));
+        send(realDirector, "POST", URL + "/" + id + "/issue", "{\"employeeId\":" + realDirector.id() + ",\"version\":" + version(id) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.asset.holderId").value(realDirector.id()));
+
         // Begona filial xodimi: roʻyxatda yoʻq, id bilan ochib/oʻzgartirib boʻlmaydi
         mvc.perform(get(URL + "?q=" + tag).cookie(foreignDirector.cookie()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rows.length()").value(0))
+                .andExpect(jsonPath("$.totalCount").value(0)).andExpect(jsonPath("$.totalCost").value("0.00"));
         mvc.perform(get(URL + "/" + id).cookie(foreignDirector.cookie())).andExpect(status().isNotFound());
         send(foreignDirector, "POST", URL + "/" + id + "/issue", "{\"employeeId\":" + foreignWorker + ",\"version\":" + version(id) + "}")
                 .andExpect(status().isNotFound());
@@ -263,6 +283,12 @@ class AssetsIT {
                 .isInstanceOf(RuntimeException.class);
         Assertions.assertThatThrownBy(() -> jdbc.sql("UPDATE asset SET cost = 1 WHERE id = :id").param("id", id).update())
                 .isInstanceOf(RuntimeException.class);
+        Assertions.assertThatThrownBy(() -> jdbc.sql("TRUNCATE asset_movement").update()).isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("TRUNCATE");
+        Assertions.assertThatThrownBy(() -> jdbc.sql("TRUNCATE asset CASCADE").update()).isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("TRUNCATE");
+        Assertions.assertThat(jdbc.sql("SELECT count(*) FROM asset_movement WHERE asset_id = :id").param("id", id).query(Long.class).single())
+                .isPositive();
 
         // Ruxsat: Operator — 403; kalit oʻchiq — 403
         Session operator = loginAs("OPERATOR", b);

@@ -3,7 +3,6 @@ package uz.yuzplus.identity.asset;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -12,6 +11,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +20,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.yuzplus.identity.security.YuzplusPrincipal;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -50,7 +51,9 @@ class Assets {
     record AssetBranch(long id, String name) {}
 
     record AssetListView(List<AssetRow> rows, @Schema(description = "Filial doirasidagi barcha toifalar (filtr uchun)") List<String> categories,
-            @Schema(description = "Xodim koʻra oladigan filiallar (shakl va filtr uchun)") List<AssetBranch> branches, boolean truncated) {}
+            @Schema(description = "Xodim koʻra oladigan filiallar (shakl va filtr uchun)") List<AssetBranch> branches, boolean truncated,
+            @Schema(description = "Filtrga mos barcha buyumlar soni (roʻyxat qisqartirilgan boʻlsa ham)") long totalCount,
+            @Schema(description = "Filtrga mos barcha buyumlar qiymati jami, soʻm («1250000.00»)") String totalCost) {}
 
     record AssetMovement(long id, @Schema(description = "ISSUE — topshirildi, RETURN — qaytarildi, STATUS — holat, WRITE_OFF — hisobdan chiqarildi")
             String kind, @Schema(nullable = true, description = "Qabul qilgan xodim (ISSUE)") Long employeeId,
@@ -60,13 +63,16 @@ class Assets {
 
     record AssetCard(AssetRow asset, @Schema(description = "Harakatlar tarixi (yangisi birinchi)") List<AssetMovement> history) {}
 
-    record AssetHolderOption(long id, String fullName, String roleName, @Schema(nullable = true) String branchName) {}
+    record AssetHolderOption(long id, String fullName, String roleName, @Schema(nullable = true) String branchName,
+            @Schema(nullable = true) Long branchId, @Schema(description = "Barcha filiallar xodimi — har filial buyumini olishi mumkin")
+            boolean allBranches) {}
 
     record AssetRequest(@NotBlank(message = "{validation.required}") @Size(max = 40) String invNumber,
             @NotBlank(message = "{validation.required}") @Size(max = 200) String name,
             @NotBlank(message = "{validation.required}") @Size(max = 80) String category,
-            @NotBlank(message = "{validation.required}") @Pattern(regexp = MONEY, message = "{validation.money}")
-            @Schema(description = "Qiymati, soʻm («1250000.50» yoki «1250000,50»)") String cost,
+            @NotBlank(message = "{validation.required}") @Size(max = 40)
+            @Schema(description = "Qiymati, soʻm («1250000.50», «1250000,50» yoki «1 250 000,50»); tekshiruv boʻsh joylar olib tashlangach")
+            String cost,
             @Schema(nullable = true) LocalDate purchasedOn, @NotNull(message = "{validation.required}") Long branchId,
             @Size(max = 120) @Schema(nullable = true, description = "Xona / joy") String room,
             @Size(max = 500) @Schema(nullable = true) String note,
@@ -136,17 +142,26 @@ class Assets {
         if (st != null && !STATUSES.contains(st)) {
             throw YuzplusException.badRequest("assets.statusInvalid");
         }
-        List<AssetRow> rows = jdbc.sql(SELECT + " WHERE " + scope(scoped) + """
+        String where = " WHERE " + scope(scoped) + """
                  AND (CAST(:st AS VARCHAR) IS NULL OR a.status = :st)
                  AND (CAST(:cat AS VARCHAR) IS NULL OR lower(a.category) = lower(:cat))
                  AND (CAST(:h AS BIGINT) IS NULL OR a.holder_id = :h)
                  AND (CAST(:q AS VARCHAR) IS NULL OR a.name ILIKE '%' || :q || '%' OR a.inv_number ILIKE '%' || :q || '%'
                       OR a.room ILIKE '%' || :q || '%' OR h.full_name ILIKE '%' || :q || '%')
-                ORDER BY a.status = 'WRITTEN_OFF', a.inv_number, a.id LIMIT :lim""")
-                .param("st", st).param("cat", clean(category)).param("h", holderId)
-                .param("q", query == null ? null : query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"))
-                .param("lim", MAX_ROWS + 1)
+                """;
+        Map<String, Object> params = new HashMap<>();
+        params.put("st", st);
+        params.put("cat", clean(category));
+        params.put("h", holderId);
+        params.put("q", query == null ? null : query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"));
+        List<AssetRow> rows = jdbc.sql(SELECT + where + " ORDER BY a.status = 'WRITTEN_OFF', a.inv_number, a.id LIMIT :lim")
+                .params(params).param("lim", MAX_ROWS + 1)
                 .query(Assets::row).list();
+        // Sarlavhadagi jami — butun filtr boʻyicha (roʻyxat ≤ 1000 qator bilan cheklansa ham toʻgʻri), BigDecimal
+        record Total(long count, BigDecimal cost) {}
+        Total total = jdbc.sql("SELECT count(*), COALESCE(SUM(a.cost), 0) FROM asset a LEFT JOIN employee h ON h.id = a.holder_id" + where)
+                .params(params)
+                .query((rs, n) -> new Total(rs.getLong(1), rs.getBigDecimal(2))).single();
         List<String> categories = jdbc.sql("SELECT DISTINCT a.category FROM asset a WHERE " + scope(scoped) + " ORDER BY 1")
                 .query(String.class).list();
         List<AssetBranch> branches = jdbc.sql("SELECT id, name FROM branch ORDER BY name, id")
@@ -154,7 +169,8 @@ class Assets {
                 .filter(x -> actor.canAccessBranch(x.id()))
                 .toList();
         boolean truncated = rows.size() > MAX_ROWS;
-        return new AssetListView(truncated ? List.copyOf(rows.subList(0, MAX_ROWS)) : rows, categories, branches, truncated);
+        return new AssetListView(truncated ? List.copyOf(rows.subList(0, MAX_ROWS)) : rows, categories, branches, truncated,
+                total.count(), total.cost().setScale(Money.SCALE, Money.ROUNDING).toPlainString());
     }
 
     /** Buyum filial doirasida boʻlishi kerak; begona yoki yoʻq — 404 (borligi oshkor qilinmaydi). */
@@ -296,15 +312,17 @@ class Assets {
         return card(actor, id);
     }
 
-    private record Holder(long id, String name, String status, Long branchId, boolean allBranches) {}
+    /** {@code grant} — «Barcha filiallar» belgisi (koʻrinish xodimlar roʻyxati bilan bir xil); {@code allBranches} — amaldagi (rol yoki belgi). */
+    private record Holder(long id, String name, String status, Long branchId, boolean grant, boolean allBranches) {}
 
     /** Xodim koʻrinishi xodimlar roʻyxati bilan bir xil: oʻz filiali yoki «Barcha filiallar» xodimi; begona — 404. */
     private Holder holder(Actor actor, long employeeId) {
-        return jdbc.sql("SELECT id, full_name, status, branch_id, all_branches FROM employee WHERE id = :e")
+        return jdbc.sql("SELECT e.id, e.full_name, e.status, e.branch_id, e.all_branches, r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e")
                 .param("e", employeeId)
-                .query((rs, n) -> new Holder(rs.getLong(1), rs.getString(2), rs.getString(3), (Long) rs.getObject(4), rs.getBoolean(5)))
+                .query((rs, n) -> new Holder(rs.getLong(1), rs.getString(2), rs.getString(3), (Long) rs.getObject(4), rs.getBoolean(5),
+                        YuzplusPrincipal.allBranches(rs.getString(6), rs.getBoolean(5))))
                 .optional()
-                .filter(h -> actor.allBranches() || h.allBranches() || (h.branchId() != null && actor.canAccessBranch(h.branchId())))
+                .filter(h -> actor.allBranches() || h.grant() || (h.branchId() != null && actor.canAccessBranch(h.branchId())))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -328,6 +346,10 @@ class Assets {
         Holder h = holder(actor, req.employeeId());
         if (!"ACTIVE".equals(h.status())) {
             throw YuzplusException.conflict("assets.holderInactive", h.name());
+        }
+        // Buyum filiali xodimiga yoki «Barcha filiallar» xodimiga topshiriladi (boshqa filial xodimi — buyumni avval koʻchiring)
+        if (!h.allBranches() && (h.branchId() == null || h.branchId() != a.branchId())) {
+            throw YuzplusException.badRequest("assets.holderBranch", h.name(), a.branchName());
         }
         if (a.holderId() != null && a.holderId() == h.id()) {
             throw YuzplusException.conflict("assets.alreadyHolder", h.name());
@@ -403,19 +425,23 @@ class Assets {
                 .query(Assets::row).list();
     }
 
-    private record HolderRow(AssetHolderOption option, Long branchId, boolean allBranches) {}
+    private record HolderRow(AssetHolderOption option, Long branchId, boolean grant) {}
 
     /** Topshirish uchun faol xodimlar (filial doirasi xodimlar roʻyxati bilan bir xil). */
     @Transactional(readOnly = true)
     public List<AssetHolderOption> holders(Actor actor) {
         return jdbc.sql("""
-                SELECT e.id, e.full_name, r.name, b.name, e.branch_id, e.all_branches
+                SELECT e.id, e.full_name, r.name, b.name, e.branch_id, e.all_branches, r.code
                 FROM employee e JOIN role r ON r.id = e.role_id LEFT JOIN branch b ON b.id = e.branch_id
                 WHERE e.status = 'ACTIVE' ORDER BY e.full_name, e.id""")
-                .query((rs, n) -> new HolderRow(new AssetHolderOption(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)),
-                        (Long) rs.getObject(5), rs.getBoolean(6)))
+                .query((rs, n) -> {
+                    boolean all = YuzplusPrincipal.allBranches(rs.getString(7), rs.getBoolean(6));
+                    Long branch = (Long) rs.getObject(5);
+                    return new HolderRow(new AssetHolderOption(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), branch, all),
+                            branch, rs.getBoolean(6));
+                })
                 .list().stream()
-                .filter(h -> actor.allBranches() || h.allBranches() || (h.branchId() != null && actor.canAccessBranch(h.branchId())))
+                .filter(h -> actor.allBranches() || h.grant() || (h.branchId() != null && actor.canAccessBranch(h.branchId())))
                 .map(HolderRow::option)
                 .toList();
     }

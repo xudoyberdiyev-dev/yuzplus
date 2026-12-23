@@ -24,15 +24,33 @@ export function placeLabel(a: Pick<AssetRow, "branchName" | "room">): string {
   return a.room ? `${a.branchName} · ${a.room}` : a.branchName;
 }
 
-/** Roʻyxat qiymatlari yigʻindisi (tiyinda, BigInt — float yoʻq) → kanonik satr «1250000.50». */
-export function totalCost(rows: Pick<AssetRow, "cost">[]): string {
-  let cents = 0n;
-  for (const r of rows) {
-    const [int, frac = ""] = r.cost.split(".");
-    cents += BigInt(int) * 100n + BigInt((frac + "00").slice(0, 2));
-  }
-  const frac = (cents % 100n).toString().padStart(2, "0");
-  return `${cents / 100n}.${frac}`;
+export interface AssetFormValues {
+  invNumber: string;
+  name: string;
+  category: string;
+  /** Kanonik satr («1250000.50») — `TextField variant="amount"` fokusdan chiqqanda beradi. */
+  cost: string;
+  branchId: string | null;
+}
+
+export type AssetFormErrors = Partial<Record<keyof AssetFormValues, "required" | "costInvalid">>;
+
+/** Shakl tekshiruvi: majburiy maydonlar va qiymat (≥ 0, tiyingacha; manfiy yoki notoʻgʻri — `costInvalid`). */
+export function validateAssetForm(v: AssetFormValues): AssetFormErrors {
+  const e: AssetFormErrors = {};
+  if (!v.invNumber.trim()) e.invNumber = "required";
+  if (!v.name.trim()) e.name = "required";
+  if (!v.category.trim()) e.category = "required";
+  if (!v.branchId) e.branchId = "required";
+  const cost = v.cost.trim();
+  if (!cost) e.cost = "required";
+  else if (!/^\d{1,16}(\.\d{1,2})?$/.test(cost)) e.cost = "costInvalid";
+  return e;
+}
+
+/** Topshirish roʻyxati: buyum filiali xodimlari va «Barcha filiallar» xodimlari (server ham shuni tekshiradi). */
+export function canHold(h: { branchId?: number | null; allBranches: boolean }, assetBranchId: number): boolean {
+  return h.allBranches || h.branchId === assetBranchId;
 }
 
 /** Tarix yozuvi matni uchun kalit va oʻrinbosarlar (`assets.move.*`). */

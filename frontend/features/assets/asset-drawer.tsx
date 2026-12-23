@@ -23,11 +23,14 @@ export function AssetDrawer({
   id,
   canManage,
   branches,
+  categories,
   onClose,
 }: {
   id: number;
   canManage: boolean;
   branches: Branch[];
+  /** Toifalar (tahrir shaklida tavsiya roʻyxati). */
+  categories: string[];
   onClose: () => void;
 }) {
   const t = useTranslations("assets");
@@ -139,7 +142,7 @@ export function AssetDrawer({
           asset={a}
           branches={branches.length ? branches : [{ id: a.branchId, name: a.branchName }]}
           defaultBranchId={a.branchId}
-          categories={[]}
+          categories={categories}
           onClose={() => setEditing(false)}
           onSaved={() => void qc.invalidateQueries({ queryKey: ["asset", id] })}
         />

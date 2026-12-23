@@ -3,11 +3,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Armchair, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FilterChip } from "@/components/ui/filter-chip";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
@@ -19,7 +20,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
 import { AssetDrawer } from "./asset-drawer";
 import { AssetFormModal } from "./asset-modals";
-import { ASSET_STATUSES, dayText, placeLabel, totalCost, type AssetRow } from "./assets-model";
+import { ASSET_STATUSES, dayText, placeLabel, type AssetRow } from "./assets-model";
 import { StatusBadge } from "./status-badge";
 
 /** V2-M1: Inventar — korxona mol-mulki («Yangi imkoniyatlar», `assets.view` / `assets.manage`). */
@@ -28,6 +29,8 @@ export function AssetsPage() {
   const me = useMe();
   const v2 = useFeature("new_features");
   const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const holderId = Number(params.get("holderId")) || null;
   const canView = !!me.data && (can(me.data, "assets.view") || can(me.data, "assets.manage"));
   const canManage = !!me.data && can(me.data, "assets.manage");
@@ -82,11 +85,21 @@ export function AssetsPage() {
     { key: "status", title: t("col.status"), render: (a) => <StatusBadge status={a.status} /> },
   ];
 
+  // Masʼul boʻyicha filtr URL'da (xodim kartasidan «Inventarda ochish»): olib tashlash — URL'dan ham
+  const clearHolder = () => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("holderId");
+    const rest = next.toString();
+    router.replace(rest ? `${pathname}?${rest}` : pathname, { scroll: false });
+  };
+  const holderName = rows.find((a) => a.holderId === holderId)?.holderName ?? t("holderUnknown");
+
   const clear = () => {
     setQ("");
     setStatus(null);
     setCategory(null);
     setBranch(null);
+    if (holderId) clearHolder();
   };
 
   return (
@@ -103,7 +116,7 @@ export function AssetsPage() {
         ) : null}
       </div>
 
-      <Card flush title={list.data ? t("summary", { n: rows.length, total: formatMoney(totalCost(rows)) }) : t("title")}>
+      <Card flush title={list.data ? t("summary", { n: list.data.totalCount, total: formatMoney(list.data.totalCost) }) : t("title")}>
         <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3">
           <div className="w-[280px] max-w-full">
             <TextField
@@ -150,7 +163,8 @@ export function AssetsPage() {
               />
             </div>
           ) : null}
-          {query || status || category || branch ? (
+          {holderId ? <FilterChip label={t("holderChip", { name: holderName })} what={t("col.holder")} onClear={clearHolder} /> : null}
+          {filtered ? (
             <Button variant="tertiary" size="sm" onClick={clear}>
               {t("clear")}
             </Button>
@@ -194,7 +208,15 @@ export function AssetsPage() {
         )}
       </Card>
 
-      {openId != null ? <AssetDrawer id={openId} canManage={canManage} branches={branches} onClose={() => setOpenId(null)} /> : null}
+      {openId != null ? (
+        <AssetDrawer
+          id={openId}
+          canManage={canManage}
+          branches={branches}
+          categories={list.data?.categories ?? []}
+          onClose={() => setOpenId(null)}
+        />
+      ) : null}
       {adding ? (
         <AssetFormModal
           asset={null}
