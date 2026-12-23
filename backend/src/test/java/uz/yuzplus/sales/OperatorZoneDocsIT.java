@@ -1,5 +1,6 @@
 package uz.yuzplus.sales;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -123,6 +124,33 @@ class OperatorZoneDocsIT {
                 .query(Long.class).single();
     }
 
+    /** Yetkazilgan, «Mijoz nomiga» kodli buyurtma: bitta qator va bitta sotilgan kod. */
+    private long marked(long branch, long warehouse, long customer, long by) {
+        String n = UUID.randomUUID().toString().substring(0, 8);
+        long product = jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, 'Zona kod ' || :c FROM unit ORDER BY id LIMIT 1 RETURNING id")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .query(Long.class).single();
+        long batch = jdbc.sql("""
+                INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'B1', CURRENT_DATE + 365, 1, 'TST') RETURNING id""")
+                .param("p", product).query(Long.class).single();
+        long order = jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, created_by)
+                VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', :e) RETURNING id""")
+                .param("n", "BY-ZK-" + n).param("b", branch).param("w", warehouse).param("c", customer).param("e", by)
+                .query(Long.class).single();
+        long line = jdbc.sql("INSERT INTO sales_order_line (order_id, line_no, product_id, qty, price) VALUES (:o, 1, :p, 1, 10) RETURNING id")
+                .param("o", order).param("p", product).query(Long.class).single();
+        jdbc.sql("UPDATE sales_order SET status = 'DELIVERED' WHERE id = :o").param("o", order).update();
+        jdbc.sql("""
+                INSERT INTO sales_order_mark (order_id, line_id, batch_id, gtin, serial, batch_no, kind, raw, scanned_raw, status, scanned_by,
+                                              closed_by, closed_at)
+                VALUES (:o, :l, :bt, '04601234567893', :s, 'L1', 'D', '(01)04601234567893(21)' || :s, '010460123456789321' || :s, 'SOLD', :e,
+                        :e, now())""")
+                .param("o", order).param("l", line).param("bt", batch).param("s", "Z" + n).param("e", by)
+                .update();
+        return order;
+    }
+
     @Test
     void zoneRestrictedOperatorSeesOnlyOwnZoneDocuments() throws Exception {
         long b = branch();
@@ -137,7 +165,7 @@ class OperatorZoneDocsIT {
 
         Session boss = loginAs("BRANCH_MANAGER", b);
         String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_DOCS", "OPERATOR", "clients.zoneOnly", "orders.view",
-                "orders.create", "qm.create");
+                "orders.create", "qm.create", "qm.approve", "qm.cancelPosted", "clients.view");
         Session op = loginAs(zoneRole, b);
         jdbc.sql("""
                 INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
@@ -190,5 +218,57 @@ class OperatorZoneDocsIT {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/customer-returns").cookie(boss.cookie()).param("size", "200"))
                 .andExpect(jsonPath("$.items[*].id", hasItem((int) rOut)));
+
+        // QM amallari: begona zona qaytarishi — 404 (holatidan qatʼi nazar)
+        mvc.perform(post("/api/customer-returns/" + rOut + "/approve").with(csrf()).cookie(s)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/customer-returns/" + rOut + "/reject").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"sinov\"}")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/customer-returns/" + rOut + "/cancel").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"sinov\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT status FROM customer_return WHERE id = :id").param("id", rOut).query(String.class).single())
+                .isEqualTo("PENDING");
+
+        // Aralash ids: ommaviy hisob-faktura PDF begonasini jim tashlaydi, faktura shakllari — 404
+        mvc.perform(get("/api/orders/invoices/pdf").cookie(s).param("ids", sIn.order() + "," + sOut.order())).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/invoice-forms/WAREHOUSE2/xlsx").cookie(s).param("ids", sIn.order() + "," + sOut.order()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/orders/invoice-forms/WAREHOUSE2/pdf").cookie(s).param("ids", sIn.order() + "," + sOut.order()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/orders/invoice-forms/WAREHOUSE2/xlsx").cookie(s).param("ids", String.valueOf(sIn.order())))
+                .andExpect(status().isOk());
+
+        // Faktura navbati: vazifa va fayl — begona zona buyurtmasi 404, roʻyxatda yoʻq
+        long tIn = jdbc.sql("INSERT INTO invoice_task (order_id, branch_id) VALUES (:o, :b) RETURNING id").param("o", sIn.order())
+                .param("b", b).query(Long.class).single();
+        long tOut = jdbc.sql("INSERT INTO invoice_task (order_id, branch_id) VALUES (:o, :b) RETURNING id").param("o", sOut.order())
+                .param("b", b).query(Long.class).single();
+        long fOut = jdbc.sql("""
+                INSERT INTO invoice_task_file (task_id, kind, file_name, content_type, size_bytes, data, created_by)
+                VALUES (:t, 'EFAKTURA', 'f.pdf', 'application/pdf', 4, '\\x25504446'::bytea, :e) RETURNING id""")
+                .param("t", tOut).param("e", boss.id()).query(Long.class).single();
+        mvc.perform(get("/api/invoice-tasks/by-order/" + sIn.order()).cookie(s)).andExpect(status().isOk());
+        mvc.perform(get("/api/invoice-tasks/by-order/" + sOut.order()).cookie(s)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/invoice-tasks/files/" + fOut).cookie(s)).andExpect(status().isNotFound());
+        Session accountant = loginAs("ACCOUNTANT", b);
+        mvc.perform(get("/api/invoice-tasks/files/" + fOut).cookie(accountant.cookie())).andExpect(status().isOk());
+        mvc.perform(get("/api/invoice-tasks/by-order/" + sOut.order()).cookie(accountant.cookie()))
+                .andExpect(jsonPath("$.task.id").value(tOut));
+        assertThat(tIn).isPositive();
+
+        // Mijoz nomidagi kodlar: begona zona mijozi — boʻsh; zonasiz kassir — koʻradi
+        marked(b, warehouse, cIn, boss.id());
+        marked(b, warehouse, cOut, boss.id());
+        mvc.perform(get("/api/marking/customer-codes").cookie(s).param("customerId", String.valueOf(cIn)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+        mvc.perform(get("/api/marking/customer-codes").cookie(s).param("customerId", String.valueOf(cOut)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        Session cashier = loginAs("CASHIER", b);
+        mvc.perform(get("/api/marking/customer-codes").cookie(cashier.cookie()).param("customerId", String.valueOf(cOut)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+
+        // Zonasiz omborchi — begona zona buyurtmasi hujjatlarini koʻradi
+        Session keeper = loginAs("WAREHOUSE_MANAGER", b);
+        mvc.perform(get("/api/orders/" + sOut.order() + "/invoice").cookie(keeper.cookie())).andExpect(status().isOk());
+        mvc.perform(get("/api/orders/" + sOut.order() + "/invoice-forms").cookie(keeper.cookie())).andExpect(status().isOk());
     }
 }

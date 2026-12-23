@@ -457,16 +457,20 @@ class CustomerReturns {
         doPost(actor, id);
     }
 
-    private record Head(long id, String number, long branchId, long saleId, long customerId, long warehouseId, String note, String status) {}
+    private record Head(long id, String number, long branchId, long saleId, long customerId, long warehouseId, String note, String status,
+            long createdBy) {}
 
     private Head lockHead(Actor actor, long id) {
         Head h = jdbc.sql("""
-                SELECT id, number, branch_id, sale_id, customer_id, warehouse_id, note, status FROM customer_return WHERE id = :id FOR UPDATE""")
+                SELECT id, number, branch_id, sale_id, customer_id, warehouse_id, note, status, created_by FROM customer_return
+                WHERE id = :id FOR UPDATE""")
                 .param("id", id)
                 .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("sale_id"),
-                        rs.getLong("customer_id"), rs.getLong("warehouse_id"), rs.getString("note"), rs.getString("status")))
+                        rs.getLong("customer_id"), rs.getLong("warehouse_id"), rs.getString("note"), rs.getString("status"),
+                        rs.getLong("created_by")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if (!"PENDING".equals(h.status())) {
             throw YuzplusException.conflict("qm.notPending");
@@ -591,16 +595,17 @@ class CustomerReturns {
     @Transactional
     void cancel(Actor actor, long id, String reason) {
         record C(String number, long branchId, long saleId, long customerId, long warehouseId, String status, Long srId, Timestamp postedAt,
-                BigDecimal total) {}
+                BigDecimal total, long createdBy) {}
         C h = jdbc.sql("""
-                SELECT number, branch_id, sale_id, customer_id, warehouse_id, status, sales_return_id, posted_at, total
+                SELECT number, branch_id, sale_id, customer_id, warehouse_id, status, sales_return_id, posted_at, total, created_by
                 FROM customer_return WHERE id = :id FOR UPDATE""")
                 .param("id", id)
                 .query((rs, n) -> new C(rs.getString("number"), rs.getLong("branch_id"), rs.getLong("sale_id"), rs.getLong("customer_id"),
                         rs.getLong("warehouse_id"), rs.getString("status"), (Long) rs.getObject("sales_return_id"), rs.getTimestamp("posted_at"),
-                        rs.getBigDecimal("total")))
+                        rs.getBigDecimal("total"), rs.getLong("created_by")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if (!"POSTED".equals(h.status()) || h.srId() == null) {
             throw YuzplusException.conflict("qm.notPosted");
