@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, FileText, Info, Users, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileDown, FileText, Info, Plus, Sparkles, Users, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DayField } from "@/components/ui/day-field";
@@ -13,6 +14,7 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { formatIsoDate } from "@/features/counterparties/api";
 import { hasPlatformPermission, useBillingDebtors, useBillingOverview, usePlatformMe } from "@/features/platform/api";
+import { InvoiceDrawer, PaymentDialog, PaymentDrawer } from "@/features/platform/billing-dialogs";
 import {
   DEBTOR_STAGE,
   INVOICE_STATUS,
@@ -23,7 +25,9 @@ import {
   type BillingDebtor,
   type BillingInvoice,
   type BillingPayment,
+  type BillingRefundResult,
   type BillingTab,
+  billingExportHref,
 } from "@/features/platform/billing";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
@@ -31,7 +35,10 @@ import { formatMoney } from "@/lib/format";
 
 const LIMIT = 500;
 
-/** SA3-3 (1-qism): «Toʻlovlar va hisob-fakturalar» — faqat koʻrish (KPI, hisob-fakturalar, toʻlovlar, qarzdorlar). */
+/**
+ * SA3-3: «Toʻlovlar va hisob-fakturalar» — KPI, hisob-fakturalar, toʻlovlar, qarzdorlar; Egasi/Buxgalter (`billing.manage`) — toʻlovni qoʻlda
+ * kiritish, hisob-fakturani bekor qilish, toʻlovni qaytarish; Sotuv — faqat koʻrish; Excel eksport (davr boʻyicha).
+ */
 export function BillingScreen() {
   const t = useTranslations("platform");
   const router = useRouter();
@@ -43,6 +50,10 @@ export function BillingScreen() {
   const [tab, setTab] = useState<BillingTab>("invoices");
   const overview = useBillingOverview(range, me.isSuccess && canView);
   const debtors = useBillingDebtors(me.isSuccess && canView);
+  const [paying, setPaying] = useState(false);
+  const [invoiceId, setInvoiceId] = useState<number | null>(null);
+  const [paymentId, setPaymentId] = useState<number | null>(null);
+  const [reopened, setReopened] = useState<BillingRefundResult | null>(null);
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
@@ -51,6 +62,8 @@ export function BillingScreen() {
   const data = overview.data;
   const current = range ?? (data ? { from: data.from, to: data.to } : null);
   const name = companyNames(data);
+  const openInvoice = data?.invoices.find((i) => i.id === invoiceId) ?? null;
+  const openPayment = data?.payments.find((p) => p.id === paymentId) ?? null;
   const forbidden = (me.isSuccess && !canView) || (overview.error instanceof ApiError && overview.error.isForbidden);
 
   const kpis = [
@@ -158,6 +171,8 @@ export function BillingScreen() {
         columns={invoiceColumns}
         rows={data.invoices}
         rowKey={(r) => String(r.id)}
+        onRowClick={(r) => setInvoiceId(r.id)}
+        activeKey={invoiceId == null ? undefined : String(invoiceId)}
         emptyState={<EmptyState icon={FileText} title={t("blEmptyInvoices")} description={t("blEmptyInvoicesText")} />}
       />
     ) : (
@@ -166,6 +181,8 @@ export function BillingScreen() {
         columns={paymentColumns}
         rows={data.payments}
         rowKey={(r) => String(r.id)}
+        onRowClick={(r) => setPaymentId(r.id)}
+        activeKey={paymentId == null ? undefined : String(paymentId)}
         emptyState={<EmptyState icon={Wallet} title={t("blEmptyPayments")} description={t("blEmptyPaymentsText")} />}
       />
     );
@@ -176,9 +193,28 @@ export function BillingScreen() {
   return (
     <PlatformPage login={me.data?.login} active="billing">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[16px] md:p-[24px]">
-        <div className="flex min-w-0 flex-col gap-[4px]">
-          <h1 className="text-page-title">{t("blTitle")}</h1>
-          <p className="text-body text-text-secondary">{t("blSub")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-[12px]">
+          <div className="flex min-w-0 flex-col gap-[4px]">
+            <h1 className="text-page-title">{t("blTitle")}</h1>
+            <p className="text-body text-text-secondary">{t("blSub")}</p>
+          </div>
+          {me.isSuccess && canView && !forbidden ? (
+            <div className="flex flex-wrap items-center gap-[8px]">
+              <a
+                href={billingExportHref(current)}
+                download
+                className="inline-flex h-control-md items-center gap-2 rounded-control border border-border bg-surface px-4 text-body font-medium hover:bg-background"
+              >
+                <Icon icon={FileDown} size={16} />
+                {t("blExport")}
+              </a>
+              {canManage ? (
+                <Button icon={Plus} disabled={!data} onClick={() => setPaying(true)}>
+                  {t("blAddPayment")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         {me.isError && !unauthorized ? (
           <ErrorState error={me.error} onRetry={() => void me.refetch()} />
@@ -194,6 +230,28 @@ export function BillingScreen() {
                 {t("blViewOnly")}
               </p>
             ) : null}
+            {reopened && reopened.reopenedInvoices.length > 0 ? (
+              <Alert
+                tone="warning"
+                title={t("blReopenedTitle")}
+                action={
+                  <Button variant="tertiary" size="sm" onClick={() => setReopened(null)}>
+                    {t("blDismiss")}
+                  </Button>
+                }
+              >
+                {t("billingRefundReopened", {
+                  numbers: reopened.reopenedInvoices.map((i) => i.number).join(", "),
+                  date: formatIsoDate(reopened.suspendNotBefore),
+                })}
+              </Alert>
+            ) : null}
+            <p className="flex flex-wrap items-center gap-[8px] text-table text-text-secondary" data-testid="billing-soon">
+              <Badge tone="neutral" icon={Sparkles}>
+                {t("blSoon")}
+              </Badge>
+              {t("blSoonText")}
+            </p>
             <div className="flex flex-wrap items-end gap-[8px]">
               <div className="flex items-center gap-[4px]">
                 <Button
@@ -260,6 +318,27 @@ export function BillingScreen() {
           </>
         )}
       </div>
+      {paying && data ? <PaymentDialog today={data.today} onClose={() => setPaying(false)} /> : null}
+      {openInvoice ? (
+        <InvoiceDrawer
+          invoice={openInvoice}
+          companyName={name(openInvoice.companyId)}
+          canManage={canManage}
+          onClose={() => setInvoiceId(null)}
+        />
+      ) : null}
+      {openPayment ? (
+        <PaymentDrawer
+          payment={openPayment}
+          companyName={name(openPayment.companyId)}
+          canManage={canManage}
+          onClose={() => setPaymentId(null)}
+          onRefunded={(r) => {
+            setReopened(r);
+            setPaymentId(null);
+          }}
+        />
+      ) : null}
     </PlatformPage>
   );
 }

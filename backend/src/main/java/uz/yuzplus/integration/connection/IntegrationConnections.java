@@ -499,27 +499,38 @@ class IntegrationConnections {
         for (Due d : due) {
             Branch b = d.branch();
             // band qilish: bir nechta nusxa ishlasa ham bitta ulanishga kuniga bitta soʻrov (versiya oʻzgarmaydi — runCheck yozadi)
-            boolean claimed = jdbc.sql("""
-                    UPDATE integration_connection SET last_checked_at = now()
-                    WHERE id = :id AND key_cipher IS NOT NULL AND (last_checked_at IS NULL OR last_checked_at < :since)
-                    RETURNING id""")
+            // RETURNING: band qilish vaqti va oldingi qiymat (xato boʻlsa qaytariladi — «oxirgi tekshiruv» chalgʻitmasin)
+            Optional<Timestamp[]> claim = jdbc.sql("""
+                    UPDATE integration_connection c SET last_checked_at = now()
+                    FROM (SELECT id, last_checked_at AS old FROM integration_connection WHERE id = :id FOR UPDATE) o
+                    WHERE c.id = o.id AND c.key_cipher IS NOT NULL AND (c.last_checked_at IS NULL OR c.last_checked_at < :since)
+                    RETURNING c.last_checked_at AS claimed, o.old""")
                     .param("id", d.connectionId())
                     .param("since", since)
-                    .query(Long.class)
-                    .optional()
-                    .isPresent();
-            if (!claimed) {
+                    .query((rs, i) -> new Timestamp[] {rs.getTimestamp("claimed"), rs.getTimestamp("old")})
+                    .optional();
+            if (claim.isEmpty()) {
                 continue;
             }
             try {
                 runCheck(null, p, b);
                 sent++;
             } catch (RuntimeException e) {
-                // cheklov, shu orada uzilgan yoki kutilmagan xato — vazifa toʻxtamaydi, bugun qayta soʻralmaydi; logda kalit yoʻq
+                // cheklov, shu orada uzilgan yoki kutilmagan xato — vazifa toʻxtamaydi; logda kalit yoʻq
+                releaseClaim(d.connectionId(), claim.get()[0], claim.get()[1]);
                 log.warn("Kalitni avtomatik tekshirish oʻtkazib yuborildi: filial {}, {} — {}", b.id(), p, e.getClass().getSimpleName());
             }
         }
         return sent;
+    }
+
+    /** Tekshiruv bajarilmadi — {@code last_checked_at} oldingi qiymatiga (faqat shu orada boshqa yozuv boʻlmagan boʻlsa). */
+    int releaseClaim(long connectionId, Timestamp claimed, Timestamp old) {
+        return jdbc.sql("UPDATE integration_connection SET last_checked_at = :old WHERE id = :id AND last_checked_at = :claimed")
+                .param("old", old)
+                .param("id", connectionId)
+                .param("claimed", claimed)
+                .update();
     }
 
     private record Due(long connectionId, Branch branch) {}

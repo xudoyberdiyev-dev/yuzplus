@@ -59,6 +59,13 @@ const AUDIT_ACTION_KEYS = {
   "platform.staffSessionEndAll": "auditStaffSessionEndAll",
   "platform.passwordForgot": "auditPasswordForgot",
   "platform.passwordReset": "auditPasswordReset",
+  "platform.invoiceCreate": "auditInvoiceCreate",
+  "platform.invoiceAuto": "auditInvoiceAuto",
+  "platform.invoiceCancel": "auditInvoiceCancel",
+  "platform.paymentManual": "auditPaymentManual",
+  "platform.paymentRefund": "auditPaymentRefund",
+  "platform.autoSuspend": "auditAutoSuspend",
+  "platform.billingExport": "auditBillingExport",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -588,5 +595,62 @@ export function useBillingDebtors(enabled: boolean) {
     queryFn: () => unwrap(api.GET("/api/platform/billing/debtors")),
     enabled,
     retry: (count, e) => !(e instanceof ApiError && e.isClientError) && count < 2,
+  });
+}
+
+/** SA3-3: bitta kompaniya balansi, hisob-fakturalar va toʻlovlar (panel va toʻlov oynasi uchun) — billing.view. */
+export const platformCompanyBillingKey = (id: number) => ["platform", "billing", "company", id] as const;
+
+export function useCompanyBilling(id: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: platformCompanyBillingKey(id ?? 0),
+    queryFn: () => unwrap(api.GET("/api/platform/companies/{id}/billing", { params: { path: { id: id as number } } })),
+    enabled: enabled && id != null,
+    retry: (count, e) => !(e instanceof ApiError && e.isClientError) && count < 2,
+  });
+}
+
+function useBillingInvalidate() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["platform", "billing"] });
+    void qc.invalidateQueries({ queryKey: PLATFORM_COMPANIES_KEY });
+    void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+  };
+}
+
+/** SA3-3: toʻlovni qoʻlda kiritish (billing.manage) — server ochiq hisob-fakturalarga taqsimlaydi, ortgani avans. */
+export function useRecordPayment() {
+  const invalidate = useBillingInvalidate();
+  return useMutation({
+    mutationFn: async ({ companyId, body }: { companyId: number; body: components["schemas"]["NewBillingPayment"] }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/companies/{id}/payments", { params: { path: { id: companyId } }, body }));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** SA3-3: hisob-fakturani bekor qilish (sabab majburiy, billing.manage). */
+export function useCancelInvoice() {
+  const invalidate = useBillingInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/invoices/{id}/cancel", { params: { path: { id } }, body: { reason } }));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** SA3-3: toʻlovni qaytarish (sabab majburiy, billing.manage); javobda qayta ochilgan hisob-fakturalar. */
+export function useRefundPayment() {
+  const invalidate = useBillingInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, amount, reason }: { id: number; amount: string; reason: string }) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/payments/{id}/refund", { params: { path: { id } }, body: { amount, reason } }));
+    },
+    onSuccess: invalidate,
   });
 }

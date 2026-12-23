@@ -25,6 +25,9 @@ import {
   type ConnectionView,
   expiryIcon,
   expiryTone,
+  firstUrgentCard,
+  isKeyExpired,
+  isKeyUrgent,
   keyDays,
   keyProblem,
   maskedKey,
@@ -48,6 +51,8 @@ export function IntegrationsPage() {
     enabled: allowed,
     queryFn: () => unwrap(api.GET("/api/integrations", { params: { query: { branchId } } })),
   });
+
+  const primaryCard = list.data ? firstUrgentCard(list.data.branches) : null;
 
   if (me.data && !v2) return <ForbiddenState description={t("featureOff")} />;
   if (me.data && !allowed) return <ForbiddenState />;
@@ -81,6 +86,7 @@ export function IntegrationsPage() {
               showHeading={list.data.branches.length > 1}
               canEnterKey={list.data.masterKeyConfigured}
               strictAvailable={list.data.strictCodesAvailable}
+              primaryCard={primaryCard}
             />
           ))}
         </>
@@ -94,11 +100,13 @@ function BranchBlock({
   showHeading,
   canEnterKey,
   strictAvailable,
+  primaryCard,
 }: {
   branch: BranchIntegrations;
   showHeading: boolean;
   canEnterKey: boolean;
   strictAvailable: boolean;
+  primaryCard: string | null;
 }) {
   const t = useTranslations("integrations");
   return (
@@ -110,7 +118,14 @@ function BranchBlock({
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {branch.connections.map((c) => (
-          <ProviderCard key={c.provider} branch={branch} connection={c} canEnterKey={canEnterKey} strictAvailable={strictAvailable} />
+          <ProviderCard
+            key={c.provider}
+            branch={branch}
+            connection={c}
+            canEnterKey={canEnterKey}
+            strictAvailable={strictAvailable}
+            primary={primaryCard === `${branch.branchId}:${c.provider}`}
+          />
         ))}
       </div>
     </section>
@@ -122,11 +137,14 @@ function ProviderCard({
   connection: c,
   canEnterKey,
   strictAvailable,
+  primary,
 }: {
   branch: BranchIntegrations;
   connection: ConnectionView;
   canEnterKey: boolean;
   strictAvailable: boolean;
+  /** Sahifadagi yagona asosiy tugma shu kartada (birinchi shoshilinch karta). */
+  primary: boolean;
 }) {
   const t = useTranslations("integrations");
   const qc = useQueryClient();
@@ -136,11 +154,12 @@ function ProviderCard({
   const st = statusOf(c);
   const name = t(`provider.${c.provider}`);
   const days = keyDays(c);
-  const dTone = expiryTone(days);
   const hasKey = c.status !== "NOT_CONNECTED";
-  const keyExpired = (days !== null && days < 0) || c.lastErrorCode === "integration.keyExpired";
-  // muddat yaqin yoki tugagan — asosiy amal: kalitni almashtirish
-  const keyUrgent = hasKey && (c.keyExpiringSoon || keyExpired);
+  const keyExpired = isKeyExpired(c);
+  // bugun tugagan (days = 0) ham — «Muddati oʻtgan», qizil
+  const dTone = keyExpired ? "danger" : expiryTone(days);
+  // muddat yaqin yoki tugagan — asosiy amal: kalitni almashtirish (sahifada faqat birinchi shunday kartada)
+  const keyUrgent = primary && isKeyUrgent(c);
 
   async function check() {
     setChecking(true);
@@ -205,7 +224,7 @@ function ProviderCard({
                     <span className="tabular-nums">{formatDate(new Date(c.keyExpiresAt))}</span>
                     {dTone && days !== null ? (
                       <Badge tone={dTone} icon={expiryIcon(dTone)}>
-                        {days < 0 ? t("expired") : t("daysLeft", { days })}
+                        {keyExpired ? t("expired") : t("daysLeft", { days })}
                       </Badge>
                     ) : null}
                   </span>
@@ -224,9 +243,15 @@ function ProviderCard({
                 </>
               ) : null}
             </dl>
-            {c.keyExpiringSoon && c.keyExpiresAt ? (
+            {c.keyExpiringSoon && !keyExpired && c.keyExpiresAt ? (
               <Alert tone="warning" icon={CalendarClock} title={t("expiringTitle", { date: formatDate(new Date(c.keyExpiresAt)) })}>
                 {t("expiringText")}
+              </Alert>
+            ) : null}
+            {keyExpired && c.status !== "ERROR" && c.keyExpiresAt ? (
+              // server hali «Xato» ga oʻtkazmagan (masalan, bugun 07:10 dan oldin tugagan) — baribir ogohlantiramiz
+              <Alert tone="danger" title={t("expiredTitle", { date: formatDate(new Date(c.keyExpiresAt)) })}>
+                {t("expiredText")}
               </Alert>
             ) : null}
             {c.status === "ERROR" && c.lastError ? (

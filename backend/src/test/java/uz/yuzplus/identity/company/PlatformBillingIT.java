@@ -734,6 +734,56 @@ class PlatformBillingIT {
                 .andExpect(jsonPath("$.to").value(today.minusYears(2).plusMonths(1).minusDays(1).toString()));
     }
 
+    /** SA3-3: Excel eksport — ikki varaq (toʻlovlar, hisob-fakturalar), davr boʻyicha; Sotuv yuklaydi, Qoʻllab-quvvatlash — 403; audit. */
+    @Test
+    void export() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie sales = staff("sa-bl-sotuv", "SALES");
+        Cookie support = staff("sa-bl-yordam", "SUPPORT");
+        LocalDate today = today();
+        LocalDate start = today.withDayOfMonth(1);
+        long e = company(owner, "Eksport E");
+        long inv = id(mvc.perform(json(post("/api/platform/companies/" + e + "/invoices"), owner, invoice(start)))
+                .andExpect(status().isOk()).andReturn());
+        String number = JsonPath.read(mvc.perform(get("/api/platform/companies/" + e + "/billing").cookie(owner)).andReturn().getResponse()
+                .getContentAsString(), "$.invoices[0].number");
+        mvc.perform(json(post("/api/platform/companies/" + e + "/payments"), owner, payment("700000.50", today, inv))).andExpect(status().isOk());
+        String range = "?from=" + start + "&to=" + start.plusMonths(1).minusDays(1);
+        mvc.perform(get("/api/platform/billing/export" + range).cookie(support)).andExpect(status().isForbidden());
+        long before = jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.billingExport'").query(Long.class).single();
+        MvcResult xlsx = mvc.perform(get("/api/platform/billing/export" + range).cookie(sales)).andExpect(status().isOk()).andReturn();
+        assertThat(xlsx.getResponse().getHeader("Content-Disposition")).contains(".xlsx");
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx.getResponse().getContentAsByteArray()))) {
+            var pays = wb.getSheet("Toʻlovlar");
+            assertThat(pays.getRow(0).getCell(2).getStringCellValue()).isEqualTo("Kompaniya");
+            org.apache.poi.ss.usermodel.Row p = null;
+            for (int i = 1; i <= pays.getLastRowNum(); i++) {
+                if ("Eksport E".equals(pays.getRow(i).getCell(2).getStringCellValue())) {
+                    p = pays.getRow(i);
+                }
+            }
+            assertThat(p).isNotNull();
+            assertThat(BigDecimal.valueOf(p.getCell(3).getNumericCellValue()).setScale(2, java.math.RoundingMode.HALF_UP))
+                    .isEqualByComparingTo("700000.50");
+            assertThat(p.getCell(7).getStringCellValue()).isEqualTo("Bank oʻtkazmasi");
+            assertThat(p.getCell(9).getStringCellValue()).isEqualTo(number);
+            var invs = wb.getSheet("Hisob-fakturalar");
+            org.apache.poi.ss.usermodel.Row h = null;
+            for (int i = 1; i <= invs.getLastRowNum(); i++) {
+                if (number.equals(invs.getRow(i).getCell(0).getStringCellValue())) {
+                    h = invs.getRow(i);
+                }
+            }
+            assertThat(h).isNotNull();
+            assertThat(h.getCell(1).getStringCellValue()).isEqualTo("Eksport E");
+            assertThat(h.getCell(9).getStringCellValue()).isEqualTo("Qisman toʻlangan");
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.billingExport'").query(Long.class).single())
+                .isEqualTo(before + 1);
+        mvc.perform(get("/api/platform/billing/export?from=" + today + "&to=" + today.minusDays(1)).cookie(sales))
+                .andExpect(status().isBadRequest());
+    }
+
     private static String refund(String amount, String reason) {
         return "{\"amount\":\"" + amount + "\",\"reason\":\"" + reason + "\"}";
     }

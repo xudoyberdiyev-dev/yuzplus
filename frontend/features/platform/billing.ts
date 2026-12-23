@@ -71,3 +71,99 @@ export function companyNames(overview: Pick<BillingOverview, "companies"> | unde
 export function paymentInvoices(p: Pick<BillingPayment, "allocations">): string[] {
   return [...new Set(p.allocations.filter((a) => !a.amount.startsWith("-")).map((a) => a.invoiceNumber))];
 }
+
+export type BillingSummary = components["schemas"]["BillingSummary"];
+export type BillingRefundResult = components["schemas"]["BillingRefundResult"];
+
+/** Qoʻlda kiritiladigan usullar; Click/Payme/Uzum — integratsiya shartnomasidan keyin (hozir «tez kunda»). */
+export const MANUAL_METHODS: readonly PaymentMethod[] = ["BANK", "CASH"];
+export const SOON_METHODS: readonly PaymentMethod[] = ["CLICK", "PAYME", "UZUM"];
+
+/** Pul satri → tiyin (float yoʻq). Notoʻgʻri satr — 0. */
+export function toCents(s: string): bigint {
+  const t = s.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return 0n;
+  const [i, f = ""] = t.split(".");
+  const neg = i.startsWith("-");
+  const v = BigInt(neg ? i.slice(1) : i) * 100n + BigInt((f + "00").slice(0, 2));
+  return neg ? -v : v;
+}
+
+export function fromCents(v: bigint): string {
+  const neg = v < 0n;
+  const a = (neg ? -v : v).toString().padStart(3, "0");
+  return `${neg ? "-" : ""}${a.slice(0, -2)}.${a.slice(-2)}`;
+}
+
+/** Qaytarish mumkin boʻlgan qism: summa − qaytarilgan. */
+export function refundable(p: Pick<BillingPayment, "amount" | "refunded">): string {
+  const v = toCents(p.amount) - toCents(p.refunded);
+  return fromCents(v > 0n ? v : 0n);
+}
+
+/** Toʻlov qabul qila oladigan (ochiq) hisob-fakturalar — eng eskisi birinchi (server taqsimoti tartibi). */
+export function openInvoices(invoices: readonly BillingInvoice[]): BillingInvoice[] {
+  return invoices
+    .filter((i) => i.status === "ISSUED" || i.status === "PARTIAL" || i.status === "OVERDUE")
+    .sort((a, b) => (a.dueDate === b.dueDate ? a.id - b.id : a.dueDate < b.dueDate ? -1 : 1));
+}
+
+export interface InvoicePaymentRow {
+  paymentId: number;
+  paidOn: string;
+  method: PaymentMethod;
+  reference?: string | null;
+  /** Musbat — hisob-fakturaga yozilgan; manfiy — teskari yozuv (bekor qilish / qaytarish). */
+  amount: string;
+}
+
+/** Hisob-faktura taqsimoti: qaysi toʻlovdan qancha yozilgan (teskari yozuvlar ham). */
+export function invoicePayments(invoiceId: number, payments: readonly BillingPayment[]): InvoicePaymentRow[] {
+  return payments.flatMap((p) =>
+    p.allocations
+      .filter((a) => a.invoiceId === invoiceId)
+      .map((a) => ({ paymentId: p.id, paidOn: p.paidOn, method: p.method, reference: p.reference, amount: a.amount })),
+  );
+}
+
+export interface PaymentForm {
+  companyId: number | null;
+  /** Kanonik satr («1200000.00») yoki boʻsh. */
+  amount: string;
+  method: PaymentMethod | null;
+  /** KK.OO.YYYY */
+  paidOn: string;
+  reference: string;
+  note: string;
+  invoiceId: number | null;
+}
+
+export type PaymentErrorKey = "blErrCompany" | "blErrAmount" | "blErrMethod" | "blErrDateRequired" | "blDateInvalid" | "blErrDateFuture";
+export type PaymentFormErrors = Partial<Record<"companyId" | "amount" | "method" | "paidOn", PaymentErrorKey>>;
+export type RefundErrors = Partial<{ amount: "blErrAmount" | "blErrRefundMax"; reason: "reasonRequired" }>;
+
+/** Validatsiya: xato — `platform` kaliti. `paidOnIso` — `parseUzDate` natijasi. */
+export function validatePayment(f: PaymentForm, paidOnIso: string | null | undefined, today: string): PaymentFormErrors {
+  const e: PaymentFormErrors = {};
+  if (f.companyId == null) e.companyId = "blErrCompany";
+  if (!f.amount || toCents(f.amount) <= 0n) e.amount = "blErrAmount";
+  if (f.method == null || !MANUAL_METHODS.includes(f.method)) e.method = "blErrMethod";
+  if (paidOnIso === undefined) e.paidOn = "blErrDateRequired";
+  else if (paidOnIso === null) e.paidOn = "blDateInvalid";
+  else if (paidOnIso > today) e.paidOn = "blErrDateFuture";
+  return e;
+}
+
+/** Qaytarish summasi: > 0 va qaytarish mumkin boʻlganidan oshmaydi; sabab majburiy. */
+export function validateRefund(amount: string, reason: string, max: string): RefundErrors {
+  const e: RefundErrors = {};
+  if (!amount || toCents(amount) <= 0n) e.amount = "blErrAmount";
+  else if (toCents(amount) > toCents(max)) e.amount = "blErrRefundMax";
+  if (!reason.trim()) e.reason = "reasonRequired";
+  return e;
+}
+
+/** Excel eksport havolasi (davr boʻyicha). */
+export function billingExportHref(range: { from: string; to: string } | null): string {
+  return range ? `/api/platform/billing/export?from=${range.from}&to=${range.to}` : "/api/platform/billing/export";
+}

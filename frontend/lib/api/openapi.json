@@ -704,7 +704,7 @@
     },
     "/api/audit/export" : {
       "get" : {
-        "operationId" : "export_9",
+        "operationId" : "export_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -3129,7 +3129,7 @@
     "/api/counterparties/export" : {
       "get" : {
         "description" : "Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.",
-        "operationId" : "export_8",
+        "operationId" : "export_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -8182,7 +8182,7 @@
     },
     "/api/kpi/operators/export" : {
       "get" : {
-        "operationId" : "export_7",
+        "operationId" : "export_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -14778,6 +14778,36 @@
           }
         },
         "summary" : "SA3-2: qarzdorlar",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/billing/export" : {
+      "get" : {
+        "description" : "Davr (from, to) — «overview» bilan bir xil qoida (berilmasa — joriy oy, koʻpi bilan 366 kun). Ikki varaq: Toʻlovlar, Hisob-fakturalar. Platforma auditiga yoziladi.",
+        "operationId" : "export_7",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA3-3: toʻlovlar va hisob-fakturalar .xlsx",
         "tags" : [ "platform" ]
       }
     },
