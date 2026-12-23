@@ -75,8 +75,21 @@ class Counterparties {
     @Transactional(readOnly = true)
     CounterpartyPage search(String q, Role role, Status status, Long regionId, SortField sort, boolean desc, int page, int size,
             Long zoneOperator) {
+        return search(q, role, status, regionId, sort, desc, page, size, zoneOperator, null, false);
+    }
+
+    /** V2-M2: {@code managerId} — faqat shu xodim masʼul boʻlgan mijozlar; {@code noManager} — «Masʼuli yoʻq». */
+    @Transactional(readOnly = true)
+    CounterpartyPage search(String q, Role role, Status status, Long regionId, SortField sort, boolean desc, int page, int size,
+            Long zoneOperator, Long managerId, boolean noManager) {
         StringBuilder where = new StringBuilder(" WHERE true");
         Map<String, Object> params = new HashMap<>();
+        if (noManager) {
+            where.append(" AND c.manager_employee_id IS NULL");
+        } else if (managerId != null) {
+            where.append(" AND c.manager_employee_id = :manager");
+            params.put("manager", managerId);
+        }
         if (zoneOperator != null) {
             where.append(" AND c.is_customer AND ").append(uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id"));
             params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOperator);
@@ -111,8 +124,9 @@ class Counterparties {
         List<CounterpartyRow> items = jdbc.sql("""
                 SELECT c.id, c.tin, c.name, c.legal_name, c.is_customer, c.is_supplier, r.name AS region, c.phone,
                        (SELECT max(l.valid_until) FROM counterparty_license l WHERE l.counterparty_id = c.id) AS license_valid_until,
-                       c.blocked, c.active, c.contact_person
-                FROM counterparty c LEFT JOIN region r ON r.id = c.region_id""" + where
+                       c.blocked, c.active, c.contact_person, c.manager_employee_id, m.full_name AS manager
+                FROM counterparty c LEFT JOIN region r ON r.id = c.region_id
+                LEFT JOIN employee m ON m.id = c.manager_employee_id""" + where
                         + orderBy(sort, desc) + ", c.id LIMIT :limit OFFSET :offset")
                 .params(params)
                 .param("limit", size)
@@ -183,15 +197,18 @@ class Counterparties {
                 .stream()
                 .filter(t -> actor.canAccessBranch(t.branchId()))
                 .toList();
-        record Geo(Ref district, GeoPoint point) {}
+        record Geo(Ref district, GeoPoint point, Ref manager) {}
         Geo geo = jdbc.sql("""
-                SELECT c.district_id, d.name AS district, c.geo_lat, c.geo_lng, c.geo_source, c.geo_at
-                FROM counterparty c LEFT JOIN district d ON d.id = c.district_id WHERE c.id = :id""")
+                SELECT c.district_id, d.name AS district, c.geo_lat, c.geo_lng, c.geo_source, c.geo_at,
+                       c.manager_employee_id, m.full_name AS manager
+                FROM counterparty c LEFT JOIN district d ON d.id = c.district_id
+                LEFT JOIN employee m ON m.id = c.manager_employee_id WHERE c.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> new Geo(ref(rs, "district_id", "district"),
                         rs.getBigDecimal("geo_lat") == null ? null
                                 : new GeoPoint(rs.getBigDecimal("geo_lat").toPlainString(), rs.getBigDecimal("geo_lng").toPlainString(),
-                                        rs.getString("geo_source"), rs.getTimestamp("geo_at").toInstant())))
+                                        rs.getString("geo_source"), rs.getTimestamp("geo_at").toInstant()),
+                        ref(rs, "manager_employee_id", "manager")))
                 .single();
         List<Contact> contacts = jdbc.sql("""
                 SELECT name, job_title, phone FROM counterparty_contact WHERE counterparty_id = :id ORDER BY sort_order""")
@@ -202,7 +219,7 @@ class Counterparties {
                 b.kind() == null ? null : Kind.valueOf(b.kind()),
                 b.regionId() == null ? null : new Ref(b.regionId(), b.region()), b.address(), b.phone(), b.contactPerson(), b.email(),
                 b.bankName(), b.bankAccount(), b.bankMfo(), b.vatCode(), b.note(), b.blocked(), b.blockedReason(), b.active(),
-                licenses, contacts, contracts, terms, b.treasuryAccount(), b.treasuryTin(), geo.district(), geo.point()));
+                licenses, contacts, contracts, terms, b.treasuryAccount(), b.treasuryTin(), geo.district(), geo.point(), geo.manager()));
     }
 
     // ===== Karta =====
@@ -766,7 +783,8 @@ class Counterparties {
                         List.of(new SearchMatch("CONTACT_PERSON", Objects.toString(rs.getString("contact_person"), "")))).orElse(null);
         return new CounterpartyRow(rs.getLong("id"), tin, name, legalName,
                 rs.getBoolean("is_customer"), rs.getBoolean("is_supplier"), rs.getString("region"), phone,
-                date(rs, "license_valid_until"), rs.getBoolean("blocked"), rs.getBoolean("active"), match);
+                date(rs, "license_valid_until"), rs.getBoolean("blocked"), rs.getBoolean("active"), match,
+                ref(rs, "manager_employee_id", "manager"));
     }
 
     private static LocalDate date(ResultSet rs, String col) throws SQLException {
