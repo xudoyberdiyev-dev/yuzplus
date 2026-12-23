@@ -17,11 +17,12 @@ import {
   SlidersHorizontal,
   Truck,
   Upload,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { canOpen } from "@/features/auth/can";
+import { can, canOpen } from "@/features/auth/can";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -41,6 +42,8 @@ import { DeactivateDialog } from "@/features/organization/deactivate-dialog";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
+import { useFeature } from "@/features/auth/use-feature";
+import { ManagerAssignDialog } from "./manager-assign-dialog";
 import {
   canBlockCard,
   canEditCard,
@@ -57,6 +60,7 @@ import {
   VIEWS_S,
   activeFilterCount,
   agingTest,
+  NO_MANAGER,
   applyFilters,
   cents,
   facet,
@@ -90,8 +94,10 @@ const C_COLS = [
   "lastSale",
   "status",
 ] as const;
+/** V2-M2: «Masʼul» ustuni — faqat «Yangi imkoniyatlar» yoqilganda (mijozlar roʻyxati). */
+const C_COLS_V2 = [...C_COLS.slice(0, 5), "manager", ...C_COLS.slice(5)] as const;
 const S_COLS = ["name", "tin", "lic", "branches", "ourDebt", "terms", "buyer", "lastIn", "status"] as const;
-type Col = (typeof C_COLS)[number] | (typeof S_COLS)[number];
+type Col = (typeof C_COLS_V2)[number] | (typeof S_COLS)[number];
 
 const WIDTH: Record<Col, number> = {
   name: 260,
@@ -99,6 +105,7 @@ const WIDTH: Record<Col, number> = {
   kind: 112,
   region: 120,
   zone: 140,
+  manager: 170,
   branches: 130,
   lic: 170,
   debt: 150,
@@ -143,6 +150,20 @@ const LIC_KEYS: LicenseState[] = ["ok", "soon", "expired", "none"];
 const STATUSES: OverviewStatus[] = ["ACTIVE", "BLOCKED", "INACTIVE"];
 const PAGE_SIZES: PageSize[] = [25, 50, 100];
 
+/** V2-M2: «Masʼul» filtri — xodimlar (id boʻyicha), sanoq bilan, nom boʻyicha tartibda. */
+function managerFacet(rows: OverviewRow[]): FilterOption<string>[] {
+  const m = new Map<string, { label: string; count: number }>();
+  for (const r of rows) {
+    if (!r.manager) continue;
+    const k = String(r.manager.id);
+    const cur = m.get(k);
+    m.set(k, { label: r.manager.name, count: (cur?.count ?? 0) + 1 });
+  }
+  return [...m.entries()]
+    .map(([value, x]) => ({ value, label: x.label, count: x.count }))
+    .sort((a, b) => a.label.localeCompare(b.label, "uz"));
+}
+
 const Dash = () => <span className="text-text-disabled">—</span>;
 
 /** Bugungi sana (Toshkent) — server qaytargan `today` boʻlmasa. */
@@ -167,6 +188,8 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
   const params = useSearchParams();
   const customers = role === "CUSTOMER";
   const me = useMe();
+  const v2 = useFeature("new_features");
+  const managersOn = v2 && customers;
   const perms = me.data?.permissions;
   const canEdit = canEditCard(perms, customers, !customers);
   const canBlock = canBlockCard(perms, customers, !customers);
@@ -176,21 +199,26 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
   const list = useCounterpartyOverview(role, branchId);
   const block = useBlockCounterparty();
   const activate = useActivateCounterparty();
-  const colKeys = (customers ? C_COLS : S_COLS) as readonly Col[];
-  const { cols, update: setCols, reset: resetCols } = useColumnPrefs(`yuzplus-kt-${role}-cols`, [...colKeys]);
+  const colKeys = (customers ? (managersOn ? C_COLS_V2 : C_COLS) : S_COLS) as readonly Col[];
+  const { cols, update: setCols, reset: resetCols } = useColumnPrefs(`yuzplus-kt-${role}${managersOn ? "-v2" : ""}-cols`, [...colKeys]);
   const views = (customers ? VIEWS_C : VIEWS_S) as readonly View[];
   const initialView = (views as readonly string[]).includes(params.get("view") ?? "") ? (params.get("view") as View) : "all";
   const [f, setF] = useState<OverviewFilters>({
     ...EMPTY_FILTERS,
     view: initialView,
     lic: params.get("lic") ? [params.get("lic") as LicenseState] : [],
+    // Bloklash eslatmasidan: /customers?managerId=<id> — shu xodim mijozlari
+    managers: managersOn && /^\d+$/.test(params.get("managerId") ?? "") ? [params.get("managerId") as string] : [],
   });
-  const [more, setMore] = useState(false);
+  // ?managerId= bilan kelganda masʼul filtri koʻrinib tursin
+  const [more, setMore] = useState(() => f.managers.length > 0);
   const [sort, setSort] = useState<{ key: Col; dir: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<PageSize>(25);
   const [selected, setSelected] = useState<string[]>([]);
   const [dialog, setDialog] = useState<{ kind: "block" | "inactive"; rows: OverviewRow[] } | null>(null);
+  const [assigning, setAssigning] = useState(false);
+  const canAssign = managersOn && can(me.data, "clients.create");
 
   const data = list.data;
   const today = data?.today ?? todayIso();
@@ -229,6 +257,7 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
     f.buyers.length ? t("f.buyer") : "",
     f.regions.length ? t("f.region") : "",
     f.zones.length ? t("f.zone") : "",
+    f.managers.length ? t("f.manager") : "",
     f.kinds.length ? t("f.kind") : "",
     f.lic.length ? t("f.lic") : "",
     f.priceTypes.length ? t("f.price") : "",
@@ -325,6 +354,8 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
         return r.kind ? <span className="text-text-secondary">{t(`kind.${r.kind}`)}</span> : <Dash />;
       case "region":
         return r.region ? <span className="text-text-secondary">{r.region}</span> : <Dash />;
+      case "manager":
+        return r.manager ? <span className="text-text-secondary">{r.manager.name}</span> : <Dash />;
       case "zone":
         return r.salesZones?.length ? <span className="text-text-secondary">{r.salesZones.join(", ")}</span> : <Dash />;
       case "branches":
@@ -470,12 +501,17 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="flex items-baseline gap-2 text-page-title">
           {customers ? t("titleC") : t("titleS")}
           {data ? <span className="text-body font-normal text-text-secondary tabular-nums">{formatQuantity(all.length)}</span> : null}
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canAssign ? (
+            <Button variant="secondary" icon={UserCog} onClick={() => setAssigning(true)}>
+              {t("assignManager")}
+            </Button>
+          ) : null}
           {canEdit ? (
             <Button variant="secondary" icon={Upload} onClick={() => router.push(`${pathname}/import`)}>
               {t("import")}
@@ -617,6 +653,15 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
                 onChange={(v) => set({ zones: v })}
               />
             ) : null}
+            {managersOn ? (
+              <MultiFilter
+                label={t("f.manager")}
+                searchable
+                options={[{ value: NO_MANAGER, label: t("f.managerNone"), count: count(all, (r) => !r.manager) }, ...managerFacet(all)]}
+                selected={f.managers}
+                onChange={(v) => set({ managers: v })}
+              />
+            ) : null}
             <MultiFilter
               label={t("f.kind")}
               options={opts(
@@ -688,6 +733,11 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
                   onClick={() => setDialog({ kind: "block", rows: selRows.filter((r) => r.status !== "BLOCKED") })}
                 >
                   {t("aBlock")}
+                </Button>
+              ) : null}
+              {canAssign ? (
+                <Button variant="secondary" size="sm" icon={UserCog} onClick={() => setAssigning(true)}>
+                  {t("assignManager")}
                 </Button>
               ) : null}
               {canEdit ? (
@@ -762,6 +812,19 @@ export function OverviewPage({ role }: { role: CounterpartyRole }) {
           }
         />
       )}
+      {assigning ? (
+        <ManagerAssignDialog
+          open
+          selectedIds={selRows.map((r) => r.id)}
+          branchId={branchId}
+          fromOptions={managerFacet(all)}
+          onClose={() => setAssigning(false)}
+          onDone={() => {
+            setAssigning(false);
+            setSelected([]);
+          }}
+        />
+      ) : null}
       {dialog && dialog.rows.length > 0 ? (
         <DeactivateDialog
           title={

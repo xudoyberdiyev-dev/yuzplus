@@ -131,9 +131,11 @@ class CounterpartyController {
             @RequestParam(defaultValue = "false") boolean desc,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size,
+            @Parameter(description = "V2-M2: masʼul xodim boʻyicha") @RequestParam(required = false) Long managerId,
+            @Parameter(description = "V2-M2: «Masʼuli yoʻq»") @RequestParam(defaultValue = "false") boolean noManager,
             Authentication auth) {
         return counterparties.search(q, scope(auth, role), status, regionId, sort(sort, sortByTin), desc, Math.max(page, 0),
-                Math.clamp(size, 1, 200), zoneScope.restrictedOperator().orElse(null));
+                Math.clamp(size, 1, 200), zoneScope.restrictedOperator().orElse(null), managerId, noManager);
     }
 
     /** P1: mijozlar — clients.view, YB — suppliers.view; ALL faqat ruxsat etilgan tomonga toraytiriladi. */

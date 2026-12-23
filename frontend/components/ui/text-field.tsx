@@ -101,12 +101,10 @@ export function TextField({
   const [draft, setDraft] = useState<string | null>(null);
   // Summa notoʻgʻri yozilgan: matn saqlanadi va xato koʻrsatiladi (jimgina eski qiymatga qaytmaydi)
   const [badAmount, setBadAmount] = useState(false);
-  useEffect(() => {
-    if (badAmount && value !== "") {
-      setBadAmount(false);
-      setDraft(null);
-    }
-  }, [badAmount, value]);
+  // Qiymat tashqaridan oʻrnatilsa (masalan, shakl tozalansa) — eski notoʻgʻri matn eʼtiborga olinmaydi
+  const stale = badAmount && value !== "";
+  const bad = badAmount && !stale;
+  const draftText = stale ? null : draft;
   const slash = variant === "search" && slashFocus && !disabled;
 
   useEffect(() => {
@@ -126,8 +124,8 @@ export function TextField({
   }, [slash]);
 
   const isAmount = variant === "amount";
-  const shownError = isAmount && badAmount ? t("amountInvalid") : error;
-  const shown = isAmount ? (draft ?? (value === "" ? "" : formatMoney(value))) : grouped ? groupDigits(value) : value;
+  const shownError = isAmount && bad ? t("amountInvalid") : error;
+  const shown = isAmount ? (draftText ?? (value === "" ? "" : formatMoney(value))) : grouped ? groupDigits(value) : value;
 
   return (
     <Field id={id} label={label} required={required} hint={hint} error={shownError} className={className}>
@@ -154,12 +152,15 @@ export function TextField({
             else onChange(variant === "date" ? maskUzDate(e.target.value, value) : e.target.value);
           }}
           onFocus={(e) => {
-            if (isAmount && draft === null) setDraft(value === "" ? "" : formatMoney(value));
+            if (isAmount && draftText === null) {
+              setDraft(value === "" ? "" : formatMoney(value));
+              setBadAmount(false);
+            }
             onFocus?.(e);
           }}
           onBlur={(e) => {
-            if (isAmount && draft !== null) {
-              const parsed = parseAmount(draft);
+            if (isAmount && draftText !== null) {
+              const parsed = parseAmount(draftText);
               if (parsed !== null) {
                 onChange(parsed);
                 setDraft(null);

@@ -376,6 +376,16 @@ describe("Tabs", () => {
 });
 
 describe("Modal", () => {
+  it("bekor qilish tugmasi tanlangan tilda", () => {
+    render(
+      <Modal open onClose={() => {}} title="T" primaryAction={{ label: "OK", onClick: () => {} }}>
+        x
+      </Modal>,
+      { locale: "ru" },
+    );
+    expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
+  });
+
   it("«Ortga» va asosiy tugma, xavfli tonda danger", async () => {
     const onClose = vi.fn();
     const onConfirm = vi.fn();
