@@ -110,12 +110,18 @@ class PlatformBilling {
      * faol foydalanuvchi — aʼzoliklar). Bekor qilinmagan hisob-faktura davri shu davr bilan kesishsa — 409. Avans boʻlsa — darhol ayriladi.
      */
     BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip) {
-        return createInvoice(companyId, periodStart, dueDate, note, accountId, ip, false);
+        return createInvoice(companyId, periodStart, periodStart.plusMonths(1).minusDays(1), dueDate, note, accountId, ip, false);
     }
 
-    /** {@code auto} — SA3-2 oylik avtomatik chiqarish: audit «platform.invoiceAuto», xodimsiz. */
-    BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate dueDate, String note, Long accountId, String ip, boolean auto) {
-        LocalDate periodEnd = periodStart.plusMonths(1).minusDays(1);
+    /**
+     * {@code auto} — SA3-2 oylik avtomatik chiqarish: audit «platform.invoiceAuto», xodimsiz; davr oxiri langar boʻyicha
+     * ({@link BillingAutoInvoices#period}: 28.02 dan boshlangan davr 30.03 da tugashi mumkin).
+     */
+    BillingInvoice createInvoice(long companyId, LocalDate periodStart, LocalDate periodEnd, LocalDate dueDate, String note, Long accountId,
+            String ip, boolean auto) {
+        if (periodEnd.isBefore(periodStart.plusDays(26)) || periodEnd.isAfter(periodStart.plusDays(31))) {
+            throw YuzplusException.badRequest("billing.dueRange");
+        }
         if (dueDate.isBefore(periodStart.minusDays(31)) || dueDate.isAfter(periodEnd)) {
             throw YuzplusException.badRequest("billing.dueRange");
         }

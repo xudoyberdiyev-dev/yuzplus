@@ -3,6 +3,7 @@ package uz.yuzplus.identity.company;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +40,24 @@ class BillingAutoInvoices {
     /** Toʻlov muddatidan shuncha kun oldin chiqariladi. */
     static final int DAYS_BEFORE_DUE = 5;
 
-    record Next(LocalDate periodStart, LocalDate dueDate) {}
+    record Next(LocalDate periodStart, LocalDate periodEnd, LocalDate dueDate) {}
+
+    /** Avto-faktura holati (xodimga): kutilmoqda / navbatdagi ishga tushishda / toʻxtagan (qoʻlda chiqaring) / mos emas. */
+    enum State {
+        /** Chiqarish sanasi (davr boshi − 5) hali kelmagan. */
+        WAITING,
+        /** Vaqti kelgan — navbatdagi kunlik ishga tushishda chiqariladi. */
+        DUE,
+        /** Kech qoldi (muddat bugun + 5 davr oxiridan oshadi yoki davr oʻtgan) — davrni qoʻlda chiqaring, aks holda avto toʻxtab turadi. */
+        STALLED,
+        /** Qoʻlda chiqarilgan hisob-faktura yoʻq yoki kompaniya ACTIVE/TRIAL emas. */
+        NOT_ELIGIBLE
+    }
+
+    record AutoInvoiceStatus(@Schema(description = "Kunlik vazifa yoqilganmi (yuzplus.billing.auto-invoice.enabled)") boolean enabled,
+            @Schema(allowableValues = {"WAITING", "DUE", "STALLED", "NOT_ELIGIBLE"}) String state,
+            @Schema(nullable = true) LocalDate periodStart, @Schema(nullable = true) LocalDate periodEnd,
+            @Schema(nullable = true, description = "Chiqarish sanasi: davr boshi − 5 kun") LocalDate issueOn) {}
 
     private final JdbcClient jdbc;
     private final PlatformBilling billing;
@@ -81,18 +99,45 @@ class BillingAutoInvoices {
     }
 
     /**
-     * Keyingi davr (chiqarish vaqti kelmagan boʻlsa ham): oxirgi bekor qilinmagan hisob-faktura davridan keyin; muddat — davr boshi.
-     * Kompaniya {@code ACTIVE}/{@code TRIAL} emas yoki qoʻlda chiqarilgan (bekor qilinmagan) hisob-fakturasi yoʻq — boʻsh.
+     * Keyingi davr (chiqarish vaqti kelmagan boʻlsa ham). Langar (anchor) — birinchi qoʻlda chiqarilgan (bekor qilinmagan) hisob-faktura davri
+     * boshi; n-davr = [anchor + n oy, anchor + (n+1) oy − 1 kun] — oy oxiri siljimaydi (31.01 → 28.02 → 31.03 …). Keyingisi — oxirgi bekor
+     * qilinmagan davr oxiridan keyin boshlanadigan birinchi n-davr; muddat — davr boshi. Kompaniya {@code ACTIVE}/{@code TRIAL} emas yoki
+     * qoʻlda chiqarilgan hisob-fakturasi yoʻq — boʻsh.
      */
     Optional<Next> next(long companyId) {
+        record Row(LocalDate anchor, LocalDate lastEnd) {}
         return TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT (SELECT max(i.period_end) + 1 FROM platform.billing_invoice i
+                        SELECT (SELECT min(m.period_start) FROM platform.billing_invoice m WHERE m.company_id = c.id AND NOT m.auto
+                                AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = m.id)),
+                               (SELECT max(i.period_end) FROM platform.billing_invoice i
                                 WHERE i.company_id = c.id AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = i.id))
-                        FROM platform.company c WHERE c.id = :c AND c.status IN ('ACTIVE', 'TRIAL')
-                          AND EXISTS (SELECT 1 FROM platform.billing_invoice m WHERE m.company_id = c.id AND NOT m.auto
-                                      AND NOT EXISTS (SELECT 1 FROM platform.billing_invoice_cancel x WHERE x.invoice_id = m.id))""")
-                .param("c", companyId).query((rs, n) -> Optional.ofNullable(rs.getObject(1, LocalDate.class))).optional()
-                .flatMap(x -> x).map(ps -> new Next(ps, ps)));
+                        FROM platform.company c WHERE c.id = :c AND c.status IN ('ACTIVE', 'TRIAL')""")
+                .param("c", companyId).query((rs, n) -> new Row(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class))).optional()
+                .filter(r -> r.anchor() != null && r.lastEnd() != null)
+                .map(r -> period(r.anchor(), r.lastEnd())));
+    }
+
+    /** Langar boʻyicha {@code lastEnd} dan keyin boshlanadigan birinchi davr (n ≥ 1). */
+    static Next period(LocalDate anchor, LocalDate lastEnd) {
+        int n = 1;
+        while (!anchor.plusMonths(n).isAfter(lastEnd)) {
+            n++;
+        }
+        LocalDate ps = anchor.plusMonths(n);
+        return new Next(ps, anchor.plusMonths(n + 1L).minusDays(1), ps);
+    }
+
+    /** Xodim uchun holat (kompaniya kartasi / SA3-3): jim toʻxtab qolgan avto-fakturani koʻrsatadi. */
+    AutoInvoiceStatus status(long companyId, LocalDate today) {
+        Optional<Next> next = companyId == Tenant.DEFAULT.companyId() ? Optional.empty() : next(companyId);
+        if (next.isEmpty()) {
+            return new AutoInvoiceStatus(enabled, State.NOT_ELIGIBLE.name(), null, null, null);
+        }
+        Next x = next.get();
+        LocalDate issueOn = x.periodStart().minusDays(DAYS_BEFORE_DUE);
+        State st = today.isBefore(issueOn) ? State.WAITING
+                : dueDate(x.periodStart(), today).isAfter(x.periodEnd()) ? State.STALLED : State.DUE;
+        return new AutoInvoiceStatus(enabled, st.name(), x.periodStart(), x.periodEnd(), issueOn);
     }
 
     /** Muddat: davr boshi, lekin bugundan kamida 5 kun keyin (kechikib chiqarilganda ham oʻtgan muddat boʻlmasin). */
@@ -114,17 +159,18 @@ class BillingAutoInvoices {
             return Optional.empty();
         }
         LocalDate ps = next.get().periodStart();
+        LocalDate pe = next.get().periodEnd();
         if (today.isBefore(ps.minusDays(DAYS_BEFORE_DUE))) {
             return Optional.empty();
         }
         LocalDate due = dueDate(ps, today);
-        if (due.isAfter(ps.plusMonths(1).minusDays(1))) {
+        if (due.isAfter(pe)) {
             log.warn("Avtomatik hisob-faktura: kompaniya {} — {} davri uchun kech (muddat {} davrdan tashqarida), qoʻlda chiqaring",
                     companyId, ps, due);
             return Optional.empty();
         }
         try {
-            return Optional.of(billing.createInvoice(companyId, ps, due, null, null, null, true));
+            return Optional.of(billing.createInvoice(companyId, ps, pe, due, null, null, null, true));
         } catch (YuzplusException e) {
             if (e.status() == HttpStatus.CONFLICT) { // davr band (boshqa ishga tushish chiqardi) yoki summa 0
                 return Optional.empty();

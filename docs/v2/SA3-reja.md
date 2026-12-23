@@ -79,3 +79,9 @@ Hozirgi holat: `platform.tariff` (narx, limitlar, oshish narxi — P9), `company
   qayta ochsa — javob `BillingRefundResult {payment, reopenedInvoices, suspendNotBefore, warning}` (`billing.refundReopened`, 3 til; frontend
   `platform.billingRefundReopened` — SA3-3 UI uchun) va shu imtiyoz (bugun + 14). P11 da 2 ustun; IT: `reactivationGrace`, `refundReopensOldInvoiceWithGrace`,
   `autoMonthlyInvoice` qayta yozildi; `BillingScheduleTest`.
+- 23.12 06:00 (2-tur tuzatish): davr **langari** — birinchi qoʻlda hisob-faktura davri boshi; n-davr = [langar + n oy, langar + (n+1) oy − 1]
+  (31.01 → 28.02–30.03 → 31.03–29.04 …, 29.02.2028 → 29.03–28.04; 31-kun siljishi yopildi). Qarzdorlar roʻyxati va vazifa — bitta qoida
+  (`suspendOn`/`suspendDue`): sabab = avto-toʻxtatish yozuvi yoʻq eng eski ochiq hisob-faktura, max(muddat + 14, imtiyoz); hammasi boʻyicha
+  toʻxtatilgan (qoʻlda qayta yoqilgan) — `suspendOn = null`, bosqich PAYMENT_AWAITED. Imtiyoz SUSPENDED → ACTIVE/TRIAL. Avto-faktura holati:
+  `GET /api/platform/companies/{id}/billing/auto-invoice` (WAITING / DUE / **STALLED** — davrni qoʻlda chiqaring / NOT_ELIGIBLE) —
+  **SA3-3/SA3-4 UI** da kompaniya kartasida «Avto-faktura toʻxtagan — davrni qoʻlda chiqaring» belgisi sifatida koʻrsatilsin.

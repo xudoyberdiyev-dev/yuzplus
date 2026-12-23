@@ -58,9 +58,12 @@ class PlatformBillingController {
     private final PlatformAdmins admins;
     private final BillingDebtors debtors;
     private final Texts texts;
+    private final BillingAutoInvoices autoInvoices;
 
-    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins, BillingDebtors debtors, Texts texts) {
+    PlatformBillingController(PlatformBilling billing, PlatformAdmins admins, BillingDebtors debtors, Texts texts,
+            BillingAutoInvoices autoInvoices) {
         this.texts = texts;
+        this.autoInvoices = autoInvoices;
         this.billing = billing;
         this.admins = admins;
         this.debtors = debtors;
@@ -82,6 +85,15 @@ class PlatformBillingController {
             description = "Balans — jurnal yigʻindisi (musbat — qarz, manfiy — avans); holat (toʻlangan, qisman, muddati oʻtgan) hisoblanadi.")
     PlatformBilling.BillingSummary summary(@PathVariable long id) {
         return billing.summary(id);
+    }
+
+    @GetMapping("/companies/{id}/billing/auto-invoice")
+    @PreAuthorize("@platformAdmins.can('billing.view')")
+    @Operation(summary = "SA3-2: avto-faktura holati", description = "Keyingi davr (langar — birinchi qoʻlda hisob-faktura kuni), chiqarish sanasi va "
+            + "holat: WAITING, DUE, STALLED (kech qoldi — davrni qoʻlda chiqaring, aks holda avto-faktura toʻxtab turadi), NOT_ELIGIBLE.")
+    BillingAutoInvoices.AutoInvoiceStatus autoInvoice(@PathVariable long id) {
+        billing.summary(id); // 404 — kompaniya yoʻq
+        return autoInvoices.status(id, billing.today());
     }
 
     @PostMapping("/companies/{id}/invoices")

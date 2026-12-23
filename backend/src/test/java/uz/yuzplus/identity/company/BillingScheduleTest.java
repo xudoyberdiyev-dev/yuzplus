@@ -27,7 +27,36 @@ class BillingScheduleTest {
     }
 
     @Test
+    void periodsKeepMonthEndAnchor() {
+        LocalDate a = LocalDate.of(2027, 1, 31);
+        LocalDate end = a.plusMonths(1).minusDays(1); // qoʻlda: 31.01–27.02
+        String[] expected = {"2027-02-28/2027-03-30", "2027-03-31/2027-04-29", "2027-04-30/2027-05-30", "2027-05-31/2027-06-30",
+            "2027-06-30/2027-07-30", "2027-07-31/2027-08-30"};
+        for (String e : expected) {
+            BillingAutoInvoices.Next n = BillingAutoInvoices.period(a, end);
+            assertThat(n.periodStart() + "/" + n.periodEnd()).isEqualTo(e);
+            assertThat(n.periodStart()).isEqualTo(end.plusDays(1)); // uzluksiz
+            end = n.periodEnd();
+        }
+        LocalDate leap = LocalDate.of(2028, 2, 29);
+        end = leap.plusMonths(1).minusDays(1);
+        String[] leapExpected = {"2028-03-29/2028-04-28", "2028-04-29/2028-05-28", "2029-01-29/2029-02-27"};
+        for (int i = 0; i < 11; i++) {
+            BillingAutoInvoices.Next n = BillingAutoInvoices.period(leap, end);
+            if (i < 2) {
+                assertThat(n.periodStart() + "/" + n.periodEnd()).isEqualTo(leapExpected[i]);
+            }
+            if (i == 10) {
+                assertThat(n.periodStart() + "/" + n.periodEnd()).isEqualTo(leapExpected[2]);
+            }
+            end = n.periodEnd();
+        }
+    }
+
+    @Test
     void stages() {
+        assertThat(BillingDebtors.stage("ACTIVE", LocalDate.of(2027, 5, 1), null)).isEqualTo(BillingDebtors.Stage.PAYMENT_AWAITED);
+        assertThat(BillingDebtors.suspendDue(LocalDate.of(2027, 5, 1), null)).isFalse();
         LocalDate on = LocalDate.of(2027, 3, 20);
         assertThat(BillingDebtors.stage("ACTIVE", on.minusDays(3), on)).isEqualTo(BillingDebtors.Stage.PAYMENT_AWAITED);
         assertThat(BillingDebtors.stage("ACTIVE", on.minusDays(2), on)).isEqualTo(BillingDebtors.Stage.WARNING);

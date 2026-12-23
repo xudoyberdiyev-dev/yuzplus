@@ -461,12 +461,16 @@ class PlatformBillingIT {
         assertThatThrownBy(() -> jdbc.sql("UPDATE platform.billing_auto_suspend SET debt = 1 WHERE company_id = :c").param("c", d).update())
                 .hasStackTraceContaining("faqat qoʻshiladi");
 
-        // qoʻlda qayta yoqildi (qarz toʻlanmagan) — shu hisob-faktura uchun qayta toʻxtatilmaydi, bosqich «SUSPEND_DUE»
+        // qoʻlda qayta yoqildi (qarz toʻlanmagan) — shu hisob-faktura uchun qayta toʻxtatilmaydi; roʻyxat vazifa bilan bir xil:
+        // yangi sabab yoʻq — toʻxtatish sanasi yoʻq, bosqich «Toʻlov kutilmoqda» (ogohlantirish/SUSPEND_DUE emas)
         mvc.perform(json(post("/api/platform/companies/" + d + "/status"), owner, "{\"status\":\"ACTIVE\",\"reason\":\"vaʼda berdi\"}"))
                 .andExpect(status().isOk());
         assertThat(debtors.suspendIfDue(d, due.plusDays(20))).isFalse();
         assertThat(companyStatus(d)).isEqualTo("ACTIVE");
-        assertThat(debtor(due.plusDays(20), d).stage()).isEqualTo("SUSPEND_DUE");
+        BillingDebtors.BillingDebtor again = debtor(due.plusDays(20), d);
+        assertThat(again.stage()).isEqualTo("PAYMENT_AWAITED");
+        assertThat(again.suspendOn()).isNull();
+        assertThat(again.daysOverdue()).isEqualTo(20);
 
         // toʻlangan — toʻxtatilmaydi va qarzdorlarda yoʻq
         long e = company(owner, "Qarzdor E");
@@ -746,17 +750,17 @@ class PlatformBillingIT {
         assertThat(made).hasSize(1);
         assertThat(made.get(0).periodStart()).isEqualTo(ps);
         assertThat(made.get(0).dueDate()).isEqualTo(ps); // oʻz vaqtida — muddat davr boshi
-        assertThat(made.get(0).periodEnd()).isEqualTo(ps.plusMonths(1).minusDays(1));
+        assertThat(made.get(0).periodEnd()).isEqualTo(trialEnd.plusMonths(2).minusDays(1));
         assertThat(made.get(0).amount()).isEqualTo("1200000.00");
         assertThat(count(c, "platform.invoiceAuto")).isEqualTo(1);
         assertThat(jdbc.sql("SELECT auto FROM platform.billing_invoice WHERE id = :i").param("i", made.get(0).id()).query(Boolean.class).single())
                 .isTrue();
         assertThat(auto.issueIfDue(c, ps.minusDays(5))).isEmpty();
 
-        LocalDate ps2 = ps.plusMonths(1);
+        LocalDate ps2 = trialEnd.plusMonths(2);
         assertThat(auto.next(c).orElseThrow().periodStart()).isEqualTo(ps2);
         assertThat(auto.issueIfDue(c, ps2.plusMonths(1))).isEmpty(); // davr oʻtib ketgan
-        LocalDate pe2 = ps2.plusMonths(1).minusDays(1);
+        LocalDate pe2 = trialEnd.plusMonths(3).minusDays(1);
         assertThat(auto.issueIfDue(c, pe2.minusDays(4))).isEmpty(); // muddat (bugun + 5) davrdan chiqadi — qoʻlda
         // kechikib (server oʻchgan) chiqarildi: muddat oʻtgan sana emas — bugun + 5
         var late = auto.issueIfDue(c, ps2.plusDays(3));
@@ -768,13 +772,57 @@ class PlatformBillingIT {
         summary(owner, c, "3600000.00", "3600000.00", "0.00");
 
         // toʻxtatilgan kompaniyaga chiqmaydi; qayta yoqilgach — davom etadi
-        LocalDate ps3 = ps2.plusMonths(1);
+        LocalDate ps3 = trialEnd.plusMonths(3);
         mvc.perform(json(post("/api/platform/companies/" + c + "/status"), owner, "{\"status\":\"SUSPENDED\"}")).andExpect(status().isOk());
         assertThat(auto.next(c)).isEmpty();
         assertThat(auto.issueIfDue(c, ps3.minusDays(5))).isEmpty();
         mvc.perform(json(post("/api/platform/companies/" + c + "/status"), owner, "{\"status\":\"ACTIVE\"}")).andExpect(status().isOk());
         assertThat(auto.issueIfDue(c, ps3.minusDays(5))).isPresent();
         assertThat(count(c, "platform.invoiceAuto")).isEqualTo(3);
+    }
+
+    /**
+     * SA3-2 №1: oy oxiri siljimaydi — langar birinchi qoʻlda hisob-faktura kuni: 31.01.2027 → 28.02–30.03 → 31.03–29.04 → 30.04–30.05 →
+     * 31.05–30.06; kabisa 29.02.2028 → 29.03–28.04 → 29.04–28.05. №4: avto-faktura holati (WAITING / DUE / STALLED / NOT_ELIGIBLE).
+     */
+    @Test
+    void autoInvoiceMonthEndAnchor() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        long c = company(owner, "Langar 31");
+        mvc.perform(get("/api/platform/companies/" + c + "/billing/auto-invoice").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("NOT_ELIGIBLE")).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(json(post("/api/platform/companies/" + c + "/invoices"), owner, invoice(LocalDate.of(2027, 1, 31)))).andExpect(status().isOk());
+        LocalDate[][] want = {
+            {LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 30)},
+            {LocalDate.of(2027, 3, 31), LocalDate.of(2027, 4, 29)},
+            {LocalDate.of(2027, 4, 30), LocalDate.of(2027, 5, 30)},
+            {LocalDate.of(2027, 5, 31), LocalDate.of(2027, 6, 30)}};
+        for (LocalDate[] w : want) {
+            var made = auto.issueIfDue(c, w[0].minusDays(5)).orElseThrow();
+            assertThat(made.periodStart()).isEqualTo(w[0]);
+            assertThat(made.periodEnd()).isEqualTo(w[1]);
+            assertThat(made.dueDate()).isEqualTo(w[0]);
+        }
+        LocalDate ps = LocalDate.of(2027, 6, 30);
+        assertThat(auto.status(c, ps.minusDays(6)).state()).isEqualTo("WAITING");
+        BillingAutoInvoices.AutoInvoiceStatus due = auto.status(c, ps.minusDays(5));
+        assertThat(due.state()).isEqualTo("DUE");
+        assertThat(due.periodEnd()).isEqualTo(LocalDate.of(2027, 7, 30));
+        assertThat(due.issueOn()).isEqualTo(ps.minusDays(5));
+        assertThat(auto.status(c, LocalDate.of(2027, 7, 27)).state()).isEqualTo("STALLED"); // muddat 01.08 — davrdan tashqarida
+        assertThat(auto.issueIfDue(c, LocalDate.of(2027, 7, 27))).isEmpty();
+
+        long l = company(owner, "Langar 29");
+        mvc.perform(json(post("/api/platform/companies/" + l + "/invoices"), owner, invoice(LocalDate.of(2028, 2, 29)))).andExpect(status().isOk());
+        LocalDate[][] leap = {
+            {LocalDate.of(2028, 3, 29), LocalDate.of(2028, 4, 28)},
+            {LocalDate.of(2028, 4, 29), LocalDate.of(2028, 5, 28)},
+            {LocalDate.of(2028, 5, 29), LocalDate.of(2028, 6, 28)}};
+        for (LocalDate[] w : leap) {
+            var made = auto.issueIfDue(l, w[0].minusDays(5)).orElseThrow();
+            assertThat(made.periodStart()).isEqualTo(w[0]);
+            assertThat(made.periodEnd()).isEqualTo(w[1]);
+        }
     }
 
     private BillingDebtors.BillingDebtor debtor(LocalDate on, long company) {

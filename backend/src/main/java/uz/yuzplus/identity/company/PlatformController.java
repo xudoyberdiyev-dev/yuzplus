@@ -294,10 +294,10 @@ class PlatformController {
         long me = admins.currentAccountId();
         // holat va audit — bitta tranzaksiyada (audit yozilmasa holat ham oʻzgarmaydi)
         TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
-            // SA3-2: qoʻlda qayta yoqilsa (SUSPENDED → ACTIVE) — 14 kun avto-toʻxtatish imtiyozi (darhol qayta toʻxtatilmasin)
+            // SA3-2: qoʻlda qayta yoqilsa (SUSPENDED → ACTIVE/TRIAL) — 14 kun avto-toʻxtatish imtiyozi (darhol qayta toʻxtatilmasin)
             int n = jdbc.sql("""
                     UPDATE platform.company SET status = :s, updated_at = now(), version = version + 1,
-                        billing_suspend_not_before = CASE WHEN status = 'SUSPENDED' AND :s = 'ACTIVE'
+                        billing_suspend_not_before = CASE WHEN status = 'SUSPENDED' AND :s IN ('ACTIVE', 'TRIAL')
                             THEN greatest(billing_suspend_not_before, CAST(:grace AS date)) ELSE billing_suspend_not_before END
                     WHERE id = :c""")
                     .param("s", body.status().name()).param("c", id)
