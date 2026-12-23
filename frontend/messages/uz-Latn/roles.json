@@ -45,7 +45,8 @@
     "kk": "Kutilayotgan kirim",
     "avgsales": "Oʻrtacha sotuv",
     "kpi": "Operatorlar KPI",
-    "temperature": "Harorat jurnali"
+    "temperature": "Harorat jurnali",
+    "assets": "Inventar"
   },
   "forbidden": "Rollar va ruxsatlarni Direktor va Bosh administrator boshqaradi.",
   "title": "Rollar va ruxsatlar",
@@ -351,6 +352,8 @@
     "clients_lapsed": "Mijozlar: «bu hafta olmagan» qoʻngʻiroq roʻyxati",
     "temp_log": "Harorat jurnali: oʻlchov yozish va koʻrish",
     "temp_manage": "Harorat jurnali: nuqtalar va meʼyorlarni sozlash",
-    "integrations_manage": "Integratsiyalar: Asl Belgisi / Didox kalitini ulash, tekshirish, uzish"
+    "integrations_manage": "Integratsiyalar: Asl Belgisi / Didox kalitini ulash, tekshirish, uzish",
+    "assets_view": "Inventar: korxona mol-mulki roʻyxati, kartasi va tarixi",
+    "assets_manage": "Inventar: qoʻshish, tahrirlash, xodimga topshirish va qaytarish, hisobdan chiqarish"
   }
 }
