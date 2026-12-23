@@ -1,1 +1,1 @@
-▶️ 100+: 19:14 sessiya boshlandi — reja: TK-14 va xavfsizlik tuzatishlarini develop’ga qoʻshish; A — SA3-4 (kartadagi «Toʻlovlar»), B — V2-M2 Masʼul menejer, C — TK-18 zaxirani oylik sinash; 3 quruvchi + kod va xavfsizlik tekshiruvchilari
+▶️ 100+: 00:12 sessiya boshlandi — reja: A — kirish himoyasini tugatish va qayta tekshirish, B — Masʼul menejer (V2-M2) qayta tekshiruv → develop, keyin 2-qism; C — Inventar (V2-M1) tekshiruvi va Excel; 3 quruvchi + kod, xavfsizlik va ekran tekshiruvchilari

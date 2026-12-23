@@ -15,7 +15,15 @@ import { toast } from "@/components/ui/toast";
 import { formatIsoDate, parseUzDate } from "@/features/counterparties/api";
 import { ApiError } from "@/lib/api/client";
 import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
-import { MAIN_COMPANY_ID, useCancelInvoice, useCompanies, useCompanyBilling, useRecordPayment, useRefundPayment } from "./api";
+import {
+  MAIN_COMPANY_ID,
+  useCancelInvoice,
+  useCompanies,
+  useCompanyBilling,
+  useCreateInvoice,
+  useRecordPayment,
+  useRefundPayment,
+} from "./api";
 import {
   INVOICE_STATUS,
   MANUAL_METHODS,
@@ -23,10 +31,14 @@ import {
   SOON_METHODS,
   invoicePayments,
   openInvoices,
+  periodEndOf,
   refundable,
   validatePayment,
+  validateInvoice,
+  dueAfterPeriod,
   validateRefund,
   type BillingInvoice,
+  type InvoiceFormErrors,
   type BillingPayment,
   type BillingRefundResult,
   type PaymentForm,
@@ -72,12 +84,21 @@ function methodOptions(t: T): SelectOption[] {
 
 // ===== Toʻlovni qoʻlda kiritish =====
 
-export function PaymentDialog({ today, onClose }: { today: string; onClose: () => void }) {
+export function PaymentDialog({
+  today,
+  company,
+  onClose,
+}: {
+  today: string;
+  /** SA3-4: kompaniya kartasidan — kompaniya oldindan tanlangan va oʻzgarmaydi. */
+  company?: { id: number; name: string };
+  onClose: () => void;
+}) {
   const t = useTranslations("platform");
-  const companies = useCompanies(true);
+  const companies = useCompanies(!company);
   const record = useRecordPayment();
   const [form, setForm] = useState<PaymentForm>({
-    companyId: null,
+    companyId: company?.id ?? null,
     amount: "",
     method: "BANK",
     paidOn: formatIsoDate(today),
@@ -102,7 +123,7 @@ export function PaymentDialog({ today, onClose }: { today: string; onClose: () =
       meta: `${formatMoney(i.remaining)} ${t("blSum")}`,
     })),
   ];
-  const companyName = companyOptions.find((o) => o.value === String(form.companyId))?.label ?? "";
+  const companyName = company?.name ?? companyOptions.find((o) => o.value === String(form.companyId))?.label ?? "";
 
   function set<K extends keyof PaymentForm>(k: K, v: PaymentForm[K]) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -157,20 +178,28 @@ export function PaymentDialog({ today, onClose }: { today: string; onClose: () =
             {serverError}
           </Alert>
         ) : null}
-        <Select
-          label={t("blFieldCompany")}
-          placeholder={t("blFieldCompanyPh")}
-          searchable
-          required
-          loading={companies.isPending}
-          options={companyOptions}
-          value={form.companyId == null ? null : String(form.companyId)}
-          onChange={(v) => {
-            set("companyId", v ? Number(v) : null);
-            set("invoiceId", null);
-          }}
-          error={errors.companyId ? t(errors.companyId) : undefined}
-        />
+        {company ? (
+          <dl data-testid="payment-company">
+            <Row k={t("blFieldCompany")}>
+              <span className="font-semibold">{company.name}</span>
+            </Row>
+          </dl>
+        ) : (
+          <Select
+            label={t("blFieldCompany")}
+            placeholder={t("blFieldCompanyPh")}
+            searchable
+            required
+            loading={companies.isPending}
+            options={companyOptions}
+            value={form.companyId == null ? null : String(form.companyId)}
+            onChange={(v) => {
+              set("companyId", v ? Number(v) : null);
+              set("invoiceId", null);
+            }}
+            error={errors.companyId ? t(errors.companyId) : undefined}
+          />
+        )}
         <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
           <TextField
             variant="amount"
@@ -233,11 +262,14 @@ export function PaymentDialog({ today, onClose }: { today: string; onClose: () =
 export function InvoiceDrawer({
   invoice,
   companyName,
+  tariffName,
   canManage,
   onClose,
 }: {
   invoice: BillingInvoice;
   companyName: string;
+  /** Tarif nomi (kod emas); berilmasa — kod. */
+  tariffName?: string;
   canManage: boolean;
   onClose: () => void;
 }) {
@@ -248,6 +280,7 @@ export function InvoiceDrawer({
   const s = INVOICE_STATUS[fresh.status];
   const rows = summary.data ? invoicePayments(fresh.id, summary.data.payments) : [];
   const cancellable = canManage && fresh.status !== "CANCELLED";
+  const tariff = tariffName ?? fresh.tariff;
 
   return (
     <>
@@ -287,7 +320,7 @@ export function InvoiceDrawer({
               {formatIsoDate(fresh.periodStart)} – {formatIsoDate(fresh.periodEnd)}
             </Row>
             <Row k={t("blColDue")}>{formatIsoDate(fresh.dueDate)}</Row>
-            <Row k={t("blInvTariff")}>{fresh.tariff}</Row>
+            <Row k={t("blInvTariff")}>{tariff}</Row>
             <Row k={t("blColAmount")}>{money(t, fresh.amount)}</Row>
             <Row k={t("blInvPaid")}>{money(t, fresh.paid)}</Row>
             <Row k={t("blColRemaining")}>{money(t, fresh.remaining)}</Row>
@@ -297,7 +330,7 @@ export function InvoiceDrawer({
             <h3 className="text-section-title">{t("blInvLines")}</h3>
             <dl>
               {fresh.lines.map((l, i) => (
-                <Row key={i} k={l.kind === "TARIFF" ? t("blLineTariff", { tariff: fresh.tariff }) : t(`blLine_${l.kind}`)}>
+                <Row key={i} k={l.kind === "TARIFF" ? t("blLineTariff", { tariff }) : t(`blLine_${l.kind}`)}>
                   <span className="text-text-secondary">
                     {formatQuantity(l.qty)} × {formatMoney(l.unitPrice)} ={" "}
                   </span>
@@ -589,6 +622,110 @@ export function RefundDialog({
           required
           maxLength={500}
         />
+      </div>
+    </Modal>
+  );
+}
+
+// ===== SA3-4: hisob-faktura yaratish (kompaniya kartasidan) =====
+
+export function CreateInvoiceDialog({
+  company,
+  suggestion,
+  tariffName,
+  onClose,
+}: {
+  company: { id: number; name: string };
+  /** Taklif (ISO): keyingi davr boshi va muddat. */
+  suggestion: { periodStart: string; dueDate: string };
+  tariffName: string;
+  onClose: () => void;
+}) {
+  const t = useTranslations("platform");
+  const create = useCreateInvoice();
+  const [form, setForm] = useState({
+    periodStart: formatIsoDate(suggestion.periodStart),
+    dueDate: formatIsoDate(suggestion.dueDate),
+    note: "",
+  });
+  const [errors, setErrors] = useState<InvoiceFormErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const startIso = parseUzDate(form.periodStart);
+
+  function set(k: keyof typeof form, v: string) {
+    setForm((f) => ({ ...f, [k]: v }));
+    if (k in errors) setErrors((e) => ({ ...e, [k]: undefined }));
+  }
+
+  function submit() {
+    const start = parseUzDate(form.periodStart);
+    const due = parseUzDate(form.dueDate);
+    const e = validateInvoice(start, due);
+    setErrors(e);
+    if (Object.keys(e).length > 0 || !start || !due) return;
+    setServerError(null);
+    create.mutate(
+      { companyId: company.id, body: { periodStart: start, dueDate: due, note: form.note.trim() || undefined } },
+      {
+        onSuccess: (inv) => {
+          toast({
+            tone: "success",
+            title: t("blInvCreated"),
+            description: t("blInvCreatedText", { number: inv.number, sum: formatMoney(inv.amount) }),
+          });
+          onClose();
+        },
+        onError: (err) => setServerError(errorText(err, t("blInvNotCreated"))),
+      },
+    );
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("blInvCreateTitle")}
+      size="md"
+      primaryAction={{ label: t("blInvCreateAction"), onClick: submit, loading: create.isPending }}
+      secondaryAction={{ label: t("back"), onClick: onClose }}
+    >
+      <div className="flex flex-col gap-[16px]" data-testid="invoice-create-dialog">
+        <p className="text-body text-text-secondary">{t("blInvCreateSub")}</p>
+        {serverError ? (
+          <Alert tone="danger" title={t("blInvNotCreated")}>
+            {serverError}
+          </Alert>
+        ) : null}
+        <dl>
+          <Row k={t("blFieldCompany")}>
+            <span className="font-semibold">{company.name}</span>
+          </Row>
+          <Row k={t("blInvTariff")}>{tariffName}</Row>
+        </dl>
+        <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
+          <TextField
+            variant="date"
+            label={t("blFieldPeriodStart")}
+            required
+            placeholder="04.10.2026"
+            value={form.periodStart}
+            onChange={(v) => set("periodStart", v)}
+            hint={startIso ? t("blPeriodHint", { end: formatIsoDate(periodEndOf(startIso)) }) : undefined}
+            error={errors.periodStart ? t(errors.periodStart) : undefined}
+          />
+          <TextField
+            variant="date"
+            label={t("blFieldDue")}
+            required
+            placeholder="04.10.2026"
+            value={form.dueDate}
+            onChange={(v) => set("dueDate", v)}
+            hint={dueAfterPeriod(startIso, parseUzDate(form.dueDate)) ? t("blDueLateHint") : undefined}
+            error={errors.dueDate ? t(errors.dueDate) : undefined}
+          />
+        </div>
+        <TextField label={t("blFieldNote")} maxLength={500} value={form.note} onChange={(v) => set("note", v)} />
+        <p className="text-caption text-text-secondary">{t("blInvCreateNote")}</p>
       </div>
     </Modal>
   );
