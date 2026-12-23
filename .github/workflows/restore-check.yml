@@ -24,6 +24,9 @@ jobs:
   restore-check:
     if: ${{ github.repository == 'xudoyberdiyev-dev/yuzplus' }}
     runs-on: ubuntu-latest
+    # RAILWAY_RESTORE_TOKEN shu muhitning siri sifatida qo'yiladi (Settings → Environments → zaxira-sinov,
+    # «Deployment branches» = main) — boshqa branch'dagi workflow tokenni ololmaydi
+    environment: zaxira-sinov
     timeout-minutes: 75
     env:
       STATE_DIR: /tmp/restore-check
@@ -42,6 +45,8 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.when.outputs.go == 'true'
+        with:
+          persist-credentials: false
       - name: Skript testlari (Railway'siz)
         if: steps.when.outputs.go == 'true'
         run: python3 -m unittest discover -s scripts/backup -p 'test_*.py'
