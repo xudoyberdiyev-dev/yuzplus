@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/accounting/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buxgalteriya paneli: oy boʻyicha kirim, sotuv, qaytarishlar va faktura navbati
+         * @description Faqat oʻqish. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali. Kirim va YB qaytarishi summasi — faqat prices.cost bilan; sotuv, QQS, sof sotuv va qaytarish summasi — faqat reports.all / reports.view bilan. Yil: 2000…joriy+1.
+         */
+        get: operations["get_34"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/advance-offsets/customer": {
         parameters: {
             query?: never;
@@ -13137,6 +13157,28 @@ export interface components {
             /** Format: int32 */
             ytPending: number;
         };
+        AccountingSummaryView: {
+            /**
+             * Format: int64
+             * @description null — barcha filiallar
+             */
+            branchId?: number;
+            /** Format: date */
+            from: string;
+            invoices: components["schemas"]["InvoiceTotals"];
+            /** @description YYYY-MM */
+            month: string;
+            /** @description Sof sotuv = sotuvlar − mijoz qaytarishlari (faqat reports.all / reports.view) */
+            netSales?: string;
+            receipts: components["schemas"]["DocTotal"];
+            sales: components["schemas"]["DocTotal"];
+            salesReturns: components["schemas"]["DocTotal"];
+            /** @description Sotuvlar QQS summasi (faqat reports.all / reports.view) */
+            salesVat?: string;
+            supplierReturns: components["schemas"]["DocTotal"];
+            /** Format: date */
+            to: string;
+        };
         Act: {
             /** @description CH1: chegirma (bonus) hisobi — faqat taʼminotchi aktida, harakat/balans boʻlmasa null; qarzga taʼsir qilmaydi */
             bonus?: components["schemas"]["ActBonus"];
@@ -16191,6 +16233,12 @@ export interface components {
             /** @description Hujjat holati (bazadagi kod: DRAFT, POSTED, CANCELLED, …) */
             status: string;
         };
+        /** @description Hujjatlar soni va summasi (soʻm, satr). Kirim va YB qaytarishi summasi — faqat tannarx ruxsati (prices.cost) bilan; sotuv va qaytarish summasi — faqat hisobot ruxsati (reports.all / reports.view) bilan, aks holda null */
+        DocTotal: {
+            amount?: string;
+            /** Format: int32 */
+            count: number;
+        };
         DriverCash: {
             amount: string;
             /** Format: date-time */
@@ -17613,6 +17661,17 @@ export interface components {
             size: number;
             /** Format: int64 */
             total: number;
+        };
+        /** @description Faktura navbati: oy ichida navbatga tushganlar (holat boʻyicha) va hozir kutilayotganlarning hammasi */
+        InvoiceTotals: {
+            /** Format: int32 */
+            overdueAll: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            pendingAll: number;
+            /** Format: int32 */
+            sent: number;
         };
         IssueRequest: {
             /** @description «Boshqa» uchun majburiy */
@@ -25507,6 +25566,30 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_34: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM; boʻlmasa joriy oy (Asia/Tashkent) */
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingSummaryView"];
+                };
+            };
+        };
+    };
     listCustomer: {
         parameters: {
             query?: {
