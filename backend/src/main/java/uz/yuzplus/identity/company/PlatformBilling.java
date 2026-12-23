@@ -463,9 +463,16 @@ class PlatformBilling {
             List<BillingCompanyName> companies) {}
 
     static final int OVERVIEW_LIMIT = 500;
+    /** SA3-3: Excel eksporti uchun roʻyxat chegarasi (davr ≤ 366 kun). */
+    static final int EXPORT_LIMIT = 20_000;
 
     /** Bitta suratdan (read-only {@code REPEATABLE READ}); asosiy kompaniya kirmaydi. */
     BillingOverview overview(LocalDate from, LocalDate to) {
+        return overview(from, to, OVERVIEW_LIMIT);
+    }
+
+    /** {@link #overview(LocalDate, LocalDate)} — roʻyxatlar chegarasi berilgan (eksport). */
+    BillingOverview overview(LocalDate from, LocalDate to, int limit) {
         if (to.isBefore(from) || to.isAfter(from.plusDays(366))) {
             throw YuzplusException.badRequest("billing.filterRange");
         }
@@ -475,11 +482,11 @@ class PlatformBilling {
             Map<String, Object> range = Map.of("from", from, "to", to, "main", main);
             List<BillingInvoice> invoices = invoices("i.company_id <> :main AND i.period_start BETWEEN CAST(:from AS date) AND CAST(:to AS date)"
                     + " AND i.id IN (SELECT id FROM platform.billing_invoice WHERE company_id <> :main"
-                    + " AND period_start BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY due_date DESC, id DESC LIMIT " + OVERVIEW_LIMIT + ")",
+                    + " AND period_start BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY due_date DESC, id DESC LIMIT " + limit + ")",
                     range);
             List<BillingPayment> payments = payments("p.company_id <> :main AND p.paid_on BETWEEN CAST(:from AS date) AND CAST(:to AS date)"
                     + " AND p.id IN (SELECT id FROM platform.billing_payment WHERE company_id <> :main"
-                    + " AND paid_on BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY paid_on DESC, id DESC LIMIT " + OVERVIEW_LIMIT + ")",
+                    + " AND paid_on BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY paid_on DESC, id DESC LIMIT " + limit + ")",
                     range);
             record Kpi(Money received, Money expected, Money debt, Money advance) {}
             Kpi k = jdbc.sql("""

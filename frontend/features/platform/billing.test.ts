@@ -1,7 +1,26 @@
 import { describe, expect, it } from "vitest";
 import uz from "@/messages/uz-Latn/platform.json";
 import ru from "@/messages/ru/platform.json";
-import { DEBTOR_STAGE, INVOICE_STATUS, PAYMENT_METHOD, companyNames, monthRange, paymentInvoices, shiftMonth } from "./billing";
+import {
+  DEBTOR_STAGE,
+  INVOICE_STATUS,
+  PAYMENT_METHOD,
+  billingExportHref,
+  companyNames,
+  fromCents,
+  invoicePayments,
+  monthRange,
+  openInvoices,
+  paymentInvoices,
+  refundable,
+  shiftMonth,
+  toCents,
+  validatePayment,
+  validateRefund,
+  type BillingInvoice,
+  type BillingPayment,
+  type PaymentForm,
+} from "./billing";
 
 describe("SA3-3 billing yordamchilari", () => {
   it("oy oraligʻi (kabisa yili ham)", () => {
@@ -38,5 +57,75 @@ describe("SA3-3 billing yordamchilari", () => {
     }
     expect(DEBTOR_STAGE.SUSPEND_DUE.tone).toBe("danger");
     expect(DEBTOR_STAGE.WARNING.icon).toBeTruthy();
+  });
+});
+
+const FORM: PaymentForm = {
+  companyId: 7,
+  amount: "1200000.00",
+  method: "BANK",
+  paidOn: "23.12.2026",
+  reference: "",
+  note: "",
+  invoiceId: null,
+};
+
+describe("SA3-3 (2-qism) toʻlov oynasi validatsiyasi va pul", () => {
+  it("toʻgʻri forma — xato yoʻq", () => {
+    expect(validatePayment(FORM, "2026-12-23", "2026-12-23")).toEqual({});
+  });
+
+  it("kompaniya, summa, usul, sana majburiy; sana kelajakda emas; Click/Payme/Uzum — hali qoʻlda emas", () => {
+    expect(validatePayment({ ...FORM, companyId: null, amount: "", method: null, paidOn: "" }, undefined, "2026-12-23")).toEqual({
+      companyId: "blErrCompany",
+      amount: "blErrAmount",
+      method: "blErrMethod",
+      paidOn: "blErrDateRequired",
+    });
+    expect(validatePayment({ ...FORM, amount: "0.00" }, "2026-12-23", "2026-12-23").amount).toBe("blErrAmount");
+    expect(validatePayment({ ...FORM, amount: "-5.00" }, "2026-12-23", "2026-12-23").amount).toBe("blErrAmount");
+    expect(validatePayment(FORM, null, "2026-12-23").paidOn).toBe("blDateInvalid");
+    expect(validatePayment(FORM, "2026-12-24", "2026-12-23").paidOn).toBe("blErrDateFuture");
+    expect(validatePayment({ ...FORM, method: "PAYME" }, "2026-12-23", "2026-12-23").method).toBe("blErrMethod");
+  });
+
+  it("qaytarish: summa > 0, qaytarish mumkin boʻlganidan oshmaydi, sabab majburiy", () => {
+    expect(validateRefund("300000.00", "ortiqcha", "300000.00")).toEqual({});
+    expect(validateRefund("300000.01", "ortiqcha", "300000.00")).toEqual({ amount: "blErrRefundMax" });
+    expect(validateRefund("", "  ", "300000.00")).toEqual({ amount: "blErrAmount", reason: "reasonRequired" });
+  });
+
+  it("tiyinda hisob (float yoʻq) va qaytarish mumkin boʻlgan qism", () => {
+    expect(toCents("1200000.50")).toBe(120000050n);
+    expect(fromCents(toCents("0.10") + toCents("0.20"))).toBe("0.30");
+    expect(fromCents(-5n)).toBe("-0.05");
+    expect(refundable({ amount: "1500000.00", refunded: "300000.00" })).toBe("1200000.00");
+    expect(refundable({ amount: "100.00", refunded: "100.00" })).toBe("0.00");
+  });
+
+  it("ochiq hisob-fakturalar — eng eskisi birinchi; taqsimot teskari yozuv bilan; eksport havolasi", () => {
+    const inv = (id: number, dueDate: string, status: BillingInvoice["status"]) => ({ id, dueDate, status }) as BillingInvoice;
+    expect(
+      openInvoices([
+        inv(1, "2026-12-10", "PAID"),
+        inv(2, "2026-12-20", "ISSUED"),
+        inv(3, "2026-11-10", "OVERDUE"),
+        inv(4, "2026-11-01", "CANCELLED"),
+      ]).map((i) => i.id),
+    ).toEqual([3, 2]);
+    const pay = {
+      id: 9,
+      paidOn: "2026-12-05",
+      method: "BANK",
+      reference: "PP-1",
+      allocations: [
+        { invoiceId: 3, invoiceNumber: "HF-2026-0003", amount: "500.00" },
+        { invoiceId: 2, invoiceNumber: "HF-2026-0002", amount: "100.00" },
+        { invoiceId: 3, invoiceNumber: "HF-2026-0003", amount: "-500.00" },
+      ],
+    } as BillingPayment;
+    expect(invoicePayments(3, [pay]).map((r) => r.amount)).toEqual(["500.00", "-500.00"]);
+    expect(billingExportHref({ from: "2026-12-01", to: "2026-12-31" })).toBe("/api/platform/billing/export?from=2026-12-01&to=2026-12-31");
+    expect(billingExportHref(null)).toBe("/api/platform/billing/export");
   });
 });
