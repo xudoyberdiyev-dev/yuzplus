@@ -216,12 +216,12 @@ class PlatformMessageIT {
                 SELECT count(*) FROM platform.platform_audit
                 WHERE action IN ('platform.templateUpdate', 'platform.templateReset') AND details->>'template' = 'SUSPEND_WARNING'""")
                 .query(Long.class).single()).isEqualTo(2);
+
+        emailSubjectCyrlManualBodyCyrlStaysAuto(owner);
     }
 
     /** Email: mavzu kirilchasi qoʻlda, matn kirilchasi avtomatik — lotincha matn oʻzgarsa, eski avtomatik kirill saqlanib qolmaydi. */
-    @Test
-    void emailSubjectCyrlManualBodyCyrlStaysAuto() throws Exception {
-        Cookie owner = staff("sa-ms-egasi", null);
+    private void emailSubjectCyrlManualBodyCyrlStaysAuto(Cookie owner) throws Exception {
         String path = "/api/platform/message-templates/DOC_VERSION";
         String j = mvc.perform(get(path).cookie(owner)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         long v = ((Number) JsonPath.read(j, "$.version")).longValue();
