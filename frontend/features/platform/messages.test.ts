@@ -184,13 +184,15 @@ describe("SA4-2 sinov natijasi va jurnal holati", () => {
 });
 
 describe("buttonFinalUrl", () => {
-  const sample = { tolov_havolasi: "100plus.uz/pay/0412", kompaniya_nomi: "Shifo-Nur" };
+  const sample = { tolov_havolasi: "100plus.uz/pay/0412", kompaniya_nomi: "Shifo-Nur", kirish_havolasi: "100plus.uz/i/1" };
   it("yakuniy havola — namuna qiymati bilan, sxemasiz boʻlsa https://", () => {
     expect(buttonFinalUrl("{tolov_havolasi}", sample)).toBe("https://100plus.uz/pay/0412");
     expect(buttonFinalUrl("{tolov_havolasi}?a=1", sample)).toBe("https://100plus.uz/pay/0412?a=1");
+    expect(buttonFinalUrl("{tolov_havolasi}#b", sample)).toBe("https://100plus.uz/pay/0412#b");
     expect(buttonFinalUrl(" https://100plus.uz/tarif ", sample)).toBe("https://100plus.uz/tarif");
+    expect(buttonFinalUrl("https://app.100plus.uz/x", sample)).toBe("https://app.100plus.uz/x");
   });
-  it("faqat …_havolasi oʻzgaruvchisi va faqat boshida; https, xost, boʻsh joysiz", () => {
+  it("faqat ruxsat etilgan oʻzgaruvchi va faqat boshida; https, ruxsat etilgan ASCII xost, boʻsh joysiz", () => {
     for (const bad of [
       "http://a.uz",
       "javascript:alert(1)",
@@ -200,13 +202,38 @@ describe("buttonFinalUrl", () => {
       "https://a.uz/{tolov_havolasi}",
       "x{tolov_havolasi}",
       "{nomalum_havolasi}",
+      "{kirish_havolasi}",
       "https://",
-      "https://foydalanuvchi@a.uz",
+      "https://foydalanuvchi@100plus.uz",
+      "{tolov_havolasi}.boshqa.uz/x",
+      "{tolov_havolasi}:8443@boshqa.uz",
+      "{tolov_havolasi}-x.uz",
+      "https://a.uz",
+      "https://100plus.uz.boshqa.uz/pay",
+      "https://boshqa100plus.uz",
+      "https://100рlus.uz",
+      "https://bücher.100plus.uz",
+      "https://100plus.uz\\@boshqa.uz",
     ]) {
       expect(buttonFinalUrl(bad, sample), bad).toBeNull();
     }
-    for (const value of ["javascript:alert(1)", "http://a.uz", "https://a b.uz", "https://u:p@a.uz", ""]) {
+    for (const value of [
+      "javascript:alert(1)",
+      "http://a.uz",
+      "https://a b.uz",
+      "https://u:p@100plus.uz",
+      "",
+      "HTTPS://100plus.uz",
+      "boshqa.uz",
+    ]) {
       expect(buttonFinalUrl("{tolov_havolasi}", { tolov_havolasi: value }), value).toBeNull();
     }
+  });
+  it("dastur manzili xosti — shablon tafsilotidagi roʻyxatdan", () => {
+    const rules = { hosts: ["100plus.uz", "*.100plus.uz", "erp.mijoz.uz"], variables: ["tolov_havolasi"] };
+    expect(buttonFinalUrl("https://erp.mijoz.uz/pay", sample, rules)).toBe("https://erp.mijoz.uz/pay");
+    expect(buttonFinalUrl("https://erp.mijoz.uz/pay", sample)).toBeNull();
+    expect(buttonFinalUrl("https://sub.erp.mijoz.uz/pay", sample, rules)).toBeNull();
+    expect(buttonFinalUrl("{tolov_havolasi}", sample, { ...rules, variables: [] })).toBeNull();
   });
 });

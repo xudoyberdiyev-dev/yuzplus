@@ -103,27 +103,50 @@ export interface DraftText {
 }
 
 /**
- * Tugma havolasi (backend `PlatformMessages.BUTTON_URL` bilan bir xil): `https://…` yoki havola boshida `{…_havolasi}` oʻzgaruvchisi;
- * boshqa joyda oʻzgaruvchi, jingalak qavs va boʻsh joy yoʻq.
+ * Tugma havolasi qoidasi (backend `PlatformMessages.Links` bilan bir xil): ruxsat etilgan xostlar («*.» — subdomenlari) va havolada
+ * ishlatish mumkin boʻlgan oʻzgaruvchilar (avtomatik yuborishda qiymati beriladiganlari). Ekranda — shablon tafsilotidan.
  */
-const BUTTON_URL = /^(?:https:\/\/[^\s{}]+|\{[a-z_]+_havolasi\}[^\s{}]*)$/;
-/** Yakuniy havolada boʻlmasligi kerak boʻlgan belgilar (backend `java.net.URI` ularni rad etadi). */
-const URL_FORBIDDEN = /[\s\u00a0{}<>"`\\|^]/;
+export interface ButtonRules {
+  hosts: readonly string[];
+  variables: readonly string[];
+}
+
+export const DEFAULT_BUTTON_RULES: ButtonRules = { hosts: ["100plus.uz", "*.100plus.uz"], variables: ["tolov_havolasi"] };
 
 /**
- * Yakuniy tugma havolasi namuna qiymatlari bilan (sxemasiz boʻlsa https:// qoʻshiladi): faqat https, xost bor, foydalanuvchi qismi va
- * boʻsh joy yoʻq; yaroqsiz — `null` (backend bilan bir xil qoida).
+ * Tugma havolasi (backend `PlatformMessages.BUTTON_URL` bilan bir xil): `https://…` yoki havola boshida `{…_havolasi}` oʻzgaruvchisi,
+ * undan keyin — hech narsa yoki `/`, `?`, `#` bilan boshlanadigan qism; boshqa joyda oʻzgaruvchi, jingalak qavs va boʻsh joy yoʻq.
  */
-export function buttonFinalUrl(template: string, sample: Record<string, string>): string | null {
+const BUTTON_URL = /^(?:https:\/\/[^\s{}]+|\{([a-z_]+_havolasi)\}(?:[/?#][^\s{}]*)?)$/;
+/** Yakuniy havolada boʻlmasligi kerak boʻlgan belgilar (backend `java.net.URI` ularni rad etadi). */
+const URL_FORBIDDEN = /[\s\u00a0{}<>"`\\|^[\]]/;
+/** Xost — faqat ASCII (backend bilan bir xil). */
+const ASCII_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+
+export function buttonHostAllowed(host: string, hosts: readonly string[]): boolean {
+  return hosts.some((h) => (h.startsWith("*.") ? host.endsWith(h.slice(1)) : host === h));
+}
+
+/**
+ * Yakuniy tugma havolasi namuna qiymatlari bilan (sxemasiz boʻlsa https:// qoʻshiladi): faqat https, ASCII xost ruxsat etilganlardan,
+ * foydalanuvchi qismi va boʻsh joy yoʻq; yaroqsiz — `null` (backend bilan bir xil qoida).
+ */
+export function buttonFinalUrl(template: string, sample: Record<string, string>, rules: ButtonRules = DEFAULT_BUTTON_RULES): string | null {
   const tpl = template.trim();
-  if (!BUTTON_URL.test(tpl)) return null;
+  const m = BUTTON_URL.exec(tpl);
+  if (!m) return null;
+  if (m[1] !== undefined && !rules.variables.includes(m[1])) return null;
   let url = renderSample(tpl, sample).trim();
   if (url === "" || URL_FORBIDDEN.test(url)) return null;
   if (!url.includes(":")) url = `https://${url}`;
+  if (!url.startsWith("https://")) return null;
+  const authority = url.slice("https://".length).split(/[/?#]/, 1)[0] ?? "";
+  if (authority.includes("@")) return null;
+  const host = authority.replace(/:\d*$/, "").toLowerCase();
+  if (!ASCII_HOST.test(host) || !buttonHostAllowed(host, rules.hosts)) return null;
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:" || parsed.hostname === "" || parsed.username !== "" || parsed.password !== "") return null;
-    if (!url.toLowerCase().startsWith("https://")) return null;
+    if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.username !== "" || parsed.password !== "") return null;
   } catch {
     return null;
   }
@@ -167,7 +190,12 @@ export type DraftError =
   | { kind: "buttonUrl"; channel: MessageChannel; lang: TextLang; field: DraftField }
   | { kind: "noChannel" };
 
-export function draftErrors(draft: Draft, allowed: readonly string[], sample: Record<string, string>): DraftError[] {
+export function draftErrors(
+  draft: Draft,
+  allowed: readonly string[],
+  sample: Record<string, string>,
+  rules: ButtonRules = DEFAULT_BUTTON_RULES,
+): DraftError[] {
   const errors: DraftError[] = [];
   const channels = MESSAGE_CHANNELS.filter((c) => draft[c]);
   if (channels.length > 0 && channels.every((c) => !draft[c]!.enabled)) errors.push({ kind: "noChannel" });
@@ -201,7 +229,7 @@ export function draftErrors(draft: Draft, allowed: readonly string[], sample: Re
       }
       const bad = unknownVariables(value, allowed);
       if (bad.length > 0) errors.push({ kind: "unknownVariable", channel, lang, field, variable: bad[0]! });
-      if (field === "buttonUrl" && buttonFinalUrl(value, sample) === null) {
+      if (field === "buttonUrl" && buttonFinalUrl(value, sample, rules) === null) {
         errors.push({ kind: "buttonUrl", channel, lang, field });
         continue;
       }

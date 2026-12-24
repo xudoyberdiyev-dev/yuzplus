@@ -22,6 +22,14 @@ class TelegramBot {
 
     private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
 
+    /**
+     * Bot soʻrovi chegaralari (qisqa): yuboruvchi — masalan platforma xabarlari fon oqimi — maʼlumotlar bazasi ulanishi va qulfini bitta
+     * qabul qiluvchi uchun koʻpi bilan {@code CONNECT_TIMEOUT + REQUEST_TIMEOUT} ushlab turadi.
+     */
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
+    static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+
     private final String token;
     private final JsonMapper json;
 
@@ -68,11 +76,11 @@ class TelegramBot {
         }
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot" + token + "/" + method))
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(REQUEST_TIMEOUT)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
                     .build();
-            try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
+            try (HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build()) {
                 HttpResponse<String> r = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (r.statusCode() != 200) {
                     log.warn("Telegram {}: HTTP {}", method, r.statusCode());

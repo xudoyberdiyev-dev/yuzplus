@@ -34,8 +34,9 @@
     "blExport": "Excelʼга экспорт",
     "blSoonText": "Click, Payme, Uzum орқали онлайн тўлов ва э-фактура юбориш. Ҳозирча тўловлар қўлда киритилади.",
     "chEMAIL": "Email",
-    "tplErrButtonUrl": "Ҳавола https:// ёки ҳавола ўзгарувчиси (…_havolasi) билан бошлансин, бўш жойсиз. Ҳаволани тузатинг.",
-    "perm_companies_export": "Excelʼга экспорт"
+    "tplErrButtonUrl": "Ҳавола https://100plus.uz манзилига ёки тўлов ҳаволаси ўзгарувчиси (tolov_havolasi) билан бошлансин, бўш жойсиз. Ҳаволани тузатинг.",
+    "perm_companies_export": "Excelʼга экспорт",
+    "secondLayerText": "Компаниялар маълумоти ҳозирча фақат дастур даражасида ажратилган. Иккинчи компанияни ишга туширишдан олдин база даражасидаги ҳимояни ёқинг (Railway: YUZPLUS_TENANT_DB_ROLES=true)."
   },
   "assets": {
     "export": "Excelʼга юклаб олиш",

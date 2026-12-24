@@ -332,6 +332,100 @@ class PlatformMessageLogIT {
         }
     }
 
+    /**
+     * Yuborish istisno bilan tugasa (yoki xotiradagi navbatga tushmasa / dastur toʻxtasa) — hodisa navbat jadvalida qoladi va
+     * {@code retryDue} uni keyinroq yuboradi; yuborilgach qator oʻchadi, takroriy urinish yangi yozuv qoʻshmaydi.
+     */
+    @Test
+    @Timeout(90)
+    void failedOrDroppedAutoMessageIsRetried() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        enable("INVOICE_ISSUED", "TELEGRAM", true);
+        long c = sharedCompany(owner);
+        String marker = "RETRY-" + System.nanoTime();
+        String key = "INVOICE_ISSUED:retry:" + marker;
+        // 1) fon yuborishi istisno bilan tugadi — jurnal yozuvi yoʻq, qator navbatda (urinish 1)
+        when(telegram.configured()).thenThrow(new IllegalStateException("sinov"));
+        try {
+            events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key, Map.of("hisob_faktura_raqami", marker)));
+            waitFor(() -> assertThat(outboxAttempts(key)).contains(1));
+        } finally {
+            org.mockito.Mockito.reset(telegram);
+        }
+        assertThat(rows(key)).isEmpty();
+        // 2) muddati keldi — qayta yuboriladi, qator oʻchadi
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.SENT);
+        jdbc.sql("UPDATE platform.message_outbox SET next_attempt_at = now() - interval '1 minute' WHERE event_key = :k").param("k", key).update();
+        messages.retryDue(); // fon rejasi ham olgan boʻlishi mumkin — natija jurnaldan tekshiriladi
+        waitFor(() -> assertThat(rows(key)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        waitFor(() -> assertThat(outboxAttempts(key)).isEmpty());
+        verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker)));
+
+        // 3) xotiradagi navbatdan tushib qolgan hodisa (navbat toʻla / dastur toʻxtadi) — faqat jadvalda; qiymatlari bilan yuboriladi
+        String marker2 = "DROP-" + System.nanoTime();
+        String key2 = "INVOICE_ISSUED:dropped:" + marker2;
+        jdbc.sql("""
+                INSERT INTO platform.message_outbox (event_key, template_code, company_id, vals, next_attempt_at)
+                VALUES (:k, 'INVOICE_ISSUED', :c, CAST(:v AS jsonb), now() - interval '1 minute')""")
+                .param("k", key2).param("c", c).param("v", "{\"hisob_faktura_raqami\":\"" + marker2 + "\"}").update();
+        messages.retryDue(); // fon rejasi ham olgan boʻlishi mumkin — natija jurnaldan tekshiriladi
+        waitFor(() -> assertThat(rows(key2)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker2)));
+        // allaqachon yuborilgan hodisa yana jadvalga tushsa — qayta yuborilmaydi, qator oʻchadi
+        jdbc.sql("""
+                INSERT INTO platform.message_outbox (event_key, template_code, company_id, next_attempt_at)
+                VALUES (:k, 'INVOICE_ISSUED', :c, now() - interval '1 minute')""").param("k", key2).param("c", c).update();
+        messages.retryDue(); // fon rejasi ham olgan boʻlishi mumkin — natija jurnaldan tekshiriladi
+        waitFor(() -> assertThat(outboxAttempts(key2)).isEmpty());
+        verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker2)));
+        assertThat(rows(key2)).hasSize(1);
+    }
+
+    /** Bir nechta direktor: 2-sida istisno — 1-siga yuborilgani jurnalda qoladi (SENT), 2-si FAILED; qayta yetkazish takror yubormaydi. */
+    @Test
+    @Timeout(90)
+    void recipientFailureKeepsOthersLogged() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        enable("INVOICE_ISSUED", "TELEGRAM", true);
+        long c = company(owner, "Xabar Ikki");
+        uz.yuzplus.shared.tenant.Tenant tenant = new uz.yuzplus.shared.tenant.Tenant(c, uz.yuzplus.shared.tenant.Tenant.schemaFor(c));
+        List<Long> directors = uz.yuzplus.shared.tenant.TenantContext.callAs(tenant, () -> {
+            jdbc.sql("""
+                    INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                    SELECT :l, 'Ikkinchi Direktor', id, 'x', false FROM role WHERE code = 'DIRECTOR'""")
+                    .param("l", "dir2-" + c).update();
+            return jdbc.sql("""
+                    SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'DIRECTOR' AND e.status = 'ACTIVE' ORDER BY e.id""")
+                    .query(Long.class).list();
+        });
+        assertThat(directors).hasSizeGreaterThanOrEqualTo(2);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenAnswer(inv -> {
+            if (calls.incrementAndGet() == 2) {
+                throw new IllegalStateException("sinov");
+            }
+            return PlatformTelegram.Outcome.SENT;
+        });
+        String marker = "TWO-" + System.nanoTime();
+        String key = "INVOICE_ISSUED:two:" + marker;
+        PlatformMessages.AutoMessage event = new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key,
+                Map.of("hisob_faktura_raqami", marker));
+        messages.deliver(event);
+        List<String> telegramRows = rows(key).stream().filter(r -> r.startsWith("TELEGRAM/")).toList();
+        assertThat(telegramRows).hasSize(directors.size()).contains("TELEGRAM/EMPLOYEE/SENT/", "TELEGRAM/EMPLOYEE/FAILED/SEND_ERROR");
+        int sent = calls.get();
+        int logged = rows(key).size();
+        messages.deliver(event);
+        assertThat(calls.get()).isEqualTo(sent);
+        assertThat(rows(key)).hasSize(logged);
+    }
+
+    private List<Integer> outboxAttempts(String key) {
+        return jdbc.sql("SELECT attempts FROM platform.message_outbox WHERE event_key = :k").param("k", key).query(Integer.class).list();
+    }
+
     private static void waitFor(org.awaitility.core.ThrowingRunnable check) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(100)).untilAsserted(check);
     }

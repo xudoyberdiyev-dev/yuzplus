@@ -91,7 +91,9 @@ class PlatformMessageController {
             long version, @Schema(description = "Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …)") List<String> variables,
             @Schema(description = "Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish") boolean payment,
             @Schema(description = "Koʻrinish namunasi qiymatlari") Map<String, String> sample,
-            List<MessageTemplateText> texts, @Schema(nullable = true) Instant updatedAt, @Schema(nullable = true) String updatedBy) {}
+            List<MessageTemplateText> texts, @Schema(nullable = true) Instant updatedAt, @Schema(nullable = true) String updatedBy,
+            @Schema(description = "Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari)") List<String> buttonHosts,
+            @Schema(description = "Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar") List<String> buttonVariables) {}
 
     record MessageTextUpdate(@NotBlank String channel, boolean enabled,
             @Schema(nullable = true, description = "Faqat Email (majburiy)") @Size(max = 200) String subjectLatn,
@@ -236,7 +238,7 @@ class PlatformMessageController {
             sample.put(v, MessageTemplate.SAMPLE.getOrDefault(v, v));
         }
         return new MessageTemplateDetail(template.name(), h.group(), h.version(), template.variables, template.payment, sample, texts,
-                h.at(), h.by());
+                h.at(), h.by(), messages.links().hosts(), buttonVariables(template));
     }
 
     @PutMapping("/{code}")
@@ -272,18 +274,26 @@ class PlatformMessageController {
             }
             List<String> enabled = new ArrayList<>();
             List<String> changed = new ArrayList<>();
+            Map<String, String> buttonUrls = new LinkedHashMap<>();
             for (Map.Entry<Channel, MessageTextUpdate> e : given.entrySet()) {
                 Channel ch = e.getKey();
                 MessageTextUpdate t = e.getValue();
                 Row r = rows.get(ch);
-                validate(template, ch, t);
+                validate(template, ch, t, messages.links());
                 boolean email = ch == Channel.EMAIL;
                 String latn = t.bodyLatn().strip();
                 String sLatn = email ? t.subjectLatn().strip() : null;
-                Button button = ch == Channel.TELEGRAM ? button(t.button()) : null;
+                Button button = ch == Channel.TELEGRAM ? button(t.button(), messages.links()) : null;
                 String change = changes(r, t, latn, sLatn);
                 if (!Objects.equals(button, Button.of(r))) {
                     change = change.isEmpty() ? "button" : change + ",button";
+                }
+                String urlBefore = r.buttonUrl();
+                String urlAfter = button == null ? null : button.url();
+                if (!Objects.equals(urlBefore, urlAfter)) {
+                    // tugma faqat Telegram’da — auditga eski va yangi havola (boʻsh — tugmasiz)
+                    buttonUrls.put("buttonUrlBefore", urlBefore == null ? "" : urlBefore);
+                    buttonUrls.put("buttonUrlAfter", urlAfter == null ? "" : urlAfter);
                 }
                 if (!change.isEmpty()) {
                     changed.add(ch.name() + ":" + change);
@@ -311,9 +321,12 @@ class PlatformMessageController {
             }
             jdbc.sql("UPDATE platform.message_template SET version = version + 1, updated_at = now(), updated_by = :a WHERE code = :c")
                     .param("a", me).param("c", template.name()).update();
-            admins.audit(me, "platform.templateUpdate", null, Map.of("template", template.name(), "enabled", String.join(",", enabled),
-                    "changed", String.join(";", changed)),
-                    request.getRemoteAddr());
+            Map<String, String> details = new LinkedHashMap<>();
+            details.put("template", template.name());
+            details.put("enabled", String.join(",", enabled));
+            details.put("changed", String.join(";", changed));
+            details.putAll(buttonUrls);
+            admins.audit(me, "platform.templateUpdate", null, details, request.getRemoteAddr());
             return detail(template);
         }));
     }
@@ -422,7 +435,7 @@ class PlatformMessageController {
     }
 
     /** Oʻzgaruvchilar, Email mavzusi, SMS uzunligi. */
-    static void validate(MessageTemplate template, Channel ch, MessageTextUpdate t) {
+    static void validate(MessageTemplate template, Channel ch, MessageTextUpdate t, PlatformMessages.Links links) {
         List<String> fields = new ArrayList<>(List.of(t.bodyLatn(), t.bodyRu()));
         if (t.bodyCyrl() != null) {
             fields.add(t.bodyCyrl());
@@ -444,7 +457,7 @@ class PlatformMessageController {
             }
         }
         if (ch == Channel.TELEGRAM) {
-            Button b = button(t.button());
+            Button b = button(t.button(), links);
             if (b != null) {
                 for (String f : java.util.Arrays.asList(b.latn(), b.cyrl(), b.ru(), b.url())) {
                     List<String> bad = f == null ? List.of() : MessageTexts.unknownVariables(f, template.variables);
@@ -499,10 +512,10 @@ class PlatformMessageController {
     }
 
     /**
-     * Tugma: toʻliq (havola + oʻzbekcha va ruscha matn) yoki umuman yoʻq; havola — {@code https://…} yoki boshida {@code {…_havolasi}}
-     * ({@link PlatformMessages#BUTTON_URL}), namuna qiymatlari bilan yakuniy havola ham yaroqli boʻlishi kerak.
+     * Tugma: toʻliq (havola + oʻzbekcha va ruscha matn) yoki umuman yoʻq; havola — {@link PlatformMessages.Links#storable}: haqiqiy toʻlov
+     * havolasi bilan yakuniy havola yaroqli va ruxsat etilgan xostga boʻlishi kerak.
      */
-    static Button button(MessageButtonUpdate b) {
+    static Button button(MessageButtonUpdate b, PlatformMessages.Links links) {
         if (b == null) {
             return null;
         }
@@ -516,10 +529,15 @@ class PlatformMessageController {
         if (latn == null || ru == null || url == null) {
             throw YuzplusException.badRequest("msgTemplate.buttonIncomplete");
         }
-        if (PlatformMessages.safeButtonUrl(url, MessageTemplate.SAMPLE).isEmpty()) {
+        if (!links.storable(url)) {
             throw YuzplusException.badRequest("msgTemplate.buttonUrl");
         }
         return new Button(latn, cyrl == null || cyrl.equals(MessageTexts.toCyrl(latn)) ? null : cyrl, ru, url);
+    }
+
+    /** Shablonning tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilari (avtomatik yuborishda qiymati beriladiganlari). */
+    static List<String> buttonVariables(MessageTemplate template) {
+        return template.variables.stream().filter(PlatformMessages.LINK_VARIABLES::contains).toList();
     }
 
     private static String blankToNull(String s) {

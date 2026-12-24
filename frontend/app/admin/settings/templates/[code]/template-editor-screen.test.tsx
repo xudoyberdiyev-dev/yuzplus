@@ -190,7 +190,13 @@ describe("SA4 shablon tahriri", () => {
     expect(screen.getByRole("button", { name: "Shablonni saqlash" })).toBeDisabled();
     const url = screen.getByRole("textbox", { name: /Tugma havolasi/ });
     await user.type(url, "100plus.uz");
-    expect(screen.getByText(/Havola https:\/\/ yoki havola oʻzgaruvchisi/)).toBeInTheDocument();
+    expect(screen.getByText(/Havola https:\/\/100plus\.uz manziliga yoki/)).toBeInTheDocument();
+    // ruxsat etilmagan xost va oʻzgaruvchidan keyin xostni davom ettirish — xato
+    for (const bad of ["https://boshqa.uz/pay", "{{tolov_havolasi}.boshqa.uz"]) {
+      await user.clear(url);
+      await user.type(url, bad);
+      expect(screen.getByText(/Havola https:\/\/100plus\.uz manziliga yoki/)).toBeInTheDocument();
+    }
     await user.clear(url);
     await user.type(url, "{{tolov_havolasi}");
     expect(screen.getByTestId("template-preview-button")).toHaveTextContent("Toʻlash");
