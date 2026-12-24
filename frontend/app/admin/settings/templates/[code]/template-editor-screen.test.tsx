@@ -190,10 +190,11 @@ describe("SA4 shablon tahriri", () => {
     expect(screen.getByRole("button", { name: "Shablonni saqlash" })).toBeDisabled();
     const url = screen.getByRole("textbox", { name: /Tugma havolasi/ });
     await user.type(url, "100plus.uz");
-    expect(screen.getByText(/Havola https:\/\/ yoki oʻzgaruvchi bilan boshlansin/)).toBeInTheDocument();
+    expect(screen.getByText(/Havola https:\/\/ yoki havola oʻzgaruvchisi/)).toBeInTheDocument();
     await user.clear(url);
     await user.type(url, "{{tolov_havolasi}");
     expect(screen.getByTestId("template-preview-button")).toHaveTextContent("Toʻlash");
+    expect(screen.getByTestId("template-preview-url")).toHaveTextContent("https://100plus.uz/pay/0412");
     await user.click(screen.getByRole("tab", { name: "Ruscha" }));
     await user.type(screen.getByRole("textbox", { name: /Tugma matni/ }), "Оплатить");
     expect(screen.getByTestId("template-preview-button")).toHaveTextContent("Оплатить");
