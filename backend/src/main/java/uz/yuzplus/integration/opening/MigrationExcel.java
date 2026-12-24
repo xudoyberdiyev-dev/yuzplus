@@ -47,7 +47,7 @@ final class MigrationExcel {
     static void errors(List<byte[]> files, List<String> fileNames, List<ErrorRow> errors, Labels labels, OutputStream out) throws IOException {
         DataFormatter fmt = new DataFormatter(Locale.ROOT);
         Map<Integer, Workbook> books = new HashMap<>();
-        try (XSSFWorkbook wb = new XSSFWorkbook()) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); XSSFWorkbook wb = new XSSFWorkbook()) {
             CellStyle bold = boldStyle(wb);
             Set<String> used = new HashSet<>();
             // (fayl, varaq) → qator → xatolar

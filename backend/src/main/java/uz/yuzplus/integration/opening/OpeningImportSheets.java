@@ -126,7 +126,7 @@ final class OpeningImportSheets {
     record Parsed(List<ParsedSheet> sheets, List<SkippedSheet> skipped) {}
 
     static Parsed read(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             List<ParsedSheet> sheets = new ArrayList<>();
             List<SkippedSheet> skipped = new ArrayList<>();
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
