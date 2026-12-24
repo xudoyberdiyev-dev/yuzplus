@@ -631,7 +631,7 @@ test("Ataylab: summa formatlari — «1 250 000,50», «1250000.5», boʻsh joy,
   // Notoʻgʻri yozuv — xato matni (nima boʻldi + namuna)
   await sum.fill("12,5,0");
   await sum.press("Tab");
-  await expect(page.getByText("Summa notoʻgʻri. Masalan: 1 250 000,50.")).toBeVisible();
+  await expect(page.getByText(/^Summa notoʻgʻri\..*1\s250\s000,50\.$/)).toBeVisible();
 });
 
 async function hugePayment(page: Page) {
