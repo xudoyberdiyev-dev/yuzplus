@@ -8926,7 +8926,7 @@
     },
     "/api/marking/code-stock" : {
       "get" : {
-        "description" : "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.",
+        "description" : "Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma hali sotilmagan (tovar qoldiqda). withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.",
         "operationId" : "markingCodeStock",
         "parameters" : [ {
           "in" : "query",
@@ -9844,7 +9844,7 @@
     },
     "/api/marking/receipts/{id}/codes/{codeId}/remove" : {
       "post" : {
-        "description" : "Faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. Kod «Bekor qilingan» boʻladi (tarixda qoladi) va qayta kiritilishi mumkin.",
+        "description" : "Qabul qilingan yoki oʻtkazilgan kirim, faqat «Omborda» holatidagi kod (zaxirada yoki chiqib ketgani — yoʻq). Kod «Bekor qilingan» boʻladi (tarixda qoladi, jurnal va audit yoziladi) va qayta kiritilishi mumkin. Qoldiqqa tegmaydi.",
         "operationId" : "receiptMarkingCodeRemove",
         "parameters" : [ {
           "in" : "path",
@@ -42427,6 +42427,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "codesMarked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "productId" : {
             "type" : "integer",
             "format" : "int64"
@@ -42443,7 +42447,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "codesInStock", "productId", "productName", "stockQty", "withoutCodes" ]
+        "required" : [ "codesInStock", "codesMarked", "productId", "productName", "stockQty", "withoutCodes" ]
       },
       "MarkImportResult" : {
         "type" : "object",

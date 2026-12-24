@@ -4002,7 +4002,7 @@ export interface paths {
         };
         /**
          * MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar
-         * @description Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
+         * @description Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma hali sotilmagan (tovar qoldiqda). withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
          */
         get: operations["markingCodeStock"];
         put?: never;
@@ -4474,7 +4474,7 @@ export interface paths {
         put?: never;
         /**
          * MK1: kodni kirimdan olib tashlash (sabab bilan)
-         * @description Faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. Kod «Bekor qilingan» boʻladi (tarixda qoladi) va qayta kiritilishi mumkin.
+         * @description Qabul qilingan yoki oʻtkazilgan kirim, faqat «Omborda» holatidagi kod (zaxirada yoki chiqib ketgani — yoʻq). Kod «Bekor qilingan» boʻladi (tarixda qoladi, jurnal va audit yoziladi) va qayta kiritilishi mumkin. Qoldiqqa tegmaydi.
          */
         post: operations["receiptMarkingCodeRemove"];
         delete?: never;
@@ -18849,6 +18849,8 @@ export interface components {
         MarkCodeStockRow: {
             /** Format: int64 */
             codesInStock: number;
+            /** Format: int64 */
+            codesMarked: number;
             /** Format: int64 */
             productId: number;
             productName: string;
