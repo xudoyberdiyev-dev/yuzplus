@@ -12266,7 +12266,7 @@ export interface paths {
         put?: never;
         /**
          * «O'zi olib ketadi» — mijoz olib chiqdi
-         * @description Sotuv va hisob-faktura; «Yo'lda».
+         * @description Sotuv va hisob-faktura; «Yetkazildi».
          */
         post: operations["handover"];
         delete?: never;

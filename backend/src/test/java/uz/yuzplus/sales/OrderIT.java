@@ -73,6 +73,9 @@ class OrderIT {
     TransactionTemplate tx;
 
     @Autowired
+    OrderDispatch dispatch;
+
+    @Autowired
     uz.yuzplus.delivery.trip.TripReminders tripReminders;
 
     private record Place(long branchId, long warehouseId, long main, long quarantine) {}
@@ -2717,7 +2720,7 @@ class OrderIT {
         send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(status().isConflict());
         send(post("/api/trips/pickup"), keeper, "{\"orderId\":" + o2 + "}").andExpect(status().isOk());
         send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(jsonPath("$.sale", matchesPattern("SV-[A-Z]{3}-\\d{6}")));
-        assertThat(statusOf(o2)).isEqualTo("IN_TRANSIT");
+        assertThat(statusOf(o2)).isEqualTo("DELIVERED");
         // «Topshirilgan» (prototip Shipping): o'zi olib ketdi — reyssiz
         mvc.perform(get("/api/trips/handed").cookie(keeper))
                 .andExpect(jsonPath("$[?(@.orderId == " + o2 + ")].method").value(hasItem("PICKUP")));
@@ -3442,6 +3445,81 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
         assertThat(statusOf(o)).isEqualTo("DELIVERED");
         return o;
+    }
+
+    @Test
+    void pickupHandoverDeliversOnceAndOpensCustomerReturn() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Ozi olib ketadi", "1000", 20, null, null);
+        long o = documenting(p, c, prod, 2, 1, "PICKUP", operator, keeper, picker);
+        send(post("/api/trips/pickup"), keeper, "{\"orderId\":" + o + "}").andExpect(status().isOk());
+        assertThat(statusOf(o)).isEqualTo("LOADING");
+
+        // Ikki marta bosish (parallel): aniq bittasi o'tadi, sotuv va qarz bir marta
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        var ok = new java.util.concurrent.atomic.AtomicInteger();
+        var conflict = new java.util.concurrent.atomic.AtomicInteger();
+        List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            futures.add(pool.submit(() -> {
+                go.await();
+                int code = send(post("/api/trips/pickup/" + o + "/handover"), keeper, "").andReturn().getResponse().getStatus();
+                if (code == 200) {
+                    ok.incrementAndGet();
+                } else if (code == 409) {
+                    conflict.incrementAndGet();
+                }
+                return null;
+            }));
+        }
+        go.countDown();
+        for (var f : futures) {
+            f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+        assertThat(ok.get()).isEqualTo(1);
+        assertThat(conflict.get()).isEqualTo(1);
+        assertThat(statusOf(o)).isEqualTo("DELIVERED");
+        assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o AND status = 'POSTED' AND trip_id IS NULL").param("o", o)
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(debtOf(c)).isEqualTo("2000.00");
+        long sale = jdbc.sql("SELECT id FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single();
+        String saleNo = jdbc.sql("SELECT number FROM sale WHERE id = :s").param("s", sale).query(String.class).single();
+
+        // Mijoz qaytarishi (QM) ro'yxatida chiqadi va qaytarib bo'ladi
+        mvc.perform(get("/api/customer-returns/sales").param("customerId", "" + c).cookie(operator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + sale + ")].returnableLines").value(hasItem(1)));
+        MvcResult ls = mvc.perform(get("/api/customer-returns/sales/" + sale + "/lines").cookie(operator))
+                .andExpect(jsonPath("$[0].left").value(2))
+                .andReturn();
+        long saleLine = ((Number) JsonPath.read(ls.getResponse().getContentAsString(), "$[0].saleLineId")).longValue();
+        send(post("/api/customer-returns"), operator,
+                "{\"saleId\":" + sale + ",\"lines\":[{\"saleLineId\":" + saleLine + ",\"qty\":1,\"reason\":\"DAMAGED\"}]}")
+                .andExpect(status().isCreated());
+
+        // Oldin «Yo'lda» da qolib ketgan pickup (sotuvi bor): qayta bosish yangi sotuvsiz «Yetkazildi» ga o'tkazadi
+        long o2 = documenting(p, c, prod, 1, 1, "PICKUP", operator, keeper, picker);
+        send(post("/api/trips/pickup"), keeper, "{\"orderId\":" + o2 + "}").andExpect(status().isOk());
+        long keeperId = jdbc.sql("SELECT id FROM employee WHERE branch_id = :b AND full_name = 'Sinov WAREHOUSE_MANAGER' ORDER BY id LIMIT 1")
+                .param("b", p.branchId()).query(Long.class).single();
+        tx.execute(s -> dispatch.ship(new uz.yuzplus.shared.security.Actor(keeperId, p.branchId(), false), o2, null));
+        assertThat(statusOf(o2)).isEqualTo("IN_TRANSIT");
+        String debt = debtOf(c);
+        String sale2 = jdbc.sql("SELECT number FROM sale WHERE order_id = :o").param("o", o2).query(String.class).single();
+        Cookie foreign = loginAs("WAREHOUSE_MANAGER", place().branchId());
+        send(post("/api/trips/pickup/" + o2 + "/handover"), foreign, "").andExpect(status().isNotFound());
+        send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(jsonPath("$.sale").value(sale2));
+        assertThat(statusOf(o2)).isEqualTo("DELIVERED");
+        assertThat(debtOf(c)).isEqualTo(debt);
+        assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o2).query(Long.class).single()).isEqualTo(1);
+        send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(status().isConflict());
+        assertThat(saleNo).isNotEqualTo(sale2);
     }
 
     private String debtOf(long customer) {
