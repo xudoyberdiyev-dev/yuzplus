@@ -714,6 +714,57 @@
         "tags" : [ "assets" ]
       }
     },
+    "/api/assets/export" : {
+      "get" : {
+        "description" : "V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar foydalanuvchi tilida; qiymati — raqamli katak. ≤ 50 000 qator.",
+        "operationId" : "assetListExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "holderId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Inventar roʻyxati .xlsx",
+        "tags" : [ "assets" ]
+      }
+    },
     "/api/assets/holders" : {
       "get" : {
         "operationId" : "assetHolders",
@@ -798,6 +849,28 @@
           }
         },
         "summary" : "Buyumni tahrirlash",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}/history/export" : {
+      "get" : {
+        "description" : "V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.",
+        "operationId" : "assetHistoryExport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buyum tarixi .xlsx",
         "tags" : [ "assets" ]
       }
     },
