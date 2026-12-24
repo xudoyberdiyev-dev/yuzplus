@@ -17,6 +17,12 @@ export type MessageChannel = MessageTemplateText["channel"];
 export type MessageChannelState = components["schemas"]["MessageChannelState"]["state"];
 export type TemplateGroup = MessageTemplateRow["group"];
 export type TextLang = "latn" | "cyrl" | "ru";
+/** SA4-2: yuborishlar jurnali va sinov xabari. */
+export type MessageLogRow = components["schemas"]["MessageLogRow"];
+export type MessageSendResult = components["schemas"]["MessageSendResult"];
+export type MessageSendStatus = MessageSendResult["status"];
+export type MessageSendReason = NonNullable<MessageSendResult["reason"]>;
+export type MessageRecipientKind = MessageLogRow["recipientKind"];
 
 export { TEMPLATE_CODES, isTemplateCode, type TemplateCode } from "./message-codes";
 
@@ -25,6 +31,7 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = ["BILLING", "TRIAL", "INVITES", 
 
 export const PLATFORM_TEMPLATES_KEY = ["platform", "message-templates"] as const;
 export const platformTemplateKey = (code: string) => ["platform", "message-templates", code] as const;
+export const platformTemplateLogKey = (code: string) => ["platform", "message-templates", code, "log"] as const;
 
 /** Backend bilan bir xil: SMS koʻpi bilan 10 qism. */
 export const SMS_MAX_PARTS = 10;
@@ -216,6 +223,63 @@ export function useResetMessageTemplate(code: string) {
       qc.setQueryData(platformTemplateKey(code), detail);
       void qc.invalidateQueries({ queryKey: PLATFORM_TEMPLATES_KEY, exact: true });
       void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}
+
+/** Ekran tili → server tili (sinov xabari matni). */
+export const LANG_LOCALE: Record<TextLang, "uz-Latn" | "uz-Cyrl" | "ru"> = { latn: "uz-Latn", cyrl: "uz-Cyrl", ru: "ru" };
+
+/** Holat koʻrinishi: ikonka nomi + rang (design/system: holat = ikonka + soʻz + rang). */
+export function sendStatusTone(status: MessageSendStatus): "success" | "danger" | "neutral" {
+  return status === "SENT" ? "success" : status === "FAILED" ? "danger" : "neutral";
+}
+
+/** Sinov natijasi xabari kaliti (`platform.tplTest_*`) va toast rangi. */
+export function testResultMessage(r: MessageSendResult): {
+  key: `tplTest_${"SENT" | MessageSendReason}`;
+  tone: "success" | "warning" | "danger";
+} {
+  if (r.status === "SENT") return { key: "tplTest_SENT", tone: "success" };
+  const reason: MessageSendReason = r.reason ?? "SEND_ERROR";
+  return { key: `tplTest_${reason}`, tone: r.status === "FAILED" ? "danger" : "warning" };
+}
+
+export interface MessageLogFilter {
+  status: MessageSendStatus | null;
+  channel: MessageChannel | null;
+}
+
+export function useMessageLog(code: string, filter: MessageLogFilter, enabled: boolean) {
+  return useQuery({
+    queryKey: [...platformTemplateLogKey(code), filter.status, filter.channel],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/platform/message-templates/{code}/log", {
+          params: {
+            path: { code },
+            query: { status: filter.status ?? undefined, channel: filter.channel ?? undefined, limit: 50 },
+          },
+        }),
+      ),
+    enabled,
+  });
+}
+
+export function useSendTestMessage(code: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ channel, lang }: { channel: MessageChannel; lang: TextLang }) => {
+      await ensureCsrf();
+      return unwrap(
+        api.POST("/api/platform/message-templates/{code}/test", {
+          params: { path: { code } },
+          body: { channel, locale: LANG_LOCALE[lang] },
+        }),
+      );
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: platformTemplateLogKey(code) });
     },
   });
 }

@@ -60,4 +60,12 @@ class MessageTextsTest {
         assertThat(MessageTemplate.of("SUSPEND_WARNING")).contains(MessageTemplate.SUSPEND_WARNING);
         assertThat(MessageTemplate.of("suspend_warning")).isEmpty();
     }
+
+    @Test
+    void moneyAndDateForMessages() {
+        assertThat(MessageTexts.money(new java.math.BigDecimal("1200000"))).isEqualTo("1\u00a0200\u00a0000,00");
+        assertThat(MessageTexts.money(new java.math.BigDecimal("950.005"))).isEqualTo("950,01");
+        assertThat(MessageTexts.money(new java.math.BigDecimal("0.00"))).isEqualTo("0,00");
+        assertThat(MessageTexts.date(java.time.LocalDate.of(2026, 10, 4))).isEqualTo("04.10.2026");
+    }
 }

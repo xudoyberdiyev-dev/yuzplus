@@ -68,3 +68,11 @@ Manba: `PLAN.md` → SA4; `design/superadmin/Sozlamalar 12b.dc.html` («Shablonl
   varaqlari, oʻzgaruvchi chiplari, xato va toʻlov havolasi ogohlantirishi, SMS hisobi, namuna, standartga qaytarish), menyuda «Sozlamalar»;
   vitest (`messages.test.ts`, `template-editor-screen.test.tsx`). Kirill avtomatikda `{…}`, qisqartmalar (ERP, SMS) va havolalar lotincha qoladi.
   Qoldi: SA4-2 (yuborish jurnali, sinov xabari, SA3-2 hodisalariga ulash), SA4-3 (egasi).
+- 24.12 14:00 oyna (A oqim, `ish/a-sa4-2`): **SA4-2 bajarildi** — P15 `platform.message_log` (faqat qoʻshiladi — UPDATE/DELETE trigger; qabul qiluvchi
+  faqat turi + ichki id, telefon/chat/manzil yoʻq; `event_key` UNIQUE — takroriy hodisa bitta yozuv), `PlatformMessages` (billing hodisalari
+  `AutoMessage` → tranzaksiyadan keyin: hisob-faktura yaratildi, avto-toʻxtatishdan oldin — kunlik vazifada, avto-toʻxtatish yoqilgandagina,
+  kompaniya toʻxtatildi; faqat `auto-send` va shablonda kanal yoqilgan boʻlsa; Telegram — kompaniya direktorlariga, kompaniya tilida; SMS — SKIPPED
+  «provayder ulanmagan», Email — «sozlanmagan»), `POST …/{code}/test` (joriy xodimga Telegram, 5/daqiqa), `GET …/{code}/log` (filtr holat/kanal);
+  tahrir sahifasida «Sinov xabarini yuborish» (saqlanmagan oʻzgarish boʻlsa oʻchiq) va «Yuborishlar» jadvali. `{tolov_havolasi}` hozircha dastur
+  manzili (onlayn toʻlov — egasi). Testlar: `PlatformMessageLogIT`, `PlatformMessageIT.autoSendOffWritesNothing`, `MessageTextsTest`, vitest.
+  Qoldi: Telegram tugma matni/havolasi, «Namuna» paneli holatini saqlash, kompaniya administratori (direktordan boshqa) tanlovi; SA4-3 (egasi).

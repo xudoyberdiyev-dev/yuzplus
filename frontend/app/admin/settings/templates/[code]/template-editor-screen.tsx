@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleCheck, CircleMinus, RotateCcw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleMinus, RotateCcw, Send, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,11 +23,13 @@ import {
   missingPaymentLink,
   renderSample,
   smsParts,
+  testResultMessage,
   updateOf,
   useMessageTemplate,
   useMessageTemplates,
   useResetMessageTemplate,
   useSaveMessageTemplate,
+  useSendTestMessage,
   type Draft,
   type DraftError,
   type DraftField,
@@ -43,6 +45,7 @@ import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
 import { CHANNEL_ICONS } from "../templates-screen";
+import { TemplateLog } from "./template-log";
 
 const LANGS: TextLang[] = ["latn", "cyrl", "ru"];
 const LANG_KEYS = { latn: "langLatn", cyrl: "langCyrl", ru: "langRu" } as const;
@@ -89,7 +92,7 @@ export function TemplateEditorScreen({ code }: { code: TemplateCode }) {
             <Skeleton className="h-[360px] w-full" />
           </div>
         ) : (
-          <Editor key={detail.data.version} code={code} detail={detail.data} states={states} />
+          <Editor key={detail.data.version} code={code} detail={detail.data} states={states} autoSend={list.data?.autoSend ?? false} />
         )}
       </div>
     </PlatformPage>
@@ -118,10 +121,12 @@ function Editor({
   code,
   detail,
   states,
+  autoSend,
 }: {
   code: TemplateCode;
   detail: MessageTemplateDetail;
   states: Partial<Record<MessageChannel, MessageChannelState>>;
+  autoSend: boolean;
 }) {
   const t = useTranslations("platform");
   const initial = useMemo(() => draftOf(detail), [detail]);
@@ -135,6 +140,7 @@ function Editor({
   const subjectRef = useRef<HTMLInputElement>(null);
   const save = useSaveMessageTemplate(detail.code);
   const reset = useResetMessageTemplate(detail.code);
+  const sendTest = useSendTestMessage(detail.code);
 
   const current = draft[channel]!;
   const errors = draftErrors(draft, detail.variables, detail.sample);
@@ -196,6 +202,18 @@ function Editor({
       },
       onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("actionFailed") }),
     });
+
+  const onTest = () =>
+    sendTest.mutate(
+      { channel, lang },
+      {
+        onSuccess: (r) => {
+          const m = testResultMessage(r);
+          toast({ tone: m.tone, title: t(m.key, { channel: t(`ch${channel}`) }) });
+        },
+        onError: (e) => toast({ tone: "danger", title: e instanceof ApiError ? e.message : t("actionFailed") }),
+      },
+    );
 
   const bodyError = fieldError("body");
   const subjectError = fieldError("subject");
@@ -328,10 +346,23 @@ function Editor({
             <Button variant="tertiary" icon={RotateCcw} onClick={() => setResetOpen(true)}>
               {t("tplReset")}
             </Button>
-            <Button loading={save.isPending} disabled={!dirty || errors.length > 0} onClick={onSave}>
-              {t("tplSave")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-[8px]">
+              <Button
+                variant="secondary"
+                icon={Send}
+                loading={sendTest.isPending}
+                disabled={dirty}
+                title={dirty ? t("tplTestSaveFirst") : t("tplTestHint")}
+                onClick={onTest}
+              >
+                {t("tplTest")}
+              </Button>
+              <Button loading={save.isPending} disabled={!dirty || errors.length > 0} onClick={onSave}>
+                {t("tplSave")}
+              </Button>
+            </div>
           </div>
+          {dirty ? <p className="text-caption text-text-secondary">{t("tplTestSaveFirst")}</p> : null}
         </div>
         <aside className="flex h-fit flex-col gap-[12px] rounded-card border border-border bg-surface p-[16px]">
           <h2 className="text-section-title">{t("tplPreview")}</h2>
@@ -352,6 +383,7 @@ function Editor({
           </div>
         </aside>
       </div>
+      <TemplateLog code={detail.code} channels={channels} autoSend={autoSend} />
       <Modal
         open={resetOpen}
         onClose={() => setResetOpen(false)}
