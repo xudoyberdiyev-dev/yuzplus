@@ -879,7 +879,8 @@ class MarkingCodeRegistryIT {
         // Oʻtkazilgan sotuv — kod chiqib ketgan (qoldiq tomonda emas)
         String s2 = serial();
         add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
-        long order2 = markingOrder(p, a, batch, marker, 1);
+        Login marker2 = loginAs("MARKER", p.branchId());
+        long order2 = markingOrder(p, a, batch, marker2, 1);
         jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_CUSTOMER', order_id = :o WHERE gtin = :g AND serial = :s")
                 .param("o", order2).param("g", a.gtin()).param("s", s2).update();
         String u2 = UUID.randomUUID().toString().substring(0, 8);

@@ -4002,7 +4002,7 @@ export interface paths {
         };
         /**
          * MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar
-         * @description Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma hali sotilmagan (tovar qoldiqda). withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
+         * @description Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma hali sotilmagan yoki sotuvi bekor qilinib tovar omborga qabul qilingan (tovar qoldiqda). q — dori nomi yoki (kamida 6 belgi) markirovka kodi. withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
          */
         get: operations["markingCodeStock"];
         put?: never;
@@ -4428,7 +4428,7 @@ export interface paths {
         };
         /**
          * MK1: kirim hujjatining markirovka kodlari
-         * @description Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni va kodlar roʻyxati (oxirgisi birinchi). Filial doirasida.
+         * @description Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni (filtrsiz) va kodlar roʻyxati (oxirgisi birinchi, sahifalab). q — kod boʻyicha qidiruv (skanerlangan toʻliq kod, GTIN yoki seriya qismi), status — holat filtri; total — filtr boʻyicha soni. Filial doirasida.
          */
         get: operations["receiptMarkingCodes"];
         put?: never;
@@ -32684,6 +32684,8 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                q?: string;
+                status?: "IN_STOCK" | "RESERVED" | "SHIPPED_CUSTOMER" | "SHIPPED_RESERVE" | "RETURNED" | "VOID";
             };
             header?: never;
             path: {
