@@ -8926,7 +8926,7 @@
     },
     "/api/marking/code-stock" : {
       "get" : {
-        "description" : "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq»). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.",
+        "description" : "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.",
         "operationId" : "markingCodeStock",
         "parameters" : [ {
           "in" : "query",
@@ -9760,7 +9760,7 @@
         "tags" : [ "marking-codes" ]
       },
       "post" : {
-        "description" : "GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Tasdiqlangan kirimga ham qoʻshiladi; bekor qilinganiga — yoʻq. Qoldiqqa tegmaydi.",
+        "description" : "GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Faqat qabul qilingan yoki oʻtkazilgan kirimga (qoralamaga va bekor qilinganiga — yoʻq). Qoldiqqa tegmaydi.",
         "operationId" : "receiptMarkingCodeAdd",
         "parameters" : [ {
           "in" : "path",
@@ -9839,6 +9839,46 @@
           }
         },
         "summary" : "MK1: taʼminotchining kodlar fayli (.xlsx / .csv)",
+        "tags" : [ "marking-codes" ]
+      }
+    },
+    "/api/marking/receipts/{id}/codes/{codeId}/remove" : {
+      "post" : {
+        "description" : "Faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. Kod «Bekor qilingan» boʻladi (tarixda qoladi) va qayta kiritilishi mumkin.",
+        "operationId" : "receiptMarkingCodeRemove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "codeId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkCodeRemoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "MK1: kodni kirimdan olib tashlash (sabab bilan)",
         "tags" : [ "marking-codes" ]
       }
     },
@@ -42259,6 +42299,17 @@
         },
         "required" : [ "items", "page", "size", "total" ]
       },
+      "MarkCodeRemoveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "MarkCodeStockPage" : {
         "type" : "object",
         "properties" : {
@@ -42356,6 +42407,10 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Fayldagi qator raqami (1 dan)"
+          },
+          "warning" : {
+            "type" : "string",
+            "description" : "MK1 ogohlantirish (i18n kalit: marking.notInRegistry, marking.registryMismatch) — kod qabul qilindi, buyurtma toʻxtamaydi"
           }
         },
         "required" : [ "code", "ok", "row" ]
@@ -51405,7 +51460,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "IN_STOCK", "RESERVED", "SHIPPED_CUSTOMER", "SHIPPED_RESERVE", "RETURNED" ]
+            "enum" : [ "IN_STOCK", "RESERVED", "SHIPPED_CUSTOMER", "SHIPPED_RESERVE", "RETURNED", "VOID" ]
           }
         },
         "required" : [ "batch", "code", "createdAt", "createdBy", "gtin", "id", "orderNumber", "productId", "productName", "serial", "source", "status" ]
@@ -53973,7 +54028,7 @@
           },
           "warning" : {
             "type" : "string",
-            "description" : "MK1 ogohlantirish (i18n kalit, masalan marking.notInRegistry): kod kirimda roʻyxatga olinmagan — buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq"
+            "description" : "MK1 ogohlantirish (i18n kalit): marking.notInRegistry — kod kirimda roʻyxatga olinmagan; marking.registryMismatch — kod boshqa filialniki yoki omborda emas. Buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq"
           },
           "work" : {
             "$ref" : "#/components/schemas/MarkWork"

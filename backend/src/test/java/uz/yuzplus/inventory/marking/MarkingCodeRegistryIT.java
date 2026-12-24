@@ -606,8 +606,10 @@ class MarkingCodeRegistryIT {
         add(doc, keeper.cookie(), unit(a.gtin(), s3)).andExpect(status().isCreated());
         jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_RESERVE' WHERE gtin = :g AND serial = :s").param("g", a.gtin()).param("s", s3)
                 .update();
-        long o2 = markingOrder(p, a, batch, marker, 1);
-        scan(o2, marker.cookie(), unit(a.gtin(), s3)).andExpect(status().isOk())
+        // Bir markirovkachida bitta faol buyurtma — har buyurtmaga alohida markirovkachi
+        Login marker2 = loginAs("MARKER", p.branchId());
+        long o2 = markingOrder(p, a, batch, marker2, 1);
+        scan(o2, marker2.cookie(), unit(a.gtin(), s3)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
         assertThat(codeStatus(a.gtin(), s3)).isEqualTo("SHIPPED_RESERVE");
 
@@ -621,8 +623,9 @@ class MarkingCodeRegistryIT {
 
         // Kalit oʻchiq — reyestrdagi kod ham koʻchirilmaydi
         jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
-        long o3 = markingOrder(p, a, batch, marker, 1);
-        scan(o3, marker.cookie(), unit(a.gtin(), s2)).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
+        Login marker3 = loginAs("MARKER", p.branchId());
+        long o3 = markingOrder(p, a, batch, marker3, 1);
+        scan(o3, marker3.cookie(), unit(a.gtin(), s2)).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
         assertThat(codeStatus(a.gtin(), s2)).isEqualTo("IN_STOCK");
     }
 

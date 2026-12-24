@@ -4002,7 +4002,7 @@ export interface paths {
         };
         /**
          * MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar
-         * @description Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq»). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
+         * @description Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
          */
         get: operations["markingCodeStock"];
         put?: never;
@@ -4434,7 +4434,7 @@ export interface paths {
         put?: never;
         /**
          * MK1: kirimga bitta kod (skaner)
-         * @description GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Tasdiqlangan kirimga ham qoʻshiladi; bekor qilinganiga — yoʻq. Qoldiqqa tegmaydi.
+         * @description GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Faqat qabul qilingan yoki oʻtkazilgan kirimga (qoralamaga va bekor qilinganiga — yoʻq). Qoldiqqa tegmaydi.
          */
         post: operations["receiptMarkingCodeAdd"];
         delete?: never;
@@ -4457,6 +4457,26 @@ export interface paths {
          * @description Ustun «kod» (yoki «Markirovka kodi», «KM», «DataMatrix»). Har kod alohida tekshiriladi: mos kelganlari saqlanadi, qolgani xato roʻyxatida qaytadi — butun fayl yiqilmaydi.
          */
         post: operations["receiptMarkingCodeImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/receipts/{id}/codes/{codeId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MK1: kodni kirimdan olib tashlash (sabab bilan)
+         * @description Faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. Kod «Bekor qilingan» boʻladi (tarixda qoladi) va qayta kiritilishi mumkin.
+         */
+        post: operations["receiptMarkingCodeRemove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18778,6 +18798,9 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        MarkCodeRemoveRequest: {
+            reason: string;
+        };
         MarkCodeStockPage: {
             items: components["schemas"]["MarkCodeStockRow"][];
             /** Format: int64 */
@@ -18820,6 +18843,8 @@ export interface components {
              * @description Fayldagi qator raqami (1 dan)
              */
             row: number;
+            /** @description MK1 ogohlantirish (i18n kalit: marking.notInRegistry, marking.registryMismatch) — kod qabul qilindi, buyurtma toʻxtamaydi */
+            warning?: string;
         };
         MarkLine: {
             batches: components["schemas"]["MarkBatch"][];
@@ -22713,7 +22738,7 @@ export interface components {
             serial: string;
             source: string;
             /** @enum {string} */
-            status: "IN_STOCK" | "RESERVED" | "SHIPPED_CUSTOMER" | "SHIPPED_RESERVE" | "RETURNED";
+            status: "IN_STOCK" | "RESERVED" | "SHIPPED_CUSTOMER" | "SHIPPED_RESERVE" | "RETURNED" | "VOID";
         };
         ReceiptMarkCodes: {
             codes: components["schemas"]["ReceiptMarkCode"][];
@@ -23776,7 +23801,7 @@ export interface components {
         };
         ScanResult: {
             accepted: components["schemas"]["MarkCode"];
-            /** @description MK1 ogohlantirish (i18n kalit, masalan marking.notInRegistry): kod kirimda roʻyxatga olinmagan — buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq */
+            /** @description MK1 ogohlantirish (i18n kalit): marking.notInRegistry — kod kirimda roʻyxatga olinmagan; marking.registryMismatch — kod boshqa filialniki yoki omborda emas. Buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq */
             warning: string;
             work: components["schemas"]["MarkWork"];
         };
@@ -32638,6 +32663,31 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MarkCodeImportResult"];
                 };
+            };
+        };
+    };
+    receiptMarkingCodeRemove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                codeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkCodeRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
