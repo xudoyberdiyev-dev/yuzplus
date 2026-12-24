@@ -120,8 +120,8 @@ class ProfitLossReportController {
                     money(x.createCell(c++), line.month().apply(m), right);
                 }
             }
-            sheet.createRow(n + 1).createCell(0).setCellValue("Sof foyda oy oxirida: " + Money.of(r.forecast().net().low()).format() + " – "
-                    + Money.of(r.forecast().net().high()).format() + " oraligʻida (±" + r.forecast().spreadPct() + " %)");
+            sheet.createRow(n + 1).createCell(0).setCellValue("Sof foyda oy oxirida: " + Money.ofStored(r.forecast().net().low()).format() + " – "
+                    + Money.ofStored(r.forecast().net().high()).format() + " oraligʻida (±" + r.forecast().spreadPct() + " %)");
             sheet.setColumnWidth(0, 34 * 256);
             for (int i = 1; i <= r.months().size() + 1; i++) {
                 sheet.setColumnWidth(i, 20 * 256);
@@ -133,7 +133,7 @@ class ProfitLossReportController {
 
     /** Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md). */
     private static void money(Cell c, String v, CellStyle style) {
-        c.setCellValue(Money.of(v).format());
+        c.setCellValue(Money.ofStored(v).format());
         c.setCellStyle(style);
     }
 }

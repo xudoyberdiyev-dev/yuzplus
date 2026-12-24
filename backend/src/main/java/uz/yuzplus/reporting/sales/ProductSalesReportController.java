@@ -162,7 +162,7 @@ class ProductSalesReportController {
         }
         for (int i = 0; i < values.size(); i++) {
             Cell c = x.createCell(5 + i);
-            c.setCellValue(Money.of(values.get(i)).format());
+            c.setCellValue(Money.ofStored(values.get(i)).format());
             c.setCellStyle(money);
         }
         if (cost) {

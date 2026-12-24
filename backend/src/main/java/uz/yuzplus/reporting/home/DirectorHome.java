@@ -290,7 +290,7 @@ class DirectorHome {
         return new MonthKpi(month.toString(), elapsed, days, sales.toString(), plan == null ? null : plan.toString(),
                 DirectorKpiMath.pct(sales, plan), forecast.toString(), DirectorKpiMath.pct(forecast, plan), gross == null ? null : gross.gross(),
                 gross == null ? null : gross.marginPct(), collected.toString(), DirectorKpiMath.pct(collected, sales),
-                avg == null ? null : avg.toString(), DirectorKpiMath.runwayDays(Money.of(cashNow.total()), out), DirectorKpiMath.RUNWAY_WARN_DAYS);
+                avg == null ? null : avg.toString(), DirectorKpiMath.runwayDays(Money.ofStored(cashNow.total()), out), DirectorKpiMath.RUNWAY_WARN_DAYS);
     }
 
     /** (tur, filial) → soni, summasi, farqi; DAY_CLOSE da bitta yozuv boʻlsa — kassa va sana (havola uchun). */

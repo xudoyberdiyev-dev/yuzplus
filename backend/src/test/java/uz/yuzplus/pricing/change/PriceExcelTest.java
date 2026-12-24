@@ -32,6 +32,13 @@ class PriceExcelTest {
     }
 
     @Test
+    void rejectsPricesBeyondNumericColumn() {
+        amount("9 999 999 999 999 999,99", "9999999999999999.99");
+        amount("10 000 000 000 000 000", null);
+        amount("99999999999999999999.99", null);
+    }
+
+    @Test
     void findsCodeAndNewPriceColumns() {
         assertThat(PriceExcel.columns(new String[] {"Kod", "Mahsulot", "Joriy narx (QQS bilan)", "Yangi narx (QQS bilan)"})).containsExactly(0, 3);
         assertThat(PriceExcel.columns(new String[] {"Наименование", "Код", "Цена"})).containsExactly(1, 2);

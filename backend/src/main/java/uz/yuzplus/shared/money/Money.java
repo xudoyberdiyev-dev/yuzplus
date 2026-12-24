@@ -53,6 +53,15 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
     }
 
     /**
+     * Bazadan oʻqilgan yoki hisoblangan qiymat (hisobot yigʻindisi, SUM) — chegarasiz: koʻp qatorlar yigʻindisi
+     * {@link #LIMIT} dan oshishi mumkin, uni rad etish GET hisobotni 400 bilan yiqitardi. Kiritma uchun — {@link #of(String)}
+     * yoki {@link #parseInput(String)}.
+     */
+    public static Money ofStored(String amount) {
+        return new Money(new BigDecimal(amount));
+    }
+
+    /**
      * Foydalanuvchi kiritgan summa (qatʼiy): boʻsh joy/U+00A0 olib tashlanadi, vergul — kasr ajratgich; koʻpi bilan 2 kasr xona
      * (yaxlitlanmaydi — «1,005» xato), |summa| &lt; 10^16. Ishora tekshirilmaydi (chaqiruvchi tekshiradi). Notoʻgʻri boʻlsa — boʻsh.
      */

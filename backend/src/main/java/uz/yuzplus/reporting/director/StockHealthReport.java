@@ -165,8 +165,8 @@ class StockHealthReport {
             }
             i = j;
         }
-        risks.sort(Comparator.comparing((RiskBatch r) -> Money.of(r.atRisk())).reversed().thenComparing(RiskBatch::daysLeft));
-        BigDecimal atRisk = risks.stream().map(r -> Money.of(r.atRisk()).amount()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        risks.sort(Comparator.comparing((RiskBatch r) -> Money.ofStored(r.atRisk())).reversed().thenComparing(RiskBatch::daysLeft));
+        BigDecimal atRisk = risks.stream().map(r -> Money.ofStored(r.atRisk()).amount()).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal dead = groupValue.get(StockMath.Speed.DEAD);
         Integer turnover = soldCost[0].signum() > 0
                 ? total.multiply(BigDecimal.valueOf(DAYS)).divide(soldCost[0], 0, RoundingMode.HALF_UP).intValue()

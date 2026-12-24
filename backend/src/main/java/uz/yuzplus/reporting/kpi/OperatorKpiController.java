@@ -161,20 +161,20 @@ class OperatorKpiController {
                 row.createCell(0).setCellValue(r.operator());
                 row.createCell(1).setCellValue(String.join(", ", r.zones()));
                 if (r.plan() != null) {
-                    row.createCell(2).setCellValue(Money.of(r.plan()).format());
+                    row.createCell(2).setCellValue(Money.ofStored(r.plan()).format());
                 }
-                row.createCell(3).setCellValue(Money.of(r.sales()).format());
+                row.createCell(3).setCellValue(Money.ofStored(r.sales()).format());
                 row.createCell(4).setCellValue(r.percent());
-                row.createCell(5).setCellValue(Money.of(r.cash()).format());
-                row.createCell(6).setCellValue(Money.of(r.debt()).format());
-                row.createCell(7).setCellValue(Money.of(r.kpi()).format());
+                row.createCell(5).setCellValue(Money.ofStored(r.cash()).format());
+                row.createCell(6).setCellValue(Money.ofStored(r.debt()).format());
+                row.createCell(7).setCellValue(Money.ofStored(r.kpi()).format());
             }
             Row total = sheet.createRow(n);
             total.createCell(0).setCellValue("Jami");
             total.getCell(0).setCellStyle(bold);
-            total.createCell(3).setCellValue(Money.of(v.totalSales()).format());
-            total.createCell(5).setCellValue(Money.of(v.totalCash()).format());
-            total.createCell(7).setCellValue(Money.of(v.totalKpi()).format());
+            total.createCell(3).setCellValue(Money.ofStored(v.totalSales()).format());
+            total.createCell(5).setCellValue(Money.ofStored(v.totalCash()).format());
+            total.createCell(7).setCellValue(Money.ofStored(v.totalKpi()).format());
             int[] widths = {32, 36, 18, 20, 14, 18, 18, 18};
             for (int i = 0; i < widths.length; i++) {
                 sheet.setColumnWidth(i, widths[i] * 256);

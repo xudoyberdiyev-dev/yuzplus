@@ -216,7 +216,9 @@ class OperatorKpi {
         if (ChronoUnit.DAYS.between(r.dateFrom(), r.dateTo()) > 366) {
             throw YuzplusException.badRequest("salesPlan.badPeriod");
         }
-        BigDecimal amount = decimal(r.planAmount(), "salesPlan.badAmount");
+        // Money.parseInput: NUMERIC(18,2) chegarasi (|summa| < 10^16) va koʻpi bilan 2 kasr xona — bazada overflow emas, 400
+        BigDecimal amount = uz.yuzplus.shared.money.Money.parseInput(r.planAmount())
+                .orElseThrow(() -> YuzplusException.badRequest("salesPlan.badAmount")).amount();
         if (amount.signum() <= 0) {
             throw YuzplusException.badRequest("salesPlan.badAmount");
         }

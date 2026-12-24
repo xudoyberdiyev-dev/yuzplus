@@ -249,7 +249,7 @@ class PriceExcel {
         return new int[] {code, newPrice >= 0 ? newPrice : price};
     }
 
-    /** «1.250.000,00», «1 250 000.5», «1250000» → BigDecimal; tushunarsiz bo'lsa null. */
+    /** «1.250.000,00», «1 250 000.5», «1250000» → BigDecimal; tushunarsiz yoki 10^16 dan katta boʻlsa null. */
     static BigDecimal parseAmount(String raw) {
         String s = raw.strip().replaceAll("(?iu)\\s*(so[ʻ'‘]?m|сум|сўм|uzs)$", "").replaceAll("[\\s\u00A0\u202F']", "");
         if (!s.matches("[0-9.,]+")) {
@@ -270,7 +270,9 @@ class PriceExcel {
             normal = s;
         }
         try {
-            return new BigDecimal(normal).stripTrailingZeros();
+            BigDecimal v = new BigDecimal(normal).stripTrailingZeros();
+            // NUMERIC(18,2) ga sigʻmaydi (|narx| ≥ 10^16) — PRICE_BAD, bazada overflow emas
+            return v.compareTo(uz.yuzplus.shared.money.Money.LIMIT) >= 0 ? null : v;
         } catch (NumberFormatException e) {
             return null;
         }
