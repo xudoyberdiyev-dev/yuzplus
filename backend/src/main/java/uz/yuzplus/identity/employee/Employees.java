@@ -651,10 +651,11 @@ public class Employees {
         }
         if (!before.login().equals(login)) {
             // Boshqa qurilmalardagi sessiyalar ham yangi login bilan topilsin (Faol sessiyalar, «boshqalarini tugatish»)
-            jdbc.sql("UPDATE platform.spring_session SET principal_name = :n WHERE principal_name = :o")
+            // (seanslar jadvali — platformada: kompaniya rolisiz, keyinchalik kompaniya roliga jadval ruxsati berilmaydi)
+            roles.platform(() -> jdbc.sql("UPDATE platform.spring_session SET principal_name = :n WHERE principal_name = :o")
                     .param("n", login)
                     .param("o", before.login())
-                    .update();
+                    .update());
         }
         Employee after = get(id);
         audit.record(AuditEntry.of("profile.update", "employee", id).change(snapshot(before), snapshot(after)));

@@ -111,10 +111,12 @@ class EmployeeAccounts {
 
     /** Parol almashganda: joriy seansdan ({@code keepSessionId}) boshqa barcha seanslar va mobil tokenlar bekor qilinadi. */
     void endOtherSessions(long id, String login, String keepSessionId) {
-        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :l AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)")
+        // parol hisobda — barcha kompaniyadagi seanslar (platforma darajasida, kompaniya rolisiz)
+        roles.platform(() -> jdbc.sql(
+                        "DELETE FROM platform.spring_session WHERE principal_name = :l AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)")
                 .param("l", login)
                 .param("keep", keepSessionId)
-                .update();
+                .update());
         jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'REPLACED'
                 WHERE employee_id = :id AND revoked_at IS NULL""")
