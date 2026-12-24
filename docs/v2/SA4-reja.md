@@ -60,4 +60,11 @@ Manba: `PLAN.md` → SA4; `design/superadmin/Sozlamalar 12b.dc.html` («Shablonl
 3. `{tolov_havolasi}` — Click/Payme/Uzum ulanmaguncha havola yoʻq (SA3: shartnoma va pul).
 
 ## Holat
-- 24.12 06:00 oyna (A oqim, `ish/a-sa4-xabarlar`): reja yozildi; SA4-1 boshlandi.
+- 24.12 06:00 oyna (A oqim, `ish/a-sa4-xabarlar`): reja yozildi; **SA4-1 bajarildi** — P13 (`message_template`, `message_template_text`,
+  11 shablon / 24 kanal matni, uz + ru standart), `MessageTemplate`, `MessageTexts` (+ `MessageTextsTest`), `PlatformMailer` (sozlanmagan),
+  `PlatformMessageController` (`GET/PUT /api/platform/message-templates[/{code}]`, `POST …/{code}/reset`, `settings.manage`),
+  `PlatformMessageIT` (Qoʻllab-quvvatlash/Buxgalter/ERP foydalanuvchisi — 403, xato oʻzgaruvchi/kanalsiz/mavzusiz — 400, stale — 409,
+  standart bilan bir xil — standart, reset kanallarni saqlaydi, audit); `/admin/settings/templates` (roʻyxat) va `/{code}` (tahrir: kanal/til
+  varaqlari, oʻzgaruvchi chiplari, xato va toʻlov havolasi ogohlantirishi, SMS hisobi, namuna, standartga qaytarish), menyuda «Sozlamalar»;
+  vitest (`messages.test.ts`, `template-editor-screen.test.tsx`). Kirill avtomatikda `{…}`, qisqartmalar (ERP, SMS) va havolalar lotincha qoladi.
+  Qoldi: SA4-2 (yuborish jurnali, sinov xabari, SA3-2 hodisalariga ulash), SA4-3 (egasi).
