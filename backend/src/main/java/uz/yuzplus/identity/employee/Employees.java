@@ -216,6 +216,7 @@ public class Employees {
         // hamma kompaniyada tugaydi (platforma darajasida, baza rollari sozlamasidan qatʼi nazar; bloklash/seans tugatish esa —
         // faqat shu kompaniyada).
         revokeMobileTokens(e.id());
+        unlinkTelegram(e.id());
         Optional<Long> account = jdbc.sql("SELECT account_id FROM employee WHERE id = :id AND account_id IS NOT NULL")
                 .param("id", id).query(Long.class).optional();
         roles.platform(() -> {
@@ -323,6 +324,7 @@ public class Employees {
         // faqat shu kompaniyadagi veb-seanslar va mobil tokenlar (hisob boshqa kompaniyada ham boʻlishi mumkin)
         int n = companySessions(e.login(), true);
         n += revokeMobileTokens(id);
+        unlinkTelegram(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
         return n;
     }
@@ -350,6 +352,12 @@ public class Employees {
                 .param("d", delete)
                 .query(Integer.class)
                 .single();
+    }
+
+    /** Telegram bogʻlanishi (tasdiqlar, xabarlar) va kutilayotgan bogʻlash kodlari bekor qilinadi — xodim qayta bogʻlaydi. */
+    private void unlinkTelegram(long employeeId) {
+        jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
+        jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", employeeId).update();
     }
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
@@ -430,7 +438,12 @@ public class Employees {
         if (shared) {
             throw YuzplusException.forbidden("employee.sharedAccount");
         }
-        if (g.director()) {
+        checkPrivilegesCovered(actor, e, g);
+    }
+
+    /** Direktor boʻlmagan beruvchida nishon rolining barcha imtiyozli ruxsatlari bor va nishon unga teng huquqli emas. */
+    private void checkPrivilegesCovered(Actor actor, Employee e, Grantor g) {
+        if (g == null || g.director() || e.id() == actor.employeeId()) {
             return;
         }
         List<String> keys = jdbc.sql("""
@@ -474,7 +487,9 @@ public class Employees {
         List<String> keys = jdbc.sql("""
                 SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
                 JOIN permission p ON p.key = rp.permission_key
-                WHERE r.code = :c AND (rp.permission_key IN (:s) OR p.lock_kind = 'dir') ORDER BY 1""")
+                WHERE r.code = :c AND (rp.permission_key IN (:s) OR p.lock_kind = 'dir'
+                    OR (p.kind <> 'view' AND (p.grp IN ('money', 'admin') OR p.lock_kind = 'top')))
+                ORDER BY 1""")
                 .param("c", roleCode).param("s", SENSITIVE).query(String.class).list();
         for (String k : keys) {
             if (!g.permissions().contains(k)) {
@@ -551,6 +566,8 @@ public class Employees {
         Employee before = manageable(actor, id, grantor);
         Long roleId = roleId(c.roleCode());
         if (!before.roleCode().equals(c.roleCode())) {
+            // rolni almashtirish — kirish maʼlumotlari darajasidagi imtiyoz talab qilinadi (eski rol boʻyicha ham)
+            checkPrivilegesCovered(actor, before, grantor);
             checkAssignable(c.roleCode(), grantor);
         }
         if (id == actor.employeeId() && !before.roleCode().equals(c.roleCode())) {
