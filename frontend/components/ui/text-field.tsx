@@ -35,15 +35,40 @@ export function isSlashShortcut(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "meta
   return !(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable);
 }
 
-/** Summa maydoniga kiritilgan matnni kanonik satrga aylantiradi: «1.250.000,5» → «1250000.50». */
+/**
+ * Summa maydoniga kiritilgan matnni kanonik satrga aylantiradi: «1 250 000,5» / «1.250.000,5» / «1250000.50» → «1250000.50».
+ * Vergul — kasr ajratgichi (undan oldingi nuqtalar — minglar). Vergul boʻlmasa: oxirdagi bitta nuqta va undan keyin 1–2 raqam — kasr,
+ * aks holda nuqtalar minglar guruhi («1.250.000», «1.250»). Noaniq yoki aralash yozuv — null.
+ */
 export function parseAmount(input: string): string | null {
-  const cleaned = input.replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
-  if (cleaned === "") return "";
-  if (!/^-?\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  const negative = cleaned.startsWith("-");
-  const [int, frac = ""] = cleaned.replace("-", "").split(".");
+  const s = input.replace(/[\s\u00a0\u202f]/g, "");
+  if (s === "") return "";
+  const m = /^(-?)([\d.,]+)$/.exec(s);
+  if (!m) return null;
+  const body = m[2];
+  let int: string;
+  let frac = "";
+  const commas = body.split(",").length - 1;
+  if (commas > 1) return null;
+  if (commas === 1) {
+    const [head, tail] = body.split(",");
+    if (!/^\d{0,2}$/.test(tail)) return null;
+    if (/^\d+$/.test(head)) int = head;
+    else if (/^\d{1,3}(\.\d{3})+$/.test(head)) int = head.replace(/\./g, "");
+    else return null;
+    frac = tail;
+  } else if (/^\d+$/.test(body)) {
+    int = body;
+  } else if (/^\d+\.\d{0,2}$/.test(body)) {
+    [int, frac] = body.split(".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(body)) {
+    int = body.replace(/\./g, "");
+  } else {
+    return null;
+  }
+  if (int === "") return null;
   const canonical = `${BigInt(int)}.${frac.padEnd(2, "0")}`;
-  return negative && /[1-9]/.test(canonical) ? `-${canonical}` : canonical;
+  return m[1] === "-" && /[1-9]/.test(canonical) ? `-${canonical}` : canonical;
 }
 
 /**
@@ -74,6 +99,12 @@ export function TextField({
   const id = idProp ?? autoId;
   const [showPassword, setShowPassword] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
+  // Summa notoʻgʻri yozilgan: matn saqlanadi va xato koʻrsatiladi (jimgina eski qiymatga qaytmaydi)
+  const [badAmount, setBadAmount] = useState(false);
+  // Qiymat tashqaridan oʻrnatilsa (masalan, shakl tozalansa) — eski notoʻgʻri matn eʼtiborga olinmaydi
+  const stale = badAmount && value !== "";
+  const bad = badAmount && !stale;
+  const draftText = stale ? null : draft;
   const slash = variant === "search" && slashFocus && !disabled;
 
   useEffect(() => {
@@ -93,40 +124,51 @@ export function TextField({
   }, [slash]);
 
   const isAmount = variant === "amount";
-  const shown = isAmount ? (draft ?? (value === "" ? "" : formatMoney(value))) : grouped ? groupDigits(value) : value;
+  const shownError = isAmount && bad ? t("amountInvalid") : error;
+  const shown = isAmount ? (draftText ?? (value === "" ? "" : formatMoney(value))) : grouped ? groupDigits(value) : value;
 
   return (
-    <Field id={id} label={label} required={required} hint={hint} error={error} className={className}>
-      <div className={controlClass({ size, error: Boolean(error), disabled })}>
+    <Field id={id} label={label} required={required} hint={hint} error={shownError} className={className}>
+      <div className={controlClass({ size, error: Boolean(shownError), disabled })}>
         {variant === "search" ? <Icon icon={Search} className="text-text-secondary" /> : null}
         <input
           id={id}
           data-slash-focus={slash ? "" : undefined}
           type={variant === "password" && !showPassword ? "password" : variant === "search" ? "search" : "text"}
+          data-sensitive={variant === "password" ? "" : undefined}
           inputMode={isAmount ? "decimal" : variant === "date" ? "numeric" : undefined}
           maxLength={variant === "date" ? 10 : undefined}
           autoComplete={variant === "date" ? "off" : undefined}
           value={shown}
           required={required}
           disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error || hint ? hintId(id) : undefined}
-          onChange={(e) =>
-            isAmount
-              ? setDraft(e.target.value)
-              : grouped
-                ? onGroupedChange(e, onChange)
-                : onChange(variant === "date" ? maskUzDate(e.target.value, value) : e.target.value)
-          }
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={shownError || hint ? hintId(id) : undefined}
+          onChange={(e) => {
+            if (isAmount) {
+              setDraft(e.target.value);
+              setBadAmount(false);
+            } else if (grouped) onGroupedChange(e, onChange);
+            else onChange(variant === "date" ? maskUzDate(e.target.value, value) : e.target.value);
+          }}
           onFocus={(e) => {
-            if (isAmount) setDraft(value === "" ? "" : formatMoney(value));
+            if (isAmount && draftText === null) {
+              setDraft(value === "" ? "" : formatMoney(value));
+              setBadAmount(false);
+            }
             onFocus?.(e);
           }}
           onBlur={(e) => {
-            if (isAmount && draft !== null) {
-              const parsed = parseAmount(draft);
-              if (parsed !== null) onChange(parsed);
-              setDraft(null);
+            if (isAmount && draftText !== null) {
+              const parsed = parseAmount(draftText);
+              if (parsed !== null) {
+                onChange(parsed);
+                setDraft(null);
+                setBadAmount(false);
+              } else {
+                setBadAmount(true);
+                onChange("");
+              }
             }
             onBlur?.(e);
           }}
