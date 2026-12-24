@@ -66,7 +66,12 @@ YUZPLUS_TENANT_DB_ROLES=true
   yaratish shart emas (17.12 dagi rejadan soddalashdi: `SET ROLE` dan keyin ruxsat rol boʻyicha tekshiriladi, superuser
   boʻlsa ham — `TenantRolesIT`). Ikkinchi kompaniyani qoʻshishdan **oldin** yoqiladi; super admin sahifasidagi
   «Ikkinchi qavat himoyasi yoqilmagan» ogohlantirishi shunda yoʻqoladi.
+- Ikkalasi ham yoqilmaguncha super admin panelida yangi kompaniya yaratilmaydi (409 «kompaniyalarni ajratish himoyasi
+  toʻliq yoqilmagan»), ogohlantirish chiqadi; bazada allaqachon 2+ faol kompaniya boʻlsa, ishga tushishda ERROR log
+  yoziladi (dastur toʻxtatilmaydi). Toʻxtatilgan kompaniyani qayta yoqish ham xuddi shunday rad etiladi (409).
 - Orqaga qaytarish: oʻzgaruvchini `false` qilib **Redeploy** — rollar bazada qoladi, lekin ishlatilmaydi (zararsiz).
+  ⚠️ **Bazada 2+ kompaniya boʻlsa, `YUZPLUS_TENANT_STRICT` va `YUZPLUS_TENANT_DB_ROLES` ni oʻchirmang** — oʻchirilsa
+  kompaniyalar orasidagi ikkinchi himoya qavati yoʻqoladi; orqaga qaytarish faqat bitta (1-) kompaniya boʻlganda xavfsiz.
 
 ## Muammolar
 - Backend «Healthcheck failed»: Deploy Logs'da `Started YuzplusApplication` bormi; baza o'zgaruvchilari to'g'rimi.

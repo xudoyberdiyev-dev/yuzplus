@@ -11,8 +11,8 @@ import org.springframework.core.env.Environment;
  * Kompaniya konteksti ulanishlari (SA0-1).
  *
  * <ul>
- *   <li>Asosiy {@code dataSource} (Hikari) {@link TenantDataSource} bilan oʻraladi — JPA, JdbcClient, Flyway, Spring Session
- *       hammasi shu orqali ulanadi.</li>
+ *   <li>Asosiy {@code dataSource} (Hikari) {@link TenantDataSource} bilan oʻraladi — JPA, JdbcClient, Flyway hammasi shu orqali
+ *       ulanadi; Spring Session — shu hovuzdan, lekin doim platforma darajasida ({@link PlatformSessionConfig}).</li>
  *   <li>{@link TenantFilter} — barcha filtrlardan oldin.</li>
  *   <li>{@code yuzplus.tenant.strict} (standart {@code false}, 1-reliz): kontekstsiz ulanish 1-kompaniyaga yoʻnaltiriladi va
  *       hisoblanadi; {@code true} — boʻsh sxemaga (xato).</li>

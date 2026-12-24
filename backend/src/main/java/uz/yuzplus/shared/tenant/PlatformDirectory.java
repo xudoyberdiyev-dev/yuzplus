@@ -32,13 +32,21 @@ public class PlatformDirectory {
                         SELECT c.id, c.schema_name FROM platform.account a
                         JOIN platform.membership m ON m.account_id = a.id AND m.status = 'ACTIVE'
                         JOIN platform.company c ON c.id = m.company_id AND c.status <> 'SUSPENDED'
-                        WHERE a.login = :l
+                        WHERE a.login = :l AND a.status = 'ACTIVE'
                         ORDER BY m.last_used_at DESC NULLS LAST, c.id
                         LIMIT 1""")
                 .param("l", login)
                 .query((rs, n) -> new Tenant(rs.getLong(1), rs.getString(2)))
                 .optional()
                 .orElse(Tenant.DEFAULT));
+    }
+
+    /** «100+ ID» hisobi bloklanganmi (faol emas) — kirish va mobil token rad etiladi; hisobi yoʻq login — bloklanmagan. */
+    public boolean accountBlocked(String login) {
+        return roles.platform(() -> jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l AND status <> 'ACTIVE')")
+                .param("l", login)
+                .query(Boolean.class)
+                .single());
     }
 
     /** Mobil token xeshi → kompaniya. */

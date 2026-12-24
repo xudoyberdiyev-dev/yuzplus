@@ -832,6 +832,12 @@ function TelegramReportCard({ canEdit, onFail }: { canEdit: boolean; onFail: (e:
           {d ? t("tgRep.desc", { t: d.reportTime }) : t("tgRep.descShort")}
           {d?.lastSent ? ` ${t("tgRep.last", { d: formatIsoDate(d.lastSent) })}` : ""}
         </span>
+        {d ? (
+          <span className="text-[13px] text-text-secondary">
+            {d.morningEnabled ? t("tgRep.morning", { t: d.morningTime }) : t("tgRep.morningOff")}
+            {d.morningLastSent ? ` ${t("tgRep.morningLast", { d: formatIsoDate(d.morningLastSent) })}` : ""}
+          </span>
+        ) : null}
       </div>
       {q.error ? (
         <ErrorState onRetry={() => q.refetch()} />

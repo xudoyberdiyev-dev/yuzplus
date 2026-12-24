@@ -16443,6 +16443,62 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/message-templates/{code}/log" : {
+      "get" : {
+        "description" : "Yuborish jurnali (yangisi birinchi): avtomatik xabarlar va sinovlar. Qabul qiluvchi — faqat turi (telefon, chat, manzil koʻrsatilmaydi). Filtr: holat, kanal; koʻpi bilan 200 ta.",
+        "operationId" : "messageTemplateLog",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "SENT, FAILED yoki SKIPPED",
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "EMAIL, SMS yoki TELEGRAM",
+          "in" : "query",
+          "name" : "channel",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MessageLogRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA4: shablon yuborishlari",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/message-templates/{code}/reset" : {
       "post" : {
         "description" : "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.",
@@ -16477,6 +16533,44 @@
           }
         },
         "summary" : "SA4: standart matnga qaytarish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/message-templates/{code}/test" : {
+      "post" : {
+        "description" : "Saqlangan matn namuna qiymatlari bilan joriy platforma xodimiga: Telegram — bot orqali (xodim Telegram’ni bogʻlagan boʻlishi kerak); SMS — provayder ulanmagan, Email — pochta xizmati sozlanmagan (SKIPPED). Natija yuborishlar jurnaliga yoziladi. Bir daqiqada koʻpi bilan 5 ta — aks holda 429.",
+        "operationId" : "testMessageTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessageTestRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSendResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA4: sinov xabarini yuborish",
         "tags" : [ "platform" ]
       }
     },
@@ -23672,7 +23766,7 @@
     },
     "/api/settings/telegram-report" : {
       "get" : {
-        "description" : "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.",
+        "description" : "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).",
         "operationId" : "telegramReportRecipients",
         "responses" : {
           "200" : {
@@ -43234,6 +43328,73 @@
         },
         "required" : [ "assignees", "createdAt", "editable", "files", "id", "kind", "mentions", "readCount", "recipientCount", "senderId", "senderName", "threadId" ]
       },
+      "MessageLogRow" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "TELEGRAM" ]
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string",
+            "description" : "Sinovni yuborgan login"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "NOT_CONNECTED", "NOT_CONFIGURED", "NOT_LINKED", "NO_RECIPIENT", "SEND_ERROR" ]
+          },
+          "recipientKind" : {
+            "type" : "string",
+            "description" : "ACCOUNT — platforma xodimi (sinov), EMPLOYEE — kompaniya direktori, COMPANY — kompaniya (qabul qiluvchi aniqlanmagan)",
+            "enum" : [ "ACCOUNT", "EMPLOYEE", "COMPANY" ]
+          },
+          "recipientLogin" : {
+            "type" : "string",
+            "description" : "Platforma xodimi logini (faqat ACCOUNT)"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SENT", "FAILED", "SKIPPED" ]
+          },
+          "templateCode" : {
+            "type" : "string"
+          },
+          "test" : {
+            "type" : "boolean",
+            "description" : "Sinov xabari"
+          }
+        },
+        "required" : [ "channel", "createdAt", "id", "recipientKind", "status", "templateCode", "test" ]
+      },
+      "MessageSendResult" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "NOT_CONNECTED", "NOT_CONFIGURED", "NOT_LINKED", "NO_RECIPIENT", "SEND_ERROR" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SENT", "FAILED", "SKIPPED" ]
+          }
+        },
+        "required" : [ "status" ]
+      },
       "MessageTemplateChannel" : {
         "type" : "object",
         "properties" : {
@@ -43410,6 +43571,22 @@
           }
         },
         "required" : [ "texts", "version" ]
+      },
+      "MessageTestRequest" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "TELEGRAM" ],
+            "minLength" : 1
+          },
+          "locale" : {
+            "type" : "string",
+            "description" : "Matn tili; boʻsh — uz-Latn",
+            "enum" : [ "uz-Latn", "uz-Cyrl", "ru" ]
+          }
+        },
+        "required" : [ "channel" ]
       },
       "MessageTextUpdate" : {
         "type" : "object",
@@ -52675,11 +52852,24 @@
             "format" : "date",
             "description" : "Oxirgi yuborilgan kun"
           },
+          "morningEnabled" : {
+            "type" : "boolean",
+            "description" : "TK-10: ertalabki xulosa yoqilganmi (sozlama telegramMorningOn)"
+          },
+          "morningLastSent" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "TK-10: oxirgi ertalabki xulosa qaysi kun haqida yuborilgan"
+          },
+          "morningTime" : {
+            "type" : "string",
+            "description" : "TK-10: ertalabki xulosa vaqti, HH:MM"
+          },
           "reportTime" : {
             "type" : "string"
           }
         },
-        "required" : [ "botEnabled", "candidates", "reportTime" ]
+        "required" : [ "botEnabled", "candidates", "morningEnabled", "morningTime", "reportTime" ]
       },
       "ReportRecipientsUpdate" : {
         "type" : "object",
@@ -54392,7 +54582,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -54402,7 +54592,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",

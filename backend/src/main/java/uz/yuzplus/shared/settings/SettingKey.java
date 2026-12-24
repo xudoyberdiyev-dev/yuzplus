@@ -50,6 +50,10 @@ public enum SettingKey {
     errorFine(Section.STAFF, Kind.RSUM, Scope.DIRECTOR),
     /** Q12-5: Telegram kunlik hisobot vaqti, kun boshidan daqiqa (18:30 = 1110). */
     telegramReportTime(Section.TG, Kind.TIME, Scope.DIRECTOR),
+    /** TK-10 (egasi 23.12.2026): ertalabki Telegram xulosa — 1 yoqilgan, 0 oʻchiq (standart). Qabul qiluvchilar — kunlik hisobotniki. */
+    telegramMorningOn(Section.TG, Kind.BOOL, Scope.DIRECTOR),
+    /** TK-10: ertalabki xulosa vaqti, kun boshidan daqiqa (08:00 = 480, Toshkent). */
+    telegramMorningTime(Section.TG, Kind.TIME, Scope.DIRECTOR),
     pwMin(Section.SEC, Kind.LEN, Scope.SECURITY),
     sessionMin(Section.SEC, Kind.MIN, Scope.SECURITY),
     /** XV-4 (egasi 08.12.2026): sessiyaning mutlaq muddati, soat (faollikdan qatʼi nazar; standart 12). */

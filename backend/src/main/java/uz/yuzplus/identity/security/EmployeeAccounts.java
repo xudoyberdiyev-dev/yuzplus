@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import uz.yuzplus.shared.tenant.TenantRoles;
 
 /** Kirish uchun xodim hisoblari (identity moduli ichki). */
 @Repository
@@ -29,8 +30,10 @@ class EmployeeAccounts {
     }
 
     private final JdbcClient jdbc;
+    private final TenantRoles roles;
 
-    EmployeeAccounts(JdbcClient jdbc) {
+    EmployeeAccounts(JdbcClient jdbc, TenantRoles roles) {
+        this.roles = roles;
         this.jdbc = jdbc;
     }
 
@@ -108,20 +111,26 @@ class EmployeeAccounts {
 
     /** Parol almashganda: joriy seansdan ({@code keepSessionId}) boshqa barcha seanslar va mobil tokenlar bekor qilinadi. */
     void endOtherSessions(long id, String login, String keepSessionId) {
-        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :l AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)")
+        // parol hisobda — barcha kompaniyadagi seanslar (platforma darajasida, kompaniya rolisiz)
+        roles.platform(() -> jdbc.sql(
+                        "DELETE FROM platform.spring_session WHERE principal_name = :l AND (CAST(:keep AS text) IS NULL OR session_id <> :keep)")
                 .param("l", login)
                 .param("keep", keepSessionId)
-                .update();
+                .update());
         jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'REPLACED'
                 WHERE employee_id = :id AND revoked_at IS NULL""")
                 .param("id", id)
                 .update();
-        // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham
-        jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'REPLACED') FROM employee WHERE id = :id AND account_id IS NOT NULL")
+        // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham (xodimning oʻzi: platforma darajasida)
+        Optional<Long> account = jdbc.sql("SELECT account_id FROM employee WHERE id = :id AND account_id IS NOT NULL")
                 .param("id", id)
+                .query(Long.class)
+                .optional();
+        account.ifPresent(a -> roles.platform(() -> jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'REPLACED')")
+                .param("a", a)
                 .query(Integer.class)
-                .list();
+                .single()));
     }
 
     long count() {

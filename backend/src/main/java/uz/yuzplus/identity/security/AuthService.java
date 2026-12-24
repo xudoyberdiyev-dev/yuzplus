@@ -17,6 +17,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.tenant.PlatformDirectory;
 
 /** Login va parol almashtirish. Xato matnlari i18n kalitlari bilan ({@code auth.*}). */
 @Service
@@ -40,8 +41,13 @@ public class AuthService {
 
     private final CurrentPasswordCheck currentPasswordCheck;
 
+    /** «100+ ID» hisobi holati: hisob bloklangan boʻlsa — hech bir kompaniyaga kirilmaydi (veb ham, mobil token ham). */
+    private final PlatformDirectory directory;
+
     AuthService(EmployeeAccounts accounts, PasswordEncoder encoder, Clock clock, AuditLog audit, LoginThrottle throttle,
-            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords, CurrentPasswordCheck currentPasswordCheck) {
+            LoginIpThrottle ipThrottle, SecurityAlerts alerts, PasswordPolicy passwords, CurrentPasswordCheck currentPasswordCheck,
+            PlatformDirectory directory) {
+        this.directory = directory;
         this.currentPasswordCheck = currentPasswordCheck;
         this.passwords = passwords;
         this.alerts = alerts;
@@ -97,7 +103,7 @@ public class AuthService {
             throw failure;
         }
         throttle.reset(key);
-        if (a.blocked()) {
+        if (a.blocked() || directory.accountBlocked(a.login())) {
             audit.record(AuditEntry.of("auth.loginBlocked", "employee", a.id()).change(null, device()), actor);
             throw YuzplusException.forbidden("auth.blocked");
         }
@@ -141,7 +147,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public UsernamePasswordAuthenticationToken reload(long employeeId) {
         var a = accounts.findById(employeeId).orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
-        if (a.blocked()) {
+        if (a.blocked() || directory.accountBlocked(a.login())) {
             throw YuzplusException.forbidden("auth.blocked");
         }
         return authenticationFor(a);
