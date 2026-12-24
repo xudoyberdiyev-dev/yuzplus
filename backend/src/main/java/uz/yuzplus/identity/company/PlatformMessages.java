@@ -8,8 +8,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -31,11 +36,15 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * Bir hodisa ({@code event_key}) — bir marta: maslahat qulfi + mavjudlik tekshiruvi + UNIQUE indeks. Qabul qiluvchi — kompaniya direktorlari
  * (Telegram bogʻlaganlar), til — kompaniyaning asosiy tili. SMS — provayder ulanmagan, Email — pochta xizmati tanlanmagan: SKIPPED.
  *
+ * <p>Yuborish (SA4-2 kichik) — fonda: hodisa tranzaksiya yakunlangach {@link #on} da navbatga qoʻyiladi va alohida oqimda (bir vaqtda
+ * {@value #WORKERS} tadan koʻp emas — ulanishlar havzasi soʻrovlarga yetsin) bajariladi; soʻrov oqimi Telegram javobini kutmaydi. Jurnal yozuvi
+ * fon oqimida, yuborish bilan bir tranzaksiyada saqlanadi.
+ *
  * <p>Kompaniya maʼlumoti (direktorlar, Telegram) har safar alohida yangi tranzaksiyada oʻqiladi — {@code TenantDataSource} ulanishni olishda
  * sxemani tanlaydi, shuning uchun platforma ulanishi orqali kompaniya jadvallariga murojaat qilinmaydi.
  */
 @Component
-class PlatformMessages {
+class PlatformMessages implements DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(PlatformMessages.class);
 
@@ -88,12 +97,16 @@ class PlatformMessages {
 
     static final String[] LOCALES = {"uz-Latn", "uz-Cyrl", "ru"};
 
+    /** Bir vaqtda yuboriladigan avtomatik xabarlar soni (har biri platforma + kompaniya ulanishini band qiladi). */
+    static final int WORKERS = 2;
+
     private final JdbcClient jdbc;
     private final TransactionTemplate newTx;
     private final PlatformMailer mailer;
     private final PlatformTelegram telegram;
     private final boolean autoSend;
     private final String payLink;
+    private final ExecutorService pool = Executors.newFixedThreadPool(WORKERS, Thread.ofVirtual().name("platforma-xabar-", 0).factory());
 
     PlatformMessages(JdbcClient jdbc, PlatformTransactionManager txManager, PlatformMailer mailer, PlatformTelegram telegram,
             @Value("${yuzplus.platform.messages.auto-send:false}") boolean autoSend, @Value("${yuzplus.telegram.app-url:}") String appUrl) {
@@ -114,16 +127,36 @@ class PlatformMessages {
 
     // ===== avtomatik =====
 
-    /** Tranzaksiya yakunlangach (tranzaksiyasiz nashr — darhol). Xato billing jarayonini toʻxtatmaydi. */
+    /**
+     * Tranzaksiya yakunlangach (tranzaksiyasiz nashr — darhol) fon navbatiga qoʻyadi va darhol qaytadi: Telegram sekinligi yoki xatosi billing
+     * soʻrovini/vazifasini ushlab turmaydi va yiqitmaydi.
+     */
     @TransactionalEventListener(fallbackExecution = true)
     public void on(AutoMessage event) {
         if (!autoSend) {
             return;
         }
         try {
+            pool.execute(() -> deliverQuietly(event));
+        } catch (RejectedExecutionException e) {
+            log.warn("Platforma xabari {} ({}): navbatga qoʻyilmadi — dastur toʻxtamoqda", event.template(), event.eventKey());
+        }
+    }
+
+    private void deliverQuietly(AutoMessage event) {
+        try {
             deliver(event);
         } catch (RuntimeException e) {
-            log.warn("Platforma xabari {} ({}): yuborilmadi", event.template(), event.eventKey(), e);
+            // logda faqat shablon, hodisa kaliti (ichki id) va xato turi — matn, telefon, chat yozilmaydi
+            log.warn("Platforma xabari {} ({}): yuborilmadi ({})", event.template(), event.eventKey(), e.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    public void destroy() throws InterruptedException {
+        pool.shutdown();
+        if (!pool.awaitTermination(10, TimeUnit.SECONDS)) {
+            pool.shutdownNow();
         }
     }
 

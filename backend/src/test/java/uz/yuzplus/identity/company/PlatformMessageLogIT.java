@@ -2,10 +2,12 @@ package uz.yuzplus.identity.company;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -17,11 +19,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -160,7 +168,8 @@ class PlatformMessageLogIT {
         long invoiceId = ((Number) JsonPath.read(inv.getResponse().getContentAsString(), "$.id")).longValue();
         String number = JsonPath.read(inv.getResponse().getContentAsString(), "$.number");
         String key = "INVOICE_ISSUED:" + invoiceId;
-        assertThat(rows(key)).containsExactlyInAnyOrder("EMAIL/COMPANY/SKIPPED/NOT_CONFIGURED", "TELEGRAM/EMPLOYEE/SENT/");
+        // yuborish fonda — jurnal yozuvi biroz keyin paydo boʻladi
+        waitFor(() -> assertThat(rows(key)).containsExactlyInAnyOrder("EMAIL/COMPANY/SKIPPED/NOT_CONFIGURED", "TELEGRAM/EMPLOYEE/SENT/"));
         verify(telegram, atLeastOnce()).send(anyLong(), argThat(t -> t.contains(number) && t.contains("Xabar A") && !t.contains("{")));
         // takroriy hodisa — yangi yozuv yoʻq
         events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, a, key, Map.of()));
@@ -175,7 +184,7 @@ class PlatformMessageLogIT {
         assertThat(debtors.warn(today)).isPositive();
         debtors.warn(today);
         String wKey = "SUSPEND_WARNING:" + w + ":" + today.plusDays(1);
-        assertThat(rows(wKey)).containsExactlyInAnyOrder("SMS/COMPANY/SKIPPED/NOT_CONNECTED", "TELEGRAM/EMPLOYEE/SENT/");
+        waitFor(() -> assertThat(rows(wKey)).containsExactlyInAnyOrder("SMS/COMPANY/SKIPPED/NOT_CONNECTED", "TELEGRAM/EMPLOYEE/SENT/"));
 
         // kompaniya toʻxtatildi; Telegram xatosi — FAILED
         when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.FAILED);
@@ -185,7 +194,7 @@ class PlatformMessageLogIT {
                 "{\"periodStart\":\"" + ss + "\",\"dueDate\":\"" + ss.plusDays(10) + "\"}")).andExpect(status().isOk()).andReturn();
         long sInvoice = ((Number) JsonPath.read(sInv.getResponse().getContentAsString(), "$.id")).longValue();
         assertThat(debtors.suspendIfDue(s, today)).isTrue();
-        assertThat(rows("COMPANY_SUSPENDED:" + sInvoice)).contains("TELEGRAM/EMPLOYEE/FAILED/SEND_ERROR");
+        waitFor(() -> assertThat(rows("COMPANY_SUSPENDED:" + sInvoice)).contains("TELEGRAM/EMPLOYEE/FAILED/SEND_ERROR"));
         assertThat(debtors.suspendIfDue(s, today)).isFalse();
         long suspended = rows("COMPANY_SUSPENDED:" + sInvoice).size();
         messages.deliver(new PlatformMessages.AutoMessage(MessageTemplate.COMPANY_SUSPENDED, s, "COMPANY_SUSPENDED:" + sInvoice, Map.of()));
@@ -196,6 +205,79 @@ class PlatformMessageLogIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.companyName == 'Xabar A')].recipientKind").value(org.hamcrest.Matchers.contains("EMPLOYEE")))
                 .andExpect(jsonPath("$[0].test").value(false));
+    }
+
+    /** Soʻrov Telegram javobini kutmaydi: bot «osilib» tursa ham hisob-faktura darhol yaratiladi, jurnal yozuvi yuborilgach saqlanadi. */
+    @Test
+    void autoMessageIsSentInBackground() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenAnswer(inv -> {
+            entered.countDown();
+            release.await(30, TimeUnit.SECONDS);
+            return PlatformTelegram.Outcome.SENT;
+        });
+        enable("INVOICE_ISSUED", "TELEGRAM", true);
+        LocalDate today = today();
+        long c = company(owner, "Xabar F");
+        try {
+            MvcResult inv = mvc.perform(json(post("/api/platform/companies/" + c + "/invoices"), owner,
+                    "{\"periodStart\":\"" + today.withDayOfMonth(1) + "\",\"dueDate\":\"" + today.withDayOfMonth(1).plusDays(10) + "\"}"))
+                    .andExpect(status().isOk()).andReturn();
+            String key = "INVOICE_ISSUED:" + ((Number) JsonPath.read(inv.getResponse().getContentAsString(), "$.id")).longValue();
+            // javob qaytdi, bot hali «javob bermagan» — yuborish fon oqimida kutyapti, Telegram yozuvi hali yoʻq
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(rows(key)).noneMatch(r -> r.startsWith("TELEGRAM/"));
+            release.countDown();
+            waitFor(() -> assertThat(rows(key)).contains("TELEGRAM/EMPLOYEE/SENT/"));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    /** Bir hodisani ikki oqim bir vaqtda yetkazsa — Telegram bir marta, jurnalda bitta yozuv (maslahat qulfi + mavjudlik tekshiruvi). */
+    @Test
+    void parallelDeliverSendsOnce() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenAnswer(inv -> {
+            Thread.sleep(300); // ikkinchi oqim shu vaqtda qulfga yetib keladi
+            return PlatformTelegram.Outcome.SENT;
+        });
+        enable("INVOICE_ISSUED", "TELEGRAM", true);
+        long c = company(owner, "Xabar P");
+        String marker = "PAR-" + System.nanoTime();
+        String key = "INVOICE_ISSUED:parallel:" + marker;
+        PlatformMessages.AutoMessage event = new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key,
+                Map.of("hisob_faktura_raqami", marker));
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService two = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first = two.submit(() -> {
+                go.await();
+                messages.deliver(event);
+                return null;
+            });
+            Future<?> second = two.submit(() -> {
+                go.await();
+                messages.deliver(event);
+                return null;
+            });
+            go.countDown();
+            first.get(30, TimeUnit.SECONDS);
+            second.get(30, TimeUnit.SECONDS);
+        } finally {
+            two.shutdownNow();
+        }
+        verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker)));
+        assertThat(rows(key)).filteredOn(r -> r.startsWith("TELEGRAM/")).containsExactly("TELEGRAM/EMPLOYEE/SENT/");
+        assertThat(rows(key)).doesNotHaveDuplicates();
+    }
+
+    private static void waitFor(org.awaitility.core.ThrowingRunnable check) {
+        await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(100)).untilAsserted(check);
     }
 
     private List<String> rows(String key) {
