@@ -13230,6 +13230,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["messageTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["messageTemplate"];
+        put: operations["updateMessageTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetMessageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -26003,6 +26051,76 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        MessageChannelState: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /** @enum {string} */
+            state: "READY" | "NOT_CONFIGURED" | "NOT_CONNECTED";
+        };
+        MessageTemplateChannel: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            enabled: boolean;
+        };
+        MessageTemplateRow: {
+            channels: components["schemas"]["MessageTemplateChannel"][];
+            code: string;
+            custom: boolean;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+        };
+        MessageTemplateList: {
+            autoSend: boolean;
+            channelStates: components["schemas"]["MessageChannelState"][];
+            templates: components["schemas"]["MessageTemplateRow"][];
+        };
+        MessageTemplateText: {
+            bodyCyrl: string;
+            bodyLatn: string;
+            bodyRu: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            custom: boolean;
+            cyrlAuto: boolean;
+            enabled: boolean;
+            subjectCyrl?: string;
+            subjectLatn?: string;
+            subjectRu?: string;
+        };
+        MessageTemplateDetail: {
+            code: string;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
+            payment: boolean;
+            sample: {
+                [key: string]: string;
+            };
+            texts: components["schemas"]["MessageTemplateText"][];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            variables: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTextUpdate: {
+            bodyCyrl?: string;
+            bodyLatn: string;
+            bodyRu: string;
+            channel: string;
+            enabled: boolean;
+            subjectCyrl?: string;
+            subjectLatn?: string;
+            subjectRu?: string;
+        };
+        MessageTemplateUpdate: {
+            texts: components["schemas"]["MessageTextUpdate"][];
+            /** Format: int64 */
+            version: number;
         };
     };
     responses: never;
@@ -44422,6 +44540,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ZoneTransferDetail"];
+                };
+            };
+        };
+    };
+    messageTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateList"];
+                };
+            };
+        };
+    };
+    messageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    updateMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    resetMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
                 };
             };
         };
