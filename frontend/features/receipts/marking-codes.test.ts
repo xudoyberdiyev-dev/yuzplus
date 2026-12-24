@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import ru from "@/messages/ru/receipts.json";
 import uz from "@/messages/uz-Latn/receipts.json";
-import { CODE_STATUS_TONE, canAddCodes, cleanScan, codesTotals, importErrors, markingCodesShown } from "./marking-codes-model";
+import {
+  CODE_STATUS_TONE,
+  canAddCodes,
+  canRemoveCode,
+  cleanScan,
+  codesTotals,
+  importErrors,
+  markingCodesShown,
+  markingWarningKey,
+} from "./marking-codes-model";
 
 describe("MK1 kirimdagi markirovka kodlari", () => {
   it("blok faqat kalit, modul va markirovkali qator boʻlsa koʻrinadi", () => {
@@ -12,11 +21,26 @@ describe("MK1 kirimdagi markirovka kodlari", () => {
     expect(markingCodesShown({ newFeatures: true, markingModule: true, lines: [{ marked: false }, {}] })).toBe(false);
   });
 
-  it("kod qoʻshish: qabul ruxsati bilan, tasdiqlangan kirimga ham, bekor qilinganiga — yoʻq", () => {
-    expect(canAddCodes("DRAFT", true)).toBe(true);
+  it("kod qoʻshish: qabul ruxsati bilan, faqat qabul qilingan / oʻtkazilgan kirimga", () => {
+    expect(canAddCodes("DRAFT", true)).toBe(false);
+    expect(canAddCodes("ACCEPTED", true)).toBe(true);
     expect(canAddCodes("POSTED", true)).toBe(true);
     expect(canAddCodes("CANCELLED", true)).toBe(false);
     expect(canAddCodes("ACCEPTED", false)).toBe(false);
+  });
+
+  it("olib tashlash: faqat qabul qilingan kirim va «Omborda» kod", () => {
+    expect(canRemoveCode("ACCEPTED", "IN_STOCK", true)).toBe(true);
+    expect(canRemoveCode("POSTED", "IN_STOCK", true)).toBe(false);
+    expect(canRemoveCode("ACCEPTED", "SHIPPED_CUSTOMER", true)).toBe(false);
+    expect(canRemoveCode("ACCEPTED", "IN_STOCK", false)).toBe(false);
+  });
+
+  it("markirovka ogohlantirishi: ikki kalit, qolgani — yoʻq", () => {
+    expect(markingWarningKey("marking.notInRegistry")).toBe("notInRegistry");
+    expect(markingWarningKey("marking.registryMismatch")).toBe("registryMismatch");
+    expect(markingWarningKey(null)).toBeNull();
+    expect(markingWarningKey("boshqa")).toBeNull();
   });
 
   it("jami: miqdor, kodlar va qolgani (manfiy emas)", () => {

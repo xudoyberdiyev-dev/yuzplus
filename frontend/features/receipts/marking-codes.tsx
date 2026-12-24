@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, FileSpreadsheet, ScanBarcode } from "lucide-react";
+import { CircleAlert, FileSpreadsheet, ScanBarcode, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -13,6 +13,7 @@ import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
+import { ReasonDialog } from "@/features/cash/op-dialogs";
 import { shortCode } from "@/features/orders/mark-import";
 import { describeError } from "@/features/setup/form-error";
 import { api, ApiError, unwrap } from "@/lib/api/client";
@@ -35,9 +36,22 @@ const codesKey = (id: number) => ["receipts", id, "marking-codes"] as const;
  * (.xlsx/.csv, ustun «kod»), mahsulot boʻyicha «miqdor ↔ kodlar», kodlar roʻyxati va fayl xatolari. Standart — faqat
  * ogohlantirish: kod reyestri qoldiqqa tegmaydi, markirovkani toʻxtatmaydi.
  */
-export function ReceiptMarkingCodes({ receiptId, canAdd }: { receiptId: number; canAdd: boolean }) {
+export function ReceiptMarkingCodes({
+  receiptId,
+  canAdd,
+  canRemove = false,
+  draft = false,
+}: {
+  receiptId: number;
+  canAdd: boolean;
+  /** Oʻtkazilmagan (qabul qilingan) kirim va qabul ruxsati — «Omborda» kodni sabab bilan olib tashlash. */
+  canRemove?: boolean;
+  /** Qoralama: kodlar qabul qilingandan keyin kiritiladi (izoh koʻrsatiladi). */
+  draft?: boolean;
+}) {
   const t = useTranslations("receipts.markingCodes");
   const qc = useQueryClient();
+  const [removing, setRemoving] = useState<ReceiptMarkCode | null>(null);
   const [value, setValue] = useState("");
   const [scanError, setScanError] = useState<string | null>(null);
   const [result, setResult] = useState<MarkCodeImportResult | null>(null);
@@ -119,7 +133,33 @@ export function ReceiptMarkingCodes({ receiptId, canAdd }: { receiptId: number; 
     },
     { key: "source", title: t("col.source"), hideBelow: "xl", render: (r) => t(`source.${r.source === "FILE" ? "FILE" : "SCAN"}`) },
     { key: "createdAt", title: t("col.createdAt"), hideBelow: "2xl", render: (r) => formatDateTime(new Date(r.createdAt)) },
+    ...(canRemove
+      ? [
+          {
+            key: "actions",
+            title: t("col.actions"),
+            render: (r: ReceiptMarkCode) =>
+              r.status === "IN_STOCK" ? (
+                <Button variant="tertiary" size="sm" icon={Trash2} onClick={() => setRemoving(r)}>
+                  {t("remove")}
+                </Button>
+              ) : null,
+          } satisfies TableColumn<ReceiptMarkCode>,
+        ]
+      : []),
   ];
+
+  async function removeCode(code: ReceiptMarkCode, reason: string) {
+    await ensureCsrf();
+    await unwrap(
+      api.POST("/api/marking/receipts/{id}/codes/{codeId}/remove", {
+        params: { path: { id: receiptId, codeId: code.id } },
+        body: { reason },
+      }),
+    );
+    toast({ tone: "success", title: t("removed") });
+    await qc.invalidateQueries({ queryKey: codesKey(receiptId) });
+  }
 
   const data = query.data;
   const totals = data ? codesTotals(data.products) : null;
@@ -139,6 +179,7 @@ export function ReceiptMarkingCodes({ receiptId, canAdd }: { receiptId: number; 
     >
       <div className="flex flex-col gap-4">
         <p className="text-text-secondary">{t("about")}</p>
+        {draft ? <Alert tone="info" title={t("draftHint")} /> : null}
         {canAdd ? (
           <div className="flex flex-wrap items-start gap-2">
             <div className="min-w-64 flex-1">
@@ -237,6 +278,14 @@ export function ReceiptMarkingCodes({ receiptId, canAdd }: { receiptId: number; 
           </>
         ) : null}
       </div>
+      {removing ? (
+        <ReasonDialog
+          title={t("removeTitle")}
+          action={t("remove")}
+          onSubmit={(reason) => removeCode(removing, reason)}
+          onClose={() => setRemoving(null)}
+        />
+      ) : null}
     </Card>
   );
 }

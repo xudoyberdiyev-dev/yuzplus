@@ -405,18 +405,24 @@
       "batch": "Partiya",
       "status": "Holat",
       "source": "Manba",
-      "createdAt": "Kiritildi"
+      "createdAt": "Kiritildi",
+      "actions": "Amal"
     },
     "status": {
       "IN_STOCK": "Omborda",
       "RESERVED": "Zaxirada",
       "SHIPPED_CUSTOMER": "Mijozga chiqdi",
       "SHIPPED_RESERVE": "Zaxira kodlarga chiqdi",
-      "RETURNED": "Qaytdi"
+      "RETURNED": "Qaytdi",
+      "VOID": "Bekor qilingan"
     },
     "source": {
       "SCAN": "Skaner",
       "FILE": "Fayl"
-    }
+    },
+    "remove": "Olib tashlash",
+    "removeTitle": "Kodni kirimdan olib tashlash",
+    "removed": "Kod olib tashlandi",
+    "draftHint": "Kodlar tovar sanalib, kirim qabul qilingandan keyin kiritiladi."
   }
 }

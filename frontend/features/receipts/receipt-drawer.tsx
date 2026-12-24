@@ -989,7 +989,12 @@ function Editor({
               markingModule: moduleShown(me.data, "mod_marking"),
               lines: doc.lines,
             }) ? (
-              <ReceiptMarkingCodes receiptId={doc.id} canAdd={canAddCodes(doc.status, canAccept)} />
+              <ReceiptMarkingCodes
+                receiptId={doc.id}
+                canAdd={canAddCodes(doc.status, canAccept)}
+                canRemove={canAccept && doc.status === "ACCEPTED"}
+                draft={doc.status === "DRAFT"}
+              />
             ) : null}
           </div>
         </div>

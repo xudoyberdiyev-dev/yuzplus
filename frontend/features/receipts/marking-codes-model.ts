@@ -13,6 +13,7 @@ export const CODE_STATUS_TONE: Record<MarkCodeStatus, "success" | "primary" | "i
   SHIPPED_CUSTOMER: "info",
   SHIPPED_RESERVE: "neutral",
   RETURNED: "warning",
+  VOID: "neutral",
 };
 
 /** Blok koʻrinadimi: «Yangi imkoniyatlar» kaliti, «Markirovka» moduli va hujjatda markirovkali mahsulot bor. */
@@ -20,9 +21,24 @@ export function markingCodesShown(opts: { newFeatures: boolean; markingModule: b
   return opts.newFeatures && opts.markingModule && opts.lines.some((l) => l.marked === true);
 }
 
-/** Kod qoʻshish mumkinmi: kirimni qabul qilish ruxsati va hujjat bekor qilinmagan (tasdiqlanganiga ham — reyestr qoldiqqa tegmaydi). */
+/**
+ * Kod qoʻshish mumkinmi: kirimni qabul qilish ruxsati va hujjat qabul qilingan yoki oʻtkazilgan (qoralama qatorlari hali oʻzgaradi,
+ * bekor qilinganiga — yoʻq; reyestr qoldiqqa tegmaydi).
+ */
 export function canAddCodes(status: string, canAccept: boolean): boolean {
-  return canAccept && status !== "CANCELLED";
+  return canAccept && (status === "ACCEPTED" || status === "POSTED");
+}
+
+/** Kodni sabab bilan olib tashlash mumkinmi: faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. */
+export function canRemoveCode(receiptStatus: string, codeStatus: string, canAccept: boolean): boolean {
+  return canAccept && receiptStatus === "ACCEPTED" && codeStatus === "IN_STOCK";
+}
+
+/** MK1 markirovka ogohlantirishi (server kaliti) → `orders.marking.<kalit>`; nomaʼlum yoki boʻsh — null. */
+export function markingWarningKey(w: string | null | undefined): "notInRegistry" | "registryMismatch" | null {
+  if (w === "marking.notInRegistry") return "notInRegistry";
+  if (w === "marking.registryMismatch") return "registryMismatch";
+  return null;
 }
 
 /** Mahsulot boʻyicha jami: kirim miqdori, kiritilgan kodlar va qolgani (manfiy emas). */

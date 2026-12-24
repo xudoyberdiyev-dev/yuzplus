@@ -405,18 +405,24 @@
       "batch": "Серия",
       "status": "Статус",
       "source": "Источник",
-      "createdAt": "Внесён"
+      "createdAt": "Внесён",
+      "actions": "Действие"
     },
     "status": {
       "IN_STOCK": "На складе",
       "RESERVED": "В резерве",
       "SHIPPED_CUSTOMER": "Отгружен клиенту",
       "SHIPPED_RESERVE": "Отгружен в резервные коды",
-      "RETURNED": "Возвращён"
+      "RETURNED": "Возвращён",
+      "VOID": "Отменён"
     },
     "source": {
       "SCAN": "Сканер",
       "FILE": "Файл"
-    }
+    },
+    "remove": "Удалить",
+    "removeTitle": "Удалить код из прихода",
+    "removed": "Код удалён",
+    "draftHint": "Коды вносятся после пересчёта товара и приёмки прихода."
   }
 }
