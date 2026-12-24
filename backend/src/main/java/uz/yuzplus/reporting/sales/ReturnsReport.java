@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -34,7 +36,12 @@ class ReturnsReport {
         REASON("lower(btrim(x.reason))", "btrim(x.reason)", "NULL::text", null),
         CUSTOMER("x.customer_id::text", "c.name", "c.tin", "s.customer_id::text"),
         PRODUCT("x.product_id::text", "p.name", "p.code", "l.product_id::text"),
-        DAY("x.return_date::text", "to_char(x.return_date, 'DD.MM.YYYY')", "NULL::text", null);
+        DAY("x.return_date::text", "to_char(x.return_date, 'DD.MM.YYYY')", "NULL::text", null),
+        /**
+         * V2-M2: qaytarilgan buyurtmaga yaratilgan paytda yozilgan masʼul menejer; masʼuli yoʻq — boʻsh kalit. Ulush — shu menejer
+         * buyurtmalaridagi sotuvga nisbatan. Faqat «Yangi imkoniyatlar» kaliti bilan.
+         */
+        MANAGER("coalesce(x.manager_id::text, '')", "coalesce(mg.full_name, '')", "NULL::text", "coalesce(o.manager_employee_id::text, '')");
 
         final String key;
         final String name;
@@ -56,21 +63,37 @@ class ReturnsReport {
 
     public record ReturnsView(LocalDate from, LocalDate to, @Schema(nullable = true) Long branchId, @Schema(nullable = true) Long customerId,
             @Schema(nullable = true) Long productId, GroupBy groupBy, boolean mineOnly, List<ReturnsRow> rows, ReturnsRow total,
-            boolean truncated) {}
+            boolean truncated,
+            @Schema(nullable = true, description = "V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null") Long managerId,
+            @Schema(description = "V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi") boolean noManager,
+            @Schema(nullable = true, description = "V2-M2: filtr uchun menejerlar — shu davr va doiradagi qaytarishlar buyurtmalariga yozilganlar; kalit oʻchiq — null")
+            List<SalesReport.SalesManagerOption> managers) {}
 
     private record Raw(String k, String name, String code, int docs, int qty, BigDecimal amount) {}
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final Features features;
 
-    ReturnsReport(JdbcClient jdbc, Clock clock) {
+    ReturnsReport(JdbcClient jdbc, Clock clock, Features features) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.features = features;
     }
 
+    /**
+     * V2-M2: {@code managerId} / {@code noManager} — qaytarilgan buyurtmaga yozilgan masʼul boʻyicha filtr (hujjatlar, summa va ulush
+     * uchun sotuv ham). «Yangi imkoniyatlar» kaliti oʻchiq boʻlsa filtr eʼtiborsiz, «Menejer» guruhi «Sabab» ga qaytadi, roʻyxat yuborilmaydi.
+     */
     @Transactional(readOnly = true)
     public ReturnsView report(Actor actor, Long requestedBranch, LocalDate from, LocalDate to, GroupBy groupBy, Long customerId,
-            Long productId, boolean fullScope) {
+            Long productId, Long managerId, boolean noManager, boolean fullScope) {
+        boolean withManager = features.isOn(Feature.NEW_FEATURES);
+        Long mgId = withManager && !noManager ? managerId : null;
+        boolean mgNone = withManager && noManager;
+        if (!withManager && groupBy == GroupBy.MANAGER) {
+            groupBy = GroupBy.REASON;
+        }
         Long branchId = requestedBranch == null && !actor.allBranches() ? actor.branchId() : requestedBranch;
         if (branchId == null ? !actor.allBranches() : !actor.canAccessBranch(branchId)) {
             throw YuzplusException.notFound("error.notFound");
@@ -89,17 +112,19 @@ class ReturnsReport {
 
         List<Raw> raw = jdbc.sql("""
                 WITH x AS (
-                    SELECT r.id AS rid, r.return_date, r.reason, r.customer_id, l.product_id, l.qty, l.amount
+                    SELECT r.id AS rid, r.return_date, r.reason, r.customer_id, l.product_id, l.qty, l.amount, o.manager_employee_id AS manager_id
                     FROM sales_return_line l JOIN sales_return r ON r.id = l.return_id JOIN sales_order o ON o.id = r.order_id
                     WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t
                       AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                       AND (CAST(:c AS BIGINT) IS NULL OR r.customer_id = :c) AND (CAST(:p AS BIGINT) IS NULL OR l.product_id = :p)
+                      AND %s
                 )
                 SELECT %s AS k, min(%s) AS name, min(%s) AS code, count(DISTINCT x.rid) AS docs, sum(x.qty) AS qty, sum(x.amount) AS amount
                 FROM x JOIN product p ON p.id = x.product_id JOIN counterparty c ON c.id = x.customer_id
-                GROUP BY 1 ORDER BY %s LIMIT :lim""".formatted(g.key, g.name, g.code, g == GroupBy.DAY ? "1 DESC" : "sum(x.amount) DESC, 2"))
+                     LEFT JOIN employee mg ON mg.id = x.manager_id
+                GROUP BY 1 ORDER BY %s LIMIT :lim""".formatted(MANAGER_FILTER, g.key, g.name, g.code, g == GroupBy.DAY ? "1 DESC" : "sum(x.amount) DESC, 2"))
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine).param("c", customerId)
-                .param("p", productId).param("lim", MAX_ROWS + 1)
+                .param("p", productId).param("mg", mgId).param("nomg", mgNone).param("lim", MAX_ROWS + 1)
                 .query((rs, n) -> new Raw(rs.getString("k"), rs.getString("name"), rs.getString("code"), rs.getInt("docs"), rs.getInt("qty"),
                         rs.getBigDecimal("amount")))
                 .list();
@@ -115,9 +140,10 @@ class ReturnsReport {
                 WHERE s.status = 'POSTED' AND s.sale_date BETWEEN :f AND :t
                   AND (CAST(:b AS BIGINT) IS NULL OR s.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
                   AND (CAST(:c AS BIGINT) IS NULL OR s.customer_id = :c) AND (CAST(:p AS BIGINT) IS NULL OR l.product_id = :p)
-                %s""".formatted(g.sales == null ? "''" : g.sales, g.sales == null ? "" : "GROUP BY 1"))
+                  AND %s
+                %s""".formatted(g.sales == null ? "''" : g.sales, MANAGER_FILTER, g.sales == null ? "" : "GROUP BY 1"))
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine).param("c", customerId)
-                .param("p", productId)
+                .param("p", productId).param("mg", mgId).param("nomg", mgNone)
                 .query((rs, n) -> Map.entry(rs.getString("k"), m(rs.getBigDecimal("amount"))))
                 .list()) {
             sales.put(s.getKey(), s.getValue());
@@ -130,25 +156,47 @@ class ReturnsReport {
             amount = amount.plus(m(r.amount()));
             qty += r.qty();
         }
-        int docs = documents(f, t, branchId, mine, customerId, productId);
+        int docs = documents(f, t, branchId, mine, customerId, productId, mgId, mgNone);
         List<ReturnsRow> rows = shown.stream()
                 .map(r -> row(r.k(), r.name() == null ? "" : r.name(), r.code(), r.docs(), r.qty(), m(r.amount()),
                         g.sales == null ? null : sales.getOrDefault(r.k(), Money.ZERO)))
                 .toList();
         ReturnsRow total = row("", "Jami", null, docs, qty, amount, salesTotal);
-        return new ReturnsView(f, t, branchId, customerId, productId, g, mine != null, rows, total, truncated);
+        return new ReturnsView(f, t, branchId, customerId, productId, g, mine != null, rows, total, truncated, mgId, mgNone,
+                withManager ? managers(f, t, branchId, mine) : null);
+    }
+
+    /** V2-M2: buyurtma ({@code o}) masʼuli boʻyicha filtr — {@code :mg} (xodim id) yoki {@code :nomg} («Masʼuli yoʻq»). */
+    private static final String MANAGER_FILTER = "(CAST(:mg AS BIGINT) IS NULL OR o.manager_employee_id = :mg) AND (NOT :nomg OR o.manager_employee_id IS NULL)";
+
+    /**
+     * V2-M2: filtr tanlovi — shu davrda hisobot doirasidagi (filial, reports.own) qaytarishlar buyurtmalariga yozilgan menejerlar
+     * (menejer filtrisiz: tanlangan xodim roʻyxatdan yoʻqolmaydi).
+     */
+    private List<SalesReport.SalesManagerOption> managers(LocalDate f, LocalDate t, Long branchId, Long mine) {
+        return jdbc.sql("""
+                SELECT e.id, e.full_name FROM employee e
+                WHERE e.id IN (
+                    SELECT o.manager_employee_id FROM sales_return r JOIN sales_order o ON o.id = r.order_id
+                    WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t AND o.manager_employee_id IS NOT NULL
+                      AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e))
+                ORDER BY e.full_name, e.id""")
+                .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine)
+                .query((rs, n) -> new SalesReport.SalesManagerOption(rs.getLong("id"), rs.getString("full_name")))
+                .list();
     }
 
     /** Jami hujjatlar soni — guruhlar yig'indisi emas (bir QM bir necha mahsulot qatorida bo'lishi mumkin). */
-    private int documents(LocalDate f, LocalDate t, Long branchId, Long mine, Long customerId, Long productId) {
+    private int documents(LocalDate f, LocalDate t, Long branchId, Long mine, Long customerId, Long productId, Long mgId, boolean mgNone) {
         return jdbc.sql("""
                 SELECT count(DISTINCT r.id) FROM sales_return_line l JOIN sales_return r ON r.id = l.return_id
                 JOIN sales_order o ON o.id = r.order_id
                 WHERE r.cancelled_at IS NULL AND r.return_date BETWEEN :f AND :t
                   AND (CAST(:b AS BIGINT) IS NULL OR r.branch_id = :b) AND (CAST(:e AS BIGINT) IS NULL OR o.created_by = :e)
-                  AND (CAST(:c AS BIGINT) IS NULL OR r.customer_id = :c) AND (CAST(:p AS BIGINT) IS NULL OR l.product_id = :p)""")
+                  AND (CAST(:c AS BIGINT) IS NULL OR r.customer_id = :c) AND (CAST(:p AS BIGINT) IS NULL OR l.product_id = :p)
+                  AND %s""".formatted(MANAGER_FILTER))
                 .param("f", Date.valueOf(f)).param("t", Date.valueOf(t)).param("b", branchId).param("e", mine).param("c", customerId)
-                .param("p", productId)
+                .param("p", productId).param("mg", mgId).param("nomg", mgNone)
                 .query(Integer.class).single();
     }
 

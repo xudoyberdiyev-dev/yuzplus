@@ -21393,7 +21393,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY" ]
+            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER" ]
           }
         }, {
           "in" : "query",
@@ -21410,6 +21410,23 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "description" : "V2-M2: qaytarilgan buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz",
+          "in" : "query",
+          "name" : "managerId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "V2-M2: faqat masʼuli yoʻq buyurtmalar qaytarishlari; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz",
+          "in" : "query",
+          "name" : "noManager",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -21461,7 +21478,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY" ]
+            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER" ]
           }
         }, {
           "in" : "query",
@@ -21478,6 +21495,21 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "managerId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "noManager",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -52441,10 +52473,26 @@
           },
           "groupBy" : {
             "type" : "string",
-            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY" ]
+            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER" ]
+          },
+          "managerId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null"
+          },
+          "managers" : {
+            "type" : "array",
+            "description" : "V2-M2: filtr uchun menejerlar — shu davr va doiradagi qaytarishlar buyurtmalariga yozilganlar; kalit oʻchiq — null",
+            "items" : {
+              "$ref" : "#/components/schemas/SalesManagerOption"
+            }
           },
           "mineOnly" : {
             "type" : "boolean"
+          },
+          "noManager" : {
+            "type" : "boolean",
+            "description" : "V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi"
           },
           "productId" : {
             "type" : "integer",
@@ -52467,7 +52515,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "from", "groupBy", "mineOnly", "rows", "to", "total", "truncated" ]
+        "required" : [ "from", "groupBy", "mineOnly", "noManager", "rows", "to", "total", "truncated" ]
       },
       "RiskBatch" : {
         "type" : "object",
