@@ -407,7 +407,7 @@ test("MT-2: ortiqcha «50000.5» — qarz yopiladi, avans 9 999,94", async ({ pa
   expect(pays, "ikkita MT").toHaveLength(2);
   expect(pays.reduce((s, p) => s + cents(p.amount), 0n)).toBe(MT1 + MT2);
   const od = await openDocs(a);
-  expect(cents(od.debt), "qarz yopildi").toBe(0n);
+  expect(cents(od.debt), "sof qoldiq = −avans (open-docs debt — sof, manfiy boʻlishi mumkin)").toBe(-ADV);
   expect(cents(od.advance), "avans = ortiqcha").toBe(ADV);
   await a.dispose();
 });
@@ -417,7 +417,7 @@ test("Buyurtma-2 (2 dona, 50 000,70) yetkaziladi → AH: avans hisobga olinadi (
   const a = await ceo();
   const { branch, customer } = await ids(a);
   let od = await openDocs(a);
-  expect(cents(od.debt) - cents(od.advance), "sof qarz = buyurtma-2 − avans").toBe(O2 - ADV);
+  expect(cents(od.debt), "sof qarz = buyurtma-2 − avans").toBe(O2 - ADV);
   expect(cents(od.advance), "avans hali hisobga olinmagan").toBe(ADV);
   type Debt = { rows: { counterpartyId: number; buckets: { debt: string; advance: string } }[] };
   let drow = (await a.get<Debt>(`/api/debts/customers?branchId=${branch}`)).rows.find((r) => r.counterpartyId === customer);
@@ -545,8 +545,8 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
   expect(cents(od.advance), "avans balansi").toBe(0n);
   expect(
     od.docs.reduce((s, x) => s + cents(x.open), 0n),
-    "ochiq hujjatlar yigʻindisi = qarz − avans",
-  ).toBe(cents(od.debt) - cents(od.advance));
+    "ochiq hujjatlar yigʻindisi = sof qarz",
+  ).toBe(cents(od.debt));
 
   // 3) Akt sverka: qarz = hujjatlar − toʻlovlar − qaytarishlar (AH — debet va kredit teng, yigʻindiga taʼsir qilmaydi)
   type Act = {
