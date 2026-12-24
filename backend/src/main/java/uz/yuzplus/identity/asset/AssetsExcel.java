@@ -63,7 +63,10 @@ class AssetsExcel {
         return new Styles(bold, money, boldMoney, quoted, boldQuoted);
     }
 
-    /** Vaqtinchalik fayllar siqilgan holda; ishdan keyin {@link SXSSFWorkbook#dispose()} bilan oʻchiriladi. */
+    /**
+     * Vaqtinchalik fayllar siqilgan holda. POI 5.4 dan {@code close()} (try-with-resources) ularni oʻzi oʻchiradi —
+     * {@code dispose()} eskirgan (deprecated, {@code -Werror}), shuning uchun alohida chaqirilmaydi.
+     */
     private static SXSSFWorkbook workbook() {
         SXSSFWorkbook wb = new SXSSFWorkbook(200);
         wb.setCompressTempFiles(true);
@@ -100,8 +103,7 @@ class AssetsExcel {
 
     void list(AssetExport export, Locale locale, OutputStream out) throws IOException {
         List<AssetRow> rows = export.rows();
-        SXSSFWorkbook wb = workbook();
-        try (wb) {
+        try (SXSSFWorkbook wb = workbook()) {
             Styles st = styles(wb);
             Sheet sheet = wb.createSheet(texts.getIn(locale, "assets.excel.sheet"));
             header(sheet.createRow(0), locale, "assets.excel.col.", LIST_COLUMNS, st.bold());
@@ -141,14 +143,11 @@ class AssetsExcel {
             }
             sheet.createFreezePane(0, 1);
             wb.write(out);
-        } finally {
-            wb.dispose();
         }
     }
 
     void history(AssetCard card, Locale locale, OutputStream out) throws IOException {
-        SXSSFWorkbook wb = workbook();
-        try (wb) {
+        try (SXSSFWorkbook wb = workbook()) {
             Styles st = styles(wb);
             Sheet sheet = wb.createSheet(texts.getIn(locale, "assets.excel.historySheet"));
             AssetRow a = card.asset();
@@ -177,8 +176,6 @@ class AssetsExcel {
             }
             sheet.createFreezePane(0, 3);
             wb.write(out);
-        } finally {
-            wb.dispose();
         }
     }
 }
