@@ -9,6 +9,7 @@ import {
   Download,
   PencilLine,
   Printer,
+  ScanBarcode,
   ShieldAlert,
   SlidersHorizontal,
   TriangleAlert,
@@ -31,7 +32,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
-import { moduleShown } from "@/features/auth/use-feature";
+import { hasFeature, moduleShown } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
@@ -65,6 +66,7 @@ import { BATCH_COLUMN_KEYS, BATCH_COST_KEYS, StockBatches, batchColumnLabels } f
 import { StockTransit } from "./stock-transit";
 import { SupplierTransit } from "@/features/expected-receipts/supplier-transit";
 import { StockTree } from "./stock-tree";
+import { MARK_CODE_STOCK_PERM, markCodeStockShown } from "./mark-code-stock-model";
 
 type ProductRow = components["schemas"]["ProductStockRow"];
 
@@ -506,6 +508,21 @@ export function StockOverview() {
                     label: t("batchEdit.open"),
                     icon: <PencilLine size={16} strokeWidth={1.5} aria-hidden />,
                     onSelect: () => router.push("/stock/batch-edit"),
+                  },
+                ]
+              : []),
+            // MK1: qoldiq ↔ markirovka kodlari (kalit va «Markirovka» moduli ortida)
+            ...(markCodeStockShown({
+              newFeatures: hasFeature(me.data, "new_features"),
+              markingModule: moduleShown(me.data, "mod_marking"),
+              canView: can(me.data, MARK_CODE_STOCK_PERM),
+            })
+              ? [
+                  {
+                    key: "markCodes",
+                    label: t("markCodes.open"),
+                    icon: <ScanBarcode size={16} strokeWidth={1.5} aria-hidden />,
+                    onSelect: () => router.push("/stock/marking-codes"),
                   },
                 ]
               : []),

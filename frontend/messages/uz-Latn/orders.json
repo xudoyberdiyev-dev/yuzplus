@@ -510,7 +510,9 @@
     "offlineQueuedHint": "Navbatda {n} ta kod. Ulanish tiklangach avtomatik yuboriladi.",
     "nextHint": "Navbat qatʼiy: eng eski boshlanmagan buyurtma (shoshilinchlar va sizga berilganlar oldinda) sizga beriladi.",
     "busyFirst": "Avval joriy markirovkani yakunlang.",
-    "taken": "{number} sizga berildi — skanerlashni boshlang"
+    "taken": "{number} sizga berildi — skanerlashni boshlang",
+    "notInRegistry": "Kod kirimda roʻyxatga olinmagan — qadoq qayerdan kelganini tekshiring. Buyurtma toʻxtamaydi.",
+    "registryMismatch": "Kod boshqa filialda yoki allaqachon chiqib ketgan deb roʻyxatda — qadoqni tekshiring. Buyurtma toʻxtamaydi."
   },
   "monitor": {
     "forbidden": "Monitor Ombor mudiri, Filial rahbari va Direktor uchun.",

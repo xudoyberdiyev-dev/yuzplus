@@ -78,5 +78,6 @@
   "temperature": "Harorat jurnali",
   "custody": "Javobgarlik",
   "accounting": "Buxgalteriya",
-  "assets": "Inventar"
+  "assets": "Inventar",
+  "markCodeStock": "Qoldiq ↔ markirovka kodlari"
 }
