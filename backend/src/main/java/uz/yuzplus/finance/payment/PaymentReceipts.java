@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.file.FileSignatures;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -110,15 +111,8 @@ class PaymentReceipts {
         audit.record(AuditEntry.of("payment.receiptDelete", "customer_payment", paymentId).change(Map.of("receipt", receiptId), null));
     }
 
-    /** Fayl mazmuni turiga mos: PDF «%PDF», JPEG FF D8 FF, PNG 89 «PNG», WEBP «RIFF….WEBP». */
+    /** Fayl mazmuni turiga mos ({@link FileSignatures#matches}). */
     static boolean magicMatches(String type, byte[] d) {
-        return switch (type) {
-            case "application/pdf" -> d.length >= 4 && d[0] == '%' && d[1] == 'P' && d[2] == 'D' && d[3] == 'F';
-            case "image/jpeg" -> d.length >= 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8 && (d[2] & 0xFF) == 0xFF;
-            case "image/png" -> d.length >= 4 && (d[0] & 0xFF) == 0x89 && d[1] == 'P' && d[2] == 'N' && d[3] == 'G';
-            case "image/webp" -> d.length >= 12 && d[0] == 'R' && d[1] == 'I' && d[2] == 'F' && d[3] == 'F'
-                    && d[8] == 'W' && d[9] == 'E' && d[10] == 'B' && d[11] == 'P';
-            default -> false;
-        };
+        return FileSignatures.matches(type, d);
     }
 }
