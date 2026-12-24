@@ -46,7 +46,7 @@ class TenantRolesIT {
             st.execute("CREATE SCHEMA platform");
             st.execute("CREATE TABLE platform.account (id bigint PRIMARY KEY, login text NOT NULL)");
             st.execute("INSERT INTO platform.account VALUES (1, 'egasi')");
-            st.execute("CREATE TABLE platform.spring_session (primary_id text PRIMARY KEY, principal_name text)");
+            st.execute("CREATE TABLE platform.spring_session (primary_id text PRIMARY KEY, principal_name text, session_id text)");
             st.execute("CREATE TABLE platform.spring_session_attributes (session_primary_id text, attribute_name text)");
             st.execute("CREATE TABLE platform.login_throttle (login text PRIMARY KEY)");
             st.execute("CREATE TABLE public.item (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, code text UNIQUE, owner text NOT NULL)");
