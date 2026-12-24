@@ -6,11 +6,13 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FilterChip } from "@/components/ui/filter-chip";
+import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { formatIsoDate } from "@/features/counterparties/api";
 import { PeriodPicker } from "@/features/home/period-picker";
 import { reportHref } from "@/lib/saved-reports";
@@ -23,6 +25,8 @@ import { useClientTable } from "@/lib/client-table";
 import { useBranchStore } from "@/lib/stores/branch";
 import { idParam } from "@/lib/url-filters";
 import { formatMargin } from "./product-sales-report";
+import { managerOptions, managerQuery, NO_MANAGER, setManagerParams, type ManagerQuery } from "./manager-filter";
+import { useManagerScope } from "./use-manager-filter";
 
 type Row = components["schemas"]["ReturnsRow"];
 export type ReturnsGroupBy = components["schemas"]["ReturnsView"]["groupBy"];
@@ -34,6 +38,11 @@ const isQmReason = (v: string): v is QmReasonCode => (QM_REASON_CODES as readonl
 
 export const RETURNS_GROUPS: ReturnsGroupBy[] = ["REASON", "CUSTOMER", "PRODUCT", "DAY"];
 
+/** V2-M2: «Menejer» guruhi — faqat «Yangi imkoniyatlar» kaliti yoqilganda. */
+export function returnsGroups(managersOn: boolean): ReturnsGroupBy[] {
+  return managersOn ? [...RETURNS_GROUPS, "MANAGER"] : RETURNS_GROUPS;
+}
+
 /** .xlsx eksport havolasi — jadvaldagi filtrlar bilan. */
 export function returnsExportHref(f: {
   branchId: number | null;
@@ -42,6 +51,7 @@ export function returnsExportHref(f: {
   groupBy: ReturnsGroupBy;
   customerId?: number | null;
   productId?: number | null;
+  manager?: ManagerQuery;
 }): string {
   const p = new URLSearchParams();
   if (f.branchId != null) p.set("branchId", String(f.branchId));
@@ -50,15 +60,23 @@ export function returnsExportHref(f: {
   p.set("groupBy", f.groupBy);
   if (f.customerId != null) p.set("customerId", String(f.customerId));
   if (f.productId != null) p.set("productId", String(f.productId));
+  if (f.manager) setManagerParams(p, f.manager);
   return `/api/reports/returns/export?${p.toString()}`;
 }
 
-export function initialReturnsGroupBy(raw: string | null): ReturnsGroupBy {
-  return RETURNS_GROUPS.find((g) => g === raw) ?? "REASON";
+export function initialReturnsGroupBy(raw: string | null, managersOn = false): ReturnsGroupBy {
+  return returnsGroups(managersOn).find((g) => g === raw) ?? "REASON";
 }
 
-/** Mijoz qatori → uning mahsulotlari; mahsulot qatori → qaytarish sabablari. Sabab va kun qatorlari bosilmaydi. */
+/**
+ * Mijoz qatori → uning mahsulotlari; mahsulot qatori → qaytarish sabablari; menejer qatori (V2-M2) → shu menejer (yoki «Masʼuli yoʻq»)
+ * filtri bilan mijozlar. Sabab va kun qatorlari bosilmaydi.
+ */
 export function drillReturns(groupBy: ReturnsGroupBy, row: Pick<Row, "key" | "name">) {
+  if (groupBy === "MANAGER") {
+    if (row.key === "") return { kind: "manager" as const, value: NO_MANAGER, next: "CUSTOMER" as const };
+    return /^[1-9][0-9]*$/.test(row.key) ? { kind: "manager" as const, value: row.key, next: "CUSTOMER" as const } : null;
+  }
   const id = Number(row.key);
   if (!Number.isInteger(id) || id <= 0) return null;
   if (groupBy === "CUSTOMER") return { kind: "customer" as const, id, name: row.name, next: "PRODUCT" as const };
@@ -83,13 +101,19 @@ export function ReturnsReportPage() {
   const period = useReportPeriod();
   const { from, to } = period.range;
   const params = useSearchParams();
-  const [groupBy, setGroupBy] = useState<ReturnsGroupBy>(() => initialReturnsGroupBy(params.get("groupBy")));
+  // V2-M2: «Menejer» guruhi va filtri (buyurtmaga yozilgan masʼul) — serverda; kalit oʻchiq boʻlsa yuborilmaydi
+  const managersOn = useFeature("new_features");
+  const groups = returnsGroups(managersOn);
+  const [rawGroupBy, setGroupBy] = useState<ReturnsGroupBy>(() => initialReturnsGroupBy(params.get("groupBy"), true));
+  const groupBy: ReturnsGroupBy = groups.includes(rawGroupBy) ? rawGroupBy : "REASON";
+  const [manager, setManager] = useState<string | null>(null);
+  const mq = managerQuery(manager, managersOn);
   // KS5-5: mahsulot boʻyicha guruhlanganda kasr birlik aniqligi bilan («1,250»)
   const { of: scaleOf } = useQtyScale();
   const [customer, setCustomer] = useState(() => idParam(params, "customerId", "customer", t("returns.group.CUSTOMER")));
   const [product, setProduct] = useState(() => idParam(params, "productId", "product", t("returns.group.PRODUCT")));
   const report = useQuery({
-    queryKey: ["reports", "returns", branchId, from, to, groupBy, customer?.id ?? null, product?.id ?? null],
+    queryKey: ["reports", "returns", branchId, from, to, groupBy, customer?.id ?? null, product?.id ?? null, mq],
     queryFn: () =>
       unwrap(
         api.GET("/api/reports/returns", {
@@ -101,17 +125,20 @@ export function ReturnsReportPage() {
               groupBy,
               customerId: customer?.id,
               productId: product?.id,
+              ...mq,
             },
           },
         }),
       ),
     enabled: allowed && !!from && !!to,
   });
+  // Filial yoki davr almashganda: tanlangan menejer yangi doirada boʻlmasa — tozalanadi, boʻlsa — qoladi
+  const knownManagers = useManagerScope(`${branchId}|${from}|${to}`, report.data?.managers, manager, setManager);
   const table = useClientTable(report.data?.rows ?? NO_ROWS);
 
   if (me.data && !allowed) return <ForbiddenState description={t("returns.forbidden")} />;
   const r = report.data;
-  const withRate = groupBy === "CUSTOMER" || groupBy === "PRODUCT";
+  const withRate = groupBy === "CUSTOMER" || groupBy === "PRODUCT" || groupBy === "MANAGER";
   const columns: TableColumn<Row>[] = [
     {
       key: "name",
@@ -119,7 +146,7 @@ export function ReturnsReportPage() {
       title: t(`returns.group.${groupBy}`),
       render: (x) =>
         x.name === "" ? (
-          <span className="text-text-secondary">{t("products.unspecified")}</span>
+          <span className="text-text-secondary">{groupBy === "MANAGER" ? t("sales.noManager") : t("products.unspecified")}</span>
         ) : (
           <span>
             {groupBy === "REASON" && isQmReason(x.name) ? tr(`reason.${x.name}`) : x.name}
@@ -182,6 +209,7 @@ export function ReturnsReportPage() {
                     groupBy,
                     customerId: customer?.id ?? null,
                     productId: product?.id ?? null,
+                    manager: mq,
                   })
                 : null
             }
@@ -192,7 +220,7 @@ export function ReturnsReportPage() {
         <div className="flex flex-wrap items-center gap-3">
           <Tabs
             aria-label={t("sales.groupBy")}
-            items={RETURNS_GROUPS.map((g) => ({ key: g, label: t(`returns.group.${g}`) }))}
+            items={groups.map((g) => ({ key: g, label: t(`returns.group.${g}`) }))}
             value={groupBy}
             onChange={(k) => setGroupBy(k as ReturnsGroupBy)}
           />
@@ -209,6 +237,20 @@ export function ReturnsReportPage() {
               what={t("returns.group.PRODUCT")}
               onClear={() => setProduct(null)}
             />
+          ) : null}
+          {managersOn ? (
+            <div className="w-52">
+              <Select
+                label={t("sales.manager")}
+                size="sm"
+                searchable
+                value={manager}
+                onChange={setManager}
+                placeholder={t("sales.allManagers")}
+                className="[&>span:first-child]:sr-only"
+                options={managerOptions(knownManagers, t("sales.noManager"))}
+              />
+            </div>
           ) : null}
         </div>
         <div className="flex items-center gap-4 text-caption text-text-secondary">
@@ -240,7 +282,8 @@ export function ReturnsReportPage() {
               ? (x) => {
                   const d = drillReturns(groupBy, x);
                   if (!d) return;
-                  if (d.kind === "customer") setCustomer({ id: d.id, name: d.name });
+                  if (d.kind === "manager") setManager(d.value);
+                  else if (d.kind === "customer") setCustomer({ id: d.id, name: d.name });
                   else setProduct({ id: d.id, name: d.name });
                   setGroupBy(d.next);
                 }

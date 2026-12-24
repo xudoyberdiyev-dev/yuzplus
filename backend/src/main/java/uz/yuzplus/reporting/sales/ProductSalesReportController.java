@@ -26,6 +26,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.Texts;
 
 /** Mahsulotlar savdosi va yalpi foyda (SPEC 8): reports.all / reports.view — filial doirasida; faqat reports.own — o'z buyurtmalari. */
 @RestController
@@ -35,11 +36,13 @@ class ProductSalesReportController {
     private final ProductSalesReport report;
     private final CurrentActor currentActor;
     private final QtyScales qtyScales;
+    private final Texts texts;
 
-    ProductSalesReportController(ProductSalesReport report, CurrentActor currentActor, QtyScales qtyScales) {
+    ProductSalesReportController(ProductSalesReport report, CurrentActor currentActor, QtyScales qtyScales, Texts texts) {
         this.report = report;
         this.currentActor = currentActor;
         this.qtyScales = qtyScales;
+        this.texts = texts;
     }
 
     private static boolean has(Authentication auth, String key) {
@@ -107,8 +110,11 @@ class ProductSalesReportController {
                 titles.addAll(List.of("Tannarx", "Yalpi foyda (QQSsiz)", "Rentabellik, %"));
             }
             Row period = sheet.createRow(0);
+            java.util.Locale locale = Texts.requestLocale();
             period.createCell(0).setCellValue("Mahsulotlar savdosi: " + format(r.from()) + " – " + format(r.to())
-                    + (r.mineOnly() ? " · oʻz buyurtmalarim" : ""));
+                    + (r.mineOnly() ? " · oʻz buyurtmalarim" : "")
+                    + ReturnsReportController.managerCaption(r.managerId(), r.noManager(), r.managers(), texts.getIn(locale, "report.manager"),
+                            texts.getIn(locale, "report.noManager")));
             Row h = sheet.createRow(2);
             for (int i = 0; i < titles.size(); i++) {
                 Cell c = h.createCell(i);

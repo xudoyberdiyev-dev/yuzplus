@@ -25,6 +25,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.Texts;
 
 /** Savdo hisoboti (SPEC 8): reports.all / reports.view — filial doirasida; faqat reports.own — o'z buyurtmalari. .xlsx eksport. */
 @RestController
@@ -34,9 +35,12 @@ class SalesReportController {
     private final SalesReport report;
     private final CurrentActor currentActor;
 
-    SalesReportController(SalesReport report, CurrentActor currentActor) {
+    private final Texts texts;
+
+    SalesReportController(SalesReport report, CurrentActor currentActor, Texts texts) {
         this.report = report;
         this.currentActor = currentActor;
+        this.texts = texts;
     }
 
     private static boolean has(Authentication auth, String key) {
@@ -80,6 +84,12 @@ class SalesReportController {
             @RequestParam(required = false) Boolean noManager, Authentication auth, HttpServletResponse response)
             throws IOException {
         SalesReport.SalesReportView r = build(branchId, from, to, groupBy, groupBy2, paymentType, regionId, managerId, noManager, auth);
+        java.util.Locale locale = Texts.requestLocale();
+        String managerLabel = texts.getIn(locale, "report.manager");
+        String noManagerText = texts.getIn(locale, "report.noManager");
+        // V2-M2: «Menejer» guruhida (1- yoki 2-daraja) masʼuli yoʻq qator — foydalanuvchi tilida «Masʼuli yoʻq»
+        String emptyName = r.groupBy() == SalesReport.GroupBy.MANAGER ? noManagerText : "—";
+        String emptyChild = r.groupBy2() == SalesReport.GroupBy.MANAGER ? noManagerText : "—";
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename=\"savdo-hisoboti-" + r.from() + "-" + r.to() + ".xlsx\"");
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {
@@ -104,7 +114,7 @@ class SalesReportController {
                 case PAYMENT_TYPE -> "Toʻlov turi";
                 case WEEK -> "Hafta";
                 case MONTH -> "Oy";
-                case MANAGER -> "Menejer";
+                case MANAGER -> managerLabel;
             };
             List<String> titles = new ArrayList<>(List.of(first, "Buyurtmalar", "Sotuv", "Chegirma", "Qaytarish", "Sof savdo (QQS bilan)", "QQS",
                     "Sof savdo (QQSsiz)"));
@@ -113,7 +123,7 @@ class SalesReportController {
             }
             Row period = sheet.createRow(0);
             period.createCell(0).setCellValue("Savdo hisoboti: " + format(r.from()) + " – " + format(r.to()) + (r.mineOnly() ? " · oʻz buyurtmalarim" : "")
-                    + managerCaption(r));
+                    + ReturnsReportController.managerCaption(r.managerId(), r.noManager(), r.managers(), managerLabel, noManagerText));
             Row h = sheet.createRow(2);
             for (int i = 0; i < titles.size(); i++) {
                 Cell c = h.createCell(i);
@@ -122,14 +132,14 @@ class SalesReportController {
             }
             int n = 3;
             for (SalesReport.SalesRow row : r.rows()) {
-                write(sheet.createRow(n++), row, "", r.costVisible(), null, right);
+                write(sheet.createRow(n++), row, "", r.costVisible(), null, right, emptyName);
                 if (row.children() != null) {
                     for (SalesReport.SalesRow child : row.children()) {
-                        write(sheet.createRow(n++), child, "    ", r.costVisible(), null, right);
+                        write(sheet.createRow(n++), child, "    ", r.costVisible(), null, right, emptyChild);
                     }
                 }
             }
-            write(sheet.createRow(n), r.total(), "", r.costVisible(), bold, boldRight);
+            write(sheet.createRow(n), r.total(), "", r.costVisible(), bold, boldRight, "—");
             int[] widths = {40, 12, 18, 16, 18, 22, 16, 20, 18, 20};
             for (int i = 0; i < titles.size(); i++) {
                 sheet.setColumnWidth(i, widths[i] * 256);
@@ -139,26 +149,15 @@ class SalesReportController {
         }
     }
 
-    /** V2-M2: qoʻllangan menejer filtri sarlavhada (filtr — ism tanlov roʻyxatidan, hisobot doirasida). */
-    private static String managerCaption(SalesReport.SalesReportView r) {
-        if (r.noManager()) {
-            return " · Menejer: masʼuli yoʻq";
-        }
-        if (r.managerId() == null || r.managers() == null) {
-            return "";
-        }
-        return r.managers().stream().filter(m -> m.id() == r.managerId()).findFirst().map(m -> " · Menejer: " + m.name()).orElse("");
-    }
-
     private static String format(LocalDate d) {
         return "%02d.%02d.%d".formatted(d.getDayOfMonth(), d.getMonthValue(), d.getYear());
     }
 
     /** Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md). */
-    private static void write(Row x, SalesReport.SalesRow r, String indent, boolean cost, CellStyle text, CellStyle money) {
+    private static void write(Row x, SalesReport.SalesRow r, String indent, boolean cost, CellStyle text, CellStyle money, String emptyName) {
         Cell name = x.createCell(0);
         name.setCellValue(indent + switch (r.name()) {
-            case "" -> "—";
+            case "" -> emptyName;
             case "CASH" -> "Naqd";
             case "TRANSFER" -> "Perechisleniye";
             case "ONLINE" -> "Online";

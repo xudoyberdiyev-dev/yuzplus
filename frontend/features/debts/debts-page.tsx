@@ -19,6 +19,7 @@ import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { managerOptions, managerQuery } from "@/features/reports/manager-filter";
+import { useManagerScope } from "@/features/reports/use-manager-filter";
 import { formatIsoDate, todayTashkent } from "@/features/counterparties/api";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -86,9 +87,8 @@ export function DebtsPage({ side }: { side: Side }) {
   const [operators, setOperators] = useState<string[]>([]);
   const [zones, setZones] = useState<string[]>([]);
   const all = useMemo(() => report.data?.rows ?? [], [report.data]);
-  // Filtr almashganda (yangi javob kelguncha) oxirgi maʼlum menejerlar roʻyxati qoladi
-  const [knownManagers, setKnownManagers] = useState(report.data?.managers);
-  if (report.data?.managers && report.data.managers !== knownManagers) setKnownManagers(report.data.managers);
+  // Filial almashganda eski filial menejerlari koʻrsatilmaydi; tanlangan menejer yangi filialda boʻlmasa — tozalanadi, boʻlsa — qoladi
+  const knownManagers = useManagerScope(String(branchId), report.data?.managers, manager, setManager);
   const rows = useMemo(
     () =>
       all.filter(
