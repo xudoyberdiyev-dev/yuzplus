@@ -88,6 +88,18 @@ async function choose(page: Page, label: string, option: RegExp) {
   await page.getByRole("option", { name: option }).first().click();
 }
 
+/** CEO «Barcha filiallar» rejimida kassa va ochiq sotuvlar koʻrinmaydi — yuqori paneldan «Toshkent» filiali tanlanadi. */
+async function toshkent(page: Page) {
+  const btn = page.getByRole("button", { name: /^Filial:/ });
+  if (/Toshkent/.test((await btn.textContent()) ?? "")) return;
+  await btn.click();
+  await page
+    .getByRole("option", { name: /Toshkent/ })
+    .first()
+    .click();
+  await expect(btn).toContainText("Toshkent");
+}
+
 async function searchPick(page: Page, label: string, q: string, option: RegExp) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByPlaceholder("Qidirish").fill(q);
@@ -246,6 +258,7 @@ async function livePayments(a: Api) {
 /** MT: mijoz va kassa tanlanadi, summa kiritiladi; tasdiq oynasida «Tasdiqlash» ikki marta bosiladi. */
 async function payMt(page: Page, typed: string, expectValue: string, debtLine?: string) {
   await page.goto("/payments/mt/new");
+  await toshkent(page);
   await searchPick(page, "Mijoz", "Ssenariy-2", new RegExp(CUSTOMER));
   await choose(page, "Kassa", new RegExp(KASSA));
   const sum = field(page, "Summa");
@@ -351,6 +364,7 @@ test("MT-1: 0 summa xatosi; 60 % «60 000,84» — «Tasdiqlash» ikki marta, bi
   await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
   // Ataylab: 0 — UI rad etadi
   await page.goto("/payments/mt/new");
+  await toshkent(page);
   await searchPick(page, "Mijoz", "Ssenariy-2", new RegExp(CUSTOMER));
   await choose(page, "Kassa", new RegExp(KASSA));
   await field(page, "Summa").fill("0");
@@ -595,6 +609,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
 test("Ataylab: summa maydoni — «1 250,50», «1250.5», «1250,5», «1 250.50», U+00A0, chetdagi boʻsh joy → 1 250,50", async ({ page }) => {
   await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/payments/mt/new");
+  await toshkent(page);
   await searchPick(page, "Mijoz", "Ssenariy-2", new RegExp(CUSTOMER));
   const sum = field(page, "Summa");
   for (const typed of ["1 250,50", "1250.5", "1250,5", "1 250.50", "1\u00a0250,50", "  1250.50  "]) {
