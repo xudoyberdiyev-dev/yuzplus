@@ -149,6 +149,14 @@
     "telegramReportTime": {
       "name": "Kunlik hisobot vaqti",
       "desc": "Telegramga kunlik hisobot shu vaqtda yuboriladi (hisobot yoqilganda)."
+    },
+    "telegramMorningOn": {
+      "name": "Ertalabki xulosa",
+      "desc": "1 — yoqilgan: har kuni ertalab kunlik hisobot qabul qiluvchilariga kechagi kun xulosasi yuboriladi (savdo, tushum, muddati oʻtgan qarz, tugagan tovar, tasdiq kutayotganlar). 0 — oʻchiq."
+    },
+    "telegramMorningTime": {
+      "name": "Ertalabki xulosa vaqti",
+      "desc": "Ertalabki xulosa shu vaqtda yuboriladi (yoqilgan boʻlsa, kuniga bir marta). Standart — 08:00."
     }
   },
   "unit": {
@@ -325,6 +333,9 @@
     "desc": "Har kuni {t} da tanlangan xodimlarga Telegram orqali kunlik jamlanma yuboriladi: sotuv, mijoz toʻlovlari, kassa chiqimlari va tasdiq kutayotganlar.",
     "descShort": "Har kuni tanlangan xodimlarga Telegram orqali kunlik jamlanma yuboriladi.",
     "last": "Oxirgi yuborilgan: {d}.",
+    "morning": "Ertalabki xulosa: har kuni {t} da, kechagi kun boʻyicha — shu xodimlarga.",
+    "morningOff": "Ertalabki xulosa oʻchiq — yuqorida yoqing.",
+    "morningLast": "Oxirgi ertalabki xulosa: {d} kun uchun.",
     "none": "Telegramni bogʻlagan xodim yoʻq. Xodim Profil → «Telegramni ulash» orqali bogʻlaydi.",
     "noBot": "Bot ulanmagan — hisobot yuborilmaydi. Administratorga murojaat qiling.",
     "save": "Qabul qiluvchilarni saqlash",

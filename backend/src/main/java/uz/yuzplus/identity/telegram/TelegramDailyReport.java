@@ -55,7 +55,10 @@ class TelegramDailyReport {
     record ReportCandidate(long employeeId, String name, String role, boolean selected) {}
 
     record ReportRecipients(List<ReportCandidate> candidates, boolean botEnabled, String reportTime,
-            @Schema(nullable = true, description = "Oxirgi yuborilgan kun") LocalDate lastSent) {}
+            @Schema(nullable = true, description = "Oxirgi yuborilgan kun") LocalDate lastSent,
+            @Schema(description = "TK-10: ertalabki xulosa yoqilganmi (sozlama telegramMorningOn)") boolean morningEnabled,
+            @Schema(description = "TK-10: ertalabki xulosa vaqti, HH:MM") String morningTime,
+            @Schema(nullable = true, description = "TK-10: oxirgi ertalabki xulosa qaysi kun haqida yuborilgan") LocalDate morningLastSent) {}
 
     record ReportRecipientsUpdate(@NotNull List<Long> employeeIds) {}
 
@@ -82,7 +85,8 @@ class TelegramDailyReport {
     @GetMapping
     @PreAuthorize("hasAuthority('settings.view')")
     @Transactional(readOnly = true)
-    @Operation(summary = "Telegram kunlik hisobot qabul qiluvchilari", description = "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.")
+    @Operation(summary = "Telegram kunlik hisobot qabul qiluvchilari",
+            description = "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).")
     ReportRecipients telegramReportRecipients() {
         List<ReportCandidate> list = jdbc.sql("""
                 SELECT e.id, e.full_name, r.name AS role, (x.employee_id IS NOT NULL) AS selected
@@ -93,8 +97,14 @@ class TelegramDailyReport {
                 .list();
         LocalDate last = jdbc.sql("SELECT report_date FROM telegram_report_sent ORDER BY report_date DESC LIMIT 1")
                 .query(LocalDate.class).optional().orElse(null);
-        int minutes = settings.intValue(SettingKey.telegramReportTime);
-        return new ReportRecipients(list, telegram.botEnabled(), "%02d:%02d".formatted(minutes / 60, minutes % 60), last);
+        LocalDate morningLast = jdbc.sql("SELECT report_date FROM telegram_morning_sent ORDER BY report_date DESC LIMIT 1")
+                .query(LocalDate.class).optional().orElse(null);
+        return new ReportRecipients(list, telegram.botEnabled(), hhmm(settings.intValue(SettingKey.telegramReportTime)), last,
+                settings.intValue(SettingKey.telegramMorningOn) == 1, hhmm(settings.intValue(SettingKey.telegramMorningTime)), morningLast);
+    }
+
+    private static String hhmm(int minutes) {
+        return "%02d:%02d".formatted(minutes / 60, minutes % 60);
     }
 
     @PutMapping
