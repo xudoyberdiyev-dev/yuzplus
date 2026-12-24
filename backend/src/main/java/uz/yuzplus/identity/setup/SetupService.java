@@ -138,7 +138,7 @@ class SetupService {
     @Transactional
     Employees.Employee createEmployee(SetupRequests.EmployeeRequest r) {
         ensureOpen();
-        return employees.create(new Employees.NewEmployee(r.login(), r.fullName(), null, null, null, r.phone(), r.position(),
+        return employees.createDuringSetup(new Employees.NewEmployee(r.login(), r.fullName(), null, null, null, r.phone(), r.position(),
                 r.roleCode(), r.branchId(), r.temporaryPassword(), List.of(), List.of()));
     }
 

@@ -147,8 +147,8 @@ public class Employees {
     }
 
     @Transactional
-    public Employee block(Actor actor, long id, String reason) {
-        Employee e = accessible(actor, id);
+    public Employee block(Actor actor, long id, String reason, Grantor grantor) {
+        Employee e = manageable(actor, id, grantor);
         if (e.id() == actor.employeeId()) {
             throw YuzplusException.badRequest("employee.cannotBlockSelf");
         }
@@ -169,8 +169,8 @@ public class Employees {
     }
 
     @Transactional
-    public Employee unblock(Actor actor, long id) {
-        Employee e = accessible(actor, id);
+    public Employee unblock(Actor actor, long id, Grantor grantor) {
+        Employee e = manageable(actor, id, grantor);
         if ("BLOCKED".equals(e.status()) && limit > 0) {
             jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('employee.limit'))").query(Object.class).single();
             if (seats().used() >= limit) {
@@ -187,8 +187,13 @@ public class Employees {
 
     /** Vaqtinchalik parol beradi; xodim keyingi kirishda almashtiradi. Ochiq sessiyalar tugatiladi. */
     @Transactional
-    public Employee resetPassword(Actor actor, long id, String temporaryPassword) {
-        Employee e = accessible(actor, id);
+    public Employee resetPassword(Actor actor, long id, String temporaryPassword, Grantor grantor) {
+        Employee e = manageable(actor, id, grantor);
+        checkCredentialsManageable(actor, e, grantor);
+        if (e.id() == actor.employeeId()) {
+            // oʻz paroli — faqat joriy parol bilan (/api/auth/password)
+            throw YuzplusException.badRequest("employee.cannotResetOwnPassword");
+        }
         passwords.check(temporaryPassword);
         jdbc.sql("UPDATE employee SET password_hash = :h, must_change_password = true, updated_at = now(), version = version + 1 WHERE id = :id")
                 .param("h", encoder.encode(temporaryPassword))
@@ -292,8 +297,8 @@ public class Employees {
 
     /** Xodimning barcha ochiq sessiyalarini tugatadi; tugatilganlar sonini qaytaradi. */
     @Transactional
-    public int endSessions(Actor actor, long id) {
-        Employee e = accessible(actor, id);
+    public int endSessions(Actor actor, long id, Grantor grantor) {
+        Employee e = manageable(actor, id, grantor);
         int n = jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
         n += revokeMobileTokens(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
@@ -302,8 +307,9 @@ public class Employees {
 
     /** PIN-kodni bekor qiladi — xodim keyingi kirishda yangisini oʻrnatadi. */
     @Transactional
-    public Employee resetPin(Actor actor, long id) {
-        accessible(actor, id);
+    public Employee resetPin(Actor actor, long id, Grantor grantor) {
+        Employee e = manageable(actor, id, grantor);
+        checkCredentialsManageable(actor, e, grantor);
         jdbc.sql("""
                 UPDATE employee SET pin_hash = NULL, pin_set_at = NULL, pin_failed_count = 0, pin_locked_until = NULL,
                        updated_at = now(), version = version + 1 WHERE id = :id""")
@@ -339,6 +345,47 @@ public class Employees {
         return e;
     }
 
+    /**
+     * Xodimni boshqarish (tahrir, parol, PIN, blok, sessiyalar): nishon rolini beruvchi berishi mumkin boʻlishi kerak
+     * ({@link #checkAssignable}); «Barcha filiallar» doirali xodimni — faqat Direktor. Oʻzini — cheklovsiz (rolini oʻzgartirish alohida taqiq).
+     */
+    private Employee manageable(Actor actor, long id, Grantor g) {
+        Employee e = accessible(actor, id);
+        if (g == null || g.director() || e.id() == actor.employeeId()) {
+            return e;
+        }
+        if (e.allBranches()) {
+            throw YuzplusException.forbidden("employee.manageForbidden");
+        }
+        try {
+            checkAssignable(e.roleCode(), g);
+        } catch (YuzplusException ex) {
+            throw YuzplusException.forbidden("employee.manageForbidden");
+        }
+        return e;
+    }
+
+    /**
+     * Kirish maʼlumotlari (parol, PIN, login, telefon): Direktor boʻlmagan beruvchida nishon rolining barcha imtiyozli
+     * ruxsatlari (pul va boshqaruv guruhlari, Direktor/yuqori tasdiq, nozik kalitlar) boʻlishi shart; xodimlarni tahrirlash
+     * huquqli (teng huquqli) xodimni — faqat Direktor. Oʻzini — alohida qoidalar.
+     */
+    private void checkCredentialsManageable(Actor actor, Employee e, Grantor g) {
+        if (g == null || g.director() || e.id() == actor.employeeId()) {
+            return;
+        }
+        List<String> keys = jdbc.sql("""
+                SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                JOIN permission p ON p.key = rp.permission_key
+                WHERE r.code = :c AND p.kind <> 'view'
+                  AND (p.grp IN ('money', 'admin') OR p.lock_kind IN ('dir', 'top') OR rp.permission_key IN (:s))
+                ORDER BY 1""")
+                .param("c", e.roleCode()).param("s", SENSITIVE).query(String.class).list();
+        if (keys.contains("staff.edit") || !g.permissions().containsAll(keys)) {
+            throw YuzplusException.forbidden("employee.credentialsDirectorOnly");
+        }
+    }
+
     /** XV-2: kim rol beryapti — Direktormi va oʻz ruxsatlari. {@code null} — tekshiruvsiz (ichki: birinchi sozlash). */
     public record Grantor(boolean director, Set<String> permissions) {}
 
@@ -372,8 +419,9 @@ public class Employees {
         }
     }
 
+    /** Birinchi sozlash (ustoz) — beruvchi tekshiruvisiz; boshqa joydan chaqirilmaydi. */
     @Transactional
-    public Employee create(NewEmployee n) {
+    public Employee createDuringSetup(NewEmployee n) {
         return create(n, null);
     }
 
@@ -431,13 +479,8 @@ public class Employees {
      * Oʻz rolini oʻzgartirib boʻlmaydi (oʻzini qulflab qoʻymasin).
      */
     @Transactional
-    public Employee update(Actor actor, long id, EmployeeChange c) {
-        return update(actor, id, c, null);
-    }
-
-    @Transactional
     public Employee update(Actor actor, long id, EmployeeChange c, Grantor grantor) {
-        Employee before = accessible(actor, id);
+        Employee before = manageable(actor, id, grantor);
         Long roleId = roleId(c.roleCode());
         if (!before.roleCode().equals(c.roleCode())) {
             checkAssignable(c.roleCode(), grantor);
@@ -450,6 +493,10 @@ public class Employees {
         }
         checkBranch(c.branchId());
         String login = c.login().strip().toLowerCase(Locale.ROOT);
+        if (!before.login().equals(login)
+                || !java.util.Objects.equals(Phones.normalizeChanged(c.phone(), before.phone()), before.phone())) {
+            checkCredentialsManageable(actor, before, grantor);
+        }
         if (loginTaken(login, id)) {
             throw YuzplusException.conflict("employee.loginTaken", login);
         }

@@ -27,7 +27,11 @@ class PinService implements PinVerifier {
     private final AuditLog audit;
     private final SystemSettings settings;
 
-    PinService(JdbcClient jdbc, PasswordEncoder encoder, Clock clock, AuditLog audit, SystemSettings settings) {
+    private final uz.yuzplus.identity.security.CurrentPasswordCheck currentPasswordCheck;
+
+    PinService(JdbcClient jdbc, PasswordEncoder encoder, Clock clock, AuditLog audit, SystemSettings settings,
+            uz.yuzplus.identity.security.CurrentPasswordCheck currentPasswordCheck) {
+        this.currentPasswordCheck = currentPasswordCheck;
         this.settings = settings;
         this.jdbc = jdbc;
         this.encoder = encoder;
@@ -46,12 +50,10 @@ class PinService implements PinVerifier {
     }
 
     /** O'z PIN'ini o'rnatish yoki almashtirish — joriy parol bilan tasdiqlanadi. */
-    @Transactional
+    @Transactional(noRollbackFor = YuzplusException.class)
     void setPin(long employeeId, String currentPassword, String pin) {
         PinRow r = row(employeeId);
-        if (!encoder.matches(currentPassword, r.passwordHash())) {
-            throw YuzplusException.badRequest("auth.currentPasswordWrong");
-        }
+        currentPasswordCheck.verify(employeeId, () -> encoder.matches(currentPassword, r.passwordHash()));
         if (!pin.matches("^[0-9]{4,6}$") || isTrivial(pin)) {
             throw YuzplusException.badRequest("pin.weak");
         }
