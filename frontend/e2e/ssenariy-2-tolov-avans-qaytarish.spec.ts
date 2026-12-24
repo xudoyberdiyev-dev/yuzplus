@@ -620,11 +620,8 @@ test("Ataylab: summa maydoni — «1 250,50», «1250.5», «1250,5», «1 250.5
   }
 });
 
-// XATO (sinovchi, 24.12.2026): «Oʻzi olib ketadi» buyurtmasi topshirilgach «Yoʻlda» (IN_TRANSIT) da qoladi va hech qachon
-// «Yetkazildi» boʻlmaydi; QM faqat DELIVERED sotuvlardan (`CustomerReturns.sales`: o.status = 'DELIVERED') — bunday mijoz
-// tovarni qaytara olmaydi. Hozir B oqimda tuzatilmoqda: `test.fail` — kutilgan yiqilish (qolgan ssenariy yashil).
-// B oqim tuzatgach olib tashlanadi: test «unexpectedly passed» boʻlib qizaradi — shunda `test.fail` → `test`.
-test.fail("«Oʻzi olib ketadi»: mijoz olib ketgan sotuv qaytarishga ochiq boʻlishi kerak (hozir yoʻq)", async () => {
+// 24.12.2026 sinovchi topgan xato B oqimda tuzatildi (723d0588): mijoz olib ketgan sotuv qaytarishga ochiq.
+test("«Oʻzi olib ketadi»: mijoz olib ketgan sotuv qaytarishga ochiq", async () => {
   const o = await deliverOrder(1, true);
   const op = await as("operator.1", OPERATOR_PASSWORD);
   const c = await ceo();

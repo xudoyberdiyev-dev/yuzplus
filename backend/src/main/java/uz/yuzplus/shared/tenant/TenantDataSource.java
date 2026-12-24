@@ -84,7 +84,7 @@ public class TenantDataSource extends DelegatingDataSource {
         // Rol har doim oʻrnatiladi: ikkinchi qavat oʻchiq boʻlsa — «none» (ulanish foydalanuvchisining oʻzi). Flyway oʻz ishidan
         // keyin ulanishda {@code SET ROLE '<foydalanuvchi>'} qoldiradi — u «none» emas, kompaniya doirasidagi platforma
         // funksiyalari (P14) uni notanish rol deb rad etadi. Shuning uchun rol ham kalitda va har yangi kalitda qayta yoziladi.
-        String role = roles ? roleFor(tenant) : "none";
+        String role = roles ? roleFor(tenant) : "none"; // oʻchiq qavat: «none» — ulanish foydalanuvchisi, SET ROLE yoʻq
         String key = path + "|" + role;
         if (key.equals(applied.get(physical))) {
             return;
