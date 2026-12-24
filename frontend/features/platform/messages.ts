@@ -1,0 +1,221 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ensureCsrf } from "@/features/auth/session";
+import { toCyrillic } from "@/i18n/translit";
+import { api, unwrap } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
+import { PLATFORM_AUDIT_KEY } from "./api";
+
+/** SA4-1: platforma xabar shablonlari (dizayn «Sozlamalar 12b» → Shablonlar). Yuborish — SA4-2; SMS/Email xizmati — egasi. */
+export type MessageTemplateList = components["schemas"]["MessageTemplateList"];
+export type MessageTemplateRow = components["schemas"]["MessageTemplateRow"];
+export type MessageTemplateDetail = components["schemas"]["MessageTemplateDetail"];
+export type MessageTemplateText = components["schemas"]["MessageTemplateText"];
+export type MessageTextUpdate = components["schemas"]["MessageTextUpdate"];
+export type MessageChannel = MessageTemplateText["channel"];
+export type MessageChannelState = components["schemas"]["MessageChannelState"]["state"];
+export type TemplateGroup = MessageTemplateRow["group"];
+export type TextLang = "latn" | "cyrl" | "ru";
+
+export { TEMPLATE_CODES, isTemplateCode, type TemplateCode } from "./message-codes";
+
+export const MESSAGE_CHANNELS: MessageChannel[] = ["EMAIL", "SMS", "TELEGRAM"];
+export const TEMPLATE_GROUPS: TemplateGroup[] = ["BILLING", "TRIAL", "INVITES", "PLATFORM"];
+
+export const PLATFORM_TEMPLATES_KEY = ["platform", "message-templates"] as const;
+export const platformTemplateKey = (code: string) => ["platform", "message-templates", code] as const;
+
+/** Backend bilan bir xil: SMS koʻpi bilan 10 qism. */
+export const SMS_MAX_PARTS = 10;
+
+const VARIABLE = /\{([a-z_]+)\}/g;
+/** Kirillga oʻgirilmaydigan qismlar (backend `MessageTexts.KEEP_LATIN` bilan bir xil): oʻzgaruvchi, qisqartma, havola. */
+const KEEP_LATIN = /\{[a-z_]+\}|\b[A-Z]{2,}\b|https?:\/\/\S+|\b[a-z0-9-]+\.uz\S*/g;
+
+/** Matndagi ruxsat etilmagan oʻzgaruvchilar (birinchi uchrash tartibida, takrorsiz). */
+export function unknownVariables(text: string, allowed: readonly string[]): string[] {
+  const bad: string[] = [];
+  for (const m of text.matchAll(VARIABLE)) {
+    const name = m[1]!;
+    if (!allowed.includes(name) && !bad.includes(name)) bad.push(name);
+  }
+  return bad;
+}
+
+/** «Koʻrinish namunasi»: oʻzgaruvchilar namuna qiymati bilan; nomaʼlumi oʻzgarmaydi. */
+export function renderSample(text: string, sample: Record<string, string>): string {
+  return text.replace(VARIABLE, (whole, name: string) => (Object.hasOwn(sample, name) ? sample[name]! : whole));
+}
+
+/** SMS qismlari (UCS-2): ≤ 70 belgi — 1, aks holda 67 lik qismlar (dizayn: «70 belgi, koʻp qismlida 67»). */
+export function smsParts(text: string): number {
+  const n = [...text].length;
+  if (n === 0) return 0;
+  return n <= 70 ? 1 : Math.ceil(n / 67);
+}
+
+/** Lotin → kirill; oʻzgaruvchi, qisqartma (ERP, SMS) va havolalar lotincha qoladi — server avtomatik matni bilan bir xil. */
+export function autoCyrl(text: string): string {
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(KEEP_LATIN)) {
+    out += plainCyrl(text.slice(last, m.index)) + m[0];
+    last = m.index + m[0].length;
+  }
+  return out + plainCyrl(text.slice(last));
+}
+
+/** `toCyrillic` ICU xabarini kutadi: oddiy matndagi yolgʻiz qavslar argument deb oʻqilmasin — ular oʻgirilmaydi. */
+function plainCyrl(s: string): string {
+  return s
+    .split(/([{}])/)
+    .map((p) => (p === "{" || p === "}" ? p : toCyrillic(p)))
+    .join("");
+}
+
+/** Toʻlov shablonida toʻlov havolasi yoʻq — ogohlantirish (saqlashga toʻsqinlik qilmaydi). */
+export function missingPaymentLink(payment: boolean, text: string): boolean {
+  return payment && text.trim() !== "" && !text.includes("{tolov_havolasi}");
+}
+
+/** Tahrir holati: kanal → matnlar; uz-Cyrl `null` — avtomatik (lotinchadan). */
+export interface DraftText {
+  enabled: boolean;
+  subjectLatn: string;
+  subjectRu: string;
+  subjectCyrl: string | null;
+  bodyLatn: string;
+  bodyCyrl: string | null;
+  bodyRu: string;
+}
+
+export type Draft = Partial<Record<MessageChannel, DraftText>>;
+
+export function draftOf(detail: MessageTemplateDetail): Draft {
+  const d: Draft = {};
+  for (const t of detail.texts) {
+    d[t.channel] = {
+      enabled: t.enabled,
+      subjectLatn: t.subjectLatn ?? "",
+      subjectRu: t.subjectRu ?? "",
+      subjectCyrl: t.subjectCyrlAuto ? null : (t.subjectCyrl ?? null),
+      bodyLatn: t.bodyLatn,
+      bodyCyrl: t.bodyCyrlAuto ? null : t.bodyCyrl,
+      bodyRu: t.bodyRu,
+    };
+  }
+  return d;
+}
+
+/** Kanal matnining birinchi xatosi (maydon xatosi — saqlash oʻchiq). */
+export type DraftField = "subject" | "body";
+export type DraftError =
+  | { kind: "unknownVariable"; channel: MessageChannel; lang: TextLang; field: DraftField; variable: string }
+  | { kind: "required"; channel: MessageChannel; lang: TextLang; field: DraftField }
+  | { kind: "smsTooLong"; channel: MessageChannel; lang: TextLang; field: DraftField }
+  | { kind: "noChannel" };
+
+export function draftErrors(draft: Draft, allowed: readonly string[], sample: Record<string, string>): DraftError[] {
+  const errors: DraftError[] = [];
+  const channels = MESSAGE_CHANNELS.filter((c) => draft[c]);
+  if (channels.length > 0 && channels.every((c) => !draft[c]!.enabled)) errors.push({ kind: "noChannel" });
+  for (const channel of channels) {
+    const t = draft[channel]!;
+    const fields: [TextLang, DraftField, string, boolean][] = [
+      ["latn", "body", t.bodyLatn, true],
+      ["ru", "body", t.bodyRu, true],
+      ["cyrl", "body", t.bodyCyrl ?? "", false],
+    ];
+    if (channel === "EMAIL") {
+      fields.push(
+        ["latn", "subject", t.subjectLatn, true],
+        ["ru", "subject", t.subjectRu, true],
+        ["cyrl", "subject", t.subjectCyrl ?? "", false],
+      );
+    }
+    for (const [lang, field, value, required] of fields) {
+      if (required && value.trim() === "") {
+        errors.push({ kind: "required", channel, lang, field });
+        continue;
+      }
+      const bad = unknownVariables(value, allowed);
+      if (bad.length > 0) errors.push({ kind: "unknownVariable", channel, lang, field, variable: bad[0]! });
+      if (channel === "SMS" && smsParts(renderSample(value.trim(), sample)) > SMS_MAX_PARTS) {
+        errors.push({ kind: "smsTooLong", channel, lang, field });
+      }
+    }
+  }
+  return errors;
+}
+
+export function updateOf(draft: Draft): MessageTextUpdate[] {
+  return MESSAGE_CHANNELS.filter((c) => draft[c]).map((channel) => {
+    const t = draft[channel]!;
+    const email = channel === "EMAIL";
+    return {
+      channel,
+      enabled: t.enabled,
+      subjectLatn: email ? t.subjectLatn.trim() : undefined,
+      subjectRu: email ? t.subjectRu.trim() : undefined,
+      subjectCyrl: email && t.subjectCyrl?.trim() ? t.subjectCyrl.trim() : undefined,
+      bodyLatn: t.bodyLatn.trim(),
+      bodyCyrl: t.bodyCyrl?.trim() ? t.bodyCyrl.trim() : undefined,
+      bodyRu: t.bodyRu.trim(),
+    };
+  });
+}
+
+/** Matnni kursor joyiga qoʻshish (oʻzgaruvchi chipi bosilganda). */
+export function insertAt(text: string, start: number, end: number, insert: string): { text: string; caret: number } {
+  const s = Math.max(0, Math.min(start, text.length));
+  const e = Math.max(s, Math.min(end, text.length));
+  return { text: text.slice(0, s) + insert + text.slice(e), caret: s + insert.length };
+}
+
+export function useMessageTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: PLATFORM_TEMPLATES_KEY,
+    queryFn: () => unwrap(api.GET("/api/platform/message-templates")),
+    enabled,
+  });
+}
+
+export function useMessageTemplate(code: string, enabled: boolean) {
+  return useQuery({
+    queryKey: platformTemplateKey(code),
+    queryFn: () => unwrap(api.GET("/api/platform/message-templates/{code}", { params: { path: { code } } })),
+    enabled,
+  });
+}
+
+export function useSaveMessageTemplate(code: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ version, texts }: { version: number; texts: MessageTextUpdate[] }) => {
+      await ensureCsrf();
+      return unwrap(api.PUT("/api/platform/message-templates/{code}", { params: { path: { code } }, body: { version, texts } }));
+    },
+    onSuccess: (detail) => {
+      qc.setQueryData(platformTemplateKey(code), detail);
+      void qc.invalidateQueries({ queryKey: PLATFORM_TEMPLATES_KEY, exact: true });
+      void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}
+
+export function useResetMessageTemplate(code: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    /** `version` — ekrandagi versiya: boshqa oynada oʻzgargan boʻlsa server 409 (`msgTemplate.stale`) qaytaradi. */
+    mutationFn: async (version: number) => {
+      await ensureCsrf();
+      return unwrap(api.POST("/api/platform/message-templates/{code}/reset", { params: { path: { code }, query: { version } } }));
+    },
+    onSuccess: (detail) => {
+      qc.setQueryData(platformTemplateKey(code), detail);
+      void qc.invalidateQueries({ queryKey: PLATFORM_TEMPLATES_KEY, exact: true });
+      void qc.invalidateQueries({ queryKey: PLATFORM_AUDIT_KEY });
+    },
+  });
+}

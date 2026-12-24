@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import uz from "@/messages/uz-Latn/platform.json";
+import ru from "@/messages/ru/platform.json";
+import {
+  MESSAGE_CHANNELS,
+  TEMPLATE_GROUPS,
+  autoCyrl,
+  draftErrors,
+  draftOf,
+  insertAt,
+  missingPaymentLink,
+  renderSample,
+  smsParts,
+  unknownVariables,
+  updateOf,
+  type MessageTemplateDetail,
+} from "./messages";
+
+const SAMPLE = {
+  kompaniya_nomi: "Shifo-Nur Farm Distribyutsiya",
+  summa: "1\u00a0200\u00a0000,00",
+  toxtatish_sanasi: "27.11.2026",
+  tolov_havolasi: "100plus.uz/pay/0412",
+};
+const VARS = Object.keys(SAMPLE);
+const SMS = "{kompaniya_nomi}: qarz {summa} soʻm. {toxtatish_sanasi} kuni ERP toʻxtatiladi. Hoziroq toʻlang: {tolov_havolasi}.";
+
+const detail: MessageTemplateDetail = {
+  code: "SUSPEND_WARNING",
+  group: "BILLING",
+  version: 3,
+  variables: VARS,
+  payment: true,
+  sample: SAMPLE,
+  texts: [
+    {
+      channel: "SMS",
+      enabled: true,
+      custom: false,
+      bodyLatn: SMS,
+      bodyCyrl: "авто",
+      bodyRu: "{kompaniya_nomi}: долг {summa} сум.",
+      subjectCyrlAuto: true,
+      bodyCyrlAuto: true,
+    },
+    {
+      channel: "EMAIL",
+      enabled: false,
+      custom: true,
+      subjectLatn: "Qarz",
+      subjectCyrl: "Қарз",
+      subjectRu: "Долг",
+      bodyLatn: "{summa}",
+      bodyCyrl: "{summa} сўм",
+      bodyRu: "{summa}",
+      subjectCyrlAuto: false,
+      bodyCyrlAuto: false,
+    },
+  ],
+};
+
+describe("SA4 shablon matni", () => {
+  it("Email: mavzu kirilchasi qoʻlda, matniniki avtomatik — matn kirilchasi yuborilmaydi (lotinchadan qayta olinadi)", () => {
+    const email = detail.texts.find((x) => x.channel === "EMAIL")!;
+    const mixed: MessageTemplateDetail = {
+      ...detail,
+      texts: [{ ...email, subjectCyrl: "Қарз (қўлда)", subjectCyrlAuto: false, bodyCyrl: "{summa} эски", bodyCyrlAuto: true }],
+    };
+    const d = draftOf(mixed);
+    expect(d.EMAIL!.subjectCyrl).toBe("Қарз (қўлда)");
+    expect(d.EMAIL!.bodyCyrl).toBeNull();
+    const [u] = updateOf({ EMAIL: { ...d.EMAIL!, bodyLatn: "{summa} yangi" } });
+    expect(u).toMatchObject({ channel: "EMAIL", subjectCyrl: "Қарз (қўлда)", bodyLatn: "{summa} yangi" });
+    expect(u!.bodyCyrl).toBeUndefined();
+  });
+
+  it("oʻzgaruvchilar: nomaʼlumi tartib bilan, takrorsiz", () => {
+    expect(unknownVariables("{kompaniya_nomi} {sumaa} {sumaa} {x}", VARS)).toEqual(["sumaa", "x"]);
+    expect(unknownVariables("{Summa} { summa } {}", VARS)).toEqual([]);
+  });
+
+  it("namuna: dizayndagi 126 belgi · 2 ta SMS", () => {
+    const out = renderSample(SMS, SAMPLE);
+    expect(out).toBe(
+      "Shifo-Nur Farm Distribyutsiya: qarz 1\u00a0200\u00a0000,00 soʻm. 27.11.2026 kuni ERP toʻxtatiladi. Hoziroq toʻlang: 100plus.uz/pay/0412.",
+    );
+    expect([...out].length).toBe(126);
+    expect(smsParts(out)).toBe(2);
+    expect(renderSample("{nomalum}", SAMPLE)).toBe("{nomalum}");
+    expect(smsParts("")).toBe(0);
+    expect(smsParts("a".repeat(70))).toBe(1);
+    expect(smsParts("a".repeat(135))).toBe(3);
+  });
+
+  it("kirill: oʻzgaruvchi, qisqartma va havola lotincha qoladi", () => {
+    expect(autoCyrl("{kompaniya_nomi}: qarz {summa} soʻm. ERP toʻxtatiladi")).toBe("{kompaniya_nomi}: қарз {summa} сўм. ERP тўхтатилади");
+    expect(autoCyrl("Kirish: 100plus.uz/i/7Kq2")).toBe("Кириш: 100plus.uz/i/7Kq2");
+    expect(autoCyrl("qavs { yolgʻiz")).toBe("қавс { ёлғиз");
+  });
+
+  it("toʻlov havolasi yoʻq — ogohlantirish faqat toʻlov shablonida", () => {
+    expect(missingPaymentLink(true, "{summa}")).toBe(true);
+    expect(missingPaymentLink(true, "{tolov_havolasi}")).toBe(false);
+    expect(missingPaymentLink(false, "{summa}")).toBe(false);
+    expect(missingPaymentLink(true, " ")).toBe(false);
+  });
+
+  it("tahrir: avtomatik kirill null, xatolar va soʻrov", () => {
+    const d = draftOf(detail);
+    expect(d.SMS!.bodyCyrl).toBeNull();
+    expect(d.EMAIL!.bodyCyrl).toBe("{summa} сўм");
+    expect(draftErrors(d, VARS, SAMPLE)).toEqual([]);
+
+    const bad = { ...d, SMS: { ...d.SMS!, bodyLatn: "{sumaa}", bodyRu: " " } };
+    expect(draftErrors(bad, VARS, SAMPLE)).toEqual([
+      { kind: "unknownVariable", channel: "SMS", lang: "latn", field: "body", variable: "sumaa" },
+      { kind: "required", channel: "SMS", lang: "ru", field: "body" },
+    ]);
+    const off = { ...d, SMS: { ...d.SMS!, enabled: false } };
+    expect(draftErrors(off, VARS, SAMPLE)).toEqual([{ kind: "noChannel" }]);
+    const noSubject = { ...d, EMAIL: { ...d.EMAIL!, subjectRu: "" } };
+    expect(draftErrors(noSubject, VARS, SAMPLE)).toEqual([{ kind: "required", channel: "EMAIL", lang: "ru", field: "subject" }]);
+    const long = { ...d, SMS: { ...d.SMS!, bodyLatn: "a".repeat(700) } };
+    expect(draftErrors(long, VARS, SAMPLE)).toEqual([{ kind: "smsTooLong", channel: "SMS", lang: "latn", field: "body" }]);
+
+    const body = updateOf(d);
+    expect(body.map((x) => x.channel)).toEqual(["EMAIL", "SMS"]);
+    expect(body[0]).toMatchObject({ subjectLatn: "Qarz", subjectRu: "Долг", subjectCyrl: "Қарз", bodyCyrl: "{summa} сўм" });
+    expect(body[1]).toMatchObject({ enabled: true, bodyCyrl: undefined, subjectLatn: undefined });
+  });
+
+  it("oʻzgaruvchini kursor joyiga qoʻshish", () => {
+    expect(insertAt("ab", 1, 1, "{x}")).toEqual({ text: "a{x}b", caret: 4 });
+    expect(insertAt("abc", 0, 3, "{x}")).toEqual({ text: "{x}", caret: 3 });
+    expect(insertAt("ab", 9, 9, "{x}")).toEqual({ text: "ab{x}", caret: 5 });
+  });
+
+  it("i18n: har shablon, guruh va kanal kalitlari ikkala tilda", () => {
+    const codes = [
+      "INVOICE_ISSUED",
+      "PAYMENT_REMINDER",
+      "PAYMENT_OVERDUE",
+      "SUSPEND_WARNING",
+      "COMPANY_SUSPENDED",
+      "TRIAL_ENDING",
+      "TARIFF_CHANGE",
+      "COMPANY_ADMIN_INVITE",
+      "STAFF_INVITE",
+      "MAINTENANCE",
+      "DOC_VERSION",
+    ];
+    const keys = [
+      ...codes.flatMap((c) => [`tpl_${c}_t`, `tpl_${c}_d`, `tpl_${c}_w`]),
+      ...TEMPLATE_GROUPS.map((g) => `grp${g}`),
+      ...MESSAGE_CHANNELS.flatMap((c) => [`ch${c}`, `tplNotReady${c}`]),
+      ...["READY", "NOT_CONFIGURED", "NOT_CONNECTED"].map((s) => `chState${s}`),
+    ];
+    for (const k of keys) {
+      expect(uz, k).toHaveProperty([k]);
+      expect(ru, k).toHaveProperty([k]);
+    }
+  });
+});
