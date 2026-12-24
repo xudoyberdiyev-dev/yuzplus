@@ -21,6 +21,9 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
      */
     public static final BigDecimal LIMIT = BigDecimal.TEN.pow(16);
 
+    /** {@link #of(String)} qabul qiladigan shkala chegarasi (|scale|); bazadagi hisoblangan qiymatlar (AVG va h.k.) undan kichik. */
+    static final int MAX_INPUT_SCALE = 32;
+
     /** Kiritilgan summa {@link #LIMIT} dan katta (bazaga sigʻmaydi). {@link NumberFormatException} — mavjud «notoʻgʻri summa» ushlagichlari uchun. */
     public static final class OutOfRange extends NumberFormatException {
         private static final long serialVersionUID = 1L;
@@ -41,6 +44,10 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
      */
     public static Money of(String amount) {
         BigDecimal v = new BigDecimal(amount);
+        // Kasr xonalar (daraja) soni ham cheklangan: yaxlitlash shkala bilan mutanosib ish qiladi.
+        if (Math.abs(v.scale()) > MAX_INPUT_SCALE) {
+            throw new OutOfRange(amount);
+        }
         // Avval xom qiymat (setScale «1E999999999» da ulkan son yasamasin), keyin yaxlitlangan (9999999999999999,995 → 10^16).
         if (v.abs().compareTo(LIMIT) >= 0) {
             throw new OutOfRange(amount);
