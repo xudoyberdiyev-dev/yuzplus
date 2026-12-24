@@ -19078,6 +19078,22 @@ export interface components {
                 [key: string]: number;
             };
         };
+        MessageButton: {
+            textCyrl: string;
+            /** @description uz-Cyrl matni lotinchadan avtomatik */
+            textCyrlAuto: boolean;
+            textLatn: string;
+            textRu: string;
+            /** @description https://… yoki oʻzgaruvchi bilan boshlanadi ({tolov_havolasi}) */
+            url: string;
+        };
+        MessageButtonUpdate: {
+            /** @description Boʻsh yoki null — lotinchadan avtomatik */
+            textCyrl?: string;
+            textLatn: string;
+            textRu: string;
+            url: string;
+        };
         MessageChannelState: {
             /** @enum {string} */
             channel: "EMAIL" | "SMS" | "TELEGRAM";
@@ -19219,6 +19235,8 @@ export interface components {
             bodyCyrlAuto: boolean;
             bodyLatn: string;
             bodyRu: string;
+            /** @description Faqat Telegram: xabar ostidagi tugma; null — tugmasiz */
+            button?: components["schemas"]["MessageButton"];
             /** @enum {string} */
             channel: "EMAIL" | "SMS" | "TELEGRAM";
             /** @description Matn standartdan farq qiladi */
@@ -19252,6 +19270,8 @@ export interface components {
             bodyCyrl?: string;
             bodyLatn: string;
             bodyRu: string;
+            /** @description Faqat Telegram; null yoki hammasi boʻsh — tugmasiz */
+            button?: components["schemas"]["MessageButtonUpdate"];
             channel: string;
             enabled: boolean;
             /** @description Faqat Email; boʻsh — avtomatik */
