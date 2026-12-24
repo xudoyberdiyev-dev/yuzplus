@@ -92,11 +92,43 @@ class TenantRolesIT {
             assertThatThrownBy(() -> TenantContext.callAs(A, () -> one(ds, "SELECT login FROM platform.account")))
                     .hasStackTraceContaining("permission denied");
             assertThat(TenantContext.callPlatform(() -> one(ds, "SELECT login FROM platform.account"))).isEqualTo("egasi");
-            // sessiyalar jadvali — kompaniya rolida ham (kirish va parol almashtirish soʻrovlari)
-            assertThat(TenantContext.callAs(B, () -> one(ds, "SELECT count(*)::text FROM platform.spring_session"))).isEqualTo("0");
+            // seanslar va kirish chegarasi jadvallari — faqat platforma darajasida (Spring Session alohida ulanish bilan)
+            for (String q : PLATFORM_ONLY) {
+                assertThatThrownBy(() -> TenantContext.callAs(B, () -> one(ds, q))).as(q).hasStackTraceContaining("permission denied");
+            }
+            assertThat(TenantContext.callPlatform(() -> one(ds, "SELECT count(*)::text FROM platform.spring_session"))).isEqualTo("0");
             // oʻz jadvaliga yozish (identity ketma-ketligi bilan)
             assertThat(TenantContext.callAs(B, () -> one(ds, "INSERT INTO item (code, owner) VALUES ('Y" + System.nanoTime()
                     + "', 'B') RETURNING owner"))).isEqualTo("B");
+        }
+    }
+
+    /** Kompaniya rolida rad etilishi shart boʻlgan platforma texnik jadvallari soʻrovlari. */
+    static final List<String> PLATFORM_ONLY = List.of(
+            "SELECT session_id FROM platform.spring_session",
+            "SELECT count(*)::text FROM platform.spring_session_attributes",
+            "WITH d AS (DELETE FROM platform.spring_session RETURNING 1) SELECT count(*)::text FROM d",
+            "WITH u AS (UPDATE platform.spring_session SET principal_name = 'x' RETURNING 1) SELECT count(*)::text FROM u",
+            "SELECT count(*)::text FROM platform.login_throttle",
+            "WITH i AS (INSERT INTO platform.login_throttle VALUES ('x') RETURNING 1) SELECT count(*)::text FROM i");
+
+    /** Avvalgi versiyada berilgan ruxsatlar mavjud rollardan ham olinadi (ishga tushishdagi {@code ensure}). */
+    @Test
+    void existingRolesLoseSessionTableGrants() throws Exception {
+        try (HikariDataSource raw = pool(1)) {
+            try (Connection c = raw.getConnection(); Statement st = c.createStatement()) {
+                st.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON platform.spring_session, platform.spring_session_attributes, "
+                        + "platform.login_throttle TO " + B.dbRole());
+            }
+            TenantDataSource ds = new TenantDataSource(raw, true);
+            assertThat(TenantContext.callAs(B, () -> one(ds, "SELECT count(*)::text FROM platform.spring_session"))).isEqualTo("0");
+            TenantRoles.ensureAll(ds, List.of(A, B));
+            for (Tenant t : List.of(A, B)) {
+                for (String q : PLATFORM_ONLY) {
+                    assertThatThrownBy(() -> TenantContext.callAs(t, () -> one(ds, q))).as(t + " " + q)
+                            .hasStackTraceContaining("permission denied");
+                }
+            }
         }
     }
 
