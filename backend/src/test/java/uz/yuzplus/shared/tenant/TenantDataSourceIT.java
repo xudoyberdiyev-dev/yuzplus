@@ -128,6 +128,29 @@ class TenantDataSourceIT {
         }
     }
 
+    /**
+     * Flyway ishidan keyin ulanishda {@code SET ROLE '<foydalanuvchi>'} qoladi ({@code SHOW role} «none» emas). Ulanish hovuzga
+     * qaytgach ham rol «none» ga qaytariladi — aks holda kompaniya doirasidagi platforma funksiyalari (P14) soʻrovni rad etadi
+     * (e2e «Barcha filiallarga ruxsat berish» beqarorligi). Ikkinchi qavat oʻchiq (standart) holat.
+     */
+    @Test
+    void roleLeftByMigrationToolIsReset() throws Exception {
+        try (HikariDataSource raw = pool(1, true)) {
+            TenantDataSource ds = new TenantDataSource(raw, false);
+            TenantContext.runElevated(A, () -> {
+                try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                    st.execute("SET ROLE '" + PG.getUsername() + "'"); // Flyway doRestoreOriginalState kabi
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            ds.forgetAll(); // TenantMigrations — migratsiyalardan keyin
+            assertThat(TenantContext.callAs(A, () -> role(ds))).isEqualTo("none");
+            assertThat(TenantContext.callAs(B, () -> role(ds))).isEqualTo("none");
+            assertThat(TenantContext.callAs(A, () -> owner(ds))).isEqualTo("A");
+        }
+    }
+
     @Test
     void parallelCompaniesNeverSeeEachOther() throws Exception {
         try (HikariDataSource raw = pool(3, true)) {
@@ -185,6 +208,17 @@ class TenantDataSourceIT {
                     rs.next();
                     return rs.getString(1);
                 }
+            }
+        });
+    }
+
+    private static String role(TenantDataSource ds) {
+        return unchecked(() -> {
+            try (Connection c = ds.getConnection();
+                    Statement st = c.createStatement();
+                    ResultSet rs = st.executeQuery("SHOW role")) {
+                rs.next();
+                return rs.getString(1);
             }
         });
     }

@@ -81,23 +81,18 @@ public class TenantDataSource extends DelegatingDataSource {
     private void apply(Connection c, Tenant tenant) throws SQLException {
         Connection physical = c.unwrap(Connection.class);
         String path = tenant.searchPath();
-        String role = roles ? roleFor(tenant) : null;
-        String key = role == null ? path : path + "|" + role;
+        // Rol har doim oʻrnatiladi: ikkinchi qavat oʻchiq boʻlsa — «none» (ulanish foydalanuvchisining oʻzi). Flyway oʻz ishidan
+        // keyin ulanishda {@code SET ROLE '<foydalanuvchi>'} qoldiradi — u «none» emas, kompaniya doirasidagi platforma
+        // funksiyalari (P14) uni notanish rol deb rad etadi. Shuning uchun rol ham kalitda va har yangi kalitda qayta yoziladi.
+        String role = roles ? roleFor(tenant) : "none";
+        String key = path + "|" + role;
         if (key.equals(applied.get(physical))) {
             return;
         }
-        if (role == null) {
-            try (PreparedStatement ps = c.prepareStatement("SELECT set_config('search_path', ?, false)")) {
-                ps.setString(1, path);
-                ps.execute();
-            }
-        } else {
-            // rol — sxema bilan birga: «none» = ulanish foydalanuvchisining oʻzi (imtiyozli blok, boʻsh sxema)
-            try (PreparedStatement ps = c.prepareStatement("SELECT set_config('search_path', ?, false), set_config('role', ?, false)")) {
-                ps.setString(1, path);
-                ps.setString(2, role);
-                ps.execute();
-            }
+        try (PreparedStatement ps = c.prepareStatement("SELECT set_config('search_path', ?, false), set_config('role', ?, false)")) {
+            ps.setString(1, path);
+            ps.setString(2, role);
+            ps.execute();
         }
         if (!c.getAutoCommit()) {
             c.commit();

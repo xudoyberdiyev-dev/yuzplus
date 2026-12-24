@@ -422,7 +422,8 @@ test("Buyurtma-2 (2 dona, 50 000,70) yetkaziladi → AH: avans hisobga olinadi (
   type Debt = { rows: { counterpartyId: number; buckets: { debt: string; advance: string } }[] };
   let drow = (await a.get<Debt>(`/api/debts/customers?branchId=${branch}`)).rows.find((r) => r.counterpartyId === customer);
   expect(cents(drow?.buckets.debt), "qarz hisoboti: sof qarz").toBe(O2 - ADV);
-  expect(cents(drow?.buckets.advance), "qarz hisoboti: avans").toBe(ADV);
+  // Qarz hisoboti (Aging, SPEC 5.5) avansni ochiq qarzdan FIFO ayiradi: qolgan avans = max(0, avans − qarz) = 0 (sof qarz — yuqorida)
+  expect(cents(drow?.buckets.advance), "qarz hisoboti: avans qarzdan ayrilgan").toBe(0n);
 
   await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/debts/advance/new?side=CUSTOMER&party=${customer}&branch=${branch}`);
@@ -621,7 +622,8 @@ test("Ataylab: summa maydoni — «1 250,50», «1250.5», «1250,5», «1 250.5
 
 // XATO (sinovchi, 24.12.2026): «Oʻzi olib ketadi» buyurtmasi topshirilgach «Yoʻlda» (IN_TRANSIT) da qoladi va hech qachon
 // «Yetkazildi» boʻlmaydi; QM faqat DELIVERED sotuvlardan (`CustomerReturns.sales`: o.status = 'DELIVERED') — bunday mijoz
-// tovarni qaytara olmaydi. Tuzatilgach «unexpectedly passed» boʻladi — `test.fail` ni olib tashlang.
+// tovarni qaytara olmaydi. Hozir B oqimda tuzatilmoqda: `test.fail` — kutilgan yiqilish (qolgan ssenariy yashil).
+// B oqim tuzatgach olib tashlanadi: test «unexpectedly passed» boʻlib qizaradi — shunda `test.fail` → `test`.
 test.fail("«Oʻzi olib ketadi»: mijoz olib ketgan sotuv qaytarishga ochiq boʻlishi kerak (hozir yoʻq)", async () => {
   const o = await deliverOrder(1, true);
   const op = await as("operator.1", OPERATOR_PASSWORD);
