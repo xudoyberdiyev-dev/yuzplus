@@ -267,11 +267,14 @@ class AssetsIT {
             Assertions.assertThat(repair.getCell(5).getStringCellValue()).endsWith(", Buxgalteriya, 2-xona");
             Assertions.assertThat(repair.getCell(6).getStringCellValue()).isEqualTo("Masʼuli yoʻq");
             Assertions.assertThat(repair.getCell(7).getStringCellValue()).isEqualTo("Taʼmirda");
-            // Formula injection: «=» bilan boshlangan matn — «'» bilan, formula emas
-            var injected = byNumber(sh, "'=INVX-" + tag);
+            // Formula injection: «=» bilan boshlangan matn oʻzgarmaydi, katak — matn + «quote prefix» uslubi (formula emas)
+            var injected = byNumber(sh, "=INVX-" + tag);
             Assertions.assertThat(injected.getCell(0).getCellType()).isEqualTo(CellType.STRING);
-            Assertions.assertThat(injected.getCell(0).getStringCellValue()).isEqualTo("'=HYPERLINK(\"x\")");
-            Assertions.assertThat(injected.getCell(1).getStringCellValue()).isEqualTo("'=INVX-" + tag);
+            Assertions.assertThat(injected.getCell(0).getStringCellValue()).isEqualTo("=HYPERLINK(\"x\")");
+            Assertions.assertThat(injected.getCell(0).getCellStyle().getQuotePrefixed()).isTrue();
+            Assertions.assertThat(injected.getCell(1).getStringCellValue()).isEqualTo("=INVX-" + tag);
+            Assertions.assertThat(injected.getCell(1).getCellStyle().getQuotePrefixed()).isTrue();
+            Assertions.assertThat(repair.getCell(0).getCellStyle().getQuotePrefixed()).isFalse();
             var total = sh.getRow(5);
             Assertions.assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Jami: 4 ta buyum");
             Assertions.assertThat(total.getCell(3).getNumericCellValue()).isEqualTo(3800011.50);

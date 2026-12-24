@@ -160,13 +160,23 @@ class Assets {
         return new Filter(scoped, where, params);
     }
 
+    /** Excel eksporti qatorlari; {@code truncated} — filtrga {@code limit} dan koʻp buyum mos keldi (faylda faqat birinchilari). */
+    record AssetExport(List<AssetRow> rows, int limit, boolean truncated) {}
+
     /** Excel eksporti: roʻyxat bilan bir xil filtr va tartib, ≤ {@link #MAX_EXPORT_ROWS} qator. */
     @Transactional(readOnly = true)
-    public List<AssetRow> exportRows(Actor actor, String q, String status, String category, Long branchId, Long holderId) {
+    public AssetExport exportRows(Actor actor, String q, String status, String category, Long branchId, Long holderId) {
+        return exportRows(actor, q, status, category, branchId, holderId, MAX_EXPORT_ROWS);
+    }
+
+    /** {@code limit + 1} qator olinadi: ortiqchasi boʻlsa — kesilgan deb belgilanadi (jim kesilmasin). */
+    AssetExport exportRows(Actor actor, String q, String status, String category, Long branchId, Long holderId, int limit) {
         Filter f = filter(actor, q, status, category, branchId, holderId);
-        return jdbc.sql(SELECT + f.where() + " ORDER BY a.status = 'WRITTEN_OFF', a.inv_number, a.id LIMIT :lim")
-                .params(f.params()).param("lim", MAX_EXPORT_ROWS)
+        List<AssetRow> rows = jdbc.sql(SELECT + f.where() + " ORDER BY a.status = 'WRITTEN_OFF', a.inv_number, a.id LIMIT :lim")
+                .params(f.params()).param("lim", limit + 1)
                 .query(Assets::row).list();
+        boolean truncated = rows.size() > limit;
+        return new AssetExport(truncated ? List.copyOf(rows.subList(0, limit)) : rows, limit, truncated);
     }
 
     @Transactional(readOnly = true)

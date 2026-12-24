@@ -3,20 +3,43 @@ package uz.yuzplus.shared.excel;
 /**
  * Excel eksporti uchun foydalanuvchi kiritgan matn (nom, xona, izoh): «formula injection» himoyasi (CSV/Excel injection, OWASP).
  *
- * <p>Matn {@code =}, {@code +}, {@code -}, {@code @}, tab yoki qatorni qaytarish belgisi bilan boshlansa — oldiga {@code '} qoʻyiladi:
- * fayl boshqa dasturga (CSV, Google Sheets) koʻchirilganda ham formula sifatida bajarilmaydi. POI matn katakchasi oʻzi formula
- * emas, lekin foydalanuvchi uni tahrirlab Enter bossa yoki nusxalasa, Excel uni formula deb oladi.
+ * <p>Xavfli matn — tab / qatorni qaytarish belgisi bilan boshlanadigan yoki boshidagi boʻsh belgilardan (probel, qator oxiri,
+ * uzilmaydigan boʻsh joy) keyin {@code =}, {@code +}, {@code -}, {@code @} keladigan matn.
+ *
+ * <ul>
+ *   <li><b>xlsx</b> — matn oʻzgarmaydi: xavfli katakka {@code CellStyle.setQuotePrefixed(true)} qoʻyiladi ({@link #dangerous});
+ *       Excel uni tahrirlab Enter bosilganda ham matn sifatida saqlaydi, faylda ortiqcha {@code '} koʻrinmaydi.</li>
+ *   <li><b>CSV</b> — uslub yoʻq, shuning uchun {@link #safe}: oldiga {@code '} qoʻyiladi.</li>
+ * </ul>
  */
 public final class ExcelText {
 
     private ExcelText() {}
 
-    /** {@code null} — boʻsh satr; xavfli boshlanish — {@code '} bilan. */
+    /** Matn Excel/CSV’da formula sifatida oʻqilishi mumkinmi (boshidagi boʻsh belgilardan keyingi birinchi belgi boʻyicha). */
+    public static boolean dangerous(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        char first = value.charAt(0);
+        if (first == '\t' || first == '\r') {
+            return true;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+                continue;
+            }
+            return c == '=' || c == '+' || c == '-' || c == '@';
+        }
+        return false;
+    }
+
+    /** CSV uchun: {@code null} — boʻsh satr; xavfli boshlanish — {@code '} bilan. */
     public static String safe(String value) {
         if (value == null || value.isEmpty()) {
             return "";
         }
-        char c = value.charAt(0);
-        return c == '=' || c == '+' || c == '-' || c == '@' || c == '\t' || c == '\r' ? "'" + value : value;
+        return dangerous(value) ? "'" + value : value;
     }
 }

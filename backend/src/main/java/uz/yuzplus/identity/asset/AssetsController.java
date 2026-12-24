@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.asset.Assets.AssetCard;
+import uz.yuzplus.identity.asset.Assets.AssetExport;
 import uz.yuzplus.identity.asset.Assets.AssetHolderOption;
 import uz.yuzplus.identity.asset.Assets.AssetIssueRequest;
 import uz.yuzplus.identity.asset.Assets.AssetListView;
@@ -42,12 +44,20 @@ class AssetsController {
     private final CurrentActor currentActor;
     private final Features features;
     private final AssetsExcel excel;
+    private final Clock clock;
 
-    AssetsController(Assets assets, CurrentActor currentActor, Features features, AssetsExcel excel) {
+    AssetsController(Assets assets, CurrentActor currentActor, Features features, AssetsExcel excel, Clock clock) {
         this.assets = assets;
         this.currentActor = currentActor;
         this.features = features;
         this.excel = excel;
+        this.clock = clock;
+    }
+
+    /** Tarix fayli nomi: inventar raqamidan faqat {@code A-Za-z0-9-}; hech narsa qolmasa — buyum {@code id}. */
+    static String historyFileName(long id, String invNumber) {
+        String safe = invNumber == null ? "" : invNumber.replaceAll("[^A-Za-z0-9-]", "");
+        return "inventar-tarix-" + (safe.isEmpty() ? String.valueOf(id) : safe) + ".xlsx";
     }
 
     static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -69,10 +79,11 @@ class AssetsController {
     void assetListExport(@RequestParam(required = false) String q, @RequestParam(required = false) String status,
             @RequestParam(required = false) String category, @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) Long holderId, HttpServletResponse response) throws IOException {
-        List<AssetRow> rows = assets.exportRows(actor(), q, status, category, branchId, holderId);
+        AssetExport export = assets.exportRows(actor(), q, status, category, branchId, holderId);
         response.setContentType(XLSX);
-        response.setHeader("Content-Disposition", "attachment; filename=\"inventar-" + LocalDate.now(Assets.TASHKENT) + ".xlsx\"");
-        excel.list(rows, Texts.requestLocale(), response.getOutputStream());
+        response.setHeader("Content-Disposition",
+                "attachment; filename=\"inventar-" + LocalDate.now(clock.withZone(Assets.TASHKENT)) + ".xlsx\"");
+        excel.list(export, Texts.requestLocale(), response.getOutputStream());
     }
 
     @GetMapping("/{id}/history/export")
@@ -81,8 +92,7 @@ class AssetsController {
     void assetHistoryExport(@PathVariable long id, HttpServletResponse response) throws IOException {
         AssetCard card = assets.card(actor(), id);
         response.setContentType(XLSX);
-        response.setHeader("Content-Disposition", "attachment; filename=\"inventar-tarix-"
-                + card.asset().invNumber().replaceAll("[^A-Za-z0-9-]", "") + ".xlsx\"");
+        response.setHeader("Content-Disposition", "attachment; filename=\"" + historyFileName(id, card.asset().invNumber()) + "\"");
         excel.history(card, Texts.requestLocale(), response.getOutputStream());
     }
 
