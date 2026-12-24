@@ -72,7 +72,7 @@ class CashOps {
     static Money parseAmount(String raw, String code) {
         Money m;
         try {
-            m = Money.of(raw.strip());
+            m = Money.parseInput(raw).orElseThrow();
         } catch (RuntimeException e) {
             throw YuzplusException.badRequest(code);
         }

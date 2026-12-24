@@ -69,4 +69,37 @@ class MoneyTest {
         assertThat(Money.ZERO.minus(price).isNegative()).isTrue();
         assertThat(new Money(new BigDecimal("7")).amount().scale()).isEqualTo(2);
     }
+    @Test
+    void ofRejectsValuesThatDoNotFitNumeric18_2() {
+        // NUMERIC(18,2): |summa| < 10^16. Kattasi bazada «numeric field overflow» (500) berardi — endi OutOfRange (NumberFormatException).
+        assertThat(Money.of("9999999999999999.99").amount()).isEqualByComparingTo("9999999999999999.99");
+        assertThat(Money.of("-9999999999999999.99").isNegative()).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("99999999999999999999.99")).isInstanceOf(Money.OutOfRange.class)
+                .isInstanceOf(NumberFormatException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("10000000000000000")).isInstanceOf(Money.OutOfRange.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("-10000000000000000.00")).isInstanceOf(Money.OutOfRange.class);
+        // yaxlitlangandan keyin chegaraga yetadi
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("9999999999999999.995")).isInstanceOf(Money.OutOfRange.class);
+        // ulkan daraja — xotira yeb ketmasdan darhol rad etiladi
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("1E999999999")).isInstanceOf(Money.OutOfRange.class);
+        assertThat(Money.of(1).fitsColumn()).isTrue();
+        assertThat(new Money(new BigDecimal("1E16")).fitsColumn()).isFalse();
+    }
+
+    @Test
+    void parseInputIsStrict() {
+        assertThat(Money.parseInput("250000,00")).contains(Money.of("250000.00"));
+        assertThat(Money.parseInput(" 1\u00A0250 000.5 ")).contains(Money.of("1250000.50"));
+        assertThat(Money.parseInput("9999999999999999.99")).contains(Money.of("9999999999999999.99"));
+        assertThat(Money.parseInput("-5")).contains(Money.of("-5"));
+        assertThat(Money.parseInput("100.000")).contains(Money.of("100"));
+        assertThat(Money.parseInput("99999999999999999999.99")).isEmpty();
+        assertThat(Money.parseInput("10000000000000000")).isEmpty();
+        assertThat(Money.parseInput("1.005")).isEmpty();
+        assertThat(Money.parseInput("1E999999999")).isEmpty();
+        assertThat(Money.parseInput("1E-999999999")).isEmpty();
+        assertThat(Money.parseInput("abc")).isEmpty();
+        assertThat(Money.parseInput("")).isEmpty();
+        assertThat(Money.parseInput(null)).isEmpty();
+    }
 }
