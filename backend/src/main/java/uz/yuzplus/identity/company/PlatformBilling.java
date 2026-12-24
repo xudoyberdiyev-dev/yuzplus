@@ -88,8 +88,11 @@ class PlatformBilling {
     private final TransactionTemplate readTx;
     private final PlatformAdmins admins;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    PlatformBilling(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, Clock clock) {
+    PlatformBilling(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, Clock clock,
+            org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.jdbc = jdbc;
         this.tx = tx;
         this.readTx = new TransactionTemplate(tx.getTransactionManager());
@@ -178,6 +181,9 @@ class PlatformBilling {
             List<Allocation> made = allocate(companyId, null, accountId);
             admins.audit(accountId, auto ? "platform.invoiceAuto" : "platform.invoiceCreate", companyId, Map.of("number", number, "amount", total.toString(),
                     "tariff", plan.code(), "period", periodStart.toString(), "fromAdvance", sum(made).toString()), ip);
+            // SA4-2: «Hisob-faktura yaratildi» — tranzaksiya yakunlangach, avtomatik yuborish yoqilgan boʻlsa
+            events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, companyId, "INVOICE_ISSUED:" + invoiceId,
+                    Map.of("hisob_faktura_raqami", number, "summa", MessageTexts.money(total.amount()), "tolov_muddati", MessageTexts.date(dueDate))));
             return invoiceId;
         }));
         return invoice(id);

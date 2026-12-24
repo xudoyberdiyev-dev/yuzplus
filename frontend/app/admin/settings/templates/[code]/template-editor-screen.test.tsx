@@ -9,6 +9,7 @@ import { TemplateEditorScreen } from "./template-editor-screen";
 const state: { permissions: string[] } = { permissions: ["settings.manage"] };
 const saves: unknown[] = [];
 const resets: unknown[] = [];
+const tests: unknown[] = [];
 
 vi.mock("@/components/ui/toast", () => ({ toast: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
@@ -75,6 +76,8 @@ vi.mock("@/features/platform/messages", async (orig) => {
     useMessageTemplates: () => ({ isError: false, data: list, refetch: vi.fn() }),
     useSaveMessageTemplate: () => ({ mutate: (v: unknown) => saves.push(v), isPending: false }),
     useResetMessageTemplate: () => ({ mutate: (v: unknown) => resets.push(v), isPending: false }),
+    useSendTestMessage: () => ({ mutate: (v: unknown) => tests.push(v), isPending: false }),
+    useMessageLog: () => ({ isError: false, data: [], refetch: vi.fn() }),
   };
 });
 
@@ -83,6 +86,21 @@ describe("SA4 shablon tahriri", () => {
     state.permissions = ["settings.manage"];
     saves.length = 0;
     resets.length = 0;
+    tests.length = 0;
+  });
+
+  it("sinov xabari — joriy kanal va til bilan; saqlanmagan oʻzgarish boʻlsa oʻchiq; «Yuborishlar» boʻsh holati", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
+    expect(screen.getByRole("heading", { name: "Yuborishlar" })).toBeInTheDocument();
+    expect(screen.getByText("Hali yuborish yoʻq")).toBeInTheDocument();
+    expect(screen.getByText(/Avtomatik yuborish oʻchiq/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Ruscha" }));
+    await user.click(screen.getByRole("button", { name: "Sinov xabarini yuborish" }));
+    expect(tests).toEqual([{ channel: "SMS", lang: "ru" }]);
+    await user.type(screen.getByRole("textbox", { name: "Matn" }), " ");
+    expect(screen.getByRole("button", { name: "Sinov xabarini yuborish" })).toBeDisabled();
+    expect(screen.getByText(/Avval shablonni saqlang/)).toBeInTheDocument();
   });
 
   it("namuna, SMS hisobi va «provayder ulanmagan»", () => {

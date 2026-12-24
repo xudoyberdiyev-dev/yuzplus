@@ -69,12 +69,37 @@ public class CompanyProvisioner {
     private final TenantRoles roles;
     private final SecureRandom random = new SecureRandom();
 
-    CompanyProvisioner(JdbcClient jdbc, Flyway flyway, PasswordEncoder encoder, Tenants tenants, TenantRoles roles) {
+    /** Yangi kompaniya faqat qatʼiy rejim va kompaniya baza rollari yoqilganda ({@code yuzplus.tenant.require-isolation}). */
+    private final boolean requireIsolation;
+
+    CompanyProvisioner(JdbcClient jdbc, Flyway flyway, PasswordEncoder encoder, Tenants tenants, TenantRoles roles,
+            @org.springframework.beans.factory.annotation.Value("${yuzplus.tenant.require-isolation:true}") boolean requireIsolation) {
+        this.requireIsolation = requireIsolation;
         this.jdbc = jdbc;
         this.flyway = flyway;
         this.encoder = encoder;
         this.tenants = tenants;
         this.roles = roles;
+    }
+
+    /** Kompaniyalar ajratilishi toʻliq yoqilganmi: qatʼiy rejim ({@code yuzplus.tenant.strict}) va baza rollari ({@code yuzplus.tenant.db-roles}). */
+    public static boolean isolationReady(TenantRoles roles) {
+        return TenantContext.strict() && roles.enabled();
+    }
+
+    /**
+     * Toʻxtatilgan kompaniyani qayta yoqish ham yangi kompaniya kabi: ajratish toʻliq yoqilmagan boʻlsa — 409 (aks holda qayta
+     * yoqilgan kompaniya himoyasiz ishlaydi). Toʻxtatilmagan kompaniya — tekshirilmaydi.
+     */
+    public void checkResume(long companyId) {
+        if (!requireIsolation || isolationReady(roles)) {
+            return;
+        }
+        boolean suspended = TenantContext.callPlatform(() -> jdbc.sql("SELECT status = 'SUSPENDED' FROM platform.company WHERE id = :c")
+                .param("c", companyId).query(Boolean.class).optional().orElse(false));
+        if (suspended) {
+            throw YuzplusException.conflict("company.isolationOffResume");
+        }
     }
 
     /** SA2 gacha chaqiruvlar: tarif — baza standarti (Korporativ), sinov 14 kun. */
@@ -91,6 +116,9 @@ public class CompanyProvisioner {
      * Bir STIR bilan ikkinchi kompaniya ochilmaydi.
      */
     public Created create(String name, String tin, Industry industry, String directorName, Long createdBy, String tariffCode, int trialDays) {
+        if (requireIsolation && !isolationReady(roles)) {
+            throw YuzplusException.conflict("company.isolationOff");
+        }
         String clean = name == null ? "" : name.strip();
         if (trialDays < DEFAULT_TRIAL_DAYS || trialDays > MAX_TRIAL_DAYS) {
             throw YuzplusException.badRequest("company.trialDays", DEFAULT_TRIAL_DAYS, MAX_TRIAL_DAYS);
