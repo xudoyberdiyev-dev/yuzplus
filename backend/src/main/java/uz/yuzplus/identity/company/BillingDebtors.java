@@ -23,7 +23,7 @@ import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * SA3-2: qarzdorlar va avto-toʻxtatish (docs/v2/SA3-reja.md, Qoidalar «Toʻlov kechikishi va toʻxtatish»). Muddat oʻtgan kundan — «Toʻlov
- * kutilmoqda»; toʻxtatishdan 2 kun oldin — ogohlantirish (hozircha faqat holat, xabar — SA4); muddatdan 14 kun oʻtsa — {@code SUSPENDED} + audit
+ * kutilmoqda»; toʻxtatishdan 2 kun oldin — ogohlantirish (SA4-2: xabar — {@link #warn}); muddatdan 14 kun oʻtsa — {@code SUSPENDED} + audit
  * {@code platform.autoSuspend}. Qayta faollashtirish — Egasi/Buxgalter, mavjud {@code POST /companies/{id}/status}.
  *
  * <p>Poyga: toʻxtatish kompaniya qatorini {@code FOR NO KEY UPDATE} bilan qulflaydi — toʻlov ({@link PlatformBilling#pay}) bilan bir xil qulf, shuning

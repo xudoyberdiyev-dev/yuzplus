@@ -161,3 +161,23 @@ describe("SA4 shablon matni", () => {
     }
   });
 });
+
+describe("SA4-2 sinov natijasi va jurnal holati", () => {
+  it("natija → xabar kaliti va rang; har sabab uchun matn bor (uz, ru)", async () => {
+    const { testResultMessage, sendStatusTone, LANG_LOCALE } = await import("./messages");
+    expect(testResultMessage({ status: "SENT" })).toEqual({ key: "tplTest_SENT", tone: "success" });
+    expect(testResultMessage({ status: "SKIPPED", reason: "NOT_LINKED" })).toEqual({ key: "tplTest_NOT_LINKED", tone: "warning" });
+    expect(testResultMessage({ status: "FAILED", reason: "SEND_ERROR" })).toEqual({ key: "tplTest_SEND_ERROR", tone: "danger" });
+    expect(testResultMessage({ status: "FAILED" })).toEqual({ key: "tplTest_SEND_ERROR", tone: "danger" });
+    for (const reason of ["NOT_CONNECTED", "NOT_CONFIGURED", "NOT_LINKED", "NO_RECIPIENT", "SEND_ERROR"] as const) {
+      expect(uz).toHaveProperty(`tplTest_${reason}`);
+      expect(ru).toHaveProperty(`tplTest_${reason}`);
+      expect(uz).toHaveProperty(`logReason_${reason}`);
+      expect(ru).toHaveProperty(`logReason_${reason}`);
+    }
+    expect(sendStatusTone("SENT")).toBe("success");
+    expect(sendStatusTone("FAILED")).toBe("danger");
+    expect(sendStatusTone("SKIPPED")).toBe("neutral");
+    expect(LANG_LOCALE).toEqual({ latn: "uz-Latn", cyrl: "uz-Cyrl", ru: "ru" });
+  });
+});

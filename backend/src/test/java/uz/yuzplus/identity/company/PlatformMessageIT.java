@@ -40,6 +40,9 @@ class PlatformMessageIT {
 
     private static final String PASSWORD = "Egasi-parol-2026";
 
+    /** Platforma xodimi bir marta 2FA ulaydi — sessiya testlar orasida qayta ishlatiladi. */
+    private static final Map<String, Cookie> SESSIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
     @Autowired
     MockMvc mvc;
 
@@ -330,6 +333,10 @@ class PlatformMessageIT {
 
     /** Platforma xodimi: ERP hisobi (→ platform.account), rol (Egasi — sozlamadan), birinchi kirish (2FA ulash). */
     private Cookie staff(String login, String role) throws Exception {
+        Cookie known = SESSIONS.get(login);
+        if (known != null) {
+            return known;
+        }
         erpEmployee(login);
         if (role != null) {
             long accountId = jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", login).query(Long.class).single();
@@ -349,7 +356,9 @@ class PlatformMessageIT {
         MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).header("User-Agent", "SinovBrauzer/1.0")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
                 .andExpect(status().isOk()).andReturn();
-        return cookie(ok);
+        Cookie session = cookie(ok);
+        SESSIONS.put(login, session);
+        return session;
     }
 
     private static Cookie cookie(MvcResult r) {
