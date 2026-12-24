@@ -36,6 +36,14 @@ public interface OrderDispatch {
     /** «O'zi olib ketadi» buyurtmasi (yetkazish turi bo'yicha tekshiruv uchun). */
     boolean isPickup(long orderId);
 
+    /**
+     * «O'zi olib ketadi» — mijoz tovarni olib chiqdi (SPEC 5.2): «Yuklanmoqda» → sotuv va HF → «Yetkazildi» (oddiy yetkazilgan
+     * buyurtma bilan bir xil yakun — mijoz qaytarishi ochiladi). Oldin «Yo'lda» da qolib ketgan (sotuvi bor, reyssiz) buyurtma
+     * qayta sotuvsiz faqat «Yetkazildi» ga o'tadi. Buyurtma qatori qulflanadi — ikki marta bosish ikkinchi sotuv yozmaydi.
+     * Qaytaradi: SV raqami.
+     */
+    String pickedUp(Actor actor, long orderId);
+
     /** «Yetkazildi»: «Yo'lda» → «Yetkazildi». */
     void delivered(Actor actor, long orderId);
 

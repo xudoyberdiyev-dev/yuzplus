@@ -22324,7 +22324,7 @@
     },
     "/api/trips/pickup/{orderId}/handover" : {
       "post" : {
-        "description" : "Sotuv va hisob-faktura; «Yo'lda».",
+        "description" : "Sotuv va hisob-faktura; «Yetkazildi».",
         "operationId" : "handover",
         "parameters" : [ {
           "in" : "path",
