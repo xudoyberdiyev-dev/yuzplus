@@ -20,7 +20,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.CashierAssignments;
-import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.identity.security.PasswordPolicy;
 import uz.yuzplus.inventory.Warehouses;
@@ -167,7 +166,7 @@ public class Employees {
                 .param("id", id)
                 .update();
         // Bloklangan xodimning ochiq sessiyalari darhol tugatiladi.
-        companySessions(e.login(), true);
+        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.block", "employee", id)
                 .change(Map.of("status", e.status()), Map.of("status", "BLOCKED"))
@@ -208,7 +207,7 @@ public class Employees {
                 .param("h", encoder.encode(temporaryPassword))
                 .param("id", id)
                 .update();
-        companySessions(e.login(), true);
+        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
         // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham
         jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'ADMIN') FROM employee WHERE id = :id AND account_id IS NOT NULL")
@@ -231,7 +230,7 @@ public class Employees {
                 .param("v", enabled)
                 .param("id", id)
                 .update();
-        companySessions(e.login(), true);
+        jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
         audit.record(AuditEntry.of("employee.allBranches", "employee", id)
                 .change(Map.of("allBranches", e.allBranches()), Map.of("allBranches", enabled)));
@@ -296,7 +295,10 @@ public class Employees {
                 .query((rs, n) -> new ActionEvent(rs.getObject("occurred_at", OffsetDateTime.class), rs.getString("action"),
                         rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("reason")))
                 .list();
-        int sessions = companySessions(e.login(), false);
+        int sessions = jdbc.sql("SELECT count(*) FROM platform.spring_session WHERE principal_name = :login")
+                .param("login", e.login())
+                .query(Integer.class)
+                .single();
         return jdbc.sql("SELECT pin_hash IS NOT NULL AS pin_set, pin_set_at FROM employee WHERE id = :id")
                 .param("id", id)
                 .query((rs, n) -> new Journal(logins, actions, sessions, rs.getBoolean("pin_set"),
@@ -309,9 +311,11 @@ public class Employees {
     public int endSessions(Actor actor, long id, Grantor grantor) {
         Employee e = manageable(actor, id, grantor);
         checkNotPlatformAccount(id, grantor);
-        // faqat shu kompaniyadagi veb-seanslar va mobil tokenlar (hisob boshqa kompaniyada ham boʻlishi mumkin)
-        int n = companySessions(e.login(), true);
+        int n = jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", e.login()).update();
         n += revokeMobileTokens(id);
+        // veb-seanslar kabi — barcha kompaniyalardagi mobil tokenlar ham
+        n += jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'ADMIN') FROM employee WHERE id = :id AND account_id IS NOT NULL")
+                .param("id", id).query(Integer.class).list().stream().mapToInt(Integer::intValue).sum();
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
         return n;
     }
@@ -329,16 +333,6 @@ public class Employees {
                 .update();
         audit.record(AuditEntry.of("employee.resetPin", "employee", id));
         return get(id);
-    }
-
-    /** Xodimning shu kompaniyadagi veb-seanslari: sanash yoki tugatish (P14 — boshqa kompaniya seanslariga tegmaydi). */
-    private int companySessions(String login, boolean delete) {
-        return jdbc.sql("SELECT platform.company_sessions(:l, :c, CAST(NULL AS text), :d)")
-                .param("l", login)
-                .param("c", TenantContext.effective().companyId())
-                .param("d", delete)
-                .query(Integer.class)
-                .single();
     }
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
@@ -590,7 +584,7 @@ public class Employees {
                 || !java.util.Objects.equals(before.branchId(), c.branchId());
         if (access) {
             // Yangi login / rol / filial keyingi kirishda kuchga kiradi
-            companySessions(before.login(), true);
+            jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :login").param("login", before.login()).update();
             revokeMobileTokens(before.id());
         }
         Employee after = get(id);

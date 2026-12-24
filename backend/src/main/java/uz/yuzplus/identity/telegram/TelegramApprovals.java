@@ -105,12 +105,10 @@ public class TelegramApprovals implements TelegramNotifier {
         }
         byte[] b = new byte[12];
         random.nextBytes(b);
-        // SA0-3 (7a-15): 2-kompaniyadan boshlab kodda kompaniya («c<id>-…»); 1-kompaniya — avvalgi koʻrinish. Bazada — prefikssiz
-        // (webhook prefiksni kompaniyani tanlash uchun ajratib oladi va qolganini qidiradi)
-        String secret = HexFormat.of().formatHex(b);
-        String code = companyPrefix("-") + secret;
+        // SA0-3 (7a-15): 2-kompaniyadan boshlab kodda kompaniya («c<id>-…»); 1-kompaniya — avvalgi koʻrinish
+        String code = companyPrefix("-") + HexFormat.of().formatHex(b);
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :e OR expires_at < now()").param("e", employeeId).update();
-        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", secret)
+        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, :x)").param("c", code)
                 .param("e", employeeId).param("x", java.sql.Timestamp.from(clock.instant().plusSeconds(15 * 60))).update();
         TelegramLink s = status(employeeId);
         String url = botUsername.isEmpty() ? null : "https://t.me/" + botUsername + "?start=" + code;

@@ -32,7 +32,7 @@ public class PlatformDirectory {
                         SELECT c.id, c.schema_name FROM platform.account a
                         JOIN platform.membership m ON m.account_id = a.id AND m.status = 'ACTIVE'
                         JOIN platform.company c ON c.id = m.company_id AND c.status <> 'SUSPENDED'
-                        WHERE a.login = :l AND a.status = 'ACTIVE'
+                        WHERE a.login = :l
                         ORDER BY m.last_used_at DESC NULLS LAST, c.id
                         LIMIT 1""")
                 .param("l", login)
