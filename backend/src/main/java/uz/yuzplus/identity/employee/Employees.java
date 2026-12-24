@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.finance.CashierAssignments;
 import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.TenantRoles;
 import uz.yuzplus.shared.text.Phones;
 import uz.yuzplus.identity.security.PasswordPolicy;
 import uz.yuzplus.inventory.Warehouses;
@@ -111,9 +112,12 @@ public class Employees {
     /** Sozlamadagi platforma Egasi logini — kompaniya ichida unga tegishli kirish maʼlumotlari oʻzgartirilmaydi. */
     private final String ownerLogin;
 
+    private final TenantRoles roles;
+
     Employees(JdbcClient jdbc, PasswordEncoder encoder, AuditLog audit, Warehouses warehouses, CashierAssignments cashiers,
             @Value("${yuzplus.employees.limit:40}") int limit, PasswordPolicy passwords,
-            @Value("${yuzplus.platform.owner-login:}") String ownerLogin) {
+            @Value("${yuzplus.platform.owner-login:}") String ownerLogin, TenantRoles roles) {
+        this.roles = roles;
         this.ownerLogin = ownerLogin == null ? "" : ownerLogin.strip().toLowerCase(Locale.ROOT);
         this.passwords = passwords;
         this.jdbc = jdbc;
@@ -208,11 +212,18 @@ public class Employees {
                 .param("h", encoder.encode(temporaryPassword))
                 .param("id", id)
                 .update();
-        companySessions(e.login(), true);
+        // Parol hisob darajasida (hamma kompaniyada bitta): eski parol bilan ochilgan barcha seanslar va mobil tokenlar —
+        // hamma kompaniyada tugaydi (platforma darajasida, baza rollari sozlamasidan qatʼi nazar; bloklash/seans tugatish esa —
+        // faqat shu kompaniyada).
         revokeMobileTokens(e.id());
-        // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham
-        jdbc.sql("SELECT platform.revoke_account_tokens(account_id, 'ADMIN') FROM employee WHERE id = :id AND account_id IS NOT NULL")
-                .param("id", id).query(Integer.class).list();
+        Optional<Long> account = jdbc.sql("SELECT account_id FROM employee WHERE id = :id AND account_id IS NOT NULL")
+                .param("id", id).query(Long.class).optional();
+        roles.platform(() -> {
+            jdbc.sql("DELETE FROM platform.spring_session WHERE principal_name = :l").param("l", e.login()).update();
+            account.ifPresent(a -> jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'ADMIN')").param("a", a)
+                    .query(Integer.class).single());
+            return null;
+        });
         audit.record(AuditEntry.of("employee.resetPassword", "employee", id));
         return get(id);
     }

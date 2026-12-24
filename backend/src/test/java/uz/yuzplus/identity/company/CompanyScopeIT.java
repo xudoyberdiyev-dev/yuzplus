@@ -33,7 +33,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.identity.employee.Employees;
 import uz.yuzplus.notification.Notifications;
+import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.tenant.PlatformDirectory;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
@@ -101,6 +103,9 @@ class CompanyScopeIT {
     @Autowired
     PlatformDirectory directory;
 
+    @Autowired
+    Employees employees;
+
     @Test
     void pushGoesToTokensOfNotifyingCompany() throws Exception {
         Tenant b = company();
@@ -141,13 +146,7 @@ class CompanyScopeIT {
             long employeeA = employee(shared, "OPERATOR", branch());
             long account = jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", shared).query(Long.class).single();
             long bBranch = TenantContext.callAs(b, this::branch);
-            long employeeB = TenantContext.callAs(b, () -> jdbc.sql("""
-                    INSERT INTO employee (login, full_name, role_id, branch_id, password_hash, must_change_password, account_id)
-                    SELECT :l, 'B xodim', id, :b, :h, false, :a FROM role WHERE code = 'OPERATOR' RETURNING id""")
-                    .param("l", shared).param("b", bBranch).param("h", encoder.encode(PASSWORD)).param("a", account)
-                    .query(Long.class).single());
-            jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, :e)")
-                    .param("a", account).param("c", b.companyId()).param("e", employeeB).update();
+            long employeeB = sharedEmployee(b, shared, account, bBranch);
             String directorB = uniq("ss-d");
             TenantContext.runAs(b, () -> employee(directorB, "DIRECTOR", null));
             Cookie dir = login(directorB);
@@ -194,7 +193,123 @@ class CompanyScopeIT {
         }
     }
 
+    @Test
+    void resetPasswordEndsSessionsAndTokensInAllCompanies() throws Exception {
+        Tenant b = company();
+        try {
+            String shared = uniq("rp-x");
+            long employeeA = employee(shared, "OPERATOR", branch());
+            long account = jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", shared).query(Long.class).single();
+            long bBranch = TenantContext.callAs(b, this::branch);
+            long employeeB = sharedEmployee(b, shared, account, bBranch);
+            String directorB = uniq("rp-d");
+            long dirB = TenantContext.callAs(b, () -> employee(directorB, "DIRECTOR", null));
+            Cookie a = login(shared);
+            Cookie bs = switchTo(login(shared), b);
+            String tokenA = mobileToken(employeeA);
+            String tokenB = TenantContext.callAs(b, () -> mobileToken(employeeB));
+
+            // API orqali: umumiy hisob paroli boshqa kompaniya Direktori tomonidan tiklanmaydi
+            mvc.perform(post("/api/employees/" + employeeB + "/reset-password").with(csrf()).cookie(login(directorB))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"temporaryPassword\":\"Vaqtincha-2026-x\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/auth/me").cookie(a)).andExpect(status().isOk());
+
+            // parol tiklansa (servis, beruvchi cheklovisiz) — parol hisobda: hamma kompaniyadagi seanslar va tokenlar tugaydi
+            TenantContext.runAs(b, () -> employees.resetPassword(new Actor(dirB, null, true), employeeB, "Vaqtincha-2026-x", null));
+            mvc.perform(get("/api/auth/me").cookie(a)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isUnauthorized());
+            assertThat(revoked(tokenA)).isTrue();
+            assertThat(TenantContext.callAs(b, () -> revoked(tokenB))).isTrue();
+        } finally {
+            drop(b);
+        }
+    }
+
+    @Test
+    void blockedAccountCannotLoginOrUseMobileToken() throws Exception {
+        String web = uniq("bl-w");
+        employee(web, "OPERATOR", branch());
+        String driver = uniq("bl-d");
+        long driverId = employee(driver, "DRIVER", branch());
+        String raw = UUID.randomUUID() + "-" + UUID.randomUUID();
+        jdbc.sql("INSERT INTO mobile_device_token (employee_id, token_hash) VALUES (:e, :h)")
+                .param("e", driverId).param("h", sha256(raw)).update();
+        login(web);
+        int before = mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + raw)).andReturn().getResponse().getStatus();
+        assertThat(before).isNotEqualTo(401);
+
+        jdbc.sql("UPDATE platform.account SET status = 'BLOCKED' WHERE login IN (:l)").param("l", List.of(web, driver)).update();
+        try {
+            mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"login\":\"" + web + "\",\"password\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + raw)).andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.sql("UPDATE platform.account SET status = 'ACTIVE' WHERE login IN (:l)").param("l", List.of(web, driver)).update();
+        }
+    }
+
+    @Test
+    void endOthersKeepsSessionsOfOtherCompany() throws Exception {
+        Tenant b = company();
+        try {
+            String shared = uniq("eo-x");
+            employee(shared, "OPERATOR", branch());
+            long account = jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", shared).query(Long.class).single();
+            long bBranch = TenantContext.callAs(b, this::branch);
+            sharedEmployee(b, shared, account, bBranch);
+            Cookie a1 = login(shared);
+            Cookie a2 = login(shared);
+            Cookie bs = switchTo(login(shared), b);
+            // 1-kompaniyada «boshqalarini tugatish» — B dagi seans qoladi
+            mvc.perform(post("/api/profile/sessions/end-others").with(csrf()).cookie(a1)).andExpect(status().is2xxSuccessful());
+            mvc.perform(get("/api/auth/me").cookie(a1)).andExpect(status().isOk());
+            mvc.perform(get("/api/auth/me").cookie(a2)).andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isOk());
+        } finally {
+            drop(b);
+        }
+    }
+
+    @Test
+    void sessionWithoutCompanyAttributeCountsAsCompanyOne() {
+        String l = uniq("na-x");
+        String p = UUID.randomUUID().toString();
+        jdbc.sql("""
+                INSERT INTO platform.spring_session (primary_id, session_id, creation_time, last_access_time, max_inactive_interval,
+                                                     expiry_time, principal_name)
+                VALUES (:p, :s, 0, 0, 1800, 9999999999999, :l)""").param("p", p).param("s", UUID.randomUUID().toString()).param("l", l).update();
+        try {
+            assertThat(jdbc.sql("SELECT platform.company_sessions(:l, 2, NULL, false)").param("l", l).query(Integer.class).single())
+                    .isZero();
+            assertThat(jdbc.sql("SELECT platform.company_sessions(:l, 1, NULL, false)").param("l", l).query(Integer.class).single())
+                    .isEqualTo(1);
+        } finally {
+            jdbc.sql("DELETE FROM platform.spring_session WHERE primary_id = :p").param("p", p).update();
+        }
+    }
+
+    private static String sha256(String raw) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(raw.getBytes(StandardCharsets.UTF_8)));
+    }
+
     // ===== yordamchi =====
+
+    /** Mavjud hisob B kompaniyaga: avval aʼzolik (shu xodim id si bilan), keyin xodim yozuvi (V195 talabi). */
+    private long sharedEmployee(Tenant b, String login, long account, long bBranch) {
+        long id = TenantContext.callAs(b, () -> jdbc.sql("SELECT nextval(pg_get_serial_sequence('employee', 'id'))")
+                .query(Long.class).single());
+        jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, :c, :e)")
+                .param("a", account).param("c", b.companyId()).param("e", id).update();
+        TenantContext.runAs(b, () -> jdbc.sql("""
+                INSERT INTO employee (id, login, full_name, role_id, branch_id, password_hash, must_change_password, account_id)
+                OVERRIDING SYSTEM VALUE SELECT :e, :l, 'B xodim', r.id, :b, :h, false, :a FROM role r WHERE r.code = 'OPERATOR'""")
+                .param("e", id).param("l", login).param("b", bBranch).param("h", encoder.encode(PASSWORD)).param("a", account)
+                .update());
+        return id;
+    }
 
     private Tenant company() {
         long id = 9_300_000 + ThreadLocalRandom.current().nextInt(99_999);

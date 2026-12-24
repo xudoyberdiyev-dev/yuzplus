@@ -20,6 +20,11 @@ $$;
 -- Hisobning shu kompaniyadagi veb-seanslari: sanash yoki tugatish (p_keep — qoldiriladigan joriy seans).
 -- Seans kompaniyasi — kirishda yoziladigan «YUZPLUS_COMPANY» atributi (Long, Java serializatsiyasi); atributsiz eski seanslar —
 -- 1-kompaniya (TenantFilter qoidasi).
+-- Taqqoslash baytlar boʻyicha: Spring Session JDBC atributni standart ObjectOutputStream bilan yozadi (DefaultSerializer);
+-- java.lang.Long qiymati uchun oqim har doim bir xil: sarlavha (aced0005) + Long/Number klass tavsifi (serialVersionUID
+-- bilan — JDK versiyalari orasida oʻzgarmaydi) + 8 baytli big-endian qiymat (int8send ham big-endian). Atribut Long emas
+-- (masalan, Integer) yozilsa — mos kelmaydi va seans hech bir kompaniyaga sanalmaydi (xavfsiz tomonga); TenantFilter
+-- AuthController atributni faqat Long (companyId) qilib yozadi (TenantRolesIT — haqiqiy ObjectOutputStream baytlari bilan).
 CREATE FUNCTION platform.company_sessions(p_login text, p_company bigint, p_keep text, p_delete boolean) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, pg_temp AS $$
 DECLARE

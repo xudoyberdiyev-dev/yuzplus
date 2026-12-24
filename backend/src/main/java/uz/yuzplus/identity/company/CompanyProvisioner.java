@@ -87,6 +87,21 @@ public class CompanyProvisioner {
         return TenantContext.strict() && roles.enabled();
     }
 
+    /**
+     * Toʻxtatilgan kompaniyani qayta yoqish ham yangi kompaniya kabi: ajratish toʻliq yoqilmagan boʻlsa — 409 (aks holda qayta
+     * yoqilgan kompaniya himoyasiz ishlaydi). Toʻxtatilmagan kompaniya — tekshirilmaydi.
+     */
+    public void checkResume(long companyId) {
+        if (!requireIsolation || isolationReady(roles)) {
+            return;
+        }
+        boolean suspended = TenantContext.callPlatform(() -> jdbc.sql("SELECT status = 'SUSPENDED' FROM platform.company WHERE id = :c")
+                .param("c", companyId).query(Boolean.class).optional().orElse(false));
+        if (suspended) {
+            throw YuzplusException.conflict("company.isolationOffResume");
+        }
+    }
+
     /** SA2 gacha chaqiruvlar: tarif — baza standarti (Korporativ), sinov 14 kun. */
     public Created create(String name, String tin, Industry industry, String directorName, Long createdBy) {
         return create(name, tin, industry, directorName, createdBy, null, DEFAULT_TRIAL_DAYS);

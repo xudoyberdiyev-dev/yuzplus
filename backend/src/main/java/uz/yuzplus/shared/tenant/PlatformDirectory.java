@@ -41,6 +41,14 @@ public class PlatformDirectory {
                 .orElse(Tenant.DEFAULT));
     }
 
+    /** «100+ ID» hisobi bloklanganmi (faol emas) — kirish va mobil token rad etiladi; hisobi yoʻq login — bloklanmagan. */
+    public boolean accountBlocked(String login) {
+        return roles.platform(() -> jdbc.sql("SELECT EXISTS (SELECT 1 FROM platform.account WHERE login = :l AND status <> 'ACTIVE')")
+                .param("l", login)
+                .query(Boolean.class)
+                .single());
+    }
+
     /** Mobil token xeshi → kompaniya. */
     public Tenant forDeviceToken(String tokenHash) {
         return roles.platform(() -> jdbc.sql("""

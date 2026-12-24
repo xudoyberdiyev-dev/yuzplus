@@ -38,4 +38,22 @@ class CompanyProvisionGuardIT {
                 });
         assertThat(jdbc.sql("SELECT count(*) FROM platform.company WHERE name = 'Himoyasiz'").query(Long.class).single()).isZero();
     }
+
+    @Test
+    void suspendedCompanyIsNotResumedWithoutIsolation() {
+        long id = 9_400_000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(99_999);
+        jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'Toʻxtatilgan', :s, 'SUSPENDED')")
+                .param("i", id).param("s", "c_" + id).update();
+        try {
+            assertThatThrownBy(() -> provisioner.checkResume(id))
+                    .isInstanceOfSatisfying(YuzplusException.class, e -> {
+                        assertThat(e.status()).isEqualTo(HttpStatus.CONFLICT);
+                        assertThat(e.code()).isEqualTo("company.isolationOffResume");
+                    });
+            // toʻxtatilmagan kompaniya — tekshiruvsiz
+            provisioner.checkResume(1);
+        } finally {
+            jdbc.sql("DELETE FROM platform.company WHERE id = :i").param("i", id).update();
+        }
+    }
 }
