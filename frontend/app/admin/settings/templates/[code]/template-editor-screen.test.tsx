@@ -129,7 +129,7 @@ describe("SA4 shablon tahriri", () => {
     render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
     const preview = screen.getByRole("complementary");
     expect(preview).toHaveTextContent("SMS · yoqilgan");
-    await user.click(screen.getByRole("switch", { name: "Bu kanal yoqilgan" }));
+    await user.click(screen.getByRole("switch", { name: /Bu kanal yoqilgan/ }));
     expect(preview).toHaveTextContent("SMS · oʻchirilgan");
   });
 
