@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleCheck, CircleMinus, RotateCcw, Send, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleMinus, Eye, RotateCcw, Send, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,8 +15,10 @@ import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { hasPlatformPermission, usePlatformMe } from "@/features/platform/api";
 import {
+  BUTTON_TEXT_MAX,
   SMS_MAX_PARTS,
   autoCyrl,
+  buttonFinalUrl,
   draftErrors,
   draftOf,
   insertAt,
@@ -41,6 +43,7 @@ import {
   type TextLang,
 } from "@/features/platform/messages";
 import { PlatformPage } from "@/features/platform/platform-shell";
+import { useTemplatePreviewOpen } from "@/features/platform/preview-pref";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
@@ -100,6 +103,10 @@ export function TemplateEditorScreen({ code }: { code: TemplateCode }) {
 }
 
 function fieldValue(d: DraftText, lang: TextLang, field: DraftField): string {
+  if (field === "buttonUrl") return d.buttonUrl;
+  if (field === "button") {
+    return lang === "latn" ? d.buttonLatn : lang === "ru" ? d.buttonRu : (d.buttonCyrl ?? autoCyrl(d.buttonLatn));
+  }
   if (field === "subject") {
     return lang === "latn" ? d.subjectLatn : lang === "ru" ? d.subjectRu : (d.subjectCyrl ?? autoCyrl(d.subjectLatn));
   }
@@ -107,6 +114,12 @@ function fieldValue(d: DraftText, lang: TextLang, field: DraftField): string {
 }
 
 function withField(d: DraftText, lang: TextLang, field: DraftField, value: string): DraftText {
+  if (field === "buttonUrl") return { ...d, buttonUrl: value };
+  if (field === "button") {
+    if (lang === "latn") return { ...d, buttonLatn: value };
+    if (lang === "ru") return { ...d, buttonRu: value };
+    return { ...d, buttonCyrl: value };
+  }
   if (field === "subject") {
     if (lang === "latn") return { ...d, subjectLatn: value };
     if (lang === "ru") return { ...d, subjectRu: value };
@@ -136,6 +149,7 @@ function Editor({
   const [lang, setLang] = useState<TextLang>("latn");
   const [resetOpen, setResetOpen] = useState(false);
   const [focus, setFocus] = useState<DraftField>("body");
+  const [previewOpen, setPreviewOpen] = useTemplatePreviewOpen();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const save = useSaveMessageTemplate(detail.code);
@@ -143,7 +157,8 @@ function Editor({
   const sendTest = useSendTestMessage(detail.code);
 
   const current = draft[channel]!;
-  const errors = draftErrors(draft, detail.variables, detail.sample);
+  const buttonRules = { hosts: detail.buttonHosts, variables: detail.buttonVariables };
+  const errors = draftErrors(draft, detail.variables, detail.sample, buttonRules);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const name = t(`tpl_${code}_t`);
   const email = channel === "EMAIL";
@@ -157,12 +172,14 @@ function Editor({
 
   const errorText = (e: DraftError): string => {
     if (e.kind === "unknownVariable") return t("tplErrUnknown", { variable: `{${e.variable}}` });
+    if (e.kind === "buttonUrl") return t("tplErrButtonUrl");
+    if (e.kind === "required" && (e.field === "button" || e.field === "buttonUrl")) return t("tplErrButtonIncomplete");
     if (e.kind === "required") return t("tplErrRequired");
     if (e.kind === "smsTooLong") return t("tplErrSmsLong", { max: SMS_MAX_PARTS });
     return t("tplErrNoChannel");
   };
   const fieldError = (field: DraftField) =>
-    errors.find((e) => e.kind !== "noChannel" && e.channel === channel && e.lang === lang && e.field === field);
+    errors.find((e) => e.kind !== "noChannel" && e.channel === channel && (field === "buttonUrl" || e.lang === lang) && e.field === field);
   const countFor = (pred: (e: DraftError) => boolean) => errors.filter(pred).length;
   const channelStatus = (c: MessageChannel) => {
     const on = draft[c]?.enabled ?? false;
@@ -218,12 +235,29 @@ function Editor({
   const bodyError = fieldError("body");
   const subjectError = fieldError("subject");
   const noChannel = errors.some((e) => e.kind === "noChannel");
-  const cyrlAuto = lang === "cyrl" && current.bodyCyrl === null && (!email || current.subjectCyrl === null);
+  const cyrlAuto = lang === "cyrl" && current.bodyCyrl === null && (!email || current.subjectCyrl === null) && current.buttonCyrl === null;
+  const telegram = channel === "TELEGRAM";
+  const buttonError = fieldError("button");
+  const buttonUrlError = fieldError("buttonUrl");
+  const buttonText = renderSample(fieldValue(current, lang, "button").trim(), detail.sample);
+  const buttonUrl = buttonFinalUrl(current.buttonUrl, detail.sample, buttonRules);
 
   return (
     <>
       <div className="flex min-w-0 flex-col gap-[4px]">
-        <h1 className="text-page-title">{name}</h1>
+        <div className="flex items-start justify-between gap-[12px]">
+          <h1 className="text-page-title">{name}</h1>
+          <Button
+            variant="secondary"
+            icon={Eye}
+            className="lg:hidden"
+            aria-expanded={previewOpen}
+            aria-controls="template-preview-panel"
+            onClick={() => setPreviewOpen(!previewOpen)}
+          >
+            {t("tplPreviewToggle")}
+          </Button>
+        </div>
         <p className="text-body text-text-secondary">
           {t(`tpl_${code}_d`)} · {t(`tpl_${code}_w`)}
         </p>
@@ -269,7 +303,7 @@ function Editor({
                   variant="secondary"
                   size="sm"
                   icon={RotateCcw}
-                  onClick={() => update({ ...current, bodyCyrl: null, subjectCyrl: null })}
+                  onClick={() => update({ ...current, bodyCyrl: null, subjectCyrl: null, buttonCyrl: null })}
                 >
                   {t("tplCyrlUseAuto")}
                 </Button>
@@ -311,6 +345,41 @@ function Editor({
             />
             {bodyError ? <span className="text-caption text-danger">{errorText(bodyError)}</span> : null}
           </label>
+          {telegram ? (
+            <div className="grid grid-cols-1 gap-[12px] md:grid-cols-2">
+              <label className="flex flex-col gap-[6px]">
+                <span className="text-caption font-medium">
+                  {t("tplButtonText")} <span className="font-normal text-text-secondary">· {t("tplOptional")}</span>
+                </span>
+                <input
+                  value={fieldValue(current, lang, "button")}
+                  maxLength={BUTTON_TEXT_MAX}
+                  onChange={(e) => setField("button", e.target.value)}
+                  aria-invalid={buttonError ? true : undefined}
+                  className={cn(
+                    "h-[36px] rounded-control border bg-surface px-[12px] text-body outline-none focus:border-primary",
+                    buttonError ? "border-danger" : "border-border",
+                  )}
+                />
+                {buttonError ? <span className="text-caption text-danger">{errorText(buttonError)}</span> : null}
+              </label>
+              <label className="flex flex-col gap-[6px]">
+                <span className="text-caption font-medium">{t("tplButtonUrl")}</span>
+                <input
+                  value={current.buttonUrl}
+                  maxLength={500}
+                  placeholder="{tolov_havolasi}"
+                  onChange={(e) => setField("buttonUrl", e.target.value)}
+                  aria-invalid={buttonUrlError ? true : undefined}
+                  className={cn(
+                    "h-[36px] rounded-control border bg-surface px-[12px] font-mono text-body outline-none focus:border-primary",
+                    buttonUrlError ? "border-danger" : "border-border",
+                  )}
+                />
+                {buttonUrlError ? <span className="text-caption text-danger">{errorText(buttonUrlError)}</span> : null}
+              </label>
+            </div>
+          ) : null}
           {channel === "SMS" ? (
             <p className="text-caption text-text-secondary">
               {t("tplSmsHint")} ·{" "}
@@ -364,8 +433,25 @@ function Editor({
           </div>
           {dirty ? <p className="text-caption text-text-secondary">{t("tplTestSaveFirst")}</p> : null}
         </div>
-        <aside className="flex h-fit flex-col gap-[12px] rounded-card border border-border bg-surface p-[16px]">
-          <h2 className="text-section-title">{t("tplPreview")}</h2>
+        <aside
+          id="template-preview-panel"
+          aria-label={t("tplPreview")}
+          className={cn(
+            "h-fit flex-col gap-[12px] rounded-card border border-border bg-surface p-[16px] lg:flex",
+            previewOpen ? "flex" : "hidden",
+          )}
+        >
+          <div className="flex items-center justify-between gap-[8px]">
+            <h2 className="text-section-title">{t("tplPreview")}</h2>
+            <button
+              type="button"
+              aria-label={t("tplPreviewClose")}
+              onClick={() => setPreviewOpen(false)}
+              className="flex size-[36px] items-center justify-center rounded-control text-text-secondary hover:bg-background lg:hidden"
+            >
+              <Icon icon={X} size={16} />
+            </button>
+          </div>
           <div className="flex flex-wrap items-center gap-[6px] text-caption text-text-secondary">
             <span
               className={cn("inline-flex items-center gap-[4px] font-medium", current.enabled ? "text-success" : "text-text-secondary")}
@@ -380,6 +466,19 @@ function Editor({
             <p className="whitespace-pre-wrap break-words text-body" data-testid="template-preview">
               {rendered}
             </p>
+            {telegram && buttonText && buttonUrl ? (
+              <>
+                <span
+                  data-testid="template-preview-button"
+                  className="flex h-[32px] items-center justify-center rounded-control bg-info-bg px-[12px] text-body font-medium text-info"
+                >
+                  {buttonText}
+                </span>
+                <span data-testid="template-preview-url" className="break-all text-caption text-text-secondary">
+                  {buttonUrl}
+                </span>
+              </>
+            ) : null}
           </div>
         </aside>
       </div>

@@ -50,6 +50,9 @@ class PlatformMessageController {
 
     static final int SMS_MAX_PARTS = 10;
 
+    /** Telegram tugmasi matni (belgi). */
+    static final int BUTTON_TEXT_MAX = 40;
+
     record MessageChannelState(@Schema(allowableValues = {"EMAIL", "SMS", "TELEGRAM"}) String channel,
             @Schema(allowableValues = {"READY", "NOT_CONFIGURED", "NOT_CONNECTED"},
                     description = "READY — yuborishga tayyor; NOT_CONFIGURED — xizmat sozlanmagan (Email, Telegram tokeni); "
@@ -73,13 +76,24 @@ class PlatformMessageController {
             String bodyLatn, String bodyCyrl, String bodyRu,
             @Schema(description = "Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true)")
             boolean subjectCyrlAuto,
-            @Schema(description = "Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan)") boolean bodyCyrlAuto) {}
+            @Schema(description = "Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan)") boolean bodyCyrlAuto,
+            @Schema(nullable = true, description = "Faqat Telegram: xabar ostidagi tugma; null — tugmasiz") MessageButton button) {}
+
+    record MessageButton(String textLatn, String textCyrl, String textRu,
+            @Schema(description = "https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi})") String url,
+            @Schema(description = "uz-Cyrl matni lotinchadan avtomatik") boolean textCyrlAuto) {}
+
+    record MessageButtonUpdate(@Size(max = BUTTON_TEXT_MAX) String textLatn,
+            @Schema(nullable = true, description = "Boʻsh yoki null — lotinchadan avtomatik") @Size(max = BUTTON_TEXT_MAX) String textCyrl,
+            @Size(max = BUTTON_TEXT_MAX) String textRu, @Size(max = 500) String url) {}
 
     record MessageTemplateDetail(String code, @Schema(allowableValues = {"BILLING", "TRIAL", "INVITES", "PLATFORM"}) String group,
             long version, @Schema(description = "Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …)") List<String> variables,
             @Schema(description = "Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish") boolean payment,
             @Schema(description = "Koʻrinish namunasi qiymatlari") Map<String, String> sample,
-            List<MessageTemplateText> texts, @Schema(nullable = true) Instant updatedAt, @Schema(nullable = true) String updatedBy) {}
+            List<MessageTemplateText> texts, @Schema(nullable = true) Instant updatedAt, @Schema(nullable = true) String updatedBy,
+            @Schema(description = "Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari)") List<String> buttonHosts,
+            @Schema(description = "Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar") List<String> buttonVariables) {}
 
     record MessageTextUpdate(@NotBlank String channel, boolean enabled,
             @Schema(nullable = true, description = "Faqat Email (majburiy)") @Size(max = 200) String subjectLatn,
@@ -87,16 +101,31 @@ class PlatformMessageController {
             @Schema(nullable = true, description = "Faqat Email (majburiy)") @Size(max = 200) String subjectRu,
             @NotBlank @Size(max = 4000) String bodyLatn,
             @Schema(nullable = true, description = "Boʻsh yoki null — lotinchadan avtomatik") @Size(max = 4000) String bodyCyrl,
-            @NotBlank @Size(max = 4000) String bodyRu) {}
+            @NotBlank @Size(max = 4000) String bodyRu,
+            @Schema(nullable = true, description = "Faqat Telegram; null yoki hammasi boʻsh — tugmasiz") @Valid MessageButtonUpdate button) {}
 
     record MessageTemplateUpdate(@NotNull Long version, @NotEmpty List<@Valid MessageTextUpdate> texts) {}
 
     /** Bazadagi qator (standart va tahrirlangan matnlar). */
     record Row(Channel channel, boolean enabled, String defSubjectLatn, String defSubjectRu, String defBodyLatn, String defBodyRu,
-            String subjectLatn, String subjectCyrl, String subjectRu, String bodyLatn, String bodyCyrl, String bodyRu) {
+            String subjectLatn, String subjectCyrl, String subjectRu, String bodyLatn, String bodyCyrl, String bodyRu,
+            String buttonLatn, String buttonCyrl, String buttonRu, String buttonUrl) {
+
+        Row(Channel channel, boolean enabled, String defSubjectLatn, String defSubjectRu, String defBodyLatn, String defBodyRu,
+                String subjectLatn, String subjectCyrl, String subjectRu, String bodyLatn, String bodyCyrl, String bodyRu) {
+            this(channel, enabled, defSubjectLatn, defSubjectRu, defBodyLatn, defBodyRu, subjectLatn, subjectCyrl, subjectRu, bodyLatn, bodyCyrl,
+                    bodyRu, null, null, null, null);
+        }
 
         boolean custom() {
-            return subjectLatn != null || subjectCyrl != null || subjectRu != null || bodyLatn != null || bodyCyrl != null || bodyRu != null;
+            return subjectLatn != null || subjectCyrl != null || subjectRu != null || bodyLatn != null || bodyCyrl != null || bodyRu != null
+                    || buttonUrl != null;
+        }
+
+        MessageButton button() {
+            return buttonUrl == null ? null
+                    : new MessageButton(buttonLatn, buttonCyrl != null ? buttonCyrl : MessageTexts.toCyrl(buttonLatn), buttonRu, buttonUrl,
+                            buttonCyrl == null);
         }
 
         MessageTemplateText view() {
@@ -106,13 +135,14 @@ class PlatformMessageController {
                     subjectCyrl != null ? subjectCyrl : MessageTexts.toCyrl(sLatn),
                     subjectRu != null ? subjectRu : defSubjectRu, latn,
                     bodyCyrl != null ? bodyCyrl : MessageTexts.toCyrl(latn), bodyRu != null ? bodyRu : defBodyRu,
-                    subjectCyrl == null, bodyCyrl == null);
+                    subjectCyrl == null, bodyCyrl == null, button());
         }
     }
 
     private static final String ROW_SQL = """
             SELECT channel, enabled, default_subject_latn, default_subject_ru, default_body_latn, default_body_ru,
-                   subject_latn, subject_cyrl, subject_ru, body_latn, body_cyrl, body_ru
+                   subject_latn, subject_cyrl, subject_ru, body_latn, body_cyrl, body_ru,
+                   button_text_latn, button_text_cyrl, button_text_ru, button_url
             FROM platform.message_template_text WHERE template_code = :c ORDER BY channel""";
 
     private final PlatformAdmins admins;
@@ -136,7 +166,8 @@ class PlatformMessageController {
 
     private static Row row(ResultSet rs, int n) throws SQLException {
         return new Row(Channel.valueOf(rs.getString(1)), rs.getBoolean(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-                rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12));
+                rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13),
+                rs.getString(14), rs.getString(15), rs.getString(16));
     }
 
     private static Instant instant(Timestamp t) {
@@ -207,7 +238,7 @@ class PlatformMessageController {
             sample.put(v, MessageTemplate.SAMPLE.getOrDefault(v, v));
         }
         return new MessageTemplateDetail(template.name(), h.group(), h.version(), template.variables, template.payment, sample, texts,
-                h.at(), h.by());
+                h.at(), h.by(), messages.links().hosts(), buttonVariables(template));
     }
 
     @PutMapping("/{code}")
@@ -243,22 +274,35 @@ class PlatformMessageController {
             }
             List<String> enabled = new ArrayList<>();
             List<String> changed = new ArrayList<>();
+            Map<String, String> buttonUrls = new LinkedHashMap<>();
             for (Map.Entry<Channel, MessageTextUpdate> e : given.entrySet()) {
                 Channel ch = e.getKey();
                 MessageTextUpdate t = e.getValue();
                 Row r = rows.get(ch);
-                validate(template, ch, t);
+                validate(template, ch, t, messages.links());
                 boolean email = ch == Channel.EMAIL;
                 String latn = t.bodyLatn().strip();
                 String sLatn = email ? t.subjectLatn().strip() : null;
+                Button button = ch == Channel.TELEGRAM ? button(t.button(), messages.links()) : null;
                 String change = changes(r, t, latn, sLatn);
+                if (!Objects.equals(button, Button.of(r))) {
+                    change = change.isEmpty() ? "button" : change + ",button";
+                }
+                String urlBefore = r.buttonUrl();
+                String urlAfter = button == null ? null : button.url();
+                if (!Objects.equals(urlBefore, urlAfter)) {
+                    // tugma faqat Telegram’da — auditga eski va yangi havola (boʻsh — tugmasiz)
+                    buttonUrls.put("buttonUrlBefore", urlBefore == null ? "" : urlBefore);
+                    buttonUrls.put("buttonUrlAfter", urlAfter == null ? "" : urlAfter);
+                }
                 if (!change.isEmpty()) {
                     changed.add(ch.name() + ":" + change);
                 }
                 jdbc.sql("""
                                 UPDATE platform.message_template_text
                                 SET enabled = :en, subject_latn = :sl, subject_cyrl = :sc, subject_ru = :sr,
-                                    body_latn = :bl, body_cyrl = :bc, body_ru = :br
+                                    body_latn = :bl, body_cyrl = :bc, body_ru = :br,
+                                    button_text_latn = :btl, button_text_cyrl = :btc, button_text_ru = :btr, button_url = :btu
                                 WHERE template_code = :c AND channel = :ch""")
                         .param("en", t.enabled())
                         .param("sl", email ? ownOrNull(sLatn, r.defSubjectLatn()) : null)
@@ -267,6 +311,9 @@ class PlatformMessageController {
                         .param("bl", ownOrNull(latn, r.defBodyLatn()))
                         .param("bc", ownOrNull(blankToNull(t.bodyCyrl()), MessageTexts.toCyrl(latn)))
                         .param("br", ownOrNull(t.bodyRu().strip(), r.defBodyRu()))
+                        .param("btl", button == null ? null : button.latn())
+                        .param("btc", button == null ? null : button.cyrl())
+                        .param("btr", button == null ? null : button.ru()).param("btu", button == null ? null : button.url())
                         .param("c", template.name()).param("ch", ch.name()).update();
                 if (t.enabled()) {
                     enabled.add(ch.name());
@@ -274,9 +321,12 @@ class PlatformMessageController {
             }
             jdbc.sql("UPDATE platform.message_template SET version = version + 1, updated_at = now(), updated_by = :a WHERE code = :c")
                     .param("a", me).param("c", template.name()).update();
-            admins.audit(me, "platform.templateUpdate", null, Map.of("template", template.name(), "enabled", String.join(",", enabled),
-                    "changed", String.join(";", changed)),
-                    request.getRemoteAddr());
+            Map<String, String> details = new LinkedHashMap<>();
+            details.put("template", template.name());
+            details.put("enabled", String.join(",", enabled));
+            details.put("changed", String.join(";", changed));
+            details.putAll(buttonUrls);
+            admins.audit(me, "platform.templateUpdate", null, details, request.getRemoteAddr());
             return detail(template);
         }));
     }
@@ -296,7 +346,8 @@ class PlatformMessageController {
             }
             jdbc.sql("""
                             UPDATE platform.message_template_text
-                            SET subject_latn = NULL, subject_cyrl = NULL, subject_ru = NULL, body_latn = NULL, body_cyrl = NULL, body_ru = NULL
+                            SET subject_latn = NULL, subject_cyrl = NULL, subject_ru = NULL, body_latn = NULL, body_cyrl = NULL, body_ru = NULL,
+                                button_text_latn = NULL, button_text_cyrl = NULL, button_text_ru = NULL, button_url = NULL
                             WHERE template_code = :c""")
                     .param("c", template.name()).update();
             jdbc.sql("UPDATE platform.message_template SET version = version + 1, updated_at = now(), updated_by = :a WHERE code = :c")
@@ -384,7 +435,7 @@ class PlatformMessageController {
     }
 
     /** Oʻzgaruvchilar, Email mavzusi, SMS uzunligi. */
-    static void validate(MessageTemplate template, Channel ch, MessageTextUpdate t) {
+    static void validate(MessageTemplate template, Channel ch, MessageTextUpdate t, PlatformMessages.Links links) {
         List<String> fields = new ArrayList<>(List.of(t.bodyLatn(), t.bodyRu()));
         if (t.bodyCyrl() != null) {
             fields.add(t.bodyCyrl());
@@ -403,6 +454,17 @@ class PlatformMessageController {
             List<String> bad = MessageTexts.unknownVariables(f, template.variables);
             if (!bad.isEmpty()) {
                 throw YuzplusException.badRequest("msgTemplate.unknownVariable", "{" + bad.getFirst() + "}");
+            }
+        }
+        if (ch == Channel.TELEGRAM) {
+            Button b = button(t.button(), links);
+            if (b != null) {
+                for (String f : java.util.Arrays.asList(b.latn(), b.cyrl(), b.ru(), b.url())) {
+                    List<String> bad = f == null ? List.of() : MessageTexts.unknownVariables(f, template.variables);
+                    if (!bad.isEmpty()) {
+                        throw YuzplusException.badRequest("msgTemplate.unknownVariable", "{" + bad.getFirst() + "}");
+                    }
+                }
             }
         }
         if (ch == Channel.SMS) {
@@ -439,6 +501,43 @@ class PlatformMessageController {
             out.add("ru");
         }
         return String.join(",", out);
+    }
+
+    /** Saqlanadigan tugma (uz-Cyrl — kiritilgan yoki null); hammasi boʻsh — {@code null}. */
+    record Button(String latn, String cyrl, String ru, String url) {
+
+        static Button of(Row r) {
+            return r.buttonUrl() == null ? null : new Button(r.buttonLatn(), r.buttonCyrl(), r.buttonRu(), r.buttonUrl());
+        }
+    }
+
+    /**
+     * Tugma: toʻliq (havola + oʻzbekcha va ruscha matn) yoki umuman yoʻq; havola — {@link PlatformMessages.Links#storable}: haqiqiy toʻlov
+     * havolasi bilan yakuniy havola yaroqli va ruxsat etilgan xostga boʻlishi kerak.
+     */
+    static Button button(MessageButtonUpdate b, PlatformMessages.Links links) {
+        if (b == null) {
+            return null;
+        }
+        String latn = blankToNull(b.textLatn());
+        String cyrl = blankToNull(b.textCyrl());
+        String ru = blankToNull(b.textRu());
+        String url = blankToNull(b.url());
+        if (latn == null && cyrl == null && ru == null && url == null) {
+            return null;
+        }
+        if (latn == null || ru == null || url == null) {
+            throw YuzplusException.badRequest("msgTemplate.buttonIncomplete");
+        }
+        if (!links.storable(url)) {
+            throw YuzplusException.badRequest("msgTemplate.buttonUrl");
+        }
+        return new Button(latn, cyrl == null || cyrl.equals(MessageTexts.toCyrl(latn)) ? null : cyrl, ru, url);
+    }
+
+    /** Shablonning tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilari (avtomatik yuborishda qiymati beriladiganlari). */
+    static List<String> buttonVariables(MessageTemplate template) {
+        return template.variables.stream().filter(PlatformMessages.LINK_VARIABLES::contains).toList();
     }
 
     private static String blankToNull(String s) {

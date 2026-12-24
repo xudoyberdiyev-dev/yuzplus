@@ -42837,6 +42837,56 @@
         },
         "required" : [ "mainId", "mergedIds", "moved" ]
       },
+      "MessageButton" : {
+        "type" : "object",
+        "properties" : {
+          "textCyrl" : {
+            "type" : "string"
+          },
+          "textCyrlAuto" : {
+            "type" : "boolean",
+            "description" : "uz-Cyrl matni lotinchadan avtomatik"
+          },
+          "textLatn" : {
+            "type" : "string"
+          },
+          "textRu" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string",
+            "description" : "https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi})"
+          }
+        },
+        "required" : [ "textCyrl", "textCyrlAuto", "textLatn", "textRu", "url" ]
+      },
+      "MessageButtonUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "textCyrl" : {
+            "type" : "string",
+            "description" : "Boʻsh yoki null — lotinchadan avtomatik",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "textLatn" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "textRu" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "textLatn", "textRu", "url" ]
+      },
       "MessageChannelState" : {
         "type" : "object",
         "properties" : {
@@ -43047,6 +43097,20 @@
       "MessageTemplateDetail" : {
         "type" : "object",
         "properties" : {
+          "buttonHosts" : {
+            "type" : "array",
+            "description" : "Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "buttonVariables" : {
+            "type" : "array",
+            "description" : "Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "code" : {
             "type" : "string"
           },
@@ -43090,7 +43154,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "code", "group", "payment", "sample", "texts", "variables", "version" ]
+        "required" : [ "buttonHosts", "buttonVariables", "code", "group", "payment", "sample", "texts", "variables", "version" ]
       },
       "MessageTemplateList" : {
         "type" : "object",
@@ -43160,6 +43224,10 @@
           },
           "bodyRu" : {
             "type" : "string"
+          },
+          "button" : {
+            "$ref" : "#/components/schemas/MessageButton",
+            "description" : "Faqat Telegram: xabar ostidagi tugma; null — tugmasiz"
           },
           "channel" : {
             "type" : "string",
@@ -43242,6 +43310,10 @@
             "type" : "string",
             "maxLength" : 4000,
             "minLength" : 0
+          },
+          "button" : {
+            "$ref" : "#/components/schemas/MessageButtonUpdate",
+            "description" : "Faqat Telegram; null yoki hammasi boʻsh — tugmasiz"
           },
           "channel" : {
             "type" : "string",

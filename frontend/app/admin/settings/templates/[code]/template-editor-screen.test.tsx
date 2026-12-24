@@ -29,6 +29,8 @@ const detail: MessageTemplateDetail = {
   version: 1,
   variables: ["kompaniya_nomi", "summa", "toxtatish_sanasi", "tolov_havolasi"],
   payment: true,
+  buttonHosts: ["100plus.uz", "*.100plus.uz"],
+  buttonVariables: ["tolov_havolasi"],
   sample: {
     kompaniya_nomi: "Shifo-Nur Farm Distribyutsiya",
     summa: "1\u00a0200\u00a0000,00",
@@ -160,6 +162,57 @@ describe("SA4 shablon tahriri", () => {
     await user.click(screen.getByRole("switch", { name: /Bu kanal yoqilgan/ }));
     expect(smsTab).toHaveTextContent("SMS · oʻchirilgan");
     expect(screen.getByRole("tab", { name: "Ruscha" })).toHaveTextContent("Rus");
+  });
+
+  it("«Namuna» paneli ochiq holati boshqa shablonga oʻtganda saqlanadi", async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    const first = render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
+    const toggle = screen.getByRole("button", { name: "Namuna" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("complementary")).toHaveClass("hidden");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("complementary")).not.toHaveClass("hidden");
+    first.unmount();
+    render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
+    expect(screen.getByRole("button", { name: "Namuna" })).toHaveAttribute("aria-expanded", "true");
+    await user.click(screen.getByRole("button", { name: "Namunani yopish" }));
+    expect(screen.getByRole("button", { name: "Namuna" })).toHaveAttribute("aria-expanded", "false");
+    expect(window.localStorage.getItem("yuzplus.platform.templatePreview")).toBeNull();
+  });
+
+  it("Telegram tugmasi: toʻliq boʻlmasa xato, havola tekshiriladi, namunada tugma, saqlashda yuboriladi", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
+    await user.click(screen.getByRole("tab", { name: /Telegram/ }));
+    const text = screen.getByRole("textbox", { name: /Tugma matni/ });
+    await user.type(text, "Toʻlash");
+    expect(screen.getAllByText(/Tugma uchun matn/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Shablonni saqlash" })).toBeDisabled();
+    const url = screen.getByRole("textbox", { name: /Tugma havolasi/ });
+    await user.type(url, "100plus.uz");
+    expect(screen.getByText(/Havola https:\/\/100plus\.uz manziliga yoki/)).toBeInTheDocument();
+    // ruxsat etilmagan xost va oʻzgaruvchidan keyin xostni davom ettirish — xato
+    for (const bad of ["https://boshqa.uz/pay", "{{tolov_havolasi}.boshqa.uz"]) {
+      await user.clear(url);
+      await user.type(url, bad);
+      expect(screen.getByText(/Havola https:\/\/100plus\.uz manziliga yoki/)).toBeInTheDocument();
+    }
+    await user.clear(url);
+    await user.type(url, "{{tolov_havolasi}");
+    expect(screen.getByTestId("template-preview-button")).toHaveTextContent("Toʻlash");
+    expect(screen.getByTestId("template-preview-url")).toHaveTextContent("https://100plus.uz/pay/0412");
+    await user.click(screen.getByRole("tab", { name: "Ruscha" }));
+    await user.type(screen.getByRole("textbox", { name: /Tugma matni/ }), "Оплатить");
+    expect(screen.getByTestId("template-preview-button")).toHaveTextContent("Оплатить");
+    await user.click(screen.getByRole("button", { name: "Shablonni saqlash" }));
+    expect(saves[0]).toMatchObject({
+      texts: [
+        { channel: "SMS", button: undefined },
+        { channel: "TELEGRAM", button: { textLatn: "Toʻlash", textRu: "Оплатить", url: "{tolov_havolasi}" } },
+      ],
+    });
   });
 
   it("ruxsatsiz — «ruxsat yoʻq» holati", () => {
