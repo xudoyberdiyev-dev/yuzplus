@@ -69,6 +69,21 @@ final class MessageTexts {
         return out.toString();
     }
 
+    /** SA4-2: xabardagi summa — {@code 1 200 000,00} (minglar — uzilmaydigan boʻsh joy U+00A0, tiyin vergul, HALF_UP). */
+    static String money(java.math.BigDecimal amount) {
+        java.text.DecimalFormatSymbols s = new java.text.DecimalFormatSymbols(java.util.Locale.ROOT);
+        s.setGroupingSeparator('\u00a0');
+        s.setDecimalSeparator(',');
+        java.text.DecimalFormat f = new java.text.DecimalFormat("#,##0.00", s);
+        f.setRoundingMode(java.math.RoundingMode.HALF_UP);
+        return f.format(amount);
+    }
+
+    /** SA4-2: xabardagi sana — {@code 04.10.2026}. */
+    static String date(java.time.LocalDate day) {
+        return day.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+    }
+
     /** SMS qismlari soni (UCS-2): ≤ 70 belgi — 1, aks holda 67 lik qismlar. */
     static int smsParts(String text) {
         int n = text.codePointCount(0, text.length());

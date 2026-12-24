@@ -256,6 +256,24 @@ class PlatformMessageIT {
                 .query(String.class).list()).containsExactly("EMAIL:cyrl", "EMAIL:latn,cyrl");
     }
 
+    /** SA4-2: avtomatik yuborish oʻchiq (standart) — hisob-faktura yaratilganda xabar yuborilmaydi va jurnalga yozilmaydi. */
+    @Test
+    void autoSendOffWritesNothing() throws Exception {
+        Cookie owner = staff("sa-ms-egasi", null);
+        String tin = String.valueOf(400000000L + (System.nanoTime() % 99999999L));
+        MvcResult made = mvc.perform(post("/api/platform/companies").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Xabarsiz\",\"tin\":\"" + tin + "\",\"industry\":\"PHARMA\",\"directorName\":\"Direktor\","
+                                + "\"tariff\":\"BUSINESS\",\"trialDays\":14}"))
+                .andExpect(status().isOk()).andReturn();
+        long company = ((Number) JsonPath.read(made.getResponse().getContentAsString(), "$.id")).longValue();
+        java.time.LocalDate start = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tashkent")).withDayOfMonth(1);
+        mvc.perform(post("/api/platform/companies/" + company + "/invoices").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"periodStart\":\"" + start + "\",\"dueDate\":\"" + start.plusDays(10) + "\"}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.message_log WHERE company_id = :c").param("c", company).query(Long.class).single())
+                .isZero();
+    }
+
     private static String email(String subjectLatn, String subjectCyrl, String subjectRu, String bodyLatn, String bodyRu) {
         String base = text("EMAIL", true, subjectLatn, subjectRu, bodyLatn, null, bodyRu);
         return base.substring(0, base.length() - 1) + ",\"subjectCyrl\":\"" + subjectCyrl.replace("\"", "\\\"") + "\"}";

@@ -76,10 +76,12 @@ class BillingDebtors {
     private final PlatformBilling billing;
     private final Tenants tenants;
     private final boolean enabled;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     BillingDebtors(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, PlatformBilling billing, Tenants tenants,
-            @Value("${yuzplus.billing.auto-suspend.enabled:false}") boolean enabled) {
+            @Value("${yuzplus.billing.auto-suspend.enabled:false}") boolean enabled, org.springframework.context.ApplicationEventPublisher events) {
         this.enabled = enabled;
+        this.events = events;
         this.jdbc = jdbc;
         this.tx = tx;
         this.admins = admins;
@@ -170,10 +172,33 @@ class BillingDebtors {
         if (!enabled) {
             return;
         }
-        int n = run(billing.today());
+        LocalDate today = billing.today();
+        warn(today);
+        int n = run(today);
         if (n > 0) {
             log.info("Avto-toʻxtatish: {} ta kompaniya toʻxtatildi", n);
         }
+    }
+
+    /**
+     * SA4-2: ogohlantirish bosqichidagi (toʻxtatishgacha ≤ 2 kun) kompaniyalarga «Avtomatik toʻxtatishdan oldin» hodisasi. Faqat avto-toʻxtatish
+     * yoqilganda chaqiriladi (aks holda vaʼda qilingan toʻxtatish boʻlmaydi). Kalit — kompaniya + toʻxtatish sanasi: shu sana uchun bir marta.
+     * Nechta hodisa nashr qilingani qaytariladi (yuborish — {@link PlatformMessages}, avtomatik yuborish yoqilgan boʻlsa).
+     */
+    int warn(LocalDate today) {
+        int n = 0;
+        for (BillingDebtor d : debtors(today)) {
+            if (!Stage.WARNING.name().equals(d.stage()) || d.suspendOn() == null) {
+                continue;
+            }
+            events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.SUSPEND_WARNING, d.companyId(),
+                    "SUSPEND_WARNING:" + d.companyId() + ":" + d.suspendOn(),
+                    Map.of("hisob_faktura_raqami", d.oldestInvoiceNumber(), "summa", MessageTexts.money(new BigDecimal(d.debt())),
+                            "toxtatish_sanasi", MessageTexts.date(d.suspendOn()),
+                            "qolgan_kun", String.valueOf(ChronoUnit.DAYS.between(today, d.suspendOn())))));
+            n++;
+        }
+        return n;
     }
 
     /** Nomzodlar boʻyicha {@link #suspendIfDue}; bitta kompaniyadagi xato qolganlarini toʻxtatmaydi. */
@@ -247,6 +272,9 @@ class BillingDebtors {
             details.put("daysOverdue", ChronoUnit.DAYS.between(due.get().due(), today));
             details.put("debt", new Money(debt).toString());
             admins.audit(null, "platform.autoSuspend", companyId, details, null);
+            // SA4-2: «Kompaniya toʻxtatildi» — tranzaksiya yakunlangach (bitta hisob-faktura — bir marta)
+            events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.COMPANY_SUSPENDED, companyId,
+                    "COMPANY_SUSPENDED:" + due.get().invoiceId(), Map.of("summa", MessageTexts.money(debt))));
             return true;
         })));
         if (done) {

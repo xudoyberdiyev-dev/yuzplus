@@ -1,0 +1,281 @@
+package uz.yuzplus.identity.company;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import uz.yuzplus.TestcontainersConfig;
+
+/**
+ * SA4-2: yuborish jurnali va sinov xabari — faqat Egasi (settings.manage); Qoʻllab-quvvatlash, Buxgalter, ERP foydalanuvchisi — 403. Sinov:
+ * Telegram (bot — soxta), SMS — «provayder ulanmagan»; jurnal faqat qoʻshiladi. Avtomatik yuborish yoqilgan kontekst: hisob-faktura yaratildi,
+ * avto-toʻxtatishdan oldin, kompaniya toʻxtatildi — har yoqilgan kanal uchun yozuv (oʻchiq kanal — yozuvsiz), takroriy hodisa — bitta yozuv.
+ */
+@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-ml-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026",
+        "yuzplus.platform.messages.auto-send=true"})
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class PlatformMessageLogIT {
+
+    private static final String PASSWORD = "Egasi-parol-2026";
+    private static final Map<String, Cookie> SESSIONS = new ConcurrentHashMap<>();
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    PasswordEncoder encoder;
+
+    @Autowired
+    Clock clock;
+
+    @Autowired
+    BillingDebtors debtors;
+
+    @Autowired
+    PlatformMessages messages;
+
+    @Autowired
+    ApplicationEventPublisher events;
+
+    @MockitoBean
+    PlatformTelegram telegram;
+
+    @Test
+    void testMessageOwnerOnlyAndLogged() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        Cookie support = staff("sa-ml-yordam", "SUPPORT");
+        Cookie accountant = staff("sa-ml-buxgalter", "ACCOUNTANT");
+        erpEmployee("sa-ml-erp");
+        Cookie erp = erpLogin("sa-ml-erp");
+        String path = "/api/platform/message-templates/INVOICE_ISSUED";
+
+        for (Cookie c : new Cookie[] {support, accountant, erp}) {
+            mvc.perform(json(post(path + "/test"), c, "{\"channel\":\"TELEGRAM\"}")).andExpect(status().isForbidden());
+            mvc.perform(get(path + "/log").cookie(c)).andExpect(status().isForbidden());
+        }
+        mvc.perform(get(path + "/log")).andExpect(status().is4xxClientError());
+
+        // bot sozlanmagan — yuborilmaydi, jurnalga «oʻtkazib yuborildi»
+        when(telegram.configured()).thenReturn(false);
+        mvc.perform(json(post(path + "/test"), owner, "{\"channel\":\"TELEGRAM\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SKIPPED"))
+                .andExpect(jsonPath("$.reason").value("NOT_CONFIGURED"));
+        // bot tayyor — joriy xodimga (ruscha matn, namuna qiymatlari bilan)
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.SENT);
+        mvc.perform(json(post(path + "/test"), owner, "{\"channel\":\"TELEGRAM\",\"locale\":\"ru\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SENT"))
+                .andExpect(jsonPath("$.reason").doesNotExist());
+        verify(telegram).send(anyLong(), argThat(t -> t.startsWith("[Тест] ") && t.contains("HF-2026-0412") && !t.contains("{")));
+        // SMS — provayder ulanmagan (kanal oʻchiq boʻlsa ham sinov mumkin), Email — sozlanmagan; shablonda yoʻq kanal / notoʻgʻri til — 400
+        mvc.perform(json(post(path + "/test"), owner, "{\"channel\":\"SMS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SKIPPED"))
+                .andExpect(jsonPath("$.reason").value("NOT_CONNECTED"));
+        mvc.perform(json(post(path + "/test"), owner, "{\"channel\":\"EMAIL\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SKIPPED"))
+                .andExpect(jsonPath("$.reason").value("NOT_CONFIGURED"));
+        mvc.perform(json(post("/api/platform/message-templates/STAFF_INVITE/test"), owner, "{\"channel\":\"TELEGRAM\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(json(post(path + "/test"), owner, "{\"channel\":\"TELEGRAM\",\"locale\":\"en\"}")).andExpect(status().isBadRequest());
+
+        mvc.perform(get(path + "/log").param("status", "SENT").param("channel", "TELEGRAM").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("SENT"))
+                .andExpect(jsonPath("$[0].test").value(true))
+                .andExpect(jsonPath("$[0].recipientKind").value("ACCOUNT"))
+                .andExpect(jsonPath("$[0].recipientLogin").value("sa-ml-egasi"))
+                .andExpect(jsonPath("$[0].createdBy").value("sa-ml-egasi"))
+                .andExpect(jsonPath("$[?(@.status != 'SENT')]").isEmpty());
+        mvc.perform(get(path + "/log").param("channel", "SMS").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].reason").value("NOT_CONNECTED"))
+                .andExpect(jsonPath("$[?(@.channel != 'SMS')]").isEmpty());
+        mvc.perform(get(path + "/log").param("status", "NOPE").cookie(owner)).andExpect(status().isBadRequest());
+
+        // jurnal faqat qoʻshiladi
+        assertThatThrownBy(() -> jdbc.sql("UPDATE platform.message_log SET status = 'SENT', reason = NULL WHERE template_code = 'INVOICE_ISSUED'")
+                .update()).hasMessageContaining("faqat qoʻshiladi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.message_log WHERE template_code = 'INVOICE_ISSUED'").update())
+                .hasMessageContaining("faqat qoʻshiladi");
+    }
+
+    @Test
+    void billingEventsSendOncePerEnabledChannel() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.SENT);
+        // kanallar holati boshqa testlardan mustaqil: Hisob-faktura — SMS oʻchiq; qolganlari yoqilgan
+        enable("INVOICE_ISSUED", "EMAIL", true);
+        enable("INVOICE_ISSUED", "SMS", false);
+        enable("INVOICE_ISSUED", "TELEGRAM", true);
+        enable("SUSPEND_WARNING", "SMS", true);
+        enable("SUSPEND_WARNING", "TELEGRAM", true);
+        enable("COMPANY_SUSPENDED", "TELEGRAM", true);
+        LocalDate today = today();
+
+        // hisob-faktura yaratildi → Email (sozlanmagan), Telegram (direktorga); SMS oʻchiq — yozuv yoʻq
+        long a = company(owner, "Xabar A");
+        MvcResult inv = mvc.perform(json(post("/api/platform/companies/" + a + "/invoices"), owner,
+                "{\"periodStart\":\"" + today.withDayOfMonth(1) + "\",\"dueDate\":\"" + today.withDayOfMonth(1).plusDays(10) + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        long invoiceId = ((Number) JsonPath.read(inv.getResponse().getContentAsString(), "$.id")).longValue();
+        String number = JsonPath.read(inv.getResponse().getContentAsString(), "$.number");
+        String key = "INVOICE_ISSUED:" + invoiceId;
+        assertThat(rows(key)).containsExactlyInAnyOrder("EMAIL/COMPANY/SKIPPED/NOT_CONFIGURED", "TELEGRAM/EMPLOYEE/SENT/");
+        verify(telegram, atLeastOnce()).send(anyLong(), argThat(t -> t.contains(number) && t.contains("Xabar A") && !t.contains("{")));
+        // takroriy hodisa — yangi yozuv yoʻq
+        events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, a, key, Map.of()));
+        messages.deliver(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, a, key, Map.of()));
+        assertThat(rows(key)).hasSize(2);
+
+        // avto-toʻxtatishdan oldin: muddatdan 13 kun oʻtgan → ertaga toʻxtatiladi (ogohlantirish bosqichi); ikki marta — bitta yozuv
+        long w = company(owner, "Xabar W");
+        LocalDate ws = today.minusDays(23);
+        mvc.perform(json(post("/api/platform/companies/" + w + "/invoices"), owner,
+                "{\"periodStart\":\"" + ws + "\",\"dueDate\":\"" + ws.plusDays(10) + "\"}")).andExpect(status().isOk());
+        assertThat(debtors.warn(today)).isPositive();
+        debtors.warn(today);
+        String wKey = "SUSPEND_WARNING:" + w + ":" + today.plusDays(1);
+        assertThat(rows(wKey)).containsExactlyInAnyOrder("SMS/COMPANY/SKIPPED/NOT_CONNECTED", "TELEGRAM/EMPLOYEE/SENT/");
+
+        // kompaniya toʻxtatildi; Telegram xatosi — FAILED
+        when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.FAILED);
+        long s = company(owner, "Xabar S");
+        LocalDate ss = today.minusDays(60);
+        MvcResult sInv = mvc.perform(json(post("/api/platform/companies/" + s + "/invoices"), owner,
+                "{\"periodStart\":\"" + ss + "\",\"dueDate\":\"" + ss.plusDays(10) + "\"}")).andExpect(status().isOk()).andReturn();
+        long sInvoice = ((Number) JsonPath.read(sInv.getResponse().getContentAsString(), "$.id")).longValue();
+        assertThat(debtors.suspendIfDue(s, today)).isTrue();
+        assertThat(rows("COMPANY_SUSPENDED:" + sInvoice)).contains("TELEGRAM/EMPLOYEE/FAILED/SEND_ERROR");
+        assertThat(debtors.suspendIfDue(s, today)).isFalse();
+        long suspended = rows("COMPANY_SUSPENDED:" + sInvoice).size();
+        messages.deliver(new PlatformMessages.AutoMessage(MessageTemplate.COMPANY_SUSPENDED, s, "COMPANY_SUSPENDED:" + sInvoice, Map.of()));
+        assertThat(rows("COMPANY_SUSPENDED:" + sInvoice)).hasSize((int) suspended);
+
+        // jurnal sahifasi: kompaniya nomi, qabul qiluvchi turi (telefon/chat yoʻq)
+        mvc.perform(get("/api/platform/message-templates/INVOICE_ISSUED/log").param("channel", "TELEGRAM").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.companyName == 'Xabar A')].recipientKind").value(org.hamcrest.Matchers.contains("EMPLOYEE")))
+                .andExpect(jsonPath("$[0].test").value(false));
+    }
+
+    private List<String> rows(String key) {
+        return jdbc.sql("""
+                        SELECT channel || '/' || recipient_kind || '/' || status || '/' || coalesce(reason, '')
+                        FROM platform.message_log WHERE event_key = :k ORDER BY id""")
+                .param("k", key).query(String.class).list();
+    }
+
+    private void enable(String template, String channel, boolean on) {
+        jdbc.sql("UPDATE platform.message_template_text SET enabled = :e WHERE template_code = :t AND channel = :c")
+                .param("e", on).param("t", template).param("c", channel).update();
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent")));
+    }
+
+    private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, Cookie who, String body) {
+        return b.with(csrf()).cookie(who).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private long company(Cookie owner, String name) throws Exception {
+        String tin = String.valueOf(400000000L + (System.nanoTime() % 99999999L));
+        MvcResult made = mvc.perform(json(post("/api/platform/companies"), owner,
+                        "{\"name\":\"" + name + "\",\"tin\":\"" + tin + "\",\"industry\":\"PHARMA\",\"directorName\":\"Direktor\","
+                                + "\"tariff\":\"BUSINESS\",\"trialDays\":14}"))
+                .andExpect(status().isOk()).andReturn();
+        return ((Number) JsonPath.read(made.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private void erpEmployee(String login) {
+        jdbc.sql("""
+                INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                SELECT :l, :l, id, :h, false FROM role WHERE code = 'DIRECTOR'
+                ON CONFLICT DO NOTHING""").param("l", login).param("h", encoder.encode(PASSWORD)).update();
+    }
+
+    private Cookie erpLogin(String login) throws Exception {
+        MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        return cookie(r);
+    }
+
+    /** Platforma xodimi: ERP hisobi (→ platform.account), rol (Egasi — sozlamadan), birinchi kirish (2FA ulash); sessiya qayta ishlatiladi. */
+    private Cookie staff(String login, String role) throws Exception {
+        Cookie known = SESSIONS.get(login);
+        if (known != null) {
+            return known;
+        }
+        erpEmployee(login);
+        if (role != null) {
+            long accountId = jdbc.sql("SELECT id FROM platform.account WHERE login = :l").param("l", login).query(Long.class).single();
+            jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, :r) ON CONFLICT DO NOTHING")
+                    .param("a", accountId).param("r", role).update();
+        }
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (account_id, action, details)
+                SELECT id, 'platform.staffTotpReset', jsonb_build_object('account', id::text) FROM platform.account WHERE login = :l""")
+                .param("l", login).update();
+        MvcResult setup = mvc.perform(post("/api/platform/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(jsonPath("$.status").value("SETUP")).andReturn();
+        String secret = JsonPath.read(setup.getResponse().getContentAsString(), "$.secret");
+        String code = TotpCodes.next(secret);
+        MvcResult ok = mvc.perform(post("/api/platform/totp/confirm").with(csrf()).cookie(cookie(setup)).header("User-Agent", "SinovBrauzer/1.0")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        Cookie session = cookie(ok);
+        SESSIONS.put(login, session);
+        return session;
+    }
+
+    private static Cookie cookie(MvcResult r) {
+        for (String h : r.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("YUZPLUS_SESSION=")) {
+                return new Cookie("YUZPLUS_SESSION", h.substring("YUZPLUS_SESSION=".length(), h.indexOf(';')));
+            }
+        }
+        throw new AssertionError("sessiya yoʻq");
+    }
+}
