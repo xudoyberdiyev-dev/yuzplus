@@ -24,9 +24,9 @@ export function opAccountKinds(kind: OpKind): AccKind[] {
   return kind === "ko" ? ["CASH"] : kind === "bo" ? ["BANK", "TERMINAL"] : ["CASH", "BANK", "TERMINAL"];
 }
 
-/** Kassadan limitdan katta chiqim — Filial rahbari tasdiqlaydi (backend bilan bir xil qoida). */
+/** Kassa yoki bank/Terminal hisobidan limitdan katta chiqim — tasdiqqa tushadi (backend bilan bir xil qoida). */
 export function needsApproval(kind: OpKind, dir: OpDir, amount: string): boolean {
-  return kind === "ko" && dir === "OUT" && amount !== "" && toCents(amount) > toCents(APPROVAL_LIMIT);
+  return kind !== "io" && dir === "OUT" && amount !== "" && toCents(amount) > toCents(APPROVAL_LIMIT);
 }
 
 /** Amaldan keyingi qoldiq: kirim qoʻshiladi, chiqim ayiriladi. */

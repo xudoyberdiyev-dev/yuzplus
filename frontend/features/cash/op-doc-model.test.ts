@@ -30,7 +30,9 @@ describe("op-doc-model", () => {
     expect(needsApproval("ko", "OUT", "2000000.00")).toBe(false);
     expect(needsApproval("ko", "OUT", "2000000.01")).toBe(true);
     expect(needsApproval("ko", "IN", "9000000.00")).toBe(false);
-    expect(needsApproval("bo", "OUT", "9000000.00")).toBe(false);
+    expect(needsApproval("bo", "OUT", "9000000.00")).toBe(true);
+    expect(needsApproval("bo", "OUT", "2000000.00")).toBe(false);
+    expect(needsApproval("io", "OUT", "9000000.00")).toBe(false);
     expect(needsApproval("ko", "OUT", "")).toBe(false);
   });
 

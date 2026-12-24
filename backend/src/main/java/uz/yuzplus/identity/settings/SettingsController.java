@@ -233,7 +233,7 @@ class SettingsController {
 
     /**
      * Q12-5 «Hozirgi taʼsir» (egasi 12.12.2026): arzon hisoblagichlar, oxirgi 30 kun, joriy qiymat bilan; filial filtri — xodim
-     * filiali (barcha filiallar huquqi boʻlsa — hammasi). cashBranchApprove — qoʻlda kiritilgan kassa chiqimlaridan chegaradan
+     * filiali (barcha filiallar huquqi boʻlsa — hammasi). cashBranchApprove — qoʻlda kiritilgan chiqimlardan (istalgan hisob) chegaradan
      * kattalari (tasdiqqa tushadi); cashCloseTolerance — farqi chegaradan katta kun yopishlar (izoh majburiy boʻlgan); pinTries —
      * PIN bloklanishlari (audit {@code pin.locked}).
      */
@@ -246,7 +246,7 @@ class SettingsController {
         LocalDate from = today().minusDays(30);
         long cashOut = jdbc.sql("""
                 SELECT count(*) FROM cash_op o JOIN money_account a ON a.id = o.account_id
-                WHERE a.kind = 'CASH' AND o.direction = 'OUT' AND o.source = 'MANUAL' AND o.status <> 'CANCELLED'
+                WHERE o.direction = 'OUT' AND o.source = 'MANUAL' AND o.status <> 'CANCELLED'
                   AND o.op_date >= :from AND o.amount > :t AND (CAST(:b AS BIGINT) IS NULL OR o.branch_id = :b)""")
                 .param("from", from).param("t", settings.value(SettingKey.cashBranchApprove)).param("b", branch)
                 .query(Long.class).single();

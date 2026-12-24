@@ -31,8 +31,8 @@ import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 
 /**
- * Kassa (KO) va bank / Terminal (BO) operatsiyalari (SPEC 5.5): kirim yoki chiqim, modda bilan. Kassadan 2 000 000 so'mdan katta
- * chiqim «Tasdiqlashda» turadi (cash.approve), qolganlari darhol o'tkaziladi. O'tkazish = bitta tranzaksiya (pul jurnali + hisob
+ * Kassa (KO) va bank / Terminal (BO) operatsiyalari (SPEC 5.5): kirim yoki chiqim, modda bilan. Istalgan hisobdan chegaradan
+ * (standart 2 000 000 so'm) katta chiqim «Tasdiqlashda» turadi (cash.approve), qolganlari darhol o'tkaziladi. O'tkazish = bitta tranzaksiya (pul jurnali + hisob
  * qoldig'i + audit). O'tkazilgan operatsiya faqat sababi bilan bekor qilinadi — bugungi sana bilan teskari yozuv.
  */
 @Service
@@ -111,7 +111,8 @@ class CashOps {
         if (date.isAfter(today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
-        boolean needsApproval = acc.kind() == Accounts.Kind.CASH && r.direction() == Direction.OUT && amount.compareTo(settings.money(SettingKey.cashBranchApprove)) > 0;
+        // SPEC 5.5: chegaradan katta chiqim — hisob turidan qatʼi nazar (kassa, Terminal, bank) tasdiqqa tushadi
+        boolean needsApproval = r.direction() == Direction.OUT && exceedsApprovalLimit(amount);
         long id = insert(actor, acc, r.direction(), r.itemId(), amount, date, blank(r.party()), blank(r.note()), blank(r.baseNo()), OpSource.MANUAL,
                 needsApproval ? OpStatus.PENDING : OpStatus.POSTED);
         if (!needsApproval) {
@@ -208,6 +209,16 @@ class CashOps {
     }
 
     // ===== Tasdiqlash =====
+
+
+    /** Chiqim summasi tasdiq chegarasidan ({@code cashBranchApprove}) katta — kassa/bank chiqimi va koʻchirma uchun bir xil qoida. */
+    boolean exceedsApprovalLimit(Money amount) {
+        return amount.compareTo(approvalLimit()) > 0;
+    }
+
+    Money approvalLimit() {
+        return settings.money(SettingKey.cashBranchApprove);
+    }
 
     @Transactional
     void approve(Actor actor, long id) {

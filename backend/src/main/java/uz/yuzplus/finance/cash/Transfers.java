@@ -21,10 +21,11 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.Authorities;
 
 /**
  * IO — bir filial hisoblari orasida o'tkazma (SPEC 5.5), jumladan «Terminal → bank» va «kassa → bank». Darhol o'tkaziladi: bitta
- * tranzaksiyada chiqim va kirim. Hisoblar id tartibida qulflanadi (deadlock bo'lmaydi). Bekor qilish — bugungi sana bilan teskari.
+ * tranzaksiyada chiqim va kirim. Chegaradan ({@code cashBranchApprove}) katta oʻtkazma — faqat {@code cash.approve} huquqi bilan. Hisoblar id tartibida qulflanadi (deadlock bo'lmaydi). Bekor qilish — bugungi sana bilan teskari.
  */
 @Service
 class Transfers {
@@ -63,6 +64,10 @@ class Transfers {
                 .filter(a -> a.branchId() == r.branchId() && a.active())
                 .orElseThrow(() -> YuzplusException.badRequest("payment.accountUnknown"));
         Money amount = CashOps.parseAmount(r.amount(), "payment.amountInvalid");
+        // SPEC 5.5: chegaradan katta pul harakati — faqat tasdiqlash huquqi (cash.approve) borlar uchun
+        if (ops.exceedsApprovalLimit(amount) && !Authorities.has("cash.approve")) {
+            throw YuzplusException.forbidden("transfer.approveRequired", ops.approvalLimit().format());
+        }
         LocalDate date = r.transferDate() == null ? ops.today() : r.transferDate();
         if (date.isAfter(ops.today())) {
             throw YuzplusException.badRequest("payment.dateFuture");
