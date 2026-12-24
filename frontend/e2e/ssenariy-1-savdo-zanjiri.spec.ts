@@ -130,6 +130,17 @@ async function api(page: Page) {
 
 type Api = Awaited<ReturnType<typeof api>>;
 
+/** Kassir va boshqa rollarda katalog/hisobot API yopiq — tekshiruv alohida CEO sessiyasida (shu brauzer sessiyasiga tegmaydi). */
+async function ceoApi(page: Page): Promise<Api> {
+  const ctx = await page
+    .context()
+    .browser()!
+    .newContext({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000" });
+  const p = await ctx.newPage();
+  await loginHome(p, CEO_LOGIN, CEO_PASSWORD);
+  return api(p);
+}
+
 async function branchId(a: Api): Promise<number> {
   const list = await a.get<{ id: number; name: string }[]>("/api/branches");
   const tsh = list.find((b) => /Toshkent/.test(b.name));
@@ -418,7 +429,7 @@ test("Kassir (cashier.s1): haydovchi pulini qabul qiladi — «Pulni qabul qilis
   await page.getByRole("button", { name: "Pulni qabul qilish" }).dblclick();
   await expect(page.getByText("Pul qabul qilindi").first()).toBeVisible();
 
-  const a = await api(page);
+  const a = await ceoApi(page);
   const { kassa } = await ids(a);
   const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${today()}&to=${today()}`);
   expect(st.moves, "haydovchi puli kassaga bir marta kirgan").toHaveLength(1);
@@ -502,7 +513,7 @@ test("Kassir: mijozdan toʻlov (MT) — summa formatlari, 0 va boʻsh xatolari, 
   await dlg.getByRole("button", { name: "Tasdiqlash", exact: true }).dblclick();
   await expect(page.getByText(/MT-[A-Z]{2,4}-\d{6} tasdiqlandi/).first()).toBeVisible();
 
-  const a = await api(page);
+  const a = await ceoApi(page);
   const { customer, branch } = await ids(a);
   const pays = await a.get<Payment[]>(`/api/payments/customer?branchId=${branch}&customerId=${customer}`);
   const live = pays.filter((p) => p.status !== "CANCELLED");
@@ -515,7 +526,7 @@ test("Kassir: mijozdan toʻlov (MT) — summa formatlari, 0 va boʻsh xatolari, 
 
 test("Kassa kunini yopish: kassir «Jami summa» 40 000,50 → tasdiqqa, CEO tasdiqlaydi", async ({ page }) => {
   await loginHome(page, CASHIER.login, PASSWORD);
-  const a = await api(page);
+  const a = await ceoApi(page);
   const { kassa } = await ids(a);
   await page.goto(`/cash/close?acct=${kassa}`);
   await expect(page.getByRole("heading", { name: "Kassa kunini yopish" })).toBeVisible();
