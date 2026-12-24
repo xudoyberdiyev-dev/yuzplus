@@ -82,6 +82,6 @@
   "notFound": "Hujjat topilmadi",
   "notFoundHint": "U oʻchirilgan yoki havola notoʻgʻri. Roʻyxatga qaytib, qaytadan oching.",
   "selectLoading": "Yuklanmoqda…",
-  "amountInvalid": "Summa notoʻgʻri. Masalan: 1 250 000,50.",
+  "amountInvalid": "Summa notoʻgʻri. Butun qismi koʻpi bilan 16 xona, masalan: 1 250 000,50.",
   "back": "Ortga"
 }
