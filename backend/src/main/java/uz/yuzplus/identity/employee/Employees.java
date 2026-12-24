@@ -321,13 +321,13 @@ public class Employees {
         return get(id);
     }
 
-    /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
     /** Telegram bogʻlanishi (tasdiqlar, xabarlar) va kutilayotgan bogʻlash kodlari bekor qilinadi — xodim qayta bogʻlaydi. */
     private void unlinkTelegram(long employeeId) {
         jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", employeeId).update();
     }
 
+    /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
     private int revokeMobileTokens(long employeeId) {
         return jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'ADMIN'
