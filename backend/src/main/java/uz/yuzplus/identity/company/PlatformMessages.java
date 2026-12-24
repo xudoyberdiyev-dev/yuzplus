@@ -1,6 +1,8 @@
 package uz.yuzplus.identity.company;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -8,10 +10,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -94,20 +97,50 @@ class PlatformMessages implements DisposableBean {
             return pick(locale, latn, cyrl, ru);
         }
 
-        /** Telegram tugmasi oʻzgaruvchilar bilan; tugmasiz — {@code null}. Havola sxemasiz boʻlsa (masalan «100plus.uz») — https:// qoʻshiladi. */
+        /**
+         * Telegram tugmasi oʻzgaruvchilar bilan; tugmasiz yoki havola yaroqsiz boʻlsa — {@code null} (xabar tugmasiz ketadi, matn yetarli).
+         * Havola sxemasiz boʻlsa (masalan «100plus.uz») — https:// qoʻshiladi; yakuniy havola {@link #safeButtonUrl} bilan tekshiriladi.
+         */
         PlatformTelegram.Button button(String locale, Map<String, String> values) {
             if (button == null) {
                 return null;
             }
-            String url = MessageTexts.render(button.url(), values).strip();
-            if (url.isEmpty()) {
-                return null;
-            }
-            if (!url.startsWith("https://") && !url.startsWith("http://")) {
-                url = "https://" + url;
-            }
-            return new PlatformTelegram.Button(MessageTexts.render(pick(locale, button.latn(), button.cyrl(), button.ru()), values), url);
+            return safeButtonUrl(button.url(), values)
+                    .map(url -> new PlatformTelegram.Button(MessageTexts.render(pick(locale, button.latn(), button.cyrl(), button.ru()), values), url))
+                    .orElse(null);
         }
+    }
+
+    /**
+     * Saqlanadigan tugma havolasi: {@code https://…} yoki havola boshida {@code {…_havolasi}} oʻzgaruvchisi; boshqa joyda oʻzgaruvchi, jingalak
+     * qavs va boʻsh joy yoʻq.
+     */
+    static final Pattern BUTTON_URL = Pattern.compile("(https://[^\\s{}]+|\\{[a-z_]+_havolasi}[^\\s{}]*)");
+
+    /**
+     * Yakuniy tugma havolasi: shablon {@link #BUTTON_URL} ga mos, oʻrniga qoʻyilgandan keyin (sxemasiz boʻlsa https:// bilan) — faqat
+     * {@code https}, xost bor, foydalanuvchi qismi va boʻsh joy yoʻq; aks holda boʻsh.
+     */
+    static Optional<String> safeButtonUrl(String template, Map<String, String> values) {
+        if (template == null || !BUTTON_URL.matcher(template.strip()).matches()) {
+            return Optional.empty();
+        }
+        String url = MessageTexts.render(template.strip(), values).strip();
+        if (url.isEmpty() || url.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || Character.isISOControl(c))) {
+            return Optional.empty();
+        }
+        if (url.indexOf(':') < 0) {
+            url = "https://" + url;
+        }
+        try {
+            URI uri = new URI(url);
+            if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getHost().isBlank() || uri.getRawUserInfo() != null) {
+                return Optional.empty();
+            }
+        } catch (URISyntaxException e) {
+            return Optional.empty();
+        }
+        return Optional.of(url);
     }
 
     /** Saqlangan tugma (uz-Cyrl — samarali: yozilmagan boʻlsa lotinchadan). */
@@ -123,8 +156,14 @@ class PlatformMessages implements DisposableBean {
 
     static final String[] LOCALES = {"uz-Latn", "uz-Cyrl", "ru"};
 
-    /** Bir vaqtda yuboriladigan avtomatik xabarlar soni (har biri platforma + kompaniya ulanishini band qiladi). */
+    /**
+     * Bir vaqtda yuboriladigan avtomatik xabarlar soni. Har bir ish koʻpi bilan 2 ta ulanish oladi: platforma ulanishi (butun ish davomida)
+     * va kompaniya ulanishi (direktorlarni oʻqish va har yuborish — alohida, ketma-ket yangi tranzaksiyada); jami ≤ 2 × WORKERS.
+     */
     static final int WORKERS = 2;
+
+    /** Navbatdagi (hali boshlanmagan) xabarlar chegarasi; toʻlsa yangi xabar rad etiladi va logga yoziladi. */
+    static final int QUEUE = 1000;
 
     private final JdbcClient jdbc;
     private final TransactionTemplate newTx;
@@ -132,7 +171,8 @@ class PlatformMessages implements DisposableBean {
     private final PlatformTelegram telegram;
     private final boolean autoSend;
     private final String payLink;
-    private final ExecutorService pool = Executors.newFixedThreadPool(WORKERS, Thread.ofVirtual().name("platforma-xabar-", 0).factory());
+    private final ThreadPoolExecutor pool = new ThreadPoolExecutor(WORKERS, WORKERS, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE),
+            Thread.ofVirtual().name("platforma-xabar-", 0).factory(), new ThreadPoolExecutor.AbortPolicy());
 
     PlatformMessages(JdbcClient jdbc, PlatformTransactionManager txManager, PlatformMailer mailer, PlatformTelegram telegram,
             @Value("${yuzplus.platform.messages.auto-send:false}") boolean autoSend, @Value("${yuzplus.telegram.app-url:}") String appUrl) {
@@ -165,7 +205,8 @@ class PlatformMessages implements DisposableBean {
         try {
             pool.execute(() -> deliverQuietly(event));
         } catch (RejectedExecutionException e) {
-            log.warn("Platforma xabari {} ({}): navbatga qoʻyilmadi — dastur toʻxtamoqda", event.template(), event.eventKey());
+            log.warn("Platforma xabari {} ({}): navbatga qoʻyilmadi — {}", event.template(), event.eventKey(),
+                    pool.isShutdown() ? "dastur toʻxtamoqda" : "navbat toʻla (" + QUEUE + ")");
         }
     }
 
@@ -182,7 +223,8 @@ class PlatformMessages implements DisposableBean {
     public void destroy() throws InterruptedException {
         pool.shutdown();
         if (!pool.awaitTermination(10, TimeUnit.SECONDS)) {
-            pool.shutdownNow();
+            int dropped = pool.shutdownNow().size();
+            log.warn("Platforma xabarlari: dastur toʻxtamoqda — navbatdagi {} ta xabar yuborilmadi", dropped);
         }
     }
 
@@ -233,11 +275,21 @@ class PlatformMessages implements DisposableBean {
             return;
         }
         String body = MessageTexts.render(text.in(d.locale()), values);
-        PlatformTelegram.Button button = text.button(d.locale(), values);
+        PlatformTelegram.Button button = buttonOrWarn(text, d.locale(), values, e.template(), e.eventKey());
         for (long id : d.ids()) {
             PlatformTelegram.Outcome o = TenantContext.callAs(tenant, () -> newTx.execute(s -> send(id, body, button)));
             insert(e, Channel.TELEGRAM, "EMPLOYEE", id, result(o));
         }
+    }
+
+    /** Tugma; havola yaroqsiz boʻlsa — tugmasiz va log (faqat shablon va hodisa kaliti — havola va shaxsiy maʼlumot yozilmaydi). */
+    private static PlatformTelegram.Button buttonOrWarn(Text text, String locale, Map<String, String> values, MessageTemplate template,
+            String eventKey) {
+        PlatformTelegram.Button button = text.button(locale, values);
+        if (button == null && text.button() != null) {
+            log.warn("Platforma xabari {} ({}): tugma havolasi yaroqsiz — xabar tugmasiz yuboriladi", template, eventKey);
+        }
+        return button;
     }
 
     private PlatformTelegram.Outcome send(long employeeId, String body, PlatformTelegram.Button button) {
@@ -328,7 +380,7 @@ class PlatformMessages implements DisposableBean {
         String body = prefix + MessageTexts.render(text.in(locale), MessageTemplate.SAMPLE);
         Map<String, String> sample = new HashMap<>(MessageTemplate.SAMPLE);
         sample.put("tolov_havolasi", payLink);
-        PlatformTelegram.Button button = text.button(locale, sample);
+        PlatformTelegram.Button button = buttonOrWarn(text, locale, sample, template, "sinov");
         PlatformTelegram.Outcome o = TenantContext.callAs(Tenant.DEFAULT, () -> newTx.execute(s -> send(employee.get(), body, button)));
         return result(o);
     }

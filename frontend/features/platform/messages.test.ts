@@ -5,6 +5,7 @@ import {
   MESSAGE_CHANNELS,
   TEMPLATE_GROUPS,
   autoCyrl,
+  buttonFinalUrl,
   draftErrors,
   draftOf,
   insertAt,
@@ -179,5 +180,33 @@ describe("SA4-2 sinov natijasi va jurnal holati", () => {
     expect(sendStatusTone("FAILED")).toBe("danger");
     expect(sendStatusTone("SKIPPED")).toBe("neutral");
     expect(LANG_LOCALE).toEqual({ latn: "uz-Latn", cyrl: "uz-Cyrl", ru: "ru" });
+  });
+});
+
+describe("buttonFinalUrl", () => {
+  const sample = { tolov_havolasi: "100plus.uz/pay/0412", kompaniya_nomi: "Shifo-Nur" };
+  it("yakuniy havola — namuna qiymati bilan, sxemasiz boʻlsa https://", () => {
+    expect(buttonFinalUrl("{tolov_havolasi}", sample)).toBe("https://100plus.uz/pay/0412");
+    expect(buttonFinalUrl("{tolov_havolasi}?a=1", sample)).toBe("https://100plus.uz/pay/0412?a=1");
+    expect(buttonFinalUrl(" https://100plus.uz/tarif ", sample)).toBe("https://100plus.uz/tarif");
+  });
+  it("faqat …_havolasi oʻzgaruvchisi va faqat boshida; https, xost, boʻsh joysiz", () => {
+    for (const bad of [
+      "http://a.uz",
+      "javascript:alert(1)",
+      "100plus.uz",
+      "https://a.uz/ b",
+      "{kompaniya_nomi}",
+      "https://a.uz/{tolov_havolasi}",
+      "x{tolov_havolasi}",
+      "{nomalum_havolasi}",
+      "https://",
+      "https://foydalanuvchi@a.uz",
+    ]) {
+      expect(buttonFinalUrl(bad, sample), bad).toBeNull();
+    }
+    for (const value of ["javascript:alert(1)", "http://a.uz", "https://a b.uz", "https://u:p@a.uz", ""]) {
+      expect(buttonFinalUrl("{tolov_havolasi}", { tolov_havolasi: value }), value).toBeNull();
+    }
   });
 });

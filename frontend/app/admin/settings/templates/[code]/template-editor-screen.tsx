@@ -18,6 +18,7 @@ import {
   BUTTON_TEXT_MAX,
   SMS_MAX_PARTS,
   autoCyrl,
+  buttonFinalUrl,
   draftErrors,
   draftOf,
   insertAt,
@@ -238,6 +239,7 @@ function Editor({
   const buttonError = fieldError("button");
   const buttonUrlError = fieldError("buttonUrl");
   const buttonText = renderSample(fieldValue(current, lang, "button").trim(), detail.sample);
+  const buttonUrl = buttonFinalUrl(current.buttonUrl, detail.sample);
 
   return (
     <>
@@ -463,13 +465,18 @@ function Editor({
             <p className="whitespace-pre-wrap break-words text-body" data-testid="template-preview">
               {rendered}
             </p>
-            {telegram && buttonText && current.buttonUrl.trim() ? (
-              <span
-                data-testid="template-preview-button"
-                className="flex h-[32px] items-center justify-center rounded-control bg-info-bg px-[12px] text-body font-medium text-info"
-              >
-                {buttonText}
-              </span>
+            {telegram && buttonText && buttonUrl ? (
+              <>
+                <span
+                  data-testid="template-preview-button"
+                  className="flex h-[32px] items-center justify-center rounded-control bg-info-bg px-[12px] text-body font-medium text-info"
+                >
+                  {buttonText}
+                </span>
+                <span data-testid="template-preview-url" className="break-all text-caption text-text-secondary">
+                  {buttonUrl}
+                </span>
+              </>
             ) : null}
           </div>
         </aside>

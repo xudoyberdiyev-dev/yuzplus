@@ -102,8 +102,33 @@ export interface DraftText {
   buttonUrl: string;
 }
 
-/** Tugma havolasi: https:// yoki oʻzgaruvchi bilan, boʻsh joysiz (backend bilan bir xil). */
-const BUTTON_URL = /^(https:\/\/|\{[a-z_]+\})\S*$/;
+/**
+ * Tugma havolasi (backend `PlatformMessages.BUTTON_URL` bilan bir xil): `https://…` yoki havola boshida `{…_havolasi}` oʻzgaruvchisi;
+ * boshqa joyda oʻzgaruvchi, jingalak qavs va boʻsh joy yoʻq.
+ */
+const BUTTON_URL = /^(?:https:\/\/[^\s{}]+|\{[a-z_]+_havolasi\}[^\s{}]*)$/;
+/** Yakuniy havolada boʻlmasligi kerak boʻlgan belgilar (backend `java.net.URI` ularni rad etadi). */
+const URL_FORBIDDEN = /[\s\u00a0{}<>"`\\|^]/;
+
+/**
+ * Yakuniy tugma havolasi namuna qiymatlari bilan (sxemasiz boʻlsa https:// qoʻshiladi): faqat https, xost bor, foydalanuvchi qismi va
+ * boʻsh joy yoʻq; yaroqsiz — `null` (backend bilan bir xil qoida).
+ */
+export function buttonFinalUrl(template: string, sample: Record<string, string>): string | null {
+  const tpl = template.trim();
+  if (!BUTTON_URL.test(tpl)) return null;
+  let url = renderSample(tpl, sample).trim();
+  if (url === "" || URL_FORBIDDEN.test(url)) return null;
+  if (!url.includes(":")) url = `https://${url}`;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.hostname === "" || parsed.username !== "" || parsed.password !== "") return null;
+    if (!url.toLowerCase().startsWith("https://")) return null;
+  } catch {
+    return null;
+  }
+  return url;
+}
 /** Backend bilan bir xil: tugma matni koʻpi bilan 40 belgi. */
 export const BUTTON_TEXT_MAX = 40;
 
@@ -176,7 +201,7 @@ export function draftErrors(draft: Draft, allowed: readonly string[], sample: Re
       }
       const bad = unknownVariables(value, allowed);
       if (bad.length > 0) errors.push({ kind: "unknownVariable", channel, lang, field, variable: bad[0]! });
-      if (field === "buttonUrl" && !BUTTON_URL.test(value.trim())) {
+      if (field === "buttonUrl" && buttonFinalUrl(value, sample) === null) {
         errors.push({ kind: "buttonUrl", channel, lang, field });
         continue;
       }

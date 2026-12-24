@@ -34,6 +34,7 @@
     "blExport": "Excelʼга экспорт",
     "blSoonText": "Click, Payme, Uzum орқали онлайн тўлов ва э-фактура юбориш. Ҳозирча тўловлар қўлда киритилади.",
     "chEMAIL": "Email",
+    "tplErrButtonUrl": "Ҳавола https:// ёки ҳавола ўзгарувчиси (…_havolasi) билан бошлансин, бўш жойсиз. Ҳаволани тузатинг.",
     "perm_companies_export": "Excelʼга экспорт"
   },
   "assets": {

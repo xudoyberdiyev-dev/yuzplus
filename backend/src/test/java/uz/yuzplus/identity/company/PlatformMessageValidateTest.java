@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import uz.yuzplus.identity.company.MessageTemplate.Channel;
 import uz.yuzplus.identity.company.PlatformMessageController.MessageButtonUpdate;
@@ -69,7 +70,11 @@ class PlatformMessageValidateTest {
             assertThatThrownBy(() -> PlatformMessageController.button(bad))
                     .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("msgTemplate.buttonIncomplete"));
         }
-        for (String url : new String[] {"http://a.uz", "javascript:alert(1)", "100plus.uz", "https://a.uz/ b"}) {
+        assertThat(PlatformMessageController.button(new MessageButtonUpdate("Toʻlash", null, "Оплатить", "{kirish_havolasi}/x?a=1")).url())
+                .isEqualTo("{kirish_havolasi}/x?a=1");
+        for (String url : new String[] {"http://a.uz", "javascript:alert(1)", "100plus.uz", "https://a.uz/ b", "{kompaniya_nomi}",
+                "https://a.uz/{tolov_havolasi}", "x{tolov_havolasi}", "{nomalum_havolasi}", "https://", "https://foydalanuvchi@a.uz",
+                "{tolov_havolasi}{kirish_havolasi}"}) {
             assertThatThrownBy(() -> PlatformMessageController.button(new MessageButtonUpdate("Toʻlash", null, "Оплатить", url)))
                     .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("msgTemplate.buttonUrl"));
         }
@@ -77,5 +82,21 @@ class PlatformMessageValidateTest {
                 new MessageButtonUpdate("Toʻlash {summ}", null, "Оплатить", "{tolov_havolasi}"));
         assertThatThrownBy(() -> PlatformMessageController.validate(MessageTemplate.SUSPEND_WARNING, Channel.TELEGRAM, tg))
                 .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("msgTemplate.unknownVariable"));
+    }
+
+    /** Yakuniy havola: faqat https, xost bor, boʻsh joy va foydalanuvchi qismi yoʻq; sxemasiz qiymatga https:// qoʻshiladi. */
+    @Test
+    void safeButtonUrl() {
+        assertThat(PlatformMessages.safeButtonUrl("{tolov_havolasi}", Map.of("tolov_havolasi", "100plus.uz/pay/1"))).contains("https://100plus.uz/pay/1");
+        assertThat(PlatformMessages.safeButtonUrl("{tolov_havolasi}/x", Map.of("tolov_havolasi", "https://app.100plus.uz")))
+                .contains("https://app.100plus.uz/x");
+        assertThat(PlatformMessages.safeButtonUrl("https://100plus.uz/tarif", Map.of())).contains("https://100plus.uz/tarif");
+        for (String value : new String[] {"javascript:alert(1)", "http://a.uz", "https://a b.uz", "https://a.uz\u00a0", "", "https://",
+                "https://u:p@a.uz", "data:text/html,x", "https://a.uz/\nx"}) {
+            assertThat(PlatformMessages.safeButtonUrl("{tolov_havolasi}", Map.of("tolov_havolasi", value))).as(value).isEmpty();
+        }
+        assertThat(PlatformMessages.safeButtonUrl("{tolov_havolasi}", Map.of())).isEmpty();
+        assertThat(PlatformMessages.safeButtonUrl("{kompaniya_nomi}", Map.of("kompaniya_nomi", "a.uz"))).isEmpty();
+        assertThat(PlatformMessages.safeButtonUrl(null, Map.of())).isEmpty();
     }
 }

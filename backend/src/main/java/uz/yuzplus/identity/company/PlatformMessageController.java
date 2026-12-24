@@ -80,7 +80,7 @@ class PlatformMessageController {
             @Schema(nullable = true, description = "Faqat Telegram: xabar ostidagi tugma; null — tugmasiz") MessageButton button) {}
 
     record MessageButton(String textLatn, String textCyrl, String textRu,
-            @Schema(description = "https://… yoki oʻzgaruvchi bilan boshlanadi ({tolov_havolasi})") String url,
+            @Schema(description = "https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi})") String url,
             @Schema(description = "uz-Cyrl matni lotinchadan avtomatik") boolean textCyrlAuto) {}
 
     record MessageButtonUpdate(@Size(max = BUTTON_TEXT_MAX) String textLatn,
@@ -498,9 +498,10 @@ class PlatformMessageController {
         }
     }
 
-    private static final java.util.regex.Pattern BUTTON_URL = java.util.regex.Pattern.compile("(https://|\\{[a-z_]+})\\S*");
-
-    /** Tugma: toʻliq (havola + oʻzbekcha va ruscha matn) yoki umuman yoʻq; havola — https:// yoki oʻzgaruvchi bilan, boʻsh joysiz. */
+    /**
+     * Tugma: toʻliq (havola + oʻzbekcha va ruscha matn) yoki umuman yoʻq; havola — {@code https://…} yoki boshida {@code {…_havolasi}}
+     * ({@link PlatformMessages#BUTTON_URL}), namuna qiymatlari bilan yakuniy havola ham yaroqli boʻlishi kerak.
+     */
     static Button button(MessageButtonUpdate b) {
         if (b == null) {
             return null;
@@ -515,7 +516,7 @@ class PlatformMessageController {
         if (latn == null || ru == null || url == null) {
             throw YuzplusException.badRequest("msgTemplate.buttonIncomplete");
         }
-        if (!BUTTON_URL.matcher(url).matches()) {
+        if (PlatformMessages.safeButtonUrl(url, MessageTemplate.SAMPLE).isEmpty()) {
             throw YuzplusException.badRequest("msgTemplate.buttonUrl");
         }
         return new Button(latn, cyrl == null || cyrl.equals(MessageTexts.toCyrl(latn)) ? null : cyrl, ru, url);
