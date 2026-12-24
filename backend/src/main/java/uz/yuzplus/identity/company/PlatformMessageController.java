@@ -78,7 +78,9 @@ class PlatformMessageController {
             List<MessageTemplateText> texts, @Schema(nullable = true) Instant updatedAt, @Schema(nullable = true) String updatedBy) {}
 
     record MessageTextUpdate(@NotBlank String channel, boolean enabled,
-            @Size(max = 200) String subjectLatn, @Size(max = 200) String subjectCyrl, @Size(max = 200) String subjectRu,
+            @Schema(nullable = true, description = "Faqat Email (majburiy)") @Size(max = 200) String subjectLatn,
+            @Schema(nullable = true, description = "Faqat Email; boʻsh — avtomatik") @Size(max = 200) String subjectCyrl,
+            @Schema(nullable = true, description = "Faqat Email (majburiy)") @Size(max = 200) String subjectRu,
             @NotBlank @Size(max = 4000) String bodyLatn,
             @Schema(nullable = true, description = "Boʻsh yoki null — lotinchadan avtomatik") @Size(max = 4000) String bodyCyrl,
             @NotBlank @Size(max = 4000) String bodyRu) {}
@@ -140,7 +142,7 @@ class PlatformMessageController {
     @PreAuthorize("@platformAdmins.can('settings.manage')")
     @Operation(summary = "SA4: xabar shablonlari", description = "Guruhlar, kanallar (yoqilgani), oxirgi oʻzgarish; kanal holatlari "
             + "(SMS — provayder ulanmagan, Email — sozlanmagan, Telegram — bot tokeni boʻyicha) va avtomatik yuborish (standart oʻchiq).")
-    MessageTemplateList list() {
+    MessageTemplateList messageTemplates() {
         record Head(String code, String group, Instant at, String by) {}
         record Ch(String code, String channel, boolean enabled, boolean custom) {}
         return TenantContext.callPlatform(() -> {
@@ -180,7 +182,7 @@ class PlatformMessageController {
     @GetMapping("/{code}")
     @PreAuthorize("@platformAdmins.can('settings.manage')")
     @Operation(summary = "SA4: shablon", description = "Kanal boʻyicha matnlar (uz-Latn, uz-Cyrl, ru; Email — mavzu bilan), oʻzgaruvchilar va namuna.")
-    MessageTemplateDetail get(@PathVariable String code) {
+    MessageTemplateDetail messageTemplate(@PathVariable String code) {
         MessageTemplate template = template(code);
         return TenantContext.callPlatform(() -> detail(template));
     }
@@ -207,7 +209,7 @@ class PlatformMessageController {
     @PreAuthorize("@platformAdmins.can('settings.manage')")
     @Operation(summary = "SA4: shablonni saqlash", description = "Barcha kanallar bir soʻrovda; kamida bittasi yoqilgan. Roʻyxatda yoʻq oʻzgaruvchi — 400. "
             + "Standart bilan bir xil matn — standart sifatida saqlanadi; uz-Cyrl boʻsh — lotinchadan avtomatik. Eski versiya — 409. Auditga yoziladi.")
-    MessageTemplateDetail update(@PathVariable String code, @Valid @RequestBody MessageTemplateUpdate body, HttpServletRequest request) {
+    MessageTemplateDetail updateMessageTemplate(@PathVariable String code, @Valid @RequestBody MessageTemplateUpdate body, HttpServletRequest request) {
         MessageTemplate template = template(code);
         long me = admins.currentAccountId();
         return TenantContext.callPlatform(() -> tx.execute(st -> {
@@ -271,7 +273,7 @@ class PlatformMessageController {
     @PostMapping("/{code}/reset")
     @PreAuthorize("@platformAdmins.can('settings.manage')")
     @Operation(summary = "SA4: standart matnga qaytarish", description = "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Auditga yoziladi.")
-    MessageTemplateDetail reset(@PathVariable String code, HttpServletRequest request) {
+    MessageTemplateDetail resetMessageTemplate(@PathVariable String code, HttpServletRequest request) {
         MessageTemplate template = template(code);
         long me = admins.currentAccountId();
         return TenantContext.callPlatform(() -> tx.execute(st -> {

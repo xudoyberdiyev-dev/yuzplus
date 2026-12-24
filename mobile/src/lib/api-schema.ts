@@ -7452,6 +7452,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: xabar shablonlari
+         * @description Guruhlar, kanallar (yoqilgani), oxirgi oʻzgarish; kanal holatlari (SMS — provayder ulanmagan, Email — sozlanmagan, Telegram — bot tokeni boʻyicha) va avtomatik yuborish (standart oʻchiq).
+         */
+        get: operations["messageTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: shablon
+         * @description Kanal boʻyicha matnlar (uz-Latn, uz-Cyrl, ru; Email — mavzu bilan), oʻzgaruvchilar va namuna.
+         */
+        get: operations["messageTemplate"];
+        /**
+         * SA4: shablonni saqlash
+         * @description Barcha kanallar bir soʻrovda; kamida bittasi yoqilgan. Roʻyxatda yoʻq oʻzgaruvchi — 400. Standart bilan bir xil matn — standart sifatida saqlanadi; uz-Cyrl boʻsh — lotinchadan avtomatik. Eski versiya — 409. Auditga yoziladi.
+         */
+        put: operations["updateMessageTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA4: standart matnga qaytarish
+         * @description Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Auditga yoziladi.
+         */
+        post: operations["resetMessageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/password/forgot": {
         parameters: {
             query?: never;
@@ -18934,6 +18998,15 @@ export interface components {
                 [key: string]: number;
             };
         };
+        MessageChannelState: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /**
+             * @description READY — yuborishga tayyor; NOT_CONFIGURED — xizmat sozlanmagan (Email, Telegram tokeni); NOT_CONNECTED — provayder ulanmagan (SMS, egasi qarori)
+             * @enum {string}
+             */
+            state: "READY" | "NOT_CONFIGURED" | "NOT_CONNECTED";
+        };
         MessageFile: {
             audio: boolean;
             contentType: string;
@@ -18984,6 +19057,85 @@ export interface components {
             taskTitle?: string;
             /** Format: int64 */
             threadId: number;
+        };
+        MessageTemplateChannel: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            enabled: boolean;
+        };
+        MessageTemplateDetail: {
+            code: string;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
+            /** @description Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish */
+            payment: boolean;
+            /** @description Koʻrinish namunasi qiymatlari */
+            sample: {
+                [key: string]: string;
+            };
+            texts: components["schemas"]["MessageTemplateText"][];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            /** @description Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …) */
+            variables: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTemplateList: {
+            /** @description Avtomatik yuborish yoqilganmi (standart — yoʻq) */
+            autoSend: boolean;
+            channelStates: components["schemas"]["MessageChannelState"][];
+            templates: components["schemas"]["MessageTemplateRow"][];
+        };
+        MessageTemplateRow: {
+            channels: components["schemas"]["MessageTemplateChannel"][];
+            code: string;
+            /** @description Kamida bitta matn standartdan farq qiladi */
+            custom: boolean;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description Oxirgi oʻzgartirgan login */
+            updatedBy?: string;
+        };
+        MessageTemplateText: {
+            bodyCyrl: string;
+            bodyLatn: string;
+            bodyRu: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /** @description Matn standartdan farq qiladi */
+            custom: boolean;
+            /** @description uz-Cyrl lotinchadan avtomatik (alohida yozilmagan) */
+            cyrlAuto: boolean;
+            enabled: boolean;
+            /** @description Faqat Email */
+            subjectCyrl?: string;
+            /** @description Faqat Email */
+            subjectLatn?: string;
+            /** @description Faqat Email */
+            subjectRu?: string;
+        };
+        MessageTemplateUpdate: {
+            texts: components["schemas"]["MessageTextUpdate"][];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTextUpdate: {
+            /** @description Boʻsh yoki null — lotinchadan avtomatik */
+            bodyCyrl?: string;
+            bodyLatn: string;
+            bodyRu: string;
+            channel: string;
+            enabled: boolean;
+            /** @description Faqat Email; boʻsh — avtomatik */
+            subjectCyrl?: string;
+            /** @description Faqat Email (majburiy) */
+            subjectLatn?: string;
+            /** @description Faqat Email (majburiy) */
+            subjectRu?: string;
         };
         MigrationApplyRequest: {
             sheets: components["schemas"]["SheetPlan"][];
@@ -36481,6 +36633,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformMe"];
+                };
+            };
+        };
+    };
+    messageTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateList"];
+                };
+            };
+        };
+    };
+    messageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    updateMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    resetMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
                 };
             };
         };
