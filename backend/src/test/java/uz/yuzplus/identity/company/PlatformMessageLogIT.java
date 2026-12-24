@@ -31,6 +31,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -209,6 +210,7 @@ class PlatformMessageLogIT {
 
     /** Soʻrov Telegram javobini kutmaydi: bot «osilib» tursa ham hisob-faktura darhol yaratiladi, jurnal yozuvi yuborilgach saqlanadi. */
     @Test
+    @Timeout(90)
     void autoMessageIsSentInBackground() throws Exception {
         Cookie owner = staff("sa-ml-egasi", null);
         CountDownLatch entered = new CountDownLatch(1);
@@ -239,6 +241,7 @@ class PlatformMessageLogIT {
 
     /** Bir hodisani ikki oqim bir vaqtda yetkazsa — Telegram bir marta, jurnalda bitta yozuv (maslahat qulfi + mavjudlik tekshiruvi). */
     @Test
+    @Timeout(90)
     void parallelDeliverSendsOnce() throws Exception {
         Cookie owner = staff("sa-ml-egasi", null);
         when(telegram.configured()).thenReturn(true);
@@ -247,7 +250,7 @@ class PlatformMessageLogIT {
             return PlatformTelegram.Outcome.SENT;
         });
         enable("INVOICE_ISSUED", "TELEGRAM", true);
-        long c = company(owner, "Xabar P");
+        long c = sharedCompany(owner);
         String marker = "PAR-" + System.nanoTime();
         String key = "INVOICE_ISSUED:parallel:" + marker;
         PlatformMessages.AutoMessage event = new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key,
@@ -278,6 +281,7 @@ class PlatformMessageLogIT {
 
     /** Telegram tugmasi: matn kompaniya tilida, havola oʻzgaruvchidan (sxemasiz boʻlsa https://) — tugmali yuborish. */
     @Test
+    @Timeout(90)
     void telegramButtonIsSent() throws Exception {
         Cookie owner = staff("sa-ml-egasi", null);
         when(telegram.configured()).thenReturn(true);
@@ -287,7 +291,7 @@ class PlatformMessageLogIT {
                 UPDATE platform.message_template_text SET button_text_latn = 'Toʻlash', button_text_ru = 'Оплатить', button_url = '{tolov_havolasi}'
                 WHERE template_code = 'INVOICE_ISSUED' AND channel = 'TELEGRAM'""").update();
         try {
-            long c = company(owner, "Xabar T");
+            long c = sharedCompany(owner);
             String key = "INVOICE_ISSUED:button:" + System.nanoTime();
             messages.deliver(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key, Map.of()));
             verify(telegram).send(anyLong(), anyString(),
@@ -322,6 +326,16 @@ class PlatformMessageLogIT {
 
     private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, Cookie who, String body) {
         return b.with(csrf()).cookie(who).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private static volatile Long shared;
+
+    /** Yangi kompaniya sxemasi qimmat (migratsiyalar) — tugma va parallel testlari bitta kompaniyadan foydalanadi. */
+    private long sharedCompany(Cookie owner) throws Exception {
+        if (shared == null) {
+            shared = company(owner, "Xabar Umumiy");
+        }
+        return shared;
     }
 
     private long company(Cookie owner, String name) throws Exception {
