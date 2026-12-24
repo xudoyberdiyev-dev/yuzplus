@@ -151,6 +151,9 @@ class ReconActIT {
         mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"DIFF\",\"theirBalance\":\"500.00\"}")).andExpect(status().isBadRequest());
         mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DIFF\",\"theirBalance\":\"1E-99999999\",\"note\":\"x\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("recon.theirRequired"));
+        mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(acc).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"DIFF\",\"theirBalance\":\"500.00\",\"note\":\"Qaytarish hisobga olinmagan\",\"evidence\":\"VZ-12 xati\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.head.status").value("DIFF"))

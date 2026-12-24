@@ -2,8 +2,11 @@ package uz.yuzplus.shared.money;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -86,6 +89,18 @@ class MoneyTest {
         assertThatThrownBy(() -> Money.of("1E999999999")).isInstanceOf(Money.OutOfRange.class);
         assertThat(Money.of(1).fitsColumn()).isTrue();
         assertThat(new Money(new BigDecimal("1E16")).fitsColumn()).isFalse();
+    }
+
+    @Test
+    void ofRejectsExtremeScaleQuickly() {
+        // juda koʻp kasr xona (yoki daraja) — yaxlitlashdan oldin darhol rad etiladi
+        for (String bad : List.of("1E-99999999", "-5E-2147483647", "1e-999999", "0.000000000000000000000000000000000001", "1E+40")) {
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> assertThatThrownBy(() -> Money.of(bad))
+                    .isInstanceOf(Money.OutOfRange.class).isInstanceOf(NumberFormatException.class));
+        }
+        // oddiy daraja yozuvi va bazadan oʻqilgan koʻp kasrli qiymat (masalan, AVG) ishlayveradi
+        assertThat(Money.of("1E+3").amount()).isEqualByComparingTo("1000.00");
+        assertThat(Money.of("1.2500000000000000").amount()).isEqualByComparingTo("1.25");
     }
 
     @Test
