@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Ikkinchi qavat himoyasi (SA0-4, reja 2.2 va 7a-11): har kompaniyaga alohida baza roli ({@link Tenant#dbRole()}), unga
- * faqat oʻz sxemasi, {@code ext} va platformaning ikki texnik jadvali (sessiyalar, kirish chegarasi — biznes maʼlumoti yoʻq).
+ * faqat oʻz sxemasi, {@code ext} va kompaniya doirasidagi platforma funksiyalari (platforma jadvallari — hech biri).
  * {@link TenantDataSource} har ulanishda shu rolni oʻrnatadi: dastur kodida xato boʻlsa ham baza boshqa kompaniya jadvalini
  * bermaydi ({@code permission denied}).
  *
@@ -47,7 +47,7 @@ public final class TenantRoles {
      * Himoya maqsadi — koddagi xato (boshqa sxemaga murojaat); SQL inyeksiyasiga qarshi emas ({@code RESET ROLE}).
      */
     public boolean secondLayer() {
-        return enabled;
+        return enabled && TenantContext.strict();
     }
 
     /**
@@ -120,8 +120,13 @@ public final class TenantRoles {
                 "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA " + s + " TO " + r,
                 "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA " + s + ", " + Tenant.EXT_SCHEMA + " TO " + r,
                 "GRANT USAGE ON SCHEMA platform TO " + r,
-                "GRANT SELECT, INSERT, UPDATE, DELETE ON platform.spring_session, platform.spring_session_attributes, "
-                        + "platform.login_throttle TO " + r));
+                // seanslar va kirish chegarasi — faqat platforma darajasida (Spring Session: PlatformSessionConfig, ilova kodi:
+                // TenantRoles.platform yoki kompaniya doirasidagi funksiyalar P14); avvalgi versiyada berilgan ruxsat ham olinadi
+                "REVOKE ALL ON platform.spring_session, platform.spring_session_attributes, platform.login_throttle FROM " + r,
+                // P14: kompaniya doirasidagi platforma funksiyalari (PUBLIC dan olingan)
+                "DO $$ BEGIN IF to_regprocedure('platform.company_sessions(text,bigint,text,boolean)') IS NOT NULL THEN "
+                        + "EXECUTE 'GRANT EXECUTE ON FUNCTION platform.company_sessions(text, bigint, text, boolean), "
+                        + "platform.revoke_account_tokens(bigint, text) TO " + r + "'; END IF; END $$"));
         log.info("Kompaniya {} baza roli {} tayyor", tenant.companyId(), r);
     }
 

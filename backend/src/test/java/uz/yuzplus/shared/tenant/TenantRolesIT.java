@@ -46,7 +46,7 @@ class TenantRolesIT {
             st.execute("CREATE SCHEMA platform");
             st.execute("CREATE TABLE platform.account (id bigint PRIMARY KEY, login text NOT NULL)");
             st.execute("INSERT INTO platform.account VALUES (1, 'egasi')");
-            st.execute("CREATE TABLE platform.spring_session (primary_id text PRIMARY KEY, principal_name text)");
+            st.execute("CREATE TABLE platform.spring_session (primary_id text PRIMARY KEY, principal_name text, session_id text)");
             st.execute("CREATE TABLE platform.spring_session_attributes (session_primary_id text, attribute_name text)");
             st.execute("CREATE TABLE platform.login_throttle (login text PRIMARY KEY)");
             st.execute("CREATE TABLE public.item (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, code text UNIQUE, owner text NOT NULL)");
@@ -92,11 +92,43 @@ class TenantRolesIT {
             assertThatThrownBy(() -> TenantContext.callAs(A, () -> one(ds, "SELECT login FROM platform.account")))
                     .hasStackTraceContaining("permission denied");
             assertThat(TenantContext.callPlatform(() -> one(ds, "SELECT login FROM platform.account"))).isEqualTo("egasi");
-            // sessiyalar jadvali — kompaniya rolida ham (kirish va parol almashtirish soʻrovlari)
-            assertThat(TenantContext.callAs(B, () -> one(ds, "SELECT count(*)::text FROM platform.spring_session"))).isEqualTo("0");
+            // seanslar va kirish chegarasi jadvallari — faqat platforma darajasida (Spring Session alohida ulanish bilan)
+            for (String q : PLATFORM_ONLY) {
+                assertThatThrownBy(() -> TenantContext.callAs(B, () -> one(ds, q))).as(q).hasStackTraceContaining("permission denied");
+            }
+            assertThat(TenantContext.callPlatform(() -> one(ds, "SELECT count(*)::text FROM platform.spring_session"))).isEqualTo("0");
             // oʻz jadvaliga yozish (identity ketma-ketligi bilan)
             assertThat(TenantContext.callAs(B, () -> one(ds, "INSERT INTO item (code, owner) VALUES ('Y" + System.nanoTime()
                     + "', 'B') RETURNING owner"))).isEqualTo("B");
+        }
+    }
+
+    /** Kompaniya rolida rad etilishi shart boʻlgan platforma texnik jadvallari soʻrovlari. */
+    static final List<String> PLATFORM_ONLY = List.of(
+            "SELECT session_id FROM platform.spring_session",
+            "SELECT count(*)::text FROM platform.spring_session_attributes",
+            "WITH d AS (DELETE FROM platform.spring_session RETURNING 1) SELECT count(*)::text FROM d",
+            "WITH u AS (UPDATE platform.spring_session SET principal_name = 'x' RETURNING 1) SELECT count(*)::text FROM u",
+            "SELECT count(*)::text FROM platform.login_throttle",
+            "WITH i AS (INSERT INTO platform.login_throttle VALUES ('x') RETURNING 1) SELECT count(*)::text FROM i");
+
+    /** Avvalgi versiyada berilgan ruxsatlar mavjud rollardan ham olinadi (ishga tushishdagi {@code ensure}). */
+    @Test
+    void existingRolesLoseSessionTableGrants() throws Exception {
+        try (HikariDataSource raw = pool(1)) {
+            try (Connection c = raw.getConnection(); Statement st = c.createStatement()) {
+                st.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON platform.spring_session, platform.spring_session_attributes, "
+                        + "platform.login_throttle TO " + B.dbRole());
+            }
+            TenantDataSource ds = new TenantDataSource(raw, true);
+            assertThat(TenantContext.callAs(B, () -> one(ds, "SELECT count(*)::text FROM platform.spring_session"))).isEqualTo("0");
+            TenantRoles.ensureAll(ds, List.of(A, B));
+            for (Tenant t : List.of(A, B)) {
+                for (String q : PLATFORM_ONLY) {
+                    assertThatThrownBy(() -> TenantContext.callAs(t, () -> one(ds, q))).as(t + " " + q)
+                            .hasStackTraceContaining("permission denied");
+                }
+            }
         }
     }
 
@@ -137,6 +169,64 @@ class TenantRolesIT {
                 pool.shutdownNow();
             }
         }
+    }
+
+    @Test
+    void platformFunctionsWorkOnlyForCallerCompany() throws Exception {
+        try (HikariDataSource raw = pool(1)) {
+            try (Connection c = raw.getConnection(); Statement st = c.createStatement()) {
+                st.execute("ALTER TABLE platform.spring_session ADD COLUMN IF NOT EXISTS session_id text");
+                st.execute("ALTER TABLE platform.spring_session_attributes ADD COLUMN IF NOT EXISTS attribute_bytes bytea");
+                st.execute("CREATE TABLE IF NOT EXISTS platform.company (id bigint PRIMARY KEY, schema_name text NOT NULL)");
+                st.execute("INSERT INTO platform.company VALUES (1, 'public'), (2, 'c_0002') ON CONFLICT DO NOTHING");
+                st.execute("CREATE TABLE IF NOT EXISTS platform.membership (account_id bigint, company_id bigint, employee_id bigint)");
+                st.execute("INSERT INTO platform.membership VALUES (1, 1, 1)");
+                st.execute("CREATE TABLE IF NOT EXISTS public.mobile_device_token (employee_id bigint, revoked_at timestamptz, revoke_reason text)");
+                st.execute("INSERT INTO public.mobile_device_token VALUES (1, NULL, NULL)");
+                st.execute("INSERT INTO platform.spring_session (primary_id, principal_name, session_id) VALUES ('pa', 'egasi', 'sa'), ('pb', 'egasi', 'sb')");
+                try (var ps = c.prepareStatement("INSERT INTO platform.spring_session_attributes VALUES (?, 'YUZPLUS_COMPANY', ?)")) {
+                    ps.setString(1, "pa");
+                    ps.setBytes(2, serialized(1L));
+                    ps.execute();
+                    ps.setString(1, "pb");
+                    ps.setBytes(2, serialized(2L));
+                    ps.execute();
+                }
+                try (var in = TenantRolesIT.class.getResourceAsStream("/db/platform/P14__company_scoped_functions.sql")) {
+                    st.execute(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            TenantDataSource ds = new TenantDataSource(raw, true);
+            TenantRoles.ensureAll(ds, List.of(A, B));
+            try {
+                // har kompaniya faqat oʻz seanslarini koʻradi/tugatadi
+                assertThat(TenantContext.callAs(B, () -> one(ds, "SELECT platform.company_sessions('egasi', 2, NULL, false)::text"))).isEqualTo("1");
+                assertThatThrownBy(() -> TenantContext.callAs(B, () -> one(ds, "SELECT platform.company_sessions('egasi', 1, NULL, true)::text")))
+                        .hasStackTraceContaining("boshqa kompaniya");
+                assertThat(TenantContext.callAs(A, () -> one(ds, "SELECT platform.company_sessions('egasi', 1, NULL, true)::text"))).isEqualTo("1");
+                assertThat(TenantContext.callPlatform(() -> one(ds, "SELECT string_agg(session_id, ',') FROM platform.spring_session"))).isEqualTo("sb");
+                // boshqa kompaniya hisobining tokenlari — tegilmaydi
+                assertThat(TenantContext.callAs(B, () -> one(ds, "SELECT platform.revoke_account_tokens(1, 'ADMIN')::text"))).isEqualTo("0");
+                assertThat(TenantContext.callPlatform(() -> one(ds, "SELECT count(*)::text FROM public.mobile_device_token WHERE revoked_at IS NULL")))
+                        .isEqualTo("1");
+                // qatʼiy search_path va PUBLIC ga EXECUTE yoʻq
+                assertThat(TenantContext.callPlatform(() -> one(ds, """
+                        SELECT count(*)::text FROM pg_proc WHERE pronamespace = 'platform'::regnamespace AND prosecdef
+                          AND (proacl IS NULL OR NOT coalesce(proconfig, '{}') @> ARRAY['search_path=pg_catalog, platform, pg_temp']
+                               OR EXISTS (SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee = 0))"""))).isEqualTo("0");
+            } finally {
+                TenantContext.runPlatform(() -> one(ds, "WITH d AS (DELETE FROM platform.spring_session RETURNING 1) SELECT count(*)::text FROM d"));
+                TenantContext.runPlatform(() -> one(ds, "WITH d AS (DELETE FROM platform.spring_session_attributes RETURNING 1) SELECT count(*)::text FROM d"));
+            }
+        }
+    }
+
+    private static byte[] serialized(Object value) throws java.io.IOException {
+        var out = new java.io.ByteArrayOutputStream();
+        try (var o = new java.io.ObjectOutputStream(out)) {
+            o.writeObject(value);
+        }
+        return out.toByteArray();
     }
 
     @Test

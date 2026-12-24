@@ -1,0 +1,117 @@
+package uz.yuzplus.identity.telegram;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.TenantMigrations;
+import uz.yuzplus.shared.tenant.Tenants;
+
+/** Telegramni ulash 2-kompaniyadan boshlab: kod «c<id>-…» koʻrinishida beriladi va /start orqali shu kompaniyada ulanadi. */
+@SpringBootTest(properties = {"yuzplus.telegram.webhook-secret=tg-test-secret", "yuzplus.telegram.bot-username=yuzplus_test_bot"})
+@AutoConfigureMockMvc
+@Import(TestcontainersConfig.class)
+class TelegramCompanyLinkIT {
+
+    private static final String PASSWORD = "Sinov-parol-2026";
+    private static final String SECRET = "tg-test-secret";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    PasswordEncoder encoder;
+
+    @Autowired
+    Flyway flyway;
+
+    @Autowired
+    Tenants tenants;
+
+    @MockitoBean
+    TelegramBot bot;
+
+    @Test
+    void secondCompanyCodeLinks() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        long id = 9_400_000 + ThreadLocalRandom.current().nextInt(99_999);
+        Tenant b = new Tenant(id, Tenant.schemaFor(id));
+        jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, 'TG B', :s, 'ACTIVE')")
+                .param("i", id).param("s", b.schema()).update();
+        jdbc.sql("CREATE SCHEMA " + b.schema()).update();
+        tenants.invalidate();
+        try {
+            TenantMigrations.migrateCompany(flyway.getConfiguration(), b);
+            String login = "tgb" + UUID.randomUUID().toString().substring(0, 8);
+            TenantContext.runAs(b, () -> {
+                jdbc.sql("INSERT INTO company (name) VALUES ('TG B')").update();
+                jdbc.sql("""
+                        INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                        SELECT :l, 'B Direktor', id, :h, false FROM role WHERE code = 'DIRECTOR'""")
+                        .param("l", login).param("h", encoder.encode(PASSWORD)).update();
+            });
+            MvcResult in = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.company.id").value((int) id))
+                    .andReturn();
+            Cookie s = cookie(in);
+            MvcResult r = mvc.perform(post("/api/me/telegram/link").with(csrf()).cookie(s)).andExpect(status().isOk()).andReturn();
+            String code = JsonPath.read(r.getResponse().getContentAsString(), "$.code");
+            assertThat(code).startsWith("c" + id + "-");
+
+            long chat = 7_500_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+            mvc.perform(post("/api/telegram/webhook").header("X-Telegram-Bot-Api-Secret-Token", SECRET)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + chat + "},\"from\":{\"id\":" + chat
+                            + ",\"username\":\"u" + chat + "\"},\"text\":\"/start " + code + "\"}}"))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/me/telegram").cookie(s))
+                    .andExpect(jsonPath("$.linked").value(true))
+                    .andExpect(jsonPath("$.username").value("u" + chat));
+            assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram WHERE chat_id = :c").param("c", chat).query(Long.class).single())
+                    .isZero();
+        } finally {
+            jdbc.sql("DELETE FROM platform.telegram_route WHERE company_id = :c").param("c", id).update();
+            jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", id).update();
+            jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", id).update();
+            jdbc.sql("DROP SCHEMA " + b.schema() + " CASCADE").update();
+            tenants.invalidate();
+        }
+    }
+
+    private static Cookie cookie(MvcResult r) {
+        for (String h : r.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("YUZPLUS_SESSION=")) {
+                return new Cookie("YUZPLUS_SESSION", h.substring("YUZPLUS_SESSION=".length(), h.indexOf(';')));
+            }
+        }
+        throw new AssertionError("sessiya yoʻq");
+    }
+}
