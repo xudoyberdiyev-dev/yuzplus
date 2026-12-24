@@ -174,7 +174,7 @@ class Payments implements CustomerPayments {
         cashiers.check(acc.id());
         Money amount;
         try {
-            amount = Money.of(r.amount().strip());
+            amount = Money.parseInput(r.amount()).orElseThrow();
         } catch (RuntimeException e) {
             throw YuzplusException.badRequest("payment.amountInvalid");
         }
@@ -290,7 +290,7 @@ class Payments implements CustomerPayments {
                 for (PaymentAllocationRequest a : manual) {
                     Money m;
                     try {
-                        m = Money.of(a.amount().strip());
+                        m = Money.parseInput(a.amount()).orElseThrow();
                     } catch (RuntimeException e) {
                         throw new Allocator.Invalid("payment.allocInvalid");
                     }
