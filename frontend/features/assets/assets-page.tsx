@@ -123,20 +123,22 @@ export function AssetsPage() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
           <h1 className="text-page-title">{t("title")}</h1>
           <p className="mt-1 text-[13px] text-text-secondary">{t("lead")}</p>
         </div>
-        {rows.length > 0 ? (
-          <Button variant="secondary" icon={FileSpreadsheet} loading={exporting} onClick={() => void exportExcel()}>
-            {t("export")}
-          </Button>
-        ) : null}
-        {canManage && !emptyStart ? (
-          <Button icon={Plus} onClick={() => setAdding(true)}>
-            {t("add")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {rows.length > 0 ? (
+            <Button variant="secondary" icon={FileSpreadsheet} loading={exporting} onClick={() => void exportExcel()}>
+              {t("export")}
+            </Button>
+          ) : null}
+          {canManage && !emptyStart ? (
+            <Button icon={Plus} onClick={() => setAdding(true)}>
+              {t("add")}
+            </Button>
+          ) : null}
+        </div>
       </div>
       {exportFailed ? (
         <div className="mb-4">
