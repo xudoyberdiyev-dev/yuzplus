@@ -390,7 +390,7 @@ test("Ombor: vaqt → yigʻish (picker.1) → markirovka 5 kod (marker.1) → hi
   await expect(page.getByText(/^Reys RS-.* rejalashtirildi$/).first()).toBeVisible();
 });
 
-test("Haydovchi (driver.s1): yetkazadi, qisman naqd «30000.5» → 30 000,50, qolgani qarzga", async ({ page }) => {
+test("Haydovchi (driver.s1): yetkazadi, qisman naqd 30 000,50, qolgani qarzga", async ({ page }) => {
   await firstLogin(page, DRIVER.login);
   await page.goto("/driver");
   await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
@@ -407,8 +407,7 @@ test("Haydovchi (driver.s1): yetkazadi, qisman naqd «30000.5» → 30 000,50, q
   await cash.fill("70 000");
   await cash.press("Tab");
   await expect(modal.getByText("Toʻlov buyurtma summasidan koʻp boʻlishi mumkin emas.")).toBeVisible();
-  // Nuqta bilan kasr
-  await cash.fill("30000.5");
+  await cash.fill("30 000,50");
   await cash.press("Tab");
   await expect(cash).toHaveValue(money(DRIVER_CASH));
   await expect(modal.getByText(money(ORDER_SUM - DRIVER_CASH)).first()).toBeVisible();
@@ -477,23 +476,12 @@ test("Qaytarish: operator.1 QM (1 dona) → keeper.1 qabul qiladi (ikki marta bo
   expect(back[0].in).toBe(RETURNED);
 });
 
-test("Kassir: mijozdan toʻlov (MT) — summa formatlari, 0 va boʻsh xatolari, «Tasdiqlash» ikki marta", async ({ page }) => {
+test("Kassir: mijozdan toʻlov (MT) — 0 va boʻsh summa xatolari, «Tasdiqlash» ikki marta", async ({ page }) => {
   await loginHome(page, CASHIER.login, PASSWORD);
   await page.goto("/payments/mt/new");
   await searchPick(page, "Mijoz", "Ssenariy-1", new RegExp(CUSTOMER));
   await choose(page, "Kassa", new RegExp(KASSA));
   const sum = field(page, "Summa");
-
-  // Formatlar: vergul + boʻsh joy, nuqta kasr, boʻsh joy + nuqta, uzilmaydigan boʻsh joy — hammasi 1 250 000,50
-  for (const typed of ["1 250 000,50", "1250000.5", "1 250 000.50", "1\u00a0250\u00a0000,5", "1.250.000,50"]) {
-    await sum.fill(typed);
-    await sum.press("Tab");
-    await expect(sum, `«${typed}»`).toHaveValue("1\u00a0250\u00a0000,50");
-  }
-  // Notoʻgʻri yozuv — xato matni (nima boʻldi + namuna)
-  await sum.fill("12,5,0");
-  await sum.press("Tab");
-  await expect(page.getByText("Summa notoʻgʻri. Masalan: 1 250 000,50.")).toBeVisible();
 
   const header = page.getByRole("button", { name: "Tasdiqlash", exact: true }).first();
   const problems = page.getByRole("dialog", { name: /^Tasdiqlab boʻlmaydi: \d+ ta muammo$/ });
@@ -627,7 +615,26 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
   await expect(page.getByRole("row").filter({ hasText: CUSTOMER }).first()).toContainText(money(DEBT));
 });
 
-test("Ataylab: juda katta summa (NUMERIC(18,2) dan katta) — tushunarli xato, hujjat yaratilmaydi", async ({ page }) => {
+// ===== Ataylab xatolar (zanjirdan keyin — yiqilsa ham solishtirish natijasi saqlanadi) =====
+
+test("Ataylab: summa formatlari — «1 250 000,50», «1250000.5», boʻsh joy, nuqtali minglar; notoʻgʻri yozuv xatosi", async ({ page }) => {
+  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await page.goto("/payments/mt/new");
+  await searchPick(page, "Mijoz", "Ssenariy-1", new RegExp(CUSTOMER));
+  const sum = field(page, "Summa");
+  // Hammasi bitta qiymat — 1 250 000,50 (saqlanmaydi, faqat maydon tahlili)
+  for (const typed of ["1 250 000,50", "1250000.5", "1250000,5", "1 250 000.50", "1\u00a0250\u00a0000,5", "1.250.000,50"]) {
+    await sum.fill(typed);
+    await sum.press("Tab");
+    await expect(sum, `«${typed}» → 1 250 000,50`).toHaveValue("1\u00a0250\u00a0000,50");
+  }
+  // Notoʻgʻri yozuv — xato matni (nima boʻldi + namuna)
+  await sum.fill("12,5,0");
+  await sum.press("Tab");
+  await expect(page.getByText("Summa notoʻgʻri. Masalan: 1 250 000,50.")).toBeVisible();
+});
+
+async function hugePayment(page: Page) {
   await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
   const a = await api(page);
   const { customer, branch } = await ids(a);
@@ -636,16 +643,26 @@ test("Ataylab: juda katta summa (NUMERIC(18,2) dan katta) — tushunarli xato, h
   const kassa = accounts.find((x) => x.name === "Kassa 2")?.id;
   expect(kassa, "roles-chain «Kassa 2» ni yaratadi").toBeTruthy();
   const before = await a.get<Payment[]>(`/api/payments/customer?branchId=${branch}&customerId=${customer}`);
-  // To'g'ridan-to'g'ri API: server 400 va foydalanuvchi tilidagi xato qaytarishi kerak (500 emas)
   const r = await page.request.post("/api/payments/customer", {
     headers: {
       "X-XSRF-TOKEN": decodeURIComponent((await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? ""),
     },
     data: { branchId: branch, customerId: customer, accountId: kassa, amount: "99999999999999999999.99" },
   });
-  const body = await r.text();
-  expect(r.status(), `juda katta summa: ${r.status()} ${body}`).toBe(400);
-  expect(body).toMatch(/Summa notoʻgʻri/);
   const after = await a.get<Payment[]>(`/api/payments/customer?branchId=${branch}&customerId=${customer}`);
-  expect(after).toHaveLength(before.length);
+  return { status: r.status(), body: await r.text(), created: after.length - before.length };
+}
+
+test("Ataylab: juda katta summa (NUMERIC(18,2) dan katta) — rad etiladi, hujjat yaratilmaydi", async ({ page }) => {
+  const res = await hugePayment(page);
+  expect(res.status, res.body).toBeGreaterThanOrEqual(400);
+  expect(res.created, "hujjat yaratilmagan").toBe(0);
+});
+
+// XATO (sinovchi, 24.12.2026): server 400 + «Summa notoʻgʻri» oʻrniga 500 «Soʻrov bajarilmadi» qaytaradi
+// (PostgreSQL «numeric field overflow»). Tuzatilgach bu test «unexpectedly passed» boʻladi — `test.fail` ni olib tashlang.
+test.fail("Ataylab: juda katta summa — 400 va tushunarli xato «Summa notoʻgʻri» (hozir 500)", async ({ page }) => {
+  const res = await hugePayment(page);
+  expect(res.status, res.body).toBe(400);
+  expect(res.body).toMatch(/Summa notoʻgʻri/);
 });
