@@ -3,9 +3,12 @@ package uz.yuzplus.shared.excel;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
+import org.springframework.http.HttpStatus;
 import uz.yuzplus.shared.error.YuzplusException;
 
 /**
@@ -16,25 +19,95 @@ import uz.yuzplus.shared.error.YuzplusException;
  * (heap 1,5 GB) tugatib, barcha foydalanuvchilar uchun xizmatni to'xtatadi (S1 audit). Haqiqiy importlar
  * (≤ 20 000 qator) bu chegaradan ancha kichik.
  *
- * <p>Fayl .xlsx (zip) bo'lmasa (.xls, buzilgan fayl) — o'zgartirmay qaytariladi, xatoni POI beradi.
+ * <p>Fayl .xlsx (zip) bo'lmasa (.xls, buzilgan fayl) — o'zgartirmay qaytariladi, xatoni POI beradi. Zip sarlavhali, lekin
+ * o'qib bo'lmaydigan fayl — {@link IOException} (chaqiruvchi «faylni o'qib bo'lmadi» deydi).
+ *
+ * <p>Bir vaqtda ochiladigan Excel fayllar soni ham cheklangan ({@link #permit()}).
  * XV-14: eski .xls (OLE2) ataylab qabul qilinadi — SmartUp va yetkazib beruvchilar shu formatda eksport qiladi. U siqilmagan,
  * shuning uchun «zip bomba» xavfi yoʻq: xotira fayl hajmiga mutanosib va multipart chegarasi (20 MB) bilan cheklangan.
  */
 public final class ExcelUploadGuard {
 
     /** Barcha zip yozuvlarining ochilgan umumiy hajmi chegarasi. */
-    public static final long MAX_UNPACKED_BYTES = 100L * 1024 * 1024;
+    public static final long MAX_UNPACKED_BYTES = 25L * 1024 * 1024;
+
+    /** POI ({@link ZipSecureFile}) uchun eng kichik siqilish nisbati (siqilgan / ochilgan). */
+    public static final double MIN_INFLATE_RATIO = 0.01;
+
+    /** Bir vaqtda ochiq turadigan import fayllari (POI butun faylni xotiraga oladi). */
+    static final int MAX_PARALLEL = 2;
+
+    /** Boʻsh oʻrin kutish vaqti; oʻtsa — 429. */
+    static final long WAIT_MILLIS = 2_000;
+
+    private static final Semaphore SLOTS = new Semaphore(MAX_PARALLEL, true);
+    private static final ThreadLocal<int[]> HELD = new ThreadLocal<>();
+
+    static {
+        applyPoiLimits();
+    }
 
     /** Zip ichidagi yozuvlar soni chegarasi (oddiy .xlsx da o'nlab). */
     public static final int MAX_ENTRIES = 2_000;
 
     private ExcelUploadGuard() {}
 
+    /** POI ning oʻz zip himoyasi: bitta yozuvning ochilgan hajmi va siqilish nisbati. Ilova ishga tushganda ham chaqiriladi. */
+    public static void applyPoiLimits() {
+        ZipSecureFile.setMaxEntrySize(MAX_UNPACKED_BYTES);
+        ZipSecureFile.setMinInflateRatio(MIN_INFLATE_RATIO);
+    }
+
+    /**
+     * Import faylini ochish uchun oʻrin: {@code try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = …)}.
+     * Bitta oqim ichida ichma-ich chaqirish qoʻshimcha oʻrin olmaydi. Oʻrin boʻshamasa — 429 {@code import.busy}.
+     */
+    public static Permit permit() {
+        int[] held = HELD.get();
+        if (held == null) {
+            boolean ok;
+            try {
+                ok = SLOTS.tryAcquire(WAIT_MILLIS, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                ok = false;
+            }
+            if (!ok) {
+                throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "import.busy");
+            }
+            held = new int[1];
+            HELD.set(held);
+        }
+        held[0]++;
+        return new Permit();
+    }
+
+    /** {@link #permit()} natijasi; {@link #close()} — oʻrinni boʻshatadi (bir marta). */
+    public static final class Permit implements AutoCloseable {
+        private boolean closed;
+
+        private Permit() {}
+
+        @Override
+        public void close() {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            int[] held = HELD.get();
+            if (held != null && --held[0] == 0) {
+                HELD.remove();
+                SLOTS.release();
+            }
+        }
+    }
+
     /**
      * Oqimni to'liq o'qiydi, .xlsx bo'lsa ochilgan hajmini haqiqiy ochib sanaydi (sarlavhadagi hajmga
      * ishonmaydi) va o'qish uchun yangi oqim qaytaradi.
      *
      * @throws YuzplusException {@code import.tooLarge} — chegaradan oshsa
+     * @throws IOException zip sarlavhali, lekin oʻqib boʻlmaydigan fayl
      */
     public static InputStream check(InputStream in) throws IOException {
         byte[] data = in.readAllBytes();
@@ -69,10 +142,6 @@ public final class ExcelUploadGuard {
                     }
                 }
             }
-        } catch (ZipException e) {
-            // ZipInputStream o'qiy olmaydigan (lekin POI o'qiy oladigan) tuzilma — POI ning o'z
-            // himoyasi (ZipSecureFile) qoladi; buzilgan bo'lsa POI «o'qib bo'lmadi» deydi.
-            return;
         }
     }
 

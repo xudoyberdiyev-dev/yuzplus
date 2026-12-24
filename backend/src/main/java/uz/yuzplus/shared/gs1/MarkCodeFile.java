@@ -127,7 +127,7 @@ public final class MarkCodeFile {
     }
 
     private static List<List<String>> readExcel(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             Sheet sheet = wb.getSheetAt(0);
             List<List<String>> rows = new ArrayList<>();

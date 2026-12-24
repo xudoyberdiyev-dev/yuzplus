@@ -158,7 +158,7 @@ class PriceExcel {
     SetImportResult importSet(InputStream in) throws IOException {
         DataFormatter fmt = new DataFormatter(Locale.ROOT);
         List<String[]> cells = new ArrayList<>();
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             for (int i = 0; i <= Math.min(sheet.getLastRowNum(), MAX_IMPORT_ROWS + 10); i++) {
                 Row row = sheet.getRow(i);
