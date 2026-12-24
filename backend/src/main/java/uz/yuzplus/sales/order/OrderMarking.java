@@ -451,6 +451,14 @@ class OrderMarking {
     @Transactional
     List<ImportOutcome> importCodes(Actor actor, long id, List<MarkingImport.FileCode> raws, boolean apply) {
         Head h = mineLocked(actor, id);
+        // MK1: reyestrdagi kodlar oldindan barqaror tartibda qulflanadi (fayl tartibida emas) — parallel soʻrovlar kutib qolmaydi
+        List<List<String>> units = new ArrayList<>();
+        for (MarkingImport.FileCode fc : raws) {
+            if (Gs1Code.parse(fc.code()) instanceof Gs1Code.Ok ok && ok.code().kind() != Gs1Code.Kind.AGGREGATE) {
+                units.add(java.util.Arrays.asList(ok.code().gtin(), ok.code().serial()));
+            }
+        }
+        markingCodes.lockAll(units);
         List<ImportOutcome> out = new ArrayList<>();
         for (MarkingImport.FileCode fc : raws) {
             String raw = fc.code();

@@ -398,7 +398,6 @@
     "emptyTitle": "Kodlar hali kiritilmagan",
     "emptyHint": "Qadoqni skanerlang yoki taʼminotchi faylini yuklang.",
     "emptyHintRead": "Kodlarni kirimni qabul qiluvchi omborchi kiritadi.",
-    "shown": "Oxirgi {n} ta koʻrsatildi, jami {total}",
     "col": {
       "code": "Kod",
       "product": "Mahsulot",
@@ -423,6 +422,13 @@
     "remove": "Olib tashlash",
     "removeTitle": "Kodni kirimdan olib tashlash",
     "removed": "Kod olib tashlandi",
-    "draftHint": "Kodlar tovar sanalib, kirim qabul qilingandan keyin kiritiladi."
+    "draftHint": "Kodlar tovar sanalib, kirim qabul qilingandan keyin kiritiladi.",
+    "search": "Kod boʻyicha qidirish",
+    "searchPlaceholder": "Kodni skanerlang yoki seriyasini yozing",
+    "statusFilter": "Holat",
+    "allStatuses": "Barcha holatlar",
+    "refreshFailed": "Roʻyxat yangilanmadi — internetni tekshirib, sahifani qayta oching.",
+    "productDone": "{codes} / {qty} kod — hammasi kiritildi",
+    "productLeft": "{codes} / {qty} kod — yana {left} ta kiriting"
   }
 }

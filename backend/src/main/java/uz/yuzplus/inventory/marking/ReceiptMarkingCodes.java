@@ -3,6 +3,7 @@ package uz.yuzplus.inventory.marking;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -155,7 +156,9 @@ class ReceiptMarkingCodes {
     @Transactional
     MarkCodeAdded addOne(Actor actor, long receiptId, String raw) {
         Head h = writable(actor, receiptId);
-        MarkCodeAdded a = insert(actor, new Ctx(actor, h, List.of(raw)), raw, "SCAN");
+        Pending p = check(new Ctx(actor, h, List.of(raw)), raw);
+        long id = write(actor, h, p, "SCAN").orElseThrow(() -> YuzplusException.conflict("markingCodes.duplicate", "—"));
+        MarkCodeAdded a = new MarkCodeAdded(id, p.human(), p.productId(), p.line().productName());
         audit.record(AuditEntry.of("receipt.markCodeAdd", "receipt", receiptId).change(null, Map.of("code", a.code())));
         return a;
     }
@@ -164,30 +167,47 @@ class ReceiptMarkingCodes {
     record Outcome(int row, String code, boolean ok, String productName, String errorCode, Object[] errorArgs) {}
 
     /**
-     * Fayl: har kod alohida tekshiriladi (xotirada, oldindan oʻqilgan maʼlumot bilan); mos kelganlari saqlanadi, qolgani xato
-     * roʻyxatida. Fayl ichidagi takror ham «takror».
+     * Fayl: har kod alohida tekshiriladi (xotirada, oldindan oʻqilgan maʼlumot bilan, fayl tartibida — qaysi kod sigʻishi shu
+     * tartibda aniqlanadi); mos kelganlari saqlanadi, qolgani xato roʻyxatida. Fayl ichidagi takror ham «takror». Yozish — GTIN +
+     * seriya tartibida: bir xil kodlarni turli tartibda yuklayotgan ikki soʻrov bir-birini kutib qolmaydi.
      */
     @Transactional
     List<Outcome> addFile(Actor actor, long receiptId, List<MarkCodeFile.FileCode> codes) {
         Head h = writable(actor, receiptId);
         Ctx ctx = new Ctx(actor, h, codes.stream().map(MarkCodeFile.FileCode::code).toList());
-        List<Outcome> out = new ArrayList<>();
-        for (MarkCodeFile.FileCode fc : codes) {
+        Outcome[] out = new Outcome[codes.size()];
+        List<Integer> accepted = new ArrayList<>();
+        Pending[] pending = new Pending[codes.size()];
+        for (int i = 0; i < codes.size(); i++) {
+            MarkCodeFile.FileCode fc = codes.get(i);
             try {
-                MarkCodeAdded a = insert(actor, ctx, fc.code(), "FILE");
-                out.add(new Outcome(fc.row(), a.code(), true, a.productName(), null, null));
+                pending[i] = check(ctx, fc.code());
+                accepted.add(i);
             } catch (YuzplusException e) {
-                out.add(new Outcome(fc.row(), Gs1Code.visibleGs(fc.code()), false, null, e.code(), e.args()));
+                out[i] = new Outcome(fc.row(), Gs1Code.visibleGs(fc.code()), false, null, e.code(), e.args());
             }
         }
-        long ok = out.stream().filter(Outcome::ok).count();
+        accepted.sort(Comparator.comparing(i -> pending[i].key()));
+        for (int i : accepted) {
+            Pending p = pending[i];
+            int row = codes.get(i).row();
+            out[i] = write(actor, h, p, "FILE").isPresent()
+                    ? new Outcome(row, p.human(), true, p.line().productName(), null, null)
+                    // Parallel qoʻshish: shu daqiqada boshqa soʻrov qoʻshdi
+                    : new Outcome(row, p.human(), false, null, "markingCodes.duplicate", new Object[] {"—"});
+        }
+        List<Outcome> list = List.of(out);
+        long ok = list.stream().filter(Outcome::ok).count();
         audit.record(AuditEntry.of("receipt.markCodeImport", "receipt", receiptId)
-                .change(null, Map.of("accepted", ok, "rejected", out.size() - ok)));
-        return out;
+                .change(null, Map.of("accepted", ok, "rejected", list.size() - ok)));
+        return list;
     }
 
-    /** Tekshiruv xotirada (ctx), yozish — bitta SQL (kod + jurnal). Muvaffaqiyatda ctx yangilanadi. */
-    private MarkCodeAdded insert(Actor actor, Ctx ctx, String raw, String source) {
+    /** Tekshiruvdan oʻtgan, hali yozilmagan kod. {@code key} — GTIN + seriya (yozish tartibi). */
+    private record Pending(Gs1Code code, String key, long productId, Line line, String human) {}
+
+    /** Tekshiruv xotirada (ctx); muvaffaqiyatda ctx yangilanadi (keyingi kodlar uchun soni va takror). */
+    private Pending check(Ctx ctx, String raw) {
         Head h = ctx.head;
         Gs1Code code = switch (Gs1Code.parse(raw)) {
             case Gs1Code.Ok ok -> ok.code();
@@ -224,26 +244,25 @@ class ReceiptMarkingCodes {
         if (have >= capacity) {
             throw YuzplusException.conflict("markingCodes.full", line.productName(), capacity);
         }
-        String human = code.humanReadable();
-        Optional<Long> id = jdbc.sql("""
+        ctx.have.merge(productId, 1L, Long::sum);
+        ctx.used.put(key, h.number());
+        return new Pending(code, key, productId, line, code.humanReadable());
+    }
+
+    /** Yozish — bitta SQL (kod + jurnal). Boʻsh — kod shu daqiqada boshqa soʻrovda qoʻshilgan. */
+    private Optional<Long> write(Actor actor, Head h, Pending p, String source) {
+        return jdbc.sql("""
                 WITH ins AS (
                     INSERT INTO marking_code (gtin, serial, raw, product_id, batch_id, branch_id, receipt_id, source, created_by)
                     VALUES (:g, :s, :raw, :p, :b, :br, :r, :src, :by)
                     ON CONFLICT (gtin, serial) WHERE status <> 'VOID' DO NOTHING RETURNING id)
                 INSERT INTO marking_code_event (code_id, from_status, to_status, doc_type, doc_id, doc_number, employee_id)
                 SELECT id, NULL, :t, :dt, :r, :dn, :by FROM ins RETURNING code_id""")
-                .param("g", code.gtin()).param("s", code.serial()).param("raw", truncate(human, 300)).param("p", productId)
-                .param("b", line.batchId()).param("br", h.branchId()).param("r", h.id()).param("src", source)
+                .param("g", p.code().gtin()).param("s", p.code().serial()).param("raw", truncate(p.human(), 300)).param("p", p.productId())
+                .param("b", p.line().batchId()).param("br", h.branchId()).param("r", h.id()).param("src", source)
                 .param("by", actor.employeeId()).param("t", MarkingCodes.Status.IN_STOCK.name()).param("dt", DOC_RECEIPT)
                 .param("dn", h.number())
                 .query(Long.class).optional();
-        if (id.isEmpty()) {
-            // Parallel qoʻshish: shu daqiqada boshqa soʻrov qoʻshdi
-            throw YuzplusException.conflict("markingCodes.duplicate", "—");
-        }
-        ctx.have.merge(productId, 1L, Long::sum);
-        ctx.used.put(key, h.number());
-        return new MarkCodeAdded(id.get(), human, productId, line.productName());
     }
 
     /**
@@ -287,8 +306,23 @@ class ReceiptMarkingCodes {
 
     /** LIKE naqshi uchun {@code \}, {@code %}, {@code _} ekranlanadi ({@code ESCAPE '\'}). */
     static String likeContains(String q) {
-        String s = q.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        String s = truncate(q.strip(), 300).toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         return "%" + s + "%";
+    }
+
+    /**
+     * Kod boʻyicha qidiruv naqshi: skanerlangan toʻliq dona kodi — GTIN + seriya (partiya/muddat qismidan qatʼi nazar), aks holda
+     * yozilgan matn (kodning bir qismi, GTIN yoki seriya). Boʻsh — null.
+     */
+    static String codeSearch(String q) {
+        if (q == null || q.isBlank()) {
+            return null;
+        }
+        if (Gs1Code.parse(q.strip()) instanceof Gs1Code.Ok ok && ok.code().kind() != Gs1Code.Kind.AGGREGATE && ok.code().gtin() != null
+                && ok.code().serial() != null) {
+            return likeContains(ok.code().gtin() + ok.code().serial());
+        }
+        return likeContains(q.replace("\u001d", ""));
     }
 
     /** Roʻyxatdagi kod. */
@@ -298,11 +332,17 @@ class ReceiptMarkingCodes {
     /** Mahsulot boʻyicha: kirim miqdori va kiritilgan kodlar. */
     record ReceiptMarkProduct(long productId, String productName, long qty, long codes) {}
 
+    /**
+     * {@code total} — filtr boʻyicha kodlar soni (sahifalash uchun); {@code products} — filtrsiz, butun kirim boʻyicha.
+     */
     record ReceiptMarkCodes(List<ReceiptMarkProduct> products, List<ReceiptMarkCode> codes, long total) {}
 
-    /** Kirim kodlari (bekor qilinganlari hisobga olinmaydi va koʻrsatilmaydi). */
+    /**
+     * Kirim kodlari (bekor qilinganlari hisobga olinmaydi va koʻrsatilmaydi), oxirgisi birinchi, sahifalab. {@code q} — kod (toʻliq
+     * matn, GTIN yoki seriya) boʻyicha qidiruv; {@code status} — holat filtri (VOID — boʻsh roʻyxat).
+     */
     @Transactional(readOnly = true)
-    ReceiptMarkCodes view(Actor actor, long receiptId, int page, int size) {
+    ReceiptMarkCodes view(Actor actor, long receiptId, int page, int size, String q, MarkingCodes.Status status) {
         head(actor, receiptId, false).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         Map<Long, long[]> qty = new LinkedHashMap<>();
         Map<Long, String> names = new LinkedHashMap<>();
@@ -324,15 +364,21 @@ class ReceiptMarkingCodes {
                     .query(String.class).single());
             products.add(new ReceiptMarkProduct(e.getKey(), name, e.getValue()[0], e.getValue()[1]));
         }
-        long total = jdbc.sql("SELECT count(*) FROM marking_code WHERE receipt_id = :r AND status <> 'VOID'").param("r", receiptId)
+        String search = codeSearch(q);
+        String st = status == null ? null : status.name();
+        String where = """
+                m.receipt_id = :r AND m.status <> 'VOID' AND (CAST(:st AS text) IS NULL OR m.status = :st)
+                  AND (CAST(:q AS text) IS NULL OR lower(m.raw) LIKE :q ESCAPE '\\' OR lower(m.gtin || m.serial) LIKE :q ESCAPE '\\')""";
+        long total = jdbc.sql("SELECT count(*) FROM marking_code m WHERE " + where)
+                .param("r", receiptId).param("st", st).param("q", search)
                 .query(Long.class).single();
         List<ReceiptMarkCode> codes = jdbc.sql("""
                 SELECT m.id, m.raw, m.gtin, m.serial, m.product_id, p.name AS product, b.number AS batch, m.status, m.source,
                        o.number AS order_number, e.full_name AS created_by, m.created_at
                 FROM marking_code m JOIN product p ON p.id = m.product_id JOIN employee e ON e.id = m.created_by
                 LEFT JOIN batch b ON b.id = m.batch_id LEFT JOIN sales_order o ON o.id = m.order_id
-                WHERE m.receipt_id = :r AND m.status <> 'VOID' ORDER BY m.id DESC LIMIT :lim OFFSET :off""")
-                .param("r", receiptId).param("lim", size).param("off", (long) page * size)
+                WHERE """ + where + " ORDER BY m.id DESC LIMIT :lim OFFSET :off")
+                .param("r", receiptId).param("st", st).param("q", search).param("lim", size).param("off", (long) page * size)
                 .query((rs, n) -> new ReceiptMarkCode(rs.getLong("id"), rs.getString("raw"), rs.getString("gtin"), rs.getString("serial"),
                         rs.getLong("product_id"), rs.getString("product"), rs.getString("batch"), MarkingCodes.Status.valueOf(rs.getString("status")), rs.getString("source"),
                         rs.getString("order_number"), rs.getString("created_by"), instant(rs.getTimestamp("created_at"))))
@@ -369,26 +415,34 @@ class ReceiptMarkingCodes {
         String codesWhere = (scope == null ? "" : " AND m.branch_id = :b");
         String stockWhere = (scope == null ? "" : " AND branch_id = :b");
         String search = q == null || q.isBlank() ? null : likeContains(q);
-        // Mijozga chiqqan kod sotuv oʻtkazilguncha (sale) tovar bilan birga qoldiqda (joʻnatish zonasida) — qoldiq tomonda hisoblanadi
+        // Kod boʻyicha ham (kamida 6 belgi — qisqa matn dori nomi deb olinadi)
+        String code = q == null || q.strip().length() < 6 ? null : codeSearch(q);
+        // Mijozga chiqqan kod sotuv oʻtkazilguncha tovar bilan birga qoldiqda (joʻnatish zonasida) — qoldiq tomonda hisoblanadi.
+        // Bekor qilingan sotuv («Yetkazilmadi») — tovar omborga qabul qilingach yana qoldiq tomonda (yoʻlda qaytayotgani — yoʻq).
         String sql = """
                 WITH codes AS (SELECT m.product_id,
                                       count(*) FILTER (WHERE m.status IN ('IN_STOCK', 'RESERVED')) AS n,
                                       count(*) FILTER (WHERE m.status = 'SHIPPED_CUSTOMER' AND m.order_id IS NOT NULL
-                                          AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = m.order_id)) AS marked
+                                          AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = m.order_id AND s.status = 'POSTED')
+                                          AND NOT EXISTS (SELECT 1 FROM sales_return_pending rp
+                                                          WHERE rp.order_id = m.order_id AND rp.received_at IS NULL)) AS marked
                                FROM marking_code m WHERE m.status <> 'VOID'%s GROUP BY m.product_id),
                      stock AS (SELECT product_id, sum(qty) AS n FROM stock_balance WHERE product_id IN (SELECT product_id FROM codes)%s
                                GROUP BY product_id)
                 SELECT p.id, p.name, coalesce(s.n, 0) AS stock_qty, c.n AS codes, c.marked
                 FROM codes c JOIN product p ON p.id = c.product_id LEFT JOIN stock s ON s.product_id = c.product_id
-                WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\')""".formatted(codesWhere, stockWhere);
+                WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\'
+                       OR (CAST(:code AS text) IS NOT NULL AND EXISTS (SELECT 1 FROM marking_code mc WHERE mc.product_id = p.id
+                           AND mc.status <> 'VOID'%s AND (lower(mc.raw) LIKE :code ESCAPE '\\' OR lower(mc.gtin || mc.serial) LIKE :code ESCAPE '\\'))))"""
+                .formatted(codesWhere, stockWhere, codesWhere.replace("m.", "mc."));
         var total = jdbc.sql("SELECT count(*) FROM (" + sql + ") t");
         var list = jdbc.sql(sql + " ORDER BY p.name, p.id LIMIT :lim OFFSET :off");
         if (scope != null) {
             total = total.param("b", scope);
             list = list.param("b", scope);
         }
-        long n = total.param("q", search).query(Long.class).single();
-        List<MarkCodeStockRow> items = list.param("q", search).param("lim", size).param("off", (long) page * size)
+        long n = total.param("q", search).param("code", code).query(Long.class).single();
+        List<MarkCodeStockRow> items = list.param("q", search).param("code", code).param("lim", size).param("off", (long) page * size)
                 .query((rs, i) -> {
                     long stock = rs.getLong("stock_qty");
                     long codes = rs.getLong("codes");

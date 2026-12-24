@@ -783,4 +783,191 @@ class MarkingCodeRegistryIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("markingCodes.receiptDraft"));
     }
+
+    @Test
+    void receiptCodesSearchByCodeFilterByStatusAndPages() throws Exception {
+        Place p = place();
+        Product a = product("MK Sahifa " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SH-1", 5);
+        List<String> serials = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            String s = serial();
+            serials.add(s);
+            add(doc, keeper.cookie(), unit(a.gtin(), s)).andExpect(status().isCreated());
+        }
+        jdbc.sql("UPDATE marking_code SET status = 'RESERVED' WHERE gtin = :g AND serial = :s").param("g", a.gtin()).param("s", serials.get(0))
+                .update();
+        String url = "/api/marking/receipts/" + doc + "/codes";
+        // Sahifalash: total — barcha kodlar, mahsulot boʻyicha jami filtrsiz
+        mvc.perform(get(url).param("size", "2").cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(5))
+                .andExpect(jsonPath("$.codes.length()").value(2))
+                .andExpect(jsonPath("$.products[0].codes").value(5));
+        mvc.perform(get(url).param("size", "2").param("page", "2").cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codes.length()").value(1));
+        // Qidiruv: seriya qismi (katta-kichik harf farqsiz) va skanerlangan toʻliq kod
+        mvc.perform(get(url).param("q", serials.get(2).substring(2, 10).toLowerCase()).cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.codes[0].serial").value(serials.get(2)))
+                .andExpect(jsonPath("$.products[0].codes").value(5));
+        mvc.perform(get(url).param("q", unit(a.gtin(), serials.get(3))).cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.codes[0].serial").value(serials.get(3)));
+        // «%» — harfma-harf (hammasi emas)
+        mvc.perform(get(url).param("q", "%").cookie(keeper.cookie())).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        // Holat filtri
+        mvc.perform(get(url).param("status", "RESERVED").cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.codes[0].serial").value(serials.get(0)));
+        mvc.perform(get(url).param("status", "IN_STOCK").param("q", serials.get(0)).cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get(url).param("status", "NOPE").cookie(keeper.cookie())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void codeStockFindsProductByCodeAndCountsCancelledSaleOnlyAfterReturn() throws Exception {
+        Place p = place();
+        String tag = UUID.randomUUID().toString().substring(0, 4);
+        Product a = product("MK Qaytgan sotuv " + tag);
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login marker = loginAs("MARKER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "QS-1", 5);
+        String s1 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        // Kod boʻyicha qidiruv: dori nomida yoʻq matn — seriya
+        mvc.perform(get("/api/marking/code-stock").param("q", s1).cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].productId").value((int) a.id()));
+
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        long order = markingOrder(p, a, batch, marker, 1);
+        scan(order, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isOk());
+        String sel = "$.items[?(@.productId == " + a.id() + ")].codesMarked";
+        mvc.perform(get("/api/marking/code-stock").param("q", tag).cookie(keeper.cookie()))
+                .andExpect(jsonPath(sel).value(org.hamcrest.Matchers.contains(1)));
+        // Sotuv bekor qilindi («Yetkazilmadi»), tovar hali yoʻlda qaytmoqda — qoldiq tomonda emas
+        String u = UUID.randomUUID().toString().substring(0, 8);
+        long sale = jdbc.sql("""
+                INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
+                                  status, created_by, cancelled_by, cancelled_at, cancel_reason)
+                SELECT :n, :i, o.id, o.branch_id, o.warehouse_id, o.customer_id, current_date, 0, 0, 0, 'CANCELLED', :e, :e, now(), 'Sinov'
+                FROM sales_order o WHERE o.id = :o RETURNING id""")
+                .param("n", "SV-MK-" + u).param("i", "HF-MK-" + u).param("o", order).param("e", marker.employeeId())
+                .query(Long.class).single();
+        long pending = jdbc.sql("""
+                INSERT INTO sales_return_pending (order_id, sale_id, batch_id, product_id, warehouse_id, qty)
+                VALUES (:o, :s, :b, :p, :w, 1) RETURNING id""")
+                .param("o", order).param("s", sale).param("b", batch).param("p", a.id()).param("w", p.warehouseId())
+                .query(Long.class).single();
+        mvc.perform(get("/api/marking/code-stock").param("q", tag).cookie(keeper.cookie()))
+                .andExpect(jsonPath(sel).value(org.hamcrest.Matchers.contains(0)));
+        // Omborga qabul qilindi — yana qoldiq tomonda
+        jdbc.sql("UPDATE sales_return_pending SET received_qty = 1, received_by = :e, received_at = now() WHERE id = :id")
+                .param("e", keeper.employeeId()).param("id", pending).update();
+        mvc.perform(get("/api/marking/code-stock").param("q", tag).cookie(keeper.cookie()))
+                .andExpect(jsonPath(sel).value(org.hamcrest.Matchers.contains(1)));
+        // Oʻtkazilgan sotuv — kod chiqib ketgan (qoldiq tomonda emas)
+        String s2 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        long order2 = markingOrder(p, a, batch, marker, 1);
+        jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_CUSTOMER', order_id = :o WHERE gtin = :g AND serial = :s")
+                .param("o", order2).param("g", a.gtin()).param("s", s2).update();
+        String u2 = UUID.randomUUID().toString().substring(0, 8);
+        jdbc.sql("""
+                INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
+                                  status, created_by)
+                SELECT :n, :i, o.id, o.branch_id, o.warehouse_id, o.customer_id, current_date, 0, 0, 0, 'POSTED', :e
+                FROM sales_order o WHERE o.id = :o""")
+                .param("n", "SV-MK-" + u2).param("i", "HF-MK-" + u2).param("o", order2).param("e", marker.employeeId()).update();
+        mvc.perform(get("/api/marking/code-stock").param("q", tag).cookie(keeper.cookie()))
+                .andExpect(jsonPath(sel).value(org.hamcrest.Matchers.contains(1)));
+    }
+
+    @Test
+    void parallelFilesWithSameCodesInOppositeOrderBothFinish() throws Exception {
+        Place p = place();
+        Product a = product("MK Teskari tartib " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login k1 = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login k2 = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc1 = receipt(p, purchaser.cookie(), k1.cookie(), a.id(), "TT-1", 60);
+        long doc2 = receipt(p, purchaser.cookie(), k2.cookie(), a.id(), "TT-2", 60);
+        for (int round = 0; round < 3; round++) {
+            List<String> list = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                list.add(unit(a.gtin(), serial()));
+            }
+            List<String> reversed = new ArrayList<>(list.reversed());
+            CountDownLatch go = new CountDownLatch(1);
+            ExecutorService pool = TestTenants.pool(2);
+            try {
+                List<Callable<String>> tasks = List.of(
+                        () -> {
+                            go.await();
+                            return importFile(doc1, k1.cookie(), list);
+                        },
+                        () -> {
+                            go.await();
+                            return importFile(doc2, k2.cookie(), reversed);
+                        });
+                List<Future<String>> fs = new ArrayList<>();
+                for (Callable<String> t : tasks) {
+                    fs.add(pool.submit(t));
+                }
+                go.countDown();
+                int added = 0;
+                for (Future<String> f : fs) {
+                    String body = f.get();
+                    assertThat(body).as("ikkala fayl ham yakunlanadi").startsWith("200 ");
+                    added += JsonPath.<Integer>read(body.substring(4), "$.added");
+                }
+                // Har kod bir marta: ikki fayl birgalikda roppa-rosa 20 ta qoʻshdi
+                assertThat(added).isEqualTo(20);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+    }
+
+    private String importFile(long receipt, Cookie c, List<String> codes) throws Exception {
+        var file = new MockMultipartFile("file", "kodlar.csv", "text/csv", ("kod\n" + String.join("\n", codes) + "\n")
+                .getBytes(StandardCharsets.UTF_8));
+        var r = mvc.perform(multipart("/api/marking/receipts/" + receipt + "/codes/import").file(file).with(csrf()).cookie(c)).andReturn()
+                .getResponse();
+        return r.getStatus() + " " + r.getContentAsString();
+    }
+
+    @Test
+    void orderFileImportShipsRegisteredCodesInAnyOrder() throws Exception {
+        Place p = place();
+        Product a = product("MK Buyurtma fayli " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login marker = loginAs("MARKER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BF-1", 3);
+        String s1 = serial();
+        String s2 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        long order = markingOrder(p, a, batch, marker, 3);
+        // Fayl tartibi — kiritilish tartibiga teskari; reyestrda yoʻq kod — faqat ogohlantirish
+        String csv = "kod\n" + unit(a.gtin(), s2) + "\n" + unit(a.gtin(), s1) + "\n" + unit(a.gtin(), serial()) + "\n";
+        var file = new MockMultipartFile("file", "buyurtma.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/marking/orders/" + order + "/import").file(file).param("apply", "true").with(csrf())
+                        .cookie(marker.cookie()))
+                .andExpect(status().isOk());
+        assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
+        assertThat(codeStatus(a.gtin(), s2)).isEqualTo("SHIPPED_CUSTOMER");
+    }
 }

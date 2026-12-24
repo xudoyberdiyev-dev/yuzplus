@@ -119,6 +119,31 @@ public class MarkingCodes {
     }
 
     /**
+     * Bir soʻrovda bir nechta kod ketma-ket qayta ishlanadi (masalan, markirovkada fayldan yuklash): avval reyestrdagi shu faol
+     * kodlar {@code marking_code.id} tartibida qulflanadi ({@link #voidReceipt}, {@link #unshippedAll} bilan bir xil tartib), soʻng
+     * har biri fayl tartibida koʻchiriladi — parallel soʻrovlar bir-birini kutib qolmaydi. {@code units} — [GTIN, seriya] juftlari.
+     * Kalit oʻchiq — hech narsa.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAll(List<List<String>> units) {
+        if (units.isEmpty() || !features.isOn(Feature.NEW_FEATURES)) {
+            return;
+        }
+        List<String> keys = units.stream()
+                .filter(u -> u.get(0) != null && u.get(0).length() == 14 && u.get(1) != null && u.get(1).indexOf('\n') < 0)
+                .map(u -> u.get(0) + u.get(1)).distinct().toList();
+        if (keys.isEmpty()) {
+            return;
+        }
+        jdbc.sql("""
+                SELECT m.id FROM marking_code m
+                JOIN (SELECT CAST(left(k, 14) AS char(14)) AS g, substr(k, 15) AS s FROM unnest(string_to_array(:keys, E'\\n')) AS k) x
+                  ON m.gtin = x.g AND m.serial = x.s
+                WHERE m.status <> 'VOID' ORDER BY m.id FOR UPDATE OF m""")
+                .param("keys", String.join("\n", keys)).query(Long.class).list();
+    }
+
+    /**
      * Kirim bekor qilindi (chaqiruvchi tranzaksiyasida): uning barcha faol kodlari «Bekor qilingan» — yozuv tarixda qoladi, kod
      * boshqa kirimga qayta kiritiladi. Qaytadi — bekor qilingan kodlar soni.
      */

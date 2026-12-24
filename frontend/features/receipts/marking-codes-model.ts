@@ -1,3 +1,4 @@
+import { CircleX, Lock, PackageCheck, PackageOpen, Truck, Undo2, type LucideIcon } from "lucide-react";
 import type { components } from "@/lib/api/schema";
 
 export type ReceiptMarkCodes = components["schemas"]["ReceiptMarkCodes"];
@@ -15,6 +16,31 @@ export const CODE_STATUS_TONE: Record<MarkCodeStatus, "success" | "primary" | "i
   RETURNED: "warning",
   VOID: "neutral",
 };
+
+/** Kod holati ikonkasi (holat = ikonka + soʻz + rang). */
+export const CODE_STATUS_ICON: Record<MarkCodeStatus, LucideIcon> = {
+  IN_STOCK: PackageCheck,
+  RESERVED: Lock,
+  SHIPPED_CUSTOMER: Truck,
+  SHIPPED_RESERVE: PackageOpen,
+  RETURNED: Undo2,
+  VOID: CircleX,
+};
+
+/** Roʻyxat filtri uchun holatlar (bekor qilinganlari roʻyxatda koʻrsatilmaydi). */
+export const CODE_FILTER_STATUSES: MarkCodeStatus[] = ["IN_STOCK", "RESERVED", "SHIPPED_CUSTOMER", "SHIPPED_RESERVE", "RETURNED"];
+
+/** Kodlar roʻyxati sahifasi: 1 dan boshlanadigan sahifa → server (0 dan); boʻsh qidiruv va «hammasi» — yuborilmaydi. */
+export function codesQuery(opts: { page: number; size: number; q: string; status: string | null }): {
+  page: number;
+  size: number;
+  q?: string;
+  status?: MarkCodeStatus;
+} {
+  const q = opts.q.trim();
+  const status = CODE_FILTER_STATUSES.find((s) => s === opts.status);
+  return { page: Math.max(opts.page - 1, 0), size: opts.size, ...(q ? { q } : {}), ...(status ? { status } : {}) };
+}
 
 /** Blok koʻrinadimi: «Yangi imkoniyatlar» kaliti, «Markirovka» moduli va hujjatda markirovkali mahsulot bor. */
 export function markingCodesShown(opts: { newFeatures: boolean; markingModule: boolean; lines: { marked?: boolean }[] }): boolean {

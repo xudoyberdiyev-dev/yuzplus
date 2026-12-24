@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import uz.yuzplus.inventory.MarkingCodes;
 import uz.yuzplus.inventory.marking.ReceiptMarkingCodes.MarkCodeAdded;
 import uz.yuzplus.inventory.marking.ReceiptMarkingCodes.MarkCodeStockPage;
 import uz.yuzplus.inventory.marking.ReceiptMarkingCodes.ReceiptMarkCodes;
@@ -78,10 +79,13 @@ class MarkingCodeController {
     @GetMapping("/receipts/{id}/codes")
     @PreAuthorize("hasAuthority('receipt.view')")
     @Operation(summary = "MK1: kirim hujjatining markirovka kodlari",
-            description = "Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni va kodlar roʻyxati (oxirgisi birinchi). Filial doirasida.")
+            description = "Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni (filtrsiz) va kodlar roʻyxati (oxirgisi birinchi, "
+                    + "sahifalab). q — kod boʻyicha qidiruv (skanerlangan toʻliq kod, GTIN yoki seriya qismi), status — holat filtri; "
+                    + "total — filtr boʻyicha soni. Filial doirasida.")
     ReceiptMarkCodes receiptMarkingCodes(@PathVariable long id, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "100") int size) {
-        return codes.view(actor(), id, Math.max(page, 0), Math.clamp(size, 1, 500));
+            @RequestParam(defaultValue = "50") int size, @RequestParam(required = false) String q,
+            @RequestParam(required = false) MarkingCodes.Status status) {
+        return codes.view(actor(), id, Math.max(page, 0), Math.clamp(size, 1, 500), q, status);
     }
 
     @PostMapping("/receipts/{id}/codes")
@@ -135,9 +139,11 @@ class MarkingCodeController {
     @PreAuthorize("hasAuthority('stock.view')")
     @Operation(summary = "MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar",
             description = "Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma "
-                    + "hali sotilmagan (tovar qoldiqda). withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). "
+                    + "hali sotilmagan yoki sotuvi bekor qilinib tovar omborga qabul qilingan (tovar qoldiqda). q — dori nomi yoki "
+                    + "(kamida 6 belgi) markirovka kodi. withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). "
                     + "Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.")
-    MarkCodeStockPage markingCodeStock(@RequestParam(required = false) Long branchId, @RequestParam(required = false) String q,
+    MarkCodeStockPage markingCodeStock(@RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
         return codes.stock(actor(), branchId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
     }

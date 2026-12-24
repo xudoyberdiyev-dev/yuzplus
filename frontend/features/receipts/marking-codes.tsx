@@ -1,14 +1,16 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, FileSpreadsheet, ScanBarcode, Trash2 } from "lucide-react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert, CircleCheck, CircleDashed, FileSpreadsheet, ScanBarcode, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
+import type { PageSize } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
+import { EmptyState, ErrorState, NoResultsState } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
@@ -19,8 +21,11 @@ import { describeError } from "@/features/setup/form-error";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { formatDateTime, formatQuantity } from "@/lib/format";
 import {
+  CODE_FILTER_STATUSES,
+  CODE_STATUS_ICON,
   CODE_STATUS_TONE,
   cleanScan,
+  codesQuery,
   codesTotals,
   importErrors,
   type MarkCodeImportResult,
@@ -29,6 +34,7 @@ import {
 
 const GS = "\u001d";
 
+/** Kirim kodlari soʻrovlari (barcha sahifa va filtrlar) — qoʻshish/olib tashlashdan keyin hammasi yangilanadi. */
 const codesKey = (id: number) => ["receipts", id, "marking-codes"] as const;
 
 /**
@@ -56,11 +62,22 @@ export function ReceiptMarkingCodes({
   const [scanError, setScanError] = useState<string | null>(null);
   const [result, setResult] = useState<MarkCodeImportResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<PageSize>(25);
+  useEffect(() => {
+    const h = setTimeout(() => setDebounced(q.trim()), 300);
+    return () => clearTimeout(h);
+  }, [q]);
+  const params = codesQuery({ page, size, q: debounced, status: statusFilter });
+  const filtered = !!params.q || !!params.status;
 
   const query = useQuery({
-    queryKey: codesKey(receiptId),
-    queryFn: () =>
-      unwrap(api.GET("/api/marking/receipts/{id}/codes", { params: { path: { id: receiptId }, query: { page: 0, size: 100 } } })),
+    queryKey: [...codesKey(receiptId), params],
+    queryFn: () => unwrap(api.GET("/api/marking/receipts/{id}/codes", { params: { path: { id: receiptId }, query: params } })),
+    placeholderData: keepPreviousData,
   });
 
   const add = useMutation({
@@ -125,7 +142,7 @@ export function ReceiptMarkingCodes({
       key: "status",
       title: t("col.status"),
       render: (r) => (
-        <Badge tone={CODE_STATUS_TONE[r.status]}>
+        <Badge tone={CODE_STATUS_TONE[r.status]} icon={CODE_STATUS_ICON[r.status]}>
           {t(`status.${r.status}`)}
           {r.orderNumber ? ` · ${r.orderNumber}` : ""}
         </Badge>
@@ -238,45 +255,97 @@ export function ReceiptMarkingCodes({
             </ul>
           </Alert>
         ) : null}
-        {query.isPending ? (
-          <div className="flex flex-col gap-2" aria-busy>
-            <Skeleton className="h-5 w-1/2" />
-            <Skeleton className="h-5 w-full" />
-            <Skeleton className="h-5 w-full" />
-          </div>
-        ) : query.isError ? (
+        {query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-        ) : data ? (
+        ) : (
           <>
-            {data.products.length > 0 ? (
+            {data && data.products.length > 0 ? (
               <ul className="flex flex-col gap-1">
-                {data.products.map((p) => (
-                  <li key={p.productId} className="flex flex-wrap justify-between gap-2">
-                    <span>{p.productName}</span>
-                    <span className={p.codes < p.qty ? "text-warning tabular-nums" : "text-success tabular-nums"}>
-                      {t("progress", { codes: formatQuantity(p.codes), qty: formatQuantity(p.qty) })}
-                    </span>
-                  </li>
-                ))}
+                {data.products.map((p) => {
+                  const done = p.codes >= p.qty;
+                  return (
+                    <li key={p.productId} className="flex flex-wrap justify-between gap-2">
+                      <span>{p.productName}</span>
+                      <span className={`inline-flex items-center gap-1.5 tabular-nums ${done ? "text-success" : "text-warning"}`}>
+                        {done ? (
+                          <CircleCheck size={14} strokeWidth={1.5} aria-hidden />
+                        ) : (
+                          <CircleDashed size={14} strokeWidth={1.5} aria-hidden />
+                        )}
+                        {t(done ? "productDone" : "productLeft", {
+                          codes: formatQuantity(p.codes),
+                          qty: formatQuantity(p.qty),
+                          left: formatQuantity(Math.max(p.qty - p.codes, 0)),
+                        })}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
             <Table
               caption={t("title")}
               density="compact"
               columns={columns}
-              rows={data.codes}
+              rows={data?.codes ?? []}
               rowKey={(r) => String(r.id)}
+              loading={query.isPending}
+              toolbar={
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="w-72 max-w-full">
+                    <TextField
+                      label={t("search")}
+                      variant="search"
+                      size="sm"
+                      value={q}
+                      onChange={(v) => (setQ(v), setPage(1))}
+                      placeholder={t("searchPlaceholder")}
+                      slashFocus={false}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="[&>label]:sr-only"
+                    />
+                  </div>
+                  <div className="w-56 max-w-full">
+                    <Select
+                      label={t("statusFilter")}
+                      size="sm"
+                      value={statusFilter}
+                      onChange={(v) => (setStatusFilter(v), setPage(1))}
+                      placeholder={t("allStatuses")}
+                      className="[&>span:first-child]:sr-only"
+                      options={CODE_FILTER_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
+                    />
+                  </div>
+                  {query.isError ? (
+                    <span className="inline-flex items-center gap-1.5 text-caption text-danger" role="alert">
+                      <CircleAlert size={14} strokeWidth={1.5} aria-hidden />
+                      {t("refreshFailed")}
+                    </span>
+                  ) : null}
+                </div>
+              }
+              pagination={
+                data
+                  ? {
+                      page,
+                      pageSize: size,
+                      total: data.total,
+                      onPageChange: setPage,
+                      onPageSizeChange: (s) => (setSize(s), setPage(1)),
+                    }
+                  : undefined
+              }
               emptyState={
-                <EmptyState icon={ScanBarcode} title={t("emptyTitle")} description={canAdd ? t("emptyHint") : t("emptyHintRead")} />
+                filtered ? (
+                  <NoResultsState onClearFilters={() => (setQ(""), setDebounced(""), setStatusFilter(null), setPage(1))} />
+                ) : (
+                  <EmptyState icon={ScanBarcode} title={t("emptyTitle")} description={canAdd ? t("emptyHint") : t("emptyHintRead")} />
+                )
               }
             />
-            {data.total > data.codes.length ? (
-              <p className="text-text-secondary tabular-nums">
-                {t("shown", { n: formatQuantity(data.codes.length), total: formatQuantity(data.total) })}
-              </p>
-            ) : null}
           </>
-        ) : null}
+        )}
       </div>
       {removing ? (
         <ReasonDialog

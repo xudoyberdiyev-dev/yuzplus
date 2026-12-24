@@ -99,7 +99,8 @@ export function MarkCodeStockPage() {
           columns={columns}
           rows={rows}
           rowKey={(r) => String(r.productId)}
-          loading={list.isLoading}
+          // Sessiya hali yuklanmoqda (soʻrov oʻchiq) ham — yuklanish, «boʻsh» emas
+          loading={!me.data || list.isPending}
           toolbar={
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="w-80 max-w-full">
