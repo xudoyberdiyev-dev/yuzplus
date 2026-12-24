@@ -98,8 +98,8 @@ class MarkingCodeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('receipt.accept')")
     @Operation(summary = "MK1: kodni kirimdan olib tashlash (sabab bilan)",
-            description = "Faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. Kod «Bekor qilingan» boʻladi (tarixda "
-                    + "qoladi) va qayta kiritilishi mumkin.")
+            description = "Qabul qilingan yoki oʻtkazilgan kirim, faqat «Omborda» holatidagi kod (zaxirada yoki chiqib ketgani — yoʻq). "
+                    + "Kod «Bekor qilingan» boʻladi (tarixda qoladi, jurnal va audit yoziladi) va qayta kiritilishi mumkin. Qoldiqqa tegmaydi.")
     void receiptMarkingCodeRemove(@PathVariable long id, @PathVariable long codeId, @Valid @RequestBody MarkCodeRemoveRequest r) {
         codes.remove(actor(), id, codeId, r.reason());
     }
@@ -111,6 +111,8 @@ class MarkingCodeController {
                     + "qolgani xato roʻyxatida qaytadi — butun fayl yiqilmaydi.")
     MarkCodeImportResult receiptMarkingCodeImport(@PathVariable long id, @RequestPart("file") MultipartFile file) throws IOException {
         Actor a = actor();
+        // Fayl oʻqilishidan oldin: kirim mavjud, filiali ochiq va kod qoʻshiladigan holatda
+        codes.requireWritable(a, id);
         List<MarkCodeFile.FileCode> list;
         try (var in = file.getInputStream()) {
             list = MarkCodeFile.read(file.getOriginalFilename(), in);
@@ -132,7 +134,8 @@ class MarkingCodeController {
     @GetMapping("/code-stock")
     @PreAuthorize("hasAuthority('stock.view')")
     @Operation(summary = "MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar",
-            description = "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq», manfiy emas). "
+            description = "Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma "
+                    + "hali sotilmagan (tovar qoldiqda). withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). "
                     + "Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.")
     MarkCodeStockPage markingCodeStock(@RequestParam(required = false) Long branchId, @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {

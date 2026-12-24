@@ -116,9 +116,8 @@ class OrderMarking {
                 .list();
         if (!units.isEmpty()) {
             String number = jdbc.sql("SELECT number FROM sales_order WHERE id = :o").param("o", orderId).query(String.class).single();
-            for (List<String> u : units) {
-                registry.unshipped(u.get(0), u.get(1), orderId, number, by);
-            }
+            // Qulf — marking_code.id tartibida (kirimni bekor qilish bilan bir xil), deadlock yoʻq
+            registry.unshippedAll(units, orderId, number, by);
         }
         jdbc.sql("""
                 UPDATE sales_order_mark SET status = 'RELEASED', closed_by = :by, closed_at = now(), close_reason = :r

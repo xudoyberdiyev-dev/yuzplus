@@ -1,5 +1,6 @@
 package uz.yuzplus.inventory;
 
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -98,6 +99,23 @@ public class MarkingCodes {
         lock(gtin, serial)
                 .filter(r -> Status.SHIPPED_CUSTOMER.name().equals(r.status()) && Long.valueOf(orderId).equals(r.orderId()))
                 .ifPresent(r -> move(r, Status.IN_STOCK, null, DOC_ORDER, orderId, orderNumber, employeeId));
+    }
+
+    /**
+     * Buyurtmaning bir nechta kodi boʻshatildi (bekor qilish, yigʻishga qaytarish): avval shu buyurtmaga chiqqan barcha kodlar
+     * {@code marking_code.id} tartibida qulflanadi ({@link #voidReceipt} bilan bir xil tartib — deadlock yoʻq), soʻng har biri
+     * omborga qaytadi. {@code units} — [GTIN, seriya] juftlari.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void unshippedAll(List<List<String>> units, long orderId, String orderNumber, long employeeId) {
+        if (units.isEmpty()) {
+            return;
+        }
+        jdbc.sql("SELECT id FROM marking_code WHERE order_id = :o AND status = 'SHIPPED_CUSTOMER' ORDER BY id FOR UPDATE")
+                .param("o", orderId).query(Long.class).list();
+        for (List<String> u : units) {
+            unshipped(u.get(0), u.get(1), orderId, orderNumber, employeeId);
+        }
     }
 
     /**

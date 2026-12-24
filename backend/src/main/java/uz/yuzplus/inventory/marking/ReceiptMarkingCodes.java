@@ -60,7 +60,20 @@ class ReceiptMarkingCodes {
 
     /** Kod qoʻshish mumkin boʻlgan kirim: qabul qilingan yoki oʻtkazilgan. */
     private Head writable(Actor actor, long receiptId) {
-        Head h = head(actor, receiptId, true).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        return checkWritable(head(actor, receiptId, true));
+    }
+
+    /**
+     * Fayl oʻqilishidan OLDIN (qulfsiz): kirim mavjud, filiali ochiq va kod qoʻshiladigan holatda. Saqlashda {@link #addFile}
+     * qulf bilan qayta tekshiradi.
+     */
+    @Transactional(readOnly = true)
+    void requireWritable(Actor actor, long receiptId) {
+        checkWritable(head(actor, receiptId, false));
+    }
+
+    private static Head checkWritable(Optional<Head> head) {
+        Head h = head.orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if ("CANCELLED".equals(h.status())) {
             throw YuzplusException.conflict("markingCodes.receiptCancelled");
         }
@@ -234,15 +247,13 @@ class ReceiptMarkingCodes {
     }
 
     /**
-     * Oʻtkazilmagan (qabul qilingan) kirimdan kodni sabab bilan olib tashlash: kod «Bekor qilingan» (tarixda qoladi), qayta
-     * kiritiladi. Faqat «Omborda» holatidagi kod.
+     * Qabul qilingan yoki oʻtkazilgan kirimdan notoʻgʻri kodni sabab bilan olib tashlash: kod «Bekor qilingan» (tarixda qoladi,
+     * jurnal va audit yoziladi), qayta kiritiladi. Faqat «Omborda» holatidagi kod (zaxirada yoki chiqib ketgani — yoʻq). Reyestr
+     * qoldiq jurnali emas: oʻtkazilgan kirimda ham qoldiqqa tegilmaydi.
      */
     @Transactional
     void remove(Actor actor, long receiptId, long codeId, String reason) {
         Head h = writable(actor, receiptId);
-        if ("POSTED".equals(h.status())) {
-            throw YuzplusException.conflict("markingCodes.receiptPosted");
-        }
         String status = jdbc.sql("SELECT status FROM marking_code WHERE id = :c AND receipt_id = :r AND status <> 'VOID' FOR UPDATE")
                 .param("c", codeId).param("r", receiptId).query(String.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -333,8 +344,12 @@ class ReceiptMarkingCodes {
         return t == null ? null : t.toInstant();
     }
 
-    /** Mahsulot boʻyicha «qoldiq ↔ omborda kodlar»: filial doirasi; farq = qoldiq − kodlar («kodsiz qoldiq», manfiy emas). */
-    record MarkCodeStockRow(long productId, String productName, long stockQty, long codesInStock, long withoutCodes) {}
+    /**
+     * Mahsulot boʻyicha «qoldiq ↔ kodlar»: filial doirasi. codesInStock — «Omborda» yoki «Zaxirada»; codesMarked — markirovkada
+     * buyurtmaga bogʻlangan, lekin buyurtma hali sotilmagan (tovar joʻnatish zonasida, qoldiqda turibdi); farq = qoldiq − ikkalasi
+     * («kodsiz qoldiq», manfiy emas).
+     */
+    record MarkCodeStockRow(long productId, String productName, long stockQty, long codesInStock, long codesMarked, long withoutCodes) {}
 
     record MarkCodeStockPage(List<MarkCodeStockRow> items, long total) {}
 
@@ -351,16 +366,21 @@ class ReceiptMarkingCodes {
             }
             scope = branchId != null ? branchId : (actor.branchId() == null ? -1L : actor.branchId());
         }
-        String where = (scope == null ? "" : " AND branch_id = :b");
+        String codesWhere = (scope == null ? "" : " AND m.branch_id = :b");
+        String stockWhere = (scope == null ? "" : " AND branch_id = :b");
         String search = q == null || q.isBlank() ? null : likeContains(q);
+        // Mijozga chiqqan kod sotuv oʻtkazilguncha (sale) tovar bilan birga qoldiqda (joʻnatish zonasida) — qoldiq tomonda hisoblanadi
         String sql = """
-                WITH codes AS (SELECT product_id, count(*) FILTER (WHERE status IN ('IN_STOCK', 'RESERVED')) AS n
-                               FROM marking_code WHERE status <> 'VOID'%s GROUP BY product_id),
+                WITH codes AS (SELECT m.product_id,
+                                      count(*) FILTER (WHERE m.status IN ('IN_STOCK', 'RESERVED')) AS n,
+                                      count(*) FILTER (WHERE m.status = 'SHIPPED_CUSTOMER' AND m.order_id IS NOT NULL
+                                          AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = m.order_id)) AS marked
+                               FROM marking_code m WHERE m.status <> 'VOID'%s GROUP BY m.product_id),
                      stock AS (SELECT product_id, sum(qty) AS n FROM stock_balance WHERE product_id IN (SELECT product_id FROM codes)%s
                                GROUP BY product_id)
-                SELECT p.id, p.name, coalesce(s.n, 0) AS stock_qty, c.n AS codes
+                SELECT p.id, p.name, coalesce(s.n, 0) AS stock_qty, c.n AS codes, c.marked
                 FROM codes c JOIN product p ON p.id = c.product_id LEFT JOIN stock s ON s.product_id = c.product_id
-                WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\')""".formatted(where, where);
+                WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\')""".formatted(codesWhere, stockWhere);
         var total = jdbc.sql("SELECT count(*) FROM (" + sql + ") t");
         var list = jdbc.sql(sql + " ORDER BY p.name, p.id LIMIT :lim OFFSET :off");
         if (scope != null) {
@@ -372,7 +392,8 @@ class ReceiptMarkingCodes {
                 .query((rs, i) -> {
                     long stock = rs.getLong("stock_qty");
                     long codes = rs.getLong("codes");
-                    return new MarkCodeStockRow(rs.getLong("id"), rs.getString("name"), stock, codes, Math.max(stock - codes, 0));
+                    long marked = rs.getLong("marked");
+                    return new MarkCodeStockRow(rs.getLong("id"), rs.getString("name"), stock, codes, marked, Math.max(stock - codes - marked, 0));
                 })
                 .list();
         return new MarkCodeStockPage(items, n);
