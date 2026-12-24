@@ -113,11 +113,16 @@ class Orders {
 
     private final org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram;
 
+    /** MK1: bekor qilinganda reyestrdagi kodlar omborga qaytadi. */
+    private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+
     Orders(JdbcClient jdbc, PriceBook prices, StockAvailability availability, PartyLedger parties, AuditLog audit,
             DocumentSequenceService numbers, Clock clock, StockReservations reservations, StockLedger stock,
             org.springframework.context.ApplicationEventPublisher events, Notifications notifications, Texts texts,
             SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope, OrderQueue orderQueue,
-            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram, QtyScales qtyScales) {
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram, QtyScales qtyScales,
+            uz.yuzplus.inventory.MarkingCodes markingCodes) {
+        this.markingCodes = markingCodes;
         this.telegram = telegram;
         this.qtyScales = qtyScales;
         this.orderQueue = orderQueue;
@@ -1352,7 +1357,7 @@ class Orders {
             throw YuzplusException.conflict("order.cannotCancel", h.status().name());
         }
         reservations.release(DOC_TYPE, id);
-        OrderMarking.releaseCodes(jdbc, id, actor.employeeId(), reason.strip());
+        OrderMarking.releaseCodes(jdbc, markingCodes, id, actor.employeeId(), reason.strip());
         // Yig'ilgan tovar saqlash zonasiga qaytadi (SPEC 5.2): Jo'natish → olingan zona (sof yig'ilgan miqdor).
         List<StockLedger.Move> back = netPicked(id).stream()
                 .flatMap(n -> java.util.stream.Stream.of(StockLedger.Move.out(n.shippingZone(), n.batchId(), n.qty()),

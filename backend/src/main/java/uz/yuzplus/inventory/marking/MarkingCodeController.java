@@ -63,6 +63,8 @@ class MarkingCodeController {
 
     record MarkCodeAddRequest(@NotBlank @Size(max = 300) String code) {}
 
+    record MarkCodeRemoveRequest(@NotBlank(message = "{validation.required}") @Size(max = 500) String reason) {}
+
     record MarkCodeImportRow(
             @Schema(description = "Fayldagi qator raqami (1 dan)") int row,
             String code,
@@ -87,9 +89,19 @@ class MarkingCodeController {
     @PreAuthorize("hasAuthority('receipt.accept')")
     @Operation(summary = "MK1: kirimga bitta kod (skaner)",
             description = "GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. "
-                    + "Tasdiqlangan kirimga ham qoʻshiladi; bekor qilinganiga — yoʻq. Qoldiqqa tegmaydi.")
+                    + "Faqat qabul qilingan yoki oʻtkazilgan kirimga (qoralamaga va bekor qilinganiga — yoʻq). Qoldiqqa tegmaydi.")
     MarkCodeAdded receiptMarkingCodeAdd(@PathVariable long id, @Valid @RequestBody MarkCodeAddRequest r) {
         return codes.addOne(actor(), id, r.code());
+    }
+
+    @PostMapping("/receipts/{id}/codes/{codeId}/remove")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('receipt.accept')")
+    @Operation(summary = "MK1: kodni kirimdan olib tashlash (sabab bilan)",
+            description = "Faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. Kod «Bekor qilingan» boʻladi (tarixda "
+                    + "qoladi) va qayta kiritilishi mumkin.")
+    void receiptMarkingCodeRemove(@PathVariable long id, @PathVariable long codeId, @Valid @RequestBody MarkCodeRemoveRequest r) {
+        codes.remove(actor(), id, codeId, r.reason());
     }
 
     @PostMapping(path = "/receipts/{id}/codes/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -120,7 +132,7 @@ class MarkingCodeController {
     @GetMapping("/code-stock")
     @PreAuthorize("hasAuthority('stock.view')")
     @Operation(summary = "MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar",
-            description = "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq»). "
+            description = "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq», manfiy emas). "
                     + "Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.")
     MarkCodeStockPage markingCodeStock(@RequestParam(required = false) Long branchId, @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {

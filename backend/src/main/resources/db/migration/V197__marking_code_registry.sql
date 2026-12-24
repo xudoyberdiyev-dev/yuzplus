@@ -2,6 +2,8 @@
 -- Kod taʼminotchi faylidan yoki skanerdan kirim hujjatiga qoʻshiladi; reyestr qoldiq jurnali EMAS (stock_move/stock_balance ga
 -- tegmaydi) — tasdiqlangan kirimga ham qoʻshish mumkin. Markirovkada kod reyestrda boʻlmasa — faqat ogohlantirish.
 -- Holat: IN_STOCK (omborda) → RESERVED (zaxirada) → SHIPPED_CUSTOMER (mijozga) / SHIPPED_RESERVE (zaxira kodlarga) → RETURNED.
+-- VOID — bekor qilingan (kirim bekor qilindi yoki kod sabab bilan olib tashlandi): yozuv tarixda qoladi, kod qayta kiritiladi.
+-- Kod faqat qabul qilingan (ACCEPTED) yoki oʻtkazilgan (POSTED) kirimga qoʻshiladi — qoralama qatorlari hali oʻzgaradi.
 -- Har holat oʻzgarishi marking_code_event ga yoziladi (faqat qoʻshiladi).
 
 CREATE TABLE marking_code (
@@ -15,15 +17,15 @@ CREATE TABLE marking_code (
     receipt_id   BIGINT       NOT NULL REFERENCES receipt (id),
     source       VARCHAR(8)   NOT NULL CHECK (source IN ('SCAN', 'FILE')),
     status       VARCHAR(20)  NOT NULL DEFAULT 'IN_STOCK'
-        CHECK (status IN ('IN_STOCK', 'RESERVED', 'SHIPPED_CUSTOMER', 'SHIPPED_RESERVE', 'RETURNED')),
+        CHECK (status IN ('IN_STOCK', 'RESERVED', 'SHIPPED_CUSTOMER', 'SHIPPED_RESERVE', 'RETURNED', 'VOID')),
     order_id     BIGINT       REFERENCES sales_order (id),
     created_by   BIGINT       NOT NULL REFERENCES employee (id),
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
     version      INTEGER      NOT NULL DEFAULT 0
 );
--- Kompaniya ichida (sxema) noyob: bir kod (GTIN + seriya) faqat bir marta kiritiladi.
-CREATE UNIQUE INDEX marking_code_uq ON marking_code (gtin, serial);
+-- Kompaniya ichida (sxema) noyob: bir kod (GTIN + seriya) faqat bir marta kiritiladi (bekor qilinganlari — hisobga olinmaydi).
+CREATE UNIQUE INDEX marking_code_uq ON marking_code (gtin, serial) WHERE status <> 'VOID';
 CREATE INDEX marking_code_receipt_idx ON marking_code (receipt_id, id);
 CREATE INDEX marking_code_stock_idx ON marking_code (branch_id, product_id, status);
 
@@ -38,6 +40,7 @@ CREATE TABLE marking_code_event (
     doc_type     VARCHAR(32)  NOT NULL,
     doc_id       BIGINT       NOT NULL,
     doc_number   VARCHAR(40),
+    reason       VARCHAR(500),
     employee_id  BIGINT       NOT NULL REFERENCES employee (id),
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
@@ -54,6 +57,9 @@ $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'Markirovka kodi reyestridan oʻchirilmaydi' USING ERRCODE = 'restrict_violation';
+    END IF;
+    IF OLD.status = 'VOID' AND NOT yuzplus_product_merging() THEN
+        RAISE EXCEPTION 'Bekor qilingan markirovka kodi oʻzgarmaydi' USING ERRCODE = 'restrict_violation';
     END IF;
     IF NEW.gtin <> OLD.gtin OR NEW.serial <> OLD.serial OR NEW.raw <> OLD.raw OR NEW.receipt_id <> OLD.receipt_id
         OR NEW.branch_id <> OLD.branch_id OR NEW.source <> OLD.source OR NEW.created_by <> OLD.created_by

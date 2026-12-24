@@ -171,8 +171,9 @@ final class MarkingModels {
     record ScanResult(
             MarkCode accepted,
             MarkWork work,
-            @Schema(description = "MK1 ogohlantirish (i18n kalit, masalan marking.notInRegistry): kod kirimda roʻyxatga olinmagan — "
-                    + "buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq") String warning) {}
+            @Schema(description = "MK1 ogohlantirish (i18n kalit): marking.notInRegistry — kod kirimda roʻyxatga olinmagan; "
+                    + "marking.registryMismatch — kod boshqa filialniki yoki omborda emas. Buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq")
+            String warning) {}
 
     /** Excel'dan yuklash natijasi (O5): har qator — qabul qilinadi yoki sababi. */
     record MarkImportRow(
@@ -181,7 +182,9 @@ final class MarkingModels {
             boolean ok,
             @Schema(nullable = true) String productName,
             @Schema(nullable = true, description = "Xato kaliti (marking.*)") String errorCode,
-            @Schema(nullable = true, description = "Xato matni (so'rov tilida)") String error) {}
+            @Schema(nullable = true, description = "Xato matni (so'rov tilida)") String error,
+            @Schema(nullable = true, description = "MK1 ogohlantirish (i18n kalit: marking.notInRegistry, marking.registryMismatch) — "
+                    + "kod qabul qilindi, buyurtma toʻxtamaydi") String warning) {}
 
     record MarkImportResult(
             @Schema(description = "true — mos kelganlari saqlandi; false — faqat oldindan ko'rish") boolean applied,

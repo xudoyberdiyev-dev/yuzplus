@@ -94,14 +94,31 @@ class OrderMarking {
     }
 
     /** Bekor qilish yoki «Yig'ishga qaytarish»da: buyurtmaning faol kodlari bo'shaydi (tarixda qoladi). */
-    static void releaseCodes(JdbcClient jdbc, long orderId, long by, String reason) {
-        releaseCodes(jdbc, orderId, null, by, reason);
+    static void releaseCodes(JdbcClient jdbc, uz.yuzplus.inventory.MarkingCodes registry, long orderId, long by, String reason) {
+        releaseCodes(jdbc, registry, orderId, null, by, reason);
     }
 
-    /** Faqat tanlangan qatorlar kodlari (null — butun buyurtma) bekor qilinadi. */
-    static void releaseCodes(JdbcClient jdbc, long orderId, java.util.Collection<Long> lines, long by, String reason) {
+    /**
+     * Faqat tanlangan qatorlar kodlari (null — butun buyurtma) bekor qilinadi. MK1: reyestrda shu buyurtmaga chiqqan dona kodlari
+     * omborga qaytadi.
+     */
+    static void releaseCodes(JdbcClient jdbc, uz.yuzplus.inventory.MarkingCodes registry, long orderId, java.util.Collection<Long> lines,
+            long by, String reason) {
         if (lines != null && lines.isEmpty()) {
             return;
+        }
+        List<List<String>> units = jdbc.sql("""
+                SELECT gtin, serial FROM sales_order_mark WHERE order_id = :o AND status = 'ACTIVE' AND kind <> 'A'
+                  AND gtin IS NOT NULL AND serial IS NOT NULL""" + (lines == null ? "" : " AND line_id IN (:lines)") + " ORDER BY id")
+                .param("o", orderId)
+                .params(lines == null ? Map.of() : Map.of("lines", lines))
+                .query((rs, i) -> List.of(rs.getString("gtin"), rs.getString("serial")))
+                .list();
+        if (!units.isEmpty()) {
+            String number = jdbc.sql("SELECT number FROM sales_order WHERE id = :o").param("o", orderId).query(String.class).single();
+            for (List<String> u : units) {
+                registry.unshipped(u.get(0), u.get(1), orderId, number, by);
+            }
         }
         jdbc.sql("""
                 UPDATE sales_order_mark SET status = 'RELEASED', closed_by = :by, closed_at = now(), close_reason = :r
@@ -395,7 +412,16 @@ class OrderMarking {
         uz.yuzplus.inventory.MarkingCodes.ScanOutcome reg = registry(actor, h, markId);
         MarkWork w = work(id, actor);
         MarkCode accepted = w.codes().stream().filter(c -> c.id() == markId).findFirst().orElseThrow();
-        return new ScanResult(accepted, w, reg == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.NOT_IN_REGISTRY ? "marking.notInRegistry" : null);
+        return new ScanResult(accepted, w, warning(reg));
+    }
+
+    /** MK1 ogohlantirish kaliti: reyestrda yoʻq — {@code marking.notInRegistry}; boshqa filial / holat — {@code marking.registryMismatch}. */
+    static String warning(uz.yuzplus.inventory.MarkingCodes.ScanOutcome reg) {
+        return switch (reg) {
+            case NOT_IN_REGISTRY -> "marking.notInRegistry";
+            case MISMATCH -> "marking.registryMismatch";
+            case SHIPPED, UNTRACKED -> null;
+        };
     }
 
     /**
@@ -416,7 +442,7 @@ class OrderMarking {
     }
 
     /** Bitta qatorning natijasi (Excel'dan yuklash). */
-    record ImportOutcome(String code, boolean ok, String productName, String errorCode, Object[] errorArgs) {}
+    record ImportOutcome(String code, boolean ok, String productName, String errorCode, Object[] errorArgs, String warning) {}
 
     /**
      * Tayyor fayldagi kodlar (egasi 13.11, O5): har biri qo'lda skanerlash bilan bir xil tekshiruvdan o'tadi, ketma-ket
@@ -432,16 +458,16 @@ class OrderMarking {
             jdbc.sql("SAVEPOINT mark_import").update();
             try {
                 long markId = accept(actor, h, id, raw, null, fc.gtin());
-                registry(actor, h, markId);
+                String warning = warning(registry(actor, h, markId));
                 String product = jdbc.sql("""
                         SELECT p.name FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
                         JOIN product p ON p.id = l.product_id WHERE m.id = :m""")
                         .param("m", markId).query(String.class).single();
                 jdbc.sql("RELEASE SAVEPOINT mark_import").update();
-                out.add(new ImportOutcome(raw, true, product, null, null));
+                out.add(new ImportOutcome(raw, true, product, null, null, warning));
             } catch (YuzplusException e) {
                 jdbc.sql("ROLLBACK TO SAVEPOINT mark_import").update();
-                out.add(new ImportOutcome(raw, false, null, e.code(), e.args()));
+                out.add(new ImportOutcome(raw, false, null, e.code(), e.args(), null));
             }
         }
         long ok = out.stream().filter(ImportOutcome::ok).count();

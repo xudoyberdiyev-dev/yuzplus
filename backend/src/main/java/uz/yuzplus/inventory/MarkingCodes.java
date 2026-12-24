@@ -9,8 +9,9 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 
 /**
- * MK1: kirimdagi markirovka kodlari reyestri — boshqa modullar uchun ochiq API (sales: markirovka skanerlash). Reyestr qoldiq
- * jurnali emas: qoldiqqa tegmaydi. Standart — ogohlantirish rejimi: kod reyestrda boʻlmasa ham hech narsa toʻxtamaydi.
+ * MK1: kirimdagi markirovka kodlari reyestri — boshqa modullar uchun ochiq API (sales: markirovka skanerlash; purchasing: kirimni
+ * bekor qilish). Reyestr qoldiq jurnali emas: qoldiqqa tegmaydi. Standart — ogohlantirish rejimi: kod reyestrda boʻlmasa ham hech
+ * narsa toʻxtamaydi.
  *
  * <p>Holatlar: {@link Status}. Har oʻzgarish {@code marking_code_event} ga yoziladi (faqat qoʻshiladi), chaqiruvchining
  * tranzaksiyasida.
@@ -18,18 +19,25 @@ import uz.yuzplus.shared.feature.Features;
 @Service
 public class MarkingCodes {
 
-    /** Kod holati (SPEC MK1): Omborda → Zaxirada → Chiqdi (mijozga / zaxira kodlarga) → Qaytdi. */
-    public enum Status { IN_STOCK, RESERVED, SHIPPED_CUSTOMER, SHIPPED_RESERVE, RETURNED }
+    /**
+     * Kod holati (SPEC MK1): Omborda → Zaxirada → Chiqdi (mijozga / zaxira kodlarga) → Qaytdi. VOID — bekor qilingan (kirim bekor
+     * qilindi yoki kod sabab bilan olib tashlandi): yozuv tarixda qoladi, kod qayta kiritiladi.
+     */
+    public enum Status { IN_STOCK, RESERVED, SHIPPED_CUSTOMER, SHIPPED_RESERVE, RETURNED, VOID }
 
     /**
      * Markirovkadagi skanerlash natijasi: SHIPPED — kod reyestrda, holati «Mijozga chiqdi»; NOT_IN_REGISTRY — kod reyestrda yoʻq,
      * mahsulot esa shu filialda kod bilan kuzatiladi (ogohlantirish); UNTRACKED — kalit oʻchiq yoki mahsulotning kodlari umuman
-     * kiritilmagan («kodsiz qoldiq» — ogohlantirish yoʻq).
+     * kiritilmagan («kodsiz qoldiq» — ogohlantirish yoʻq); MISMATCH — kod reyestrda, lekin boshqa filialniki yoki holati «Omborda» /
+     * «Zaxirada» emas (masalan, boshqa buyurtmaga chiqqan) — holat oʻzgarmaydi, alohida ogohlantirish.
      */
-    public enum ScanOutcome { SHIPPED, NOT_IN_REGISTRY, UNTRACKED }
+    public enum ScanOutcome { SHIPPED, NOT_IN_REGISTRY, UNTRACKED, MISMATCH }
 
     /** Jurnaldagi hujjat turi: markirovka (buyurtma). */
     public static final String DOC_ORDER = "SALES_ORDER";
+
+    /** Jurnaldagi hujjat turi: kirim. */
+    public static final String DOC_RECEIPT = "RECEIPT";
 
     private final JdbcClient jdbc;
     private final Features features;
@@ -39,47 +47,80 @@ public class MarkingCodes {
         this.features = features;
     }
 
-    private record Row(long id, String status, Long orderId) {}
+    private record Row(long id, String status, Long orderId, long branchId) {}
 
+    /** Faol (bekor qilinmagan) kod — qulflab. */
     private Optional<Row> lock(String gtin, String serial) {
-        return jdbc.sql("SELECT id, status, order_id FROM marking_code WHERE gtin = :g AND serial = :s FOR UPDATE")
+        return jdbc.sql("""
+                SELECT id, status, order_id, branch_id FROM marking_code WHERE gtin = :g AND serial = :s AND status <> 'VOID' FOR UPDATE""")
                 .param("g", gtin).param("s", serial)
-                .query((rs, n) -> new Row(rs.getLong("id"), rs.getString("status"), rs.getObject("order_id", Long.class)))
+                .query((rs, n) -> new Row(rs.getLong("id"), rs.getString("status"), rs.getObject("order_id", Long.class),
+                        rs.getLong("branch_id")))
                 .optional();
     }
 
     /**
      * Buyurtma markirovkasida dona kodi qabul qilindi (chaqiruvchi tranzaksiyasida). Kod reyestrda boʻlsa — «Mijozga chiqdi»
-     * (buyurtma bogʻlanadi); boʻlmasa — faqat natija qaytadi, hech narsa toʻxtamaydi.
+     * (buyurtma bogʻlanadi); boʻlmasa — faqat natija qaytadi, hech narsa toʻxtamaydi. Kalit oʻchiq — reyestrga umuman tegilmaydi.
+     * Kod boshqa filialniki yoki «Omborda»/«Zaxirada» emas — koʻchirilmaydi ({@link ScanOutcome#MISMATCH}).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public ScanOutcome shippedToCustomer(long branchId, long productId, String gtin, String serial, long orderId, String orderNumber,
             long employeeId) {
+        if (!features.isOn(Feature.NEW_FEATURES)) {
+            return ScanOutcome.UNTRACKED;
+        }
         Optional<Row> row = lock(gtin, serial);
         if (row.isEmpty()) {
-            if (!features.isOn(Feature.NEW_FEATURES)) {
-                return ScanOutcome.UNTRACKED;
-            }
-            boolean tracked = jdbc.sql("SELECT EXISTS (SELECT 1 FROM marking_code WHERE branch_id = :b AND product_id = :p)")
+            boolean tracked = jdbc.sql("""
+                    SELECT EXISTS (SELECT 1 FROM marking_code WHERE branch_id = :b AND product_id = :p AND status <> 'VOID')""")
                     .param("b", branchId).param("p", productId).query(Boolean.class).single();
             return tracked ? ScanOutcome.NOT_IN_REGISTRY : ScanOutcome.UNTRACKED;
         }
         Row r = row.get();
-        if (!(Status.SHIPPED_CUSTOMER.name().equals(r.status()) && Long.valueOf(orderId).equals(r.orderId()))) {
-            move(r, Status.SHIPPED_CUSTOMER, orderId, DOC_ORDER, orderId, orderNumber, employeeId);
+        if (Status.SHIPPED_CUSTOMER.name().equals(r.status()) && Long.valueOf(orderId).equals(r.orderId())) {
+            return ScanOutcome.SHIPPED;
         }
+        boolean available = Status.IN_STOCK.name().equals(r.status()) || Status.RESERVED.name().equals(r.status());
+        if (r.branchId() != branchId || !available) {
+            return ScanOutcome.MISMATCH;
+        }
+        move(r, Status.SHIPPED_CUSTOMER, orderId, DOC_ORDER, orderId, orderNumber, employeeId);
         return ScanOutcome.SHIPPED;
     }
 
     /**
-     * Markirovkada qabul qilingan kod olib tashlandi (yakunlashdan oldin): shu buyurtmaga chiqqan kod omborga qaytadi. Kod boshqa
-     * buyurtmaga bogʻlangan yoki reyestrda yoʻq boʻlsa — hech narsa.
+     * Markirovkada qabul qilingan kod olib tashlandi yoki boʻshatildi (buyurtma bekor qilindi, yigʻishga qaytarildi): shu
+     * buyurtmaga chiqqan kod omborga qaytadi. Kod boshqa buyurtmaga bogʻlangan yoki reyestrda yoʻq boʻlsa — hech narsa.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void unshipped(String gtin, String serial, long orderId, String orderNumber, long employeeId) {
         lock(gtin, serial)
                 .filter(r -> Status.SHIPPED_CUSTOMER.name().equals(r.status()) && Long.valueOf(orderId).equals(r.orderId()))
                 .ifPresent(r -> move(r, Status.IN_STOCK, null, DOC_ORDER, orderId, orderNumber, employeeId));
+    }
+
+    /**
+     * Kirim bekor qilindi (chaqiruvchi tranzaksiyasida): uning barcha faol kodlari «Bekor qilingan» — yozuv tarixda qoladi, kod
+     * boshqa kirimga qayta kiritiladi. Qaytadi — bekor qilingan kodlar soni.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int voidReceipt(long receiptId, String receiptNumber, long employeeId, String reason) {
+        jdbc.sql("SELECT id FROM marking_code WHERE receipt_id = :r AND status <> 'VOID' ORDER BY id FOR UPDATE")
+                .param("r", receiptId).query(Long.class).list();
+        jdbc.sql("""
+                INSERT INTO marking_code_event (code_id, from_status, to_status, doc_type, doc_id, doc_number, reason, employee_id)
+                SELECT id, status, 'VOID', :dt, :d, :dn, :why, :e FROM marking_code WHERE receipt_id = :d AND status <> 'VOID'""")
+                .param("dt", DOC_RECEIPT).param("d", receiptId).param("dn", receiptNumber).param("why", truncate(reason))
+                .param("e", employeeId).update();
+        return jdbc.sql("""
+                UPDATE marking_code SET status = 'VOID', order_id = NULL, updated_at = now(), version = version + 1
+                WHERE receipt_id = :r AND status <> 'VOID'""")
+                .param("r", receiptId).update();
+    }
+
+    private static String truncate(String s) {
+        return s == null || s.length() <= 500 ? s : s.substring(0, 500);
     }
 
     private void move(Row r, Status to, Long orderId, String docType, long docId, String docNumber, long employeeId) {
