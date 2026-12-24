@@ -9,6 +9,7 @@ describe("moneyInWords", () => {
     expect(moneyInWords("2000000000.05")).toBe("ikki milliard soʻm 05 tiyin");
     expect(moneyInWords("94017.9")).toBe("toʻqson toʻrt ming oʻn yetti soʻm 90 tiyin");
     expect(moneyInWords("-310")).toBe("minus uch yuz oʻn soʻm 00 tiyin");
+    expect(moneyInWords("12000000000000000.00")).toBe("oʻn ikki kvadrillion soʻm 00 tiyin");
   });
 
   it("notoʻgʻri qiymat — xato", () => {
