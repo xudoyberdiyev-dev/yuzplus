@@ -352,7 +352,7 @@ class PlatformMessages implements DisposableBean {
         Result r = switch (channel) {
             case SMS -> new Result(Status.SKIPPED, Reason.NOT_CONNECTED);
             case EMAIL -> new Result(Status.SKIPPED, mailer.configured() ? Reason.NO_RECIPIENT : Reason.NOT_CONFIGURED);
-            case TELEGRAM -> telegramTest(text, locale, accountId);
+            case TELEGRAM -> telegramTest(template, text, locale, accountId);
         };
         TenantContext.runPlatform(() -> jdbc.sql("""
                         INSERT INTO platform.message_log (template_code, channel, recipient_kind, recipient_id, status, reason, test, created_by)
@@ -362,7 +362,7 @@ class PlatformMessages implements DisposableBean {
         return r;
     }
 
-    private Result telegramTest(Text text, String locale, long accountId) {
+    private Result telegramTest(MessageTemplate template, Text text, String locale, long accountId) {
         if (!telegram.configured()) {
             return new Result(Status.SKIPPED, Reason.NOT_CONFIGURED);
         }
