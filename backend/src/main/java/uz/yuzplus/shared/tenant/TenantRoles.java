@@ -47,7 +47,7 @@ public final class TenantRoles {
      * Himoya maqsadi — koddagi xato (boshqa sxemaga murojaat); SQL inyeksiyasiga qarshi emas ({@code RESET ROLE}).
      */
     public boolean secondLayer() {
-        return enabled;
+        return enabled && TenantContext.strict();
     }
 
     /**
@@ -120,8 +120,14 @@ public final class TenantRoles {
                 "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA " + s + " TO " + r,
                 "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA " + s + ", " + Tenant.EXT_SCHEMA + " TO " + r,
                 "GRANT USAGE ON SCHEMA platform TO " + r,
+                // Spring Session soʻrov oqimida (kompaniya rolida) seansni oʻqiydi/saqlaydi/bekor qiladi — shuning uchun jadval
+                // ruxsati qoladi; ilova kodi seanslarni faqat kompaniya boʻyicha funksiya orqali sanaydi/tugatadi (P14)
                 "GRANT SELECT, INSERT, UPDATE, DELETE ON platform.spring_session, platform.spring_session_attributes, "
-                        + "platform.login_throttle TO " + r));
+                        + "platform.login_throttle TO " + r,
+                // P14: kompaniya doirasidagi platforma funksiyalari (PUBLIC dan olingan)
+                "DO $$ BEGIN IF to_regprocedure('platform.company_sessions(text,bigint,text,boolean)') IS NOT NULL THEN "
+                        + "EXECUTE 'GRANT EXECUTE ON FUNCTION platform.company_sessions(text, bigint, text, boolean), "
+                        + "platform.revoke_account_tokens(bigint, text) TO " + r + "'; END IF; END $$"));
         log.info("Kompaniya {} baza roli {} tayyor", tenant.companyId(), r);
     }
 

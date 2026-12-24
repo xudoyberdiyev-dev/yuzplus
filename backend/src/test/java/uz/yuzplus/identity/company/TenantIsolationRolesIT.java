@@ -13,7 +13,8 @@ import uz.yuzplus.TestcontainersConfig;
  * Butun oqim (kompaniya yaratish, Direktor kirishi, parol almashtirish, OpenAPI dagi barcha GET lar) rollar bilan ishlashi va
  * hech bir soʻrov ruxsat xatosi bilan yiqilmasligi shart.
  */
-@SpringBootTest(properties = "yuzplus.tenant.db-roles=true")
+// yangi kompaniya yaratish himoyasi ham yoqilgan: qatʼiy rejim + baza rollari boʻlganda kompaniya yaratiladi
+@SpringBootTest(properties = {"yuzplus.tenant.db-roles=true", "yuzplus.tenant.require-isolation=true"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 class TenantIsolationRolesIT extends TenantIsolationIT {
