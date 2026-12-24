@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api/schema";
+import { csvSafe } from "@/lib/csv";
 
 export type AuditRow = components["schemas"]["AuditRow"];
 export type AuditCategory = AuditRow["category"];
@@ -58,7 +59,7 @@ export function auditDiff(r: Pick<AuditRow, "oldValue" | "newValue">): DiffLine[
   return keys.map((field) => ({ field, before: show(a[field]), after: show(b[field]) })).filter((d) => d.before !== d.after);
 }
 
-const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+const esc = (v: string) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 
 /** Excel uchun CSV («;» ajratgich, prototip exportCsv). */
 export function auditCsv(
