@@ -197,7 +197,8 @@ export function ReceiptMarkingCodes({
       <div className="flex flex-col gap-4">
         <p className="text-text-secondary">{t("about")}</p>
         {draft ? <Alert tone="info" title={t("draftHint")} /> : null}
-        {canAdd ? (
+        {/* Roʻyxat ochilmadi (ruxsat yoki server xatosi) — kiritish ham yopiq: natijasini koʻrib boʻlmaydi */}
+        {canAdd && !(query.isError && !query.data) ? (
           <div className="flex flex-wrap items-start gap-2">
             <div className="min-w-64 flex-1">
               <TextField
@@ -240,7 +241,8 @@ export function ReceiptMarkingCodes({
         ) : null}
         {uploadErr ? (
           <Alert tone="danger" icon={CircleAlert} title={t("fileFailed")}>
-            {uploadErr.message ?? t("fileFailedHint")}
+            {uploadErr.message ? <p>{uploadErr.message}</p> : null}
+            <p>{t("fileFailedHint")}</p>
           </Alert>
         ) : null}
         {errors.length > 0 ? (
@@ -292,7 +294,7 @@ export function ReceiptMarkingCodes({
               loading={query.isPending}
               toolbar={
                 <div className="flex flex-wrap items-end gap-3">
-                  <div className="w-72 max-w-full">
+                  <div className="w-96 max-w-full">
                     <TextField
                       label={t("search")}
                       variant="search"
@@ -351,6 +353,17 @@ export function ReceiptMarkingCodes({
         <ReasonDialog
           title={t("removeTitle")}
           action={t("remove")}
+          subject={
+            <div className="flex flex-col gap-0.5" data-testid="mark-code-remove-subject">
+              <span className="font-mono break-all" title={removing.code}>
+                {shortCode(removing.code, 48)}
+              </span>
+              <span className="text-text-secondary">
+                {removing.productName}
+                {removing.batch ? ` · ${t("col.batch")} ${removing.batch}` : ""}
+              </span>
+            </div>
+          }
           onSubmit={(reason) => removeCode(removing, reason)}
           onClose={() => setRemoving(null)}
         />

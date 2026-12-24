@@ -1357,13 +1357,14 @@ class Orders {
             throw YuzplusException.conflict("order.cannotCancel", h.status().name());
         }
         reservations.release(DOC_TYPE, id);
-        OrderMarking.releaseCodes(jdbc, markingCodes, id, actor.employeeId(), reason.strip());
         // Yig'ilgan tovar saqlash zonasiga qaytadi (SPEC 5.2): Jo'natish → olingan zona (sof yig'ilgan miqdor).
         List<StockLedger.Move> back = netPicked(id).stream()
                 .flatMap(n -> java.util.stream.Stream.of(StockLedger.Move.out(n.shippingZone(), n.batchId(), n.qty()),
                         StockLedger.Move.in(n.storageZone(), n.batchId(), n.qty())))
                 .toList();
         stock.post(new StockLedger.DocRef(DOC_TYPE, id, h.number()), back);
+        // Kodlar qoldiqdan keyin (kirimni bekor qilish bilan bir xil tartib: qoldiq → reyestr)
+        OrderMarking.releaseCodes(jdbc, markingCodes, id, actor.employeeId(), reason.strip());
         jdbc.sql("""
                 UPDATE sales_order SET status = 'CANCELLED', cancelled_by = :by, cancelled_at = now(), cancel_reason = :r, status_changed_at = now(),
                        updated_at = now(), version = version + 1 WHERE id = :id""")

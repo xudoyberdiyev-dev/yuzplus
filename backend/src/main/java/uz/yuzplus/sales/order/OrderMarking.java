@@ -681,7 +681,8 @@ class OrderMarking {
             throw YuzplusException.notFound("marking.codeUnknown");
         }
         // MK1: reyestrdagi kod omborga qaytadi (shu buyurtmaga chiqqan boʻlsa)
-        jdbc.sql("SELECT gtin, serial FROM sales_order_mark WHERE id = :m AND kind <> 'A'").param("m", markId)
+        jdbc.sql("SELECT gtin, serial FROM sales_order_mark WHERE id = :m AND kind <> 'A' AND gtin IS NOT NULL AND serial IS NOT NULL")
+                .param("m", markId)
                 .query((rs, i) -> List.of(rs.getString("gtin"), rs.getString("serial")))
                 .optional()
                 .ifPresent(c -> markingCodes.unshipped(c.get(0), c.get(1), id, h.number(), actor.employeeId()));

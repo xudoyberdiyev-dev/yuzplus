@@ -144,21 +144,22 @@ public class MarkingCodes {
     }
 
     /**
-     * Kirim bekor qilindi (chaqiruvchi tranzaksiyasida): uning barcha faol kodlari «Bekor qilingan» — yozuv tarixda qoladi, kod
-     * boshqa kirimga qayta kiritiladi. Qaytadi — bekor qilingan kodlar soni.
+     * Kirim bekor qilindi (chaqiruvchi tranzaksiyasida): omborda yoki zaxirada turgan kodlari «Bekor qilingan» — yozuv tarixda
+     * qoladi, kod boshqa kirimga qayta kiritiladi. Chiqib ketgan (mijozga / zaxira kodlarga) yoki qaytgan kod oʻzgarmaydi — uning
+     * tarixi saqlanadi (kirimni bekor qilish qoidalari oʻzgarmaydi). Qaytadi — bekor qilingan kodlar soni.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int voidReceipt(long receiptId, String receiptNumber, long employeeId, String reason) {
-        jdbc.sql("SELECT id FROM marking_code WHERE receipt_id = :r AND status <> 'VOID' ORDER BY id FOR UPDATE")
+        jdbc.sql("SELECT id FROM marking_code WHERE receipt_id = :r AND status IN ('IN_STOCK', 'RESERVED') ORDER BY id FOR UPDATE")
                 .param("r", receiptId).query(Long.class).list();
         jdbc.sql("""
                 INSERT INTO marking_code_event (code_id, from_status, to_status, doc_type, doc_id, doc_number, reason, employee_id)
-                SELECT id, status, 'VOID', :dt, :d, :dn, :why, :e FROM marking_code WHERE receipt_id = :d AND status <> 'VOID'""")
+                SELECT id, status, 'VOID', :dt, :d, :dn, :why, :e FROM marking_code WHERE receipt_id = :d AND status IN ('IN_STOCK', 'RESERVED')""")
                 .param("dt", DOC_RECEIPT).param("d", receiptId).param("dn", receiptNumber).param("why", truncate(reason))
                 .param("e", employeeId).update();
         return jdbc.sql("""
                 UPDATE marking_code SET status = 'VOID', order_id = NULL, updated_at = now(), version = version + 1
-                WHERE receipt_id = :r AND status <> 'VOID'""")
+                WHERE receipt_id = :r AND status IN ('IN_STOCK', 'RESERVED')""")
                 .param("r", receiptId).update();
     }
 

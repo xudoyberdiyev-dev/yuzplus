@@ -30,7 +30,10 @@ export function MarkCodeStockPage() {
   const branchId = useScopeBranchId();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [page, setPage] = useState(1);
+  // Filial almashganda — 1-sahifa (sahifa raqami filialga bogʻlangan)
+  const [pageAt, setPageAt] = useState<{ branchId: number | null | undefined; page: number }>({ branchId, page: 1 });
+  const page = pageAt.branchId === branchId ? pageAt.page : 1;
+  const setPage = (p: number) => setPageAt({ branchId, page: p });
   const [size, setSize] = useState<PageSize>(50);
   useEffect(() => {
     const h = setTimeout(() => setDebounced(q.trim()), 300);

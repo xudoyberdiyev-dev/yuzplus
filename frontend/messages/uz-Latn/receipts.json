@@ -424,7 +424,7 @@
     "removed": "Kod olib tashlandi",
     "draftHint": "Kodlar tovar sanalib, kirim qabul qilingandan keyin kiritiladi.",
     "search": "Kod boʻyicha qidirish",
-    "searchPlaceholder": "Kodni skanerlang yoki seriyasini yozing",
+    "searchPlaceholder": "Kod yoki seriya",
     "statusFilter": "Holat",
     "allStatuses": "Barcha holatlar",
     "refreshFailed": "Roʻyxat yangilanmadi — internetni tekshirib, sahifani qayta oching.",
