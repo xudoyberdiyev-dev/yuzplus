@@ -651,7 +651,7 @@ public class Employees {
         }
         if (!before.login().equals(login)) {
             // Boshqa qurilmalardagi sessiyalar ham yangi login bilan topilsin (Faol sessiyalar, «boshqalarini tugatish»)
-            // (seanslar jadvali — platformada: kompaniya rolisiz, keyinchalik kompaniya roliga jadval ruxsati berilmaydi)
+            // (seanslar jadvali — platformada: kompaniya rolisiz; kompaniya roliga jadval ruxsati yoʻq)
             roles.platform(() -> jdbc.sql("UPDATE platform.spring_session SET principal_name = :n WHERE principal_name = :o")
                     .param("n", login)
                     .param("o", before.login())
