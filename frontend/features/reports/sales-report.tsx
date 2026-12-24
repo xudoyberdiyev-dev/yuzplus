@@ -19,6 +19,7 @@ import { reportHref } from "@/lib/saved-reports";
 import { ReportActions, ReportCrumbs, useReportPeriod } from "./saved-reports";
 import { averageDoc, dayBars, previousRange, returnShare } from "./sales-kpis";
 import { managerOptions, managerQuery, setManagerParams, type ManagerQuery } from "./manager-filter";
+import { useManagerScope } from "./use-manager-filter";
 import { SalesDayChart } from "./sales-chart";
 import { Delta } from "@/features/home/branch-home";
 import { api, unwrap } from "@/lib/api/client";
@@ -216,9 +217,8 @@ export function SalesReportPage() {
     queryFn: () => fetchSales({ from: from ?? "", to: to ?? "" }, "DAY"),
     enabled: allowed && !!from && !!to && groupBy !== "DAY",
   });
-  // Menejer tanlovi: filtr almashganda (yangi javob kelguncha) oxirgi maʼlum roʻyxat qoladi
-  const [knownManagers, setKnownManagers] = useState(report.data?.managers);
-  if (report.data?.managers && report.data.managers !== knownManagers) setKnownManagers(report.data.managers);
+  // Filial yoki davr almashganda: tanlangan menejer yangi doirada boʻlmasa — tozalanadi, boʻlsa — qoladi
+  const knownManagers = useManagerScope(`${branchId}|${from}|${to}`, report.data?.managers, manager, setManager);
   const dayRows = groupBy === "DAY" ? report.data : daily.data;
   const bars = dayRows && from && to ? dayBars(from, to, dayRows.rows) : [];
 

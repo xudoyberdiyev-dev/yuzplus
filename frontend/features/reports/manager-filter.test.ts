@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { managerOptions, managerQuery, NO_MANAGER } from "./manager-filter";
 import { productSalesExportHref } from "./product-sales-report";
+import { drillReturns, initialReturnsGroupBy, returnsExportHref, returnsGroups } from "./returns-report";
 import { availableGroups, salesExportHref } from "./sales-report";
 
 describe("V2-M2 menejer filtri", () => {
@@ -52,5 +53,29 @@ describe("V2-M2 menejer filtri", () => {
     const base = { branchId: null, from: "2026-12-01", to: "2026-12-24", groupBy: "PRODUCT" as const };
     expect(productSalesExportHref({ ...base, manager: { managerId: 9 } })).toContain("managerId=9");
     expect(productSalesExportHref({ ...base, manager: {} })).not.toContain("anager");
+  });
+});
+
+describe("V2-M2 qaytarishlar hisobotida «Menejer»", () => {
+  it("guruh faqat kalit yoqilganda; URL dagi MANAGER kalit oʻchiq boʻlsa — «Sabab»", () => {
+    expect(returnsGroups(false)).not.toContain("MANAGER");
+    expect(returnsGroups(true)).toEqual(["REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER"]);
+    expect(initialReturnsGroupBy("MANAGER")).toBe("REASON");
+    expect(initialReturnsGroupBy("MANAGER", true)).toBe("MANAGER");
+  });
+
+  it("menejer qatori → shu menejer (yoki «Masʼuli yoʻq») filtri bilan mijozlar", () => {
+    expect(drillReturns("MANAGER", { key: "12", name: "Aliyev" })).toEqual({ kind: "manager", value: "12", next: "CUSTOMER" });
+    expect(drillReturns("MANAGER", { key: "", name: "" })).toEqual({ kind: "manager", value: NO_MANAGER, next: "CUSTOMER" });
+    expect(drillReturns("MANAGER", { key: "x", name: "?" })).toBeNull();
+  });
+
+  it("Excel havolasi menejer filtri bilan", () => {
+    const base = { branchId: 2, from: "2026-12-01", to: "2026-12-24", groupBy: "MANAGER" as const };
+    expect(returnsExportHref({ ...base, manager: { managerId: 7 } })).toBe(
+      "/api/reports/returns/export?branchId=2&from=2026-12-01&to=2026-12-24&groupBy=MANAGER&managerId=7",
+    );
+    expect(returnsExportHref({ ...base, manager: { noManager: true } })).toContain("&noManager=true");
+    expect(returnsExportHref({ ...base, manager: {} })).not.toContain("anager=");
   });
 });

@@ -32,3 +32,12 @@ export function managerOptions(
 ): { value: string; label: string }[] {
   return [{ value: NO_MANAGER, label: noneLabel }, ...(managers ?? []).map((m) => ({ value: String(m.id), label: m.name }))];
 }
+
+/**
+ * Doira (filial, davr) almashganda tanlovni tekshirish: server yangi doira uchun bergan roʻyxatda (u menejer filtrisiz hisoblanadi) shu
+ * xodim boʻlsa — tanlov qoladi, boʻlmasa — tozalanadi (null). «Masʼuli yoʻq» har doiraga mos; roʻyxat hali kelmagan (null) — oʻzgarmaydi.
+ */
+export function keepManager(value: string | null, managers: readonly { id: number }[] | null | undefined): string | null {
+  if (value == null || value === NO_MANAGER || managers == null) return value;
+  return managers.some((m) => String(m.id) === value) ? value : null;
+}

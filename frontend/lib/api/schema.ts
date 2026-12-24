@@ -23154,8 +23154,17 @@ export interface components {
             /** Format: date */
             from: string;
             /** @enum {string} */
-            groupBy: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+            groupBy: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi qaytarishlar buyurtmalariga yozilganlar; kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             /** Format: int64 */
             productId?: number;
             rows: components["schemas"]["ReturnsRow"][];
@@ -39802,9 +39811,13 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
                 customerId?: number;
                 productId?: number;
+                /** @description V2-M2: qaytarilgan buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar qaytarishlari; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -39829,9 +39842,11 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
                 customerId?: number;
                 productId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
