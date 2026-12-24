@@ -1,6 +1,6 @@
 const ONES = ["", "bir", "ikki", "uch", "toʻrt", "besh", "olti", "yetti", "sakkiz", "toʻqqiz"];
 const TENS = ["", "oʻn", "yigirma", "oʻttiz", "qirq", "ellik", "oltmish", "yetmish", "sakson", "toʻqson"];
-const SCALES = ["", "ming", "million", "milliard", "trillion"];
+const SCALES = ["", "ming", "million", "milliard", "trillion", "kvadrillion"];
 
 function triple(n: number): string[] {
   const out: string[] = [];

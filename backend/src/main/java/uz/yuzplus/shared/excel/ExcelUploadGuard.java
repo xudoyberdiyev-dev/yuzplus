@@ -5,8 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.springframework.http.HttpStatus;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -125,9 +124,9 @@ public final class ExcelUploadGuard {
         long total = 0;
         int entries = 0;
         byte[] buf = new byte[64 * 1024];
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(data))) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
+        // POI .xlsx oqimini aynan shu o'quvchi bilan (mahalliy sarlavhalar bo'yicha) ochadi — o'qilgani sanaladi.
+        try (ZipArchiveInputStream zip = new ZipArchiveInputStream(new ByteArrayInputStream(data))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                 if (++entries > MAX_ENTRIES) {
                     throw tooLarge();
                 }

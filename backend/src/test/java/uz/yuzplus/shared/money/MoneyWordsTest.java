@@ -15,4 +15,13 @@ class MoneyWordsTest {
         assertThat(MoneyWords.of(Money.of("94017.9"))).isEqualTo("toʻqson toʻrt ming oʻn yetti soʻm 90 tiyin");
         assertThat(MoneyWords.of(Money.of("-310"))).isEqualTo("minus uch yuz oʻn soʻm 00 tiyin");
     }
+
+    @Test
+    void sumsAboveColumnLimit() {
+        // yigʻindi (akt sverka qoldigʻi) bitta ustun chegarasidan (10^16) oshishi mumkin
+        Money m = Money.ofStored("12000000000000000.00");
+        assertThat(MoneyWords.of(m)).isEqualTo("oʻn ikki kvadrillion soʻm 00 tiyin");
+        assertThat(MoneyWords.ru(m)).isEqualTo("Двенадцать квадриллионов сум 00 тийин");
+        assertThat(MoneyWords.inLang(m, "uz-Cyrl")).isEqualTo("Ўн икки квадриллион сўм 00 тийин");
+    }
 }
