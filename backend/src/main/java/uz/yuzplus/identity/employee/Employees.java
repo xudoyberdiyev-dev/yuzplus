@@ -201,6 +201,7 @@ public class Employees {
                 .update();
         jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
         revokeMobileTokens(e.id());
+        unlinkTelegram(e.id());
         audit.record(AuditEntry.of("employee.resetPassword", "employee", id));
         return get(id);
     }
@@ -301,6 +302,7 @@ public class Employees {
         Employee e = manageable(actor, id, grantor);
         int n = jdbc.sql("DELETE FROM spring_session WHERE principal_name = :login").param("login", e.login()).update();
         n += revokeMobileTokens(id);
+        unlinkTelegram(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n)));
         return n;
     }
@@ -320,6 +322,12 @@ public class Employees {
     }
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
+    /** Telegram bogʻlanishi (tasdiqlar, xabarlar) va kutilayotgan bogʻlash kodlari bekor qilinadi — xodim qayta bogʻlaydi. */
+    private void unlinkTelegram(long employeeId) {
+        jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", employeeId).update();
+        jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", employeeId).update();
+    }
+
     private int revokeMobileTokens(long employeeId) {
         return jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'ADMIN'
@@ -394,7 +402,8 @@ public class Employees {
 
     /**
      * XV-2: Direktor / Bosh administrator rolini — faqat Direktor; «Barcha filiallar» doirali rolni — faqat Direktor;
-     * nozik ruxsatli (rollar, xodimlar tahriri, sozlamalar, tannarx, «faqat Direktor») rolni — beruvchida shu ruxsat boʻlsagina.
+     * nozik ruxsatli (rollar, xodimlar tahriri, sozlamalar, tannarx, «faqat Direktor», pul va boshqaruv amallari, yuqori tasdiq)
+     * rolni — beruvchida shu ruxsat boʻlsagina.
      */
     void checkAssignable(String roleCode, Grantor g) {
         if (g == null || g.director()) {
@@ -410,7 +419,9 @@ public class Employees {
         List<String> keys = jdbc.sql("""
                 SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
                 JOIN permission p ON p.key = rp.permission_key
-                WHERE r.code = :c AND (rp.permission_key IN (:s) OR p.lock_kind = 'dir') ORDER BY 1""")
+                WHERE r.code = :c AND (rp.permission_key IN (:s) OR p.lock_kind = 'dir'
+                    OR (p.kind <> 'view' AND (p.grp IN ('money', 'admin') OR p.lock_kind = 'top')))
+                ORDER BY 1""")
                 .param("c", roleCode).param("s", SENSITIVE).query(String.class).list();
         for (String k : keys) {
             if (!g.permissions().contains(k)) {
@@ -483,6 +494,8 @@ public class Employees {
         Employee before = manageable(actor, id, grantor);
         Long roleId = roleId(c.roleCode());
         if (!before.roleCode().equals(c.roleCode())) {
+            // rolni almashtirish — kirish maʼlumotlari darajasidagi amal (eski rol boʻyicha ham)
+            checkCredentialsManageable(actor, before, grantor);
             checkAssignable(c.roleCode(), grantor);
         }
         if (id == actor.employeeId() && !before.roleCode().equals(c.roleCode())) {
