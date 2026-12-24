@@ -9,12 +9,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -245,6 +249,65 @@ class AssetsIT {
         mvc.perform(get(URL + "?status=REPAIR&q=" + tag).cookie(director.cookie()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").value(1)).andExpect(jsonPath("$.totalCost").value("1300000.00"));
 
+        // Excel eksporti: roʻyxat filtrlari bilan, qiymati raqamli katak (#,##0.00), holat va «Masʼuli yoʻq» — foydalanuvchi tilida
+        send(director, "POST", URL, asset("=INVX-" + tag, b, "10,5").replace("Noutbuk Lenovo", "=HYPERLINK(\\\"x\\\")"))
+                .andExpect(status().isOk());
+        try (XSSFWorkbook wb = xlsx(mvc.perform(get(URL + "/export?q=" + tag).cookie(director.cookie())).andExpect(status().isOk())
+                .andReturn())) {
+            Sheet sh = wb.getSheetAt(0);
+            Assertions.assertThat(sh.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Nomi");
+            Assertions.assertThat(sh.getRow(0).getCell(6).getStringCellValue()).isEqualTo("Masʼul");
+            Assertions.assertThat(sh.getLastRowNum()).isEqualTo(5); // sarlavha + 4 buyum + jami
+            var repair = byNumber(sh, number);
+            Assertions.assertThat(repair.getCell(1).getStringCellValue()).isEqualTo(number);
+            Assertions.assertThat(repair.getCell(3).getCellType()).isEqualTo(CellType.NUMERIC);
+            Assertions.assertThat(repair.getCell(3).getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
+            Assertions.assertThat(repair.getCell(3).getNumericCellValue()).isEqualTo(1300000.00);
+            Assertions.assertThat(repair.getCell(4).getStringCellValue()).isEqualTo("15.03.2026");
+            Assertions.assertThat(repair.getCell(5).getStringCellValue()).endsWith(", Buxgalteriya, 2-xona");
+            Assertions.assertThat(repair.getCell(6).getStringCellValue()).isEqualTo("Masʼuli yoʻq");
+            Assertions.assertThat(repair.getCell(7).getStringCellValue()).isEqualTo("Taʼmirda");
+            // Formula injection: «=» bilan boshlangan matn — «'» bilan, formula emas
+            var injected = byNumber(sh, "'=INVX-" + tag);
+            Assertions.assertThat(injected.getCell(0).getCellType()).isEqualTo(CellType.STRING);
+            Assertions.assertThat(injected.getCell(0).getStringCellValue()).isEqualTo("'=HYPERLINK(\"x\")");
+            Assertions.assertThat(injected.getCell(1).getStringCellValue()).isEqualTo("'=INVX-" + tag);
+            var total = sh.getRow(5);
+            Assertions.assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Jami: 4 ta buyum");
+            Assertions.assertThat(total.getCell(3).getNumericCellValue()).isEqualTo(3800011.50);
+        }
+        // Rus tilida; holat filtri ishlaydi
+        try (XSSFWorkbook wb = xlsx(mvc.perform(get(URL + "/export?status=REPAIR&q=" + tag).cookie(director.cookie())
+                .cookie(new Cookie("YUZPLUS_LOCALE", "ru"))).andExpect(status().isOk()).andReturn())) {
+            Sheet sh = wb.getSheetAt(0);
+            Assertions.assertThat(sh.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Наименование");
+            Assertions.assertThat(sh.getLastRowNum()).isEqualTo(2);
+            Assertions.assertThat(sh.getRow(1).getCell(6).getStringCellValue()).isEqualTo("Без ответственного");
+            Assertions.assertThat(sh.getRow(1).getCell(7).getStringCellValue()).isEqualTo("В ремонте");
+        }
+        // Buyum tarixi Excel: yangisi birinchi (holat → qaytarildi → topshirildi …)
+        try (XSSFWorkbook wb = xlsx(mvc.perform(get(URL + "/" + id + "/history/export").cookie(director.cookie()))
+                .andExpect(status().isOk()).andReturn())) {
+            Sheet sh = wb.getSheetAt(0);
+            Assertions.assertThat(sh.getRow(0).getCell(0).getStringCellValue()).isEqualTo(number + " — Noutbuk Lenovo");
+            Assertions.assertThat(sh.getRow(2).getCell(1).getStringCellValue()).isEqualTo("Amal");
+            Assertions.assertThat(sh.getRow(3).getCell(1).getStringCellValue()).isEqualTo("Holat oʻzgardi");
+            Assertions.assertThat(sh.getRow(3).getCell(3).getStringCellValue()).isEqualTo("Ishlayapti → Taʼmirda");
+            Assertions.assertThat(sh.getRow(4).getCell(1).getStringCellValue()).isEqualTo("Qaytarildi");
+            Assertions.assertThat(sh.getRow(4).getCell(4).getStringCellValue()).isEqualTo("Taʼtilga chiqdi");
+            Assertions.assertThat(sh.getLastRowNum()).isEqualTo(6);
+        }
+        // Begona filial: eksportda buyum yoʻq, tarix — 404
+        try (XSSFWorkbook wb = xlsx(mvc.perform(get(URL + "/export?q=" + tag).cookie(foreignDirector.cookie())).andExpect(status().isOk())
+                .andReturn())) {
+            Assertions.assertThat(wb.getSheetAt(0).getLastRowNum()).isEqualTo(1); // sarlavha + jami
+        }
+        try (XSSFWorkbook wb = xlsx(mvc.perform(get(URL + "/export?branchId=" + b + "&q=" + tag).cookie(foreignDirector.cookie()))
+                .andExpect(status().isOk()).andReturn())) {
+            Assertions.assertThat(wb.getSheetAt(0).getLastRowNum()).isEqualTo(1);
+        }
+        mvc.perform(get(URL + "/" + id + "/history/export").cookie(foreignDirector.cookie())).andExpect(status().isNotFound());
+
         // Direktor (barcha filiallar) — koʻradi
         mvc.perform(get(URL + "/" + id).cookie(realDirector.cookie())).andExpect(status().isOk());
 
@@ -314,9 +377,28 @@ class AssetsIT {
         // Ruxsat: Operator — 403; kalit oʻchiq — 403
         Session operator = loginAs("OPERATOR", b);
         mvc.perform(get(URL).cookie(operator.cookie())).andExpect(status().isForbidden());
+        mvc.perform(get(URL + "/export").cookie(operator.cookie())).andExpect(status().isForbidden());
+        mvc.perform(get(URL + "/" + id + "/history/export").cookie(operator.cookie())).andExpect(status().isForbidden());
         send(operator, "POST", URL, asset("INV4-" + tag, b, "100")).andExpect(status().isForbidden());
         jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
         mvc.perform(get(URL).cookie(director.cookie())).andExpect(status().isForbidden());
         mvc.perform(get(URL + "/" + id).cookie(director.cookie())).andExpect(status().isForbidden());
+        mvc.perform(get(URL + "/export").cookie(director.cookie())).andExpect(status().isForbidden());
+        mvc.perform(get(URL + "/" + id + "/history/export").cookie(director.cookie())).andExpect(status().isForbidden());
+    }
+
+    /** Eksport qatori inventar raqami boʻyicha (tartib baza collation’iga bogʻliq boʻlmasin). */
+    private static org.apache.poi.ss.usermodel.Row byNumber(Sheet sh, String number) {
+        for (int i = 1; i < sh.getLastRowNum(); i++) {
+            if (number.equals(sh.getRow(i).getCell(1).getStringCellValue())) {
+                return sh.getRow(i);
+            }
+        }
+        throw new AssertionError("qator yoʻq: " + number);
+    }
+
+    private static XSSFWorkbook xlsx(MvcResult r) throws Exception {
+        Assertions.assertThat(r.getResponse().getContentType()).startsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        return new XSSFWorkbook(new ByteArrayInputStream(r.getResponse().getContentAsByteArray()));
     }
 }

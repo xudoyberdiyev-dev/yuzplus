@@ -2,7 +2,10 @@ package uz.yuzplus.identity.asset;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +30,7 @@ import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.Texts;
 
 /** V2-M1 Inventar (korxona mol-mulki). Ruxsatlar {@code assets.view}, {@code assets.manage}; «Yangi imkoniyatlar» kaliti ortida. */
 @RestController
@@ -37,12 +41,16 @@ class AssetsController {
     private final Assets assets;
     private final CurrentActor currentActor;
     private final Features features;
+    private final AssetsExcel excel;
 
-    AssetsController(Assets assets, CurrentActor currentActor, Features features) {
+    AssetsController(Assets assets, CurrentActor currentActor, Features features, AssetsExcel excel) {
         this.assets = assets;
         this.currentActor = currentActor;
         this.features = features;
+        this.excel = excel;
     }
+
+    static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('assets.view', 'assets.manage')")
@@ -52,6 +60,30 @@ class AssetsController {
             @RequestParam(required = false) String category, @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) Long holderId) {
         return assets.list(actor(), q, status, category, branchId, holderId);
+    }
+
+    @GetMapping("/export")
+    @PreAuthorize("hasAnyAuthority('assets.view', 'assets.manage')")
+    @Operation(summary = "Inventar roʻyxati .xlsx", description = "V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar "
+            + "foydalanuvchi tilida; qiymati — raqamli katak. ≤ 50 000 qator.")
+    void assetListExport(@RequestParam(required = false) String q, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String category, @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) Long holderId, HttpServletResponse response) throws IOException {
+        List<AssetRow> rows = assets.exportRows(actor(), q, status, category, branchId, holderId);
+        response.setContentType(XLSX);
+        response.setHeader("Content-Disposition", "attachment; filename=\"inventar-" + LocalDate.now(Assets.TASHKENT) + ".xlsx\"");
+        excel.list(rows, Texts.requestLocale(), response.getOutputStream());
+    }
+
+    @GetMapping("/{id}/history/export")
+    @PreAuthorize("hasAnyAuthority('assets.view', 'assets.manage')")
+    @Operation(summary = "Buyum tarixi .xlsx", description = "V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.")
+    void assetHistoryExport(@PathVariable long id, HttpServletResponse response) throws IOException {
+        AssetCard card = assets.card(actor(), id);
+        response.setContentType(XLSX);
+        response.setHeader("Content-Disposition", "attachment; filename=\"inventar-tarix-"
+                + card.asset().invNumber().replaceAll("[^A-Za-z0-9-]", "") + ".xlsx\"");
+        excel.history(card, Texts.requestLocale(), response.getOutputStream());
     }
 
     @GetMapping("/{id}")

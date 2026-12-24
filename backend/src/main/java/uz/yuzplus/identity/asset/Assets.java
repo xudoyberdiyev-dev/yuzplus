@@ -37,6 +37,7 @@ class Assets {
 
     static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     static final int MAX_ROWS = 1000;
+    static final int MAX_EXPORT_ROWS = 50_000;
     static final String MONEY = "^\\s*\\d{1,16}([.,]\\d{1,2})?\\s*$";
     static final Set<String> STATUSES = Set.of("IN_USE", "REPAIR", "WRITTEN_OFF");
 
@@ -134,8 +135,10 @@ class Assets {
         return actor.allBranches() ? "true" : "a.branch_id = " + (actor.branchId() == null ? -1L : actor.branchId());
     }
 
-    @Transactional(readOnly = true)
-    public AssetListView list(Actor actor, String q, String status, String category, Long branchId, Long holderId) {
+    /** Roʻyxat filtri (roʻyxat va Excel eksporti uchun bir xil): filial doirasi + holat, toifa, masʼul, qidiruv. */
+    private record Filter(Actor scoped, String where, Map<String, Object> params) {}
+
+    private static Filter filter(Actor actor, String q, String status, String category, Long branchId, Long holderId) {
         Actor scoped = actor.scopedTo(branchId);
         String query = clean(q);
         String st = clean(status);
@@ -154,6 +157,24 @@ class Assets {
         params.put("cat", clean(category));
         params.put("h", holderId);
         params.put("q", query == null ? null : query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"));
+        return new Filter(scoped, where, params);
+    }
+
+    /** Excel eksporti: roʻyxat bilan bir xil filtr va tartib, ≤ {@link #MAX_EXPORT_ROWS} qator. */
+    @Transactional(readOnly = true)
+    public List<AssetRow> exportRows(Actor actor, String q, String status, String category, Long branchId, Long holderId) {
+        Filter f = filter(actor, q, status, category, branchId, holderId);
+        return jdbc.sql(SELECT + f.where() + " ORDER BY a.status = 'WRITTEN_OFF', a.inv_number, a.id LIMIT :lim")
+                .params(f.params()).param("lim", MAX_EXPORT_ROWS)
+                .query(Assets::row).list();
+    }
+
+    @Transactional(readOnly = true)
+    public AssetListView list(Actor actor, String q, String status, String category, Long branchId, Long holderId) {
+        Filter f = filter(actor, q, status, category, branchId, holderId);
+        Actor scoped = f.scoped();
+        String where = f.where();
+        Map<String, Object> params = f.params();
         List<AssetRow> rows = jdbc.sql(SELECT + where + " ORDER BY a.status = 'WRITTEN_OFF', a.inv_number, a.id LIMIT :lim")
                 .params(params).param("lim", MAX_ROWS + 1)
                 .query(Assets::row).list();
