@@ -149,6 +149,111 @@ class CredentialGuardIT {
                 .query(Long.class).single()).isZero();
     }
 
+    @Test
+    void roleChangeAndCreateFollowCredentialRules() throws Exception {
+        long b = branch();
+        String code = "CR_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "CR " + code).query(Long.class).single();
+        for (String k : new String[] {"staff.view", "staff.edit"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        String hrA = uniq("cr-ha");
+        employee(hrA, code, b);
+        String create = """
+                {"login":"%s","lastName":"Karimov","firstName":"Jasur","roleCode":"%s","branchId":%d,"temporaryPassword":"Abcdefgh23"}""";
+        // pul amallari boʻlgan rol — beruvchida ular yoʻq
+        mvc.perform(json(post("/api/employees"), login(hrA), create.formatted(uniq("cr."), "OPERATOR", b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.roleExceedsOwn"));
+        jdbc.sql("""
+                INSERT INTO role_permission (role_id, permission_key)
+                SELECT :r, rp.permission_key FROM role_permission rp JOIN role x ON x.id = rp.role_id WHERE x.code = 'OPERATOR'
+                ON CONFLICT DO NOTHING""").param("r", roleId).update();
+        Cookie s = login(hrA);
+        mvc.perform(json(post("/api/employees"), s, create.formatted(uniq("cr."), "ACCOUNTANT", b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.roleExceedsOwn"));
+
+        String accLogin = uniq("cr-acc");
+        long acc = employee(accLogin, "ACCOUNTANT", b);
+        String accHash = hash(acc);
+        String upd = """
+                {"login":"%s","lastName":"Sinov","firstName":"Yangi","roleCode":"%s","branchId":%d}""";
+        mvc.perform(json(put("/api/employees/" + acc), s, upd.formatted(accLogin, "OPERATOR", b)))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/employees/" + acc + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isForbidden());
+        assertThat(hash(acc)).isEqualTo(accHash);
+        assertThat(roleOf(acc)).isEqualTo("ACCOUNTANT");
+
+        // teng huquqli xodim rolini tushirib boʻlmaydi
+        String hrBLogin = uniq("cr-hb");
+        long hrB = employee(hrBLogin, code, b);
+        mvc.perform(json(put("/api/employees/" + hrB), s, upd.formatted(hrBLogin, "OPERATOR", b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.credentialsDirectorOnly"));
+        assertThat(roleOf(hrB)).isEqualTo(code);
+
+        // oddiy xodim — mumkin
+        mvc.perform(json(post("/api/employees"), s, create.formatted(uniq("cr."), "OPERATOR", b)))
+                .andExpect(status().isCreated());
+
+        // Direktor — istalgan rolni
+        String dir = uniq("cr-d");
+        employee(dir, "DIRECTOR", null);
+        mvc.perform(json(put("/api/employees/" + acc), login(dir), upd.formatted(accLogin, "OPERATOR", b)))
+                .andExpect(status().isOk());
+        assertThat(roleOf(acc)).isEqualTo("OPERATOR");
+    }
+
+    @Test
+    void telegramLinkEndsWithCredentialChanges() throws Exception {
+        String dir = uniq("tg-d");
+        employee(dir, "DIRECTOR", null);
+        Cookie d = login(dir);
+        long b = branch();
+        String opLogin = uniq("tg-o");
+        long op = employee(opLogin, "OPERATOR", b);
+
+        linkTelegram(op);
+        mvc.perform(json(post("/api/employees/" + op + "/reset-password"), d, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().isOk());
+        assertThat(telegramLinks(op)).isZero();
+
+        linkTelegram(op);
+        mvc.perform(post("/api/employees/" + op + "/end-sessions").with(csrf()).cookie(d)).andExpect(status().isOk());
+        assertThat(telegramLinks(op)).isZero();
+
+        String selfLogin = uniq("tg-s");
+        long self = employee(selfLogin, "OPERATOR", b);
+        Cookie s = login(selfLogin);
+        linkTelegram(self);
+        mvc.perform(json(post("/api/auth/password"), s, "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026x\"}"))
+                .andExpect(status().is2xxSuccessful());
+        assertThat(telegramLinks(self)).isZero();
+    }
+
+    private void linkTelegram(long employeeId) {
+        long chat = 7_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+        jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id, username) VALUES (:e, :c, 'sinov')")
+                .param("e", employeeId).param("c", chat).update();
+        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:c, :e, now() + interval '15 minutes')")
+                .param("c", UUID.randomUUID().toString().replace("-", "").substring(0, 24)).param("e", employeeId).update();
+    }
+
+    private long telegramLinks(long employeeId) {
+        return jdbc.sql("""
+                SELECT (SELECT count(*) FROM employee_telegram WHERE employee_id = :e)
+                     + (SELECT count(*) FROM telegram_link_code WHERE employee_id = :e)""")
+                .param("e", employeeId).query(Long.class).single();
+    }
+
+    private String roleOf(long id) {
+        return jdbc.sql("SELECT r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :id")
+                .param("id", id).query(String.class).single();
+    }
+
     // ===== yordamchi =====
 
     private long employee(String login, String role, Long branch) {
