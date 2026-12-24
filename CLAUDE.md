@@ -60,8 +60,16 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 - **Chegara:** faqat kod oʻqish va CI/mahalliy test muhiti. Production’ga, mijoz yoki tashqi tizimga hujum, skaner, yuklama YOʻQ.
 - **Sir:** repo ochiq — tuzatilmagan tuynuk tafsiloti repoga, commit xabariga, hisobotga va Telegram’ga YOZILMAYDI; faqat «N ta topildi, M tasi yopildi». Biznes qoidasi yoki egasi qarori kerak boʻlsa — «Egasiga savollar» ga umumiy soʻz bilan.
 
+**Sinovchi xodim (egasi 24.12.2026 12:14 «ha»):** har oynada bitta agent, quruvchilardan alohida. Bitta ishni emas, **butun zanjirni** sinaydi: kirim → narx → buyurtma → yigʻish → markirovka → yetkazish → toʻlov → qaytarish → kassa yopish.
+- Har oynada 1–2 yangi ssenariy yozadi (`frontend/e2e/`, `ssenariy-*.spec.ts`; branch `ish/s-<nom>`), CI e2e da ishlaydi. Oxirida **solishtirish shart**: qoldiq = jurnal, mijoz qarzi = hujjatlar − toʻlovlar, kassa = tushum − chiqim, hisobotlar shu raqamlarga teng — tiyinigacha.
+- Ataylab xato qiladi: ikki marta bosish, orqaga qaytish, ikki xodim bir vaqtda, nuqta/vergul/boʻsh joy bilan summa, uzilgan soʻrovni qaytarish, 0 va juda katta son, oy va yil chegarasi, kalit yoqilgan va oʻchiq holat.
+- Ssenariylar navbati: (1) toʻliq savdo zanjiri; (2) qisman toʻlov, avans, qaytarish; (3) kassa yopish va kam pul; (4) filiallar orasida koʻchirish; (5) inventarizatsiya va hisobdan chiqarish; (6) yangi imkoniyatlar kalitini yoqib-oʻchirish. Tugagach — yangi ishlar boʻyicha.
+- Topilgan xato: qayta takrorlash qadamlari + yiqiladigan test → tegishli oqim quruvchisiga. Pul yoki qoldiq xatosi navbatdagi ishdan OLDIN tuzatiladi. CI e2e chegarasi (25 daqiqa) oshsa — ssenariylar alohida job’ga ajratiladi. Reliz branch’ida 1–3-ssenariy oʻtmasa, egasiga aytiladi.
+
+**Tezlik va tozalash agenti (egasi 24.12.2026 12:14 «ha»):** haftada 1 marta, shanba tungi oynada (reliz haftasida ham develop’da, reliz branch’iga tegmaydi). Sekin soʻrov va sahifalar (indeks, N+1, katta roʻyxat), takrorlangan va ishlatilmaydigan kod. Koʻrinish va biznes qoidasi OʻZGARMAYDI; eng foydali 3–5 tuzatish, har biri oʻlchov bilan (oldin → keyin) va odatdagi tekshiruvdan oʻtib qoʻshiladi. Pul va qoldiq kodi «chiroyli boʻlsin» deb qayta yozilmaydi.
+
 **Sifat tezlikdan ustun:** ketma-ket 2 ta birlashtirishdan keyin develop CI qizil boʻlsa yoki oqimlar bir-biriga xalaqit bersa — oʻsha oynada bitta quruvchiga qaytiladi va hisobotda yoziladi.
-**Hisobotda:** «👥 Jamoa: A — …, B — …, C — …; 🔍 N ta ish tekshirildi, M ta kamchilik tuzatildi; 🛡 xavfsizlik: soha …, N topildi / M yopildi; CI: X yashil / Y qizil».
+**Hisobotda:** «👥 Jamoa: A — …, B — …, C — …; 🔍 N ta ish tekshirildi, M ta kamchilik tuzatildi; 🛡 xavfsizlik: soha …, N topildi / M yopildi; 🧪 sinovchi: ssenariy …, N xato; CI: X yashil / Y qizil».
 
 ## Kontekstni tejash (sessiyani uzoqroq ishlatish uchun)
 - Buyruq chiqishini doim qisqartiring: `| tail -40`, `| grep -E "error|FAIL|Exception" | head -30`. CI logini to'liq o'qimang: `gh run view <id> --log-failed | grep -E -A5 "FAILED|error:|Exception" | head -60`.
