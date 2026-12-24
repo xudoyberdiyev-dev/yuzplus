@@ -116,7 +116,19 @@ export function ShipmentsPage() {
   const waiting = useQuery({
     queryKey: ["orders", "list", "pickup-loading", scopeBranch],
     queryFn: () =>
-      unwrap(api.GET("/api/orders", { params: { query: { status: "LOADING", branchId: scopeBranch ?? undefined, size: 200 } } })),
+      unwrap(
+        api.GET("/api/orders", {
+          // IN_TRANSIT — oldin topshirilib «Yoʻlda» qolib ketgan pickup: qayta bosish «Yetkazildi» ga oʻtkazadi
+          params: {
+            query: {
+              statuses: ["LOADING", "IN_TRANSIT"],
+              deliveryType: ["PICKUP"],
+              branchId: scopeBranch ?? undefined,
+              size: 200,
+            },
+          },
+        }),
+      ),
     enabled: allowed,
     select: (p) => p.items.filter((o) => o.deliveryType === "PICKUP"),
   });

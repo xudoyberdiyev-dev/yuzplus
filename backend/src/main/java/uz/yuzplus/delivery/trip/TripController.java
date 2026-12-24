@@ -259,7 +259,7 @@ class TripController {
 
     @PostMapping("/pickup/{orderId}/handover")
     @PreAuthorize("hasAuthority('shipments.ship')")
-    @Operation(summary = "«O'zi olib ketadi» — mijoz olib chiqdi", description = "Sotuv va hisob-faktura; «Yo'lda».")
+    @Operation(summary = "«O'zi olib ketadi» — mijoz olib chiqdi", description = "Sotuv va hisob-faktura; «Yetkazildi».")
     HandoverResult handover(@PathVariable long orderId) {
         return new HandoverResult(trips.handover(actor(), orderId));
     }
