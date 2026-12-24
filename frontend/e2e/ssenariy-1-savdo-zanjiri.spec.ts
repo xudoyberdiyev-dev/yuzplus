@@ -467,7 +467,14 @@ test("Qaytarish: operator.1 QM (1 dona) → keeper.1 qabul qiladi (ikki marta bo
   await page.getByRole("button", { name: "Qabul qilish va tasdiqlash" }).click();
   const confirm = page.getByRole("dialog", { name: "Qaytarishni tasdiqlaysizmi?" });
   await confirm.getByRole("button", { name: "Qabul qilish va tasdiqlash" }).dblclick();
-  await expect(page.getByText(/QM-[A-Z]{2,4}-\d{6} tasdiqlandi/).first()).toBeVisible();
+  // Ikki marta bosilganda bildirishnomalar ustma-ust tushadi — holat hujjatning oʻzidan va jurnaldan tekshiriladi
+  await expect(page.getByText("Hujjat tasdiqlangan").first()).toBeVisible();
+  const a = await ceoApi(page);
+  const { product } = await ids(a);
+  const card = await a.get<Card>(`/api/stock/product-card/${product}`);
+  const back = card.moves.filter((m) => m.in > 0 && /^QM-/.test(m.docNumber));
+  expect(back, "qaytarish jurnalga bir marta yozilgan").toHaveLength(1);
+  expect(back[0].in).toBe(RETURNED);
 });
 
 test("Kassir: mijozdan toʻlov (MT) — summa formatlari, 0 va boʻsh xatolari, «Tasdiqlash» ikki marta", async ({ page }) => {
@@ -511,7 +518,8 @@ test("Kassir: mijozdan toʻlov (MT) — summa formatlari, 0 va boʻsh xatolari, 
   const dlg = page.getByRole("dialog", { name: "Toʻlovni tasdiqlaysizmi?" });
   await expect(dlg.getByText(`${money(ORDER_SUM - DRIVER_CASH - RETURN_SUM)} → ${money(DEBT)}`)).toBeVisible();
   await dlg.getByRole("button", { name: "Tasdiqlash", exact: true }).dblclick();
-  await expect(page.getByText(/MT-[A-Z]{2,4}-\d{6} tasdiqlandi/).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/payments\/mt\/\d+$/);
+  await expect(page.getByText(/Tasdiqlangan toʻlov tahrirlanmaydi/)).toBeVisible();
 
   const a = await ceoApi(page);
   const { customer, branch } = await ids(a);
