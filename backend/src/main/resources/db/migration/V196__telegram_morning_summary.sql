@@ -13,3 +13,6 @@ CREATE TABLE telegram_morning_sent (
     sent_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
     recipients   INT          NOT NULL DEFAULT 0 CHECK (recipients >= 0)
 );
+
+-- «Kecha tugagan tovar»: kun boʻyicha chiqimlar (qty < 0) — vaqt oraligʻi boʻyicha qidiruv uchun
+CREATE INDEX stock_move_out_day_idx ON stock_move (occurred_at) WHERE qty < 0;

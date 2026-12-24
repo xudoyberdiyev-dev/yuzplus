@@ -108,7 +108,7 @@ class TelegramMorningSummaryIT {
         jdbc.sql("UPDATE app_setting SET value = :v WHERE key = :k").param("v", value).param("k", key).update();
     }
 
-    private record Place(long branchId, String name, long main) {}
+    private record Place(long branchId, String name, long main, long warehouseId, long shipping) {}
 
     private Place place() {
         jdbc.sql("INSERT INTO company (name) SELECT 'Shifo Dori' WHERE NOT EXISTS (SELECT 1 FROM company)").update();
@@ -125,7 +125,8 @@ class TelegramMorningSummaryIT {
         long b = branch;
         Warehouses.Warehouse w = tx.execute(s -> warehouses.create(b, "TX ombor " + code, null, Set.of()));
         long main = w.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id();
-        return new Place(b, "TX sinov " + code, main);
+        long shipping = w.zones().stream().filter(z -> z.type() == ZoneType.SHIPPING).findFirst().orElseThrow().id();
+        return new Place(b, "TX sinov " + code, main, w.id(), shipping);
     }
 
     /** Mahsulot: 10 dona kirim, keyin hammasi chiqim — bugun shu filialda tugagan. */
@@ -144,6 +145,59 @@ class TelegramMorningSummaryIT {
     }
 
     private record Emp(long id, Cookie cookie) {}
+
+    /** Faqat {@code reports.view} li maxsus rol (cdebt.view yoʻq), filial doirasi. */
+    private String reportsOnlyRole() {
+        String code = "TXR" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long id = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :c, false, 'own') RETURNING id").param("c", code)
+                .query(Long.class).single();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'reports.view')").param("r", id).update();
+        return code;
+    }
+
+    private long customer() {
+        return jdbc.sql("INSERT INTO counterparty (tin, name, is_customer) VALUES (:t, :n, true) RETURNING id")
+                .param("t", String.valueOf(500_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L)))
+                .param("n", "TX Dorixona " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+    }
+
+    /** Sotuv sarlavhasi (qatorlarsiz — xulosa faqat jamiga qaraydi); {id, buyurtma id}. */
+    private long[] sale(Place p, long customer, long by, LocalDate day, String total, String status) {
+        String n = UUID.randomUUID().toString().substring(0, 8);
+        long o = jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
+                VALUES (:n, :b, :w, :c, :d, 'DELIVERY', 'CASH', 'DELIVERED', CAST(:a AS NUMERIC), :e) RETURNING id""")
+                .param("n", "BY-TX-" + n).param("b", p.branchId()).param("w", p.warehouseId()).param("c", customer)
+                .param("d", java.sql.Date.valueOf(day)).param("a", total).param("e", by).query(Long.class).single();
+        long s = jdbc.sql("""
+                INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
+                                  status, created_by, cancelled_by, cancelled_at, cancel_reason)
+                VALUES (:n, :i, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), 0, 0, :st, :e, CASE WHEN :st = 'CANCELLED' THEN :e END,
+                        CASE WHEN :st = 'CANCELLED' THEN now() END, CASE WHEN :st = 'CANCELLED' THEN 'Yetkazilmadi' END) RETURNING id""")
+                .param("n", "SV-TX-" + n).param("i", "HF-TX-" + n).param("o", o).param("b", p.branchId()).param("w", p.warehouseId())
+                .param("c", customer).param("d", java.sql.Date.valueOf(day)).param("a", total).param("st", status).param("e", by)
+                .query(Long.class).single();
+        return new long[] {s, o};
+    }
+
+    private void returned(long[] sale, Place p, long customer, long by, LocalDate day, String total) {
+        jdbc.sql("""
+                INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, return_date, total, vat_total, cost_total,
+                                          reason, created_by)
+                VALUES (:n, :s, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), 0, 0, 'Qisman', :e)""")
+                .param("n", "QM-TX-" + UUID.randomUUID().toString().substring(0, 8)).param("s", sale[0]).param("o", sale[1])
+                .param("b", p.branchId()).param("w", p.warehouseId()).param("c", customer).param("d", java.sql.Date.valueOf(day))
+                .param("a", total).param("e", by).update();
+    }
+
+    private void ledgerRow(Place p, long customer, String amount, LocalDate due, String docType) {
+        long id = 900_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L);
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, :t, :i, :n)""")
+                .param("b", p.branchId()).param("c", customer).param("a", amount).param("d", due == null ? null : java.sql.Date.valueOf(due))
+                .param("t", docType).param("i", id).param("n", docType + "-TX-" + id).update();
+    }
 
     private Emp employee(String role, Long branchId, boolean linked) throws Exception {
         String login = "tx" + UUID.randomUUID().toString().substring(0, 8);
@@ -226,10 +280,10 @@ class TelegramMorningSummaryIT {
                 .contains("Tasdiq");
         // kompaniya doirasi — ikkala filial (matnda faqat 5 ta nom chiqadi, shuning uchun roʻyxatning oʻzi tekshiriladi)
         Map<Long, String> branches = morning.activeBranches();
-        assertThat(morning.digest(today, null, branches).outOfStock())
+        assertThat(morning.digest(today, null, branches, null).outOfStock())
                 .contains(inA + " (" + a.name() + ")", inB + " (" + b.name() + ")");
-        assertThat(morning.digest(today, a.branchId(), branches).outOfStock()).containsExactly(inA);
-        assertThat(morning.digest(today, b.branchId(), branches).outOfStock()).containsExactly(inB);
+        assertThat(morning.digest(today, a.branchId(), branches, null).outOfStock()).containsExactly(inA);
+        assertThat(morning.digest(today, b.branchId(), branches, null).outOfStock()).containsExactly(inB);
 
         List<String> mgr = morningTexts(manager.id());
         assertThat(mgr).hasSize(1);
@@ -291,5 +345,140 @@ class TelegramMorningSummaryIT {
     private long sentRows(LocalDate day) {
         return jdbc.sql("SELECT count(*) FROM telegram_morning_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day))
                 .query(Long.class).single();
+    }
+
+    @Test
+    void recipientsNeedReportPermissionAndDebtLineNeedsCdebtView() throws Exception {
+        Place a = place();
+        Emp director = employee("DIRECTOR", null, true);
+        Emp cashier = employee("CASHIER", a.branchId(), true); // cdebt.view bor, hisobot ruxsati yoʻq
+        Emp reportsOnly = employee(reportsOnlyRole(), a.branchId(), true); // reports.view bor, cdebt.view yoʻq
+        Emp manager = employee("BRANCH_MANAGER", a.branchId(), true);
+
+        // nomzodlar roʻyxatida ruxsatsiz rol yoʻq; uni tanlab boʻlmaydi
+        mvc.perform(get("/api/settings/telegram-report").cookie(director.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidates[?(@.employeeId == " + cashier.id() + ")]").isEmpty())
+                .andExpect(jsonPath("$.candidates[?(@.employeeId == " + reportsOnly.id() + ")]").isNotEmpty());
+        mvc.perform(put("/api/settings/telegram-report").with(csrf()).cookie(director.cookie()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"employeeIds\":[" + cashier.id() + "]}")).andExpect(status().isBadRequest());
+
+        // avval saqlangan boʻlsa ham (rol keyin oʻzgargan) — yuborilmaydi
+        recipient(cashier.id());
+        recipient(reportsOnly.id());
+        recipient(manager.id());
+        LocalDate day = LocalDate.of(2043, 1 + ThreadLocalRandom.current().nextInt(12), 1 + ThreadLocalRandom.current().nextInt(27));
+        jdbc.sql("DELETE FROM telegram_morning_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day)).update();
+        setting("telegramMorningOn", 1);
+        assertThat(morning.sendIfDue(day.plusDays(1).atTime(23, 59))).isEqualTo(2);
+        assertThat(morningTexts(cashier.id())).isEmpty();
+        List<String> ro = morningTexts(reportsOnly.id());
+        assertThat(ro).hasSize(1);
+        assertThat(ro.getFirst()).contains("Filial: " + a.name()).doesNotContain("qarz");
+        List<String> mgr = morningTexts(manager.id());
+        assertThat(mgr).hasSize(1);
+        assertThat(mgr.getFirst()).contains("Muddati oʻtgan qarz");
+    }
+
+    @Test
+    void inactiveBranchEmployeeSkipped() throws Exception {
+        Place a = place();
+        Emp manager = employee("BRANCH_MANAGER", a.branchId(), true);
+        recipient(manager.id());
+        jdbc.sql("UPDATE branch SET active = false WHERE id = :b").param("b", a.branchId()).update();
+        try {
+            LocalDate day = LocalDate.of(2044, 1 + ThreadLocalRandom.current().nextInt(12), 1 + ThreadLocalRandom.current().nextInt(27));
+            jdbc.sql("DELETE FROM telegram_morning_sent WHERE report_date = :d").param("d", java.sql.Date.valueOf(day)).update();
+            setting("telegramMorningOn", 1);
+            assertThat(morning.sendIfDue(day.plusDays(1).atTime(23, 59))).isZero();
+            assertThat(sentRows(day)).isZero();
+        } finally {
+            jdbc.sql("UPDATE branch SET active = true WHERE id = :b").param("b", a.branchId()).update();
+        }
+    }
+
+    @Test
+    void netSalesSubtractReturnsOfThatDay() throws Exception {
+        Place a = place();
+        long c = customer();
+        Emp by = employee("DIRECTOR", null, false);
+        LocalDate day = LocalDate.of(2045, 1 + ThreadLocalRandom.current().nextInt(12), 1 + ThreadLocalRandom.current().nextInt(27));
+        long[] s1 = sale(a, c, by.id(), day, "1000000.00", "POSTED");
+        sale(a, c, by.id(), day, "500000.50", "POSTED");
+        sale(a, c, by.id(), day, "777777.00", "CANCELLED"); // yetkazilmagan — kirmaydi
+        returned(s1, a, c, by.id(), day, "200000.00");
+        returned(s1, a, c, by.id(), day.plusDays(1), "50000.00"); // ertasi kungi qaytarish — bu kunga kirmaydi
+        Map<Long, String> branches = morning.activeBranches();
+        MorningSummaryText.Digest d = morning.digest(day, a.branchId(), branches, null);
+        assertThat(d.salesCount()).isEqualTo(2);
+        assertThat(d.salesTotal()).isEqualByComparingTo("1300000.50");
+        assertThat(d.overdue()).isNull();
+        // faqat qaytarish boʻlgan kun — sof savdo manfiy
+        MorningSummaryText.Digest next = morning.digest(day.plusDays(1), a.branchId(), branches, null);
+        assertThat(next.salesCount()).isZero();
+        assertThat(next.salesTotal()).isEqualByComparingTo("-50000.00");
+    }
+
+    @Test
+    void overdueDebtTakesAdvancesIntoAccount() throws Exception {
+        Place a = place();
+        Emp manager = employee("BRANCH_MANAGER", a.branchId(), false);
+        LocalDate today = LocalDate.now(TASHKENT);
+        long withAdvance = customer();
+        ledgerRow(a, withAdvance, "1000000.00", today.minusDays(10), "SV"); // muddati oʻtgan
+        ledgerRow(a, withAdvance, "-400000.00", null, "MT"); // avans (hujjatga bogʻlanmagan toʻlov)
+        long covered = customer();
+        ledgerRow(a, covered, "300000.00", today.minusDays(5), "SV");
+        ledgerRow(a, covered, "-300000.00", null, "MT"); // avans qarzni toʻliq yopadi — muddati oʻtgan yoʻq
+        long notYet = customer();
+        ledgerRow(a, notYet, "250000.00", today.plusDays(5), "SV"); // muddati kelmagan
+
+        Map<Long, String> branches = morning.activeBranches();
+        MorningSummaryText.Digest d = morning.digest(today.minusDays(1), a.branchId(), branches,
+                new uz.yuzplus.shared.security.Actor(manager.id(), a.branchId(), false));
+        assertThat(d.overdue()).isEqualByComparingTo("600000.00");
+        assertThat(d.overdueCustomers()).isEqualTo(1);
+    }
+
+    @Test
+    void tashkentMidnightBoundaryAndSellableZones() throws Exception {
+        Place a = place();
+        LocalDate day = LocalDate.of(2046, 1 + ThreadLocalRandom.current().nextInt(12), 1 + ThreadLocalRandom.current().nextInt(27));
+        long late = rawOut(a, day.atTime(23, 59, 59)); // Toshkent 23:59:59 — shu kun
+        long early = rawOut(a, day.plusDays(1).atTime(0, 0)); // Toshkent 00:00 — ertasi kun
+        Map<Long, String> branches = morning.activeBranches();
+        assertThat(morning.digest(day, a.branchId(), branches, null).outOfStock()).containsExactly(name(late));
+        assertThat(morning.digest(day.plusDays(1), a.branchId(), branches, null).outOfStock()).containsExactly(name(early));
+
+        // qoldigʻi faqat sotilmaydigan zonada (Joʻnatish) — tugagan hisoblanadi
+        String shipped = soldOut(a);
+        long id = jdbc.sql("SELECT id FROM product WHERE name = :n").param("n", shipped).query(Long.class).single();
+        tx.executeWithoutResult(st -> {
+            long b = ledger.createBatch(id, "S2-" + id, null, LocalDate.now().plusYears(2), Money.of("100"), false, "BQ", null);
+            ledger.post(new DocRef("BQ", id + 1, "BQ-TX2-" + id), List.of(Move.in(a.shipping(), b, 5)));
+        });
+        assertThat(morning.digest(LocalDate.now(TASHKENT), a.branchId(), branches, null).outOfStock()).contains(shipped);
+    }
+
+    private String name(long product) {
+        return jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", product).query(String.class).single();
+    }
+
+    /** Toʻgʻridan-toʻgʻri chiqim yozuvi berilgan Toshkent vaqtida (qoldiq jadvaliga tegmaydi — mahsulot qoldigʻi 0). */
+    private long rawOut(Place p, LocalDateTime tashkent) {
+        String name = "TX Chegara " + UUID.randomUUID().toString().substring(0, 6);
+        long product = jdbc.sql("""
+                INSERT INTO product (code, name, unit_id, search_text) SELECT :c, :n, id, lower(:n) FROM unit WHERE short_name = 'dona' RETURNING id""")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", name).query(Long.class).single();
+        long batch = jdbc.sql("""
+                INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, 'B1', :x, 100, 'TST') RETURNING id""")
+                .param("p", product).param("x", java.sql.Date.valueOf(LocalDate.now().plusYears(3))).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO stock_move (branch_id, warehouse_id, zone_id, product_id, batch_id, qty, doc_type, doc_id, doc_number, occurred_at)
+                VALUES (:br, :w, :z, :p, :b, -1, 'SP', :p, :n, :at)""")
+                .param("br", p.branchId()).param("w", p.warehouseId()).param("z", p.main()).param("p", product).param("b", batch)
+                .param("n", "SP-TX-" + product).param("at", java.sql.Timestamp.from(tashkent.atZone(TASHKENT).toInstant())).update();
+        return product;
     }
 }

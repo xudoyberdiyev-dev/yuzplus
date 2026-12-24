@@ -15,7 +15,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import uz.yuzplus.finance.DebtSummaries;
+import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
+import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
 import uz.yuzplus.shared.tenant.Tenants;
@@ -28,7 +32,11 @@ import uz.yuzplus.shared.tenant.Tenants;
  * yoki bir nechta nusxa boʻlsa ham — PRIMARY KEY). Mijoz nomlari yoʻq.
  *
  * <p>Filial doirasi: «barcha filiallar» xodimi (Direktor, Bosh administrator, belgi berilgan Buxgalter yoki doirasi «all» rol) —
- * kompaniya boʻyicha; qolganlar — faqat oʻz filiali (biriktirilmagan boʻlsa — yuborilmaydi).
+ * kompaniya boʻyicha; qolganlar — faqat oʻz filiali (biriktirilmagan yoki filiali nofaol boʻlsa — yuborilmaydi).
+ *
+ * <p>Ruxsat: xulosa faqat hisobot koʻrish ruxsati ({@code reports.view} / {@code reports.all}) bor rolga ketadi; muddati oʻtgan qarz
+ * qatori — faqat {@code cdebt.view} bilan. Savdo — sof savdo (Direktor bosh sahifasi bilan bir manba); muddati oʻtgan qarz —
+ * «Mijozlar qarzi» hisobining oʻzidan ({@link DebtSummaries}, avanslar hisobga olingan).
  */
 @Component
 class TelegramMorningSummary {
@@ -41,9 +49,12 @@ class TelegramMorningSummary {
     private final SystemSettings settings;
     private final Clock clock;
     private final Tenants tenants;
+    private final DebtSummaries debts;
 
-    TelegramMorningSummary(Tenants tenants, JdbcClient jdbc, TelegramApprovals telegram, SystemSettings settings, Clock clock) {
+    TelegramMorningSummary(Tenants tenants, JdbcClient jdbc, TelegramApprovals telegram, SystemSettings settings, Clock clock,
+            DebtSummaries debts) {
         this.tenants = tenants;
+        this.debts = debts;
         this.jdbc = jdbc;
         this.telegram = telegram;
         this.settings = settings;
@@ -72,48 +83,64 @@ class TelegramMorningSummary {
         if (now.getHour() * 60 + now.getMinute() < at) {
             return 0;
         }
-        record Recipient(long employeeId, Long branchId, boolean all) {}
+        record Recipient(long employeeId, Long branchId, boolean all, boolean debt) {}
         List<Recipient> to = jdbc.sql("""
-                SELECT x.employee_id, e.branch_id, r.code, (e.all_branches OR r.scope = 'all') AS grant_all
+                SELECT x.employee_id, e.branch_id, r.code, (e.all_branches OR r.scope = 'all') AS grant_all,
+                       coalesce(b.active, false) AS branch_active,
+                       EXISTS (SELECT 1 FROM role_permission d WHERE d.role_id = e.role_id AND d.permission_key = 'cdebt.view') AS debt
                 FROM telegram_report_recipient x JOIN employee e ON e.id = x.employee_id JOIN role r ON r.id = e.role_id
-                WHERE e.status = 'ACTIVE' ORDER BY x.employee_id""")
-                .query((rs, i) -> new Recipient(rs.getLong("employee_id"), (Long) rs.getObject("branch_id"),
-                        YuzplusPrincipal.allBranches(rs.getString("code"), rs.getBoolean("grant_all"))))
+                LEFT JOIN branch b ON b.id = e.branch_id
+                WHERE e.status = 'ACTIVE' AND"""
+                + " " + TelegramDailyReport.CAN_VIEW_REPORTS + " ORDER BY x.employee_id")
+                .query((rs, i) -> {
+                    boolean all = YuzplusPrincipal.allBranches(rs.getString("code"), rs.getBoolean("grant_all"));
+                    Long branch = (Long) rs.getObject("branch_id");
+                    // filial xodimi: filiali biriktirilmagan yoki nofaol — doirasi yoʻq
+                    return all || (branch != null && rs.getBoolean("branch_active"))
+                            ? new Recipient(rs.getLong("employee_id"), all ? null : branch, all, rs.getBoolean("debt"))
+                            : null;
+                })
                 .list()
                 .stream()
-                .filter(r -> r.all() || r.branchId() != null)
+                .filter(java.util.Objects::nonNull)
                 .toList();
         if (to.isEmpty()) {
             return 0;
         }
         LocalDate day = now.toLocalDate().minusDays(1);
+        if (sentRow(day)) {
+            return 0;
+        }
+        // Matnlar kun band qilinishidan OLDIN tayyorlanadi: hisobda xato boʻlsa kun «yuborilgan» boʻlib qolmasin (keyingi urinishda qayta)
+        Map<Long, String> branches = activeBranches();
+        record Scope(Long branchId, boolean debt) {}
+        Map<Scope, String> texts = new HashMap<>();
+        Map<Long, String> byRecipient = new LinkedHashMap<>();
+        for (Recipient r : to) {
+            Scope sc = new Scope(r.branchId(), r.debt());
+            String text = texts.computeIfAbsent(sc, k -> MorningSummaryText.render(
+                    digest(day, k.branchId(), branches, k.debt() ? new Actor(r.employeeId(), r.branchId(), r.all()) : null)));
+            byRecipient.put(r.employeeId(), text);
+        }
         int claimed = jdbc.sql("INSERT INTO telegram_morning_sent (report_date) VALUES (:d) ON CONFLICT DO NOTHING")
                 .param("d", Date.valueOf(day)).update();
         if (claimed == 0) {
             return 0;
         }
-        Map<Long, String> branches = activeBranches();
-        // Bir xil doira — bir marta hisoblanadi (null — barcha filiallar)
-        Map<Long, String> texts = new HashMap<>();
-        String allText = null;
         int sent = 0;
-        for (Recipient r : to) {
-            String text;
-            if (r.all()) {
-                if (allText == null) {
-                    allText = MorningSummaryText.render(digest(day, null, branches));
-                }
-                text = allText;
-            } else {
-                text = texts.computeIfAbsent(r.branchId(), b -> MorningSummaryText.render(digest(day, b, branches)));
-            }
-            if (telegram.personal(r.employeeId(), text, "/reports/director", null)) {
+        for (Map.Entry<Long, String> e : byRecipient.entrySet()) {
+            if (telegram.personal(e.getKey(), e.getValue(), "/reports/director", null)) {
                 sent++;
             }
         }
         jdbc.sql("UPDATE telegram_morning_sent SET recipients = :n WHERE report_date = :d").param("n", sent).param("d", Date.valueOf(day))
                 .update();
         return sent;
+    }
+
+    private boolean sentRow(LocalDate day) {
+        return jdbc.sql("SELECT count(*) > 0 FROM telegram_morning_sent WHERE report_date = :d").param("d", Date.valueOf(day))
+                .query(Boolean.class).single();
     }
 
     Map<Long, String> activeBranches() {
@@ -126,29 +153,38 @@ class TelegramMorningSummary {
      * Kechagi kun maʼlumoti.
      *
      * @param branchId {@code null} — kompaniya boʻyicha (barcha filiallar)
+     * @param debtActor muddati oʻtgan qarz kimning nomidan hisoblanadi ({@code cdebt.view} bor qabul qiluvchi); {@code null} — qarz
+     *                  qatori chiqmaydi
      */
-    MorningSummaryText.Digest digest(LocalDate day, Long branchId, Map<Long, String> branches) {
+    MorningSummaryText.Digest digest(LocalDate day, Long branchId, Map<Long, String> branches, Actor debtActor) {
         Date d = Date.valueOf(day);
         Date today = Date.valueOf(day.plusDays(1));
+        // Sof savdo: oʻtkazilgan sotuv − qaytarishlar (bekor qilingani kirmaydi), hujjat sanasi boʻyicha — DirectorHome bilan bir manba
         record Sales(long count, BigDecimal total) {}
         Sales s = jdbc.sql("""
-                SELECT count(*) AS n, coalesce(sum(total), 0) AS t FROM sale
-                WHERE status = 'POSTED' AND sale_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                SELECT coalesce(sum(docs), 0) AS n, coalesce(sum(amount), 0) AS t FROM (
+                    SELECT 1 AS docs, total AS amount FROM sale
+                    WHERE status = 'POSTED' AND sale_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
+                    UNION ALL
+                    SELECT 0, -total FROM sales_return
+                    WHERE cancelled_at IS NULL AND return_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)
+                ) x""")
                 .param("d", d).param("b", branchId)
                 .query((rs, i) -> new Sales(rs.getLong("n"), rs.getBigDecimal("t"))).single();
         BigDecimal paid = jdbc.sql("""
                 SELECT coalesce(sum(amount), 0) FROM customer_payment
                 WHERE status = 'POSTED' AND payment_date = :d AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
                 .param("d", d).param("b", branchId).query(BigDecimal.class).single();
-        // Muddati oʻtgan qarz — ochiq sotuv hujjatlari (party_doc_balance, «Mijozlar qarzi» bilan bir manba), toʻlov kuni bugundan oldin
-        record Overdue(BigDecimal amount, long customers) {}
-        Overdue o = jdbc.sql("""
-                SELECT coalesce(sum(open_amount), 0) AS amt, count(DISTINCT counterparty_id) AS n FROM party_doc_balance
-                WHERE side = 'CUSTOMER' AND own_rows > 0 AND open_amount > 0 AND due_date IS NOT NULL AND due_date < :t
-                  AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
-                .param("t", today).param("b", branchId)
-                .query((rs, i) -> new Overdue(rs.getBigDecimal("amt"), rs.getLong("n"))).single();
-        // Kecha tugagan tovar: kecha filialdan chiqim boʻlgan va hozir shu filialda sotsa boʻladigan qoldigʻi (karantinsiz) 0
+        // Muddati oʻtgan qarz — «Mijozlar qarzi» hisobining oʻzidan (avans eng eski qarzdan ayriladi), bugungi holat
+        BigDecimal overdue = null;
+        long debtors = 0;
+        if (debtActor != null) {
+            overdue = Money.of(debts.summary(debtActor, Side.CUSTOMER, branchId, 0).overdue()).amount();
+            debtors = debts.byParty(debtActor, Side.CUSTOMER, branchId).values().stream()
+                    .filter(p -> Money.of(p.overdue()).isPositive())
+                    .count();
+        }
+        // Kecha tugagan tovar: kecha filialdan chiqim boʻlgan va hozir shu filialning sotiladigan zonalarida (z.sellable) qoldigʻi 0
         boolean many = branchId == null && branches.size() > 1;
         List<String> out = jdbc.sql("""
                 WITH moved AS (
@@ -158,7 +194,7 @@ class TelegramMorningSummary {
                       AND occurred_at < CAST(CAST(:t AS DATE) AS TIMESTAMP) AT TIME ZONE 'Asia/Tashkent')
                 SELECT p.name AS product, m.branch_id FROM moved m JOIN product p ON p.id = m.product_id
                 WHERE NOT EXISTS (SELECT 1 FROM stock_balance sb JOIN zone z ON z.id = sb.zone_id
-                                  WHERE sb.product_id = m.product_id AND sb.branch_id = m.branch_id AND sb.qty > 0 AND z.type <> 'QUARANTINE')
+                                  WHERE sb.product_id = m.product_id AND sb.branch_id = m.branch_id AND sb.qty > 0 AND z.sellable)
                 ORDER BY p.name, m.branch_id""")
                 .param("d", d).param("t", today).param("b", branchId)
                 .query((rs, i) -> {
@@ -177,6 +213,6 @@ class TelegramMorningSummary {
                 WHERE c.status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)""")
                 .param("b", branchId).query(Long.class).single();
         String scope = branchId != null ? "Filial: " + branches.getOrDefault(branchId, "—") : many ? "Barcha filiallar" : null;
-        return new MorningSummaryText.Digest(day, scope, s.count(), s.total(), paid, o.amount(), o.customers(), out, orders, cash, closes);
+        return new MorningSummaryText.Digest(day, scope, s.count(), s.total(), paid, overdue, debtors, out, orders, cash, closes);
     }
 }

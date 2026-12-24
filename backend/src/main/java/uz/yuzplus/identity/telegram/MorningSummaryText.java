@@ -23,6 +23,9 @@ final class MorningSummaryText {
      * Kechagi kun xulosasi.
      *
      * @param scope       {@code null} — bitta filialli kompaniya; aks holda «Filial: …» yoki «Barcha filiallar»
+     * @param salesCount  oʻtkazilgan sotuv hujjatlari soni
+     * @param salesTotal  sof savdo (sotuv − qaytarishlar), manfiy boʻlishi mumkin
+     * @param overdue     muddati oʻtgan qarz; {@code null} — qabul qiluvchida {@code cdebt.view} yoʻq, qator chiqmaydi
      * @param outOfStock  kecha tugagan tovarlar (nomi, kerak boʻlsa filial bilan) — tartiblangan
      */
     record Digest(LocalDate day, String scope, long salesCount, BigDecimal salesTotal, BigDecimal paid, BigDecimal overdue,
@@ -42,16 +45,18 @@ final class MorningSummaryText {
             lines.add(d.scope());
         }
         lines.add("");
-        if (d.salesCount() == 0 && d.paid().signum() == 0) {
+        if (d.salesCount() == 0 && d.salesTotal().signum() == 0 && d.paid().signum() == 0) {
             lines.add("Kecha sotuv va tushum boʻlmadi.");
         } else {
-            lines.add("Sotuv: " + d.salesCount() + " ta · " + money(d.salesTotal()) + " soʻm");
+            lines.add("Sof savdo: " + money(d.salesTotal()) + " soʻm · " + d.salesCount() + " ta sotuv (qaytarishlar ayirilgan)");
             lines.add("Tushum (mijoz toʻlovlari): " + money(d.paid()) + " soʻm");
         }
         lines.add("");
-        lines.add(d.overdue().signum() > 0
-                ? "Muddati oʻtgan qarz: " + money(d.overdue()) + " soʻm · " + d.overdueCustomers() + " ta mijoz"
-                : "Muddati oʻtgan qarz yoʻq");
+        if (d.overdue() != null) {
+            lines.add(d.overdue().signum() > 0
+                    ? "Muddati oʻtgan qarz: " + money(d.overdue()) + " soʻm · " + d.overdueCustomers() + " ta mijoz"
+                    : "Muddati oʻtgan qarz yoʻq");
+        }
         List<String> out = d.outOfStock();
         if (out.isEmpty()) {
             lines.add("Kecha tugagan tovar yoʻq");
