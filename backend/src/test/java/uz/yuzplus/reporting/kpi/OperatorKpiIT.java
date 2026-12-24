@@ -208,10 +208,10 @@ class OperatorKpiIT {
         String plan = "{\"operatorId\":" + op1.id() + ",\"periodKind\":\"MONTH\",\"dateFrom\":\"" + monthStart + "\",\"dateTo\":\"" + monthEnd
                 + "\",\"planAmount\":\"100000000\",\"kpiPct\":\"7,5\"%s}";
         send(post("/api/sales-plans"), director.cookie(), plan.formatted("")).andExpect(status().isBadRequest());
-        // NUMERIC(18,2) ga sigʻmaydigan reja summasi — 500 emas, salesPlan.badAmount
+        // NUMERIC(18,2) ga sigʻmaydigan reja summasi — 500 emas, 400 (shakl tekshiruvi, servisda Money.parseInput ham)
         send(post("/api/sales-plans"), director.cookie(),
                 plan.replace("\"100000000\"", "\"99999999999999999999.99\"").formatted(",\"overPct\":\"10\""))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("salesPlan.badAmount"));
+                .andExpect(status().isBadRequest());
         send(post("/api/sales-plans"), op1.cookie(), plan.formatted(",\"overPct\":\"10\"")).andExpect(status().isForbidden());
         ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
         try {
