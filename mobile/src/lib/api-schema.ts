@@ -209,6 +209,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inventar roʻyxati .xlsx
+         * @description V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar foydalanuvchi tilida; qiymati — raqamli katak. ≤ 50 000 qator.
+         */
+        get: operations["assetListExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/holders": {
         parameters: {
             query?: never;
@@ -240,6 +260,26 @@ export interface paths {
          * @description V2-M1: version majburiy (boshqa xodim oʻzgartirgan boʻlsa — 409).
          */
         put: operations["assetUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/history/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyum tarixi .xlsx
+         * @description V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.
+         */
+        get: operations["assetHistoryExport"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -26348,6 +26388,30 @@ export interface operations {
             };
         };
     };
+    assetListExport: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                category?: string;
+                branchId?: number;
+                holderId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     assetHolders: {
         parameters: {
             query?: never;
@@ -26413,6 +26477,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetCard"];
                 };
+            };
+        };
+    };
+    assetHistoryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

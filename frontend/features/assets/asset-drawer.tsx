@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveX, History, Pencil, Undo2, UserRoundPlus, Wrench } from "lucide-react";
+import { ArchiveX, FileSpreadsheet, History, Pencil, Undo2, UserRoundPlus, Wrench } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -12,6 +12,7 @@ import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { AssetActionModal, AssetFormModal } from "./asset-modals";
+import { downloadAssetHistoryExcel } from "./assets-export";
 import { StatusBadge } from "./status-badge";
 import { type AssetStatus, assetStatus, dayText, movementText, placeLabel } from "./assets-model";
 
@@ -37,6 +38,8 @@ export function AssetDrawer({
   const qc = useQueryClient();
   const [action, setAction] = useState<Action | null>(null);
   const [editing, setEditing] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const card = useQuery({
     queryKey: ["asset", id],
     queryFn: () => unwrap(api.GET("/api/assets/{id}", { params: { path: { id } } })),
@@ -45,6 +48,18 @@ export function AssetDrawer({
   const status = a ? assetStatus(a.status) : null;
   const active = canManage && status !== null && status !== "WRITTEN_OFF";
   const label = (s: AssetStatus) => t(`status.${s}`);
+
+  const exportHistory = async (invNumber: string) => {
+    setExporting(true);
+    setExportFailed(false);
+    try {
+      await downloadAssetHistoryExcel(id, invNumber);
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const row = (title: string, value: string) => (
     <div className="flex justify-between gap-4 border-b border-border py-2 last:border-b-0">
@@ -113,7 +128,25 @@ export function AssetDrawer({
               </dl>
             </section>
             <section>
-              <h3 className="mb-2 text-section-title">{t("card.history")}</h3>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="text-section-title">{t("card.history")}</h3>
+                {card.data.history.length > 0 ? (
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    icon={FileSpreadsheet}
+                    loading={exporting}
+                    onClick={() => void exportHistory(a.invNumber)}
+                  >
+                    {t("historyExport")}
+                  </Button>
+                ) : null}
+              </div>
+              {exportFailed ? (
+                <div className="mb-2">
+                  <Alert tone="danger" title={t("exportFailed")} />
+                </div>
+              ) : null}
               {card.data.history.length === 0 ? (
                 <EmptyState icon={History} title={t("card.historyEmpty")} description={t("card.historyEmptyText")} />
               ) : (
