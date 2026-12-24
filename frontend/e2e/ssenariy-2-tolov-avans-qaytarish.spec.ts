@@ -188,8 +188,8 @@ async function deliverOrder(qty: number, pickup = false): Promise<Order> {
   const after = await keeper.get<Order>(`/api/orders/${o.id}`);
   if (after.status === "MARKING") {
     const mk = await as("marker.1", PASSWORD);
-    const work = await mk.post<{ lines: { lineId: number }[] }>(`/api/marking/orders/${o.id}/start`);
-    await mk.post(`/api/marking/orders/${o.id}/confirm`, { lineIds: work.lines.map((l) => l.lineId) });
+    const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${o.id}/start`);
+    await mk.post(`/api/marking/orders/${o.id}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
     await mk.post(`/api/marking/orders/${o.id}/finish`, { verified: false });
     await mk.dispose();
   }
