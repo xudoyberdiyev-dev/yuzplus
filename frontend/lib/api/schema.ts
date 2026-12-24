@@ -19084,7 +19084,7 @@ export interface components {
             textCyrlAuto: boolean;
             textLatn: string;
             textRu: string;
-            /** @description https://… yoki oʻzgaruvchi bilan boshlanadi ({tolov_havolasi}) */
+            /** @description https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi}) */
             url: string;
         };
         MessageButtonUpdate: {

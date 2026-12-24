@@ -42855,7 +42855,7 @@
           },
           "url" : {
             "type" : "string",
-            "description" : "https://… yoki oʻzgaruvchi bilan boshlanadi ({tolov_havolasi})"
+            "description" : "https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi})"
           }
         },
         "required" : [ "textCyrl", "textCyrlAuto", "textLatn", "textRu", "url" ]
