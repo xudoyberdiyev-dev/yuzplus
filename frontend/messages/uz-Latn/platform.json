@@ -768,5 +768,12 @@
   "logEmptyTitle": "Hali yuborish yoʻq",
   "logEmptyBody": "Xabar yuborilganda yoki sinov oʻtkazilganda shu yerda koʻrinadi.",
   "logEmptyFiltered": "Filtrga mos yuborish yoʻq",
-  "logEmptyFilteredBody": "Holat yoki kanal filtrini oʻzgartiring yoki tozalang."
+  "logEmptyFilteredBody": "Holat yoki kanal filtrini oʻzgartiring yoki tozalang.",
+  "tplPreviewToggle": "Namuna",
+  "tplPreviewClose": "Namunani yopish",
+  "tplButtonText": "Tugma matni",
+  "tplOptional": "ixtiyoriy",
+  "tplButtonUrl": "Tugma havolasi",
+  "tplErrButtonIncomplete": "Tugma uchun matn (oʻzbekcha va ruscha) va havola kerak. Ikkalasini yozing yoki tugma maydonlarini boʻshating.",
+  "tplErrButtonUrl": "Havola https:// yoki oʻzgaruvchi bilan boshlansin, boʻsh joysiz. Havolani tuzating."
 }
