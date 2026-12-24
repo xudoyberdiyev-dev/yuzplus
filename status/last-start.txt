@@ -1,1 +1,1 @@
-▶️ 100+: 00:12 sessiya boshlandi — reja: A — kirish himoyasini tugatish va qayta tekshirish, B — Masʼul menejer (V2-M2) qayta tekshiruv → develop, keyin 2-qism; C — Inventar (V2-M1) tekshiruvi va Excel; 3 quruvchi + kod, xavfsizlik va ekran tekshiruvchilari
+▶️ 100+: 06:07 sessiya boshlandi — reja: develop CI qayta (backend vaqt tugadi); A — SA4, B — V2-M2 qoldiqlari, C — V2-M1 Excel; xavfsizlik sohasi — kompaniyalar orasidagi devor; 3 quruvchi + kod, xavfsizlik va ekran tekshiruvchilari
