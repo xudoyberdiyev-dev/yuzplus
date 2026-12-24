@@ -55,9 +55,19 @@ class TelegramDailyReport {
     record ReportCandidate(long employeeId, String name, String role, boolean selected) {}
 
     record ReportRecipients(List<ReportCandidate> candidates, boolean botEnabled, String reportTime,
-            @Schema(nullable = true, description = "Oxirgi yuborilgan kun") LocalDate lastSent) {}
+            @Schema(nullable = true, description = "Oxirgi yuborilgan kun") LocalDate lastSent,
+            @Schema(description = "TK-10: ertalabki xulosa yoqilganmi (sozlama telegramMorningOn)") boolean morningEnabled,
+            @Schema(description = "TK-10: ertalabki xulosa vaqti, HH:MM") String morningTime,
+            @Schema(nullable = true, description = "TK-10: oxirgi ertalabki xulosa qaysi kun haqida yuborilgan") LocalDate morningLastSent) {}
 
     record ReportRecipientsUpdate(@NotNull List<Long> employeeIds) {}
+
+    /**
+     * TK-10: kunlik hisobot / ertalabki xulosa qabul qiluvchisi boʻla oladi — roli hisobot koʻrish ruxsatiga ega
+     * ({@code reports.view} yoki {@code reports.all}); {@code e} — employee jadvali taxallusi.
+     */
+    static final String CAN_VIEW_REPORTS =
+            "EXISTS (SELECT 1 FROM role_permission rp WHERE rp.role_id = e.role_id AND rp.permission_key IN ('reports.view', 'reports.all'))";
 
     private final JdbcClient jdbc;
     private final TelegramApprovals telegram;
@@ -82,19 +92,27 @@ class TelegramDailyReport {
     @GetMapping
     @PreAuthorize("hasAuthority('settings.view')")
     @Transactional(readOnly = true)
-    @Operation(summary = "Telegram kunlik hisobot qabul qiluvchilari", description = "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.")
+    @Operation(summary = "Telegram kunlik hisobot qabul qiluvchilari",
+            description = "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).")
     ReportRecipients telegramReportRecipients() {
         List<ReportCandidate> list = jdbc.sql("""
                 SELECT e.id, e.full_name, r.name AS role, (x.employee_id IS NOT NULL) AS selected
                 FROM employee_telegram t JOIN employee e ON e.id = t.employee_id JOIN role r ON r.id = e.role_id
                 LEFT JOIN telegram_report_recipient x ON x.employee_id = e.id
-                WHERE e.status = 'ACTIVE' ORDER BY selected DESC, e.full_name""")
+                WHERE e.status = 'ACTIVE' AND"""
+                + " " + CAN_VIEW_REPORTS + " ORDER BY selected DESC, e.full_name")
                 .query((rs, i) -> new ReportCandidate(rs.getLong("id"), rs.getString("full_name"), rs.getString("role"), rs.getBoolean("selected")))
                 .list();
         LocalDate last = jdbc.sql("SELECT report_date FROM telegram_report_sent ORDER BY report_date DESC LIMIT 1")
                 .query(LocalDate.class).optional().orElse(null);
-        int minutes = settings.intValue(SettingKey.telegramReportTime);
-        return new ReportRecipients(list, telegram.botEnabled(), "%02d:%02d".formatted(minutes / 60, minutes % 60), last);
+        LocalDate morningLast = jdbc.sql("SELECT report_date FROM telegram_morning_sent ORDER BY report_date DESC LIMIT 1")
+                .query(LocalDate.class).optional().orElse(null);
+        return new ReportRecipients(list, telegram.botEnabled(), hhmm(settings.intValue(SettingKey.telegramReportTime)), last,
+                settings.intValue(SettingKey.telegramMorningOn) == 1, hhmm(settings.intValue(SettingKey.telegramMorningTime)), morningLast);
+    }
+
+    private static String hhmm(int minutes) {
+        return "%02d:%02d".formatted(minutes / 60, minutes % 60);
     }
 
     @PutMapping
@@ -106,7 +124,8 @@ class TelegramDailyReport {
         if (!ids.isEmpty()) {
             long ok = jdbc.sql("""
                     SELECT count(*) FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
-                    WHERE e.status = 'ACTIVE' AND e.id IN (:ids)""").param("ids", ids).query(Long.class).single();
+                    WHERE e.status = 'ACTIVE' AND e.id IN (:ids) AND"""
+                + " " + CAN_VIEW_REPORTS).param("ids", ids).query(Long.class).single();
             if (ok != ids.size()) {
                 throw YuzplusException.badRequest("settings.telegramReportNotLinked");
             }
@@ -141,7 +160,8 @@ class TelegramDailyReport {
         }
         List<Long> to = jdbc.sql("""
                 SELECT x.employee_id FROM telegram_report_recipient x JOIN employee e ON e.id = x.employee_id
-                WHERE e.status = 'ACTIVE' ORDER BY x.employee_id""").query(Long.class).list();
+                WHERE e.status = 'ACTIVE' AND"""
+                + " " + CAN_VIEW_REPORTS + " ORDER BY x.employee_id").query(Long.class).list();
         if (to.isEmpty()) {
             return 0;
         }

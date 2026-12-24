@@ -7536,6 +7536,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/message-templates/{code}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: shablon yuborishlari
+         * @description Yuborish jurnali (yangisi birinchi): avtomatik xabarlar va sinovlar. Qabul qiluvchi — faqat turi (telefon, chat, manzil koʻrsatilmaydi). Filtr: holat, kanal; koʻpi bilan 200 ta.
+         */
+        get: operations["messageTemplateLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/message-templates/{code}/reset": {
         parameters: {
             query?: never;
@@ -7550,6 +7570,26 @@ export interface paths {
          * @description Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.
          */
         post: operations["resetMessageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA4: sinov xabarini yuborish
+         * @description Saqlangan matn namuna qiymatlari bilan joriy platforma xodimiga: Telegram — bot orqali (xodim Telegram’ni bogʻlagan boʻlishi kerak); SMS — provayder ulanmagan, Email — pochta xizmati sozlanmagan (SKIPPED). Natija yuborishlar jurnaliga yoziladi. Bir daqiqada koʻpi bilan 5 ta — aks holda 429.
+         */
+        post: operations["testMessageTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10797,7 +10837,7 @@ export interface paths {
         };
         /**
          * Telegram kunlik hisobot qabul qiluvchilari
-         * @description Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.
+         * @description Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).
          */
         get: operations["telegramReportRecipients"];
         /**
@@ -19098,6 +19138,39 @@ export interface components {
             /** Format: int64 */
             threadId: number;
         };
+        MessageLogRow: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /** Format: int64 */
+            companyId?: number;
+            companyName?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Sinovni yuborgan login */
+            createdBy?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            reason?: "NOT_CONNECTED" | "NOT_CONFIGURED" | "NOT_LINKED" | "NO_RECIPIENT" | "SEND_ERROR";
+            /**
+             * @description ACCOUNT — platforma xodimi (sinov), EMPLOYEE — kompaniya direktori, COMPANY — kompaniya (qabul qiluvchi aniqlanmagan)
+             * @enum {string}
+             */
+            recipientKind: "ACCOUNT" | "EMPLOYEE" | "COMPANY";
+            /** @description Platforma xodimi logini (faqat ACCOUNT) */
+            recipientLogin?: string;
+            /** @enum {string} */
+            status: "SENT" | "FAILED" | "SKIPPED";
+            templateCode: string;
+            /** @description Sinov xabari */
+            test: boolean;
+        };
+        MessageSendResult: {
+            /** @enum {string} */
+            reason?: "NOT_CONNECTED" | "NOT_CONFIGURED" | "NOT_LINKED" | "NO_RECIPIENT" | "SEND_ERROR";
+            /** @enum {string} */
+            status: "SENT" | "FAILED" | "SKIPPED";
+        };
         MessageTemplateChannel: {
             /** @enum {string} */
             channel: "EMAIL" | "SMS" | "TELEGRAM";
@@ -19164,6 +19237,15 @@ export interface components {
             texts: components["schemas"]["MessageTextUpdate"][];
             /** Format: int64 */
             version: number;
+        };
+        MessageTestRequest: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /**
+             * @description Matn tili; boʻsh — uz-Latn
+             * @enum {string}
+             */
+            locale?: "uz-Latn" | "uz-Cyrl" | "ru";
         };
         MessageTextUpdate: {
             /** @description Boʻsh yoki null — lotinchadan avtomatik */
@@ -23064,6 +23146,15 @@ export interface components {
              * @description Oxirgi yuborilgan kun
              */
             lastSent?: string;
+            /** @description TK-10: ertalabki xulosa yoqilganmi (sozlama telegramMorningOn) */
+            morningEnabled: boolean;
+            /**
+             * Format: date
+             * @description TK-10: oxirgi ertalabki xulosa qaysi kun haqida yuborilgan
+             */
+            morningLastSent?: string;
+            /** @description TK-10: ertalabki xulosa vaqti, HH:MM */
+            morningTime: string;
             reportTime: string;
         };
         ReportRecipientsUpdate: {
@@ -23771,11 +23862,11 @@ export interface components {
             /** Format: int64 */
             count: number;
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
             kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP";
             /** Format: int64 */
@@ -36800,6 +36891,34 @@ export interface operations {
             };
         };
     };
+    messageTemplateLog: {
+        parameters: {
+            query?: {
+                /** @description SENT, FAILED yoki SKIPPED */
+                status?: string;
+                /** @description EMAIL, SMS yoki TELEGRAM */
+                channel?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageLogRow"][];
+                };
+            };
+        };
+    };
     resetMessageTemplate: {
         parameters: {
             query: {
@@ -36821,6 +36940,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    testMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSendResult"];
                 };
             };
         };

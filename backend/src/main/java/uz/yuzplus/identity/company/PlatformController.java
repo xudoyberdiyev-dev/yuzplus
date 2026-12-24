@@ -358,6 +358,9 @@ class PlatformController {
         if (id == Tenant.DEFAULT.companyId() && body.status() == StatusChange.Status.SUSPENDED) {
             throw YuzplusException.conflict("platform.mainCompany");
         }
+        if (body.status() != StatusChange.Status.SUSPENDED) {
+            provisioner.checkResume(id);
+        }
         String reason = body.reason() == null ? "" : body.reason().strip();
         long me = admins.currentAccountId();
         // holat va audit — bitta tranzaksiyada (audit yozilmasa holat ham oʻzgarmaydi)

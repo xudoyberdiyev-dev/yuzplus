@@ -13,6 +13,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.session.FindByIndexNameSessionRepository;
+import uz.yuzplus.shared.tenant.Tenant;
+import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.tenant.TenantFilter;
 import org.springframework.session.Session;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -81,6 +84,7 @@ class ProfileSessionsController {
                 .query((rs, n) -> new LoginEvent(rs.getTimestamp("occurred_at").toInstant(), rs.getString("device"), rs.getString("ip")))
                 .list();
         return sessions.findByPrincipalName(auth.getName()).values().stream()
+                .filter(ProfileSessionsController::inCurrentCompany)
                 .map(s -> {
                     String device = s.getAttribute(SESSION_DEVICE);
                     String ip = s.getAttribute(SESSION_IP);
@@ -95,6 +99,13 @@ class ProfileSessionsController {
                 })
                 .sorted(Comparator.comparing(SessionInfo::current).reversed().thenComparing(SessionInfo::lastAccessAt, Comparator.reverseOrder()))
                 .toList();
+    }
+
+    /** Seans joriy kompaniyaniki (kirishda yoziladigan kompaniya atributi; atributsiz eski seans — 1-kompaniya). */
+    private static boolean inCurrentCompany(Session s) {
+        Object company = s.getAttribute(TenantFilter.SESSION_ATTR);
+        long current = TenantContext.effective().companyId();
+        return company == null ? current == Tenant.DEFAULT.companyId() : company.equals(current);
     }
 
     /** Sessiya yaratilishidan oldingi eng yaqin kirish (bir daqiqa ichida); kirish tranzaksiyasi sessiyadan oldin boshlanadi. */
@@ -116,8 +127,9 @@ class ProfileSessionsController {
         String current = currentId(request);
         Map<String, ? extends Session> mine = sessions.findByPrincipalName(auth.getName());
         int n = 0;
-        for (String sid : mine.keySet()) {
-            if (!sid.equals(current)) {
+        for (Map.Entry<String, ? extends Session> en : mine.entrySet()) {
+            String sid = en.getKey();
+            if (!sid.equals(current) && inCurrentCompany(en.getValue())) {
                 sessions.deleteById(sid);
                 n++;
             }

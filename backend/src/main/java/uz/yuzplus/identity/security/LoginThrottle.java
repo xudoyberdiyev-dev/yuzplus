@@ -7,10 +7,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.TenantRoles;
 
 /**
  * Kirishdagi noto'g'ri urinishlarni cheklash: {@value #MAX_ATTEMPTS} ta noto'g'ri urinishdan keyin login
  * {@link #LOCK} ga yopiladi. Login matni bo'yicha hisoblanadi (mavjud bo'lmagan login ham) — javob bir xil.
+ *
+ * <p>Jadval platformada: har soʻrov {@link TenantRoles#platform} ichida (kirish tranzaksiyasining oʻzida, kompaniya rolisiz).
  */
 @Component
 class LoginThrottle {
@@ -19,9 +22,11 @@ class LoginThrottle {
     static final Duration LOCK = Duration.ofMinutes(15);
 
     private final JdbcClient jdbc;
+    private final TenantRoles roles;
 
-    LoginThrottle(JdbcClient jdbc) {
+    LoginThrottle(JdbcClient jdbc, TenantRoles roles) {
         this.jdbc = jdbc;
+        this.roles = roles;
     }
 
     /**
@@ -29,7 +34,7 @@ class LoginThrottle {
      * urinishlar navbat bilan). Login yopiq boʻlsa — {@code auth.locked} (qolgan daqiqalar bilan).
      */
     void acquire(String login, Instant now) {
-        var row = jdbc.sql("""
+        var row = roles.platform(() -> jdbc.sql("""
                 INSERT INTO platform.login_throttle AS t (login, failed_count, updated_at) VALUES (:l, 1, :now)
                 ON CONFLICT (login) DO UPDATE SET
                     failed_count = CASE WHEN t.locked_until > :now THEN t.failed_count ELSE t.failed_count + 1 END,
@@ -38,7 +43,7 @@ class LoginThrottle {
                 .param("l", login)
                 .param("now", Timestamp.from(now))
                 .query((rs, i) -> new Row(rs.getInt(1), rs.getTimestamp(2)))
-                .single();
+                .single());
         if (row.lockedUntil() != null && row.lockedUntil().toInstant().isAfter(now)) {
             throw locked(row.lockedUntil().toInstant(), now);
         }
@@ -49,10 +54,10 @@ class LoginThrottle {
 
     /** Noto'g'ri urinish ({@link #acquire} hisoblagan) natijasi: qolgan urinishlar soni yoki yopilganlik. */
     YuzplusException fail(String login, Instant now) {
-        int failed = jdbc.sql("SELECT failed_count FROM platform.login_throttle WHERE login = :l")
+        int failed = roles.platform(() -> jdbc.sql("SELECT failed_count FROM platform.login_throttle WHERE login = :l")
                 .param("l", login)
                 .query(Integer.class)
-                .optional()
+                .optional())
                 .orElse(MAX_ATTEMPTS);
         if (failed >= MAX_ATTEMPTS) {
             return lock(login, now);
@@ -62,18 +67,18 @@ class LoginThrottle {
 
     private YuzplusException lock(String login, Instant now) {
         Instant until = now.plus(LOCK);
-        jdbc.sql("""
+        roles.platform(() -> jdbc.sql("""
                 INSERT INTO platform.login_throttle AS t (login, failed_count, locked_until, updated_at) VALUES (:l, 0, :until, :now)
                 ON CONFLICT (login) DO UPDATE SET failed_count = 0, locked_until = :until, updated_at = :now""")
                 .param("l", login)
                 .param("until", Timestamp.from(until))
                 .param("now", Timestamp.from(now))
-                .update();
+                .update());
         return locked(until, now);
     }
 
     void reset(String login) {
-        jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :l").param("l", login).update();
+        roles.platform(() -> jdbc.sql("DELETE FROM platform.login_throttle WHERE login = :l").param("l", login).update());
     }
 
     private static YuzplusException locked(Instant until, Instant now) {

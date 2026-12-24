@@ -119,18 +119,19 @@ class PlatformMessageController {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final PlatformMailer mailer;
-    private final boolean telegramReady;
-    private final boolean autoSend;
+    private final PlatformTelegram telegram;
+    private final PlatformMessages messages;
+    private final uz.yuzplus.shared.web.RateLimits limits;
 
-    PlatformMessageController(PlatformAdmins admins, JdbcClient jdbc, TransactionTemplate tx, PlatformMailer mailer,
-            @Value("${yuzplus.telegram.bot-token:}") String botToken,
-            @Value("${yuzplus.platform.messages.auto-send:false}") boolean autoSend) {
+    PlatformMessageController(PlatformAdmins admins, JdbcClient jdbc, TransactionTemplate tx, PlatformMailer mailer, PlatformTelegram telegram,
+            PlatformMessages messages, uz.yuzplus.shared.web.RateLimits limits) {
         this.admins = admins;
         this.jdbc = jdbc;
         this.tx = tx;
         this.mailer = mailer;
-        this.telegramReady = botToken != null && !botToken.isBlank();
-        this.autoSend = autoSend;
+        this.telegram = telegram;
+        this.messages = messages;
+        this.limits = limits;
     }
 
     private static Row row(ResultSet rs, int n) throws SQLException {
@@ -173,14 +174,14 @@ class PlatformMessageController {
                 }
                 rows.add(new MessageTemplateRow(h.code(), h.group(), list, custom, h.at(), h.by()));
             }
-            return new MessageTemplateList(autoSend, channelStates(), rows);
+            return new MessageTemplateList(messages.autoSend(), channelStates(), rows);
         });
     }
 
     List<MessageChannelState> channelStates() {
         return List.of(new MessageChannelState(Channel.EMAIL.name(), mailer.configured() ? "READY" : "NOT_CONFIGURED"),
                 new MessageChannelState(Channel.SMS.name(), "NOT_CONNECTED"),
-                new MessageChannelState(Channel.TELEGRAM.name(), telegramReady ? "READY" : "NOT_CONFIGURED"));
+                new MessageChannelState(Channel.TELEGRAM.name(), telegram.configured() ? "READY" : "NOT_CONFIGURED"));
     }
 
     @GetMapping("/{code}")
@@ -303,6 +304,64 @@ class PlatformMessageController {
             admins.audit(me, "platform.templateReset", null, Map.of("template", template.name()), request.getRemoteAddr());
             return detail(template);
         }));
+    }
+
+    // ===== SA4-2: sinov xabari va yuborishlar jurnali =====
+
+    /** Sinov xabaridan bir daqiqada koʻpi bilan (bitta xodim). */
+    static final int TEST_PER_MINUTE = 5;
+
+    record MessageTestRequest(@NotBlank @Schema(allowableValues = {"EMAIL", "SMS", "TELEGRAM"}) String channel,
+            @Schema(nullable = true, allowableValues = {"uz-Latn", "uz-Cyrl", "ru"}, description = "Matn tili; boʻsh — uz-Latn") String locale) {}
+
+    record MessageSendResult(@Schema(allowableValues = {"SENT", "FAILED", "SKIPPED"}) String status,
+            @Schema(nullable = true, allowableValues = {"NOT_CONNECTED", "NOT_CONFIGURED", "NOT_LINKED", "NO_RECIPIENT", "SEND_ERROR"}) String reason) {}
+
+    @PostMapping("/{code}/test")
+    @PreAuthorize("@platformAdmins.can('settings.manage')")
+    @Operation(summary = "SA4: sinov xabarini yuborish", description = "Saqlangan matn namuna qiymatlari bilan joriy platforma xodimiga: Telegram — bot orqali "
+            + "(xodim Telegram’ni bogʻlagan boʻlishi kerak); SMS — provayder ulanmagan, Email — pochta xizmati sozlanmagan (SKIPPED). "
+            + "Natija yuborishlar jurnaliga yoziladi. Bir daqiqada koʻpi bilan " + TEST_PER_MINUTE + " ta — aks holda 429.")
+    MessageSendResult testMessageTemplate(@PathVariable String code, @Valid @RequestBody MessageTestRequest body) {
+        MessageTemplate template = template(code);
+        Channel ch = channel(body.channel());
+        if (ch == null || !template.channels.contains(ch)) {
+            throw YuzplusException.badRequest("msgTemplate.channelUnknown", body.channel());
+        }
+        String locale = body.locale() == null || body.locale().isBlank() ? "uz-Latn" : body.locale();
+        if (!List.of(PlatformMessages.LOCALES).contains(locale)) {
+            throw YuzplusException.badRequest("error.request");
+        }
+        long me = admins.currentAccountId();
+        if (!limits.tryAcquire("platform.messageTest", String.valueOf(me), TEST_PER_MINUTE)) {
+            throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "error.tooManyRequests");
+        }
+        PlatformMessages.Result r = messages.sendTest(template, ch, locale, me);
+        return new MessageSendResult(r.status().name(), r.reason() == null ? null : r.reason().name());
+    }
+
+    @GetMapping("/{code}/log")
+    @PreAuthorize("@platformAdmins.can('settings.manage')")
+    @Operation(summary = "SA4: shablon yuborishlari", description = "Yuborish jurnali (yangisi birinchi): avtomatik xabarlar va sinovlar. "
+            + "Qabul qiluvchi — faqat turi (telefon, chat, manzil koʻrsatilmaydi). Filtr: holat, kanal; koʻpi bilan 200 ta.")
+    List<PlatformMessages.MessageLogRow> messageTemplateLog(@PathVariable String code,
+            @Parameter(description = "SENT, FAILED yoki SKIPPED") @RequestParam(required = false) String status,
+            @Parameter(description = "EMAIL, SMS yoki TELEGRAM") @RequestParam(required = false) String channel,
+            @RequestParam(defaultValue = "50") int limit) {
+        MessageTemplate template = template(code);
+        PlatformMessages.Status st = null;
+        if (status != null && !status.isBlank()) {
+            st = java.util.Arrays.stream(PlatformMessages.Status.values()).filter(v -> v.name().equals(status)).findFirst()
+                    .orElseThrow(() -> YuzplusException.badRequest("error.request"));
+        }
+        Channel ch = null;
+        if (channel != null && !channel.isBlank()) {
+            ch = channel(channel);
+            if (ch == null) {
+                throw YuzplusException.badRequest("error.request");
+            }
+        }
+        return messages.log(template, st, ch, Math.clamp(limit, 1, 200));
     }
 
     private static MessageTemplate template(String code) {

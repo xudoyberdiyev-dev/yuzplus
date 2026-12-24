@@ -74,12 +74,15 @@ class TenantLoginIT {
                     .isInstanceOf(DuplicateKeyException.class);
 
             // xuddi shu odam B ga aʼzo (SA0-5 «mavjud hisobni qoʻshish» kabi): hisob aniq beriladi + aʼzolik
-            long employeeB = TenantContext.callAs(b, () -> jdbc.sql("""
-                    INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password, account_id)
-                    SELECT :l, 'B Direktor', id, :h, false, :a FROM role WHERE code = 'DIRECTOR' RETURNING id""")
-                    .param("l", login).param("h", hash).param("a", account).query(Long.class).single());
+            // aʼzolik avval (hisob faqat shu kompaniyadagi shu xodimga tegishli aʼzolik bilan beriladi — V195)
+            long employeeB = TenantContext.callAs(b, () -> jdbc.sql("SELECT nextval(pg_get_serial_sequence('employee', 'id'))")
+                    .query(Long.class).single());
             jdbc.sql("INSERT INTO platform.membership (account_id, company_id, employee_id) VALUES (:a, 9902, :e)")
                     .param("a", account).param("e", employeeB).update();
+            TenantContext.runAs(b, () -> jdbc.sql("""
+                    INSERT INTO employee (id, login, full_name, role_id, password_hash, must_change_password, account_id)
+                    OVERRIDING SYSTEM VALUE SELECT :e, :l, 'B Direktor', id, :h, false, :a FROM role WHERE code = 'DIRECTOR'""")
+                    .param("e", employeeB).param("l", login).param("h", hash).param("a", account).update());
 
             // 1-kompaniyada kalit yoqilgan, B da — yoʻq
             jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
