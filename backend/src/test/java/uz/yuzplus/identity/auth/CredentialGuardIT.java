@@ -110,10 +110,11 @@ class CredentialGuardIT {
         long hrB = employee(uniq("cg-hb"), code, b);
         long op = employee(uniq("cg-op"), "OPERATOR", b);
         Cookie s = login(hrA);
+        // teng huquqli — faqat Direktor; pul amallari boʻlgan rol (beruvchida yoʻq) — umuman boshqarib boʻlmaydi
         for (long t : new long[] {hrB, op}) {
             mvc.perform(json(post("/api/employees/" + t + "/reset-password"), s, "{\"temporaryPassword\":\"Yangi-parol-2026x\"}"))
                     .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("employee.credentialsDirectorOnly"));
+                    .andExpect(jsonPath("$.code").value(t == hrB ? "employee.credentialsDirectorOnly" : "employee.manageForbidden"));
             mvc.perform(post("/api/employees/" + t + "/reset-pin").with(csrf()).cookie(s)).andExpect(status().isForbidden());
         }
         // nishon rolining barcha ruxsatlari beruvchida boʻlsa — mumkin
