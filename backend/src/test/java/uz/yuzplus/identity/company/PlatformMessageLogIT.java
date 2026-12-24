@@ -358,7 +358,7 @@ class PlatformMessageLogIT {
         when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.SENT);
         jdbc.sql("UPDATE platform.message_outbox SET next_attempt_at = now() - interval '1 minute' WHERE event_key = :k").param("k", key).update();
         messages.retryDue(); // fon rejasi ham olgan boʻlishi mumkin — natija jurnaldan tekshiriladi
-        waitFor(() -> assertThat(rows(key)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        waitFor(() -> assertThat(telegramRows(key)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
         waitFor(() -> assertThat(outboxAttempts(key)).isEmpty());
         verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker)));
 
@@ -370,8 +370,9 @@ class PlatformMessageLogIT {
                 VALUES (:k, 'INVOICE_ISSUED', :c, CAST(:v AS jsonb), now() - interval '1 minute')""")
                 .param("k", key2).param("c", c).param("v", "{\"hisob_faktura_raqami\":\"" + marker2 + "\"}").update();
         messages.retryDue(); // fon rejasi ham olgan boʻlishi mumkin — natija jurnaldan tekshiriladi
-        waitFor(() -> assertThat(rows(key2)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        waitFor(() -> assertThat(telegramRows(key2)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
         verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker2)));
+        int logged = rows(key2).size();
         // allaqachon yuborilgan hodisa yana jadvalga tushsa — qayta yuborilmaydi, qator oʻchadi
         jdbc.sql("""
                 INSERT INTO platform.message_outbox (event_key, template_code, company_id, next_attempt_at)
@@ -379,7 +380,7 @@ class PlatformMessageLogIT {
         messages.retryDue(); // fon rejasi ham olgan boʻlishi mumkin — natija jurnaldan tekshiriladi
         waitFor(() -> assertThat(outboxAttempts(key2)).isEmpty());
         verify(telegram, times(1)).send(anyLong(), argThat(t -> t.contains(marker2)));
-        assertThat(rows(key2)).hasSize(1);
+        assertThat(rows(key2)).hasSize(logged);
     }
 
     /** Bir nechta direktor: 2-sida istisno — 1-siga yuborilgani jurnalda qoladi (SENT), 2-si FAILED; qayta yetkazish takror yubormaydi. */
@@ -413,13 +414,18 @@ class PlatformMessageLogIT {
         PlatformMessages.AutoMessage event = new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key,
                 Map.of("hisob_faktura_raqami", marker));
         messages.deliver(event);
-        List<String> telegramRows = rows(key).stream().filter(r -> r.startsWith("TELEGRAM/")).toList();
+        List<String> telegramRows = telegramRows(key);
         assertThat(telegramRows).hasSize(directors.size()).contains("TELEGRAM/EMPLOYEE/SENT/", "TELEGRAM/EMPLOYEE/FAILED/SEND_ERROR");
         int sent = calls.get();
         int logged = rows(key).size();
         messages.deliver(event);
         assertThat(calls.get()).isEqualTo(sent);
         assertThat(rows(key)).hasSize(logged);
+    }
+
+    /** Faqat Telegram yozuvlari (Email/SMS kanallari holati boshqa testlarga bogʻliq). */
+    private List<String> telegramRows(String key) {
+        return rows(key).stream().filter(r -> r.startsWith("TELEGRAM/")).toList();
     }
 
     private List<Integer> outboxAttempts(String key) {

@@ -43097,6 +43097,20 @@
       "MessageTemplateDetail" : {
         "type" : "object",
         "properties" : {
+          "buttonHosts" : {
+            "type" : "array",
+            "description" : "Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "buttonVariables" : {
+            "type" : "array",
+            "description" : "Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "code" : {
             "type" : "string"
           },
@@ -43140,7 +43154,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "code", "group", "payment", "sample", "texts", "variables", "version" ]
+        "required" : [ "buttonHosts", "buttonVariables", "code", "group", "payment", "sample", "texts", "variables", "version" ]
       },
       "MessageTemplateList" : {
         "type" : "object",

@@ -29,6 +29,8 @@ const detail: MessageTemplateDetail = {
   version: 1,
   variables: ["kompaniya_nomi", "summa", "toxtatish_sanasi", "tolov_havolasi"],
   payment: true,
+  buttonHosts: ["100plus.uz", "*.100plus.uz"],
+  buttonVariables: ["tolov_havolasi"],
   sample: {
     kompaniya_nomi: "Shifo-Nur Farm Distribyutsiya",
     summa: "1\u00a0200\u00a0000,00",

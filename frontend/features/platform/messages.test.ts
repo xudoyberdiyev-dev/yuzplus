@@ -33,6 +33,8 @@ const detail: MessageTemplateDetail = {
   variables: VARS,
   payment: true,
   sample: SAMPLE,
+  buttonHosts: ["100plus.uz", "*.100plus.uz"],
+  buttonVariables: ["tolov_havolasi"],
   texts: [
     {
       channel: "SMS",

@@ -157,7 +157,8 @@ function Editor({
   const sendTest = useSendTestMessage(detail.code);
 
   const current = draft[channel]!;
-  const errors = draftErrors(draft, detail.variables, detail.sample);
+  const buttonRules = { hosts: detail.buttonHosts, variables: detail.buttonVariables };
+  const errors = draftErrors(draft, detail.variables, detail.sample, buttonRules);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const name = t(`tpl_${code}_t`);
   const email = channel === "EMAIL";
@@ -239,7 +240,7 @@ function Editor({
   const buttonError = fieldError("button");
   const buttonUrlError = fieldError("buttonUrl");
   const buttonText = renderSample(fieldValue(current, lang, "button").trim(), detail.sample);
-  const buttonUrl = buttonFinalUrl(current.buttonUrl, detail.sample);
+  const buttonUrl = buttonFinalUrl(current.buttonUrl, detail.sample, buttonRules);
 
   return (
     <>

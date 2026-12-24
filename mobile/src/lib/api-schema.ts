@@ -19084,7 +19084,7 @@ export interface components {
             textCyrlAuto: boolean;
             textLatn: string;
             textRu: string;
-            /** @description https://… yoki oʻzgaruvchi bilan boshlanadi ({tolov_havolasi}) */
+            /** @description https://… yoki boshida …_havolasi oʻzgaruvchisi ({tolov_havolasi}) */
             url: string;
         };
         MessageButtonUpdate: {
@@ -19193,6 +19193,10 @@ export interface components {
             enabled: boolean;
         };
         MessageTemplateDetail: {
+            /** @description Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari) */
+            buttonHosts: string[];
+            /** @description Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar */
+            buttonVariables: string[];
             code: string;
             /** @enum {string} */
             group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";

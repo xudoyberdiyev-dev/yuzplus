@@ -19193,6 +19193,10 @@ export interface components {
             enabled: boolean;
         };
         MessageTemplateDetail: {
+            /** @description Telegram tugmasi havolasida ruxsat etilgan xostlar («*.» bilan boshlansa — subdomenlari) */
+            buttonHosts: string[];
+            /** @description Tugma havolasida ishlatish mumkin boʻlgan oʻzgaruvchilar */
+            buttonVariables: string[];
             code: string;
             /** @enum {string} */
             group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
