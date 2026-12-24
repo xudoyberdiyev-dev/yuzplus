@@ -168,7 +168,11 @@ final class MarkingModels {
             Long lineId,
             @Schema(nullable = true, description = "O16: quti (SSCC) kodi mahsulotining GTIN/shtrix-kodi (Excel ustuni)") @Size(max = 14) String gtin) {}
 
-    record ScanResult(MarkCode accepted, MarkWork work) {}
+    record ScanResult(
+            MarkCode accepted,
+            MarkWork work,
+            @Schema(description = "MK1 ogohlantirish (i18n kalit, masalan marking.notInRegistry): kod kirimda roʻyxatga olinmagan — "
+                    + "buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq") String warning) {}
 
     /** Excel'dan yuklash natijasi (O5): har qator — qabul qilinadi yoki sababi. */
     record MarkImportRow(

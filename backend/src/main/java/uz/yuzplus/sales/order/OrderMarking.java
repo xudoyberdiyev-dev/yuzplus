@@ -64,9 +64,14 @@ class OrderMarking {
 
     private final uz.yuzplus.shared.security.ClientZoneScope zoneScope;
 
+    /** MK1: kirimdagi kodlar reyestri (ogohlantirish rejimi — hech narsani toʻxtatmaydi). */
+    private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+
     OrderMarking(JdbcClient jdbc, AuditLog audit, OrderQueue orderQueue, uz.yuzplus.shared.settings.SystemSettings settings,
             uz.yuzplus.notification.Notifications notifications,
-            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates, uz.yuzplus.shared.security.ClientZoneScope zoneScope) {
+            org.springframework.beans.factory.ObjectProvider<uz.yuzplus.sales.MarkingCodeGate> codeGates, uz.yuzplus.shared.security.ClientZoneScope zoneScope,
+            uz.yuzplus.inventory.MarkingCodes markingCodes) {
+        this.markingCodes = markingCodes;
         this.codeGates = codeGates;
         this.zoneScope = zoneScope;
         this.orderQueue = orderQueue;
@@ -385,10 +390,29 @@ class OrderMarking {
     /** Bitta kodni skanerlash: tekshiruv tartibi SPEC 6 bo'yicha; birinchi xato qaytariladi (katta qizil ekran). */
     @Transactional
     ScanResult scan(Actor actor, long id, String raw, Long lineId, String gtin) {
-        long markId = accept(actor, mineLocked(actor, id), id, raw, lineId, gtin);
+        Head h = mineLocked(actor, id);
+        long markId = accept(actor, h, id, raw, lineId, gtin);
+        uz.yuzplus.inventory.MarkingCodes.ScanOutcome reg = registry(actor, h, markId);
         MarkWork w = work(id, actor);
         MarkCode accepted = w.codes().stream().filter(c -> c.id() == markId).findFirst().orElseThrow();
-        return new ScanResult(accepted, w);
+        return new ScanResult(accepted, w, reg == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.NOT_IN_REGISTRY ? "marking.notInRegistry" : null);
+    }
+
+    /**
+     * MK1: qabul qilingan dona kodi reyestrda boʻlsa — «Mijozga chiqdi»; boʻlmasa — faqat ogohlantirish natijasi. Quti (SSCC) kodlari
+     * reyestrda yoʻq (MK3) — tekshirilmaydi.
+     */
+    private uz.yuzplus.inventory.MarkingCodes.ScanOutcome registry(Actor actor, Head h, long markId) {
+        record M(String gtin, String serial, String kind, long productId) {}
+        M m = jdbc.sql("""
+                SELECT m.gtin, m.serial, m.kind, l.product_id FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id WHERE m.id = :m""")
+                .param("m", markId)
+                .query((rs, n) -> new M(rs.getString("gtin"), rs.getString("serial"), rs.getString("kind"), rs.getLong("product_id")))
+                .single();
+        if ("A".equals(m.kind())) {
+            return uz.yuzplus.inventory.MarkingCodes.ScanOutcome.UNTRACKED;
+        }
+        return markingCodes.shippedToCustomer(h.branchId(), m.productId(), m.gtin(), m.serial(), h.id(), h.number(), actor.employeeId());
     }
 
     /** Bitta qatorning natijasi (Excel'dan yuklash). */
@@ -408,6 +432,7 @@ class OrderMarking {
             jdbc.sql("SAVEPOINT mark_import").update();
             try {
                 long markId = accept(actor, h, id, raw, null, fc.gtin());
+                registry(actor, h, markId);
                 String product = jdbc.sql("""
                         SELECT p.name FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
                         JOIN product p ON p.id = l.product_id WHERE m.id = :m""")
@@ -610,7 +635,7 @@ class OrderMarking {
     /** Qabul qilingan kodni yakunlashdan oldin sabab bilan olib tashlash (SPEC 6). */
     @Transactional
     MarkWork remove(Actor actor, long id, long markId, String reason) {
-        mineLocked(actor, id);
+        Head h = mineLocked(actor, id);
         int n = jdbc.sql("""
                 UPDATE sales_order_mark SET status = 'REMOVED', closed_by = :by, closed_at = now(), close_reason = :r
                 WHERE id = :m AND order_id = :o AND status = 'ACTIVE'""")
@@ -622,6 +647,11 @@ class OrderMarking {
         if (n == 0) {
             throw YuzplusException.notFound("marking.codeUnknown");
         }
+        // MK1: reyestrdagi kod omborga qaytadi (shu buyurtmaga chiqqan boʻlsa)
+        jdbc.sql("SELECT gtin, serial FROM sales_order_mark WHERE id = :m AND kind <> 'A'").param("m", markId)
+                .query((rs, i) -> List.of(rs.getString("gtin"), rs.getString("serial")))
+                .optional()
+                .ifPresent(c -> markingCodes.unshipped(c.get(0), c.get(1), id, h.number(), actor.employeeId()));
         audit.record(AuditEntry.of("order.markRemove", "sales_order", id).change(null, Map.of("mark", markId)).withReason(reason.strip()));
         return work(id, actor);
     }

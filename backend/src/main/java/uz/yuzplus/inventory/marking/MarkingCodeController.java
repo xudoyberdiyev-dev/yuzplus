@@ -1,0 +1,129 @@
+package uz.yuzplus.inventory.marking;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import uz.yuzplus.inventory.marking.ReceiptMarkingCodes.MarkCodeAdded;
+import uz.yuzplus.inventory.marking.ReceiptMarkingCodes.MarkCodeStockPage;
+import uz.yuzplus.inventory.marking.ReceiptMarkingCodes.ReceiptMarkCodes;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
+import uz.yuzplus.shared.gs1.MarkCodeFile;
+import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.Texts;
+
+/**
+ * MK1 — kirimdagi markirovka kodlari reyestri (ogohlantirish rejimi). Koʻrish — {@code receipt.view}, qoʻshish — kirimni qabul
+ * qiladiganlar ({@code receipt.accept}: omborchi), «qoldiq ↔ kodlar» — {@code stock.view}. «Markirovka» moduli va «Yangi imkoniyatlar»
+ * kaliti ortida. Qoldiqqa tegmaydi.
+ */
+@RestController
+@RequestMapping("/api/marking")
+@Tag(name = "marking-codes", description = "Kirimdagi markirovka kodlari reyestri")
+class MarkingCodeController {
+
+    private final ReceiptMarkingCodes codes;
+    private final CurrentActor currentActor;
+    private final Features features;
+    private final Texts texts;
+
+    MarkingCodeController(ReceiptMarkingCodes codes, CurrentActor currentActor, Features features, Texts texts) {
+        this.codes = codes;
+        this.currentActor = currentActor;
+        this.features = features;
+        this.texts = texts;
+    }
+
+    private Actor actor() {
+        features.require(Feature.NEW_FEATURES);
+        return currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
+    }
+
+    record MarkCodeAddRequest(@NotBlank @Size(max = 300) String code) {}
+
+    record MarkCodeImportRow(
+            @Schema(description = "Fayldagi qator raqami (1 dan)") int row,
+            String code,
+            boolean ok,
+            String productName,
+            String errorCode,
+            @Schema(description = "Xato matni (soʻrov tilida)") String error) {}
+
+    record MarkCodeImportResult(int total, int added, int rejected, List<MarkCodeImportRow> rows) {}
+
+    @GetMapping("/receipts/{id}/codes")
+    @PreAuthorize("hasAuthority('receipt.view')")
+    @Operation(summary = "MK1: kirim hujjatining markirovka kodlari",
+            description = "Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni va kodlar roʻyxati (oxirgisi birinchi). Filial doirasida.")
+    ReceiptMarkCodes receiptMarkingCodes(@PathVariable long id, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        return codes.view(actor(), id, Math.max(page, 0), Math.clamp(size, 1, 500));
+    }
+
+    @PostMapping("/receipts/{id}/codes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('receipt.accept')")
+    @Operation(summary = "MK1: kirimga bitta kod (skaner)",
+            description = "GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. "
+                    + "Tasdiqlangan kirimga ham qoʻshiladi; bekor qilinganiga — yoʻq. Qoldiqqa tegmaydi.")
+    MarkCodeAdded receiptMarkingCodeAdd(@PathVariable long id, @Valid @RequestBody MarkCodeAddRequest r) {
+        return codes.addOne(actor(), id, r.code());
+    }
+
+    @PostMapping(path = "/receipts/{id}/codes/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('receipt.accept')")
+    @Operation(summary = "MK1: taʼminotchining kodlar fayli (.xlsx / .csv)",
+            description = "Ustun «kod» (yoki «Markirovka kodi», «KM», «DataMatrix»). Har kod alohida tekshiriladi: mos kelganlari saqlanadi, "
+                    + "qolgani xato roʻyxatida qaytadi — butun fayl yiqilmaydi.")
+    MarkCodeImportResult receiptMarkingCodeImport(@PathVariable long id, @RequestPart("file") MultipartFile file) throws IOException {
+        Actor a = actor();
+        List<MarkCodeFile.FileCode> list;
+        try (var in = file.getInputStream()) {
+            list = MarkCodeFile.read(file.getOriginalFilename(), in);
+        }
+        if (list.isEmpty()) {
+            throw YuzplusException.badRequest("marking.import.empty");
+        }
+        List<ReceiptMarkingCodes.Outcome> out = codes.addFile(a, id, list);
+        Locale locale = Texts.requestLocale();
+        List<MarkCodeImportRow> rows = new ArrayList<>();
+        for (ReceiptMarkingCodes.Outcome o : out) {
+            rows.add(new MarkCodeImportRow(o.row(), o.code(), o.ok(), o.productName(), o.errorCode(),
+                    o.ok() ? null : texts.getIn(locale, o.errorCode(), o.errorArgs())));
+        }
+        int ok = (int) out.stream().filter(ReceiptMarkingCodes.Outcome::ok).count();
+        return new MarkCodeImportResult(out.size(), ok, out.size() - ok, rows);
+    }
+
+    @GetMapping("/code-stock")
+    @PreAuthorize("hasAuthority('stock.view')")
+    @Operation(summary = "MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar",
+            description = "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq»). "
+                    + "Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.")
+    MarkCodeStockPage markingCodeStock(@RequestParam(required = false) Long branchId, @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
+        return codes.stock(actor(), branchId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
+    }
+}
