@@ -92,8 +92,8 @@ public class GlobalExceptionHandler {
         if (numericOverflow(e)) {
             // Oxirgi himoya: tekshiruvdan oʻtib ketgan juda katta son bazada «numeric field overflow» berdi.
             // Tranzaksiya allaqachon bekor qilingan — hujjat yaratilmagan; foydalanuvchiga 500 emas, tushunarli 400.
-            log.warn("Son bazadagi ustunga sigʻmadi: {} {}", request.getMethod(), request.getRequestURI());
-            return problem(HttpStatus.BAD_REQUEST, NUMBER_OUT_OF_RANGE);
+            log.warn("Son bazadagi ustunga sigʻmadi: {} {} ({})", request.getMethod(), request.getRequestURI(), e.getClass().getName());
+            return problem(HttpStatus.BAD_REQUEST, NUMBER_TOO_LARGE);
         }
         if (e instanceof ErrorResponse er) {
             // Spring MVC'ning standart xatolari: 404, 405, 415, noto'g'ri parametr.
@@ -114,6 +114,8 @@ public class GlobalExceptionHandler {
     }
 
     static final String NUMBER_OUT_OF_RANGE = "error.numberOutOfRange";
+    /** Bazadagi istalgan son ustuniga sigʻmagan qiymat (pul boʻlishi shart emas — miqdor, foiz va h.k.). */
+    static final String NUMBER_TOO_LARGE = "error.numberTooLarge";
 
     /** PostgreSQL SQLSTATE 22003 (numeric_value_out_of_range) sabablar zanjirining istalgan joyida. */
     static boolean numericOverflow(Throwable e) {

@@ -1,6 +1,7 @@
 package uz.yuzplus.shared.money;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class MoneyTest {
         assertThat(Money.of("0.01").times(4, 1)).isEqualTo(Money.ZERO);
         // scale 0 — oddiy koʻpaytirish bilan bir xil
         assertThat(Money.of("12500.50").times(3, 0)).isEqualTo(Money.of("12500.50").times(3));
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of(1).times(1, 4)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Money.of(1).times(1, 4)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -69,21 +70,31 @@ class MoneyTest {
         assertThat(Money.ZERO.minus(price).isNegative()).isTrue();
         assertThat(new Money(new BigDecimal("7")).amount().scale()).isEqualTo(2);
     }
+
     @Test
     void ofRejectsValuesThatDoNotFitNumeric18_2() {
         // NUMERIC(18,2): |summa| < 10^16. Kattasi bazada «numeric field overflow» (500) berardi — endi OutOfRange (NumberFormatException).
         assertThat(Money.of("9999999999999999.99").amount()).isEqualByComparingTo("9999999999999999.99");
         assertThat(Money.of("-9999999999999999.99").isNegative()).isTrue();
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("99999999999999999999.99")).isInstanceOf(Money.OutOfRange.class)
+        assertThatThrownBy(() -> Money.of("99999999999999999999.99")).isInstanceOf(Money.OutOfRange.class)
                 .isInstanceOf(NumberFormatException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("10000000000000000")).isInstanceOf(Money.OutOfRange.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("-10000000000000000.00")).isInstanceOf(Money.OutOfRange.class);
+        assertThatThrownBy(() -> Money.of("10000000000000000")).isInstanceOf(Money.OutOfRange.class);
+        assertThatThrownBy(() -> Money.of("-10000000000000000.00")).isInstanceOf(Money.OutOfRange.class);
         // yaxlitlangandan keyin chegaraga yetadi
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("9999999999999999.995")).isInstanceOf(Money.OutOfRange.class);
+        assertThatThrownBy(() -> Money.of("9999999999999999.995")).isInstanceOf(Money.OutOfRange.class);
         // ulkan daraja — xotira yeb ketmasdan darhol rad etiladi
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Money.of("1E999999999")).isInstanceOf(Money.OutOfRange.class);
+        assertThatThrownBy(() -> Money.of("1E999999999")).isInstanceOf(Money.OutOfRange.class);
         assertThat(Money.of(1).fitsColumn()).isTrue();
         assertThat(new Money(new BigDecimal("1E16")).fitsColumn()).isFalse();
+    }
+
+    @Test
+    void ofStoredReadsReportSumsBeyondColumnLimit() {
+        // Hisobot yigʻindisi (koʻp qatorlar SUM) NUMERIC(18,2) dan katta boʻlishi mumkin — GET hisobot yiqilmasin.
+        assertThat(Money.ofStored("123456789012345678.50").amount()).isEqualByComparingTo("123456789012345678.50");
+        assertThat(Money.ofStored("123456789012345678.50").fitsColumn()).isFalse();
+        assertThat(Money.ofStored("-10000000000000000").plus(Money.of(1)).isNegative()).isTrue();
+        assertThat(Money.ofStored("10.005")).isEqualTo(Money.of("10.01"));
     }
 
     @Test

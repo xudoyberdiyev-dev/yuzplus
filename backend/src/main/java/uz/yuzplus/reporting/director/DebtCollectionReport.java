@@ -127,7 +127,7 @@ class DebtCollectionReport {
 
         Map<Long, DebtSummaries.PartyDebt> byParty = new LinkedHashMap<>();
         debts.byParty(actor, Side.CUSTOMER, branchId).forEach((id, d) -> {
-            if (Money.of(d.debt()).isPositive()) {
+            if (Money.ofStored(d.debt()).isPositive()) {
                 byParty.put(id, d);
             }
         });
@@ -138,12 +138,12 @@ class DebtCollectionReport {
         Money a3 = Money.ZERO;
         Money a4 = Money.ZERO;
         for (DebtSummaries.PartyDebt d : byParty.values()) {
-            total = total.plus(Money.of(d.debt()));
-            overdue = overdue.plus(Money.of(d.overdue()));
-            a1 = a1.plus(Money.of(d.d1to30()));
-            a2 = a2.plus(Money.of(d.d31to60()));
-            a3 = a3.plus(Money.of(d.d61to90()));
-            a4 = a4.plus(Money.of(d.d90plus()));
+            total = total.plus(Money.ofStored(d.debt()));
+            overdue = overdue.plus(Money.ofStored(d.overdue()));
+            a1 = a1.plus(Money.ofStored(d.d1to30()));
+            a2 = a2.plus(Money.ofStored(d.d31to60()));
+            a3 = a3.plus(Money.ofStored(d.d61to90()));
+            a4 = a4.plus(Money.ofStored(d.d90plus()));
         }
         Money notDue = total.minus(overdue);
 
@@ -159,7 +159,7 @@ class DebtCollectionReport {
         BigDecimal high = BigDecimal.ZERO;
         for (Map.Entry<Long, DebtSummaries.PartyDebt> e : byParty.entrySet()) {
             Money due = due30.getOrDefault(e.getKey(), Money.ZERO);
-            Money debt = Money.of(e.getValue().debt());
+            Money debt = Money.ofStored(e.getValue().debt());
             BigDecimal amount = (due.compareTo(debt) > 0 ? debt : due).amount();
             Discipline d = disc.get(e.getKey());
             BigDecimal r6 = d == null ? null : d.r6();
@@ -186,18 +186,18 @@ class DebtCollectionReport {
             DebtSummaries.PartyDebt d = e.getValue();
             Info in = info.get(e.getKey());
             Discipline ds = disc.get(e.getKey());
-            DebtMath.Risk r = DebtMath.risk(new DebtMath.Input(Money.of(d.debt()).amount(), Money.of(d.overdue()).amount(), d.maxOverdueDays(),
+            DebtMath.Risk r = DebtMath.risk(new DebtMath.Input(Money.ofStored(d.debt()).amount(), Money.ofStored(d.overdue()).amount(), d.maxOverdueDays(),
                     in == null ? null : in.limit(), ds == null ? null : ds.growth30(), ds == null ? null : ds.r6(), total.amount()));
             Acc a = sources.getOrDefault(e.getKey(), new Acc());
-            boolean late = Money.of(d.overdue()).isPositive();
+            boolean late = Money.ofStored(d.overdue()).isPositive();
             all.add(new DebtCustomer(e.getKey(), in == null ? "" : in.name(), in == null ? null : in.phone(), d.debt(), d.overdue(),
                     d.maxOverdueDays(), late && in != null ? in.silent() : null, in == null || in.limit() == null ? null : new Money(in.limit()).toString(),
                     r.score(), r.level(), r.advice(), r.overLimit(), r.growing(),
                     new DebtSources(a.operator.toString(), people(a.operators), a.driver.toString(), people(a.drivers), a.other.toString())));
         }
         all.sort(Comparator.comparingInt(DebtCustomer::score).reversed()
-                .thenComparing((DebtCustomer c) -> Money.of(c.overdue()), Comparator.reverseOrder())
-                .thenComparing((DebtCustomer c) -> Money.of(c.debt()), Comparator.reverseOrder()));
+                .thenComparing((DebtCustomer c) -> Money.ofStored(c.overdue()), Comparator.reverseOrder())
+                .thenComparing((DebtCustomer c) -> Money.ofStored(c.debt()), Comparator.reverseOrder()));
 
         List<DebtInsight> insights = insights(all, total, overdue, opTotal, drTotal, dso, branchId, today);
         return new DebtCollectionView(branchId, today, total.toString(), byParty.size(), overdue.toString(), pct(overdue, total), dso, contractDays,
@@ -228,7 +228,7 @@ class DebtCollectionReport {
             LocalDate today) {
         List<DebtInsight> out = new ArrayList<>();
         if (overdue.isPositive()) {
-            List<Money> od = all.stream().map(c -> Money.of(c.overdue())).filter(Money::isPositive).sorted(Comparator.reverseOrder()).toList();
+            List<Money> od = all.stream().map(c -> Money.ofStored(c.overdue())).filter(Money::isPositive).sorted(Comparator.reverseOrder()).toList();
             Money acc = Money.ZERO;
             int n = 0;
             for (Money m : od) {
@@ -331,7 +331,7 @@ class DebtCollectionReport {
         for (Map.Entry<Long, DebtSummaries.PartyDebt> e : byParty.entrySet()) {
             Info in = info.get(e.getKey());
             if (in != null && in.days() != null) {
-                BigDecimal d = Money.of(e.getValue().debt()).amount();
+                BigDecimal d = Money.ofStored(e.getValue().debt()).amount();
                 w = w.add(d);
                 s = s.add(d.multiply(BigDecimal.valueOf(in.days())));
             }

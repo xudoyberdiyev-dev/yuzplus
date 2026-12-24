@@ -36,6 +36,7 @@ import {
   type PlanKind,
 } from "./api";
 import { KpiProgress, KpiToneBadge, type KpiTone } from "./kpi-tone";
+import { moneyInput } from "./money-input";
 
 type OperatorRow = {
   operatorId: number;
@@ -276,16 +277,7 @@ function PlansTab({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-const MONEY_RE = /^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+([.,]\d{1,2})?$/;
 const PCT_RE = /^\d{1,3}([.,]\d{1,2})?$/;
-
-/** «100.000.000» / «100000000,50» → «100000000.50». */
-function moneyInput(v: string): string | null {
-  const s = v.replace(/\s/g, "");
-  if (!MONEY_RE.test(s)) return null;
-  const c = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s;
-  return Number(c) > 0 ? c : null;
-}
 
 function pctInput(v: string): string | null {
   const s = v.replace(/\s/g, "");

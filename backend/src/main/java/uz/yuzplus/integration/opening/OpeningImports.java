@@ -456,11 +456,18 @@ class OpeningImports {
                 p.warn(sheet, row, "openingImport.expired", batch);
             }
             GoodsGroup g = p.goodsGroups.computeIfAbsent(w.id(), k -> new GoodsGroup(wb, w, sheet));
+            // KS5: tannarx × miqdor / 10^aniqlik, HALF_UP (qator boʻyicha — kirim bilan bir xil)
+            BigDecimal lineCost = cost.multiply(BigDecimal.valueOf(qty)).movePointLeft(scale).setScale(2, java.math.RoundingMode.HALF_UP);
+            // Qator summasi va ombor boʻyicha jami ham NUMERIC(18,2) ga sigʻishi kerak — aks holda bazada overflow
+            if (lineCost.compareTo(uz.yuzplus.shared.money.Money.LIMIT) >= 0
+                    || g.cost.add(lineCost).compareTo(uz.yuzplus.shared.money.Money.LIMIT) >= 0) {
+                p.error(sheet, row, "openingImport.badAmount", r.text(Field.COST));
+                return;
+            }
             g.lines.add(new OpeningGoodsImport.Line(product, zone, batch, produced, expiry, cost.toPlainString(), bonus, qty));
             g.rows.add(row);
             g.qty += qty;
-            // KS5: tannarx × miqdor / 10^aniqlik, HALF_UP (qator boʻyicha — kirim bilan bir xil)
-            g.cost = g.cost.add(cost.multiply(BigDecimal.valueOf(qty)).movePointLeft(scale).setScale(2, java.math.RoundingMode.HALF_UP));
+            g.cost = g.cost.add(lineCost);
         } catch (ValueError e) {
             p.error(sheet, row, e.key, e.args);
         }

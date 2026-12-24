@@ -118,6 +118,13 @@ class ProductVatBulkIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("product.vatBulkStale"));
         assertThat(vatOf(a)).isEqualByComparingTo(other);
+        // ulkan darajali satr hisoblanmaydi — darhol 400
+        for (String bad : new String[] {"1E999999999", "1234", "12.345", "-5"}) {
+            mvc.perform(post("/api/products/vat-bulk").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"rate\":\"" + bad + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("validation.vatRate"));
+        }
 
         mvc.perform(post("/api/products/vat-bulk").with(csrf()).cookie(dir).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rate\":\"" + rate + "\"}"))

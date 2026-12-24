@@ -87,6 +87,17 @@ class OpeningImportSheetsTest {
     }
 
     @Test
+    void amountsBeyondNumericColumnAreRowErrors() {
+        // NUMERIC(18,2): |summa| < 10^16 — kattasi qator xatosi (openingImport.badAmount), bazada overflow emas
+        assertThat(OpeningImportSheets.amount("9 999 999 999 999 999,99")).isEqualByComparingTo("9999999999999999.99");
+        assertThatThrownBy(() -> OpeningImportSheets.amount("99 999 999 999 999 999 999,99")).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount("-10000000000000000")).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount("9999999999999999.995")).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount(new BigDecimal("1E20"))).isInstanceOf(ValueError.class);
+        assertThatThrownBy(() -> OpeningImportSheets.amount(new BigDecimal("1E999999999"))).isInstanceOf(ValueError.class);
+    }
+
+    @Test
     void quantities() {
         assertThat(OpeningImportSheets.qty("1 200")).isEqualTo(1200);
         assertThat(OpeningImportSheets.qty(new BigDecimal("120.0"))).isEqualTo(120);

@@ -121,7 +121,7 @@ class ExpenseReportController {
         List<String> values = List.of(r.cash(), r.transfer(), r.online(), r.total());
         for (int i = 0; i < values.size(); i++) {
             Cell c = x.createCell(2 + i);
-            c.setCellValue(Money.of(values.get(i)).format());
+            c.setCellValue(Money.ofStored(values.get(i)).format());
             c.setCellStyle(money);
         }
     }

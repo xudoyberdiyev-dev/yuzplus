@@ -141,22 +141,22 @@ class ProfitLossReport {
         BigDecimal spread = PnlMath.spread(history);
         BigDecimal factor = PnlMath.monthFactor(cur, elapsed, weights);
 
-        Money sales = PnlMath.scale(Money.of(now.sales()), factor);
-        Money returns = PnlMath.scale(Money.of(now.returns()), factor);
-        Money cost = PnlMath.scale(Money.of(now.cost()), factor);
+        Money sales = PnlMath.scale(Money.ofStored(now.sales()), factor);
+        Money returns = PnlMath.scale(Money.ofStored(now.returns()), factor);
+        Money cost = PnlMath.scale(Money.ofStored(now.cost()), factor);
         Money gross = sales.minus(returns).minus(cost);
         // Doimiy xarajatlar (maosh, ijara, boshqa) — hozirgacha va oxirgi 3 oy o'rtachasining kattasi; yetkazish — savdo hajmiga mutanosib
-        Money salary = fixedExpense(Money.of(now.salary()), cur, expenses, ExpenseGroup.SALARY);
-        Money rent = fixedExpense(Money.of(now.rent()), cur, expenses, ExpenseGroup.RENT);
-        Money other = fixedExpense(Money.of(now.other()), cur, expenses, ExpenseGroup.OTHER);
-        Money delivery = PnlMath.scale(Money.of(now.delivery()), factor);
+        Money salary = fixedExpense(Money.ofStored(now.salary()), cur, expenses, ExpenseGroup.SALARY);
+        Money rent = fixedExpense(Money.ofStored(now.rent()), cur, expenses, ExpenseGroup.RENT);
+        Money other = fixedExpense(Money.ofStored(now.other()), cur, expenses, ExpenseGroup.OTHER);
+        Money delivery = PnlMath.scale(Money.ofStored(now.delivery()), factor);
         Money exp = salary.plus(rent).plus(other).plus(delivery);
         BigDecimal lowF = BigDecimal.ONE.subtract(spread);
         BigDecimal highF = BigDecimal.ONE.add(spread);
         PnlRange grossR = range(gross, lowF, highF);
         Money netMid = gross.minus(exp);
-        Money netA = Money.of(grossR.low()).minus(exp);
-        Money netB = Money.of(grossR.high()).minus(exp);
+        Money netA = Money.ofStored(grossR.low()).minus(exp);
+        Money netB = Money.ofStored(grossR.high()).minus(exp);
         PnlRange netR = new PnlRange(min(netA, netB).toString(), netMid.toString(), max(netA, netB).toString());
         PnlForecast forecast = new PnlForecast(range(sales, lowF, highF), range(returns, lowF, highF), range(cost, lowF, highF), grossR,
                 PnlMath.per100(gross, sales), point(salary), point(delivery), point(rent), point(other), point(exp), netR, elapsed,
@@ -168,7 +168,7 @@ class ProfitLossReport {
 
     private static List<PnlInsight> insights(PnlMonth now, PnlMonth prev, PnlForecast f) {
         List<PnlInsight> out = new ArrayList<>();
-        if (Money.of(now.sales()).isZero() && Money.of(prev.sales()).isZero()) {
+        if (Money.ofStored(now.sales()).isZero() && Money.ofStored(prev.sales()).isZero()) {
             return out;
         }
         if (now.grossPer100() != null && prev.grossPer100() != null) {
@@ -187,7 +187,7 @@ class ProfitLossReport {
         pairs.put(ExpenseGroup.OTHER, new String[] {f.other().mid(), prev.other()});
         String bestStr = null;
         for (var e : pairs.entrySet()) {
-            String p = PnlMath.pct(Money.of(e.getValue()[0]), Money.of(e.getValue()[1]));
+            String p = PnlMath.pct(Money.ofStored(e.getValue()[0]), Money.ofStored(e.getValue()[1]));
             if (p != null && new BigDecimal(p).compareTo(bestPct) >= 0) {
                 best = e.getKey();
                 bestPct = new BigDecimal(p);
@@ -197,7 +197,7 @@ class ProfitLossReport {
         if (best != null) {
             out.add(new PnlInsight(InsightKind.EXPENSE_UP, best, null, null, bestStr));
         }
-        out.add(new PnlInsight(InsightKind.NET_FORECAST, null, f.net().low(), f.net().high(), PnlMath.pct(Money.of(f.net().mid()), Money.of(prev.net()))));
+        out.add(new PnlInsight(InsightKind.NET_FORECAST, null, f.net().low(), f.net().high(), PnlMath.pct(Money.ofStored(f.net().mid()), Money.ofStored(prev.net()))));
         return out;
     }
 

@@ -659,9 +659,7 @@ test("Ataylab: juda katta summa (NUMERIC(18,2) dan katta) — rad etiladi, hujja
   expect(res.created, "hujjat yaratilmagan").toBe(0);
 });
 
-// XATO (sinovchi, 24.12.2026): server 400 + «Summa notoʻgʻri» oʻrniga 500 «Soʻrov bajarilmadi» qaytaradi
-// (PostgreSQL «numeric field overflow»). Tuzatilgach bu test «unexpectedly passed» boʻladi — `test.fail` ni olib tashlang.
-test.fail("Ataylab: juda katta summa — 400 va tushunarli xato «Summa notoʻgʻri» (hozir 500)", async ({ page }) => {
+test("Ataylab: juda katta summa — 400 va tushunarli xato «Summa notoʻgʻri»", async ({ page }) => {
   const res = await hugePayment(page);
   expect(res.status, res.body).toBe(400);
   expect(res.body).toMatch(/Summa notoʻgʻri/);
