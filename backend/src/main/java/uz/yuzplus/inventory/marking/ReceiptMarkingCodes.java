@@ -377,7 +377,7 @@ class ReceiptMarkingCodes {
                        o.number AS order_number, e.full_name AS created_by, m.created_at
                 FROM marking_code m JOIN product p ON p.id = m.product_id JOIN employee e ON e.id = m.created_by
                 LEFT JOIN batch b ON b.id = m.batch_id LEFT JOIN sales_order o ON o.id = m.order_id
-                WHERE """ + where + " ORDER BY m.id DESC LIMIT :lim OFFSET :off")
+                WHERE""" + " " + where + " ORDER BY m.id DESC LIMIT :lim OFFSET :off")
                 .param("r", receiptId).param("st", st).param("q", search).param("lim", size).param("off", (long) page * size)
                 .query((rs, n) -> new ReceiptMarkCode(rs.getLong("id"), rs.getString("raw"), rs.getString("gtin"), rs.getString("serial"),
                         rs.getLong("product_id"), rs.getString("product"), rs.getString("batch"), MarkingCodes.Status.valueOf(rs.getString("status")), rs.getString("source"),

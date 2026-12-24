@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import ru from "@/messages/ru/receipts.json";
 import uz from "@/messages/uz-Latn/receipts.json";
 import {
+  CODE_FILTER_STATUSES,
+  CODE_STATUS_ICON,
   CODE_STATUS_TONE,
+  codesQuery,
   canAddCodes,
   canRemoveCode,
   cleanScan,
@@ -73,5 +76,43 @@ describe("MK1 kirimdagi markirovka kodlari", () => {
       expect(uz.markingCodes.status).toHaveProperty(s);
       expect(ru.markingCodes.status).toHaveProperty(s);
     }
+  });
+
+  it("har holatda ikonka, rang va soʻz bor (holat = ikonka + soʻz + rang)", () => {
+    for (const st of Object.keys(CODE_STATUS_TONE) as (keyof typeof CODE_STATUS_TONE)[]) {
+      expect(CODE_STATUS_ICON[st]).toBeTruthy();
+      expect(uz.markingCodes.status[st]).toBeTruthy();
+      expect(ru.markingCodes.status[st]).toBeTruthy();
+    }
+    expect(CODE_FILTER_STATUSES).not.toContain("VOID");
+  });
+
+  it("roʻyxat soʻrovi: sahifa 0 dan, boʻsh qidiruv va nomaʼlum holat yuborilmaydi", () => {
+    expect(codesQuery({ page: 1, size: 25, q: "  ", status: null })).toEqual({ page: 0, size: 25 });
+    expect(codesQuery({ page: 3, size: 50, q: " S12AB ", status: "RESERVED" })).toEqual({
+      page: 2,
+      size: 50,
+      q: "S12AB",
+      status: "RESERVED",
+    });
+    expect(codesQuery({ page: 0, size: 25, q: "", status: "VOID" })).toEqual({ page: 0, size: 25 });
+    expect(codesQuery({ page: 1, size: 25, q: "", status: "NOPE" })).toEqual({ page: 0, size: 25 });
+  });
+
+  it("yangi matnlar uch tilda va oʻrinbosarlar mos", () => {
+    for (const k of [
+      "search",
+      "searchPlaceholder",
+      "statusFilter",
+      "allStatuses",
+      "refreshFailed",
+      "productDone",
+      "productLeft",
+    ] as const) {
+      expect(uz.markingCodes[k]).toBeTruthy();
+      expect(ru.markingCodes[k]).toBeTruthy();
+    }
+    expect(uz.markingCodes.productLeft).toContain("{left}");
+    expect(ru.markingCodes.productLeft).toContain("{left}");
   });
 });
