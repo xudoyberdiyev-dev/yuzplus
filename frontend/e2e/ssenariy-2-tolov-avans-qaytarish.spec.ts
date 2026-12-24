@@ -155,7 +155,7 @@ type Offset = { id: number; number: string; counterpartyId: number; amount: stri
 type Card = { total: number; avgCost: string; moves: { docType: string; docNumber: string; in: number; out: number }[] };
 
 /** Buyurtma → navbat → vaqt → yigʻish → markirovka (markirovkasiz qator tasdigʻi) → hisobdan oʻtkazish → reys → yetkazildi (toʻlovsiz). */
-async function deliverOrder(qty: number): Promise<Order> {
+async function deliverOrder(qty: number, pickup = false): Promise<Order> {
   const c = await ceo();
   const { branch, customer, product, warehouse } = await ids(c);
 
@@ -163,7 +163,7 @@ async function deliverOrder(qty: number): Promise<Order> {
   const draft = await op.post<Order>("/api/orders", {
     warehouseId: warehouse,
     customerId: customer,
-    deliveryType: "DELIVERY",
+    deliveryType: pickup ? "PICKUP" : "DELIVERY",
     paymentType: "TRANSFER",
     lines: [{ productId: product, qty }],
   });
@@ -196,6 +196,13 @@ async function deliverOrder(qty: number): Promise<Order> {
   await keeper.post(`/api/orders/${o.id}/check`, { checkedLines: o.lines.map((l) => l.id), places: 1 });
   await keeper.dispose();
 
+  if (pickup) {
+    await c.post("/api/trips/pickup", { orderId: o.id });
+    await c.post(`/api/trips/pickup/${o.id}/handover`);
+    const handed = await c.get<Order>(`/api/orders/${o.id}`);
+    await c.dispose();
+    return handed;
+  }
   const opts = await c.get<{ vehicles: { id: number; plateNumber: string }[]; drivers: { id: number; fullName: string }[] }>(
     `/api/trips/options?branchId=${branch}`,
   );
@@ -595,4 +602,21 @@ test("Ataylab: summa maydoni — «1 250,50», «1250.5», «1250,5», «1 250.5
     await sum.press("Tab");
     await expect(sum, `«${typed}» → 1 250,50`).toHaveValue("1\u00a0250,50");
   }
+});
+
+// XATO (sinovchi, 24.12.2026): «Oʻzi olib ketadi» buyurtmasi topshirilgach «Yoʻlda» (IN_TRANSIT) da qoladi va hech qachon
+// «Yetkazildi» boʻlmaydi; QM faqat DELIVERED sotuvlardan (`CustomerReturns.sales`: o.status = 'DELIVERED') — bunday mijoz
+// tovarni qaytara olmaydi. Tuzatilgach «unexpectedly passed» boʻladi — `test.fail` ni olib tashlang.
+test.fail("«Oʻzi olib ketadi»: mijoz olib ketgan sotuv qaytarishga ochiq boʻlishi kerak (hozir yoʻq)", async () => {
+  const o = await deliverOrder(1, true);
+  const op = await as("operator.1", OPERATOR_PASSWORD);
+  const c = await ceo();
+  const { customer } = await ids(c);
+  const sales = await op.get<{ number: string; total: string }[]>(`/api/customer-returns/sales?customerId=${customer}`);
+  await op.dispose();
+  await c.dispose();
+  expect(
+    sales.map((s) => cents(s.total)),
+    `buyurtma ${o.number} (${o.status}) sotuvi qaytarishga ochiq`,
+  ).toContain(PRICE);
 });
