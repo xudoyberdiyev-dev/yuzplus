@@ -29,9 +29,12 @@ export function canAddCodes(status: string, canAccept: boolean): boolean {
   return canAccept && (status === "ACCEPTED" || status === "POSTED");
 }
 
-/** Kodni sabab bilan olib tashlash mumkinmi: faqat oʻtkazilmagan (qabul qilingan) kirim va «Omborda» holatidagi kod. */
+/**
+ * Kodni sabab bilan olib tashlash mumkinmi: qabul qilingan yoki oʻtkazilgan kirim va faqat «Omborda» holatidagi kod (reyestr
+ * qoldiqqa tegmaydi).
+ */
 export function canRemoveCode(receiptStatus: string, codeStatus: string, canAccept: boolean): boolean {
-  return canAccept && receiptStatus === "ACCEPTED" && codeStatus === "IN_STOCK";
+  return canAddCodes(receiptStatus, canAccept) && codeStatus === "IN_STOCK";
 }
 
 /** MK1 markirovka ogohlantirishi (server kaliti) → `orders.marking.<kalit>`; nomaʼlum yoki boʻsh — null. */

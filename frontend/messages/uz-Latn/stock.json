@@ -282,5 +282,30 @@
       "nothing": "Hech narsa oʻzgarmadi — raqam yoki sanani oʻzgartiring",
       "long": "Juda uzun"
     }
+  },
+  "markCodes": {
+    "open": "Qoldiq ↔ markirovka kodlari",
+    "title": "Qoldiq ↔ markirovka kodlari",
+    "about": "Kodi kiritilgan dorilar boʻyicha: qoldiq, omborda turgan kodlar, markirovkadan oʻtgan (buyurtma hali sotilmagan) kodlar va kodsiz qoldiq. Kodlar qoldiqqa taʼsir qilmaydi.",
+    "search": "Qidirish",
+    "searchPlaceholder": "Dori nomi",
+    "col": {
+      "product": "Dori",
+      "stock": "Qoldiq",
+      "inStock": "Omborda kod",
+      "marked": "Markirovkada",
+      "without": "Kodsiz qoldiq",
+      "state": "Holat"
+    },
+    "state": {
+      "full": "Hammasi kodli",
+      "partial": "Kodsiz qoldiq bor",
+      "exceed": "Kod qoldiqdan koʻp"
+    },
+    "sum": "Sahifada: qoldiq {stock} · omborda kod {inStock} · markirovkada {marked} · kodsiz {without}",
+    "emptyTitle": "Markirovka kodlari hali kiritilmagan",
+    "emptyHint": "Kodlar kirim hujjatida kiritiladi: qabul qilingan kirimni oching va «Markirovka kodlari» blokida qadoqni skanerlang yoki taʼminotchi faylini yuklang.",
+    "note": "«Markirovkada» — kod buyurtmaga skanerlangan, tovar hali omborda (sotuv oʻtkazilmagan). «Kod qoldiqdan koʻp» boʻlsa, kirimdagi ortiqcha kodni sabab bilan olib tashlang.",
+    "forbidden": "Bu sahifa yopiq: «Yangi imkoniyatlar» kaliti, «Markirovka» moduli va qoldiqni koʻrish ruxsati kerak. Administratorga murojaat qiling."
   }
 }

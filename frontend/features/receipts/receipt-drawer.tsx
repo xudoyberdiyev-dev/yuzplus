@@ -992,7 +992,7 @@ function Editor({
               <ReceiptMarkingCodes
                 receiptId={doc.id}
                 canAdd={canAddCodes(doc.status, canAccept)}
-                canRemove={canAccept && doc.status === "ACCEPTED"}
+                canRemove={canAddCodes(doc.status, canAccept)}
                 draft={doc.status === "DRAFT"}
               />
             ) : null}

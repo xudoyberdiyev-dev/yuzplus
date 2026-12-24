@@ -31,7 +31,9 @@ describe("MK1 kirimdagi markirovka kodlari", () => {
 
   it("olib tashlash: faqat qabul qilingan kirim va «Omborda» kod", () => {
     expect(canRemoveCode("ACCEPTED", "IN_STOCK", true)).toBe(true);
-    expect(canRemoveCode("POSTED", "IN_STOCK", true)).toBe(false);
+    expect(canRemoveCode("POSTED", "IN_STOCK", true)).toBe(true);
+    expect(canRemoveCode("POSTED", "RESERVED", true)).toBe(false);
+    expect(canRemoveCode("DRAFT", "IN_STOCK", true)).toBe(false);
     expect(canRemoveCode("ACCEPTED", "SHIPPED_CUSTOMER", true)).toBe(false);
     expect(canRemoveCode("ACCEPTED", "IN_STOCK", false)).toBe(false);
   });
