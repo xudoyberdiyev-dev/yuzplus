@@ -244,8 +244,8 @@ class Debts {
                         .sorted(Comparator.comparing(DebtManagerOption::name).thenComparingLong(DebtManagerOption::id)).toList()
                 : null;
         // Eng ko'p muddati o'tgan qarz birinchi, keyin umumiy qarz
-        rows.sort(Comparator.comparing((DebtRow r) -> Money.of(r.buckets().overdue())).reversed()
-                .thenComparing((DebtRow r) -> Money.of(r.buckets().debt()), Comparator.reverseOrder()));
+        rows.sort(Comparator.comparing((DebtRow r) -> Money.ofStored(r.buckets().overdue())).reversed()
+                .thenComparing((DebtRow r) -> Money.ofStored(r.buckets().debt()), Comparator.reverseOrder()));
         List<GroupDebtRow> group = filtered ? List.of() : groupRows(side, branchId);
         return new DebtReport(branchId, today, Buckets.of(total), rows, groupSum(group), group, managerOptions, mgId, mgNone);
     }
@@ -269,7 +269,7 @@ class Debts {
     }
 
     private static String groupSum(List<GroupDebtRow> rows) {
-        return rows.stream().map(r -> Money.of(r.amount())).reduce(Money.ZERO, Money::plus).toString();
+        return rows.stream().map(r -> Money.ofStored(r.amount())).reduce(Money.ZERO, Money::plus).toString();
     }
 
     /**

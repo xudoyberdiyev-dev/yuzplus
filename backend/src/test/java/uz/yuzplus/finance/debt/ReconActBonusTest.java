@@ -44,4 +44,13 @@ class ReconActBonusTest {
         assertThat(ReconActDoc.bonus("uz-Latn", b).rows()).extracting(ReconActDoc.BonusRow::kind)
                 .containsExactly("SUM", "SECTION", "NONE", "SUM", "SECTION", "NONE", "SUM", "SUM");
     }
+
+    @Test
+    void totalsAboveColumnLimitStillRender() {
+        // koʻp qatorlar yigʻindisi bitta ustun chegarasidan (10^16) oshishi mumkin — akt baribir ochilishi kerak
+        Debts.ActBonus b = new Debts.ActBonus("12000000000000000.00", "12000000000000000.00", "0.00", "24000000000000000.00",
+                List.of(new Debts.ActBonusLine(D, "BNS", 1, "BNS-TSH-000001", null, null, null, "12000000000000000.00")), List.of());
+        ReconActDoc.Bonus uz = ReconActDoc.bonus("uz-Latn", b);
+        assertThat(uz.rows().get(uz.rows().size() - 1).amount()).isEqualTo("24\u00A0000\u00A0000\u00A0000\u00A0000\u00A0000,00");
+    }
 }

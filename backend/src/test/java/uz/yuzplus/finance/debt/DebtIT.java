@@ -251,6 +251,26 @@ class DebtIT {
     }
 
     @Test
+    void totalsAboveColumnLimitStillOpen() throws Exception {
+        // bitta yozuv NUMERIC(18,2) ga sigʻadi, lekin yigʻindi 10^16 dan oshadi — roʻyxat, bosh sahifa va akt ochilaveradi
+        long b = branch();
+        long s1 = party(true);
+        long s2 = party(true);
+        entry(b, s1, "SUPPLIER", "KR", 9_600_001L, "6000000000000000.00", today().minusDays(5), null, null);
+        entry(b, s1, "SUPPLIER", "KR", 9_600_002L, "6000000000000000.00", today().minusDays(5), null, null);
+        entry(b, s2, "SUPPLIER", "KR", 9_600_003L, "100.00", today().plusDays(5), null, null);
+        Cookie purchaser = loginAs("PURCHASER", b).cookie();
+        mvc.perform(get("/api/debts/suppliers").param("branchId", "" + b).cookie(purchaser))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].counterpartyId").value(s1))
+                .andExpect(jsonPath("$.rows[0].buckets.debt").value("12000000000000000.00"));
+        mvc.perform(get("/api/home/purchaser").param("branchId", "" + b).cookie(purchaser)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/suppliers/" + s1 + "/act").param("branchId", "" + b).cookie(purchaser)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/suppliers/" + s1 + "/act/pdf").param("branchId", "" + b).cookie(purchaser)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/suppliers/" + s1 + "/act/xlsx").param("branchId", "" + b).cookie(purchaser)).andExpect(status().isOk());
+    }
+
+    @Test
     void supplierInvoicesByReceipt() throws Exception {
         long b = branch();
         long s = party(true);
