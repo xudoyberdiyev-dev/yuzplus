@@ -16146,7 +16146,7 @@
     },
     "/api/platform/message-templates/{code}/reset" : {
       "post" : {
-        "description" : "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Auditga yoziladi.",
+        "description" : "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.",
         "operationId" : "resetMessageTemplate",
         "parameters" : [ {
           "in" : "path",
@@ -16154,6 +16154,15 @@
           "required" : true,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "description" : "Ekrandagi versiya; eski boʻlsa — 409",
+          "in" : "query",
+          "name" : "version",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         } ],
         "responses" : {
@@ -42876,6 +42885,10 @@
           "bodyCyrl" : {
             "type" : "string"
           },
+          "bodyCyrlAuto" : {
+            "type" : "boolean",
+            "description" : "Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan)"
+          },
           "bodyLatn" : {
             "type" : "string"
           },
@@ -42890,16 +42903,16 @@
             "type" : "boolean",
             "description" : "Matn standartdan farq qiladi"
           },
-          "cyrlAuto" : {
-            "type" : "boolean",
-            "description" : "uz-Cyrl lotinchadan avtomatik (alohida yozilmagan)"
-          },
           "enabled" : {
             "type" : "boolean"
           },
           "subjectCyrl" : {
             "type" : "string",
             "description" : "Faqat Email"
+          },
+          "subjectCyrlAuto" : {
+            "type" : "boolean",
+            "description" : "Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true)"
           },
           "subjectLatn" : {
             "type" : "string",
@@ -42910,7 +42923,7 @@
             "description" : "Faqat Email"
           }
         },
-        "required" : [ "bodyCyrl", "bodyLatn", "bodyRu", "channel", "custom", "cyrlAuto", "enabled" ]
+        "required" : [ "bodyCyrl", "bodyCyrlAuto", "bodyLatn", "bodyRu", "channel", "custom", "enabled", "subjectCyrlAuto" ]
       },
       "MessageTemplateUpdate" : {
         "type" : "object",

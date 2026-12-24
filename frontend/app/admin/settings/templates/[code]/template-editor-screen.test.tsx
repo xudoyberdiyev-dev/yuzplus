@@ -35,8 +35,26 @@ const detail: MessageTemplateDetail = {
     tolov_havolasi: "100plus.uz/pay/0412",
   },
   texts: [
-    { channel: "SMS", enabled: true, custom: false, bodyLatn: SMS, bodyCyrl: "авто", bodyRu: "{summa} сум", cyrlAuto: true },
-    { channel: "TELEGRAM", enabled: true, custom: false, bodyLatn: "{summa}", bodyCyrl: "{summa}", bodyRu: "{summa}", cyrlAuto: true },
+    {
+      channel: "SMS",
+      enabled: true,
+      custom: false,
+      bodyLatn: SMS,
+      bodyCyrl: "авто",
+      bodyRu: "{summa} сум",
+      subjectCyrlAuto: true,
+      bodyCyrlAuto: true,
+    },
+    {
+      channel: "TELEGRAM",
+      enabled: true,
+      custom: false,
+      bodyLatn: "{summa}",
+      bodyCyrl: "{summa}",
+      bodyRu: "{summa}",
+      subjectCyrlAuto: true,
+      bodyCyrlAuto: true,
+    },
   ],
 };
 const list: MessageTemplateList = {
@@ -103,7 +121,16 @@ describe("SA4 shablon tahriri", () => {
     expect(screen.getByText(/barcha kanal va tillardagi matnlari standart holatga qaytadi/)).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "Standartga qaytarish" });
     await user.click(buttons[buttons.length - 1]!);
-    expect(resets).toHaveLength(1);
+    expect(resets).toEqual([1]);
+  });
+
+  it("koʻrinish namunasida kanal holati — ikonka va soʻz", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
+    const preview = screen.getByRole("complementary");
+    expect(preview).toHaveTextContent("SMS · yoqilgan");
+    await user.click(screen.getByRole("switch", { name: "Bu kanal yoqilgan" }));
+    expect(preview).toHaveTextContent("SMS · oʻchirilgan");
   });
 
   it("ruxsatsiz — «ruxsat yoʻq» holati", () => {

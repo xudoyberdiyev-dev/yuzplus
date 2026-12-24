@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, CircleMinus, Mail, Send, Smartphone, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleMinus, Mail, MessageSquareText, Send, Smartphone, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/ui/icon";
-import { ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { hasPlatformPermission, usePlatformMe } from "@/features/platform/api";
 import {
   TEMPLATE_GROUPS,
@@ -79,6 +79,11 @@ function TemplatesBody({ data }: { data: MessageTemplateList }) {
           </Badge>
         ))}
       </div>
+      {!data.templates.some((r) => isTemplateCode(r.code)) ? (
+        <div className="rounded-card border border-border bg-surface">
+          <EmptyState icon={MessageSquareText} title={t("tplEmptyTitle")} description={t("tplEmptyBody")} />
+        </div>
+      ) : null}
       {TEMPLATE_GROUPS.map((group) => {
         const rows = data.templates.filter((r) => r.group === group);
         const known = rows.flatMap((r) => (isTemplateCode(r.code) ? [{ ...r, code: r.code }] : []));

@@ -79,7 +79,7 @@ INSERT INTO platform.message_template_text
         '{kompaniya_nomi}: долг {summa} сум. {toxtatish_sanasi} ERP будет приостановлен. Оплатите сейчас: {tolov_havolasi}.'),
     ('SUSPEND_WARNING', 'TELEGRAM', true, NULL, NULL,
         '{kompaniya_nomi}, {hisob_faktura_raqami} hisob-fakturasi boʻyicha {summa} soʻm qarzingiz bor. {toxtatish_sanasi} kuni ERP toʻxtatiladi ({qolgan_kun} kun qoldi). Ishni davom ettirish uchun toʻlang: {tolov_havolasi}',
-        '{kompaniya_nomi}, у вас задолженность {summa} сум по счёту {hisob_faktura_raqami}. {toxtatish_sanasi} доступ к ERP будет приостановлен. Оплатите, чтобы продолжить работу.'),
+        '{kompaniya_nomi}, у вас задолженность {summa} сум по счёту {hisob_faktura_raqami}. {toxtatish_sanasi} доступ к ERP будет приостановлен (осталось {qolgan_kun} дн.). Оплатите, чтобы продолжить работу: {tolov_havolasi}'),
 
     ('COMPANY_SUSPENDED', 'EMAIL', true, '{kompaniya_nomi}: ERP toʻxtatildi', '{kompaniya_nomi}: ERP приостановлен',
         '{kompaniya_nomi}, {summa} soʻm qarz toʻlanmagani uchun ERP toʻxtatildi. Maʼlumotlaringiz saqlanadi. Toʻlovdan keyin kirish qayta ochiladi: {tolov_havolasi}',
@@ -124,7 +124,7 @@ INSERT INTO platform.message_template_text
         '100+: {sana} с {boshlanish} до {tugash} проводятся технические работы. В это время ERP недоступен.'),
 
     ('DOC_VERSION', 'EMAIL', true, '«{hujjat_nomi}» {versiya} versiyasi', '«{hujjat_nomi}», версия {versiya}',
-        '{kompaniya_nomi}, «{hujjat_nomi}» yangilandi ({versiya} versiya), {kuchga_kirish_sanasi} dan kuchga kiradi. Administrator ERP’ga kirganda yangi shartlarni qabul qiladi.',
+        '{kompaniya_nomi}, «{hujjat_nomi}» yangilandi ({versiya} versiya), {kuchga_kirish_sanasi} dan kuchga kiradi. Administrator ERPʼga kirganda yangi shartlarni qabul qiladi.',
         '{kompaniya_nomi}, документ «{hujjat_nomi}» обновлён (версия {versiya}), вступает в силу с {kuchga_kirish_sanasi}. Администратор примет новые условия при входе в ERP.'),
     ('DOC_VERSION', 'TELEGRAM', true, NULL, NULL,
         '{kompaniya_nomi}, «{hujjat_nomi}» yangilandi ({versiya} versiya), {kuchga_kirish_sanasi} dan kuchga kiradi.',

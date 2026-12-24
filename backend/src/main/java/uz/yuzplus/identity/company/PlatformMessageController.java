@@ -1,6 +1,7 @@
 package uz.yuzplus.identity.company;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.company.MessageTemplate.Channel;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -69,7 +71,9 @@ class PlatformMessageController {
             @Schema(nullable = true, description = "Faqat Email") String subjectCyrl,
             @Schema(nullable = true, description = "Faqat Email") String subjectRu,
             String bodyLatn, String bodyCyrl, String bodyRu,
-            @Schema(description = "uz-Cyrl lotinchadan avtomatik (alohida yozilmagan)") boolean cyrlAuto) {}
+            @Schema(description = "Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true)")
+            boolean subjectCyrlAuto,
+            @Schema(description = "Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan)") boolean bodyCyrlAuto) {}
 
     record MessageTemplateDetail(String code, @Schema(allowableValues = {"BILLING", "TRIAL", "INVITES", "PLATFORM"}) String group,
             long version, @Schema(description = "Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …)") List<String> variables,
@@ -88,7 +92,7 @@ class PlatformMessageController {
     record MessageTemplateUpdate(@NotNull Long version, @NotEmpty List<@Valid MessageTextUpdate> texts) {}
 
     /** Bazadagi qator (standart va tahrirlangan matnlar). */
-    private record Row(Channel channel, boolean enabled, String defSubjectLatn, String defSubjectRu, String defBodyLatn, String defBodyRu,
+    record Row(Channel channel, boolean enabled, String defSubjectLatn, String defSubjectRu, String defBodyLatn, String defBodyRu,
             String subjectLatn, String subjectCyrl, String subjectRu, String bodyLatn, String bodyCyrl, String bodyRu) {
 
         boolean custom() {
@@ -102,7 +106,7 @@ class PlatformMessageController {
                     subjectCyrl != null ? subjectCyrl : MessageTexts.toCyrl(sLatn),
                     subjectRu != null ? subjectRu : defSubjectRu, latn,
                     bodyCyrl != null ? bodyCyrl : MessageTexts.toCyrl(latn), bodyRu != null ? bodyRu : defBodyRu,
-                    bodyCyrl == null && subjectCyrl == null);
+                    subjectCyrl == null, bodyCyrl == null);
         }
     }
 
@@ -237,6 +241,7 @@ class PlatformMessageController {
                 throw YuzplusException.badRequest("msgTemplate.noChannel");
             }
             List<String> enabled = new ArrayList<>();
+            List<String> changed = new ArrayList<>();
             for (Map.Entry<Channel, MessageTextUpdate> e : given.entrySet()) {
                 Channel ch = e.getKey();
                 MessageTextUpdate t = e.getValue();
@@ -245,6 +250,10 @@ class PlatformMessageController {
                 boolean email = ch == Channel.EMAIL;
                 String latn = t.bodyLatn().strip();
                 String sLatn = email ? t.subjectLatn().strip() : null;
+                String change = changes(r, t, latn, sLatn);
+                if (!change.isEmpty()) {
+                    changed.add(ch.name() + ":" + change);
+                }
                 jdbc.sql("""
                                 UPDATE platform.message_template_text
                                 SET enabled = :en, subject_latn = :sl, subject_cyrl = :sc, subject_ru = :sr,
@@ -264,7 +273,8 @@ class PlatformMessageController {
             }
             jdbc.sql("UPDATE platform.message_template SET version = version + 1, updated_at = now(), updated_by = :a WHERE code = :c")
                     .param("a", me).param("c", template.name()).update();
-            admins.audit(me, "platform.templateUpdate", null, Map.of("template", template.name(), "enabled", String.join(",", enabled)),
+            admins.audit(me, "platform.templateUpdate", null, Map.of("template", template.name(), "enabled", String.join(",", enabled),
+                    "changed", String.join(";", changed)),
                     request.getRemoteAddr());
             return detail(template);
         }));
@@ -272,13 +282,17 @@ class PlatformMessageController {
 
     @PostMapping("/{code}/reset")
     @PreAuthorize("@platformAdmins.can('settings.manage')")
-    @Operation(summary = "SA4: standart matnga qaytarish", description = "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Auditga yoziladi.")
-    MessageTemplateDetail resetMessageTemplate(@PathVariable String code, HttpServletRequest request) {
+    @Operation(summary = "SA4: standart matnga qaytarish", description = "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.")
+    MessageTemplateDetail resetMessageTemplate(@PathVariable String code,
+            @Parameter(description = "Ekrandagi versiya; eski boʻlsa — 409") @RequestParam long version, HttpServletRequest request) {
         MessageTemplate template = template(code);
         long me = admins.currentAccountId();
         return TenantContext.callPlatform(() -> tx.execute(st -> {
-            jdbc.sql("SELECT version FROM platform.message_template WHERE code = :c FOR UPDATE").param("c", template.name())
+            long current = jdbc.sql("SELECT version FROM platform.message_template WHERE code = :c FOR UPDATE").param("c", template.name())
                     .query(Long.class).optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+            if (current != version) {
+                throw YuzplusException.conflict("msgTemplate.stale");
+            }
             jdbc.sql("""
                             UPDATE platform.message_template_text
                             SET subject_latn = NULL, subject_cyrl = NULL, subject_ru = NULL, body_latn = NULL, body_cyrl = NULL, body_ru = NULL
@@ -333,12 +347,39 @@ class PlatformMessageController {
             }
         }
         if (ch == Channel.SMS) {
-            for (String f : List.of(t.bodyLatn(), t.bodyRu(), Objects.requireNonNullElse(t.bodyCyrl(), ""))) {
+            String cyrl = t.bodyCyrl() == null || t.bodyCyrl().isBlank() ? MessageTexts.toCyrl(t.bodyLatn().strip()) : t.bodyCyrl();
+            for (String f : List.of(t.bodyLatn(), t.bodyRu(), cyrl)) {
                 if (MessageTexts.smsParts(MessageTexts.render(f.strip(), MessageTemplate.SAMPLE)) > SMS_MAX_PARTS) {
                     throw YuzplusException.badRequest("msgTemplate.smsTooLong", SMS_MAX_PARTS);
                 }
             }
         }
+    }
+
+    /**
+     * Audit uchun: kanalda nima oʻzgargani — «enabled», «latn», «cyrl», «ru» (vergul bilan; mavzu va matn birga). Solishtirish
+     * koʻrinadigan (samarali) matn boʻyicha: avtomatik kirill lotincha oʻzgarsa — «cyrl» ham oʻzgargan.
+     */
+    static String changes(Row r, MessageTextUpdate t, String latn, String sLatn) {
+        MessageTemplateText before = r.view();
+        boolean email = r.channel() == Channel.EMAIL;
+        String cyrl = Objects.requireNonNullElse(blankToNull(t.bodyCyrl()), MessageTexts.toCyrl(latn));
+        String ru = t.bodyRu().strip();
+        List<String> out = new ArrayList<>();
+        if (before.enabled() != t.enabled()) {
+            out.add("enabled");
+        }
+        if (!latn.equals(before.bodyLatn()) || email && !sLatn.equals(before.subjectLatn())) {
+            out.add("latn");
+        }
+        if (!cyrl.equals(before.bodyCyrl())
+                || email && !Objects.requireNonNullElse(blankToNull(t.subjectCyrl()), MessageTexts.toCyrl(sLatn)).equals(before.subjectCyrl())) {
+            out.add("cyrl");
+        }
+        if (!ru.equals(before.bodyRu()) || email && !t.subjectRu().strip().equals(before.subjectRu())) {
+            out.add("ru");
+        }
+        return String.join(",", out);
     }
 
     private static String blankToNull(String s) {

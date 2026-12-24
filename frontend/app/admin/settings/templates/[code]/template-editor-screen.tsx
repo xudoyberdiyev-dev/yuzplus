@@ -180,7 +180,7 @@ function Editor({
       },
     );
   const onReset = () =>
-    reset.mutate(undefined, {
+    reset.mutate(detail.version, {
       onSuccess: () => {
         setResetOpen(false);
         toast({ tone: "success", title: t("tplResetDone") });
@@ -329,9 +329,14 @@ function Editor({
         </div>
         <aside className="flex h-fit flex-col gap-[12px] rounded-card border border-border bg-surface p-[16px]">
           <h2 className="text-section-title">{t("tplPreview")}</h2>
-          <div className="flex items-center gap-[6px] text-caption text-text-secondary">
-            <Icon icon={current.enabled ? CircleCheck : CircleMinus} size={14} />
-            {t(`ch${channel}`)} · {t(LANG_KEYS[lang])}
+          <div className="flex flex-wrap items-center gap-[6px] text-caption text-text-secondary">
+            <span
+              className={cn("inline-flex items-center gap-[4px] font-medium", current.enabled ? "text-success" : "text-text-secondary")}
+            >
+              <Icon icon={current.enabled ? CircleCheck : CircleMinus} size={14} />
+              {t(current.enabled ? "chOn" : "chOff", { channel: t(`ch${channel}`) })}
+            </span>
+            · {t(LANG_KEYS[lang])}
           </div>
           <div className="flex flex-col gap-[8px] rounded-card bg-background p-[12px]">
             {email ? <p className="text-body font-medium">{renderSample(subject.trim(), detail.sample)}</p> : null}

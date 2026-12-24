@@ -7507,7 +7507,7 @@ export interface paths {
         put?: never;
         /**
          * SA4: standart matnga qaytarish
-         * @description Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Auditga yoziladi.
+         * @description Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.
          */
         post: operations["resetMessageTemplate"];
         delete?: never;
@@ -19102,17 +19102,19 @@ export interface components {
         };
         MessageTemplateText: {
             bodyCyrl: string;
+            /** @description Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan) */
+            bodyCyrlAuto: boolean;
             bodyLatn: string;
             bodyRu: string;
             /** @enum {string} */
             channel: "EMAIL" | "SMS" | "TELEGRAM";
             /** @description Matn standartdan farq qiladi */
             custom: boolean;
-            /** @description uz-Cyrl lotinchadan avtomatik (alohida yozilmagan) */
-            cyrlAuto: boolean;
             enabled: boolean;
             /** @description Faqat Email */
             subjectCyrl?: string;
+            /** @description Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true) */
+            subjectCyrlAuto: boolean;
             /** @description Faqat Email */
             subjectLatn?: string;
             /** @description Faqat Email */
@@ -36707,7 +36709,10 @@ export interface operations {
     };
     resetMessageTemplate: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Ekrandagi versiya; eski boʻlsa — 409 */
+                version: number;
+            };
             header?: never;
             path: {
                 code: string;

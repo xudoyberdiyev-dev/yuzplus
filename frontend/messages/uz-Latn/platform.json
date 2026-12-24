@@ -694,6 +694,8 @@
   "tpl_DOC_VERSION_w": "Eʼlon qilinganda",
   "tplLoadErrorTitle": "Shablonlar yuklanmadi",
   "tplLoadErrorBody": "Server javob bermadi. Shablonlar saqlangan. Bir daqiqadan soʻng qayta urinib koʻring.",
+  "tplEmptyTitle": "Shablonlar yoʻq",
+  "tplEmptyBody": "Server birorta xabar shablonini qaytarmadi. Sahifani yangilang; takrorlansa, dasturchiga xabar bering.",
   "tplBack": "Barcha shablonlar",
   "tplEnabled": "Bu kanal yoqilgan",
   "langLatn": "Oʻzbekcha",

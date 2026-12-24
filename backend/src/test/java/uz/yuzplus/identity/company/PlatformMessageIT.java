@@ -62,6 +62,22 @@ class PlatformMessageIT {
             for (String text : texts) {
                 assertThat(MessageTexts.unknownVariables(text, t.variables)).as(t.name()).isEmpty();
             }
+            // lotin va rus matnida oʻzgaruvchilar bir xil; toʻlov shablonida har bir standart matnda toʻlov havolasi bor
+            List<String[]> pairs = jdbc.sql("""
+                            SELECT channel, coalesce(default_subject_latn, ''), coalesce(default_subject_ru, ''), default_body_latn, default_body_ru
+                            FROM platform.message_template_text WHERE template_code = :c""")
+                    .param("c", t.name())
+                    .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)})
+                    .list();
+            for (String[] p : pairs) {
+                String at = t.name() + "/" + p[0];
+                assertThat(variables(p[1])).as(at + " mavzu").isEqualTo(variables(p[2]));
+                assertThat(variables(p[3])).as(at + " matn").isEqualTo(variables(p[4]));
+                if (t.payment) {
+                    assertThat(p[3]).as(at + " latn").contains("{tolov_havolasi}");
+                    assertThat(p[4]).as(at + " ru").contains("{tolov_havolasi}");
+                }
+            }
         }
         assertThat(jdbc.sql("SELECT count(*) FROM platform.message_template").query(Long.class).single())
                 .isEqualTo(MessageTemplate.values().length);
@@ -80,7 +96,8 @@ class PlatformMessageIT {
         for (Cookie c : new Cookie[] {support, accountant, erp}) {
             mvc.perform(get("/api/platform/message-templates").cookie(c)).andExpect(status().isForbidden());
             mvc.perform(get("/api/platform/message-templates/SUSPEND_WARNING").cookie(c)).andExpect(status().isForbidden());
-            mvc.perform(post("/api/platform/message-templates/SUSPEND_WARNING/reset").with(csrf()).cookie(c)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/platform/message-templates/SUSPEND_WARNING/reset").param("version", "0").with(csrf()).cookie(c))
+                    .andExpect(status().isForbidden());
             mvc.perform(put("/api/platform/message-templates/SUSPEND_WARNING").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
                     .content(update(0, text("SMS", true, null, null, "{summa}", null, "{summa}")))).andExpect(status().isForbidden());
         }
@@ -102,7 +119,8 @@ class PlatformMessageIT {
                 .andExpect(jsonPath("$.payment").value(true))
                 .andExpect(jsonPath("$.sample.hisob_faktura_raqami").value("HF-2026-0412"))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].custom").value(contains(false)))
-                .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].cyrlAuto").value(contains(true)))
+                .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].bodyCyrlAuto").value(contains(true)))
+                .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].subjectCyrlAuto").value(contains(true)))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].bodyCyrl").value(contains(containsString("{toxtatish_sanasi} куни ERP"))))
                 .andReturn();
         String json = got.getResponse().getContentAsString();
@@ -143,7 +161,7 @@ class PlatformMessageIT {
                 .andExpect(jsonPath("$.updatedBy").value("sa-ms-egasi"))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].bodyLatn").value(contains(mine)))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].custom").value(contains(true)))
-                .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].cyrlAuto").value(contains(true)))
+                .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].bodyCyrlAuto").value(contains(true)))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'TELEGRAM')].enabled").value(contains(false)))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'TELEGRAM')].custom").value(contains(false)));
         assertThat(jdbc.sql("SELECT body_latn IS NULL AND body_ru IS NULL FROM platform.message_template_text "
@@ -157,8 +175,22 @@ class PlatformMessageIT {
                 .andExpect(jsonPath("$.templates[?(@.code == 'SUSPEND_WARNING')].custom").value(contains(true)))
                 .andExpect(jsonPath("$.templates[?(@.code == 'SUSPEND_WARNING')].updatedBy").value(contains("sa-ms-egasi")));
 
+        // auditda — oʻzgargan kanal va tillar (avtomatik kirill lotincha bilan birga oʻzgaradi)
+        assertThat(jdbc.sql("""
+                SELECT details->>'changed' FROM platform.platform_audit
+                WHERE action = 'platform.templateUpdate' AND details->>'template' = 'SUSPEND_WARNING'""")
+                .query(String.class).single()).isEqualTo("SMS:latn,cyrl;TELEGRAM:enabled");
+
+        // standartga qaytarish eski versiya bilan — 409, hech narsa oʻzgarmaydi
+        mvc.perform(post("/api/platform/message-templates/SUSPEND_WARNING/reset").param("version", String.valueOf(version))
+                        .with(csrf()).cookie(owner))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("msgTemplate.stale"));
+        assertThat(jdbc.sql("SELECT body_latn FROM platform.message_template_text WHERE template_code = 'SUSPEND_WARNING' AND channel = 'SMS'")
+                .query(String.class).single()).isEqualTo(mine);
         // standartga qaytarish — matnlar standart, Telegram oʻchiqligicha qoladi
-        mvc.perform(post("/api/platform/message-templates/SUSPEND_WARNING/reset").with(csrf()).cookie(owner))
+        mvc.perform(post("/api/platform/message-templates/SUSPEND_WARNING/reset").param("version", String.valueOf(version + 1))
+                        .with(csrf()).cookie(owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(version + 2))
                 .andExpect(jsonPath("$.texts[?(@.channel == 'SMS')].custom").value(contains(false)))
@@ -184,6 +216,58 @@ class PlatformMessageIT {
                 SELECT count(*) FROM platform.platform_audit
                 WHERE action IN ('platform.templateUpdate', 'platform.templateReset') AND details->>'template' = 'SUSPEND_WARNING'""")
                 .query(Long.class).single()).isEqualTo(2);
+    }
+
+    /** Email: mavzu kirilchasi qoʻlda, matn kirilchasi avtomatik — lotincha matn oʻzgarsa, eski avtomatik kirill saqlanib qolmaydi. */
+    @Test
+    void emailSubjectCyrlManualBodyCyrlStaysAuto() throws Exception {
+        Cookie owner = staff("sa-ms-egasi", null);
+        String path = "/api/platform/message-templates/DOC_VERSION";
+        String j = mvc.perform(get(path).cookie(owner)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long v = ((Number) JsonPath.read(j, "$.version")).longValue();
+        String sLatn = first(JsonPath.read(j, "$.texts[?(@.channel == 'EMAIL')].subjectLatn"));
+        String sRu = first(JsonPath.read(j, "$.texts[?(@.channel == 'EMAIL')].subjectRu"));
+        String bLatn = first(JsonPath.read(j, "$.texts[?(@.channel == 'EMAIL')].bodyLatn"));
+        String bRu = first(JsonPath.read(j, "$.texts[?(@.channel == 'EMAIL')].bodyRu"));
+        String tg = text("TELEGRAM", true, null, null, first(JsonPath.read(j, "$.texts[?(@.channel == 'TELEGRAM')].bodyLatn")), null,
+                first(JsonPath.read(j, "$.texts[?(@.channel == 'TELEGRAM')].bodyRu")));
+        String subjectCyrl = "«{hujjat_nomi}» — {versiya} таҳрир";
+
+        mvc.perform(put(path).with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                        .content(update(v, email(sLatn, subjectCyrl, sRu, bLatn, bRu), tg)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.texts[?(@.channel == 'EMAIL')].subjectCyrlAuto").value(contains(false)))
+                .andExpect(jsonPath("$.texts[?(@.channel == 'EMAIL')].bodyCyrlAuto").value(contains(true)))
+                .andExpect(jsonPath("$.texts[?(@.channel == 'EMAIL')].subjectCyrl").value(contains(subjectCyrl)));
+
+        // ekran avtomatik matn kirilchasini yubormaydi (bodyCyrlAuto), lotinchasi oʻzgardi
+        String newLatn = bLatn + " Savollar boʻlsa, yozing.";
+        mvc.perform(put(path).with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                        .content(update(v + 1, email(sLatn, subjectCyrl, sRu, newLatn, bRu), tg)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.texts[?(@.channel == 'EMAIL')].bodyCyrlAuto").value(contains(true)))
+                .andExpect(jsonPath("$.texts[?(@.channel == 'EMAIL')].bodyCyrl").value(contains(MessageTexts.toCyrl(newLatn))));
+        assertThat(jdbc.sql("""
+                SELECT body_cyrl IS NULL AND subject_cyrl = :sc FROM platform.message_template_text
+                WHERE template_code = 'DOC_VERSION' AND channel = 'EMAIL'""").param("sc", subjectCyrl).query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("""
+                SELECT details->>'changed' FROM platform.platform_audit
+                WHERE action = 'platform.templateUpdate' AND details->>'template' = 'DOC_VERSION' ORDER BY id""")
+                .query(String.class).list()).containsExactly("EMAIL:cyrl", "EMAIL:latn,cyrl");
+    }
+
+    private static String email(String subjectLatn, String subjectCyrl, String subjectRu, String bodyLatn, String bodyRu) {
+        String base = text("EMAIL", true, subjectLatn, subjectRu, bodyLatn, null, bodyRu);
+        return base.substring(0, base.length() - 1) + ",\"subjectCyrl\":\"" + subjectCyrl.replace("\"", "\\\"") + "\"}";
+    }
+
+    private static java.util.Set<String> variables(String text) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        java.util.regex.Matcher m = MessageTexts.VARIABLE.matcher(text);
+        while (m.find()) {
+            out.add(m.group(1));
+        }
+        return out;
     }
 
     private static String first(List<String> values) {

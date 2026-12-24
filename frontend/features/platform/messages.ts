@@ -99,9 +99,9 @@ export function draftOf(detail: MessageTemplateDetail): Draft {
       enabled: t.enabled,
       subjectLatn: t.subjectLatn ?? "",
       subjectRu: t.subjectRu ?? "",
-      subjectCyrl: t.cyrlAuto ? null : (t.subjectCyrl ?? null),
+      subjectCyrl: t.subjectCyrlAuto ? null : (t.subjectCyrl ?? null),
       bodyLatn: t.bodyLatn,
-      bodyCyrl: t.cyrlAuto ? null : t.bodyCyrl,
+      bodyCyrl: t.bodyCyrlAuto ? null : t.bodyCyrl,
       bodyRu: t.bodyRu,
     };
   }
@@ -207,9 +207,10 @@ export function useSaveMessageTemplate(code: string) {
 export function useResetMessageTemplate(code: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    /** `version` — ekrandagi versiya: boshqa oynada oʻzgargan boʻlsa server 409 (`msgTemplate.stale`) qaytaradi. */
+    mutationFn: async (version: number) => {
       await ensureCsrf();
-      return unwrap(api.POST("/api/platform/message-templates/{code}/reset", { params: { path: { code } } }));
+      return unwrap(api.POST("/api/platform/message-templates/{code}/reset", { params: { path: { code }, query: { version } } }));
     },
     onSuccess: (detail) => {
       qc.setQueryData(platformTemplateKey(code), detail);

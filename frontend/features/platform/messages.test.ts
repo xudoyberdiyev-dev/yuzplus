@@ -40,7 +40,8 @@ const detail: MessageTemplateDetail = {
       bodyLatn: SMS,
       bodyCyrl: "авто",
       bodyRu: "{kompaniya_nomi}: долг {summa} сум.",
-      cyrlAuto: true,
+      subjectCyrlAuto: true,
+      bodyCyrlAuto: true,
     },
     {
       channel: "EMAIL",
@@ -52,12 +53,27 @@ const detail: MessageTemplateDetail = {
       bodyLatn: "{summa}",
       bodyCyrl: "{summa} сўм",
       bodyRu: "{summa}",
-      cyrlAuto: false,
+      subjectCyrlAuto: false,
+      bodyCyrlAuto: false,
     },
   ],
 };
 
 describe("SA4 shablon matni", () => {
+  it("Email: mavzu kirilchasi qoʻlda, matniniki avtomatik — matn kirilchasi yuborilmaydi (lotinchadan qayta olinadi)", () => {
+    const email = detail.texts.find((x) => x.channel === "EMAIL")!;
+    const mixed: MessageTemplateDetail = {
+      ...detail,
+      texts: [{ ...email, subjectCyrl: "Қарз (қўлда)", subjectCyrlAuto: false, bodyCyrl: "{summa} эски", bodyCyrlAuto: true }],
+    };
+    const d = draftOf(mixed);
+    expect(d.EMAIL!.subjectCyrl).toBe("Қарз (қўлда)");
+    expect(d.EMAIL!.bodyCyrl).toBeNull();
+    const [u] = updateOf({ EMAIL: { ...d.EMAIL!, bodyLatn: "{summa} yangi" } });
+    expect(u).toMatchObject({ channel: "EMAIL", subjectCyrl: "Қарз (қўлда)", bodyLatn: "{summa} yangi" });
+    expect(u!.bodyCyrl).toBeUndefined();
+  });
+
   it("oʻzgaruvchilar: nomaʼlumi tartib bilan, takrorsiz", () => {
     expect(unknownVariables("{kompaniya_nomi} {sumaa} {sumaa} {x}", VARS)).toEqual(["sumaa", "x"]);
     expect(unknownVariables("{Summa} { summa } {}", VARS)).toEqual([]);
