@@ -100,6 +100,11 @@ yuzplus:
         enabled: ${YUZPLUS_ASL_BELGISI_KEY_CHECK_ENABLED:false}
   # SA3-2: platforma billing kunlik vazifalari — standart OʻCHIQ (egasi yoqadi). auto-suspend: muddatdan 14 kun oʻtgan qarzli kompaniyani
   # toʻxtatadi (00:05); auto-invoice: oylik hisob-faktura muddatdan 5 kun oldin (00:15), faqat qoʻlda kamida bitta chiqarilgan kompaniyaga.
+  # SA4-1: platforma xabarlari (shablonlar) — avtomatik yuborish standart OʻCHIQ (egasi yoqadi; yuborish SA4-2 da ulanadi).
+  # SMS provayder va pochta xizmati hali tanlanmagan — kalitlar faqat env orqali qoʻshiladi.
+  platform:
+    messages:
+      auto-send: ${YUZPLUS_PLATFORM_MESSAGES_AUTO_SEND:false}
   billing:
     auto-suspend:
       enabled: ${YUZPLUS_BILLING_AUTO_SUSPEND:false}

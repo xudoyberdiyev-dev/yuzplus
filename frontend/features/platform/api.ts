@@ -66,6 +66,8 @@ const AUDIT_ACTION_KEYS = {
   "platform.paymentRefund": "auditPaymentRefund",
   "platform.autoSuspend": "auditAutoSuspend",
   "platform.billingExport": "auditBillingExport",
+  "platform.templateUpdate": "auditTemplateUpdate",
+  "platform.templateReset": "auditTemplateReset",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];

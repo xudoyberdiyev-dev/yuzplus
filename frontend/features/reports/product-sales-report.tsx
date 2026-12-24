@@ -18,6 +18,7 @@ import { PeriodPicker } from "@/features/home/period-picker";
 import { reportHref } from "@/lib/saved-reports";
 import { ReportActions, ReportCrumbs, useReportPeriod } from "./saved-reports";
 import { managerOptions, managerQuery, setManagerParams, type ManagerQuery } from "./manager-filter";
+import { useManagerScope } from "./use-manager-filter";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { useQtyScale } from "@/features/qty/use-qty-scale";
@@ -133,8 +134,7 @@ export function ProductSalesReportPage() {
     enabled: allowed && !!from && !!to,
   });
   // Filtr almashganda (yangi javob kelguncha) oxirgi maʼlum menejerlar roʻyxati qoladi
-  const [knownManagers, setKnownManagers] = useState(report.data?.managers);
-  if (report.data?.managers && report.data.managers !== knownManagers) setKnownManagers(report.data.managers);
+  const knownManagers = useManagerScope(`${branchId}|${from}|${to}`, report.data?.managers, manager, setManager);
   const table = useClientTable(report.data?.rows ?? NO_ROWS);
 
   if (me.data && !allowed) return <ForbiddenState description={t("products.forbidden")} />;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Armchair, Plus } from "lucide-react";
+import { Armchair, FileSpreadsheet, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
@@ -20,6 +20,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { AssetDrawer } from "./asset-drawer";
 import { AssetFormModal } from "./asset-modals";
+import { downloadAssetsExcel } from "./assets-export";
 import { ASSET_STATUSES, dayText, placeLabel, type AssetRow } from "./assets-model";
 import { StatusBadge } from "./status-badge";
 
@@ -43,6 +44,8 @@ export function AssetsPage() {
   const [branch, setBranch] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(Number(params.get("id")) || null);
   const [adding, setAdding] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const qc = useQueryClient();
   const branchId = scope ?? (branch ? Number(branch) : null);
 
@@ -97,6 +100,18 @@ export function AssetsPage() {
   // Boʻsh roʻyxatda asosiy tugma bitta — boʻsh holatdagi; sarlavhadagisi yashiriladi
   const emptyStart = !!list.data && rows.length === 0 && !filtered;
 
+  const exportExcel = async () => {
+    setExporting(true);
+    setExportFailed(false);
+    try {
+      await downloadAssetsExcel({ q: query, status, category, branchId, holderId });
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const clear = () => {
     setQ("");
     setStatus(null);
@@ -108,16 +123,28 @@ export function AssetsPage() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
           <h1 className="text-page-title">{t("title")}</h1>
           <p className="mt-1 text-[13px] text-text-secondary">{t("lead")}</p>
         </div>
-        {canManage && !emptyStart ? (
-          <Button icon={Plus} onClick={() => setAdding(true)}>
-            {t("add")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {rows.length > 0 ? (
+            <Button variant="secondary" icon={FileSpreadsheet} loading={exporting} onClick={() => void exportExcel()}>
+              {t("export")}
+            </Button>
+          ) : null}
+          {canManage && !emptyStart ? (
+            <Button icon={Plus} onClick={() => setAdding(true)}>
+              {t("add")}
+            </Button>
+          ) : null}
+        </div>
       </div>
+      {exportFailed ? (
+        <div className="mb-4">
+          <Alert tone="danger" title={t("exportFailed")} />
+        </div>
+      ) : null}
 
       <Card
         flush

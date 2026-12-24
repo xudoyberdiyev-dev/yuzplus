@@ -209,6 +209,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inventar roʻyxati .xlsx
+         * @description V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar foydalanuvchi tilida; qiymati — raqamli katak. ≤ 50 000 qator.
+         */
+        get: operations["assetListExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/holders": {
         parameters: {
             query?: never;
@@ -240,6 +260,26 @@ export interface paths {
          * @description V2-M1: version majburiy (boshqa xodim oʻzgartirgan boʻlsa — 409).
          */
         put: operations["assetUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{id}/history/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyum tarixi .xlsx
+         * @description V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.
+         */
+        get: operations["assetHistoryExport"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -7446,6 +7486,70 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: xabar shablonlari
+         * @description Guruhlar, kanallar (yoqilgani), oxirgi oʻzgarish; kanal holatlari (SMS — provayder ulanmagan, Email — sozlanmagan, Telegram — bot tokeni boʻyicha) va avtomatik yuborish (standart oʻchiq).
+         */
+        get: operations["messageTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA4: shablon
+         * @description Kanal boʻyicha matnlar (uz-Latn, uz-Cyrl, ru; Email — mavzu bilan), oʻzgaruvchilar va namuna.
+         */
+        get: operations["messageTemplate"];
+        /**
+         * SA4: shablonni saqlash
+         * @description Barcha kanallar bir soʻrovda; kamida bittasi yoqilgan. Roʻyxatda yoʻq oʻzgaruvchi — 400. Standart bilan bir xil matn — standart sifatida saqlanadi; uz-Cyrl boʻsh — lotinchadan avtomatik. Eski versiya — 409. Auditga yoziladi.
+         */
+        put: operations["updateMessageTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/message-templates/{code}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA4: standart matnga qaytarish
+         * @description Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.
+         */
+        post: operations["resetMessageTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18934,6 +19038,15 @@ export interface components {
                 [key: string]: number;
             };
         };
+        MessageChannelState: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /**
+             * @description READY — yuborishga tayyor; NOT_CONFIGURED — xizmat sozlanmagan (Email, Telegram tokeni); NOT_CONNECTED — provayder ulanmagan (SMS, egasi qarori)
+             * @enum {string}
+             */
+            state: "READY" | "NOT_CONFIGURED" | "NOT_CONNECTED";
+        };
         MessageFile: {
             audio: boolean;
             contentType: string;
@@ -18984,6 +19097,87 @@ export interface components {
             taskTitle?: string;
             /** Format: int64 */
             threadId: number;
+        };
+        MessageTemplateChannel: {
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            enabled: boolean;
+        };
+        MessageTemplateDetail: {
+            code: string;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
+            /** @description Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish */
+            payment: boolean;
+            /** @description Koʻrinish namunasi qiymatlari */
+            sample: {
+                [key: string]: string;
+            };
+            texts: components["schemas"]["MessageTemplateText"][];
+            /** Format: date-time */
+            updatedAt?: string;
+            updatedBy?: string;
+            /** @description Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …) */
+            variables: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTemplateList: {
+            /** @description Avtomatik yuborish yoqilganmi (standart — yoʻq) */
+            autoSend: boolean;
+            channelStates: components["schemas"]["MessageChannelState"][];
+            templates: components["schemas"]["MessageTemplateRow"][];
+        };
+        MessageTemplateRow: {
+            channels: components["schemas"]["MessageTemplateChannel"][];
+            code: string;
+            /** @description Kamida bitta matn standartdan farq qiladi */
+            custom: boolean;
+            /** @enum {string} */
+            group: "BILLING" | "TRIAL" | "INVITES" | "PLATFORM";
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description Oxirgi oʻzgartirgan login */
+            updatedBy?: string;
+        };
+        MessageTemplateText: {
+            bodyCyrl: string;
+            /** @description Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan) */
+            bodyCyrlAuto: boolean;
+            bodyLatn: string;
+            bodyRu: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "SMS" | "TELEGRAM";
+            /** @description Matn standartdan farq qiladi */
+            custom: boolean;
+            enabled: boolean;
+            /** @description Faqat Email */
+            subjectCyrl?: string;
+            /** @description Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true) */
+            subjectCyrlAuto: boolean;
+            /** @description Faqat Email */
+            subjectLatn?: string;
+            /** @description Faqat Email */
+            subjectRu?: string;
+        };
+        MessageTemplateUpdate: {
+            texts: components["schemas"]["MessageTextUpdate"][];
+            /** Format: int64 */
+            version: number;
+        };
+        MessageTextUpdate: {
+            /** @description Boʻsh yoki null — lotinchadan avtomatik */
+            bodyCyrl?: string;
+            bodyLatn: string;
+            bodyRu: string;
+            channel: string;
+            enabled: boolean;
+            /** @description Faqat Email; boʻsh — avtomatik */
+            subjectCyrl?: string;
+            /** @description Faqat Email (majburiy) */
+            subjectLatn?: string;
+            /** @description Faqat Email (majburiy) */
+            subjectRu?: string;
         };
         MigrationApplyRequest: {
             sheets: components["schemas"]["SheetPlan"][];
@@ -23154,8 +23348,17 @@ export interface components {
             /** Format: date */
             from: string;
             /** @enum {string} */
-            groupBy: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+            groupBy: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
+            /**
+             * Format: int64
+             * @description V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null
+             */
+            managerId?: number;
+            /** @description V2-M2: filtr uchun menejerlar — shu davr va doiradagi qaytarishlar buyurtmalariga yozilganlar; kalit oʻchiq — null */
+            managers?: components["schemas"]["SalesManagerOption"][];
             mineOnly: boolean;
+            /** @description V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi */
+            noManager: boolean;
             /** Format: int64 */
             productId?: number;
             rows: components["schemas"]["ReturnsRow"][];
@@ -26339,6 +26542,30 @@ export interface operations {
             };
         };
     };
+    assetListExport: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                category?: string;
+                branchId?: number;
+                holderId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     assetHolders: {
         parameters: {
             query?: never;
@@ -26404,6 +26631,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetCard"];
                 };
+            };
+        };
+    };
+    assetHistoryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -36485,6 +36732,99 @@ export interface operations {
             };
         };
     };
+    messageTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateList"];
+                };
+            };
+        };
+    };
+    messageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    updateMessageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
+    resetMessageTemplate: {
+        parameters: {
+            query: {
+                /** @description Ekrandagi versiya; eski boʻlsa — 409 */
+                version: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplateDetail"];
+                };
+            };
+        };
+    };
     forgot: {
         parameters: {
             query?: never;
@@ -39802,9 +40142,13 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
                 customerId?: number;
                 productId?: number;
+                /** @description V2-M2: qaytarilgan buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                managerId?: number;
+                /** @description V2-M2: faqat masʼuli yoʻq buyurtmalar qaytarishlari; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz */
+                noManager?: boolean;
             };
             header?: never;
             path?: never;
@@ -39829,9 +40173,11 @@ export interface operations {
                 branchId?: number;
                 from?: string;
                 to?: string;
-                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY";
+                groupBy?: "REASON" | "CUSTOMER" | "PRODUCT" | "DAY" | "MANAGER";
                 customerId?: number;
                 productId?: number;
+                managerId?: number;
+                noManager?: boolean;
             };
             header?: never;
             path?: never;

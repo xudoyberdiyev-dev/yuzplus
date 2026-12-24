@@ -714,6 +714,57 @@
         "tags" : [ "assets" ]
       }
     },
+    "/api/assets/export" : {
+      "get" : {
+        "description" : "V2-M1: roʻyxat bilan bir xil filtrlar va filial doirasi; matnlar foydalanuvchi tilida; qiymati — raqamli katak. ≤ 50 000 qator.",
+        "operationId" : "assetListExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "holderId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Inventar roʻyxati .xlsx",
+        "tags" : [ "assets" ]
+      }
+    },
     "/api/assets/holders" : {
       "get" : {
         "operationId" : "assetHolders",
@@ -798,6 +849,28 @@
           }
         },
         "summary" : "Buyumni tahrirlash",
+        "tags" : [ "assets" ]
+      }
+    },
+    "/api/assets/{id}/history/export" : {
+      "get" : {
+        "description" : "V2-M1: topshirish, qaytarish, holat va hisobdan chiqarish jurnali.",
+        "operationId" : "assetHistoryExport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Buyum tarixi .xlsx",
         "tags" : [ "assets" ]
       }
     },
@@ -16060,6 +16133,127 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/message-templates" : {
+      "get" : {
+        "description" : "Guruhlar, kanallar (yoqilgani), oxirgi oʻzgarish; kanal holatlari (SMS — provayder ulanmagan, Email — sozlanmagan, Telegram — bot tokeni boʻyicha) va avtomatik yuborish (standart oʻchiq).",
+        "operationId" : "messageTemplates",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageTemplateList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA4: xabar shablonlari",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/message-templates/{code}" : {
+      "get" : {
+        "description" : "Kanal boʻyicha matnlar (uz-Latn, uz-Cyrl, ru; Email — mavzu bilan), oʻzgaruvchilar va namuna.",
+        "operationId" : "messageTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageTemplateDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA4: shablon",
+        "tags" : [ "platform" ]
+      },
+      "put" : {
+        "description" : "Barcha kanallar bir soʻrovda; kamida bittasi yoqilgan. Roʻyxatda yoʻq oʻzgaruvchi — 400. Standart bilan bir xil matn — standart sifatida saqlanadi; uz-Cyrl boʻsh — lotinchadan avtomatik. Eski versiya — 409. Auditga yoziladi.",
+        "operationId" : "updateMessageTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessageTemplateUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageTemplateDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA4: shablonni saqlash",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/message-templates/{code}/reset" : {
+      "post" : {
+        "description" : "Barcha kanal va tillardagi tahrirlar oʻchadi; kanallar yoqilgani saqlanadi. Eski versiya — 409. Auditga yoziladi.",
+        "operationId" : "resetMessageTemplate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Ekrandagi versiya; eski boʻlsa — 409",
+          "in" : "query",
+          "name" : "version",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageTemplateDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA4: standart matnga qaytarish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/password/forgot" : {
       "post" : {
         "description" : "Har doim 204 (email borligi oshkor qilinmaydi). Soʻrov auditga yoziladi — pochta xizmati ulanmaguncha havolani Egasi xodim panelidan yaratadi.",
@@ -21393,7 +21587,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY" ]
+            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER" ]
           }
         }, {
           "in" : "query",
@@ -21410,6 +21604,23 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "description" : "V2-M2: qaytarilgan buyurtmaga yozilgan masʼul menejer (xodim id); «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz",
+          "in" : "query",
+          "name" : "managerId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "description" : "V2-M2: faqat masʼuli yoʻq buyurtmalar qaytarishlari; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz",
+          "in" : "query",
+          "name" : "noManager",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -21461,7 +21672,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY" ]
+            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER" ]
           }
         }, {
           "in" : "query",
@@ -21478,6 +21689,21 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "managerId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "noManager",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -42517,6 +42743,21 @@
         },
         "required" : [ "mainId", "mergedIds", "moved" ]
       },
+      "MessageChannelState" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "TELEGRAM" ]
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "READY — yuborishga tayyor; NOT_CONFIGURED — xizmat sozlanmagan (Email, Telegram tokeni); NOT_CONNECTED — provayder ulanmagan (SMS, egasi qarori)",
+            "enum" : [ "READY", "NOT_CONFIGURED", "NOT_CONNECTED" ]
+          }
+        },
+        "required" : [ "channel", "state" ]
+      },
       "MessageFile" : {
         "type" : "object",
         "properties" : {
@@ -42628,6 +42869,230 @@
           }
         },
         "required" : [ "assignees", "createdAt", "editable", "files", "id", "kind", "mentions", "readCount", "recipientCount", "senderId", "senderName", "threadId" ]
+      },
+      "MessageTemplateChannel" : {
+        "type" : "object",
+        "properties" : {
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "TELEGRAM" ]
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "channel", "enabled" ]
+      },
+      "MessageTemplateDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "group" : {
+            "type" : "string",
+            "enum" : [ "BILLING", "TRIAL", "INVITES", "PLATFORM" ]
+          },
+          "payment" : {
+            "type" : "boolean",
+            "description" : "Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish"
+          },
+          "sample" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Koʻrinish namunasi qiymatlari"
+          },
+          "texts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageTemplateText"
+            }
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedBy" : {
+            "type" : "string"
+          },
+          "variables" : {
+            "type" : "array",
+            "description" : "Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …)",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "code", "group", "payment", "sample", "texts", "variables", "version" ]
+      },
+      "MessageTemplateList" : {
+        "type" : "object",
+        "properties" : {
+          "autoSend" : {
+            "type" : "boolean",
+            "description" : "Avtomatik yuborish yoqilganmi (standart — yoʻq)"
+          },
+          "channelStates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageChannelState"
+            }
+          },
+          "templates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageTemplateRow"
+            }
+          }
+        },
+        "required" : [ "autoSend", "channelStates", "templates" ]
+      },
+      "MessageTemplateRow" : {
+        "type" : "object",
+        "properties" : {
+          "channels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageTemplateChannel"
+            }
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "custom" : {
+            "type" : "boolean",
+            "description" : "Kamida bitta matn standartdan farq qiladi"
+          },
+          "group" : {
+            "type" : "string",
+            "enum" : [ "BILLING", "TRIAL", "INVITES", "PLATFORM" ]
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedBy" : {
+            "type" : "string",
+            "description" : "Oxirgi oʻzgartirgan login"
+          }
+        },
+        "required" : [ "channels", "code", "custom", "group" ]
+      },
+      "MessageTemplateText" : {
+        "type" : "object",
+        "properties" : {
+          "bodyCyrl" : {
+            "type" : "string"
+          },
+          "bodyCyrlAuto" : {
+            "type" : "boolean",
+            "description" : "Matnning uz-Cyrl varianti lotinchadan avtomatik (alohida yozilmagan)"
+          },
+          "bodyLatn" : {
+            "type" : "string"
+          },
+          "bodyRu" : {
+            "type" : "string"
+          },
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "EMAIL", "SMS", "TELEGRAM" ]
+          },
+          "custom" : {
+            "type" : "boolean",
+            "description" : "Matn standartdan farq qiladi"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "subjectCyrl" : {
+            "type" : "string",
+            "description" : "Faqat Email"
+          },
+          "subjectCyrlAuto" : {
+            "type" : "boolean",
+            "description" : "Mavzuning uz-Cyrl matni lotinchadan avtomatik (alohida yozilmagan; Email boʻlmasa — doim true)"
+          },
+          "subjectLatn" : {
+            "type" : "string",
+            "description" : "Faqat Email"
+          },
+          "subjectRu" : {
+            "type" : "string",
+            "description" : "Faqat Email"
+          }
+        },
+        "required" : [ "bodyCyrl", "bodyCyrlAuto", "bodyLatn", "bodyRu", "channel", "custom", "enabled", "subjectCyrlAuto" ]
+      },
+      "MessageTemplateUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "texts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MessageTextUpdate"
+            },
+            "minItems" : 1
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "texts", "version" ]
+      },
+      "MessageTextUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "bodyCyrl" : {
+            "type" : "string",
+            "description" : "Boʻsh yoki null — lotinchadan avtomatik",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "bodyLatn" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "bodyRu" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "channel" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "subjectCyrl" : {
+            "type" : "string",
+            "description" : "Faqat Email; boʻsh — avtomatik",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "subjectLatn" : {
+            "type" : "string",
+            "description" : "Faqat Email (majburiy)",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "subjectRu" : {
+            "type" : "string",
+            "description" : "Faqat Email (majburiy)",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "bodyLatn", "bodyRu", "channel", "enabled" ]
       },
       "MigrationApplyRequest" : {
         "type" : "object",
@@ -52441,10 +52906,26 @@
           },
           "groupBy" : {
             "type" : "string",
-            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY" ]
+            "enum" : [ "REASON", "CUSTOMER", "PRODUCT", "DAY", "MANAGER" ]
+          },
+          "managerId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "V2-M2: qoʻllangan menejer filtri (xodim id); kalit oʻchiq yoki filtr yoʻq — null"
+          },
+          "managers" : {
+            "type" : "array",
+            "description" : "V2-M2: filtr uchun menejerlar — shu davr va doiradagi qaytarishlar buyurtmalariga yozilganlar; kalit oʻchiq — null",
+            "items" : {
+              "$ref" : "#/components/schemas/SalesManagerOption"
+            }
           },
           "mineOnly" : {
             "type" : "boolean"
+          },
+          "noManager" : {
+            "type" : "boolean",
+            "description" : "V2-M2: «Masʼuli yoʻq» filtri qoʻllandimi"
           },
           "productId" : {
             "type" : "integer",
@@ -52467,7 +52948,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "from", "groupBy", "mineOnly", "rows", "to", "total", "truncated" ]
+        "required" : [ "from", "groupBy", "mineOnly", "noManager", "rows", "to", "total", "truncated" ]
       },
       "RiskBatch" : {
         "type" : "object",

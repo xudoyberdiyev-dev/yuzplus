@@ -4,7 +4,7 @@ import { LogOut, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
@@ -13,7 +13,7 @@ import { hasPlatformPermission, usePlatformLogout, usePlatformMe } from "./api";
 import { PlatformSessionGuard } from "./session-guard";
 
 /** Super admin paneli sarlavhasi: «100+ · Platforma», «Platforma boshqaruvi» belgisi, til, chiqish. */
-export type PlatformSection = "companies" | "billing" | "audit" | "staff";
+export type PlatformSection = "companies" | "billing" | "audit" | "staff" | "settings";
 
 export function PlatformHeader({ login, active }: { login?: string; active?: PlatformSection }) {
   const t = useTranslations("platform");
@@ -27,8 +27,15 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
       ["billing", "/admin/billing", t("billingNav"), "billing.view"],
       ["audit", "/admin/audit", t("auditTitle"), "audit.view"],
       ["staff", "/admin/staff", t("staffNav"), "staff.manage"],
+      ["settings", "/admin/settings/templates", t("settingsNav"), "settings.manage"],
     ] as const
   ).filter(([, , , perm]) => !me.data || hasPlatformPermission(me.data, perm));
+  // 360 px: menyu gorizontal aylanadi — faol band ekrandan tashqarida qolmasin
+  const activeRef = useRef<HTMLAnchorElement>(null);
+  const count = items.length;
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [active, count]);
   return (
     <header className="flex min-h-[64px] min-w-0 flex-wrap items-center gap-x-[12px] gap-y-[8px] border-b border-border bg-surface px-[16px] py-[8px] md:flex-nowrap md:px-[24px] md:py-0">
       <span className="text-section-title text-text-primary">100+</span>
@@ -46,6 +53,7 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
             <Link
               key={key}
               href={href}
+              ref={active === key ? activeRef : undefined}
               aria-current={active === key ? "page" : undefined}
               className={cn(
                 "shrink-0 whitespace-nowrap rounded-control px-[10px] py-[6px] text-table",
