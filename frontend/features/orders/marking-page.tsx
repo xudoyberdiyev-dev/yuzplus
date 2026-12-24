@@ -557,6 +557,8 @@ function ActiveMarking({ work }: { work: MarkWork }) {
       // INT-1: kodlar oʻzgardi — Asl Belgisi natijasi «eskirgan» boʻlishi mumkin (server hisoblaydi)
       void qc.invalidateQueries({ queryKey: codeCheckKey(work.id) });
       show({ ok: true, title: tr("marking.accepted"), detail: `${r.accepted.productName} · ${counterText(r.work, tr)}` });
+      // MK1: kod kirimda roʻyxatga olinmagan — faqat ogohlantirish (buyurtma toʻxtamaydi)
+      if (r.warning === "marking.notInRegistry") toast({ tone: "warning", title: tr("marking.notInRegistry") });
     } catch (e) {
       if (!(e instanceof ApiError) && isNetworkError(e)) {
         offline.current.push({ raw, lineId });

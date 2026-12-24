@@ -379,5 +379,44 @@
     "note": "Izoh",
     "lines": "Qatorlar",
     "moreLines": "Yana {n} ta qator — «Toʻliq ochish»da"
+  },
+  "markingCodes": {
+    "title": "Markirovka kodlari",
+    "about": "Taʼminotchi kodlar faylini yuklang yoki har qadoqni skanerlang. Kodlar qoldiqqa taʼsir qilmaydi; markirovkada kirimda yoʻq kod faqat ogohlantirish beradi.",
+    "progress": "{codes} / {qty} kod",
+    "scanLabel": "Kodni skanerlang",
+    "scanHint": "Skaner kodni yozib, Enter bosadi",
+    "file": "Fayldan yuklash",
+    "added": "Kod qoʻshildi",
+    "addFailed": "Kod qoʻshilmadi. Qayta skanerlang.",
+    "fileDone": "Fayldan {n} ta kod qoʻshildi",
+    "fileRejected": "{n} ta kod qabul qilinmadi — sabablari roʻyxatda",
+    "fileFailed": "Fayl oʻqilmadi",
+    "fileFailedHint": "Faylni .xlsx yoki .csv koʻrinishida, «kod» ustuni bilan qayta yuklang.",
+    "fileErrors": "Qabul qilinmagan kodlar: {n}",
+    "row": "{n}-qator",
+    "emptyTitle": "Kodlar hali kiritilmagan",
+    "emptyHint": "Qadoqni skanerlang yoki taʼminotchi faylini yuklang.",
+    "emptyHintRead": "Kodlarni kirimni qabul qiluvchi omborchi kiritadi.",
+    "shown": "Oxirgi {n} ta koʻrsatildi, jami {total}",
+    "col": {
+      "code": "Kod",
+      "product": "Mahsulot",
+      "batch": "Partiya",
+      "status": "Holat",
+      "source": "Manba",
+      "createdAt": "Kiritildi"
+    },
+    "status": {
+      "IN_STOCK": "Omborda",
+      "RESERVED": "Zaxirada",
+      "SHIPPED_CUSTOMER": "Mijozga chiqdi",
+      "SHIPPED_RESERVE": "Zaxira kodlarga chiqdi",
+      "RETURNED": "Qaytdi"
+    },
+    "source": {
+      "SCAN": "Skaner",
+      "FILE": "Fayl"
+    }
   }
 }

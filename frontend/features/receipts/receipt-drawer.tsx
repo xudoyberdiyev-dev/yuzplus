@@ -34,7 +34,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
-import { moduleShown } from "@/features/auth/use-feature";
+import { hasFeature, moduleShown } from "@/features/auth/use-feature";
 import { PRICES_REFERENCE, useReceiptRefWarnings } from "@/features/reference-prices/api";
 import {
   PAYMENT_TYPE_VALUES,
@@ -80,6 +80,8 @@ import { ReceiptCatalogPage } from "./receipt-catalog-dialog";
 import { expiryFlag, lineCents, qtyText } from "./receipt-lines";
 import { useThresholds } from "@/features/settings/thresholds";
 import { ReceiptLinesGrid } from "./receipt-lines-grid";
+import { ReceiptMarkingCodes } from "./marking-codes";
+import { canAddCodes, markingCodesShown } from "./marking-codes-model";
 import { readReceiptBackup, writeReceiptBackup } from "./receipt-backup";
 import { centsToMoney, dueBase, expectedBonus, receiptSteps, standardDue, toCentsBig } from "./receipt-doc";
 import { ReceiptStatusBadge, day } from "./receipts-page";
@@ -981,6 +983,14 @@ function Editor({
             {doc ? <ReceiptPayment doc={doc} /> : null}
             {doc && doc.pricesVisible && doc.status !== "CANCELLED" ? <ReceiptRefNote doc={doc} /> : null}
             {content}
+            {doc &&
+            markingCodesShown({
+              newFeatures: hasFeature(me.data, "new_features"),
+              markingModule: moduleShown(me.data, "mod_marking"),
+              lines: doc.lines,
+            }) ? (
+              <ReceiptMarkingCodes receiptId={doc.id} canAdd={canAddCodes(doc.status, canAccept)} />
+            ) : null}
           </div>
         </div>
         {dialogs}

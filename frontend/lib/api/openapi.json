@@ -54,6 +54,9 @@
     "description" : "Haydovchi mobil ilovasi kirishi",
     "name" : "mobile-auth"
   }, {
+    "description" : "Kirimdagi markirovka kodlari reyestri",
+    "name" : "marking-codes"
+  }, {
     "description" : "Avansni hisobga olish (AH)",
     "name" : "advance-offsets"
   }, {
@@ -8921,6 +8924,60 @@
         "tags" : [ "lapsed-customers" ]
       }
     },
+    "/api/marking/code-stock" : {
+      "get" : {
+        "description" : "Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq»). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.",
+        "operationId" : "markingCodeStock",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkCodeStockPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar",
+        "tags" : [ "marking-codes" ]
+      }
+    },
     "/api/marking/codes" : {
       "get" : {
         "operationId" : "codes",
@@ -9654,6 +9711,135 @@
         },
         "summary" : "Markirovka navbati",
         "tags" : [ "marking" ]
+      }
+    },
+    "/api/marking/receipts/{id}/codes" : {
+      "get" : {
+        "description" : "Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni va kodlar roʻyxati (oxirgisi birinchi). Filial doirasida.",
+        "operationId" : "receiptMarkingCodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReceiptMarkCodes"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "MK1: kirim hujjatining markirovka kodlari",
+        "tags" : [ "marking-codes" ]
+      },
+      "post" : {
+        "description" : "GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Tasdiqlangan kirimga ham qoʻshiladi; bekor qilinganiga — yoʻq. Qoldiqqa tegmaydi.",
+        "operationId" : "receiptMarkingCodeAdd",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkCodeAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkCodeAdded"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "MK1: kirimga bitta kod (skaner)",
+        "tags" : [ "marking-codes" ]
+      }
+    },
+    "/api/marking/receipts/{id}/codes/import" : {
+      "post" : {
+        "description" : "Ustun «kod» (yoki «Markirovka kodi», «KM», «DataMatrix»). Har kod alohida tekshiriladi: mos kelganlari saqlanadi, qolgani xato roʻyxatida qaytadi — butun fayl yiqilmaydi.",
+        "operationId" : "receiptMarkingCodeImport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkCodeImportResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "MK1: taʼminotchining kodlar fayli (.xlsx / .csv)",
+        "tags" : [ "marking-codes" ]
       }
     },
     "/api/me/telegram" : {
@@ -41967,6 +42153,88 @@
         },
         "required" : [ "batch", "code", "gtin", "id", "kind", "lineId", "orderId", "orderNumber", "productName", "scannedAt", "scannedBy", "serial", "status", "units" ]
       },
+      "MarkCodeAddRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "MarkCodeAdded" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "id", "productId", "productName" ]
+      },
+      "MarkCodeImportResult" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rejected" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkCodeImportRow"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "added", "rejected", "rows", "total" ]
+      },
+      "MarkCodeImportRow" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "error" : {
+            "type" : "string",
+            "description" : "Xato matni (soʻrov tilida)"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "ok" : {
+            "type" : "boolean"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "row" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Fayldagi qator raqami (1 dan)"
+          }
+        },
+        "required" : [ "code", "error", "errorCode", "ok", "productName", "row" ]
+      },
       "MarkCodePage" : {
         "type" : "object",
         "properties" : {
@@ -41990,6 +42258,47 @@
           }
         },
         "required" : [ "items", "page", "size", "total" ]
+      },
+      "MarkCodeStockPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkCodeStockRow"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
+      "MarkCodeStockRow" : {
+        "type" : "object",
+        "properties" : {
+          "codesInStock" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "stockQty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "withoutCodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "codesInStock", "productId", "productName", "stockQty", "withoutCodes" ]
       },
       "MarkImportResult" : {
         "type" : "object",
@@ -51055,6 +51364,95 @@
         },
         "required" : [ "batchNumber", "bonusQty", "productId", "qty", "zoneId" ]
       },
+      "ReceiptMarkCode" : {
+        "type" : "object",
+        "properties" : {
+          "batch" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "gtin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "serial" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "IN_STOCK", "RESERVED", "SHIPPED_CUSTOMER", "SHIPPED_RESERVE", "RETURNED" ]
+          }
+        },
+        "required" : [ "batch", "code", "createdAt", "createdBy", "gtin", "id", "orderNumber", "productId", "productName", "serial", "source", "status" ]
+      },
+      "ReceiptMarkCodes" : {
+        "type" : "object",
+        "properties" : {
+          "codes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReceiptMarkCode"
+            }
+          },
+          "products" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReceiptMarkProduct"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "codes", "products", "total" ]
+      },
+      "ReceiptMarkProduct" : {
+        "type" : "object",
+        "properties" : {
+          "codes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "qty" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "codes", "productId", "productName", "qty" ]
+      },
       "ReceiptPage" : {
         "type" : "object",
         "properties" : {
@@ -53573,11 +53971,15 @@
           "accepted" : {
             "$ref" : "#/components/schemas/MarkCode"
           },
+          "warning" : {
+            "type" : "string",
+            "description" : "MK1 ogohlantirish (i18n kalit, masalan marking.notInRegistry): kod kirimda roʻyxatga olinmagan — buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq"
+          },
           "work" : {
             "$ref" : "#/components/schemas/MarkWork"
           }
         },
-        "required" : [ "accepted", "work" ]
+        "required" : [ "accepted", "warning", "work" ]
       },
       "ScopeProduct" : {
         "type" : "object",

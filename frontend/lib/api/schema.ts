@@ -3993,6 +3993,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marking/code-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK1: mahsulot boʻyicha qoldiq ↔ omborda kodlar
+         * @description Faqat kodi kiritilgan mahsulotlar. withoutCodes = qoldiq − omborda (yoki zaxirada) kodlar («kodsiz qoldiq»). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.
+         */
+        get: operations["markingCodeStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/codes": {
         parameters: {
             query?: never;
@@ -4393,6 +4413,50 @@ export interface paths {
         get: operations["queue"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/receipts/{id}/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK1: kirim hujjatining markirovka kodlari
+         * @description Mahsulot boʻyicha kirim miqdori ↔ kiritilgan kodlar soni va kodlar roʻyxati (oxirgisi birinchi). Filial doirasida.
+         */
+        get: operations["receiptMarkingCodes"];
+        put?: never;
+        /**
+         * MK1: kirimga bitta kod (skaner)
+         * @description GS1 dona kodi; takror (kompaniya ichida), boshqa mahsulot, partiya mos emasligi yoki miqdordan oshishi — xato. Tasdiqlangan kirimga ham qoʻshiladi; bekor qilinganiga — yoʻq. Qoldiqqa tegmaydi.
+         */
+        post: operations["receiptMarkingCodeAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/receipts/{id}/codes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MK1: taʼminotchining kodlar fayli (.xlsx / .csv)
+         * @description Ustun «kod» (yoki «Markirovka kodi», «KM», «DataMatrix»). Har kod alohida tekshiriladi: mos kelganlari saqlanadi, qolgani xato roʻyxatida qaytadi — butun fayl yiqilmaydi.
+         */
+        post: operations["receiptMarkingCodeImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18672,6 +18736,39 @@ export interface components {
              */
             units: number;
         };
+        MarkCodeAddRequest: {
+            code: string;
+        };
+        MarkCodeAdded: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+        };
+        MarkCodeImportResult: {
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            rejected: number;
+            rows: components["schemas"]["MarkCodeImportRow"][];
+            /** Format: int32 */
+            total: number;
+        };
+        MarkCodeImportRow: {
+            code: string;
+            /** @description Xato matni (soʻrov tilida) */
+            error: string;
+            errorCode: string;
+            ok: boolean;
+            productName: string;
+            /**
+             * Format: int32
+             * @description Fayldagi qator raqami (1 dan)
+             */
+            row: number;
+        };
         MarkCodePage: {
             items: components["schemas"]["MarkCode"][];
             /** Format: int32 */
@@ -18680,6 +18777,22 @@ export interface components {
             size: number;
             /** Format: int64 */
             total: number;
+        };
+        MarkCodeStockPage: {
+            items: components["schemas"]["MarkCodeStockRow"][];
+            /** Format: int64 */
+            total: number;
+        };
+        MarkCodeStockRow: {
+            /** Format: int64 */
+            codesInStock: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            withoutCodes: number;
         };
         MarkImportResult: {
             /** Format: int32 */
@@ -22584,6 +22697,39 @@ export interface components {
             /** Format: int64 */
             zoneId: number;
         };
+        ReceiptMarkCode: {
+            batch: string;
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            gtin: string;
+            /** Format: int64 */
+            id: number;
+            orderNumber: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            serial: string;
+            source: string;
+            /** @enum {string} */
+            status: "IN_STOCK" | "RESERVED" | "SHIPPED_CUSTOMER" | "SHIPPED_RESERVE" | "RETURNED";
+        };
+        ReceiptMarkCodes: {
+            codes: components["schemas"]["ReceiptMarkCode"][];
+            products: components["schemas"]["ReceiptMarkProduct"][];
+            /** Format: int64 */
+            total: number;
+        };
+        ReceiptMarkProduct: {
+            /** Format: int64 */
+            codes: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            qty: number;
+        };
         ReceiptPage: {
             items: components["schemas"]["ReceiptSummary"][];
             kpi: components["schemas"]["ReceiptKpi"];
@@ -23630,6 +23776,8 @@ export interface components {
         };
         ScanResult: {
             accepted: components["schemas"]["MarkCode"];
+            /** @description MK1 ogohlantirish (i18n kalit, masalan marking.notInRegistry): kod kirimda roʻyxatga olinmagan — buyurtma toʻxtamaydi; boʻsh — ogohlantirish yoʻq */
+            warning: string;
             work: components["schemas"]["MarkWork"];
         };
         ScopeProduct: {
@@ -31880,6 +32028,31 @@ export interface operations {
             };
         };
     };
+    markingCodeStock: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkCodeStockPage"];
+                };
+            };
+        };
+    };
     codes: {
         parameters: {
             query?: {
@@ -32384,6 +32557,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkQueueItem"][];
+                };
+            };
+        };
+    };
+    receiptMarkingCodes: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptMarkCodes"];
+                };
+            };
+        };
+    };
+    receiptMarkingCodeAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkCodeAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkCodeAdded"];
+                };
+            };
+        };
+    };
+    receiptMarkingCodeImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkCodeImportResult"];
                 };
             };
         };

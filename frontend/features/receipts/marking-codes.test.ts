@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import ru from "@/messages/ru/receipts.json";
+import uz from "@/messages/uz-Latn/receipts.json";
+import { CODE_STATUS_TONE, canAddCodes, cleanScan, codesTotals, importErrors, markingCodesShown } from "./marking-codes-model";
+
+describe("MK1 kirimdagi markirovka kodlari", () => {
+  it("blok faqat kalit, modul va markirovkali qator boʻlsa koʻrinadi", () => {
+    const lines = [{ marked: false }, { marked: true }];
+    expect(markingCodesShown({ newFeatures: true, markingModule: true, lines })).toBe(true);
+    expect(markingCodesShown({ newFeatures: false, markingModule: true, lines })).toBe(false);
+    expect(markingCodesShown({ newFeatures: true, markingModule: false, lines })).toBe(false);
+    expect(markingCodesShown({ newFeatures: true, markingModule: true, lines: [{ marked: false }, {}] })).toBe(false);
+  });
+
+  it("kod qoʻshish: qabul ruxsati bilan, tasdiqlangan kirimga ham, bekor qilinganiga — yoʻq", () => {
+    expect(canAddCodes("DRAFT", true)).toBe(true);
+    expect(canAddCodes("POSTED", true)).toBe(true);
+    expect(canAddCodes("CANCELLED", true)).toBe(false);
+    expect(canAddCodes("ACCEPTED", false)).toBe(false);
+  });
+
+  it("jami: miqdor, kodlar va qolgani (manfiy emas)", () => {
+    expect(codesTotals([])).toEqual({ qty: 0, codes: 0, left: 0 });
+    expect(
+      codesTotals([
+        { qty: 10, codes: 4 },
+        { qty: 3, codes: 5 },
+      ]),
+    ).toEqual({ qty: 13, codes: 9, left: 4 });
+  });
+
+  it("skaner matni: chetdagi boʻshliq olib tashlanadi, GS saqlanadi, boʻsh — null", () => {
+    expect(cleanScan("  \n")).toBeNull();
+    expect(cleanScan(" 0104780011675089217HTFlJLN7jbo3\u001d91EE\r\n")).toBe("0104780011675089217HTFlJLN7jbo3\u001d91EE");
+  });
+
+  it("fayl natijasidan faqat xato qatorlar", () => {
+    const rows = [
+      { row: 2, code: "a", ok: true },
+      { row: 3, code: "b", ok: false, errorCode: "markingCodes.duplicate", error: "Takror" },
+    ];
+    expect(importErrors({ rows }).map((r) => r.row)).toEqual([3]);
+  });
+
+  it("har holat uchun rang va uch tilda soʻz bor", () => {
+    for (const s of Object.keys(CODE_STATUS_TONE)) {
+      expect(uz.markingCodes.status).toHaveProperty(s);
+      expect(ru.markingCodes.status).toHaveProperty(s);
+    }
+  });
+});
