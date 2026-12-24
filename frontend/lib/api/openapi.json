@@ -23446,7 +23446,7 @@
     },
     "/api/settings/telegram-report" : {
       "get" : {
-        "description" : "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan.",
+        "description" : "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).",
         "operationId" : "telegramReportRecipients",
         "responses" : {
           "200" : {
@@ -52222,11 +52222,24 @@
             "format" : "date",
             "description" : "Oxirgi yuborilgan kun"
           },
+          "morningEnabled" : {
+            "type" : "boolean",
+            "description" : "TK-10: ertalabki xulosa yoqilganmi (sozlama telegramMorningOn)"
+          },
+          "morningLastSent" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "TK-10: oxirgi ertalabki xulosa qaysi kun haqida yuborilgan"
+          },
+          "morningTime" : {
+            "type" : "string",
+            "description" : "TK-10: ertalabki xulosa vaqti, HH:MM"
+          },
           "reportTime" : {
             "type" : "string"
           }
         },
-        "required" : [ "botEnabled", "candidates", "reportTime" ]
+        "required" : [ "botEnabled", "candidates", "morningEnabled", "morningTime", "reportTime" ]
       },
       "ReportRecipientsUpdate" : {
         "type" : "object",
@@ -53935,7 +53948,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -53945,7 +53958,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
