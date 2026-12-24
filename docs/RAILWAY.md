@@ -66,6 +66,9 @@ YUZPLUS_TENANT_DB_ROLES=true
   yaratish shart emas (17.12 dagi rejadan soddalashdi: `SET ROLE` dan keyin ruxsat rol boʻyicha tekshiriladi, superuser
   boʻlsa ham — `TenantRolesIT`). Ikkinchi kompaniyani qoʻshishdan **oldin** yoqiladi; super admin sahifasidagi
   «Ikkinchi qavat himoyasi yoqilmagan» ogohlantirishi shunda yoʻqoladi.
+- Ikkalasi ham yoqilmaguncha super admin panelida yangi kompaniya yaratilmaydi (409 «kompaniyalarni ajratish himoyasi
+  toʻliq yoqilmagan»), ogohlantirish chiqadi; bazada allaqachon 2+ faol kompaniya boʻlsa, ishga tushishda ERROR log
+  yoziladi (dastur toʻxtatilmaydi).
 - Orqaga qaytarish: oʻzgaruvchini `false` qilib **Redeploy** — rollar bazada qoladi, lekin ishlatilmaydi (zararsiz).
 
 ## Muammolar
