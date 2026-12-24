@@ -84,15 +84,41 @@ class PlatformMessages implements DisposableBean {
             @Schema(nullable = true, description = "Sinovni yuborgan login") String createdBy) {}
 
     /** Kanal matni (samarali: tahrirlangan yoki standart; uz-Cyrl — yozilmagan boʻlsa lotinchadan). */
-    record Text(boolean enabled, String latn, String cyrl, String ru) {
+    record Text(boolean enabled, String latn, String cyrl, String ru, Button button) {
+
+        Text(boolean enabled, String latn, String cyrl, String ru) {
+            this(enabled, latn, cyrl, ru, null);
+        }
 
         String in(String locale) {
-            return switch (locale == null ? "" : locale) {
-                case "ru" -> ru;
-                case "uz-Cyrl" -> cyrl;
-                default -> latn;
-            };
+            return pick(locale, latn, cyrl, ru);
         }
+
+        /** Telegram tugmasi oʻzgaruvchilar bilan; tugmasiz — {@code null}. Havola sxemasiz boʻlsa (masalan «100plus.uz») — https:// qoʻshiladi. */
+        PlatformTelegram.Button button(String locale, Map<String, String> values) {
+            if (button == null) {
+                return null;
+            }
+            String url = MessageTexts.render(button.url(), values).strip();
+            if (url.isEmpty()) {
+                return null;
+            }
+            if (!url.startsWith("https://") && !url.startsWith("http://")) {
+                url = "https://" + url;
+            }
+            return new PlatformTelegram.Button(MessageTexts.render(pick(locale, button.latn(), button.cyrl(), button.ru()), values), url);
+        }
+    }
+
+    /** Saqlangan tugma (uz-Cyrl — samarali: yozilmagan boʻlsa lotinchadan). */
+    record Button(String latn, String cyrl, String ru, String url) {}
+
+    private static String pick(String locale, String latn, String cyrl, String ru) {
+        return switch (locale == null ? "" : locale) {
+            case "ru" -> ru;
+            case "uz-Cyrl" -> cyrl;
+            default -> latn;
+        };
     }
 
     static final String[] LOCALES = {"uz-Latn", "uz-Cyrl", "ru"};
@@ -207,10 +233,15 @@ class PlatformMessages implements DisposableBean {
             return;
         }
         String body = MessageTexts.render(text.in(d.locale()), values);
+        PlatformTelegram.Button button = text.button(d.locale(), values);
         for (long id : d.ids()) {
-            PlatformTelegram.Outcome o = TenantContext.callAs(tenant, () -> newTx.execute(s -> telegram.send(id, body)));
+            PlatformTelegram.Outcome o = TenantContext.callAs(tenant, () -> newTx.execute(s -> send(id, body, button)));
             insert(e, Channel.TELEGRAM, "EMPLOYEE", id, result(o));
         }
+    }
+
+    private PlatformTelegram.Outcome send(long employeeId, String body, PlatformTelegram.Button button) {
+        return button == null ? telegram.send(employeeId, body) : telegram.send(employeeId, body, button);
     }
 
     private void insert(AutoMessage e, Channel channel, String kind, Long recipientId, Result r) {
@@ -236,14 +267,20 @@ class PlatformMessages implements DisposableBean {
     Map<Channel, Text> texts(MessageTemplate template) {
         Map<Channel, Text> out = new EnumMap<>(Channel.class);
         jdbc.sql("""
-                        SELECT channel, enabled, coalesce(body_latn, default_body_latn), body_cyrl, coalesce(body_ru, default_body_ru)
+                        SELECT channel, enabled, coalesce(body_latn, default_body_latn), body_cyrl, coalesce(body_ru, default_body_ru),
+                               button_text_latn, button_text_cyrl, button_text_ru, button_url
                         FROM platform.message_template_text WHERE template_code = :c ORDER BY channel""")
                 .param("c", template.name())
                 .query((rs, n) -> {
                     String latn = rs.getString(3);
                     String cyrl = rs.getString(4);
+                    String bLatn = rs.getString(6);
+                    String bCyrl = rs.getString(7);
+                    String bUrl = rs.getString(9);
+                    Button button = bUrl == null ? null
+                            : new Button(bLatn, bCyrl != null ? bCyrl : MessageTexts.toCyrl(bLatn), rs.getString(8), bUrl);
                     out.put(Channel.valueOf(rs.getString(1)),
-                            new Text(rs.getBoolean(2), latn, cyrl != null ? cyrl : MessageTexts.toCyrl(latn), rs.getString(5)));
+                            new Text(rs.getBoolean(2), latn, cyrl != null ? cyrl : MessageTexts.toCyrl(latn), rs.getString(5), button));
                     return 1;
                 }).list();
         return out;
@@ -289,7 +326,10 @@ class PlatformMessages implements DisposableBean {
             default -> "[Sinov] ";
         };
         String body = prefix + MessageTexts.render(text.in(locale), MessageTemplate.SAMPLE);
-        PlatformTelegram.Outcome o = TenantContext.callAs(Tenant.DEFAULT, () -> newTx.execute(s -> telegram.send(employee.get(), body)));
+        Map<String, String> sample = new HashMap<>(MessageTemplate.SAMPLE);
+        sample.put("tolov_havolasi", payLink);
+        PlatformTelegram.Button button = text.button(locale, sample);
+        PlatformTelegram.Outcome o = TenantContext.callAs(Tenant.DEFAULT, () -> newTx.execute(s -> send(employee.get(), body, button)));
         return result(o);
     }
 

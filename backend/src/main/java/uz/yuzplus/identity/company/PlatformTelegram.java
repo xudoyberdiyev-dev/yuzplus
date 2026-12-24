@@ -19,11 +19,17 @@ interface PlatformTelegram {
         FAILED
     }
 
+    /** Xabar ostidagi inline tugma (havola). */
+    record Button(String text, String url) {}
+
     /** Bot tokeni berilganmi. */
     boolean configured();
 
     /** Joriy kompaniya ({@code TenantContext}) xodimiga oddiy matn; chaqiruvchi shu kompaniya ulanishida (tranzaksiyada) boʻlishi kerak. */
     Outcome send(long employeeId, String text);
+
+    /** {@link #send(long, String)} + havolali tugma. */
+    Outcome send(long employeeId, String text, Button button);
 
     @Component
     final class Bot implements PlatformTelegram {
@@ -53,6 +59,21 @@ interface PlatformTelegram {
                 return Outcome.NOT_LINKED;
             }
             return notifier.personal(employeeId, text, null, null) ? Outcome.SENT : Outcome.FAILED;
+        }
+
+        @Override
+        public Outcome send(long employeeId, String text, Button button) {
+            if (!linked(employeeId)) {
+                return Outcome.NOT_LINKED;
+            }
+            return notifier.personalLink(employeeId, text, button.text(), button.url()) ? Outcome.SENT : Outcome.FAILED;
+        }
+
+        private boolean linked(long employeeId) {
+            return Boolean.TRUE.equals(jdbc.sql("""
+                            SELECT EXISTS (SELECT 1 FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
+                                           WHERE t.employee_id = :e AND e.status = 'ACTIVE')""")
+                    .param("e", employeeId).query(Boolean.class).single());
         }
     }
 }

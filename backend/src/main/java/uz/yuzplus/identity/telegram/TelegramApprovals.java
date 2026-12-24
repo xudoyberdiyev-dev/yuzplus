@@ -269,6 +269,22 @@ public class TelegramApprovals implements TelegramNotifier {
         return bot.send(chat.get(), text, rows.isEmpty() ? null : Map.of("inline_keyboard", rows)).isPresent();
     }
 
+    @Override
+    public boolean personalLink(long employeeId, String text, String buttonText, String url) {
+        if (!bot.enabled()) {
+            return false;
+        }
+        Optional<Long> chat = jdbc.sql("""
+                SELECT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
+                WHERE t.employee_id = :e AND e.status = 'ACTIVE'""").param("e", employeeId).query(Long.class).optional();
+        if (chat.isEmpty()) {
+            return false;
+        }
+        Object markup = buttonText == null || buttonText.isBlank() || url == null || url.isBlank() ? null
+                : Map.of("inline_keyboard", List.of(List.of(Map.of("text", buttonText, "url", url))));
+        return bot.send(chat.get(), text, markup).isPresent();
+    }
+
     private Object keyboard(long orderId) {
         List<Map<String, Object>> row1 = List.of(Map.of("text", "✓ Tasdiqlash", "callback_data", cb("oa:" + orderId)),
                 Map.of("text", "✕ Rad etish", "callback_data", cb("or:" + orderId)));

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import uz.yuzplus.identity.company.MessageTemplate.Channel;
+import uz.yuzplus.identity.company.PlatformMessageController.MessageButtonUpdate;
 import uz.yuzplus.identity.company.PlatformMessageController.MessageTextUpdate;
 import uz.yuzplus.identity.company.PlatformMessageController.Row;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -16,7 +17,7 @@ class PlatformMessageValidateTest {
     private static final String RU = "{kompaniya_nomi}: долг {summa} сум. {tolov_havolasi}";
 
     private static MessageTextUpdate sms(String latn, String cyrl) {
-        return new MessageTextUpdate("SMS", true, null, null, null, latn, cyrl, RU);
+        return new MessageTextUpdate("SMS", true, null, null, null, latn, cyrl, RU, null);
     }
 
     @Test
@@ -46,11 +47,35 @@ class PlatformMessageValidateTest {
         String other = latn + " Toʻlang.";
         assertThat(PlatformMessageController.changes(standard, sms(other, null), other, null)).isEqualTo("latn,cyrl");
         // faqat kirilcha qoʻlda + oʻchirildi
-        MessageTextUpdate off = new MessageTextUpdate("SMS", false, null, null, null, latn, "Бошқа матн", RU);
+        MessageTextUpdate off = new MessageTextUpdate("SMS", false, null, null, null, latn, "Бошқа матн", RU, null);
         assertThat(PlatformMessageController.changes(standard, off, latn, null)).isEqualTo("enabled,cyrl");
         // Email: faqat ruscha mavzu
         Row email = new Row(Channel.EMAIL, true, "Mavzu", "Тема", latn, RU, null, null, null, null, null, null);
-        MessageTextUpdate ru = new MessageTextUpdate("EMAIL", true, "Mavzu", null, "Новая тема", latn, null, RU);
+        MessageTextUpdate ru = new MessageTextUpdate("EMAIL", true, "Mavzu", null, "Новая тема", latn, null, RU, null);
         assertThat(PlatformMessageController.changes(email, ru, latn, "Mavzu")).isEqualTo("ru");
+    }
+
+    /** Telegram tugmasi: toʻliq yoki yoʻq; havola https:// yoki oʻzgaruvchi bilan; nomaʼlum oʻzgaruvchi — 400; avtomatik kirill saqlanmaydi. */
+    @Test
+    void telegramButton() {
+        assertThat(PlatformMessageController.button(null)).isNull();
+        assertThat(PlatformMessageController.button(new MessageButtonUpdate(" ", null, "", null))).isNull();
+        assertThat(PlatformMessageController.button(new MessageButtonUpdate("Toʻlash", null, "Оплатить", "{tolov_havolasi}")))
+                .isEqualTo(new PlatformMessageController.Button("Toʻlash", null, "Оплатить", "{tolov_havolasi}"));
+        assertThat(PlatformMessageController.button(new MessageButtonUpdate("Toʻlash", MessageTexts.toCyrl("Toʻlash"), "Оплатить",
+                "https://100plus.uz/pay")).cyrl()).isNull();
+        for (MessageButtonUpdate bad : new MessageButtonUpdate[] {new MessageButtonUpdate("Toʻlash", null, null, "https://a.uz"),
+                new MessageButtonUpdate("Toʻlash", null, "Оплатить", null), new MessageButtonUpdate(null, null, null, "https://a.uz")}) {
+            assertThatThrownBy(() -> PlatformMessageController.button(bad))
+                    .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("msgTemplate.buttonIncomplete"));
+        }
+        for (String url : new String[] {"http://a.uz", "javascript:alert(1)", "100plus.uz", "https://a.uz/ b"}) {
+            assertThatThrownBy(() -> PlatformMessageController.button(new MessageButtonUpdate("Toʻlash", null, "Оплатить", url)))
+                    .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("msgTemplate.buttonUrl"));
+        }
+        MessageTextUpdate tg = new MessageTextUpdate("TELEGRAM", true, null, null, null, "{kompaniya_nomi}", null, RU,
+                new MessageButtonUpdate("Toʻlash {summ}", null, "Оплатить", "{tolov_havolasi}"));
+        assertThatThrownBy(() -> PlatformMessageController.validate(MessageTemplate.SUSPEND_WARNING, Channel.TELEGRAM, tg))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("msgTemplate.unknownVariable"));
     }
 }

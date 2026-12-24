@@ -276,6 +276,30 @@ class PlatformMessageLogIT {
         assertThat(rows(key)).doesNotHaveDuplicates();
     }
 
+    /** Telegram tugmasi: matn kompaniya tilida, havola oʻzgaruvchidan (sxemasiz boʻlsa https://) — tugmali yuborish. */
+    @Test
+    void telegramButtonIsSent() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(PlatformTelegram.Outcome.SENT);
+        enable("INVOICE_ISSUED", "TELEGRAM", true);
+        jdbc.sql("""
+                UPDATE platform.message_template_text SET button_text_latn = 'Toʻlash', button_text_ru = 'Оплатить', button_url = '{tolov_havolasi}'
+                WHERE template_code = 'INVOICE_ISSUED' AND channel = 'TELEGRAM'""").update();
+        try {
+            long c = company(owner, "Xabar T");
+            String key = "INVOICE_ISSUED:button:" + System.nanoTime();
+            messages.deliver(new PlatformMessages.AutoMessage(MessageTemplate.INVOICE_ISSUED, c, key, Map.of()));
+            verify(telegram).send(anyLong(), anyString(),
+                    argThat(b -> b.text().equals("Toʻlash") && b.url().startsWith("https://") && !b.url().contains("{")));
+            assertThat(rows(key)).contains("TELEGRAM/EMPLOYEE/SENT/");
+        } finally {
+            jdbc.sql("""
+                    UPDATE platform.message_template_text SET button_text_latn = NULL, button_text_cyrl = NULL, button_text_ru = NULL, button_url = NULL
+                    WHERE template_code = 'INVOICE_ISSUED' AND channel = 'TELEGRAM'""").update();
+        }
+    }
+
     private static void waitFor(org.awaitility.core.ThrowingRunnable check) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(100)).untilAsserted(check);
     }
