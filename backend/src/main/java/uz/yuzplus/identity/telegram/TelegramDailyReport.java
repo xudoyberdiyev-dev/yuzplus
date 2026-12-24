@@ -93,8 +93,7 @@ class TelegramDailyReport {
     @PreAuthorize("hasAuthority('settings.view')")
     @Transactional(readOnly = true)
     @Operation(summary = "Telegram kunlik hisobot qabul qiluvchilari",
-            description = "Telegram bogʻlagan, hisobot koʻrish ruxsati bor faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga "
-                    + "ertalabki xulosa ham ketadi (TK-10).")
+            description = "Telegram bogʻlagan faol xodimlar; tanlanganlar — belgilangan. Shu qabul qiluvchilarga ertalabki xulosa ham ketadi (TK-10).")
     ReportRecipients telegramReportRecipients() {
         List<ReportCandidate> list = jdbc.sql("""
                 SELECT e.id, e.full_name, r.name AS role, (x.employee_id IS NOT NULL) AS selected
@@ -119,8 +118,7 @@ class TelegramDailyReport {
     @PutMapping
     @PreAuthorize("hasAuthority('settings.edit')")
     @Transactional
-    @Operation(summary = "Kunlik hisobot qabul qiluvchilarini saqlash",
-            description = "Faqat Telegram bogʻlagan, hisobot koʻrish ruxsati bor faol xodimlar. Audit: settings.telegramReport.")
+    @Operation(summary = "Kunlik hisobot qabul qiluvchilarini saqlash", description = "Faqat Telegram bogʻlagan faol xodimlar. Audit: settings.telegramReport.")
     ReportRecipients saveTelegramReportRecipients(@Valid @RequestBody ReportRecipientsUpdate r) {
         Set<Long> ids = new LinkedHashSet<>(r.employeeIds());
         if (!ids.isEmpty()) {
