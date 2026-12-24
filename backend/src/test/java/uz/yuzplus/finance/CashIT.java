@@ -309,6 +309,40 @@ class CashIT {
                 .andExpect(jsonPath("$.code").value("cash.periodInvalid"));
     }
 
+    /** SPEC 5.5: chegaradan katta chiqim — hisob turidan qatʼi nazar (kassa, Terminal, bank) tasdiqqa; koʻchirma — faqat cash.approve bilan. */
+    @Test
+    void approvalLimitAppliesToEveryAccountKindAndTransfers() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        long k = account(cashier, b, 0);
+        long t = account(cashier, b, 1);
+        send(post("/api/cash-ops"), cashier, op(b, t, "IN", "Qaytarilgan mablagʻ", "6000000", null)).andExpect(status().isCreated());
+
+        // Terminal/bank hisobidan 2 000 000 dan katta chiqim — darhol emas, tasdiqlashda
+        long big = id(send(post("/api/cash-ops"), cashier, op(b, t, "OUT", "Ijara", "2500000", null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        assertThat(balance(t)).isEqualTo("6000000.00");
+        send(post("/api/cash-ops/" + big + "/approve"), cashier, "").andExpect(status().isForbidden());
+        send(post("/api/cash-ops/" + big + "/approve"), director, "").andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(balance(t)).isEqualTo("3500000.00");
+        send(post("/api/cash-ops"), cashier, op(b, t, "OUT", "Ijara", "2000000", null)).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(balance(t)).isEqualTo("1500000.00");
+        send(post("/api/cash-ops"), cashier, op(b, t, "IN", "Qaytarilgan mablagʻ", "3000000", null)).andExpect(status().isCreated());
+
+        // Koʻchirma: chegaradan katta — cash.approve ruxsatisiz 403, pul joyida; ruxsat bilan — oʻtadi; kichigi — hammaga
+        send(post("/api/money-transfers"), cashier, transfer(b, t, k, "2100000"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("transfer.approveRequired"));
+        assertThat(balance(t)).isEqualTo("4500000.00");
+        assertThat(balance(k)).isEqualTo("0.00");
+        send(post("/api/money-transfers"), cashier, transfer(b, t, k, "2000000")).andExpect(status().isCreated());
+        send(post("/api/money-transfers"), director, transfer(b, t, k, "2100000")).andExpect(status().isCreated());
+        assertThat(balance(t)).isEqualTo("400000.00");
+        assertThat(balance(k)).isEqualTo("4100000.00");
+    }
+
     @Test
     void dayCloseApprovalByDirectorOrAdminAndDayLock() throws Exception {
         long b = branch();
