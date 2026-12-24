@@ -128,6 +128,35 @@ class OrderDispatchService implements OrderDispatch {
                 .orElse(false);
     }
 
+    private record PickupHead(long branchId, String delivery, String status) {}
+
+    @Override
+    public String pickedUp(Actor actor, long orderId) {
+        PickupHead h = jdbc.sql("SELECT branch_id, delivery_type, status FROM sales_order WHERE id = :id FOR UPDATE")
+                .param("id", orderId)
+                .query((rs, n) -> new PickupHead(rs.getLong("branch_id"), rs.getString("delivery_type"), rs.getString("status")))
+                .optional()
+                .filter(x -> actor.canAccessBranch(x.branchId()))
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (!Delivery.PICKUP.name().equals(h.delivery())) {
+            throw YuzplusException.badRequest("trip.notPickup");
+        }
+        String sale;
+        if (OrderModels.OrderStatus.LOADING.name().equals(h.status())) {
+            sale = sales.post(actor, orderId, null);
+        } else if (OrderModels.OrderStatus.IN_TRANSIT.name().equals(h.status())) {
+            sale = jdbc.sql("SELECT number FROM sale WHERE order_id = :o AND status = 'POSTED' AND trip_id IS NULL ORDER BY id DESC LIMIT 1")
+                    .param("o", orderId)
+                    .query(String.class)
+                    .optional()
+                    .orElseThrow(() -> YuzplusException.conflict("order.badStatus", h.status()));
+        } else {
+            throw YuzplusException.conflict("order.badStatus", h.status());
+        }
+        delivered(actor, orderId);
+        return sale;
+    }
+
     @Override
     public void delivered(Actor actor, long orderId) {
         int n = jdbc.sql("""
