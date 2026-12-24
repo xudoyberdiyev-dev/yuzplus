@@ -728,5 +728,11 @@
   "tplResetDone": "Standart matn tiklandi",
   "tplChangedBy": "{date} · {by}",
   "auditTemplateUpdate": "Xabar shabloni oʻzgartirildi",
-  "auditTemplateReset": "Xabar shabloni standartga qaytarildi"
+  "auditTemplateReset": "Xabar shabloni standartga qaytarildi",
+  "langLatnShort": "Lotin",
+  "langCyrlShort": "Кирилл",
+  "langRuShort": "Rus",
+  "nfTitle": "Sahifa topilmadi",
+  "nfBody": "Havola notoʻgʻri yoki sahifa olib tashlangan. Roʻyxatga qaytib, qaytadan tanlang.",
+  "nfBack": "Kompaniyalarga qaytish"
 }

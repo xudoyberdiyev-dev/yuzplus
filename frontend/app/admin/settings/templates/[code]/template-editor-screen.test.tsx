@@ -133,6 +133,17 @@ describe("SA4 shablon tahriri", () => {
     expect(preview).toHaveTextContent("SMS · oʻchirilgan");
   });
 
+  it("kanal yorligʻida holat ikonkasi; kalit ostida takror satr yoʻq; til yorligʻida qisqa nom", async () => {
+    const user = userEvent.setup();
+    render(<TemplateEditorScreen code="SUSPEND_WARNING" />);
+    const smsTab = screen.getByRole("tab", { name: /SMS/ });
+    expect(smsTab).toHaveTextContent("SMS · yoqilgan");
+    expect(screen.getByRole("switch", { name: /Bu kanal yoqilgan/ }).closest("label")).not.toHaveTextContent("SMS · yoqilgan");
+    await user.click(screen.getByRole("switch", { name: /Bu kanal yoqilgan/ }));
+    expect(smsTab).toHaveTextContent("SMS · oʻchirilgan");
+    expect(screen.getByRole("tab", { name: "Ruscha" })).toHaveTextContent("Rus");
+  });
+
   it("ruxsatsiz — «ruxsat yoʻq» holati", () => {
     state.permissions = ["companies.view"];
     render(<TemplateEditorScreen code="SUSPEND_WARNING" />);

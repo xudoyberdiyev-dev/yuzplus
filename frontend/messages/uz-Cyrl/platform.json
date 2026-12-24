@@ -728,5 +728,11 @@
   "tplResetDone": "Стандарт матн тикланди",
   "tplChangedBy": "{date} · {by}",
   "auditTemplateUpdate": "Хабар шаблони ўзгартирилди",
-  "auditTemplateReset": "Хабар шаблони стандартга қайтарилди"
+  "auditTemplateReset": "Хабар шаблони стандартга қайтарилди",
+  "langLatnShort": "Лотин",
+  "langCyrlShort": "Кирилл",
+  "langRuShort": "Рус",
+  "nfTitle": "Саҳифа топилмади",
+  "nfBody": "Ҳавола нотўғри ёки саҳифа олиб ташланган. Рўйхатга қайтиб, қайтадан танланг.",
+  "nfBack": "Компанияларга қайтиш"
 }

@@ -46,6 +46,7 @@ import { CHANNEL_ICONS } from "../templates-screen";
 
 const LANGS: TextLang[] = ["latn", "cyrl", "ru"];
 const LANG_KEYS = { latn: "langLatn", cyrl: "langCyrl", ru: "langRu" } as const;
+const LANG_SHORT_KEYS = { latn: "langLatnShort", cyrl: "langCyrlShort", ru: "langRuShort" } as const;
 
 /** SA4-1: shablon tahriri (dizayn 12b, B–E): kanal va til varaqlari, oʻzgaruvchilar, xato/ogohlantirish, SMS hisobi, namuna, standartga qaytarish. */
 export function TemplateEditorScreen({ code }: { code: TemplateCode }) {
@@ -157,6 +158,14 @@ function Editor({
   const fieldError = (field: DraftField) =>
     errors.find((e) => e.kind !== "noChannel" && e.channel === channel && e.lang === lang && e.field === field);
   const countFor = (pred: (e: DraftError) => boolean) => errors.filter(pred).length;
+  const channelStatus = (c: MessageChannel) => {
+    const on = draft[c]?.enabled ?? false;
+    return {
+      icon: on ? CircleCheck : CircleMinus,
+      tone: on ? ("success" as const) : ("neutral" as const),
+      label: t(on ? "chOn" : "chOff", { channel: t(`ch${c}`) }),
+    };
+  };
 
   const insertVariable = (v: string) => {
     const token = `{${v}}`;
@@ -216,16 +225,12 @@ function Editor({
               key: c,
               label: t(`ch${c}`),
               icon: CHANNEL_ICONS[c],
+              status: channelStatus(c),
               alert: countFor((e) => e.kind !== "noChannel" && e.channel === c),
             }))}
           />
           {state && state !== "READY" ? <Alert tone="warning" title={t(`tplNotReady${channel}`)} /> : null}
-          <Switch
-            label={t("tplEnabled")}
-            description={t(current.enabled ? "chOn" : "chOff", { channel: t(`ch${channel}`) })}
-            checked={current.enabled}
-            onChange={(on) => update({ ...current, enabled: on })}
-          />
+          <Switch label={t("tplEnabled")} checked={current.enabled} onChange={(on) => update({ ...current, enabled: on })} />
           {noChannel ? <Alert tone="danger" title={t("tplErrNoChannel")} /> : null}
           <Tabs
             aria-label={t("tplBody")}
@@ -234,6 +239,7 @@ function Editor({
             items={LANGS.map((l) => ({
               key: l,
               label: t(LANG_KEYS[l]),
+              short: t(LANG_SHORT_KEYS[l]),
               alert: countFor((e) => e.kind !== "noChannel" && e.channel === channel && e.lang === l),
             }))}
           />
@@ -318,8 +324,8 @@ function Editor({
               ))}
             </div>
           </div>
-          <div className="flex flex-wrap justify-end gap-[8px] border-t border-border pt-[16px]">
-            <Button variant="secondary" icon={RotateCcw} onClick={() => setResetOpen(true)}>
+          <div className="flex flex-wrap items-center justify-between gap-[8px] border-t border-border pt-[16px]">
+            <Button variant="tertiary" icon={RotateCcw} onClick={() => setResetOpen(true)}>
               {t("tplReset")}
             </Button>
             <Button loading={save.isPending} disabled={!dirty || errors.length > 0} onClick={onSave}>
