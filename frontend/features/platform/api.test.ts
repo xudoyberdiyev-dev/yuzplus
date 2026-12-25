@@ -23,6 +23,8 @@ import {
   AUDIT_SYSTEM_ACTOR,
   auditQuery,
   auditQuickRange,
+  applyAuditQuickFilter,
+  auditQuickFilterOf,
   isAuditFilterEmpty,
   isAuditResult,
   splitAuditFields,
@@ -166,6 +168,26 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
     expect(auditQuery(f)).toEqual({ results: "denied,failed", accountId: 0, companyId: 7 });
     expect(isAuditResult("done")).toBe(true);
     expect(isAuditResult("x")).toBe(false);
+  });
+
+  it("SA6-2: tezkor filtr tugmasi → soʻrov parametrlari (dizayn QUICK)", () => {
+    const base = { ...EMPTY_AUDIT_FILTER, q: "Shifo", companyId: 7, group: "tariffs" as const, results: ["done"] as AuditResult[] };
+    const imp = applyAuditQuickFilter(base, "imp");
+    expect(auditQuery(imp)).toEqual({ q: "Shifo", companyId: 7, actions: "platform.impersonateStart,platform.impersonateEnd" });
+    expect(auditQuickFilterOf(imp)).toBe("imp");
+    const danger = applyAuditQuickFilter(base, "danger");
+    expect(auditQuery(danger)).toEqual({ q: "Shifo", companyId: 7, actions: "platform.loginCodeWrong,platform.loginBackupWrong" });
+    expect(auditQuickFilterOf(danger)).toBe("danger");
+    const rej = applyAuditQuickFilter(imp, "rej");
+    expect(auditQuery(rej)).toEqual({ q: "Shifo", companyId: 7, results: "denied" });
+    expect(auditQuickFilterOf(rej)).toBe("rej");
+    const all = applyAuditQuickFilter(rej, "all");
+    expect(auditQuery(all)).toEqual({ q: "Shifo", companyId: 7 });
+    expect(auditQuickFilterOf(all)).toBe("all");
+    expect(isAuditFilterEmpty(applyAuditQuickFilter(EMPTY_AUDIT_FILTER, "danger"))).toBe(false);
+    // harakat turi / natija qoʻlda tanlansa — tezkor tugma yoqilmaydi
+    expect(auditQuickFilterOf(base)).toBeNull();
+    expect(auditQuickFilterOf({ ...EMPTY_AUDIT_FILTER, results: ["denied", "failed"] })).toBeNull();
   });
 
   it("SA6-2: tezkor davrlar — Toshkent sanasi boʻyicha (UTC 20:00 = Toshkentda ertasi kun)", () => {

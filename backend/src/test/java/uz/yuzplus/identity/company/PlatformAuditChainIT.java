@@ -263,7 +263,8 @@ class PlatformAuditChainIT {
         Cookie owner = enroll("sa-au2-egasi");
         long ownerId = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-au2-egasi'").query(Long.class).single();
         // MockMvc manzili 127.0.0.1 — seans shu IP va «SinovBrauzer/1.0» bilan ochilgan
-        admins.audit(ownerId, "platform.companyStatus", null,
+        long companyId = 987_654_341L; // kompaniya filtri faqat audit yozuvidagi company_id boʻyicha
+        admins.audit(ownerId, "platform.companyStatus", companyId,
                 Map.of("from", "ACTIVE", "to", "SUSPENDED", "reason", "tafsil-sinov-41 qarz"), "127.0.0.1");
         admins.audit(ownerId, "platform.test", null, Map.of("belgi", "tafsil-sinov-41"), "127.0.0.1", PlatformAdmins.AuditResult.DENIED);
         admins.audit(null, "platform.test", null, Map.of("belgi", "tafsil-sinov-41"), null, PlatformAdmins.AuditResult.FAILED);
@@ -282,9 +283,31 @@ class PlatformAuditChainIT {
         mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("accountId", "0").cookie(owner))
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].actor").doesNotExist());
-        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("limit", "1").cookie(owner))
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("companyId", String.valueOf(companyId)).cookie(owner))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].action").value("platform.companyStatus"))
+                .andExpect(jsonPath("$.items[0].companyId").value(companyId));
+        // sahifalash: beforeId zanjiri; total har sahifada filtr boʻyicha jami (oʻzgarmaydi)
+        MvcResult p1 = mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("limit", "1").cookie(owner))
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.total").value(3));
+                .andExpect(jsonPath("$.items[0].result").value("failed"))
+                .andExpect(jsonPath("$.total").value(3))
+                .andReturn();
+        Number next1 = JsonPath.read(p1.getResponse().getContentAsString(), "$.nextBeforeId");
+        MvcResult p2 = mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("limit", "1")
+                        .param("beforeId", String.valueOf(next1.longValue())).cookie(owner))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].result").value("denied"))
+                .andExpect(jsonPath("$.total").value(3))
+                .andReturn();
+        Number next2 = JsonPath.read(p2.getResponse().getContentAsString(), "$.nextBeforeId");
+        assertThat(next2.longValue()).isLessThan(next1.longValue());
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("limit", "1")
+                        .param("beforeId", String.valueOf(next2.longValue())).cookie(owner))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].result").value("done"))
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.nextBeforeId").doesNotExist());
 
         long statusId = jdbc.sql("SELECT id FROM platform.platform_audit WHERE details ->> 'reason' = 'tafsil-sinov-41 qarz'")
                 .query(Long.class).single();

@@ -82,9 +82,11 @@ export function auditActionKey(action: string): AuditActionKey | null {
   return Object.hasOwn(AUDIT_ACTION_KEYS, action) ? AUDIT_ACTION_KEYS[action as keyof typeof AUDIT_ACTION_KEYS] : null;
 }
 
-/** Xavfli (diqqat talab qiladigan) amal — notoʻgʻri kod / zaxira kod bilan kirishga urinish. */
+/** Xavfli (diqqat talab qiladigan) amallar — notoʻgʻri kod / zaxira kod bilan kirishga urinish. */
+export const AUDIT_WARNING_ACTIONS = ["platform.loginCodeWrong", "platform.loginBackupWrong"] as const;
+
 export function isAuditWarning(action: string): boolean {
-  return action === "platform.loginCodeWrong" || action === "platform.loginBackupWrong";
+  return (AUDIT_WARNING_ACTIONS as readonly string[]).includes(action);
 }
 
 /** 6 xonali kod: joylashtirilgan matndan faqat raqamlar olinadi. */
@@ -315,8 +317,19 @@ export function isAuditResult(v: string): v is AuditResult {
 /** Xodim filtri: `0` — tizim (avtomatik harakatlar). */
 export const AUDIT_SYSTEM_ACTOR = 0;
 
+/**
+ * «Kompaniya nomidan kirish» amallari (SA5-2 shu nomlar bilan yozadi; hozircha jurnalda yoʻq — tezkor filtr boʻsh natija beradi).
+ */
+export const AUDIT_IMPERSONATION_ACTIONS = ["platform.impersonateStart", "platform.impersonateEnd"] as const;
+
+/** Tezkor filtrlar (dizayn «Audit jurnali» → QUICK): Barchasi · Nomidan kirishlar · Xavfli harakatlar · Rad etilganlar. */
+export const AUDIT_QUICK_FILTERS = ["all", "imp", "danger", "rej"] as const;
+export type AuditQuickFilter = (typeof AUDIT_QUICK_FILTERS)[number];
+
 export interface AuditFilter {
   q: string;
+  /** tezkor filtr amallar toʻplami («Nomidan kirishlar» / «Xavfli harakatlar»); berilsa «Harakat turi» oʻrniga ishlaydi */
+  quick: "imp" | "danger" | null;
   group: AuditGroup | null;
   from: string | null;
   to: string | null;
@@ -327,6 +340,7 @@ export interface AuditFilter {
 
 export const EMPTY_AUDIT_FILTER: AuditFilter = {
   q: "",
+  quick: null,
   group: null,
   from: null,
   to: null,
@@ -338,6 +352,7 @@ export const EMPTY_AUDIT_FILTER: AuditFilter = {
 export function isAuditFilterEmpty(f: AuditFilter): boolean {
   return (
     f.q.trim() === "" &&
+    f.quick === null &&
     f.group === null &&
     f.from === null &&
     f.to === null &&
@@ -362,13 +377,35 @@ export function auditQuery(f: AuditFilter): AuditQuery {
   const q = f.q.trim();
   return {
     ...(q ? { q } : {}),
-    ...(f.group ? { actions: AUDIT_GROUPS[f.group].join(",") } : {}),
+    ...(f.quick === "imp"
+      ? { actions: AUDIT_IMPERSONATION_ACTIONS.join(",") }
+      : f.quick === "danger"
+        ? { actions: AUDIT_WARNING_ACTIONS.join(",") }
+        : f.group
+          ? { actions: AUDIT_GROUPS[f.group].join(",") }
+          : {}),
     ...(f.results.length > 0 ? { results: [...f.results].sort().join(",") } : {}),
     ...(f.accountId !== null ? { accountId: f.accountId } : {}),
     ...(f.companyId !== null ? { companyId: f.companyId } : {}),
     ...(f.from ? { from: f.from } : {}),
     ...(f.to ? { to: f.to } : {}),
   };
+}
+
+/** Qaysi tezkor filtr yoqilgan («Harakat turi» yoki boshqa natija qoʻlda tanlangan boʻlsa — hech biri). */
+export function auditQuickFilterOf(f: AuditFilter): AuditQuickFilter | null {
+  if (f.quick !== null) return f.quick;
+  if (f.group !== null) return null;
+  if (f.results.length === 0) return "all";
+  return f.results.length === 1 && f.results[0] === "denied" ? "rej" : null;
+}
+
+/** Tezkor filtrni qoʻllash: harakat turi va natija almashtiriladi; qidiruv, xodim, kompaniya, sana saqlanadi. */
+export function applyAuditQuickFilter(f: AuditFilter, k: AuditQuickFilter): AuditFilter {
+  const base: AuditFilter = { ...f, quick: null, group: null, results: [] };
+  if (k === "imp" || k === "danger") return { ...base, quick: k };
+  if (k === "rej") return { ...base, results: ["denied"] };
+  return base;
 }
 
 export type AuditQuick = "today" | "d7" | "d30";

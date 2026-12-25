@@ -1,6 +1,18 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleX,
+  FileSpreadsheet,
+  List,
+  Lock,
+  LogIn,
+  ShieldAlert,
+  ShieldCheck,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -12,9 +24,12 @@ import { ErrorState, ForbiddenState, NoResultsState, Skeleton } from "@/componen
 import { TextField } from "@/components/ui/text-field";
 import {
   AUDIT_GROUP_KEYS,
+  AUDIT_QUICK_FILTERS,
   AUDIT_RESULTS,
   AUDIT_SYSTEM_ACTOR,
   EMPTY_AUDIT_FILTER,
+  applyAuditQuickFilter,
+  auditQuickFilterOf,
   auditQuickRange,
   hasPlatformPermission,
   isAuditFilterEmpty,
@@ -27,6 +42,7 @@ import {
   type AuditFilter,
   type AuditGroup,
   type AuditQuick,
+  type AuditQuickFilter,
 } from "@/features/platform/api";
 import { AuditDetailDrawer } from "@/features/platform/audit-detail";
 import { AuditExportModal } from "@/features/platform/audit-export";
@@ -38,11 +54,12 @@ import { ApiError } from "@/lib/api/client";
 import { formatDateTime, formatQuantity } from "@/lib/format";
 
 const PAGE_SIZES = [50, 100] as const;
+const QUICK_ICONS: Record<AuditQuickFilter, LucideIcon> = { all: List, imp: LogIn, danger: TriangleAlert, rej: CircleX };
 type AuditPageSize = (typeof PAGE_SIZES)[number];
 
 /**
  * Super admin: audit jurnali — kim, qachon, qaysi kompaniyada nima qildi; yaxlitlik zanjiri (SA6-1); natija, xodim/kompaniya
- * filtri, tezkor davrlar, yon panel va Excel eksport (SA6-2). Faqat Egasi (`audit.view`).
+ * filtri, tezkor filtrlar (dizayn QUICK) va sana davrlari, yon panel va Excel eksport (SA6-2). Faqat Egasi (`audit.view`).
  */
 const PAGE_ARROW =
   "flex size-[30px] items-center justify-center rounded-control border border-border bg-surface hover:bg-background disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-surface";
@@ -101,6 +118,7 @@ export function AuditScreen() {
       return { ...f, from, to };
     });
   };
+  const quickFilter = auditQuickFilterOf(filter);
   const clearFilters = () => {
     setQuickSel(null);
     setFilter(EMPTY_AUDIT_FILTER);
@@ -163,21 +181,23 @@ export function AuditScreen() {
             ) : (
               <Skeleton className="h-[56px] w-full" />
             )}
-            <div role="group" aria-label={t("auditQuickLabel")} className="flex flex-wrap gap-[8px]">
-              {([null, "today", "d7", "d30"] as const).map((k) => {
-                const on = k === null ? filter.from === null && filter.to === null : quick === k && filter.from !== null;
+            <div role="group" aria-label={t("auditQuickFilterLabel")} className="flex flex-wrap gap-[8px]">
+              {AUDIT_QUICK_FILTERS.map((k) => {
+                const on = quickFilter === k;
+                const Icon = QUICK_ICONS[k];
                 return (
                   <button
-                    key={k ?? "all"}
+                    key={k}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setQuick(k)}
+                    onClick={() => setFilter((f) => applyAuditQuickFilter(f, k))}
                     className={cn(
-                      "h-[32px] rounded-control border px-[12px] text-body transition-colors duration-150 ease-out",
+                      "flex h-[32px] items-center gap-[6px] rounded-control border px-[12px] text-body transition-colors duration-150 ease-out",
                       on ? "border-primary bg-primary-soft font-semibold text-link" : "border-border bg-surface hover:bg-background",
                     )}
                   >
-                    {t(`auditQuick_${k ?? "all"}`)}
+                    <Icon size={16} strokeWidth={1.5} aria-hidden />
+                    {t(`auditQuickFilter_${k}`)}
                   </button>
                 );
               })}
@@ -198,7 +218,7 @@ export function AuditScreen() {
                   size="sm"
                   placeholder={t("auditGroupAll")}
                   value={filter.group}
-                  onChange={(v) => setFilter((f) => ({ ...f, group: (v as AuditGroup | null) ?? null }))}
+                  onChange={(v) => setFilter((f) => ({ ...f, quick: null, group: (v as AuditGroup | null) ?? null }))}
                   options={AUDIT_GROUP_KEYS.map((g) => ({ value: g, label: t(`auditGroup_${g}`) }))}
                 />
               </div>
@@ -255,6 +275,29 @@ export function AuditScreen() {
                   setFilter((f) => ({ ...f, to: iso, from: iso && f.from && f.from > iso ? iso : f.from }));
                 }}
               />
+              <div
+                role="group"
+                aria-label={t("auditQuickLabel")}
+                className="flex h-[32px] overflow-hidden rounded-control border border-border"
+              >
+                {([null, "today", "d7", "d30"] as const).map((k) => {
+                  const on = k === null ? filter.from === null && filter.to === null : quick === k && filter.from !== null;
+                  return (
+                    <button
+                      key={k ?? "all"}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setQuick(k)}
+                      className={cn(
+                        "px-[10px] text-table transition-colors duration-150 ease-out",
+                        on ? "bg-primary-soft font-semibold text-link" : "bg-surface text-text-primary hover:bg-background",
+                      )}
+                    >
+                      {t(`auditQuick_${k ?? "all"}`)}
+                    </button>
+                  );
+                })}
+              </div>
               {!isAuditFilterEmpty(filter) ? (
                 <Button variant="tertiary" size="sm" onClick={() => clearFilters()}>
                   {t("auditClear")}
