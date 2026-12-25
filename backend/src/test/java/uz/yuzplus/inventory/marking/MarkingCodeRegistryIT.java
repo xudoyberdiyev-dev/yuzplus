@@ -200,13 +200,41 @@ class MarkingCodeRegistryIT {
         return doc;
     }
 
+    /** Qabul qilingan kirim: bitta qator, {@code qty} pullik + {@code bonus} aksiya bonusi («-B» partiya). */
+    private long bonusReceipt(Place p, Cookie purchaser, Cookie keeper, long product, String batch, int qty, int bonus) throws Exception {
+        long doc = draft(p, purchaser, product, batch, qty, bonus);
+        String body = mvc.perform(get("/api/receipts/" + doc).cookie(keeper)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        Number line = JsonPath.read(body, "$.lines[0].id");
+        mvc.perform(post("/api/receipts/" + doc + "/accept").with(csrf()).cookie(keeper).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lines\":[{\"lineId\":" + line + ",\"receivedQty\":" + qty + ",\"damagedQty\":0}]}"))
+                .andExpect(status().isOk());
+        return doc;
+    }
+
+    /** Kirim qatori partiyalari: [asosiy, bonus]. */
+    private long[] lineBatches(long receipt) {
+        return jdbc.sql("SELECT batch_id, bonus_batch_id FROM receipt_line WHERE receipt_id = :r")
+                .param("r", receipt).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
+    }
+
+    /** Kirim kodlari partiya boʻyicha (bekor qilinganlarisiz). */
+    private long codesInBatch(long receipt, long batch) {
+        return jdbc.sql("SELECT count(*) FROM marking_code WHERE receipt_id = :r AND batch_id = :b AND status <> 'VOID'")
+                .param("r", receipt).param("b", batch).query(Long.class).single();
+    }
+
     /** Kirim qoralamasi (kod qoʻshilmaydi). */
     private long draft(Place p, Cookie purchaser, long product, String batch, int qty) throws Exception {
+        return draft(p, purchaser, product, batch, qty, 0);
+    }
+
+    private long draft(Place p, Cookie purchaser, long product, String batch, int qty, int bonus) throws Exception {
         String u = UUID.randomUUID().toString().substring(0, 6);
         String body = "{\"warehouseId\":" + p.warehouseId() + ",\"supplierId\":" + supplier() + ",\"receiptDate\":\"" + today()
                 + "\",\"invoiceNumber\":\"F-MK-" + u + "\",\"facturaNumber\":\"HF-MK-" + u + "\",\"duplicateReason\":\"IT sinov\""
                 + ",\"paymentType\":\"TRANSFER\",\"prepaid\":false,\"lines\":[{\"productId\":" + product + ",\"batchNumber\":\"" + batch
-                + "\",\"expiryDate\":\"2028-06-30\",\"zoneId\":" + p.main() + ",\"qty\":" + qty + ",\"bonusQty\":0,\"price\":\"100\"}]}";
+                + "\",\"expiryDate\":\"2028-06-30\",\"zoneId\":" + p.main() + ",\"qty\":" + qty + ",\"bonusQty\":" + bonus + ",\"price\":\"100\"}]}";
         MvcResult r = mvc.perform(post("/api/receipts").with(csrf()).cookie(purchaser).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -938,6 +966,108 @@ class MarkingCodeRegistryIT {
                 pool.shutdownNow();
             }
         }
+    }
+
+    @Test
+    void bonusUnitsCodesGoToBonusBatchAndEachBatchIsCapped() throws Exception {
+        Place p = place();
+        Product a = product("MK Bonus " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc = bonusReceipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BN-1", 3, 1);
+        long[] b = lineBatches(doc);
+        assertThat(b[1]).as("aksiya bonusi — alohida partiya").isPositive().isNotEqualTo(b[0]);
+        assertThat(jdbc.sql("SELECT number FROM batch WHERE id = :b").param("b", b[1]).query(String.class).single()).isEqualTo("BN-1-B");
+        List<String> codes = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            codes.add(unit(a.gtin(), serial()));
+        }
+        // Skaner: 3 pullik dona — asosiy partiya, 4-si — bonus partiya; 5-si sigʻmaydi
+        for (int i = 0; i < 3; i++) {
+            add(doc, keeper.cookie(), codes.get(i)).andExpect(status().isCreated());
+        }
+        assertThat(codesInBatch(doc, b[0])).isEqualTo(3);
+        assertThat(codesInBatch(doc, b[1])).isZero();
+        add(doc, keeper.cookie(), codes.get(3)).andExpect(status().isCreated());
+        assertThat(codesInBatch(doc, b[1])).isEqualTo(1);
+        add(doc, keeper.cookie(), unit(a.gtin(), serial())).andExpect(status().isConflict());
+        // Kodda partiya (AI 10) boʻlsa ham — taʼminotchi partiyasi bitta, bonus dona kodi bonus partiyaga
+        long doc2 = bonusReceipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BN-2", 1, 2);
+        long[] b2 = lineBatches(doc2);
+        for (int i = 0; i < 3; i++) {
+            add(doc2, keeper.cookie(), "(01)" + a.gtin() + "(10)BN-2(21)" + serial()).andExpect(status().isCreated());
+        }
+        assertThat(codesInBatch(doc2, b2[0])).isEqualTo(1);
+        assertThat(codesInBatch(doc2, b2[1])).isEqualTo(2);
+        // Roʻyxatda bonus kodining partiyasi «-B»
+        mvc.perform(get("/api/marking/receipts/" + doc + "/codes").cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codes[0].batch").value("BN-1-B"))
+                .andExpect(jsonPath("$.products[0].qty").value(4))
+                .andExpect(jsonPath("$.products[0].codes").value(4));
+        // Asosiy partiyadagi kod sabab bilan olib tashlansa — keyingi kod yana asosiy partiyaga (bonus allaqachon toʻla)
+        long paidCode = jdbc.sql("SELECT min(id) FROM marking_code WHERE receipt_id = :r AND batch_id = :b")
+                .param("r", doc).param("b", b[0]).query(Long.class).single();
+        mvc.perform(post("/api/marking/receipts/" + doc + "/codes/" + paidCode + "/remove").with(csrf()).cookie(keeper.cookie())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Notoʻgʻri skanerlandi\"}"))
+                .andExpect(status().is2xxSuccessful());
+        add(doc, keeper.cookie(), unit(a.gtin(), serial())).andExpect(status().isCreated());
+        assertThat(codesInBatch(doc, b[0])).isEqualTo(3);
+        assertThat(codesInBatch(doc, b[1])).isEqualTo(1);
+    }
+
+    @Test
+    void bonusFileImportSplitsByBatch() throws Exception {
+        Place p = place();
+        Product a = product("MK Bonus fayl " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc = bonusReceipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BF-1", 10, 1);
+        long[] b = lineBatches(doc);
+        List<String> codes = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            codes.add(unit(a.gtin(), serial()));
+        }
+        String body = importFile(doc, keeper.cookie(), codes);
+        assertThat(body).startsWith("200 ");
+        assertThat(JsonPath.<Integer>read(body.substring(4), "$.added")).isEqualTo(11);
+        assertThat(codesInBatch(doc, b[0])).isEqualTo(10);
+        assertThat(codesInBatch(doc, b[1])).isEqualTo(1);
+    }
+
+    @Test
+    void parallelScansOnBonusReceiptNeverOverfillABatch() throws Exception {
+        Place p = place();
+        Product a = product("MK Bonus parallel " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login k1 = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login k2 = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc = bonusReceipt(p, purchaser.cookie(), k1.cookie(), a.id(), "BP-1", 2, 1);
+        long[] b = lineBatches(doc);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = TestTenants.pool(6);
+        try {
+            List<Future<Integer>> fs = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                Cookie c = i % 2 == 0 ? k1.cookie() : k2.cookie();
+                String code = unit(a.gtin(), serial());
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return add(doc, c, code).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> f : fs) {
+                statuses.add(f.get());
+            }
+            assertThat(statuses).filteredOn(s -> s == 201).hasSize(3);
+            assertThat(statuses).filteredOn(s -> s == 409).hasSize(3);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(codesInBatch(doc, b[0])).isEqualTo(2);
+        assertThat(codesInBatch(doc, b[1])).isEqualTo(1);
     }
 
     private String importFile(long receipt, Cookie c, List<String> codes) throws Exception {

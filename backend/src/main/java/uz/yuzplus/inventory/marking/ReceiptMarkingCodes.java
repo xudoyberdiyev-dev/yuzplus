@@ -47,8 +47,56 @@ class ReceiptMarkingCodes {
 
     record Head(long id, String number, long branchId, String status) {}
 
-    /** Kirim qatori (mahsulot boʻyicha birlashtirilmagan). */
-    record Line(int lineNo, long productId, String productName, String batchNumber, Long batchId, long qty, boolean marked) {}
+    /**
+     * Kirim qatori (mahsulot boʻyicha birlashtirilmagan). {@code qty} — kod sigʻimi (kelgan yaroqli + bonus); {@code paidQty} —
+     * asosiy partiyadagi yaroqli dona, {@code bonusQty} — aksiya bonusi («-B» partiya, {@code bonusBatchId}). Bonus balans
+     * hisobidan kirimda bonus partiya alohida emas — hammasi {@code batchId} da.
+     */
+    record Line(int lineNo, long productId, String productName, String batchNumber, Long batchId, long qty, boolean marked, long paidQty,
+            Long bonusBatchId, long bonusQty) {
+
+        /** Asosiy partiya sigʻimi: bonus partiya boʻlmasa, bonus donalari ham shu partiyada. */
+        long paidCapacity() {
+            return bonusBatchId == null ? paidQty + bonusQty : paidQty;
+        }
+
+        /** Bonus («-B») partiya sigʻimi. */
+        long bonusCapacity() {
+            return bonusBatchId == null ? 0 : bonusQty;
+        }
+    }
+
+    /** Kod bogʻlanadigan partiya va uning sigʻimi. */
+    record Slot(Long batchId, long capacity) {}
+
+    /**
+     * Kod qaysi partiyaga bogʻlanadi (MK1: bonus donalar kodi bonus partiyaga). Bonus va pullik dona kodi bir xil (bitta taʼminotchi
+     * partiyasi), shuning uchun sigʻim boʻyicha: avval mos qatorlarning asosiy partiyalari, toʻlgach — bonus («-B») partiyalari
+     * (kirim qatorlari tartibida). Har partiyada kodlar soni uning donalaridan oshmaydi. {@code have} — partiya boʻyicha mavjud kodlar
+     * (kalit {@link #batchKey}). Boʻsh — joy yoʻq.
+     */
+    static Optional<Slot> pickSlot(List<Line> lines, Map<Long, Long> have) {
+        List<Slot> slots = new ArrayList<>();
+        for (Line l : lines) {
+            slots.add(new Slot(l.batchId(), l.paidCapacity()));
+        }
+        for (Line l : lines) {
+            if (l.bonusCapacity() > 0) {
+                slots.add(new Slot(l.bonusBatchId(), l.bonusCapacity()));
+            }
+        }
+        for (Slot s : slots) {
+            if (s.capacity() > 0 && have.getOrDefault(batchKey(s.batchId()), 0L) < s.capacity()) {
+                return Optional.of(s);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Partiya kaliti ({@code null} partiya — 0; partiya id lari musbat). */
+    static long batchKey(Long batchId) {
+        return batchId == null ? 0L : batchId;
+    }
 
     /** Kirimni oʻqish (filial doirasi). Topilmasa yoki filial ochiq boʻlmasa — boʻsh. */
     Optional<Head> head(Actor actor, long receiptId, boolean lock) {
@@ -86,12 +134,13 @@ class ReceiptMarkingCodes {
 
     List<Line> lines(long receiptId) {
         return jdbc.sql("""
-                SELECT l.line_no, l.product_id, p.name, p.marked, l.batch_number, l.batch_id,
-                       coalesce(l.received_qty, l.qty) + l.bonus_qty AS qty
+                SELECT l.line_no, l.product_id, p.name, p.marked, l.batch_number, l.batch_id, l.bonus_batch_id, l.bonus_qty,
+                       coalesce(l.received_qty, l.qty) AS paid
                 FROM receipt_line l JOIN product p ON p.id = l.product_id WHERE l.receipt_id = :r ORDER BY l.line_no""")
                 .param("r", receiptId)
                 .query((rs, n) -> new Line(rs.getInt("line_no"), rs.getLong("product_id"), rs.getString("name"), rs.getString("batch_number"),
-                        rs.getObject("batch_id", Long.class), rs.getLong("qty"), rs.getBoolean("marked")))
+                        rs.getObject("batch_id", Long.class), rs.getLong("paid") + rs.getLong("bonus_qty"), rs.getBoolean("marked"),
+                        rs.getLong("paid"), rs.getObject("bonus_batch_id", Long.class), rs.getLong("bonus_qty")))
                 .list();
     }
 
@@ -104,6 +153,8 @@ class ReceiptMarkingCodes {
         final Map<Long, List<Line>> byProduct = new LinkedHashMap<>();
         final Map<String, Long> gtinProduct = new HashMap<>();
         final Map<Long, Long> have = new HashMap<>();
+        /** Partiya boʻyicha kiritilgan kodlar (kalit — {@link #batchKey}). */
+        final Map<Long, Long> haveBatch = new HashMap<>();
         final Map<String, String> used = new HashMap<>();
 
         Ctx(Actor actor, Head head, List<String> raws) {
@@ -126,6 +177,10 @@ class ReceiptMarkingCodes {
             jdbc.sql("SELECT product_id, count(*) AS n FROM marking_code WHERE receipt_id = :r AND status <> 'VOID' GROUP BY product_id")
                     .param("r", head.id())
                     .query((rs, n) -> have.put(rs.getLong("product_id"), rs.getLong("n")))
+                    .list();
+            jdbc.sql("SELECT batch_id, count(*) AS n FROM marking_code WHERE receipt_id = :r AND status <> 'VOID' GROUP BY batch_id")
+                    .param("r", head.id())
+                    .query((rs, n) -> haveBatch.put(batchKey(rs.getObject("batch_id", Long.class)), rs.getLong("n")))
                     .list();
             List<String> keys = new ArrayList<>();
             for (String raw : raws) {
@@ -204,7 +259,7 @@ class ReceiptMarkingCodes {
     }
 
     /** Tekshiruvdan oʻtgan, hali yozilmagan kod. {@code key} — GTIN + seriya (yozish tartibi). */
-    private record Pending(Gs1Code code, String key, long productId, Line line, String human) {}
+    private record Pending(Gs1Code code, String key, long productId, Line line, Long batchId, String human) {}
 
     /** Tekshiruv xotirada (ctx); muvaffaqiyatda ctx yangilanadi (keyingi kodlar uchun soni va takror). */
     private Pending check(Ctx ctx, String raw) {
@@ -234,19 +289,26 @@ class ReceiptMarkingCodes {
         if (!line.marked()) {
             throw YuzplusException.conflict("markingCodes.notMarked", line.productName());
         }
+        List<Line> candidates = code.batch() == null ? pl : pl.stream().filter(l -> sameBatch(l.batchNumber(), code.batch())).toList();
         if (code.batch() != null) {
-            line = pl.stream().filter(l -> sameBatch(l.batchNumber(), code.batch())).findFirst()
-                    .orElseThrow(() -> YuzplusException.conflict("markingCodes.batchMismatch", code.batch(),
-                            String.join(", ", pl.stream().map(Line::batchNumber).distinct().toList())));
+            if (candidates.isEmpty()) {
+                throw YuzplusException.conflict("markingCodes.batchMismatch", code.batch(),
+                        String.join(", ", pl.stream().map(Line::batchNumber).distinct().toList()));
+            }
+            line = candidates.getFirst();
         }
         long capacity = pl.stream().mapToLong(Line::qty).sum();
         long have = ctx.have.getOrDefault(productId, 0L);
         if (have >= capacity) {
             throw YuzplusException.conflict("markingCodes.full", line.productName(), capacity);
         }
+        // Partiya: asosiy partiya toʻlgach — bonus («-B») partiya; kodda partiya boʻlsa — faqat shu partiya qatorlari
+        Slot slot = pickSlot(candidates, ctx.haveBatch).orElseThrow(() -> YuzplusException.conflict("markingCodes.full",
+                ctx.byProduct.get(productId).getFirst().productName(), candidates.stream().mapToLong(Line::qty).sum()));
         ctx.have.merge(productId, 1L, Long::sum);
+        ctx.haveBatch.merge(batchKey(slot.batchId()), 1L, Long::sum);
         ctx.used.put(key, h.number());
-        return new Pending(code, key, productId, line, code.humanReadable());
+        return new Pending(code, key, productId, line, slot.batchId(), code.humanReadable());
     }
 
     /** Yozish — bitta SQL (kod + jurnal). Boʻsh — kod shu daqiqada boshqa soʻrovda qoʻshilgan. */
@@ -259,7 +321,7 @@ class ReceiptMarkingCodes {
                 INSERT INTO marking_code_event (code_id, from_status, to_status, doc_type, doc_id, doc_number, employee_id)
                 SELECT id, NULL, :t, :dt, :r, :dn, :by FROM ins RETURNING code_id""")
                 .param("g", p.code().gtin()).param("s", p.code().serial()).param("raw", truncate(p.human(), 300)).param("p", p.productId())
-                .param("b", p.line().batchId()).param("br", h.branchId()).param("r", h.id()).param("src", source)
+                .param("b", p.batchId()).param("br", h.branchId()).param("r", h.id()).param("src", source)
                 .param("by", actor.employeeId()).param("t", MarkingCodes.Status.IN_STOCK.name()).param("dt", DOC_RECEIPT)
                 .param("dn", h.number())
                 .query(Long.class).optional();
