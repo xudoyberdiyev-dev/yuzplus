@@ -381,7 +381,9 @@ test("FS-1 (UI, CEO): 40 dona → «Joʻnatish» ikki marta — bitta chiqim; A 
   st.fs.push(st.fs1);
   await page.getByRole("button", { name: "Joʻnatish", exact: true }).click();
   await page.getByRole("dialog").last().getByRole("button", { name: "Joʻnatish", exact: true }).dblclick();
-  await expect(page.getByText(/FS-.* joʻnatildi — yoʻlda/)).toBeVisible();
+  // Ikkinchi bosish muvaffaqiyat xabarini almashtirishi mumkin — holat sahifadagi bosqich va izohdan tekshiriladi
+  await expect(page.getByRole("main").getByText(/^Joʻnatildi · \d{2}\.\d{2}\.\d{4}/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Qabul qilish", exact: true })).toBeVisible();
   await expect(page.getByText(/HF-[A-Z]{3}-\d{6}/).first()).toBeVisible();
 
   const c = await ceo();
