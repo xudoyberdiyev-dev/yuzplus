@@ -4002,7 +4002,7 @@ export interface paths {
         };
         /**
          * MK2: kodlar qoldigʻi — dori × filial × holat
-         * @description Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − markirovkada), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.
+         * @description Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.
          */
         get: operations["markingCodeBalance"];
         put?: never;
@@ -4133,7 +4133,7 @@ export interface paths {
         };
         /**
          * MK2: inventarizatsiya kod boʻyicha — solishtiruv
-         * @description Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.
+         * @description Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Koʻr sanoqda «Sanoq» holatida inventory.openCount boʻlmasa kutilgan/topilmagan (expected, missing, missingTotal) yuborilmaydi — faqat skanerlangan kodlar va natijasi. Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.
          */
         get: operations["inventoryCountCodes"];
         put?: never;
@@ -16029,14 +16029,23 @@ export interface components {
             scannedAt?: string;
         };
         CountCodeProduct: {
-            /** Format: int64 */
-            expected: number;
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda (Sanoq, inventory.openCount yoʻq) — boʻsh
+             */
+            expected?: number;
             /** Format: int64 */
             foreign: number;
-            /** Format: int64 */
-            found: number;
-            /** Format: int64 */
-            missing: number;
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda — boʻsh
+             */
+            found?: number;
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda — boʻsh
+             */
+            missing?: number;
             /** Format: int64 */
             productId: number;
             productName: string;
@@ -16054,8 +16063,11 @@ export interface components {
         CountCodes: {
             /** @description Kutilgan, lekin skanerlanmagan kodlar (eng koʻpi 200) */
             missing: components["schemas"]["CountCodeItem"][];
-            /** Format: int64 */
-            missingTotal: number;
+            /**
+             * Format: int64
+             * @description Koʻr sanoqda — boʻsh
+             */
+            missingTotal?: number;
             products: components["schemas"]["CountCodeProduct"][];
             /** @description Oxirgi skanerlangan kodlar (eng koʻpi 200) */
             scanned: components["schemas"]["CountCodeItem"][];

@@ -8926,7 +8926,7 @@
     },
     "/api/marking/code-balance" : {
       "get" : {
-        "description" : "Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − markirovkada), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.",
+        "description" : "Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.",
         "operationId" : "markingCodeBalance",
         "parameters" : [ {
           "in" : "query",
@@ -9242,7 +9242,7 @@
     },
     "/api/marking/inventory-counts/{id}/codes" : {
       "get" : {
-        "description" : "Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.",
+        "description" : "Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Koʻr sanoqda «Sanoq» holatida inventory.openCount boʻlmasa kutilgan/topilmagan (expected, missing, missingTotal) yuborilmaydi — faqat skanerlangan kodlar va natijasi. Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.",
         "operationId" : "inventoryCountCodes",
         "parameters" : [ {
           "in" : "path",
@@ -35339,7 +35339,8 @@
         "properties" : {
           "expected" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Koʻr sanoqda (Sanoq, inventory.openCount yoʻq) — boʻsh"
           },
           "foreign" : {
             "type" : "integer",
@@ -35347,11 +35348,13 @@
           },
           "found" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Koʻr sanoqda — boʻsh"
           },
           "missing" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Koʻr sanoqda — boʻsh"
           },
           "productId" : {
             "type" : "integer",
@@ -35365,7 +35368,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "expected", "foreign", "found", "missing", "productId", "productName", "unknown" ]
+        "required" : [ "foreign", "productId", "productName", "unknown" ]
       },
       "CountCodeScanned" : {
         "type" : "object",
@@ -35399,7 +35402,8 @@
           },
           "missingTotal" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Koʻr sanoqda — boʻsh"
           },
           "products" : {
             "type" : "array",
@@ -35419,7 +35423,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "missing", "missingTotal", "products", "scanned", "scannedTotal" ]
+        "required" : [ "missing", "products", "scanned", "scannedTotal" ]
       },
       "CounterpartyDetail" : {
         "type" : "object",
