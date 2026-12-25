@@ -29,6 +29,9 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: Asia/Tashkent
+    deserialization:
+      # Dona (butun son) maydoniga kasr son (1.5, 2.0) kelsa jimgina kesilmasin — 400 «error.request.wholeNumber»
+      accept-float-as-int: false
   servlet:
     multipart:
       max-file-size: 20MB
