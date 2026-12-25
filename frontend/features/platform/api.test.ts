@@ -20,8 +20,13 @@ import {
   AUDIT_GROUPS,
   AUDIT_GROUP_KEYS,
   EMPTY_AUDIT_FILTER,
+  AUDIT_SYSTEM_ACTOR,
   auditQuery,
+  auditQuickRange,
   isAuditFilterEmpty,
+  isAuditResult,
+  splitAuditFields,
+  type AuditResult,
 } from "./api";
 
 describe("platform", () => {
@@ -140,7 +145,7 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
   it("SA6-1: audit filtri → soʻrov; boʻsh qiymatlar yuborilmaydi; harakat turlari uch tilda va takrorlanmaydi", () => {
     expect(auditQuery(EMPTY_AUDIT_FILTER)).toEqual({});
     expect(isAuditFilterEmpty({ ...EMPTY_AUDIT_FILTER, q: "  " })).toBe(true);
-    expect(auditQuery({ q: " Shifo ", group: "tariffs", from: "2026-12-01", to: null })).toEqual({
+    expect(auditQuery({ ...EMPTY_AUDIT_FILTER, q: " Shifo ", group: "tariffs", from: "2026-12-01" })).toEqual({
       q: "Shifo",
       actions: "platform.companyTariff,platform.companyTrial,platform.companyModule",
       from: "2026-12-01",
@@ -153,5 +158,39 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
       expect(m.auditIntact).toBeTruthy();
       expect(m.auditChainBrokenText).toContain("{id}");
     }
+  });
+
+  it("SA6-2: natija, xodim (0 — tizim) va kompaniya filtri soʻrovga; natijalar tartiblanadi", () => {
+    const f = { ...EMPTY_AUDIT_FILTER, results: ["failed", "denied"] as AuditResult[], accountId: AUDIT_SYSTEM_ACTOR, companyId: 7 };
+    expect(isAuditFilterEmpty(f)).toBe(false);
+    expect(auditQuery(f)).toEqual({ results: "denied,failed", accountId: 0, companyId: 7 });
+    expect(isAuditResult("done")).toBe(true);
+    expect(isAuditResult("x")).toBe(false);
+  });
+
+  it("SA6-2: tezkor davrlar — Toshkent sanasi boʻyicha (UTC 20:00 = Toshkentda ertasi kun)", () => {
+    const now = Date.UTC(2026, 11, 25, 20, 0);
+    expect(auditQuickRange("today", now)).toEqual(["2026-12-26", "2026-12-26"]);
+    expect(auditQuickRange("d7", now)).toEqual(["2026-12-20", "2026-12-26"]);
+    expect(auditQuickRange("d30", now)).toEqual(["2026-11-27", "2026-12-26"]);
+  });
+
+  it("SA6-2: tafsilot → «Oldin → Keyin», «Sabab» va qolganlari", () => {
+    const r = splitAuditFields([
+      { key: "account", value: "5" },
+      { key: "from", value: "SUPPORT" },
+      { key: "reason", value: "ishdan ketgan" },
+      { key: "statusFrom", value: "ACTIVE" },
+      { key: "statusTo", value: "SUSPENDED" },
+      { key: "to", value: "SALES" },
+    ]);
+    expect(r.diffs).toEqual([
+      { field: "", before: "SUPPORT", after: "SALES" },
+      { field: "status", before: "ACTIVE", after: "SUSPENDED" },
+    ]);
+    expect(r.reason).toBe("ishdan ketgan");
+    expect(r.rest).toEqual([{ key: "account", value: "5" }]);
+    // juftsiz «from» — oddiy kalit
+    expect(splitAuditFields([{ key: "from", value: "x" }]).rest).toHaveLength(1);
   });
 });

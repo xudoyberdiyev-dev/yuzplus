@@ -188,8 +188,8 @@ class PlatformAuditChainIT {
             jdbc.sql("ALTER TABLE platform.platform_audit DISABLE TRIGGER platform_audit_chain").update();
             // SA6-2: result — hisoblanadigan ustun (P21), qoʻlda qiymat berilmaydi
             jdbc.sql("""
-                    INSERT INTO platform.platform_audit OVERRIDING SYSTEM VALUE
-                        (id, occurred_at, account_id, action, company_id, details, ip, seq, prev_hash, hash)
+                    INSERT INTO platform.platform_audit (id, occurred_at, account_id, action, company_id, details, ip, seq, prev_hash, hash)
+                    OVERRIDING SYSTEM VALUE
                     SELECT id, occurred_at, account_id, action, company_id, details, ip, seq, prev_hash, hash FROM platform.audit_tail_test""")
                     .update();
             jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_chain").update();
