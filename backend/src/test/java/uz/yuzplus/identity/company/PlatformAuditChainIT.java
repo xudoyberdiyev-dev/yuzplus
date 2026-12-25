@@ -34,7 +34,8 @@ import uz.yuzplus.TestcontainersConfig;
  * SA6-1: platforma auditi yaxlitlik zanjiri — har yozuv oldingisining SHA-256 xeshiga bogʻlanadi; UPDATE/DELETE/TRUNCATE taqiqlangan;
  * parallel yozishda zanjir uzilmaydi (seq uzluksiz); oʻzgartirilgan yozuv tekshiruvda topiladi; jurnalni faqat Egasi koʻradi; filtrlar.
  */
-@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-au-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
+// xossalar PlatformCompanyIT bilan bir xil — Spring konteksti qayta ishlatiladi (kesh 12 ta; yangi kontekst boshqasini siqib chiqaradi)
+@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-co-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 class PlatformAuditChainIT {
@@ -113,10 +114,10 @@ class PlatformAuditChainIT {
 
     @Test
     void tamperedRowIsDetectedAndOnlyOwnerSeesJournal() throws Exception {
-        employee("sa-au-egasi");
+        employee("sa-co-egasi");
         employee("sa-au-yordam");
         employee("sa-au-hisob");
-        Cookie owner = enroll("sa-au-egasi");
+        Cookie owner = enroll("sa-co-egasi");
         role("sa-au-yordam", "SUPPORT");
         role("sa-au-hisob", "ACCOUNTANT");
         Cookie support = enroll("sa-au-yordam");
