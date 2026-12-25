@@ -1,1 +1,1 @@
-▶️ 100+: 06:06 sessiya boshlandi — reja: reliz 27.12 kirish himoyasi qayta xavfsizlik tekshiruvi → reliz branch’i; tayyor branch’larni tekshirib develop’ga qoʻshish (kirish-rol, ssenariy-2, ozi-muddat, fayl-himoya, summa-chegara)
+▶️ 100+: 14:08 sessiya boshlandi — reja: «Oʻzi olib ketadi» tuzatishini relizga (tekshiruv + toʻliq CI), keyin B — TK-9, A — SA4 qoldigʻi → SA5, C — MK2, S — 3-ssenariy (kassa yopish); xavfsizlik sohasi — integratsiya kalitlari va webhook
