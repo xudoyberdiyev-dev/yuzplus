@@ -1,10 +1,10 @@
 -- MK2 (egasi 23.12.2026 13:57): qatʼiy rejim — «Kirimda yoʻq kod markirovkadan oʻtmaydi» (markingStrictCodes).
 -- 0 — oʻchiq (standart): MK1 ogohlantirish rejimi oʻzgarmaydi; 1 — reyestrda yoʻq kod faqat «kodsiz qoldiq» tugaganda rad etiladi
--- (boshqa filial / holatdagi kod — ogohlantirish), quti kodi rad etiladi. Faqat «Yangi imkoniyatlar» kaliti bilan.
+-- boshqa filial / ombor / holatdagi kod va quti kodi rad etiladi, yakunlashda qayta tekshiriladi. Faqat «Yangi imkoniyatlar» kaliti bilan.
 INSERT INTO app_setting (key, value) VALUES ('markingStrictCodes', 0) ON CONFLICT (key) DO NOTHING;
 
 -- MK2: inventarizatsiya kod boʻyicha — «Sanoq» holatida skanerlangan markirovka kodlari (faqat qoʻshiladi, qoldiqqa tegmaydi).
--- result: MATCH — reyestrda, shu filialda «Omborda»/«Zaxirada»; FOREIGN — reyestrda, lekin boshqa filial yoki boshqa holat
+-- result: MATCH — reyestrda, shu filialda «Omborda»/«Zaxirada»; FOREIGN — reyestrda, lekin boshqa filial, shu filialning boshqa ombori yoki boshqa holat
 -- (chiqib ketgan, qaytgan); UNKNOWN — reyestrda yoʻq (kodsiz qoldiq yoki kirimga kiritilmagan kod).
 CREATE TABLE inventory_count_code (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

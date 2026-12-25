@@ -339,7 +339,7 @@
     },
     "result": {
       "MATCH": "Roʻyxatda bor",
-      "FOREIGN": "Boshqa filial yoki chiqib ketgan",
+      "FOREIGN": "Boshqa filial, boshqa ombor yoki chiqib ketgan",
       "UNKNOWN": "Kirimda roʻyxatga olinmagan"
     },
     "notFound": "Topilmadi",
