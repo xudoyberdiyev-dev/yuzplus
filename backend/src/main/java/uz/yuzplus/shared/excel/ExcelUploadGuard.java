@@ -3,10 +3,15 @@ package uz.yuzplus.shared.excel;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
+import org.apache.poi.poifs.filesystem.DirectoryNode;
+import org.apache.poi.poifs.filesystem.Entry;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.springframework.http.HttpStatus;
 import uz.yuzplus.shared.error.YuzplusException;
 
@@ -18,7 +23,8 @@ import uz.yuzplus.shared.error.YuzplusException;
  * (heap 1,5 GB) tugatib, barcha foydalanuvchilar uchun xizmatni to'xtatadi (S1 audit). Haqiqiy importlar
  * (≤ 20 000 qator) bu chegaradan ancha kichik.
  *
- * <p>Fayl .xlsx (zip) bo'lmasa (.xls, buzilgan fayl) — o'zgartirmay qaytariladi, xatoni POI beradi. Zip sarlavhali, lekin
+ * <p>OLE2 fayl faqat oddiy .xls boʻlsa oʻtadi; ichida .xlsx paketi boʻlsa — {@code import.unreadable}.
+ * Boshqa fayl (.csv, buzilgan fayl) — o'zgartirmay qaytariladi, xatoni POI beradi. Zip sarlavhali, lekin
  * o'qib bo'lmaydigan fayl — {@link IOException} (chaqiruvchi «faylni o'qib bo'lmadi» deydi).
  *
  * <p>Bir vaqtda ochiladigan Excel fayllar soni ham cheklangan ({@link #permit()}).
@@ -112,12 +118,45 @@ public final class ExcelUploadGuard {
         byte[] data = in.readAllBytes();
         if (isZip(data)) {
             checkUnpacked(data);
+        } else if (isOle2(data)) {
+            checkOle2(data);
         }
         return new ByteArrayInputStream(data);
     }
 
     private static boolean isZip(byte[] data) {
         return data.length >= 4 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4;
+    }
+
+    /** OLE2 ichidagi .xlsx paketi (shifrlangan yoki joylangan) — faqat oddiy .xls qabul qilinadi. */
+    private static final Set<String> OLE2_PACKAGE_ENTRIES = Set.of("encryptedpackage", "encryptioninfo", "package");
+
+    private static boolean isOle2(byte[] data) {
+        return data.length >= 8
+                && (data[0] & 0xFF) == 0xD0
+                && (data[1] & 0xFF) == 0xCF
+                && (data[2] & 0xFF) == 0x11
+                && (data[3] & 0xFF) == 0xE0
+                && (data[4] & 0xFF) == 0xA1
+                && (data[5] & 0xFF) == 0xB1
+                && (data[6] & 0xFF) == 0x1A
+                && (data[7] & 0xFF) == 0xE1;
+    }
+
+    private static void checkOle2(byte[] data) throws IOException {
+        try (POIFSFileSystem fs = new POIFSFileSystem(new ByteArrayInputStream(data))) {
+            DirectoryNode root = fs.getRoot();
+            for (Entry entry : root) {
+                if (OLE2_PACKAGE_ENTRIES.contains(entry.getName().toLowerCase(Locale.ROOT))) {
+                    throw YuzplusException.badRequest("import.unreadable");
+                }
+            }
+        } catch (RuntimeException e) {
+            if (e instanceof YuzplusException) {
+                throw e;
+            }
+            throw new IOException(e);
+        }
     }
 
     private static void checkUnpacked(byte[] data) throws IOException {
