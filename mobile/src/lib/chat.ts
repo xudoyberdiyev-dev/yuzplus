@@ -2,7 +2,8 @@ import * as Crypto from "expo-crypto";
 import { ApiError, api } from "./api";
 import type { components } from "./api-schema";
 import { keepOnError, type Outgoing } from "./chat-core";
-import { readJson, writeJson } from "./queue";
+import { isMine, splitByOwner } from "./owner-core";
+import { currentEmployee, readJson, writeJson } from "./queue";
 
 // CHT-6 (egasi 11.12.2026): haydovchi chati — suhbatlar, xabar, rasm, ovozli xabar, oflayn navbat.
 export type ThreadSummary = components["schemas"]["ThreadSummary"];
@@ -63,12 +64,37 @@ let flushing = false;
 const listeners = new Set<() => void>();
 
 async function load(): Promise<Outgoing[]> {
-  if (outbox === null) outbox = await readJson<Outgoing[]>(OUTBOX, []);
+  if (outbox === null) {
+    // Faqat joriy xodim yozgan xabarlar; boshqasi va eski formatdagisi — tashlanadi
+    const me = await currentEmployee();
+    if (me === null) return []; // sessiya yoʻq — fayl saqlanadi, kirgan xodimga qarab keyin saralanadi
+    const { mine, foreign } = splitByOwner(await readJson<Outgoing[]>(OUTBOX, []), me);
+    outbox = mine;
+    if (foreign.length > 0) await save();
+  }
   return outbox;
 }
 
+/** Kirgandan keyin: chiquvchi navbat fayldan qayta oʻqiladi (faqat yangi sessiya xodimiga tegishlisi qoladi). */
+export function reloadOutbox(): void {
+  outbox = null;
+  listeners.forEach((l) => l());
+}
+
+/** Chiqishda va boshqa xodim kirganda: chat chiqish qutisi telefondan oʻchiriladi. Hech qachon xato tashlamaydi. */
+export async function wipeOutbox(): Promise<void> {
+  outbox = [];
+  try {
+    await writeJson(OUTBOX, []);
+  } catch {
+    // fayl yozilmadi — keyingi yuklashda xodim boʻyicha baribir saralanadi
+  }
+  outbox = null;
+  listeners.forEach((l) => l());
+}
+
 async function save(): Promise<void> {
-  await writeJson(OUTBOX, outbox ?? []);
+  if (outbox !== null) await writeJson(OUTBOX, outbox); // yuklanmagan (sessiya yoʻq) navbat ustidan yozilmaydi
   listeners.forEach((l) => l());
 }
 
@@ -84,7 +110,9 @@ export async function outboxItems(): Promise<Outgoing[]> {
 /** Xabarni navbatga qoʻyib darhol yuborishga urinadi (internet yoʻq boʻlsa — keyinroq). Qaytaradi: rad etish xatosi yoki null. */
 export async function enqueue(threadId: number, body: string | null, file: Outgoing["file"]): Promise<ApiError | null> {
   const list = await load();
-  list.push({ id: Crypto.randomUUID(), threadId, body, file, at: new Date().toISOString() });
+  const employeeId = await currentEmployee();
+  if (employeeId === null) return null; // sessiya yoʻq
+  list.push({ id: Crypto.randomUUID(), threadId, body, file, at: new Date().toISOString(), employeeId });
   await save();
   return flushChat();
 }
@@ -98,6 +126,12 @@ export async function flushChat(): Promise<ApiError | null> {
     const list = await load();
     while (list.length > 0) {
       const item = list[0];
+      if (!isMine(item, await currentEmployee())) {
+        // Boshqa xodim yozgan (sessiya almashgan) — yuborilmaydi
+        list.shift();
+        await save();
+        continue;
+      }
       try {
         if (item.file && item.fileId == null) {
           item.fileId = (await upload(item.file)).id;

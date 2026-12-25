@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, Info, KeyRound, Languages, LogOut, Smartphone, Truck, type LucideIcon } from "lucide-react-native";
 import { LOCALES, useT, type MessageKey } from "../../i18n";
 import { logout } from "../../lib/auth";
+import { confirmLogout } from "../../ui/confirm-logout";
 import { readJson } from "../../lib/queue";
 import { initials as initialsOf } from "../../lib/format";
 import { getMe, type Me } from "../../lib/session";
@@ -62,7 +63,16 @@ export default function Profile() {
             disabled={busy}
             onPress={() => {
               setBusy(true);
-              void logout().then(() => router.replace("/login"));
+              void confirmLogout(
+                {
+                  title: t("profile.unsentTitle"),
+                  body: (count) => t("profile.unsentBody", { count }),
+                  confirm: t("profile.unsentConfirm"),
+                  cancel: t("profile.unsentCancel"),
+                },
+                () => void logout().then(() => router.replace("/login")),
+                () => setBusy(false),
+              );
             }}
           />
         </View>

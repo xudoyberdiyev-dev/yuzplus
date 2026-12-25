@@ -145,6 +145,10 @@
   "profile": {
     "logout": "Chiqish",
     "logoutHint": "Chiqqandan keyin login, parol va yangi PIN soʻraladi",
+    "unsentTitle": "Yuborilmagan maʼlumot bor",
+    "unsentBody": "Telefonda {count} ta yuborilmagan amal yoki xabar bor. Chiqsangiz, ular oʻchiriladi va serverga bormaydi. Avval internetga ulanib, yuborilishini kuting.",
+    "unsentConfirm": "Baribir chiqish",
+    "unsentCancel": "Qolish",
     "version": "Ilova versiyasi"
   },
   "stop": {

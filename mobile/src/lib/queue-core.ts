@@ -40,7 +40,8 @@ export type ExpenseBody = {
 /** HD1: bir martalik GPS nuqta turi («Yetib keldim» yoki bekat natijasi). */
 export type PointKind = "ARRIVED" | "DELIVERED" | "PARTIAL" | "UNDELIVERED";
 
-export type Queued = QueuedAction & { id: string; at: string };
+/** {@code employeeId} — yozuvni yaratgan xodim (eski formatda yoʻq — yuborilmaydi). */
+export type Queued = QueuedAction & { id: string; at: string; employeeId?: number };
 
 /** Navbatdagi amallar serverga yetib bormagan boʻlsa ham reys ekranida koʻrinsin. */
 export function applyQueue(trip: TripDetail, queue: Queued[]): TripDetail {

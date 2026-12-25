@@ -5,9 +5,8 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { api } from "./api";
+import { PUSH_FILE as FILE } from "./push-store";
 import { readJson, writeJson } from "./queue";
-
-const FILE = "push-token.json";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),

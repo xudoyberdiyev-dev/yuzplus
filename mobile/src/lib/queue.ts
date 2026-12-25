@@ -1,6 +1,8 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
+import { isMine, isQueueFile, splitByOwner } from "./owner-core";
 import { dropFirst, hasPendingFor, type Queued, type QueuedAction } from "./queue-core";
+import { getMe } from "./session";
 import { addDriverExpense, addExpense, deliver, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
 
 // Oflayn navbat (M5): internet yoʻqda amallar telefonda saqlanadi va tartib bilan yuboriladi.
@@ -9,6 +11,15 @@ const QUEUE = "oflayn-navbat.json";
 const FAILED = "oflayn-xatolar.json";
 
 type Failed = { action: Queued; detail: string };
+
+/** Joriy xodim (sessiya yoʻq — null). */
+export async function currentEmployee(): Promise<number | null> {
+  try {
+    return (await getMe())?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 let queue: Queued[] | null = null;
 let failed: Failed[] = [];
@@ -50,14 +61,47 @@ export async function writeJson(name: string, value: unknown): Promise<void> {
 
 async function load(): Promise<Queued[]> {
   if (queue === null) {
-    queue = await readJson<Queued[]>(QUEUE, []);
-    failed = await readJson<Failed[]>(FAILED, []);
+    // Faqat joriy xodim yaratgan yozuvlar; boshqa xodimniki va eski formatdagisi — tashlanadi (rasmlari bilan)
+    const me = await currentEmployee();
+    // Sessiya yoʻq (masalan, muddati tugagan) — fayl saqlanadi, kirgan xodimga qarab keyin saralanadi
+    if (me === null) return [];
+    const { mine, foreign } = splitByOwner(await readJson<Queued[]>(QUEUE, []), me);
+    queue = mine;
+    failed = (await readJson<Failed[]>(FAILED, [])).filter((f) => isMine(f.action, me));
+    if (foreign.length > 0) {
+      foreign.forEach(removeFiles);
+      await save();
+    }
   }
   return queue;
 }
 
+/** Kirgandan keyin: navbat fayldan qayta oʻqiladi (faqat yangi sessiya xodimiga tegishlisi qoladi). */
+export function reloadQueue(): void {
+  queue = null;
+  failed = [];
+  notify();
+}
+
+/**
+ * Chiqishda va boshqa xodim kirganda: oflayn navbat, xatolar va navbatdagi rasmlar telefondan oʻchiriladi (xotiradagisi ham).
+ * Hech qachon xato tashlamaydi.
+ */
+export async function wipeQueue(): Promise<void> {
+  queue = null;
+  failed = [];
+  try {
+    for (const entry of new Directory(Paths.document).list()) {
+      if (entry instanceof File && isQueueFile(entry.name) && entry.name !== "chat-navbat.json") entry.delete();
+    }
+  } catch {
+    // papka oʻqilmadi — keyingi yuklashda xodim boʻyicha baribir saralanadi
+  }
+  notify();
+}
+
 async function save(): Promise<void> {
-  await writeJson(QUEUE, queue ?? []);
+  if (queue !== null) await writeJson(QUEUE, queue); // yuklanmagan (sessiya yoʻq) navbat ustidan yozilmaydi
   await writeJson(FAILED, failed);
   notify();
 }
@@ -102,7 +146,9 @@ export async function enqueue(action: QueuedAction): Promise<void> {
         : action.kind === "driverExpense"
           ? { ...action, uris: await Promise.all(action.uris.map(keep)) }
           : action;
-  q.push({ ...a, id: `${Date.now()}-${q.length}`, at: new Date().toISOString() });
+  const employeeId = await currentEmployee();
+  if (employeeId === null) return; // sessiya yoʻq — navbatga qoʻyilmaydi
+  q.push({ ...a, id: `${Date.now()}-${q.length}`, at: new Date().toISOString(), employeeId });
   await save();
 }
 
@@ -128,6 +174,12 @@ async function send(a: Queued): Promise<void> {
     await postPoint(a.tripId, { stopId: a.stopId, kind: a.point, lat: a.lat, lng: a.lng, accuracy: a.accuracy, recordedAt: a.recordedAt });
 }
 
+function removeFiles(a: Queued): void {
+  if (a.kind === "photo") remove(a.uri);
+  if (a.kind === "expense" && a.uri) remove(a.uri);
+  if (a.kind === "driverExpense") a.uris.forEach(remove);
+}
+
 function remove(uri: string) {
   try {
     const f = new File(uri);
@@ -151,7 +203,8 @@ export async function flush(): Promise<void> {
       const next = q[0];
       if (!next) break;
       try {
-        await send(next);
+        // Boshqa xodim yaratgan yozuv (sessiya almashgan) — yuborilmaydi
+        if (isMine(next, await currentEmployee())) await send(next);
         setFlags({ offline: false });
       } catch (e) {
         if (isNetworkError(e)) {
@@ -161,9 +214,7 @@ export async function flush(): Promise<void> {
         if (e instanceof ApiError && e.problem.status === 401) break; // sessiya tugagan — login ekrani
         failed.push({ action: next, detail: e instanceof ApiError ? (e.problem.detail ?? e.problem.code ?? String(e.problem.status)) : String(e) });
       }
-      if (next.kind === "photo") remove(next.uri);
-      if (next.kind === "expense" && next.uri) remove(next.uri);
-      if (next.kind === "driverExpense") next.uris.forEach(remove);
+      removeFiles(next);
       queue = dropFirst(q, next.id);
       await save();
     }
