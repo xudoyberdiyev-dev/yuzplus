@@ -20,6 +20,7 @@ import m_dictionaries from "@/messages/uz-Latn/dictionaries.json";
 import m_director from "@/messages/uz-Latn/director.json";
 import m_employees from "@/messages/uz-Latn/employees.json";
 import m_expectedReceipts from "@/messages/uz-Latn/expectedReceipts.json";
+import m_helpdesk from "@/messages/uz-Latn/helpdesk.json";
 import m_home from "@/messages/uz-Latn/home.json";
 import m_integrations from "@/messages/uz-Latn/integrations.json";
 import m_inventoryCounts from "@/messages/uz-Latn/inventoryCounts.json";
@@ -89,6 +90,7 @@ export const uzLatn = {
   "director": m_director,
   "employees": m_employees,
   "expectedReceipts": m_expectedReceipts,
+  "helpdesk": m_helpdesk,
   "home": m_home,
   "integrations": m_integrations,
   "inventoryCounts": m_inventoryCounts,
