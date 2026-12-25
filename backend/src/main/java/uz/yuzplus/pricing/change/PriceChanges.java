@@ -417,6 +417,8 @@ class PriceChanges {
                     "priceChange.approval:" + id + ":" + clock.millis(), h.number()));
             return;
         }
+        // TK-9: Direktor tannarxdan past narxni oʻzi oʻtkazdi — buyurtmada qayta soʻralmaydi
+        markBelowCostApproved(id);
         apply(h);
         setStatus(id, Status.APPROVED, actor.employeeId(), null);
         audit.record(AuditEntry.of("priceChange.approve", "price_change", id));
@@ -428,6 +430,7 @@ class PriceChanges {
         Head h = lock(id, actor);
         requireStatus(h, Status.PENDING_APPROVAL);
         pins.verify(actor.employeeId(), pin);
+        markBelowCostApproved(id);
         apply(h);
         setStatus(id, Status.APPROVED, actor.employeeId(), null);
         audit.record(AuditEntry.of("priceChange.approve", "price_change", id));
@@ -562,6 +565,13 @@ class PriceChanges {
                 .param("d", Date.valueOf(from))
                 .param("id", h.id())
                 .update();
+    }
+
+    /** TK-9: hujjatda tannarxdan past narx bor — tasdiqlovchi (prices.below) uni oldindan tasdiqladi (holat hali yakunlanmagan). */
+    private void markBelowCostApproved(long id) {
+        if (belowCost(id)) {
+            jdbc.sql("UPDATE price_change SET below_cost_approved = true WHERE id = :id").param("id", id).update();
+        }
     }
 
     /** Tannarxdan past: yangi narx filialdagi qoldig'i bor partiyalarning eng yuqori tannarxidan kichik (SPEC 6). */

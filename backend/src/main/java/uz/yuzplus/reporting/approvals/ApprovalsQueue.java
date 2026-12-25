@@ -48,7 +48,10 @@ class ApprovalsQueue {
             @Schema(nullable = true) String customerTin, @Schema(nullable = true) String customerAddress, String createdBy, String total, int lines,
             Instant submittedAt, long waitMinutes, String level, boolean mine, List<String> reasons, String debt, String overdue, int overdueDays,
             @Schema(nullable = true) String creditLimit, @Schema(nullable = true) Integer limitOverPct, boolean blocked,
-            @Schema(nullable = true) String note) {}
+            @Schema(nullable = true) String note,
+            @Schema(description = "TK-9: sotuv narxi tannarxdan past — Direktor/Bosh admin tasdigʻi (tannarx qiymati berilmaydi)") boolean belowCost,
+            @Schema(nullable = true, description = "TK-9: operator sababi — NEAR_EXPIRY, PROMO, REGULAR, OTHER") String belowCostReason,
+            @Schema(nullable = true, description = "TK-9: «Boshqa» sabab izohi") String belowCostNote) {}
 
     /** Bugun hal qilingan buyurtma: decision — APPROVED / REJECTED. */
     record ResolvedApproval(long id, String number, String customer, String total, String decision, String decidedBy, Instant decidedAt,
@@ -96,7 +99,7 @@ class ApprovalsQueue {
 
     private record OrderRaw(long id, String number, long branchId, String branchCode, long customerId, String customer, String customerTin,
             String customerAddress, String createdBy, BigDecimal total, int lines, Timestamp submittedAt, String level, String reasons,
-            BigDecimal creditLimit, boolean blocked, String note) {}
+            BigDecimal creditLimit, boolean blocked, String note, String belowCostReason, String belowCostNote, String levelOther) {}
 
     @Transactional(readOnly = true)
     ApprovalsView view(Actor actor, Set<String> perms, Long branchId) {
@@ -110,7 +113,7 @@ class ApprovalsQueue {
                        coalesce(o.address, c.address) AS customer_address, e.full_name AS created_by, o.total,
                        (SELECT count(*) FROM sales_order_line l WHERE l.order_id = o.id) AS lines,
                        coalesce(o.submitted_at, o.status_changed_at) AS submitted_at, o.approval_level AS level, o.approval_reasons AS reasons,
-                       t.credit_limit, c.blocked, o.note
+                       t.credit_limit, c.blocked, o.note, o.below_cost_reason, o.below_cost_note, o.approval_level_other AS level_other
                 FROM sales_order o
                 JOIN branch br ON br.id = o.branch_id
                 JOIN counterparty c ON c.id = o.customer_id
@@ -131,13 +134,16 @@ class ApprovalsQueue {
                     overPct = over.multiply(BigDecimal.valueOf(100)).divide(r.creditLimit(), 0, RoundingMode.HALF_UP).intValue();
                 }
             }
-            boolean mine = "DIRECTOR".equals(r.level()) ? dir : br || dir;
+            boolean belowCost = r.belowCostReason() != null;
+            // TK-9: tannarxdan past — Direktor yoki approvals.belowCost (boshqa sabab Direktor darajasida boʻlmasa)
+            boolean mine = dir || (belowCost ? perms.contains("approvals.belowCost")
+                    && (r.levelOther() == null || ("BRANCH".equals(r.levelOther()) && br)) : !"DIRECTOR".equals(r.level()) && br);
             List<String> reasons = r.reasons() == null || r.reasons().isBlank() ? List.of() : Arrays.asList(r.reasons().split("\n"));
             orders.add(new OrderApproval(r.id(), r.number(), r.branchId(), r.branchCode(), r.customerId(), r.customer(), r.customerTin(),
                     r.customerAddress(), r.createdBy(), new Money(r.total()).toString(), r.lines(), r.submittedAt().toInstant(),
                     Math.max(0, Duration.between(r.submittedAt().toInstant(), now).toMinutes()), r.level(), mine, reasons, cs.debt().toString(),
                     cs.overdue().toString(), cs.overdueDays(), r.creditLimit() == null ? null : new Money(r.creditLimit()).toString(), overPct,
-                    r.blocked(), r.note()));
+                    r.blocked(), r.note(), belowCost, r.belowCostReason(), r.belowCostNote()));
         }
         List<PriceApproval> prices = !perms.contains("prices.below") ? List.of() : jdbc.sql("""
                 SELECT p.id, p.number, br.name AS branch, (SELECT count(*) FROM price_change_line l WHERE l.price_change_id = p.id) AS lines,
