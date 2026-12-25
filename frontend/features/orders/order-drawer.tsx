@@ -45,6 +45,7 @@ import { useWarehouses, useWarehouseOptions } from "@/features/organization/api"
 import { searchProducts } from "@/features/prices/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 import { formatDateTime, formatMoney, formatQuantity, hasExpiry, parseQuantity, qtyText } from "@/lib/format";
 import { qtyTotals, useQtyScale } from "@/features/qty/use-qty-scale";
 import {
@@ -68,6 +69,7 @@ import {
   useReturnOrder,
   useSaveOrder,
   useSubmitOrder,
+  BELOW_COST_REASON_REQUIRED,
   useOrderAdvice,
   submitsDirectly,
   type OrderDetail,
@@ -76,6 +78,7 @@ import {
   type OrderRequest,
   codesExportUrl,
 } from "./api";
+import { BelowCostDialog, type BelowCostChoice } from "./below-cost-dialog";
 import { CatalogView } from "./catalog-dialog";
 import { CLIENT_DOCS_PERMISSIONS, ClientDocsModal } from "./client-docs";
 import { FORM_TYPES, InvoiceFormsModal, type FormType } from "./invoice-forms";
@@ -236,6 +239,8 @@ function Editor({
   const [adding, setAdding] = useState<{ product: string | null; qty: string }>({ product: null, qty: "" });
   const [local, setLocal] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"catalog" | "reject" | "cancel" | "discard" | null>(null);
+  // TK-9: tannarxdan past sotuv sababi oynasi — qaysi qoralama yuboriladi
+  const [belowCostFor, setBelowCostFor] = useState<number | null>(null);
   // O18: 5 xil faktura — oldindan koʻrish va qoʻlda tuzatish oynasi
   const [invoiceForm, setInvoiceForm] = useState<FormType | null>(null);
   const [clientDocs, setClientDocs] = useState(false);
@@ -473,25 +478,36 @@ function Editor({
       if (!doc) onCreated(d.id);
     });
   }
+  function submitDraft(id: number, body?: BelowCostChoice) {
+    void submit.mutateAsync({ id, body }).then(
+      (s) => {
+        setBelowCostFor(null);
+        toast({
+          tone: "success",
+          title: s.status === "QUEUED" ? t("drawer.sentQueue") : t("drawer.sentApproval"),
+          description: t("drawer.numberTotal", { number: s.number, amount: formatMoney(s.total) }),
+        });
+        if (!doc) onCreated(s.id);
+      },
+      (e: unknown) => {
+        // TK-9: server sababni soʻradi (maslahatsiz oqim) — sabab oynasi ochiladi, xato matni koʻrsatilmaydi
+        if (e instanceof ApiError && e.code === BELOW_COST_REASON_REQUIRED) {
+          submit.reset();
+          setBelowCostFor(id);
+        }
+        if (!doc) onCreated(id);
+      },
+    );
+  }
   function sendOrder() {
     if (save.isPending || submit.isPending) return;
     // Qoralama oqimida: yangi/oʻzgargan — avval saqlanadi; xatoli (BLOCKED) qoralama yuborilmaydi
     if (draftFlow && (!doc || dirty || (advice.data?.outcome !== "READY" && advice.data?.outcome !== "APPROVAL"))) return saveOnly();
     void saveDraft().then((d) => {
       if (!d) return;
-      void submit.mutateAsync(d.id).then(
-        (s) => {
-          toast({
-            tone: "success",
-            title: s.status === "QUEUED" ? t("drawer.sentQueue") : t("drawer.sentApproval"),
-            description: t("drawer.numberTotal", { number: s.number, amount: formatMoney(s.total) }),
-          });
-          if (!doc) onCreated(s.id);
-        },
-        () => {
-          if (!doc) onCreated(d.id);
-        },
-      );
+      // TK-9: tannarxdan past qator — avval sabab tanlanadi
+      if (draftFlow && advice.data?.belowCost) return setBelowCostFor(d.id);
+      submitDraft(d.id);
     });
   }
   const openCatalogRef = useRef(openCatalog);
@@ -703,6 +719,14 @@ function Editor({
               () => undefined,
             )
           }
+        />
+      ) : null}
+      {belowCostFor != null ? (
+        <BelowCostDialog
+          open
+          pending={submit.isPending}
+          onClose={() => setBelowCostFor(null)}
+          onConfirm={(choice) => submitDraft(belowCostFor, choice)}
         />
       ) : null}
     </>

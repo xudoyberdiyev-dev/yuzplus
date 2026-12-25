@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, ArrowUpRight, Check, Clock, Gauge, Info, Lock, Stamp, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowUpRight, Check, Clock, Gauge, Info, Lock, Stamp, TrendingDown, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
@@ -263,7 +264,16 @@ function Detail({ o, onDone }: { o: OrderApproval; onDone: () => void }) {
   };
   const bar = creditBar(o.debt, o.total, o.creditLimit);
   const lines = order.data?.lines ?? [];
-  const reasonIcon = (r: string) => (/limit/i.test(r) ? Gauge : /muddat|просроч/i.test(r) ? Clock : /blok|заблок/i.test(r) ? Lock : Info);
+  const reasonIcon = (r: string) =>
+    /tannarx|себестоим|таннарх/i.test(r)
+      ? TrendingDown
+      : /limit/i.test(r)
+        ? Gauge
+        : /muddat|просроч/i.test(r)
+          ? Clock
+          : /blok|заблок/i.test(r)
+            ? Lock
+            : Info;
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
@@ -288,7 +298,12 @@ function Detail({ o, onDone }: { o: OrderApproval; onDone: () => void }) {
             <AlertTriangle size={16} strokeWidth={1.5} aria-hidden />
             {t("why")}
           </h3>
-          <span className="text-table text-text-secondary">
+          <span className="flex flex-wrap items-center gap-2 text-table text-text-secondary">
+            {o.belowCost ? (
+              <Badge tone="warning" icon={TrendingDown}>
+                {t("belowCost")}
+              </Badge>
+            ) : null}
             {t("level", { level: t(`level${o.level === "DIRECTOR" ? "DIRECTOR" : "BRANCH"}`) })}
           </span>
         </div>

@@ -29,6 +29,7 @@ import {
   ScanBarcode,
   ScanLine,
   Stamp,
+  TrendingDown,
   Truck,
   Undo2,
   Users,
@@ -391,6 +392,7 @@ const APPROVAL_ICON: Record<ApprovalKind, LucideIcon> = {
   WRITE_OFF: FileX,
   INVENTORY: ClipboardCheck,
   ORDER: Stamp,
+  BELOW_COST: TrendingDown,
 };
 
 /** DB2-1 «Tasdigʻingizni kutmoqda»: faqat foydalanuvchi tasdiqlay oladigan turlar; tasdiq huquqi boʻlmasa — blok chiqmaydi. */

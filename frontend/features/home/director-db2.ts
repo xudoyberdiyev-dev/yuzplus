@@ -4,7 +4,7 @@ import type { AttentionKey, AttentionRow } from "./director-home";
  * DB2 (egasi 12.12.2026): direktor bosh sahifasi tartibi — sof funksiyalar (vitest).
  * Tasdiq turlari (backend `DirectorHome.Approval.kind`) va «Eʼtibor talab qiladi» roʻyxatining qoidalari.
  */
-export const APPROVAL_KINDS = ["CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER"] as const;
+export const APPROVAL_KINDS = ["CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER", "BELOW_COST"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 export function isApprovalKind(k: string): k is ApprovalKind {

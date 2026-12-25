@@ -127,8 +127,14 @@ export function useOrderAdvice(id: number | null, enabled: boolean, version: str
   });
 }
 
+/** TK-9: tannarxdan past qator boʻlsa — sabab (va «Boshqa» uchun izoh) bilan; aks holda tanasiz. */
 export const useSubmitOrder = () =>
-  useOrderMutation((id: number) => unwrap(api.POST("/api/orders/{id}/submit", { params: { path: { id } } })));
+  useOrderMutation(({ id, body }: { id: number; body?: components["schemas"]["SubmitRequest"] }) =>
+    unwrap(api.POST("/api/orders/{id}/submit", { params: { path: { id } }, body })),
+  );
+
+/** TK-9: server sababni talab qildi (maslahatsiz yuborish oqimi — masalan, Direktor oʻzi yuborganda). */
+export const BELOW_COST_REASON_REQUIRED = "order.belowCostReasonRequired";
 
 export const useApproveOrder = () =>
   useOrderMutation((id: number) => unwrap(api.POST("/api/orders/{id}/approve", { params: { path: { id } } })));
