@@ -178,6 +178,7 @@
     "adv_create": "Avansni hisobga olish: yaratish",
     "approvals_branch": "Tasdiqlar: Filial rahbari tasdigʻi",
     "approvals_director": "Tasdiqlar: Direktor darajasidagi tasdiq",
+    "approvals_belowCost": "Tasdiqlar: tannarxdan past sotuv (Direktor va Bosh admin)",
     "approvals_view": "Tasdiqlash: koʻrish",
     "audit_view": "Audit jurnali",
     "bank_view": "Bank: koʻrish",

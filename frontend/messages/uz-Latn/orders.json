@@ -1444,5 +1444,20 @@
     "assignMarkerTitle": "Markirovkachiga navbatsiz berish",
     "assignMarkerHint": "Tanlangan markirovkachi «Keyingisini olish»ni bosganda bu buyurtma birinchi chiqadi. Sabab jurnalga yoziladi.",
     "marker": "Markirovkachi"
+  },
+  "belowCost": {
+    "title": "Sotuv narxi tannarxdan past",
+    "hint": "Bir yoki bir nechta qator narxi tannarxdan past. Buyurtma Direktor yoki Bosh admin tasdigʻiga ketadi — sababni tanlang.",
+    "reason": "Sabab",
+    "reasons": {
+      "NEAR_EXPIRY": "Muddati yaqin",
+      "PROMO": "Aksiya",
+      "REGULAR": "Doimiy mijoz",
+      "OTHER": "Boshqa"
+    },
+    "reasonRequired": "Sabab tanlanmagan. Roʻyxatdan bittasini tanlang.",
+    "note": "Izoh",
+    "noteRequired": "Izoh yozilmagan. «Boshqa» uchun sababni qisqa yozing.",
+    "send": "Tasdiqlashga yuborish"
   }
 }

@@ -338,6 +338,8 @@ class OrderPicking {
                 if (!sameProduct) {
                     throw YuzplusException.badRequest("order.batchWrongProduct");
                 }
+                // TK-9: boshqa partiya — muzlatilgan narx shu partiya tannarxidan past boʻlmasin (tasdiqsiz sotilmasin)
+                orders.requireBatchesNotBelowCost(id, Map.of(l.id(), Set.of(other)), "order.pickBelowCost");
                 int left = l.qty();
                 for (Free f : reservations.freeOf(h.warehouseId(), other)) {
                     int take = Math.min(left, f.qty());

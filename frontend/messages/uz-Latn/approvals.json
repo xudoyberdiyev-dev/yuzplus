@@ -95,5 +95,6 @@
     "doneConfirm": "Tasdiqlandi: {customer}",
     "doneClaims": "Haydovchi javobgarligiga oʻtdi: {customer}",
     "loadError": "Imzosiz qarzlar yuklanmadi. Sahifani yangilang."
-  }
+  },
+  "belowCost": "Tannarxdan past sotuv"
 }

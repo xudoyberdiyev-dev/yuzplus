@@ -59,7 +59,8 @@ class DirectorHome {
     /**
      * DB2-1 «Tasdigʻingizni kutmoqda» qatori — faqat foydalanuvchi tasdiqlay oladigan tur (ruxsat boʻyicha), soni 0 boʻlsa ham.
      * kind: CASH_OUT (kassa/bank chiqimi), YT (taʼminotchiga toʻlov), DAY_CLOSE (kassa kunini yopish), WRITE_OFF (hisobdan chiqarish),
-     * INVENTORY (inventarizatsiya tekshiruvi), ORDER (limitdan oshgan buyurtma, Direktor darajasi).
+     * INVENTORY (inventarizatsiya tekshiruvi), ORDER (limitdan oshgan buyurtma, Direktor darajasi), BELOW_COST (TK-9: tannarxdan past
+     * sotuvli buyurtma — Direktor yoki Bosh admin).
      */
     record Approval(String kind, int count,
             @Schema(nullable = true, description = "Summa; hisobdan chiqarishda — tannarx (faqat prices.cost bilan), inventarizatsiyada — yoʻq") String amount,
@@ -298,7 +299,7 @@ class DirectorHome {
             String branchName) {}
 
     /** Approval.kind tartibi va ruxsati: tur → kerakli ruxsatlardan biri. */
-    static final List<String> APPROVAL_KINDS = List.of("CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER");
+    static final List<String> APPROVAL_KINDS = List.of("CASH_OUT", "YT", "DAY_CLOSE", "WRITE_OFF", "INVENTORY", "ORDER", "BELOW_COST");
 
     static boolean canApprove(Set<String> perms, String kind) {
         return switch (kind) {
@@ -308,6 +309,7 @@ class DirectorHome {
             case "WRITE_OFF" -> perms.contains("hc.approve") || perms.contains("hc.director");
             case "INVENTORY" -> perms.contains("inventory.approve") || perms.contains("inventory.director");
             case "ORDER" -> perms.contains("approvals.director");
+            case "BELOW_COST" -> perms.contains("approvals.director") || perms.contains("approvals.belowCost");
             default -> false;
         };
     }
@@ -350,7 +352,13 @@ class DirectorHome {
         if (canApprove(perms, "ORDER")) {
             parts.add("""
                     SELECT 'ORDER', branch_id, count(*), sum(total), NULL, NULL, NULL
-                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND approval_level = 'DIRECTOR'
+                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND approval_level = 'DIRECTOR' AND below_cost_reason IS NULL
+                      AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+        }
+        if (canApprove(perms, "BELOW_COST")) {
+            parts.add("""
+                    SELECT 'BELOW_COST', branch_id, count(*), sum(total), NULL, NULL, NULL
+                    FROM sales_order WHERE status = 'PENDING_APPROVAL' AND below_cost_reason IS NOT NULL
                       AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
         }
         if (parts.isEmpty()) {
