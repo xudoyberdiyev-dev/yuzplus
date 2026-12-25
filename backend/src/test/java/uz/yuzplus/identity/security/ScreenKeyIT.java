@@ -258,5 +258,179 @@ class ScreenKeyIT {
                         .content("{\"name\":\"Ombor TV\",\"kind\":\"WAREHOUSE\",\"branchId\":" + b + "}"))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/screen/warehouse").header(ScreenKeys.HEADER, key)).andExpect(status().isForbidden());
+        // Notoʻgʻri kalit — sozlama oʻchiq boʻlsa ham oddiy «kalit yaroqsiz» (holat oshkor boʻlmaydi)
+        mvc.perform(get("/api/screen/warehouse").header(ScreenKeys.HEADER, "tv1.1.notogri"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("screen.keyInvalid"));
+    }
+
+    @Test
+    void managerKeyNeedsMoneyAndDebtViewRights() throws Exception {
+        long b = branch();
+        String code = "SK_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "SK " + code).query(Long.class).single();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'settings.security')").param("r", roleId).update();
+        Cookie admin = loginAs(code, b);
+        mvc.perform(post("/api/screen-keys").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Rahbar TV\",\"kind\":\"MANAGER\",\"branchId\":" + b + "}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("auth.forbidden"));
+        assertThat(jdbc.sql("SELECT count(*) FROM screen_key WHERE name = 'Rahbar TV' AND branch_id = :b").param("b", b)
+                .query(Long.class).single()).isZero();
+        mvc.perform(post("/api/screen-keys").with(csrf()).cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Ombor TV\",\"kind\":\"WAREHOUSE\",\"branchId\":" + b + "}"))
+                .andExpect(status().isCreated());
+
+        // Faqat hisobot ruxsati (qarzsiz) — hali ham yoʻq; ikkalasi bilan — boʻladi
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'reports.view')").param("r", roleId).update();
+        Cookie withReports = loginAs(code, b);
+        mvc.perform(post("/api/screen-keys").with(csrf()).cookie(withReports).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Rahbar TV\",\"kind\":\"MANAGER\",\"branchId\":" + b + "}"))
+                .andExpect(status().isForbidden());
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'cdebt.view')").param("r", roleId).update();
+        Cookie full = loginAs(code, b);
+        mvc.perform(post("/api/screen-keys").with(csrf()).cookie(full).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Rahbar TV\",\"kind\":\"MANAGER\",\"branchId\":" + b + "}"))
+                .andExpect(status().isCreated());
+    }
+
+    // --- Rahbar ekrani raqamlari ---
+
+    private long warehouseOf(long branch) {
+        return jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", branch).query(Long.class).single();
+    }
+
+    private long order(long branch, long w, long customer, long by, String status, java.time.Instant changedAt, Long picker,
+            java.time.Instant pickFinished) {
+        return jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,
+                                         created_by, status_changed_at, picker_id, pick_finished_at)
+                VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', :s, 0, :e, :ch, CAST(:p AS BIGINT), CAST(:pf AS TIMESTAMPTZ)) RETURNING id""")
+                .param("n", "BY-TM-" + UUID.randomUUID().toString().substring(0, 8)).param("b", branch).param("w", w).param("c", customer)
+                .param("s", status).param("e", by).param("ch", java.sql.Timestamp.from(changedAt)).param("p", picker)
+                .param("pf", pickFinished == null ? null : java.sql.Timestamp.from(pickFinished))
+                .query(Long.class).single();
+    }
+
+    /** Sotuv hujjati; {sale id, order id}. */
+    private long[] sale(long branch, long w, long customer, long by, java.time.LocalDate day, String total, String status,
+            java.time.Instant createdAt) {
+        long o = order(branch, w, customer, by, "DELIVERED", java.time.Instant.now(), null, null);
+        String n = UUID.randomUUID().toString().substring(0, 8);
+        long id = jdbc.sql("""
+                INSERT INTO sale (number, invoice_number, order_id, branch_id, warehouse_id, customer_id, sale_date, total, vat_total, cost_total,
+                                  status, created_by, cancelled_by, cancelled_at, cancel_reason, created_at)
+                VALUES (:n, :i, :o, :b, :w, :c, :d, CAST(:a AS NUMERIC), 0, 0, :st, :e, CASE WHEN :st = 'CANCELLED' THEN :e END,
+                        CASE WHEN :st = 'CANCELLED' THEN now() END, CASE WHEN :st = 'CANCELLED' THEN 'Yetkazilmadi' END, :ca) RETURNING id""")
+                .param("n", "SV-TM-" + n).param("i", "HF-TM-" + n).param("o", o).param("b", branch).param("w", w).param("c", customer)
+                .param("d", java.sql.Date.valueOf(day)).param("a", total).param("st", status).param("e", by)
+                .param("ca", java.sql.Timestamp.from(createdAt)).query(Long.class).single();
+        return new long[] {id, o};
+    }
+
+    private void ledger(long branch, long customer, String amount, java.time.LocalDate due, String docType) {
+        long id = 900_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L);
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, :t, :i, :n)""")
+                .param("b", branch).param("c", customer).param("a", amount).param("d", due == null ? null : java.sql.Date.valueOf(due))
+                .param("t", docType).param("i", id).param("n", docType + "-TM-" + id).update();
+    }
+
+    private static java.math.BigDecimal num(String json, String path) {
+        return new java.math.BigDecimal(String.valueOf((Object) JsonPath.read(json, path)));
+    }
+
+    @Test
+    void managerScreenFigures() throws Exception {
+        java.time.ZoneId tashkent = java.time.ZoneId.of("Asia/Tashkent");
+        java.time.LocalDate today = java.time.LocalDate.now(tashkent);
+        java.time.Instant now = java.time.Instant.now();
+        long a = branch();
+        long other = branch();
+        long wa = warehouseOf(a);
+        long wo = warehouseOf(other);
+        long by = employee("OPERATOR", a, "Operator Sinov");
+        long c = customer("Rahbar Dorixona");
+
+        // Bugun: oʻtkazilgan 1 000 000 − qaytarish 200 000 = 800 000; bekor qilingan sotuv hisobga kirmaydi
+        long[] posted = sale(a, wa, c, by, today, "1000000.00", "POSTED", now);
+        sale(a, wa, c, by, today, "500000.00", "CANCELLED", now);
+        jdbc.sql("""
+                INSERT INTO sales_return (number, sale_id, order_id, branch_id, warehouse_id, customer_id, return_date, total, vat_total, cost_total,
+                                          reason, created_by)
+                VALUES (:n, :s, :o, :b, :w, :c, :d, 200000.00, 0, 0, 'Qisman', :e)""")
+                .param("n", "QM-TM-" + UUID.randomUUID().toString().substring(0, 8)).param("s", posted[0]).param("o", posted[1])
+                .param("b", a).param("w", wa).param("c", c).param("d", java.sql.Date.valueOf(today)).param("e", by).update();
+        // Kecha: shu vaqtgacha kiritilgani (25 soat oldin) kiradi, keyin kiritilgani (23 soat oldin) — yoʻq
+        sale(a, wa, c, by, today.minusDays(1), "300000.00", "POSTED", now.minus(java.time.Duration.ofHours(25)));
+        sale(a, wa, c, by, today.minusDays(1), "700000.00", "POSTED", now.minus(java.time.Duration.ofHours(23)));
+        // Boshqa filial — juda katta sotuv: bu filial ekraniga kirmaydi, butun kompaniya ekranida eng yaxshi filial
+        long co = customer("Begona Dorixona");
+        sale(other, wo, co, by, today, "90000000000.00", "POSTED", now);
+        ledger(other, co, "-55555.55", null, "MT");
+        ledger(other, co, "4444444.44", today.minusDays(10), "SV");
+
+        // MT toʻlovi bugun (boshqa mijoz — avans) va muddati oʻtgan qarz
+        long payer = customer("Toʻlovchi Dorixona");
+        ledger(a, payer, "-250000.00", null, "MT");
+        long debtor = customer("Qarzdor Dorixona");
+        ledger(a, debtor, "600000.00", today.minusDays(10), "SV");
+        ledger(a, debtor, "100000.00", today.plusDays(5), "SV"); // muddati kelmagan
+
+        // Kechikkan: faqat uzoq navbatda turgan (QUEUED); eski yigʻilayotgani va yangi navbatdagisi — yoʻq
+        java.time.Instant old = now.minus(java.time.Duration.ofDays(60));
+        order(a, wa, c, by, "QUEUED", old, null, null);
+        order(a, wa, c, by, "QUEUED", now, null, null);
+        order(a, wa, c, by, "PICKING", old, by, null);
+        order(other, wo, co, by, "QUEUED", old, null, null);
+
+        Cookie director = loginAs("DIRECTOR", null);
+        String key = createKey(director, "MANAGER", a);
+        String body = mvc.perform(get("/api/screen/manager").header(ScreenKeys.HEADER, key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attention.lateOrders").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(num(body, "$.sales.today")).isEqualByComparingTo("800000.00");
+        assertThat(num(body, "$.sales.yesterdaySameTime")).isEqualByComparingTo("300000.00");
+        assertThat(num(body, "$.collectedToday")).isEqualByComparingTo("250000.00");
+        assertThat(num(body, "$.attention.overdueDebt")).isEqualByComparingTo("600000.00");
+        assertThat((Object) JsonPath.read(body, "$.bestBranch")).isNull();
+        assertThat(body).doesNotContain("90000000000").doesNotContain("55555.55").doesNotContain("4444444.44");
+
+        // Butun kompaniya ekrani — eng yaxshi filial
+        String all = createKey(director, "MANAGER", null);
+        String company = mvc.perform(get("/api/screen/manager").header(ScreenKeys.HEADER, all))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String otherName = jdbc.sql("SELECT name FROM branch WHERE id = :b").param("b", other).query(String.class).single();
+        assertThat((String) JsonPath.read(company, "$.bestBranch.name")).isEqualTo(otherName);
+        assertThat(num(company, "$.bestBranch.sales")).isGreaterThanOrEqualTo(new java.math.BigDecimal("90000000000.00"));
+    }
+
+    @Test
+    void warehouseLeadersAreTopThree() throws Exception {
+        long b = branch();
+        long w = warehouseOf(b);
+        long by = employee("OPERATOR", b, "Operator Sinov");
+        long c = customer("Yetakchi Dorixona");
+        java.time.Instant now = java.time.Instant.now();
+        String[] names = {"Aziz Karimov", "Bobur Toshev", "Dilshod Umarov", "Eldor Rasulov"};
+        int[] counts = {4, 3, 2, 1};
+        for (int i = 0; i < names.length; i++) {
+            long picker = employee("PICKER", b, names[i]);
+            for (int k = 0; k < counts[i]; k++) {
+                order(b, w, c, by, "LOADING", now, picker, now);
+            }
+        }
+        Cookie director = loginAs("DIRECTOR", null);
+        String key = createKey(director, "WAREHOUSE", b);
+        mvc.perform(get("/api/screen/warehouse").header(ScreenKeys.HEADER, key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leaders.length()").value(3))
+                .andExpect(jsonPath("$.leaders[0].name").value("Aziz K."))
+                .andExpect(jsonPath("$.leaders[0].orders").value(4))
+                .andExpect(jsonPath("$.leaders[2].name").value("Dilshod U."));
     }
 }

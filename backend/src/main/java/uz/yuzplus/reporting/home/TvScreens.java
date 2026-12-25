@@ -200,8 +200,7 @@ public class TvScreens {
         int lateDays = home.staleDays();
         int lateOrders = jdbc.sql("""
                 SELECT count(*) FROM sales_order
-                WHERE status NOT IN ('DRAFT', 'DELIVERED', 'UNDELIVERED', 'REJECTED', 'CANCELLED') AND status_changed_at < :late
-                  AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                WHERE status = 'QUEUED' AND status_changed_at < :late AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
                 .param("late", Timestamp.from(now.minus(Duration.ofDays(lateDays)))).param("b", b)
                 .query(Integer.class).single();
         String overdue = debts.summary(screen.scope(), Side.CUSTOMER, b, 0).overdue();

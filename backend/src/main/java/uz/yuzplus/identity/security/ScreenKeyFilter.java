@@ -66,13 +66,14 @@ class ScreenKeyFilter extends OncePerRequestFilter {
 
     private void authenticated(String token, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (!features.isOn(Feature.NEW_FEATURES)) {
-            resolver.resolveException(request, response, null, YuzplusException.forbidden("feature.off"));
-            return;
-        }
+        // Avval kalitning oʻzi: notoʻgʻri kalitga sozlama holatidan qatʼi nazar bir xil javob
         var authentication = keys.authenticate(token);
         if (authentication.isEmpty()) {
             resolver.resolveException(request, response, null, YuzplusException.unauthorized("screen.keyInvalid"));
+            return;
+        }
+        if (!features.isOn(Feature.NEW_FEATURES)) {
+            resolver.resolveException(request, response, null, YuzplusException.forbidden("feature.off"));
             return;
         }
         var context = SecurityContextHolder.createEmptyContext();

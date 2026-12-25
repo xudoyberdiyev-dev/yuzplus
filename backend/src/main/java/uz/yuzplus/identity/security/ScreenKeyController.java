@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -53,6 +54,10 @@ class ScreenKeyController {
         return currentActor.current().orElseThrow(() -> YuzplusException.unauthorized("auth.unauthorized"));
     }
 
+    private static boolean has(Authentication auth, String key) {
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> key.equals(a.getAuthority()));
+    }
+
     @GetMapping
     @PreAuthorize("hasAuthority('settings.security')")
     @Operation(summary = "Ekran kalitlari roʻyxati (tokenning oʻzi qaytarilmaydi)")
@@ -64,8 +69,14 @@ class ScreenKeyController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('settings.security')")
     @Operation(summary = "Yangi ekran kaliti: token faqat shu javobda bir marta koʻrsatiladi")
-    ScreenKeys.Issued create(@Valid @RequestBody ScreenKeyRequest body) {
-        return keys.create(actor(), body.name(), body.kind(), body.branchId());
+    ScreenKeys.Issued create(@Valid @RequestBody ScreenKeyRequest body, Authentication auth) {
+        Actor actor = actor();
+        // Rahbar ekrani pul va qarz raqamlarini koʻrsatadi — yaratuvchida oʻsha maʼlumotni koʻrish ruxsati boʻlishi shart
+        boolean seesMoney = (has(auth, "reports.all") || has(auth, "reports.view")) && has(auth, "cdebt.view");
+        if ("MANAGER".equals(body.kind()) && !seesMoney) {
+            throw YuzplusException.forbidden("auth.forbidden");
+        }
+        return keys.create(actor, body.name(), body.kind(), body.branchId());
     }
 
     @PostMapping("/{id}/revoke")

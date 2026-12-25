@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedPercent, keyFromHash, percent, percentOf, screenLink, shortMoney, waited } from "./tv-math";
+import { expectedPercent, isPositiveAmount, keyFromHash, percent, percentOf, screenLink, shortMoney, waited } from "./tv-math";
 
 describe("televizor: summalar «mln soʻm»", () => {
   it("bir kasr, HALF_UP, minglar uzilmaydigan boʻsh joy bilan", () => {
@@ -38,5 +38,16 @@ describe("televizor: kutish vaqti va kalit", () => {
     const link = screenLink("https://erp.example", "tv1.1.a_b-c");
     expect(link).toBe("https://erp.example/tv#k=tv1.1.a_b-c");
     expect(keyFromHash(new URL(link).hash)).toBe("tv1.1.a_b-c");
+  });
+});
+
+describe("televizor: muddati oʻtgan qarz bormi", () => {
+  it("xom qiymat > 0 — «0,0 mln» koʻrinsa ham", () => {
+    expect(isPositiveAmount("12345.00")).toBe(true);
+    expect(isPositiveAmount("0.01")).toBe(true);
+    expect(isPositiveAmount("0.00")).toBe(false);
+    expect(isPositiveAmount("0")).toBe(false);
+    expect(isPositiveAmount("-500.00")).toBe(false);
+    expect(isPositiveAmount("")).toBe(false);
   });
 });

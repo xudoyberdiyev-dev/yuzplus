@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDate, formatQuantity, formatTime } from "@/lib/format";
-import { expectedPercent, keyFromHash, percent, percentOf, shortMoney, waited } from "./tv-math";
+import { expectedPercent, isPositiveAmount, keyFromHash, percent, percentOf, shortMoney, waited } from "./tv-math";
 
 // TVM-2: televizor ekranlari (1920×1080, qorongʻi fon, tugmasiz). Kalit havolaning # qismida; ekran har 30 soniyada yangilanadi.
 type Info = components["schemas"]["TvInfo"];
@@ -26,11 +26,33 @@ function useNow(): number {
   return now;
 }
 
+const KEY_STORE = "yuzplus.tv.key";
+
 export function TvScreen() {
   const t = useTranslations("tv");
   const [key, setKey] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    const read = () => setKey(keyFromHash(window.location.hash));
+    // Kalit havolaning # qismidan olinadi, darhol manzildan oʻchiriladi (tarix/ekranda koʻrinmasin) va shu oynada saqlanadi
+    const read = () => {
+      const fromHash = keyFromHash(window.location.hash);
+      if (fromHash) {
+        try {
+          window.sessionStorage.setItem(KEY_STORE, fromHash);
+        } catch {
+          // saqlash yopiq — kalit faqat xotirada
+        }
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        setKey(fromHash);
+        return;
+      }
+      let stored: string | null = null;
+      try {
+        stored = window.sessionStorage.getItem(KEY_STORE);
+      } catch {
+        stored = null;
+      }
+      setKey(stored && stored.trim() ? stored.trim() : null);
+    };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
@@ -300,7 +322,7 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
   const forecastPct = m.plan ? percent(m.forecast, m.plan) : null;
   const f = money(m.forecast, t);
   const overdue = shortMoney(d.attention.overdueDebt);
-  const hasOverdue = overdue.value !== "0,0";
+  const hasOverdue = isPositiveAmount(d.attention.overdueDebt);
   const allGood = d.attention.lateOrders === 0 && !hasOverdue;
 
   return (

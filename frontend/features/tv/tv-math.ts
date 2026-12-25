@@ -68,6 +68,12 @@ export function keyFromHash(hash: string): string | null {
   return k && k.trim() ? k.trim() : null;
 }
 
+/** Pul satri noldan katta-mi (xom qiymat boʻyicha, yaxlitlashsiz va float'siz): «0.01» → true, «0.00»/«-5» → false. */
+export function isPositiveAmount(amount: string | null | undefined): boolean {
+  const s = (amount ?? "").trim();
+  return !s.startsWith("-") && /[1-9]/.test(s);
+}
+
 /** Televizor havolasi: kalit # qismida (serverga va loglarga bormaydi). */
 export function screenLink(origin: string, token: string): string {
   return `${origin}/tv#k=${encodeURIComponent(token)}`;
