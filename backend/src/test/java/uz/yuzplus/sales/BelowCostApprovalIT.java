@@ -151,27 +151,43 @@ class BelowCostApprovalIT {
         return id;
     }
 
-    /** Bazaviy narx; {@code approved} — NO hujjatida tannarxdan past narxni Direktor oldindan tasdiqlagan. */
+    /** Bazaviy narx; {@code approved} — narx yozuvida Direktor tannarx {@link #COST} gacha oldindan tasdiqlagan. */
     private void setPrice(Place p, long product, String price, boolean approved) {
-        long doc = jdbc.sql("""
-                INSERT INTO price_change (number, branch_id, effective_from, created_by, status, below_cost_approved)
-                VALUES (:n, :b, :d, :e, 'APPROVED', :a) RETURNING id""")
+        setPrice(p, priceDoc(p), product, price, approved ? COST : null);
+    }
+
+    private long priceDoc(Place p) {
+        return jdbc.sql("""
+                INSERT INTO price_change (number, branch_id, effective_from, created_by, status)
+                VALUES (:n, :b, :d, :e, 'APPROVED') RETURNING id""")
                 .param("n", "NO-T-" + UUID.randomUUID().toString().substring(0, 8))
                 .param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today().minusDays(1)))
                 .param("e", employee())
-                .param("a", approved)
                 .query(Long.class)
                 .single();
+    }
+
+    private void setPrice(Place p, long doc, long product, String price, String approvedCost) {
         jdbc.sql("""
-                INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id)
-                SELECT :p, id, :b, :d, :a, :doc FROM price_type WHERE base""")
+                INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id, below_cost_approved_cost)
+                SELECT :p, id, :b, :d, :a, :doc, :ac FROM price_type WHERE base""")
+                .param("ac", approvedCost == null ? null : new BigDecimal(approvedCost))
                 .param("p", product)
                 .param("b", p.branchId())
                 .param("d", java.sql.Date.valueOf(today()))
                 .param("a", new BigDecimal(price))
                 .param("doc", doc)
                 .update();
+    }
+
+    /** Qoʻshimcha partiya — muddati yaqinroq (FEFO birinchi oladi). */
+    private void batch(Place p, long product, String cost, int expiryMonths) {
+        tx.executeWithoutResult(s -> {
+            long b = ledger.createBatch(product, "S2-" + product + "-" + cost, null, LocalDate.now().plusMonths(expiryMonths), Money.of(cost), false,
+                    "BQ", null);
+            ledger.post(new DocRef("BQ", b, "BQ-TS2-" + b), List.of(Move.in(p.main(), b, 50)));
+        });
     }
 
     private Cookie loginAs(String role, Long branchId) throws Exception {
@@ -240,13 +256,13 @@ class BelowCostApprovalIT {
         long a = product(p, "TP Past", 12, "100", false, COST, false);
         long doc = draft(operator, order(p, c, a, 2, null));
 
+        // prices.cost ruxsati yoʻq operatorga qoralama/maslahatda tannarxdan past belgisi berilmaydi — faqat yuborishda maʼlum boʻladi
         String detail = body(mvc.perform(get("/api/orders/" + doc).cookie(operator)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.issues[*].code", hasItem("order.belowCost"))));
+                .andExpect(jsonPath("$.issues[*].code", not(hasItem("order.belowCost")))));
         assertThat(detail).doesNotContain(COST);
         String advice = body(mvc.perform(get("/api/orders/" + doc + "/advice").cookie(operator)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("APPROVAL"))
-                .andExpect(jsonPath("$.level").value("DIRECTOR"))
-                .andExpect(jsonPath("$.belowCost").value(true)));
+                .andExpect(jsonPath("$.outcome").value("READY"))
+                .andExpect(jsonPath("$.belowCost").value(false)));
         assertThat(advice).doesNotContain(COST);
         // Katalog va mijoz holati ham tannarxsiz
         assertThat(body(mvc.perform(get("/api/orders/catalog?warehouseId=" + p.warehouseId() + "&customerId=" + c).cookie(operator))))
@@ -341,7 +357,8 @@ class BelowCostApprovalIT {
         send(post("/api/orders/" + draft(operator, order(p, c, pre, 3, null)) + "/submit"), operator, "")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
         long disc = draft(operator, order(p, c, pre, 3, "2"));
-        mvc.perform(get("/api/orders/" + disc).cookie(operator)).andExpect(jsonPath("$.issues[*].code", hasItem("order.belowCost")));
+        send(post("/api/orders/" + disc + "/submit"), operator, "")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
         // QQS 12% bilan teng narx — past emas
         long vat12eq = product(p, "TP QQS teng", 12, "123.45", false, COST, false);
         mvc.perform(get("/api/orders/" + draft(operator, order(p, c, vat12eq, 1, null), false)).cookie(operator))
@@ -382,5 +399,67 @@ class BelowCostApprovalIT {
                 .query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", doc).query(String.class).single())
                 .isEqualTo("PENDING_APPROVAL");
+    }
+
+    @Test
+    void preApprovalIsPerPriceRowAndBoundedByApprovedCost() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Qator A", 12, "100", false, COST, false);
+        long b = product(p, "TP Qator B", 12, "100", false, COST, false);
+        // Bitta NO hujjati: faqat A qatori oldindan tasdiqlangan — B (shu hujjatda) tasdiqsiz oʻtmaydi
+        long doc = priceDoc(p);
+        setPrice(p, doc, a, "100", COST);
+        setPrice(p, doc, b, "100", null);
+        send(post("/api/orders/" + draft(operator, order(p, c, a, 2, null)) + "/submit"), operator, "")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        send(post("/api/orders/" + draft(operator, order(p, c, b, 2, null)) + "/submit"), operator, "")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
+        // Keyin qimmatroq partiya keldi (FEFO birinchi oladi) — tasdiqdagi chegaradan yuqori, qayta soʻraladi
+        batch(p, a, "150", 6);
+        send(post("/api/orders/" + draft(operator, order(p, c, a, 2, null)) + "/submit"), operator, "")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
+    }
+
+    @Test
+    void approveRechecksCostOnNewFefoPlan() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Qayta", 12, "200", false, COST, false);
+        jdbc.sql("UPDATE product SET max_qty = 1 WHERE id = :id").param("id", a).update();
+        long doc = draft(operator, order(p, c, a, 2, null));
+        // Faqat Filial darajasidagi sabab (maksimal miqdor) — tannarxdan past emas
+        send(post("/api/orders/" + doc + "/submit"), operator, "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        // Tasdiqgacha qimmat partiya keldi — FEFO uni tanlaydi, narx 200 < 300
+        batch(p, a, "300", 6);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        send(post("/api/orders/" + doc + "/approve"), manager, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("order.costChanged"));
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", doc).query(String.class).single())
+                .isEqualTo("PENDING_APPROVAL");
+    }
+
+    @Test
+    void belowCostProbesAreAuditedAndRateLimited() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Urinish", 12, "100", false, COST, false);
+        long doc = draft(operator, order(p, c, a, 2, null));
+        for (int i = 0; i < 10; i++) {
+            send(post("/api/orders/" + doc + "/submit"), operator, "")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.belowCostProbe' AND entity_id = :id")
+                .param("id", String.valueOf(doc)).query(Long.class).single()).isEqualTo(10);
+        send(post("/api/orders/" + doc + "/submit"), operator, "")
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany"));
+        send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isTooManyRequests());
     }
 }

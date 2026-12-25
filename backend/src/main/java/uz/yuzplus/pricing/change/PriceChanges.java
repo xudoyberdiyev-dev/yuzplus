@@ -417,8 +417,7 @@ class PriceChanges {
                     "priceChange.approval:" + id + ":" + clock.millis(), h.number()));
             return;
         }
-        // TK-9: Direktor tannarxdan past narxni oʻzi oʻtkazdi — buyurtmada qayta soʻralmaydi
-        markBelowCostApproved(id);
+        // TK-9: Direktor tannarxdan past narxni oʻzi oʻtkazdi — apply() qator chegarasini yozadi, buyurtmada qayta soʻralmaydi
         apply(h);
         setStatus(id, Status.APPROVED, actor.employeeId(), null);
         audit.record(AuditEntry.of("priceChange.approve", "price_change", id));
@@ -430,7 +429,6 @@ class PriceChanges {
         Head h = lock(id, actor);
         requireStatus(h, Status.PENDING_APPROVAL);
         pins.verify(actor.employeeId(), pin);
-        markBelowCostApproved(id);
         apply(h);
         setStatus(id, Status.APPROVED, actor.employeeId(), null);
         audit.record(AuditEntry.of("priceChange.approve", "price_change", id));
@@ -547,31 +545,35 @@ class PriceChanges {
                 .update();
     }
 
-    /** Narxlarni yozish. O'tib ketgan sana bo'lsa — bugundan (tarixdagi hujjatlar narxi o'zgarmasin). */
+    /**
+     * Narxlarni yozish. O'tib ketgan sana bo'lsa — bugundan (tarixdagi hujjatlar narxi o'zgarmasin). TK-9: apply() faqat tannarxdan past
+     * qator yoʻq yoki Direktor tasdiqlagan hujjatda chaqiriladi — shu paytda haqiqatan past boʻlgan qatorga tasdiq paytidagi tannarx
+     * chegarasi yoziladi (partiya qatori — oʻsha partiya, mahsulot qatori — qoldig'i bor partiyalarning eng yuqori tannarxi).
+     */
     private void apply(Head h) {
         LocalDate from = h.effectiveFrom().isBefore(today()) ? today() : h.effectiveFrom();
         jdbc.sql("""
-                INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id)
-                SELECT product_id, price_type_id, :b, :d, new_price, :id FROM price_change_line WHERE price_change_id = :id AND batch_id IS NULL""")
+                INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id, below_cost_approved_cost)
+                SELECT l.product_id, l.price_type_id, :b, :d, l.new_price, :id, CASE WHEN l.new_price < m.cost THEN m.cost END
+                FROM price_change_line l
+                LEFT JOIN LATERAL (SELECT max(bt.cost) AS cost FROM stock_balance s JOIN batch bt ON bt.id = s.batch_id
+                                   WHERE s.branch_id = :b AND s.qty > 0 AND NOT bt.bonus AND s.product_id = l.product_id) m ON true
+                WHERE l.price_change_id = :id AND l.batch_id IS NULL""")
                 .param("b", h.branchId())
                 .param("d", Date.valueOf(from))
                 .param("id", h.id())
                 .update();
         // «Kirim bo'yicha» — partiya narxlari (SPEC 6)
         jdbc.sql("""
-                INSERT INTO batch_price (batch_id, price_type_id, branch_id, effective_from, amount, price_change_id)
-                SELECT batch_id, price_type_id, :b, :d, new_price, :id FROM price_change_line WHERE price_change_id = :id AND batch_id IS NOT NULL""")
+                INSERT INTO batch_price (batch_id, price_type_id, branch_id, effective_from, amount, price_change_id, below_cost_approved_cost)
+                SELECT l.batch_id, l.price_type_id, :b, :d, l.new_price, :id,
+                       CASE WHEN NOT bt.bonus AND l.new_price < bt.cost THEN bt.cost END
+                FROM price_change_line l JOIN batch bt ON bt.id = l.batch_id
+                WHERE l.price_change_id = :id AND l.batch_id IS NOT NULL""")
                 .param("b", h.branchId())
                 .param("d", Date.valueOf(from))
                 .param("id", h.id())
                 .update();
-    }
-
-    /** TK-9: hujjatda tannarxdan past narx bor — tasdiqlovchi (prices.below) uni oldindan tasdiqladi (holat hali yakunlanmagan). */
-    private void markBelowCostApproved(long id) {
-        if (belowCost(id)) {
-            jdbc.sql("UPDATE price_change SET below_cost_approved = true WHERE id = :id").param("id", id).update();
-        }
     }
 
     /** Tannarxdan past: yangi narx filialdagi qoldig'i bor partiyalarning eng yuqori tannarxidan kichik (SPEC 6). */

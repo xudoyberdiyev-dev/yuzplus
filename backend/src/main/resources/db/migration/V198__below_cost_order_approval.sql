@@ -12,9 +12,12 @@ ALTER TABLE sales_order
 COMMENT ON COLUMN sales_order.below_cost_reason IS 'TK-9: sotuv narxi partiya tannarxidan past — operator sababi; NULL — tannarxdan past qator yoʻq';
 COMMENT ON COLUMN sales_order.approval_level_other IS 'TK-9: tannarxdan past sababidan tashqari kerakli tasdiq darajasi (NULL — boshqa sabab yoʻq)';
 
--- 2) Narx hujjati: tannarxdan past narxni Direktor oldindan tasdiqlagan (NO tasdigʻi) — buyurtmada qayta soʻralmaydi.
-ALTER TABLE price_change ADD COLUMN below_cost_approved BOOLEAN NOT NULL DEFAULT false;
-COMMENT ON COLUMN price_change.below_cost_approved IS 'TK-9: hujjatda tannarxdan past narx bor va uni prices.below egasi tasdiqlagan';
+-- 2) Narx yozuvi: tannarxdan past narxni Direktor oldindan tasdiqlagan (NO tasdigʻi) — qator darajasida, tasdiq paytidagi tannarx
+--    chegarasi bilan. Buyurtmada partiya tannarxi shu chegaradan oshmasa qayta soʻralmaydi; NULL — oldindan tasdiq yoʻq.
+ALTER TABLE price ADD COLUMN below_cost_approved_cost NUMERIC(18, 2) CHECK (below_cost_approved_cost >= 0);
+ALTER TABLE batch_price ADD COLUMN below_cost_approved_cost NUMERIC(18, 2) CHECK (below_cost_approved_cost >= 0);
+COMMENT ON COLUMN price.below_cost_approved_cost IS 'TK-9: tasdiq paytida narx tannarxdan past edi — Direktor tasdiqlagan tannarx chegarasi';
+COMMENT ON COLUMN batch_price.below_cost_approved_cost IS 'TK-9: tasdiq paytida narx partiya tannarxidan past edi — Direktor tasdiqlagan chegara';
 
 -- 3) Ruxsat: tannarxdan past sotuvli buyurtmani tasdiqlash — faqat Direktor va Bosh administrator («top» qulf).
 INSERT INTO permission (key, module, description, grp, kind, page, lock_kind) VALUES
