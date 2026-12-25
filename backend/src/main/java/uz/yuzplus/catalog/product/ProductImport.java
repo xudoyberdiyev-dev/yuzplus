@@ -30,6 +30,7 @@ import uz.yuzplus.catalog.product.ProductModels.ProductRequest;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.settings.SystemSettings;
@@ -194,7 +195,7 @@ public class ProductImport {
                 } else if (ch == '"' && cell.isEmpty()) {
                     quoted = true;
                 } else if (ch == sep) {
-                    row.add(cell.toString().strip());
+                    row.add(ExcelText.unquote(cell.toString().strip()).strip());
                     cell.setLength(0);
                 } else {
                     cell.append(ch);
@@ -204,7 +205,7 @@ public class ProductImport {
                 cell.append('\n');
                 continue;
             }
-            row.add(cell.toString().strip());
+            row.add(ExcelText.unquote(cell.toString().strip()).strip());
             cell.setLength(0);
             while (!row.isEmpty() && row.getLast().isEmpty()) {
                 row.removeLast();

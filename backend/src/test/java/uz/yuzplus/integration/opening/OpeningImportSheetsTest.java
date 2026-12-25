@@ -249,6 +249,24 @@ class OpeningImportSheetsTest {
         assertThat(parsed.sheets().getFirst().rows().getFirst().raw(Field.AMOUNT)).isEqualTo(new BigDecimal("2500.50"));
     }
 
+    @Test
+    void ourCsvQuotePrefixIsStrippedOnReimport() throws Exception {
+        // Xato roʻyxati CSV’ini Excel’da ochib xlsx qilib saqlaganda «'» matnda qoladi: «'=Paracetamol», «'-5»
+        byte[] file;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet goods = wb.createSheet("Qoldiq");
+            row(goods, 0, "Ombor", "Kod", "Nomi", "Seriya", "Yaroqlilik", "Tannarx", "Miqdor");
+            row(goods, 1, "Asosiy ombor", "12345678", "'=Paracetamol", "'abc", "30.09.2028", "'+12 500,00", "120");
+            wb.write(out);
+            file = out.toByteArray();
+        }
+        Parsed parsed = OpeningImportSheets.read(new ByteArrayInputStream(file));
+        var r = parsed.sheets().getFirst().rows().getFirst();
+        assertThat(r.text(Field.PRODUCT_NAME)).isEqualTo("=Paracetamol");
+        assertThat(r.text(Field.BATCH)).isEqualTo("'abc");
+        assertThat(r.text(Field.COST)).isEqualTo("+12 500,00");
+    }
+
     private static void saldoHeader(Sheet sheet, String party) {
         row(sheet, 0, party, "ИНН", "Сальдо на начало периода", "", "Обороты за период", "", "Сальдо на конец периода", "");
         row(sheet, 1, "", "", "Дебет", "Кредит", "Дебет", "Кредит", "Дебет", "Кредит");

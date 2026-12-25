@@ -28,6 +28,7 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.util.CellRangeAddress;
 import uz.yuzplus.integration.opening.OpeningImportModels.Section;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
 /**
@@ -491,7 +492,7 @@ final class OpeningImportSheets {
         if (type == CellType.ERROR) {
             return null;
         }
-        return fmt.formatCellValue(c).strip();
+        return ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
     }
 
     // ===== Qiymatlar =====

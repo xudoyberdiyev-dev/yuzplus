@@ -19,6 +19,7 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import uz.yuzplus.pricing.reference.ReferenceModels.RefFile;
 import uz.yuzplus.pricing.reference.ReferenceModels.RefSheet;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
 /** Referent narxlar fayli (.xlsx/.xls/.csv) → varaqlar va katakchalar (matn). Katalog import ustasidagi o'qish bilan bir xil. */
@@ -37,7 +38,7 @@ public final class ReferenceSheetReader {
         if (c.getCellType() == CellType.FORMULA && c.getCachedFormulaResultType() == CellType.NUMERIC) {
             return BigDecimal.valueOf(c.getNumericCellValue()).stripTrailingZeros().toPlainString();
         }
-        return fmt.formatCellValue(c).strip();
+        return ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
     }
 
     public static RefFile read(String fileName, long size, InputStream in) {
@@ -131,7 +132,7 @@ public final class ReferenceSheetReader {
                 } else if (ch == '"' && cell.isEmpty()) {
                     quoted = true;
                 } else if (ch == sep) {
-                    row.add(cell.toString().strip());
+                    row.add(ExcelText.unquote(cell.toString().strip()).strip());
                     cell.setLength(0);
                 } else {
                     cell.append(ch);
@@ -141,7 +142,7 @@ public final class ReferenceSheetReader {
                 cell.append('\n');
                 continue;
             }
-            row.add(cell.toString().strip());
+            row.add(ExcelText.unquote(cell.toString().strip()).strip());
             cell.setLength(0);
             while (!row.isEmpty() && row.getLast().isEmpty()) {
                 row.removeLast();
