@@ -312,6 +312,7 @@ class PlatformController {
     @Operation(summary = "Kompaniyalar", description = "Faqat umumiy holat: xodimlar soni (faol aʼzoliklar), oxirgi faollik.")
     public CompanyList companies() {
         record Raw(CompanyRow row, String schema) {}
+        boolean billing = admins.can(BILLING_VIEW);
         List<Raw> raw = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT c.id, c.name, c.tin, c.industry, c.status, c.created_at,
                                count(m.id) FILTER (WHERE m.status = 'ACTIVE'), max(m.last_used_at),
@@ -327,7 +328,7 @@ class PlatformController {
                 .query((rs, n) -> new Raw(new CompanyRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getTimestamp(6).toInstant(), rs.getLong(7), rs.getTimestamp(8) == null ? null : rs.getTimestamp(8).toInstant(),
                         rs.getString(9), rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant(), null, null,
-                        rs.getObject(12) == null ? null : rs.getLong(12)), rs.getString(11)))
+                        !billing || rs.getObject(12) == null ? null : rs.getLong(12)), rs.getString(11)))
                 .list());
         List<CompanyRow> rows = raw.stream().map(r -> {
             CompanyRow c = r.row();
@@ -408,7 +409,7 @@ class PlatformController {
         } catch (RuntimeException e) {
             // kompaniya «xonasi» hali tayyor emas yoki oʻqib boʻlmadi — karta baribir ochiladi
         }
-        return new CompanyCard(row, meta.schema(), meta.createdBy(), branches, active, auditRows(id, null, 20));
+        return new CompanyCard(row, meta.schema(), meta.createdBy(), branches, active, auditRows(id, null, 20, admins.can(BILLING_VIEW)));
     }
 
     @GetMapping("/audit")
@@ -418,7 +419,7 @@ class PlatformController {
             @RequestParam(required = false) Long companyId,
             @RequestParam(defaultValue = "50") int limit) {
         int size = Math.clamp(limit, 1, 200);
-        List<PlatformAuditRow> rows = auditRows(companyId, beforeId, size + 1);
+        List<PlatformAuditRow> rows = auditRows(companyId, beforeId, size + 1, admins.can(BILLING_VIEW));
         Long next = null;
         if (rows.size() > size) {
             rows = rows.subList(0, size);
@@ -427,17 +428,28 @@ class PlatformController {
         return new PlatformAuditPage(List.copyOf(rows), next);
     }
 
-    private List<PlatformAuditRow> auditRows(Long companyId, Long beforeId, int limit) {
+    /** Hisob-kitob amallari (summalar bilan) — faqat {@code billing.view} egalariga. */
+    static final List<String> BILLING_ACTIONS = List.of("platform.invoiceCreate", "platform.invoiceAuto", "platform.invoiceCancel",
+            "platform.paymentManual", "platform.paymentRefund", "platform.billingExport");
+
+    private static final String BILLING_VIEW = "billing.view";
+
+    /** billing=false — hisob-kitob amallari chiqarilmaydi, avto-toʻxtatish tafsiloti (qarz summasi) — yashiriladi. */
+    private List<PlatformAuditRow> auditRows(Long companyId, Long beforeId, int limit, boolean billing) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
-                               (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e), p.ip
+                               CASE WHEN :billing OR p.action <> 'platform.autoSuspend' THEN
+                                   (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e) END,
+                               p.ip
                         FROM platform.platform_audit p
                         LEFT JOIN platform.account a ON a.id = p.account_id
                         LEFT JOIN platform.company c ON c.id = p.company_id
                         WHERE (CAST(:c AS BIGINT) IS NULL OR p.company_id = :c)
                           AND (CAST(:b AS BIGINT) IS NULL OR p.id < :b)
+                          AND (:billing OR p.action NOT IN (:billingActions))
                         ORDER BY p.id DESC LIMIT :l""")
                 .param("c", companyId).param("b", beforeId).param("l", limit)
+                .param("billing", billing).param("billingActions", BILLING_ACTIONS)
                 .query((rs, n) -> new PlatformAuditRow(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3), rs.getString(4),
                         rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8)))
                 .list());
