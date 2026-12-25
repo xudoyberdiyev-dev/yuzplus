@@ -7,7 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -216,6 +223,52 @@ class MobileAuthIT {
         assertThat(pushActive(login)).isTrue();
         mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone2)).andExpect(status().isNoContent());
         assertThat(pushActive(login)).isFalse();
+    }
+
+    /** Eskirgan (30 kun ishlatilmagan, bekor qilinmagan) boshqa token «faol seans» sanalmaydi — push oʻchadi. */
+    @Test
+    void idleOtherTokenDoesNotKeepPushAliveOnLogout() throws Exception {
+        String login = newEmployee("DRIVER", false);
+        token(login); // eski qurilma — keyin eskiradi
+        jdbc.sql("""
+                UPDATE mobile_device_token SET last_used_at = now() - interval '31 days'
+                WHERE employee_id = (SELECT id FROM employee WHERE login = :l)""").param("l", login).update();
+        String phone = token(login);
+        jdbc.sql("INSERT INTO device_token (employee_id, token, platform) SELECT id, :t, 'ANDROID' FROM employee WHERE login = :l")
+                .param("t", "ExponentPushToken[" + UUID.randomUUID() + "]").param("l", login).update();
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone)).andExpect(status().isNoContent());
+        assertThat(pushActive(login)).isFalse();
+    }
+
+    /** Ikki qurilmadan bir vaqtda chiqish: ikkalasi ham boshqasini «faol» deb koʻrib push yoqilgan qolmasin. */
+    @Test
+    void parallelLogoutFromTwoDevicesDisablesPush() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 5; i++) {
+                String login = newEmployee("DRIVER", false);
+                String phone1 = token(login);
+                String phone2 = token(login);
+                jdbc.sql("INSERT INTO device_token (employee_id, token, platform) SELECT id, :t, 'ANDROID' FROM employee WHERE login = :l")
+                        .param("t", "ExponentPushToken[" + UUID.randomUUID() + "]").param("l", login).update();
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<Integer>> done = new ArrayList<>();
+                for (String phone : List.of(phone1, phone2)) {
+                    done.add(pool.submit(() -> {
+                        start.await();
+                        return mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone))
+                                .andReturn().getResponse().getStatus();
+                    }));
+                }
+                start.countDown();
+                for (Future<Integer> f : done) {
+                    assertThat(f.get(30, TimeUnit.SECONDS)).isEqualTo(204);
+                }
+                assertThat(pushActive(login)).isFalse();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

@@ -23,6 +23,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import uz.yuzplus.TestcontainersConfig;
+import uz.yuzplus.identity.employee.Employees;
+import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantMigrations;
@@ -60,6 +62,9 @@ class CompanySessionsRolesIT {
 
     @Autowired
     TenantRoles roles;
+
+    @Autowired
+    Employees employees;
 
     @Test
     void companyRoleCannotTouchSessionTables() {
@@ -140,6 +145,136 @@ class CompanySessionsRolesIT {
         }
     }
 
+    /** Parolni oʻzi almashtirganda: ikkala kompaniyadagi push tokeni va Telegram bogʻlanishi ham bekor. */
+    @Test
+    void passwordChangeDisablesPushAndTelegramInAllCompanies() throws Exception {
+        Tenant b = company();
+        try {
+            Shared s = shared(b, "pp-x");
+            Cookie a1 = login(s.login());
+            mvc.perform(post("/api/auth/password").with(csrf()).cookie(a1).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026-x\"}"))
+                    .andExpect(status().is2xxSuccessful());
+            assertAllEnded(s, b);
+        } finally {
+            drop(b);
+        }
+    }
+
+    /** Admin (servis) parolni tiklaganda: ikkala kompaniyada push tokeni va Telegram bekor. */
+    @Test
+    void adminResetDisablesPushAndTelegramInAllCompanies() {
+        Tenant b = company();
+        try {
+            Shared s = shared(b, "pa-x");
+            long dirB = TenantContext.callAs(b, () -> jdbc.sql("""
+                    INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
+                    SELECT :l, 'Direktor B', id, :h, false FROM role WHERE code = 'DIRECTOR' RETURNING id""")
+                    .param("l", uniq("pa-d")).param("h", encoder.encode(PASSWORD)).query(Long.class).single());
+            TenantContext.runAs(b, () -> employees.resetPassword(new Actor(dirB, null, true), s.employeeB(), "Vaqtincha-2026-x", null));
+            assertAllEnded(s, b);
+        } finally {
+            drop(b);
+        }
+    }
+
+    /** Platforma orqali tiklash (PlatformAccessController — imtiyozli blokda): ikkala kompaniyada bekor. */
+    @Test
+    void platformResetDisablesPushAndTelegramInAllCompanies() {
+        Tenant b = company();
+        try {
+            Shared s = shared(b, "pr-x");
+            int n = TenantContext.callPlatform(() -> jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'REPLACED')")
+                    .param("a", s.account()).query(Integer.class).single());
+            assertThat(n).isEqualTo(2); // qaytariladigan son — faqat mobil kirish tokenlari (avvalgidek)
+            assertAllEnded(s, b);
+        } finally {
+            drop(b);
+        }
+    }
+
+    /** Kompaniya rolida chaqirilsa — faqat shu kompaniya: boshqa kompaniyadagi push tokeni va Telegram oʻzgarmaydi. */
+    @Test
+    void companyRoleRevokeKeepsOtherCompanyPushAndTelegram() {
+        Tenant b = company();
+        try {
+            Shared s = shared(b, "pc-x");
+            int n = TenantContext.callAs(b, () -> jdbc.sql("SELECT platform.revoke_account_tokens(:a, 'ADMIN')")
+                    .param("a", s.account()).query(Integer.class).single());
+            assertThat(n).isEqualTo(1);
+            assertThat(TenantContext.callAs(b, () -> pushActive(s.pushB()))).isFalse();
+            assertThat(TenantContext.callAs(b, () -> telegramLinks(s.employeeB()))).isZero();
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> pushActive(s.pushA()))).isTrue();
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> revoked(s.tokenA()))).isFalse();
+            assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> telegramLinks(s.employeeA()))).isEqualTo(2);
+            assertThat(routes(s.chatA())).isEqualTo(1L);
+        } finally {
+            drop(b);
+        }
+    }
+
+    private record Shared(String login, long account, long employeeA, long employeeB, String tokenA, String tokenB, String pushA,
+            String pushB, long chatA, long chatB) {}
+
+    /** Ikki kompaniyali hisob: har birida mobil kirish tokeni, push tokeni va Telegram bogʻlanishi (+ bogʻlash kodi). */
+    private Shared shared(Tenant b, String prefix) {
+        String login = uniq(prefix);
+        long employeeA = employee(login, "OPERATOR", branch());
+        long account = accountOf(login);
+        long employeeB = sharedEmployee(b, login, account, TenantContext.callAs(b, this::branch));
+        String tokenA = TenantContext.callAs(Tenant.DEFAULT, () -> mobileToken(employeeA));
+        String tokenB = TenantContext.callAs(b, () -> mobileToken(employeeB));
+        String pushA = TenantContext.callAs(Tenant.DEFAULT, () -> pushToken(employeeA));
+        String pushB = TenantContext.callAs(b, () -> pushToken(employeeB));
+        long chatA = TenantContext.callAs(Tenant.DEFAULT, () -> telegram(employeeA));
+        long chatB = TenantContext.callAs(b, () -> telegram(employeeB));
+        assertThat(routes(chatA) + routes(chatB)).isEqualTo(2L);
+        return new Shared(login, account, employeeA, employeeB, tokenA, tokenB, pushA, pushB, chatA, chatB);
+    }
+
+    private void assertAllEnded(Shared s, Tenant b) {
+        assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> revoked(s.tokenA()))).isTrue();
+        assertThat(TenantContext.callAs(b, () -> revoked(s.tokenB()))).isTrue();
+        assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> pushActive(s.pushA()))).isFalse();
+        assertThat(TenantContext.callAs(b, () -> pushActive(s.pushB()))).isFalse();
+        assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> telegramLinks(s.employeeA()))).isZero();
+        assertThat(TenantContext.callAs(b, () -> telegramLinks(s.employeeB()))).isZero();
+        assertThat(routes(s.chatA()) + routes(s.chatB())).isZero();
+    }
+
+    private String pushToken(long employee) {
+        String token = "ExponentPushToken[" + UUID.randomUUID() + "]";
+        jdbc.sql("INSERT INTO device_token (employee_id, token, platform) VALUES (:e, :t, 'ANDROID')")
+                .param("e", employee).param("t", token).update();
+        return token;
+    }
+
+    private boolean pushActive(String token) {
+        return jdbc.sql("SELECT active FROM device_token WHERE token = :t").param("t", token).query(Boolean.class).single();
+    }
+
+    /** Telegram bogʻlanishi va bogʻlash kodi; chat id qaytadi. */
+    private long telegram(long employee) {
+        long chat = 7_000_000_000L + ThreadLocalRandom.current().nextLong(999_999_999L);
+        jdbc.sql("INSERT INTO employee_telegram (employee_id, chat_id) VALUES (:e, :c)").param("e", employee).param("c", chat).update();
+        jdbc.sql("INSERT INTO telegram_link_code (code, employee_id, expires_at) VALUES (:k, :e, now() + interval '1 hour')")
+                .param("k", UUID.randomUUID().toString().replace("-", "")).param("e", employee).update();
+        return chat;
+    }
+
+    /** Xodimning Telegram bogʻlanishlari + bogʻlash kodlari soni. */
+    private int telegramLinks(long employee) {
+        return jdbc.sql("""
+                SELECT (SELECT count(*) FROM employee_telegram WHERE employee_id = :e)
+                     + (SELECT count(*) FROM telegram_link_code WHERE employee_id = :e)""")
+                .param("e", employee).query(Integer.class).single();
+    }
+
+    private long routes(long chat) {
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT count(*) FROM platform.telegram_route WHERE chat_id = :c")
+                .param("c", chat).query(Long.class).single());
+    }
+
     /** Login oʻzgarsa boshqa qurilmalardagi seanslar yangi login bilan topiladi («Faol sessiyalar», «boshqalarini tugatish»). */
     @Test
     void loginChangeRenamesOtherSessions() throws Exception {
@@ -203,6 +338,7 @@ class CompanySessionsRolesIT {
     private void drop(Tenant t) {
         TenantContext.runPlatform(() -> {
             jdbc.sql("DELETE FROM platform.device_route WHERE company_id = :c").param("c", t.companyId()).update();
+            jdbc.sql("DELETE FROM platform.telegram_route WHERE company_id = :c").param("c", t.companyId()).update();
             jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", t.companyId()).update();
             jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", t.companyId()).update();
             jdbc.sql("DROP SCHEMA " + t.schema() + " CASCADE").update();
