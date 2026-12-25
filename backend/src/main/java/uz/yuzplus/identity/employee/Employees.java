@@ -23,6 +23,7 @@ import uz.yuzplus.finance.CashierAssignments;
 import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.tenant.TenantRoles;
 import uz.yuzplus.shared.text.Phones;
+import uz.yuzplus.identity.role.PrivilegedPermissions;
 import uz.yuzplus.identity.security.PasswordPolicy;
 import uz.yuzplus.inventory.Warehouses;
 import uz.yuzplus.shared.audit.AuditEntry;
@@ -449,10 +450,8 @@ public class Employees {
         List<String> keys = jdbc.sql("""
                 SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
                 JOIN permission p ON p.key = rp.permission_key
-                WHERE r.code = :c AND p.kind <> 'view'
-                  AND (p.grp IN ('money', 'admin') OR p.lock_kind IN ('dir', 'top') OR rp.permission_key IN (:s))
-                ORDER BY 1""")
-                .param("c", e.roleCode()).param("s", SENSITIVE).query(String.class).list();
+                WHERE r.code = :c""" + " AND " + PrivilegedPermissions.CONDITION + " ORDER BY 1")
+                .param("c", e.roleCode()).param("sensitive", PrivilegedPermissions.SENSITIVE).query(String.class).list();
         if (keys.contains("staff.edit") || !g.permissions().containsAll(keys)) {
             throw YuzplusException.forbidden("employee.credentialsDirectorOnly");
         }
@@ -465,9 +464,6 @@ public class Employees {
 
     /** XV-2: kim rol beryapti — Direktormi va oʻz ruxsatlari. {@code null} — tekshiruvsiz (ichki: birinchi sozlash). */
     public record Grantor(boolean director, Set<String> permissions) {}
-
-    /** XV-2: shu kalitlar boʻlgan rolni faqat oʻzida ham shu kalit bor xodim beradi (imtiyozni oshirmaslik). */
-    static final Set<String> SENSITIVE = Set.of("roles.view", "roles.edit", "staff.edit", "settings.edit", "settings.security", "prices.cost");
 
     /**
      * XV-2: Direktor / Bosh administrator rolini — faqat Direktor; «Barcha filiallar» doirali rolni — faqat Direktor;
@@ -487,10 +483,8 @@ public class Employees {
         List<String> keys = jdbc.sql("""
                 SELECT rp.permission_key FROM role_permission rp JOIN role r ON r.id = rp.role_id
                 JOIN permission p ON p.key = rp.permission_key
-                WHERE r.code = :c AND (rp.permission_key IN (:s) OR p.lock_kind = 'dir'
-                    OR (p.kind <> 'view' AND (p.grp IN ('money', 'admin') OR p.lock_kind = 'top')))
-                ORDER BY 1""")
-                .param("c", roleCode).param("s", SENSITIVE).query(String.class).list();
+                WHERE r.code = :c""" + " AND " + PrivilegedPermissions.CONDITION + " ORDER BY 1")
+                .param("c", roleCode).param("sensitive", PrivilegedPermissions.SENSITIVE).query(String.class).list();
         for (String k : keys) {
             if (!g.permissions().contains(k)) {
                 throw YuzplusException.forbidden("employee.roleExceedsOwn", k);

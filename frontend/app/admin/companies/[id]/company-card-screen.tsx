@@ -61,7 +61,9 @@ export function CompanyCardScreen({ id }: { id: number }) {
   const me = usePlatformMe();
   const unauthorized = me.error instanceof ApiError && (me.error.isUnauthorized || me.error.isForbidden);
   const card = useCompanyCard(id, me.isSuccess);
-  const tariffs = useTariffs(me.isSuccess);
+  // Tariflar — faqat «tariffs.view» (server ham 403); usiz limitlar «—», tarif nomi oʻrniga kodi
+  const canTariffs = hasPlatformPermission(me.data, "tariffs.view");
+  const tariffs = useTariffs(me.isSuccess && canTariffs);
   const [tab, setTab] = useState<Tab>("overview");
   const [dialog, setDialog] = useState<Dialog>(null);
   // «hozir» — render paytida emas, bir marta (sof render; sinov qolgan kunlari uchun)
@@ -132,7 +134,7 @@ export function CompanyCardScreen({ id }: { id: number }) {
                 {tariffs.isError ? (
                   <ErrorState title={t("tariffsError")} error={tariffs.error} onRetry={() => void tariffs.refetch()} />
                 ) : null}
-                <CompanyOverview card={card.data} plan={plan} tariffsLoading={tariffs.isPending} />
+                <CompanyOverview card={card.data} plan={plan} tariffsLoading={canTariffs && tariffs.isPending} />
               </>
             ) : current === "billing" ? (
               <CompanyBilling

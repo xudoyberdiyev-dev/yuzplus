@@ -98,6 +98,34 @@ class RoleChangeGuardIT {
         assertThat(roleOf(acc)).isEqualTo("OPERATOR");
     }
 
+    /** XV-2: rol berish va rol matritsasi bir xil imtiyozli kalitlar roʻyxatiga tayanadi (tasdiqlash amali — beruvchida boʻlishi shart). */
+    @Test
+    void approveKeyRoleNeedsGrantorKey() throws Exception {
+        long b = branch();
+        String hr = "AK_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long hrRole = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", hr).param("n", "AK " + hr).query(Long.class).single();
+        String target = hr + "_T";
+        long targetRole = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", target).param("n", "AK " + target).query(Long.class).single();
+        for (String k : new String[] {"staff.view", "staff.edit", "orders.view"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", hrRole).param("k", k).update();
+        }
+        for (String k : new String[] {"orders.view", "orders.check"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", targetRole).param("k", k).update();
+        }
+        String hrLogin = uniq("ak-h");
+        employee(hrLogin, hr, b);
+        String create = """
+                {"login":"%s","lastName":"Karimov","firstName":"Jasur","roleCode":"%s","branchId":%d,"temporaryPassword":"Abcdefgh23"}""";
+        mvc.perform(json(post("/api/employees"), login(hrLogin), create.formatted(uniq("ak."), target, b)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("employee.roleExceedsOwn"));
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'orders.check')").param("r", hrRole).update();
+        mvc.perform(json(post("/api/employees"), login(hrLogin), create.formatted(uniq("ak."), target, b)))
+                .andExpect(status().isCreated());
+    }
+
     @Test
     void telegramLinkEndsWithCredentialChanges() throws Exception {
         String dir = uniq("tg-d");
