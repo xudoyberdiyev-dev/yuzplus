@@ -379,5 +379,56 @@
     "note": "Izoh",
     "lines": "Qatorlar",
     "moreLines": "Yana {n} ta qator — «Toʻliq ochish»da"
+  },
+  "markingCodes": {
+    "title": "Markirovka kodlari",
+    "about": "Taʼminotchi kodlar faylini yuklang yoki har qadoqni skanerlang. Kodlar qoldiqqa taʼsir qilmaydi; markirovkada kirimda yoʻq kod faqat ogohlantirish beradi.",
+    "progress": "{codes} / {qty} kod",
+    "scanLabel": "Kodni skanerlang",
+    "scanHint": "Skaner kodni yozib, Enter bosadi",
+    "file": "Fayldan yuklash",
+    "added": "Kod qoʻshildi",
+    "addFailed": "Kod qoʻshilmadi. Qayta skanerlang.",
+    "fileDone": "Fayldan {n} ta kod qoʻshildi",
+    "fileRejected": "{n} ta kod qabul qilinmadi — sabablari roʻyxatda",
+    "fileFailed": "Fayl oʻqilmadi",
+    "fileFailedHint": "Faylni .xlsx yoki .csv koʻrinishida, «kod» ustuni bilan qayta yuklang.",
+    "fileErrors": "Qabul qilinmagan kodlar: {n}",
+    "row": "{n}-qator",
+    "emptyTitle": "Kodlar hali kiritilmagan",
+    "emptyHint": "Qadoqni skanerlang yoki taʼminotchi faylini yuklang.",
+    "emptyHintRead": "Kodlarni kirimni qabul qiluvchi omborchi kiritadi.",
+    "col": {
+      "code": "Kod",
+      "product": "Mahsulot",
+      "batch": "Partiya",
+      "status": "Holat",
+      "source": "Manba",
+      "createdAt": "Kiritildi",
+      "actions": "Amal"
+    },
+    "status": {
+      "IN_STOCK": "Omborda",
+      "RESERVED": "Zaxirada",
+      "SHIPPED_CUSTOMER": "Mijozga chiqdi",
+      "SHIPPED_RESERVE": "Zaxira kodlarga chiqdi",
+      "RETURNED": "Qaytdi",
+      "VOID": "Bekor qilingan"
+    },
+    "source": {
+      "SCAN": "Skaner",
+      "FILE": "Fayl"
+    },
+    "remove": "Olib tashlash",
+    "removeTitle": "Kodni kirimdan olib tashlash",
+    "removed": "Kod olib tashlandi",
+    "draftHint": "Kodlar tovar sanalib, kirim qabul qilingandan keyin kiritiladi.",
+    "search": "Kod boʻyicha qidirish",
+    "searchPlaceholder": "Kod yoki seriya",
+    "statusFilter": "Holat",
+    "allStatuses": "Barcha holatlar",
+    "refreshFailed": "Roʻyxat yangilanmadi — internetni tekshirib, sahifani qayta oching.",
+    "productDone": "{codes} / {qty} kod — hammasi kiritildi",
+    "productLeft": "{codes} / {qty} kod — yana {left} ta kiriting"
   }
 }

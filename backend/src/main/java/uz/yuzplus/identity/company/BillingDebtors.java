@@ -173,7 +173,12 @@ class BillingDebtors {
             return;
         }
         LocalDate today = billing.today();
-        warn(today);
+        try {
+            warn(today);
+        } catch (RuntimeException e) {
+            // xabar bosqichidagi xato avto-toʻxtatishni toʻxtatmaydi (shaxsiy maʼlumot logga yozilmaydi)
+            log.warn("Avto-toʻxtatish: ogohlantirish xabarlari tayyorlanmadi ({})", e.getClass().getSimpleName());
+        }
         int n = run(today);
         if (n > 0) {
             log.info("Avto-toʻxtatish: {} ta kompaniya toʻxtatildi", n);
@@ -191,14 +196,25 @@ class BillingDebtors {
             if (!Stage.WARNING.name().equals(d.stage()) || d.suspendOn() == null) {
                 continue;
             }
-            events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.SUSPEND_WARNING, d.companyId(),
-                    "SUSPEND_WARNING:" + d.companyId() + ":" + d.suspendOn(),
-                    Map.of("hisob_faktura_raqami", d.oldestInvoiceNumber(), "summa", MessageTexts.money(new BigDecimal(d.debt())),
-                            "toxtatish_sanasi", MessageTexts.date(d.suspendOn()),
-                            "qolgan_kun", String.valueOf(ChronoUnit.DAYS.between(today, d.suspendOn())))));
-            n++;
+            try {
+                events.publishEvent(warning(d, today));
+                n++;
+            } catch (RuntimeException e) {
+                // bitta kompaniyadagi xato qolganlarini va avto-toʻxtatishni toʻxtatmaydi; logda faqat ichki id va xato turi
+                log.warn("Avto-toʻxtatish ogohlantirishi: kompaniya {} — xabar tayyorlanmadi ({})", d.companyId(), e.getClass().getSimpleName());
+            }
         }
         return n;
+    }
+
+    static PlatformMessages.AutoMessage warning(BillingDebtor d, LocalDate today) {
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("hisob_faktura_raqami", d.oldestInvoiceNumber() == null ? "" : d.oldestInvoiceNumber());
+        values.put("summa", MessageTexts.money(new BigDecimal(d.debt())));
+        values.put("toxtatish_sanasi", MessageTexts.date(d.suspendOn()));
+        values.put("qolgan_kun", String.valueOf(ChronoUnit.DAYS.between(today, d.suspendOn())));
+        return new PlatformMessages.AutoMessage(MessageTemplate.SUSPEND_WARNING, d.companyId(),
+                "SUSPEND_WARNING:" + d.companyId() + ":" + d.suspendOn(), Map.copyOf(values));
     }
 
     /** Nomzodlar boʻyicha {@link #suspendIfDue}; bitta kompaniyadagi xato qolganlarini toʻxtatmaydi. */

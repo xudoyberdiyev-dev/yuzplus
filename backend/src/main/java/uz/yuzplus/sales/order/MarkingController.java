@@ -270,7 +270,7 @@ class MarkingController {
         for (int i = 0; i < out.size(); i++) {
             OrderMarking.ImportOutcome o = out.get(i);
             rows.add(new MarkImportRow(codes.get(i).row(), o.code(), o.ok(), o.productName(), o.errorCode(),
-                    o.ok() ? null : texts.getIn(locale, o.errorCode(), o.errorArgs())));
+                    o.ok() ? null : texts.getIn(locale, o.errorCode(), o.errorArgs()), o.warning()));
         }
         int ok = (int) out.stream().filter(OrderMarking.ImportOutcome::ok).count();
         return new MarkImportResult(apply, out.size(), ok, out.size() - ok, rows, apply ? marking.get(a, id) : null);

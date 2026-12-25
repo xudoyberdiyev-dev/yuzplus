@@ -944,13 +944,10 @@ class Trips {
                 driverShortage.toString(), settled.advance().toString(), settled.expenses().toString(), settled.cashOps());
     }
 
-    /** «O'zi olib ketadi»: mijoz tovarni olib chiqdi — sotuv va HF, «Yo'lda» (SPEC 5.2). */
+    /** «O'zi olib ketadi»: mijoz tovarni olib chiqdi — sotuv va HF, so'ng «Yetkazildi» (SPEC 5.2; bir tranzaksiyada). */
     @Transactional
     String handover(Actor actor, long orderId) {
-        if (!dispatch.isPickup(orderId)) {
-            throw YuzplusException.badRequest("trip.notPickup");
-        }
-        return dispatch.ship(actor, orderId, null);
+        return dispatch.pickedUp(actor, orderId);
     }
 
     private static final String SUMMARY = """

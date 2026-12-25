@@ -38,6 +38,9 @@ describe("toCyrillic", () => {
 
   it("ICU argument va tanlov kalitlarini oʻzgartirmaydi", () => {
     expect(toCyrillic("{count} ta oʻqilmagan")).toBe("{count} та ўқилмаган");
+    expect(toCyrillic("Havola https://100plus.uz yoki tolov_havolasi (…_havolasi)")).toBe(
+      "Ҳавола https://100plus.uz ёки tolov_havolasi (…_havolasi)",
+    );
     // t.rich teglari oʻgirilmaydi
     expect(toCyrillic("Omborda <b>{n} ta</b> bor, <money>summa</money>")).toBe("Омборда <b>{n} та</b> бор, <money>сумма</money>");
     expect(toCyrillic("{n, plural, one {# ta yangi} other {# ta yangi}}")).toBe("{n, plural, one {# та янги} other {# та янги}}");

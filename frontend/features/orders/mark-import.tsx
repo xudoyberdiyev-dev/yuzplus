@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleX, Download, FileSpreadsheet } from "lucide-react";
+import { CircleCheck, CircleX, Download, FileSpreadsheet, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
 import { codeCheckKey } from "@/features/integrations/asl-code-check";
+import { markingWarningKey } from "@/features/receipts/marking-codes-model";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -58,6 +59,7 @@ export function MarkImportButton({ orderId }: { orderId: number }) {
 
 function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
   const t = useTranslations("orders.markImport");
+  const tm = useTranslations("orders.marking");
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -180,9 +182,17 @@ function MarkImportDialog({ orderId, onClose }: { orderId: number; onClose: () =
                       </td>
                       <td className="px-3 py-2">
                         {r.ok ? (
-                          <span className="inline-flex items-center gap-1.5 text-success">
-                            <CircleCheck size={14} strokeWidth={1.5} aria-hidden /> {r.productName ?? t("accepted")}
-                          </span>
+                          <>
+                            <span className="inline-flex items-center gap-1.5 text-success">
+                              <CircleCheck size={14} strokeWidth={1.5} aria-hidden /> {r.productName ?? t("accepted")}
+                            </span>
+                            {markingWarningKey(r.warning) ? (
+                              <span className="mt-1 flex items-start gap-1.5 text-caption text-warning">
+                                <TriangleAlert size={14} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden />
+                                {tm(markingWarningKey(r.warning) ?? "notInRegistry")}
+                              </span>
+                            ) : null}
+                          </>
                         ) : (
                           <span className="inline-flex items-start gap-1.5 text-danger">
                             <CircleX size={14} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden /> {r.error ?? r.errorCode}
