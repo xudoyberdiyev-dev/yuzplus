@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { saplaynFinish } from "./saplayn";
 
 /**
  * Sinovchi xodim — 1-ssenariy: toʻliq savdo zanjiri, har qadam oʻz roli bilan va UI orqali.
@@ -359,12 +360,7 @@ test("Ombor: vaqt → yigʻish (picker.1) → markirovka 5 kod (marker.1) → hi
     await scan.press("Enter");
   }
   await expect(other.getByText(`${SOLD} / ${SOLD}`).first()).toBeVisible();
-  const finish = other.getByRole("button", { name: "Saplaynʼda tekshirildi — yakunlash" });
-  const download = other.waitForEvent("download");
-  await other.getByRole("button", { name: "Excelʼga chiqarish" }).click();
-  await download;
-  await other.getByRole("checkbox", { name: /Saplaynʼda tekshirdim/ }).check();
-  await finish.click();
+  await saplaynFinish(other);
   await expect(other.getByText("Markirovka yakunlandi").first()).toBeVisible();
   await other.close();
 
