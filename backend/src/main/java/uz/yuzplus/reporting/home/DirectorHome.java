@@ -421,7 +421,7 @@ class DirectorHome {
     }
 
     /** Sof savdo: o'tkazilgan sotuv (bekor qilingan — yetkazilmagan — kirmaydi) − qaytarishlar, davr sanasi bo'yicha. */
-    private List<Amount> salesByPayment(LocalDate f, LocalDate t, Long branchId) {
+    List<Amount> salesByPayment(LocalDate f, LocalDate t, Long branchId) {
         return jdbc.sql("""
                 SELECT branch_id, kind, sum(amount) AS amount FROM (
                     SELECT s.branch_id, o.payment_type AS kind, s.total AS amount
@@ -686,7 +686,7 @@ class DirectorHome {
         return list.stream().filter(a -> a.branchId() == branchId).toList();
     }
 
-    private static Money byPaymentTotal(List<Amount> list) {
+    static Money byPaymentTotal(List<Amount> list) {
         Money total = Money.ZERO;
         for (Amount a : list) {
             total = total.plus(m(a.amount()));
