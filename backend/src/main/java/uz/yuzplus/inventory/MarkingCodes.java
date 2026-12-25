@@ -1,5 +1,6 @@
 package uz.yuzplus.inventory;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -8,6 +9,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
+import uz.yuzplus.shared.settings.SettingKey;
+import uz.yuzplus.shared.settings.SystemSettings;
 
 /**
  * MK1: kirimdagi markirovka kodlari reyestri — boshqa modullar uchun ochiq API (sales: markirovka skanerlash; purchasing: kirimni
@@ -42,10 +45,121 @@ public class MarkingCodes {
 
     private final JdbcClient jdbc;
     private final Features features;
+    private final SystemSettings settings;
 
-    public MarkingCodes(JdbcClient jdbc, Features features) {
+    public MarkingCodes(JdbcClient jdbc, Features features, SystemSettings settings) {
         this.jdbc = jdbc;
         this.features = features;
+        this.settings = settings;
+    }
+
+    /**
+     * MK2 qatʼiy rejim: sozlama «Kirimda yoʻq kod markirovkadan oʻtmaydi» ({@code markingStrictCodes}, standart oʻchiq) va
+     * «Yangi imkoniyatlar» kaliti yoqilgan. Oʻchiq — MK1 ogohlantirish rejimi oʻzgarmaydi.
+     */
+    public boolean strict() {
+        return features.isOn(Feature.NEW_FEATURES) && settings.value(SettingKey.markingStrictCodes).signum() > 0;
+    }
+
+    /**
+     * MK2: qatʼiy rejimda «kodsiz qoldiq» hisobi uchun filial × mahsulot boʻyicha tranzaksiya qulfi (oʻsish tartibida — deadlock
+     * yoʻq). Reyestr qatorlari qulfidan OLDIN olinadi: parallel markirovkachilar oxirgi kodsiz donani ikki marta ishlatmaydi.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockUncoded(long branchId, Collection<Long> productIds) {
+        for (long p : productIds.stream().distinct().sorted().toList()) {
+            jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('marking-uncoded:' || :b || ':' || :p)::bigint # yuzplus_lock_salt())")
+                    .param("b", branchId).param("p", p).query((rs, n) -> 1).list();
+        }
+    }
+
+    /**
+     * MK2: kirimdagi kodlar yoki qoldiq oʻzgaradigan yoʻllar (kod qoʻshish / olib tashlash, kirimni bekor qilish) ham markirovkadagi
+     * «kodsiz qoldiq» hisobi bilan bir xil qulfni oladi — qatʼiy rejimda parallel skaner eskirgan hisob bilan oʻtib ketmasin.
+     * Qatʼiy rejim oʻchiq — hech narsa. Reyestr qatorlari va qoldiq qulflaridan OLDIN chaqiriladi.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockUncodedForReceipt(long receiptId) {
+        if (!strict()) {
+            return;
+        }
+        record BranchProduct(long branchId, long productId) {}
+        List<BranchProduct> rows = jdbc.sql("""
+                SELECT DISTINCT r.branch_id, l.product_id FROM receipt_line l JOIN receipt r ON r.id = l.receipt_id WHERE r.id = :r""")
+                .param("r", receiptId)
+                .query((rs, n) -> new BranchProduct(rs.getLong("branch_id"), rs.getLong("product_id"))).list();
+        if (!rows.isEmpty()) {
+            lockUncoded(rows.getFirst().branchId(), rows.stream().map(BranchProduct::productId).toList());
+        }
+    }
+
+    /**
+     * MK2 «kodsiz qoldiq» uchun umumiy SQL ({@link #uncodedLeft} va «Kodlar qoldigʻi» hisoboti bir xil hisoblaydi): hali sotilmagan
+     * buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham) — filial × mahsulot boʻyicha.
+     */
+    public static final String ACTIVE_ORDER_UNITS = """
+            SELECT o.branch_id, l.product_id, sum(m.units) AS n FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
+            JOIN sales_order o ON o.id = l.order_id
+            WHERE m.status = 'ACTIVE' AND m.kind <> 'A'
+              AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')
+              AND NOT EXISTS (SELECT 1 FROM sales_return_pending rp WHERE rp.order_id = o.id AND rp.received_at IS NULL)
+            GROUP BY o.branch_id, l.product_id""";
+
+    /** Kodsiz qoldiq formulasi (umumiy): qoldiq − «Omborda»/«Zaxirada» kodlar − faol buyurtma donalari. Manfiy boʻlishi mumkin. */
+    public static long uncoded(long stock, long inStock, long reserved, long activeOrderUnits) {
+        return stock - inStock - reserved - activeOrderUnits;
+    }
+
+    /**
+     * MK2: filialdagi mahsulotning «kodsiz qoldigʻi» (MK1 dan oldingi yoki kodi kiritilmagan kirim): tizimdagi qoldiq − reyestrda
+     * «Omborda»/«Zaxirada» kodlar − hali sotilmagan buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham; joriy skaner
+     * ham kiradi). Tovar sotuv oʻtkazilguncha qoldiqda turadi, shuning uchun markirovkadagi donalar ayriladi. Quti (SSCC) kodlari
+     * hisobga olinmaydi (ichidagi donalar MK3 gacha reyestrda «Omborda» qoladi — ikki marta ayirilmasin). Manfiy — kodsiz dona
+     * qolmagan.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long uncodedLeft(long branchId, long productId) {
+        return jdbc.sql("""
+                SELECT (SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE branch_id = :b AND product_id = :p) AS stock,
+                       (SELECT count(*) FROM marking_code WHERE branch_id = :b AND product_id = :p AND status = 'IN_STOCK') AS in_stock,
+                       (SELECT count(*) FROM marking_code WHERE branch_id = :b AND product_id = :p AND status = 'RESERVED') AS reserved,
+                       (SELECT coalesce(sum(a.n), 0) FROM (""" + ACTIVE_ORDER_UNITS + """
+                        ) a WHERE a.branch_id = :b AND a.product_id = :p) AS units""")
+                .param("b", branchId).param("p", productId)
+                .query((rs, n) -> uncoded(rs.getLong("stock"), rs.getLong("in_stock"), rs.getLong("reserved"), rs.getLong("units")))
+                .single();
+    }
+
+    /**
+     * MK2: qatʼiy rejim yoqilganda markirovkani yakunlashdan oldin buyurtmaning faol kodlari qayta tekshiriladi (rejim oʻchiq paytda
+     * qabul qilinganlari ham): quti (SSCC) kodi; reyestrdagi, lekin shu buyurtmaga «Mijozga chiqdi» boʻlmagan kod; reyestrda yoʻq
+     * kod — mahsulot kod bilan kuzatilsa va «kodsiz qoldiq» yetmasa. Qaytadi — shunday kodlar soni (0 — davom etish mumkin).
+     * Chaqiruvchi avval {@link #lockUncoded} oladi.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long strictViolations(long branchId, long orderId) {
+        long bad = jdbc.sql("""
+                SELECT count(*) FROM sales_order_mark m
+                WHERE m.order_id = :o AND m.status = 'ACTIVE'
+                  AND (m.kind = 'A' OR EXISTS (SELECT 1 FROM marking_code c WHERE c.gtin = m.gtin AND c.serial = m.serial
+                        AND c.status <> 'VOID' AND NOT (c.status = 'SHIPPED_CUSTOMER' AND c.order_id = :o)))""")
+                .param("o", orderId).query(Long.class).single();
+        record Unregistered(long productId, long marks) {}
+        List<Unregistered> rows = jdbc.sql("""
+                SELECT l.product_id, count(*) AS n FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
+                WHERE m.order_id = :o AND m.status = 'ACTIVE' AND m.kind <> 'A'
+                  AND NOT EXISTS (SELECT 1 FROM marking_code c WHERE c.gtin = m.gtin AND c.serial = m.serial AND c.status <> 'VOID')
+                  AND EXISTS (SELECT 1 FROM marking_code c WHERE c.branch_id = :b AND c.product_id = l.product_id AND c.status <> 'VOID')
+                GROUP BY l.product_id ORDER BY l.product_id""")
+                .param("o", orderId).param("b", branchId)
+                .query((rs, n) -> new Unregistered(rs.getLong("product_id"), rs.getLong("n"))).list();
+        for (Unregistered u : rows) {
+            long left = uncodedLeft(branchId, u.productId());
+            if (left < 0) {
+                bad += Math.min(u.marks(), -left);
+            }
+        }
+        return bad;
     }
 
     private record Row(long id, String status, Long orderId, long branchId) {}

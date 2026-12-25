@@ -8927,6 +8927,89 @@
         "tags" : [ "lapsed-customers" ]
       }
     },
+    "/api/marking/code-balance" : {
+      "get" : {
+        "description" : "Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.",
+        "operationId" : "markingCodeBalance",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeBalancePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "MK2: kodlar qoldigʻi — dori × filial × holat",
+        "tags" : [ "marking-codes" ]
+      }
+    },
+    "/api/marking/code-balance/export" : {
+      "get" : {
+        "description" : "Roʻyxat bilan bir xil filtr va filial doirasi; sarlavhalar foydalanuvchi tilida, sonlar — raqamli katak, oxirida jami. ≤ 50 000 qator.",
+        "operationId" : "markingCodeBalanceExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "MK2: kodlar qoldigʻi .xlsx",
+        "tags" : [ "marking-codes" ]
+      }
+    },
     "/api/marking/code-stock" : {
       "get" : {
         "description" : "Faqat kodi kiritilgan mahsulotlar. codesInStock — «Omborda»/«Zaxirada»; codesMarked — markirovkadan oʻtgan, buyurtma hali sotilmagan yoki sotuvi bekor qilinib tovar omborga qabul qilingan (tovar qoldiqda). q — dori nomi yoki (kamida 6 belgi) markirovka kodi. withoutCodes = qoldiq − codesInStock − codesMarked («kodsiz qoldiq», manfiy emas). Filial filtri serverda: barcha filiallarga ruxsati yoʻq xodim — faqat oʻz filiali.",
@@ -9158,6 +9241,72 @@
         },
         "summary" : "Kodlar faylining namunasi (.xlsx)",
         "tags" : [ "marking" ]
+      }
+    },
+    "/api/marking/inventory-counts/{id}/codes" : {
+      "get" : {
+        "description" : "Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Koʻr sanoqda «Sanoq» holatida inventory.openCount boʻlmasa kutilgan/topilmagan (expected, missing, missingTotal) yuborilmaydi — faqat skanerlangan kodlar va natijasi. Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.",
+        "operationId" : "inventoryCountCodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CountCodes"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "MK2: inventarizatsiya kod boʻyicha — solishtiruv",
+        "tags" : [ "marking-codes" ]
+      },
+      "post" : {
+        "description" : "Faqat «Sanoq» holatida; GS1 dona kodi; shu inventarizatsiyada takror — 409. Natija: MATCH — shu filialda «Omborda»/«Zaxirada», FOREIGN — boshqa filial yoki chiqib ketgan, UNKNOWN — reyestrda yoʻq. Qoldiqqa tegmaydi.",
+        "operationId" : "inventoryCountCodeScan",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkCodeAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CountCodeScanned"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "MK2: inventarizatsiyada bitta kod (skaner)",
+        "tags" : [ "marking-codes" ]
       }
     },
     "/api/marking/markers" : {
@@ -34546,6 +34695,123 @@
         },
         "required" : [ "accountId", "denominations" ]
       },
+      "CodeBalancePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CodeBalanceRow"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totals" : {
+            "$ref" : "#/components/schemas/CodeBalanceTotals"
+          }
+        },
+        "required" : [ "items", "total", "totals" ]
+      },
+      "CodeBalanceRow" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "excess" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inStock" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "marked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "returned" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shippedCustomer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shippedReserve" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stockQty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "withoutCodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "branchId", "branchName", "excess", "inStock", "marked", "productId", "productName", "reserved", "returned", "shippedCustomer", "shippedReserve", "stockQty", "withoutCodes" ]
+      },
+      "CodeBalanceTotals" : {
+        "type" : "object",
+        "properties" : {
+          "excess" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inStock" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "marked" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "returned" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shippedCustomer" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shippedReserve" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stockQty" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "withoutCodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "excess", "inStock", "marked", "reserved", "returned", "shippedCustomer", "shippedReserve", "stockQty", "withoutCodes" ]
+      },
       "CodeChange" : {
         "type" : "object",
         "properties" : {
@@ -35506,6 +35772,122 @@
           }
         },
         "required" : [ "amount", "count" ]
+      },
+      "CountCodeItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string",
+            "description" : "Skanerlangan kod natijasi; topilmagan kodda — boʻsh",
+            "enum" : [ "MATCH", "FOREIGN", "UNKNOWN" ]
+          },
+          "scannedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "id" ]
+      },
+      "CountCodeProduct" : {
+        "type" : "object",
+        "properties" : {
+          "expected" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Koʻr sanoqda (Sanoq, inventory.openCount yoʻq) — boʻsh"
+          },
+          "foreign" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "found" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Koʻr sanoqda — boʻsh"
+          },
+          "missing" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Koʻr sanoqda — boʻsh"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "unknown" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "foreign", "productId", "productName", "unknown" ]
+      },
+      "CountCodeScanned" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "result" : {
+            "type" : "string",
+            "enum" : [ "MATCH", "FOREIGN", "UNKNOWN" ]
+          }
+        },
+        "required" : [ "code", "id", "result" ]
+      },
+      "CountCodes" : {
+        "type" : "object",
+        "properties" : {
+          "missing" : {
+            "type" : "array",
+            "description" : "Kutilgan, lekin skanerlanmagan kodlar (eng koʻpi 200)",
+            "items" : {
+              "$ref" : "#/components/schemas/CountCodeItem"
+            }
+          },
+          "missingTotal" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Koʻr sanoqda — boʻsh"
+          },
+          "products" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CountCodeProduct"
+            }
+          },
+          "scanned" : {
+            "type" : "array",
+            "description" : "Oxirgi skanerlangan kodlar (eng koʻpi 200)",
+            "items" : {
+              "$ref" : "#/components/schemas/CountCodeItem"
+            }
+          },
+          "scannedTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "missing", "products", "scanned", "scannedTotal" ]
       },
       "CounterpartyDetail" : {
         "type" : "object",
@@ -55209,7 +55591,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -55219,7 +55601,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",

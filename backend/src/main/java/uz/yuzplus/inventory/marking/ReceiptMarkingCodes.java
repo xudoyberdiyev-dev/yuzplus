@@ -39,10 +39,12 @@ class ReceiptMarkingCodes {
 
     private final JdbcClient jdbc;
     private final AuditLog audit;
+    private final MarkingCodes markingCodes;
 
-    ReceiptMarkingCodes(JdbcClient jdbc, AuditLog audit) {
+    ReceiptMarkingCodes(JdbcClient jdbc, AuditLog audit, MarkingCodes markingCodes) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.markingCodes = markingCodes;
     }
 
     record Head(long id, String number, long branchId, String status) {}
@@ -211,6 +213,7 @@ class ReceiptMarkingCodes {
     @Transactional
     MarkCodeAdded addOne(Actor actor, long receiptId, String raw) {
         Head h = writable(actor, receiptId);
+        markingCodes.lockUncodedForReceipt(receiptId);
         Pending p = check(new Ctx(actor, h, List.of(raw)), raw);
         long id = write(actor, h, p, "SCAN").orElseThrow(() -> YuzplusException.conflict("markingCodes.duplicate", "—"));
         MarkCodeAdded a = new MarkCodeAdded(id, p.human(), p.productId(), p.line().productName());
@@ -229,6 +232,7 @@ class ReceiptMarkingCodes {
     @Transactional
     List<Outcome> addFile(Actor actor, long receiptId, List<MarkCodeFile.FileCode> codes) {
         Head h = writable(actor, receiptId);
+        markingCodes.lockUncodedForReceipt(receiptId);
         Ctx ctx = new Ctx(actor, h, codes.stream().map(MarkCodeFile.FileCode::code).toList());
         Outcome[] out = new Outcome[codes.size()];
         List<Integer> accepted = new ArrayList<>();
@@ -335,6 +339,7 @@ class ReceiptMarkingCodes {
     @Transactional
     void remove(Actor actor, long receiptId, long codeId, String reason) {
         Head h = writable(actor, receiptId);
+        markingCodes.lockUncodedForReceipt(receiptId);
         String status = jdbc.sql("SELECT status FROM marking_code WHERE id = :c AND receipt_id = :r AND status <> 'VOID' FOR UPDATE")
                 .param("c", codeId).param("r", receiptId).query(String.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));

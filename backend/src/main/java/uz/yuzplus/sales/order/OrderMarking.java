@@ -407,11 +407,25 @@ class OrderMarking {
     @Transactional
     ScanResult scan(Actor actor, long id, String raw, Long lineId, String gtin) {
         Head h = mineLocked(actor, id);
+        boolean strict = lockStrict(h);
         long markId = accept(actor, h, id, raw, lineId, gtin);
-        uz.yuzplus.inventory.MarkingCodes.ScanOutcome reg = registry(actor, h, markId);
+        uz.yuzplus.inventory.MarkingCodes.ScanOutcome reg = registry(actor, h, markId, strict);
         MarkWork w = work(id, actor);
         MarkCode accepted = w.codes().stream().filter(c -> c.id() == markId).findFirst().orElseThrow();
         return new ScanResult(accepted, w, warning(reg));
+    }
+
+    /**
+     * MK2: qatʼiy rejim yoqilgan boʻlsa — buyurtma mahsulotlari boʻyicha «kodsiz qoldiq» qulfi (reyestr qatorlaridan oldin).
+     * Qaytaradi: qatʼiy rejimmi.
+     */
+    private boolean lockStrict(Head h) {
+        if (!markingCodes.strict()) {
+            return false;
+        }
+        markingCodes.lockUncoded(h.branchId(), jdbc.sql("SELECT DISTINCT product_id FROM sales_order_line WHERE order_id = :o")
+                .param("o", h.id()).query(Long.class).list());
+        return true;
     }
 
     /** MK1 ogohlantirish kaliti: reyestrda yoʻq — {@code marking.notInRegistry}; boshqa filial / holat — {@code marking.registryMismatch}. */
@@ -427,7 +441,7 @@ class OrderMarking {
      * MK1: qabul qilingan dona kodi reyestrda boʻlsa — «Mijozga chiqdi»; boʻlmasa — faqat ogohlantirish natijasi. Quti (SSCC) kodlari
      * reyestrda yoʻq (MK3) — tekshirilmaydi.
      */
-    private uz.yuzplus.inventory.MarkingCodes.ScanOutcome registry(Actor actor, Head h, long markId) {
+    private uz.yuzplus.inventory.MarkingCodes.ScanOutcome registry(Actor actor, Head h, long markId, boolean strict) {
         record M(String gtin, String serial, String kind, long productId) {}
         M m = jdbc.sql("""
                 SELECT m.gtin, m.serial, m.kind, l.product_id FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id WHERE m.id = :m""")
@@ -435,9 +449,27 @@ class OrderMarking {
                 .query((rs, n) -> new M(rs.getString("gtin"), rs.getString("serial"), rs.getString("kind"), rs.getLong("product_id")))
                 .single();
         if ("A".equals(m.kind())) {
+            if (strict) {
+                // MK2 qatʼiy rejim: quti ichidagi donalar MK3 gacha reyestrda tekshirilmaydi — quti kodi qabul qilinmaydi
+                throw YuzplusException.conflict("marking.strict.box");
+            }
             return uz.yuzplus.inventory.MarkingCodes.ScanOutcome.UNTRACKED;
         }
-        return markingCodes.shippedToCustomer(h.branchId(), m.productId(), m.gtin(), m.serial(), h.id(), h.number(), actor.employeeId());
+        uz.yuzplus.inventory.MarkingCodes.ScanOutcome out =
+                markingCodes.shippedToCustomer(h.branchId(), m.productId(), m.gtin(), m.serial(), h.id(), h.number(), actor.employeeId());
+        if (strict) {
+            // MK2 qatʼiy rejim: reyestrda yoʻq kod — faqat «kodsiz qoldiq» qolgan boʻlsa (joriy dona ham hisobda). Mahsulot kodlari
+            // umuman kiritilmagan boʻlsa (UNTRACKED) — butun qoldiq kodsiz, oʻtadi. Boshqa filial / holatdagi kod (MISMATCH) — rad
+            // (qatʼiy rejim oʻchiq boʻlsa — MK1 dagidek faqat ogohlantirish).
+            if (out == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.MISMATCH) {
+                throw YuzplusException.conflict("marking.strict.mismatch");
+            }
+            if (out == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.NOT_IN_REGISTRY
+                    && markingCodes.uncodedLeft(h.branchId(), m.productId()) < 0) {
+                throw YuzplusException.conflict("marking.strict.notInRegistry");
+            }
+        }
+        return out;
     }
 
     /** Bitta qatorning natijasi (Excel'dan yuklash). */
@@ -451,6 +483,7 @@ class OrderMarking {
     @Transactional
     List<ImportOutcome> importCodes(Actor actor, long id, List<MarkingImport.FileCode> raws, boolean apply) {
         Head h = mineLocked(actor, id);
+        boolean strict = lockStrict(h);
         // MK1: reyestrdagi kodlar oldindan barqaror tartibda qulflanadi (fayl tartibida emas) — parallel soʻrovlar kutib qolmaydi
         List<List<String>> units = new ArrayList<>();
         for (MarkingImport.FileCode fc : raws) {
@@ -465,7 +498,7 @@ class OrderMarking {
             jdbc.sql("SAVEPOINT mark_import").update();
             try {
                 long markId = accept(actor, h, id, raw, null, fc.gtin());
-                String warning = warning(registry(actor, h, markId));
+                String warning = warning(registry(actor, h, markId, strict));
                 String product = jdbc.sql("""
                         SELECT p.name FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
                         JOIN product p ON p.id = l.product_id WHERE m.id = :m""")
@@ -745,6 +778,13 @@ class OrderMarking {
         }
         if (hasCodes && !verified) {
             throw YuzplusException.badRequest("marking.notVerified");
+        }
+        // MK2: qatʼiy rejimda rejim oʻchiq paytda qabul qilingan kodlar ham qayta tekshiriladi
+        if (hasCodes && lockStrict(head)) {
+            long bad = markingCodes.strictViolations(head.branchId(), id);
+            if (bad > 0) {
+                throw YuzplusException.conflict("marking.strict.finish", bad);
+            }
         }
         if (hasCodes) {
             for (uz.yuzplus.sales.MarkingCodeGate gate : codeGates) {
