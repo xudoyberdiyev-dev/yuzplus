@@ -32,7 +32,8 @@ class PermissionMatrixIT {
         assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(183);
         // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
         assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
-                .containsExactly("cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
+                .containsExactly("approvals.belowCost", "cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove",
+                        "shortage.writeOff");
         assertThat(of("DIRECTOR")).contains("cash.approve", "payments.ytApprove", "cash.supervise");
         assertThat(of("ADMIN")).contains("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
         assertThat(of("BRANCH_MANAGER")).contains("cash.view", "payments.view", "cash.supervise")

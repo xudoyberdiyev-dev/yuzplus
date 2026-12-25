@@ -215,8 +215,15 @@ class BelowCostApprovalIT {
     }
 
     private long draft(Cookie who, String body) throws Exception {
+        return draft(who, body, true);
+    }
+
+    /** {@code noCost} — javobda tannarx qiymati yoʻq (narx tannarxga teng boʻlgan holatda tekshirilmaydi). */
+    private long draft(Cookie who, String body, boolean noCost) throws Exception {
         MvcResult r = send(post("/api/orders"), who, body).andExpect(status().isCreated()).andReturn();
-        assertThat(r.getResponse().getContentAsString()).doesNotContain(COST);
+        if (noCost) {
+            assertThat(r.getResponse().getContentAsString()).doesNotContain(COST);
+        }
         return ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
@@ -263,7 +270,7 @@ class BelowCostApprovalIT {
                 .isEqualTo("NEAR_EXPIRY");
         assertThat(jdbc.sql("""
                 SELECT new_value->>'belowCostReason' FROM audit_log WHERE action = 'order.submit' AND entity_id = :id ORDER BY id DESC LIMIT 1""")
-                .param("id", doc).query(String.class).single()).isEqualTo("NEAR_EXPIRY");
+                .param("id", String.valueOf(doc)).query(String.class).single()).isEqualTo("NEAR_EXPIRY");
 
         // Filial rahbari tasdiqlay olmaydi; Tasdiqlar sahifasida ham tannarx yoʻq
         Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
@@ -327,7 +334,7 @@ class BelowCostApprovalIT {
 
         send(post("/api/orders/" + draft(operator, order(p, c, bonus, 3, null)) + "/submit"), operator, "")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
-        send(post("/api/orders/" + draft(operator, order(p, c, vat0eq, 3, null)) + "/submit"), operator, "")
+        send(post("/api/orders/" + draft(operator, order(p, c, vat0eq, 3, null), false) + "/submit"), operator, "")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
         send(post("/api/orders/" + draft(operator, order(p, c, vat0low, 3, null)) + "/submit"), operator, "")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
@@ -337,7 +344,7 @@ class BelowCostApprovalIT {
         mvc.perform(get("/api/orders/" + disc).cookie(operator)).andExpect(jsonPath("$.issues[*].code", hasItem("order.belowCost")));
         // QQS 12% bilan teng narx — past emas
         long vat12eq = product(p, "TP QQS teng", 12, "123.45", false, COST, false);
-        mvc.perform(get("/api/orders/" + draft(operator, order(p, c, vat12eq, 1, null))).cookie(operator))
+        mvc.perform(get("/api/orders/" + draft(operator, order(p, c, vat12eq, 1, null), false)).cookie(operator))
                 .andExpect(jsonPath("$.issues[*].code", not(hasItem("order.belowCost"))));
 
         // Kalit oʻchiq — hozirgidek (tekshiruv yoʻq)
@@ -371,7 +378,7 @@ class BelowCostApprovalIT {
         pool.shutdown();
         assertThat(codes.stream().filter(x -> x == 200).count()).isEqualTo(1);
         assertThat(codes).allMatch(x -> x == 200 || x == 409);
-        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.submit' AND entity_id = :id").param("id", doc)
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.submit' AND entity_id = :id").param("id", String.valueOf(doc))
                 .query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", doc).query(String.class).single())
                 .isEqualTo("PENDING_APPROVAL");

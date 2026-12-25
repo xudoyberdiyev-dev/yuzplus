@@ -13364,6 +13364,7 @@
     },
     "/api/orders/{id}/approve" : {
       "post" : {
+        "description" : "TK-9: tannarxdan past sotuv — Direktor yoki approvals.belowCost (Bosh admin).",
         "operationId" : "approve_4",
         "parameters" : [ {
           "in" : "path",
@@ -14488,6 +14489,15 @@
             "format" : "int64"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubmitRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -46008,6 +46018,18 @@
       "OrderApproval" : {
         "type" : "object",
         "properties" : {
+          "belowCost" : {
+            "type" : "boolean",
+            "description" : "TK-9: sotuv narxi tannarxdan past — Direktor/Bosh admin tasdigʻi (tannarx qiymati berilmaydi)"
+          },
+          "belowCostNote" : {
+            "type" : "string",
+            "description" : "TK-9: «Boshqa» sabab izohi"
+          },
+          "belowCostReason" : {
+            "type" : "string",
+            "description" : "TK-9: operator sababi — NEAR_EXPIRY, PROMO, REGULAR, OTHER"
+          },
           "blocked" : {
             "type" : "boolean"
           },
@@ -46089,7 +46111,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "blocked", "branchCode", "branchId", "createdBy", "customer", "customerId", "debt", "id", "level", "lines", "mine", "number", "overdue", "overdueDays", "reasons", "submittedAt", "total", "waitMinutes" ]
+        "required" : [ "belowCost", "blocked", "branchCode", "branchId", "createdBy", "customer", "customerId", "debt", "id", "level", "lines", "mine", "number", "overdue", "overdueDays", "reasons", "submittedAt", "total", "waitMinutes" ]
       },
       "OrderContractRequest" : {
         "type" : "object",
@@ -56035,6 +56057,10 @@
             "type" : "string",
             "description" : "Kim tasdiqlaydi: «Filial rahbari» / «Direktor»"
           },
+          "belowCost" : {
+            "type" : "boolean",
+            "description" : "TK-9: sotuv narxi partiya tannarxidan past qator bor — yuborishda sabab tanlanadi (tannarx qiymati berilmaydi)"
+          },
           "errors" : {
             "type" : "array",
             "description" : "Yuborishni toʻxtatuvchi xatolar",
@@ -56061,7 +56087,21 @@
             "type" : "string"
           }
         },
-        "required" : [ "errors", "outcome", "reasons", "total" ]
+        "required" : [ "belowCost", "errors", "outcome", "reasons", "total" ]
+      },
+      "SubmitRequest" : {
+        "type" : "object",
+        "properties" : {
+          "belowCostNote" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "belowCostReason" : {
+            "type" : "string",
+            "enum" : [ "NEAR_EXPIRY", "PROMO", "REGULAR", "OTHER" ]
+          }
+        }
       },
       "SupplierBlock" : {
         "type" : "object",
