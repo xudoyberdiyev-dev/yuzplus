@@ -3527,6 +3527,14 @@ class OrderIT {
         send(post("/api/trips/pickup/" + o2 + "/handover"), foreign, "").andExpect(status().isNotFound());
         send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(jsonPath("$.sale").value(sale2));
         assertThat(statusOf(o2)).isEqualTo("DELIVERED");
+        // QM muddati asl topshirish (sotuv) vaqtidan sanaladi, tiklangan paytdan emas; auditda sabab
+        assertThat(jdbc.sql("""
+                SELECT o.status_changed_at = s.created_at FROM sales_order o JOIN sale s ON s.order_id = o.id WHERE o.id = :o""")
+                .param("o", o2).query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("SELECT reason FROM audit_log WHERE action = 'order.delivered' AND entity_id = :o ORDER BY id DESC LIMIT 1")
+                .param("o", "" + o2).query(String.class).single()).contains("tiklandi");
+        assertThat(jdbc.sql("SELECT reason FROM audit_log WHERE action = 'order.delivered' AND entity_id = :o ORDER BY id DESC LIMIT 1")
+                .param("o", "" + o).query(String.class).optional().orElse(null)).isNull();
         assertThat(debtOf(c)).isEqualTo(debt);
         assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o2).query(Long.class).single()).isEqualTo(1);
         send(post("/api/trips/pickup/" + o2 + "/handover"), keeper, "").andExpect(status().isConflict());

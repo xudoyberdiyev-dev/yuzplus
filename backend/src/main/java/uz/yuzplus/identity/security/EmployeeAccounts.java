@@ -109,7 +109,7 @@ class EmployeeAccounts {
                 .update();
     }
 
-    /** Parol almashganda: joriy seansdan ({@code keepSessionId}) boshqa barcha seanslar va mobil tokenlar bekor qilinadi. */
+    /** Parol almashganda: joriy seansdan ({@code keepSessionId}) boshqa barcha seanslar, mobil tokenlar va Telegram bogʻlanishi bekor qilinadi. */
     void endOtherSessions(long id, String login, String keepSessionId) {
         // parol hisobda — barcha kompaniyadagi seanslar (platforma darajasida, kompaniya rolisiz)
         roles.platform(() -> jdbc.sql(
@@ -122,6 +122,8 @@ class EmployeeAccounts {
                 WHERE employee_id = :id AND revoked_at IS NULL""")
                 .param("id", id)
                 .update();
+        jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", id).update();
+        jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", id).update();
         // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham (xodimning oʻzi: platforma darajasida)
         Optional<Long> account = jdbc.sql("SELECT account_id FROM employee WHERE id = :id AND account_id IS NOT NULL")
                 .param("id", id)

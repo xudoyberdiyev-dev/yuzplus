@@ -128,6 +128,55 @@ class TenantDataSourceIT {
         }
     }
 
+    /**
+     * Flyway ishidan keyin ulanishda {@code SET ROLE '<foydalanuvchi>'} qoladi ({@code SHOW role} «none» emas). Ulanish hovuzga
+     * qaytgach ham rol «none» ga qaytariladi — aks holda kompaniya doirasidagi platforma funksiyalari (P14) soʻrovni rad etadi
+     * (e2e «Barcha filiallarga ruxsat berish» beqarorligi). Ikkinchi qavat oʻchiq (standart) holat.
+     */
+    @Test
+    void roleLeftByMigrationToolIsReset() throws Exception {
+        try (HikariDataSource raw = pool(1, true)) {
+            TenantDataSource ds = new TenantDataSource(raw, false);
+            TenantContext.runElevated(A, () -> {
+                try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                    st.execute("SET ROLE '" + PG.getUsername() + "'"); // Flyway doRestoreOriginalState kabi
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            ds.forgetAll(); // TenantMigrations — migratsiyalardan keyin
+            assertThat(TenantContext.callAs(A, () -> role(ds))).isEqualTo("none");
+            assertThat(TenantContext.callAs(B, () -> role(ds))).isEqualTo("none");
+            assertThat(TenantContext.callAs(A, () -> owner(ds))).isEqualTo("A");
+        }
+    }
+
+    /** Ikkinchi qavat yoqilgan: Flyway qoldirgan rol kompaniya roliga qaytariladi. */
+    @Test
+    void roleLeftByMigrationToolIsResetWithDbRoles() throws Exception {
+        try (HikariDataSource raw = pool(1, true)) {
+            try (Connection c = raw.getConnection(); Statement st = c.createStatement()) {
+                for (Tenant t : new Tenant[] {A, B}) {
+                    st.execute("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '" + t.dbRole() + "') THEN CREATE ROLE "
+                            + t.dbRole() + " NOLOGIN; END IF; END $$");
+                    st.execute("GRANT " + t.dbRole() + " TO CURRENT_USER");
+                }
+            }
+            TenantDataSource ds = new TenantDataSource(raw, true);
+            TenantContext.runElevated(A, () -> {
+                try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
+                    st.execute("SET ROLE '" + PG.getUsername() + "'");
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            ds.forgetAll();
+            assertThat(TenantContext.callAs(A, () -> role(ds))).isEqualTo(A.dbRole());
+            assertThat(TenantContext.callAs(B, () -> role(ds))).isEqualTo(B.dbRole());
+            TenantContext.runElevated(A, () -> assertThat(role(ds)).isEqualTo("none"));
+        }
+    }
+
     @Test
     void parallelCompaniesNeverSeeEachOther() throws Exception {
         try (HikariDataSource raw = pool(3, true)) {
@@ -185,6 +234,17 @@ class TenantDataSourceIT {
                     rs.next();
                     return rs.getString(1);
                 }
+            }
+        });
+    }
+
+    private static String role(TenantDataSource ds) {
+        return unchecked(() -> {
+            try (Connection c = ds.getConnection();
+                    Statement st = c.createStatement();
+                    ResultSet rs = st.executeQuery("SHOW role")) {
+                rs.next();
+                return rs.getString(1);
             }
         });
     }

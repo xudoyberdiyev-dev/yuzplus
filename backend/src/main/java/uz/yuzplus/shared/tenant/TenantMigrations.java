@@ -69,6 +69,8 @@ public class TenantMigrations implements FlywayMigrationStrategy {
                     .migrate();
             log.info("Kompaniya {} ({}) migratsiyalari: {} ta qoʻllandi", t.companyId(), t.schema(), result.migrationsExecuted);
         });
+        // Flyway ishlatgan ulanishlar hovuzga qaytadi (rol/sxema Flyway qoldirgan holatda) — keyingi olishda qayta oʻrnatiladi
+        forget(base.getDataSource());
     }
 
     static Flyway platform(DataSource ds) {
