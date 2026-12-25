@@ -748,3 +748,22 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal har filialda; A + B = kir
   ).toBeUndefined();
   await a.dispose();
 });
+
+// ===== Ataylab: kasr miqdor (oxirida — serial rejimda boshqalarini toʻxtatmasin) =====
+
+test("Ataylab (API): kasr miqdor 1.5 va «1,5» — FS qoralamasida rad etiladi (dona butun son)", async () => {
+  const c = await ceo();
+  const i = await ids(c);
+  const created: number[] = [];
+  const results: string[] = [];
+  for (const qty of [1.5, "1,5", "1.5"]) {
+    const r = await fsDraft(c, i, qty);
+    if (r.status === 201) created.push((JSON.parse(r.body) as Fs).id);
+    results.push(`${JSON.stringify(qty)} → ${r.status}${r.status === 201 ? ` (qty ${(JSON.parse(r.body) as Fs).totalQty})` : ""}`);
+  }
+  // Kasr bilan yaratilgan qoralama boʻlsa — bekor qilinadi (qoldiqqa taʼsir qilmasin), keyin xato koʻrsatiladi
+  for (const id of created) await c.post(`/api/branch-sales/${id}/cancel`, {});
+  expect(created, `kasr miqdorli FS qoralamasi yaratilmasligi kerak: ${results.join("; ")}`).toEqual([]);
+  expect(await stockOf(c, i.product, i.a, "A")).toBe(A_LEFT);
+  await c.dispose();
+});
