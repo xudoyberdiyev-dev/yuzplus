@@ -82,6 +82,7 @@ describe("import-model", () => {
     expect(toCsv([["a;b", 'c"d'], ["1"]])).toBe('﻿"a;b";"c""d"\r\n1');
     expect(toCsv([["=1+1", "@x;y", "-5"]])).toBe("﻿'=1+1;\"'@x;y\";'-5");
     expect(toCsv([["a\r=1", "b"]])).toBe('﻿"a\r=1";b');
+    expect(toCsv([["abc,=1", "x"]])).toBe('﻿"abc,=1";x');
     expect(columnLetter(0)).toBe("A");
     expect(columnLetter(26)).toBe("AA");
   });

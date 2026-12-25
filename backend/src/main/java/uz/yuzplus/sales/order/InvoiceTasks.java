@@ -27,6 +27,7 @@ import uz.yuzplus.sales.order.InvoiceTaskModels.InvoiceTaskStatus;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.file.FileSignatures;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 
@@ -213,7 +214,7 @@ class InvoiceTasks {
     @Transactional
     long upload(Actor actor, long id, InvoiceFileKind kind, String fileName, String contentType, byte[] data) {
         String type = normalizeType(contentType, fileName);
-        if (type == null || !FILE_TYPES.contains(type) || !magicMatches(type, data)) {
+        if (type == null || !FILE_TYPES.contains(type) || !FileSignatures.matches(type, data)) {
             throw YuzplusException.badRequest("invoiceTask.fileType");
         }
         if (data.length == 0 || data.length > MAX_FILE_BYTES) {
@@ -333,16 +334,6 @@ class InvoiceTasks {
             return "image/png";
         }
         return null;
-    }
-
-    /** Fayl mazmuni turiga mos: PDF «%PDF», JPEG FF D8, PNG 89 50 4E 47. */
-    static boolean magicMatches(String type, byte[] d) {
-        return switch (type) {
-            case "application/pdf" -> d.length >= 4 && d[0] == '%' && d[1] == 'P' && d[2] == 'D' && d[3] == 'F';
-            case "image/jpeg" -> d.length >= 3 && (d[0] & 0xFF) == 0xFF && (d[1] & 0xFF) == 0xD8 && (d[2] & 0xFF) == 0xFF;
-            case "image/png" -> d.length >= 4 && (d[0] & 0xFF) == 0x89 && d[1] == 'P' && d[2] == 'N' && d[3] == 'G';
-            default -> false;
-        };
     }
 
     private static Instant instant(Timestamp t) {
