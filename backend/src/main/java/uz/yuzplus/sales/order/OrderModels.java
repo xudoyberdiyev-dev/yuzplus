@@ -399,7 +399,16 @@ final class OrderModels {
     record SubmitAdvice(AdviceOutcome outcome, @Schema(nullable = true) ApprovalLevel level,
             @Schema(nullable = true, description = "Kim tasdiqlaydi: «Filial rahbari» / «Direktor»") String approver,
             @Schema(description = "Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …)") List<String> reasons,
-            @Schema(description = "Yuborishni toʻxtatuvchi xatolar") List<String> errors, String total) {}
+            @Schema(description = "Yuborishni toʻxtatuvchi xatolar") List<String> errors, String total,
+            @Schema(description = "TK-9: sotuv narxi partiya tannarxidan past qator bor — yuborishda sabab tanlanadi (tannarx qiymati berilmaydi)")
+            boolean belowCost) {}
+
+    /** TK-9: tannarxdan past sotuv sababi — muddati yaqin, aksiya, doimiy mijoz, boshqa (izoh majburiy). */
+    enum BelowCostReason { NEAR_EXPIRY, PROMO, REGULAR, OTHER }
+
+    /** Yuborish (ixtiyoriy tana): tannarxdan past qator boʻlsa — sabab majburiy, «Boshqa» boʻlsa — izoh ham. */
+    record SubmitRequest(@Schema(nullable = true) BelowCostReason belowCostReason,
+            @Schema(nullable = true) @Size(max = 300) String belowCostNote) {}
 
     record CheckRequest(
             @NotNull(message = "{validation.required}") @Size(min = 1, max = MAX_LINES) List<Long> checkedLines,

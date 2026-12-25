@@ -6153,7 +6153,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tasdiqlash */
+        /**
+         * Tasdiqlash
+         * @description TK-9: tannarxdan past sotuv — Direktor yoki approvals.belowCost (Bosh admin).
+         */
         post: operations["approve_4"];
         delete?: never;
         options?: never;
@@ -20827,6 +20830,12 @@ export interface components {
             sales: string;
         };
         OrderApproval: {
+            /** @description TK-9: sotuv narxi tannarxdan past — Direktor/Bosh admin tasdigʻi (tannarx qiymati berilmaydi) */
+            belowCost: boolean;
+            /** @description TK-9: «Boshqa» sabab izohi */
+            belowCostNote?: string;
+            /** @description TK-9: operator sababi — NEAR_EXPIRY, PROMO, REGULAR, OTHER */
+            belowCostReason?: string;
             blocked: boolean;
             branchCode: string;
             /** Format: int64 */
@@ -25047,6 +25056,8 @@ export interface components {
         SubmitAdvice: {
             /** @description Kim tasdiqlaydi: «Filial rahbari» / «Direktor» */
             approver?: string;
+            /** @description TK-9: sotuv narxi partiya tannarxidan past qator bor — yuborishda sabab tanlanadi (tannarx qiymati berilmaydi) */
+            belowCost: boolean;
             /** @description Yuborishni toʻxtatuvchi xatolar */
             errors: string[];
             /** @enum {string} */
@@ -25056,6 +25067,11 @@ export interface components {
             /** @description Tasdiq sabablari (limit, muddati oʻtgan qarz, chegirma …) */
             reasons: string[];
             total: string;
+        };
+        SubmitRequest: {
+            belowCostNote?: string;
+            /** @enum {string} */
+            belowCostReason?: "NEAR_EXPIRY" | "PROMO" | "REGULAR" | "OTHER";
         };
         SupplierBlock: {
             active: components["schemas"]["SupplierStat"][];
@@ -36485,7 +36501,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

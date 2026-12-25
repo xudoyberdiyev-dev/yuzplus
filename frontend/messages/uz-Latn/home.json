@@ -383,7 +383,8 @@
       "DAY_CLOSE": "Kassa kunini yopish",
       "WRITE_OFF": "Hisobdan chiqarish",
       "INVENTORY": "Inventarizatsiya kamomadi",
-      "ORDER": "Limitdan oshgan buyurtma"
+      "ORDER": "Limitdan oshgan buyurtma",
+      "BELOW_COST": "Tannarxdan past sotuv"
     },
     "dayCloseOne": "{branch}, farq {diff}",
     "dayCloseMany": "jami farq {diff}",

@@ -116,13 +116,20 @@ class Orders {
     /** MK1: bekor qilinganda reyestrdagi kodlar omborga qaytadi. */
     private final uz.yuzplus.inventory.MarkingCodes markingCodes;
 
+    /** TK-9: partiya tannarxi (faqat server ichida) va «Yangi imkoniyatlar» kaliti. */
+    private final uz.yuzplus.inventory.BatchCosts batchCosts;
+    private final uz.yuzplus.shared.feature.Features features;
+
     Orders(JdbcClient jdbc, PriceBook prices, StockAvailability availability, PartyLedger parties, AuditLog audit,
             DocumentSequenceService numbers, Clock clock, StockReservations reservations, StockLedger stock,
             org.springframework.context.ApplicationEventPublisher events, Notifications notifications, Texts texts,
             SystemSettings settings, uz.yuzplus.shared.security.ClientZoneScope zoneScope, OrderQueue orderQueue,
             org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramNotifier> telegram, QtyScales qtyScales,
-            uz.yuzplus.inventory.MarkingCodes markingCodes) {
+            uz.yuzplus.inventory.MarkingCodes markingCodes, uz.yuzplus.inventory.BatchCosts batchCosts,
+            uz.yuzplus.shared.feature.Features features) {
         this.markingCodes = markingCodes;
+        this.batchCosts = batchCosts;
+        this.features = features;
         this.telegram = telegram;
         this.qtyScales = qtyScales;
         this.orderQueue = orderQueue;
@@ -159,7 +166,7 @@ class Orders {
     /** Baholash natijasi: qator narxlari, jami, muammolar va tasdiq darajasi. */
     record Evaluation(Map<Long, Quote> quotes, Map<Long, Available> available, Map<Long, Product> products, Money total,
             List<OrderIssue> issues, ApprovalLevel level, CustomerCredit credit, Money gross, Map<Long, BigDecimal> discounts,
-            QtyScales.Scales scales) {
+            QtyScales.Scales scales, boolean belowCost, ApprovalLevel levelOther) {
 
         /** Qator chegirmasi, % (mahsulot bo'yicha). */
         BigDecimal discount(long productId) {
@@ -248,6 +255,14 @@ class Orders {
      * min/max, kredit limiti va muddati o'tgan qarz.
      */
     Evaluation evaluate(long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines) {
+        return evaluate(branchId, warehouseId, customerId, lines, true);
+    }
+
+    /**
+     * {@code checkCost} — TK-9 tannarxdan past tekshiruvi. Koʻrish javoblarida (qoralama detali, maslahat) {@code prices.cost} ruxsati
+     * yoʻq xodimga oʻchiriladi — chegirmani oʻzgartirib tannarxni qidirib topa olmasin; yuborish va tasdiqda doim yoqiq.
+     */
+    Evaluation evaluate(long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines, boolean checkCost) {
         LocalDate today = today();
         List<OrderIssue> issues = new ArrayList<>();
         Customer c = customer(customerId);
@@ -268,8 +283,13 @@ class Orders {
         Map<Long, Product> products = products(ids);
         QtyScales.Scales scales = qtyScales.of(ids);
         LocalDate minExpiry = today.plusDays(t.minShelfLifeDays() == null ? 0 : t.minShelfLifeDays());
-        Map<Long, Quote> quotes = prices.quotes(branchId, t.priceTypeId(), batchShares(warehouseId, minExpiry, lines), today);
+        Map<Long, List<PriceBook.BatchShare>> shares = batchShares(warehouseId, minExpiry, lines);
+        Map<Long, Quote> quotes = prices.quotes(branchId, t.priceTypeId(), shares, today);
         Map<Long, Available> available = availability.available(warehouseId, ids, minExpiry);
+        // TK-9: tannarxdan past sotuv — faqat «Yangi imkoniyatlar» yoqilganda (oʻchiq — hozirgidek)
+        Set<Long> belowCostProducts = checkCost && features.isOn(uz.yuzplus.shared.feature.Feature.NEW_FEATURES)
+                ? belowCostProducts(branchId, t.priceTypeId(), shares, lines, t.discountPct(), today) : Set.of();
+        boolean belowCost = false;
         Boolean license = controlledLicense(customerId, today);
         Money total = Money.ZERO;
         Money gross = Money.ZERO;
@@ -315,6 +335,11 @@ class Orders {
             if (p.controlled() && !Boolean.TRUE.equals(license)) {
                 issues.add(issue(IssueLevel.ERROR, "order.controlledLicense", no, no, p.name()));
             }
+            if (q != null && belowCostProducts.contains(p.id())) {
+                // Tannarx qiymati matnga qoʻyilmaydi (ruxsatsizga koʻrinmaydi) — faqat «Direktor tasdigʻi kerak»
+                issues.add(issue(IssueLevel.APPROVAL, "order.belowCost", no, no, p.name(), approver(ApprovalLevel.DIRECTOR)));
+                belowCost = true;
+            }
         }
         // Kredit nazorati (SPEC 6): bloklamaydi, tasdiqqa yuboradi.
         CreditState cs = parties.creditState(branchId, customerId, Side.CUSTOMER, today);
@@ -337,10 +362,126 @@ class Orders {
             issues.add(issue(IssueLevel.APPROVAL, "order.overdue", null, cs.overdue().format(), cs.overdueDays(), approver(need)));
             level = max(level, need);
         }
+        ApprovalLevel levelOther = level;
+        if (belowCost) {
+            level = ApprovalLevel.DIRECTOR;
+        }
         CustomerCredit credit = new CustomerCredit(t.priceType(), cs.debt().toString(), cs.overdue().toString(), cs.overdueDays(),
                 t.creditLimit() == null ? null : new Money(t.creditLimit()).toString(), limitLeft == null ? null : limitLeft.toString(),
                 t.paymentDays(), t.minShelfLifeDays(), c.blocked(), license);
-        return new Evaluation(quotes, available, products, total, issues, level, credit, gross, discounts, scales);
+        return new Evaluation(quotes, available, products, total, issues, level, credit, gross, discounts, scales, belowCost, levelOther);
+    }
+
+    /**
+     * TK-9 (egasi 23.12.2026): sotuv narxi (chegirmadan keyin, QQS bilan) FEFO rejasidagi partiyaning tannarxidan (kirim narxi, QQS bilan —
+     * mahsulotning bir xil QQS stavkasida, ya'ni ikkalasi bir xil asosda) past boʻlgan mahsulotlar. Bonus partiya (tannarx 0) tekshirilmaydi;
+     * muddati yaqin partiyaga istisno yoʻq. Direktor shu narxni NO hujjatida oldindan tasdiqlagan boʻlsa (va qoʻshimcha chegirma
+     * berilmagan boʻlsa) — qayta soʻralmaydi.
+     */
+    private Set<Long> belowCostProducts(long branchId, Long priceTypeId, Map<Long, List<PriceBook.BatchShare>> shares,
+            List<OrderLineRequest> lines, BigDecimal standardDiscount, LocalDate today) {
+        Map<Long, List<PriceBook.BatchPart>> parts = prices.batchParts(branchId, priceTypeId, shares, today);
+        Map<Long, uz.yuzplus.inventory.BatchCosts.BatchCost> costs = batchCosts.costs(parts.values().stream().flatMap(List::stream)
+                .map(PriceBook.BatchPart::batchId).filter(java.util.Objects::nonNull).distinct().toList());
+        Map<Long, BigDecimal> discount = lineDiscounts(lines, standardDiscount);
+        Set<Long> out = new HashSet<>();
+        parts.forEach((productId, list) -> {
+            BigDecimal d = discount.getOrDefault(productId, BigDecimal.ZERO);
+            for (PriceBook.BatchPart part : list) {
+                uz.yuzplus.inventory.BatchCosts.BatchCost c = part.batchId() == null ? null : costs.get(part.batchId());
+                if (c == null || c.bonus() || part.qty() <= 0) {
+                    continue;
+                }
+                // Oldindan tasdiq — faqat qoʻshimcha chegirmasiz va partiya tannarxi tasdiqdagi chegaradan oshmasa
+                boolean preApproved = part.approvedCost() != null && d.signum() == 0 && c.cost().compareTo(part.approvedCost()) <= 0;
+                if (discounted(part.price(), d).compareTo(c.cost()) < 0 && !preApproved) {
+                    out.add(productId);
+                    return;
+                }
+            }
+        });
+        return out;
+    }
+
+    /** TK-9: joriy xodim tannarxni koʻra oladimi ({@code prices.cost}). */
+    private static boolean costVisible() {
+        return uz.yuzplus.shared.security.Authorities.has("prices.cost");
+    }
+
+    /** TK-9: mahsulot boʻyicha chegirma — bir mahsulot bir necha qatorda boʻlsa, eng kattasi (eng past narx) tekshiriladi. */
+    static Map<Long, BigDecimal> lineDiscounts(List<OrderLineRequest> lines, BigDecimal standardDiscount) {
+        Map<Long, BigDecimal> discount = new HashMap<>();
+        for (OrderLineRequest l : lines) {
+            discount.merge(l.productId(), pct(l.discountPct() != null ? l.discountPct() : standardDiscount), BigDecimal::max);
+        }
+        return discount;
+    }
+
+    /** TK-9: tannarxni koʻrmaydigan xodim — bir mahsulotga bir kunda nechta turli (standartdan farqli) chegirma bilan yubora oladi. */
+    static final int BELOW_COST_VALUES_PER_DAY = 5;
+
+    /**
+     * TK-9: yuborishdan OLDIN (natija hisoblanmasdan) — {@code prices.cost} ruxsatisiz xodim uchun standartdan farqli chegirma
+     * qiymatlari xodim va mahsulot boʻyicha kunlik roʻyxatga yoziladi. Yangi qiymat chegaradan oshsa — natijadan qatʼi nazar rad etiladi.
+     * Standart chegirma va bugun ishlatilgan qiymat cheklanmaydi. Alohida tranzaksiya: yuborish rad etilsa ham yozuv qoladi.
+     */
+    @Transactional
+    void belowCostGate(Actor actor, long id) {
+        if (costVisible() || !features.isOn(uz.yuzplus.shared.feature.Feature.NEW_FEATURES)) {
+            return;
+        }
+        Optional<Head> head = jdbc.sql("SELECT id, number, branch_id, warehouse_id, customer_id, status, created_by FROM sales_order WHERE id = :id")
+                .param("id", id)
+                .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),
+                        rs.getLong("customer_id"), OrderStatus.valueOf(rs.getString("status")), rs.getLong("created_by")))
+                .optional()
+                .filter(h -> actor.canAccessBranch(h.branchId()) && h.status() == OrderStatus.DRAFT);
+        if (head.isEmpty()) {
+            return; // holat/ruxsat xatosini yuborishning oʻzi beradi
+        }
+        Head h = head.get();
+        BigDecimal standard = pct(terms(h.customerId(), h.branchId()).discountPct()).setScale(2, RoundingMode.HALF_UP);
+        Map<Long, BigDecimal> custom = new java.util.TreeMap<>();
+        for (LineRow r : lineRows(id)) {
+            if (r.discountPct() != null) {
+                BigDecimal d = pct(r.discountPct()).setScale(2, RoundingMode.HALF_UP);
+                if (d.compareTo(standard) != 0) {
+                    custom.merge(r.productId(), d, BigDecimal::max);
+                }
+            }
+        }
+        if (custom.isEmpty()) {
+            return;
+        }
+        // Bir xodimning parallel soʻrovlari ketma-ket
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('below_cost_probe'), CAST(:e AS INT))")
+                .param("e", actor.employeeId())
+                .query((rs, n) -> 1)
+                .list();
+        LocalDate day = today();
+        for (Map.Entry<Long, BigDecimal> e : custom.entrySet()) {
+            List<BigDecimal> used = jdbc.sql("""
+                    SELECT discount_pct FROM below_cost_probe WHERE employee_id = :e AND product_id = :p AND day = :d""")
+                    .param("e", actor.employeeId())
+                    .param("p", e.getKey())
+                    .param("d", java.sql.Date.valueOf(day))
+                    .query(BigDecimal.class)
+                    .list();
+            if (used.stream().noneMatch(u -> u.compareTo(e.getValue()) == 0) && used.size() >= BELOW_COST_VALUES_PER_DAY) {
+                throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "order.belowCostTooMany");
+            }
+        }
+        for (Map.Entry<Long, BigDecimal> e : custom.entrySet()) {
+            jdbc.sql("""
+                    INSERT INTO below_cost_probe (employee_id, product_id, day, discount_pct, branch_id) VALUES (:e, :p, :d, :v, :b)
+                    ON CONFLICT DO NOTHING""")
+                    .param("e", actor.employeeId())
+                    .param("p", e.getKey())
+                    .param("d", java.sql.Date.valueOf(day))
+                    .param("v", e.getValue())
+                    .param("b", h.branchId())
+                    .update();
+        }
     }
 
     private static ApprovalLevel max(ApprovalLevel a, ApprovalLevel b) {
@@ -655,7 +796,7 @@ class Orders {
         OrderStatus status = OrderStatus.valueOf(h.status());
         List<LineRow> rows = lineRows(id);
         Evaluation ev = evaluate(h.branchId(), h.warehouseId(), h.customerId(),
-                rows.stream().map(LineRow::request).toList());
+                rows.stream().map(LineRow::request).toList(), status != OrderStatus.DRAFT || costVisible());
         boolean draft = status == OrderStatus.DRAFT;
         boolean priceChanged = false;
         Map<Long, Integer> picked = draft ? Map.of() : pickedByLine(id);
@@ -706,7 +847,7 @@ class Orders {
             issues.add(issue(IssueLevel.WARNING, "order.priceChanged", null));
         }
         List<String> reasons = h.approvalReasons() == null || h.approvalReasons().isBlank() ? List.of()
-                : Arrays.asList(h.approvalReasons().split("\n"));
+                : uz.yuzplus.shared.text.CostReasons.display(Arrays.asList(h.approvalReasons().split("\n")), costVisible(), texts);
         Money totalMoney = draft ? ev.total() : new Money(h.total());
         String total = totalMoney.toString();
         Money gross = draft ? ev.gross() : storedGross;
@@ -1181,17 +1322,20 @@ class Orders {
             throw YuzplusException.conflict("order.badStatus", d.status().name());
         }
         List<LineRow> rows = lineRows(id);
-        Evaluation ev = evaluate(d.branchId(), d.warehouseId(), d.customerId(), rows.stream().map(LineRow::request).toList());
+        Evaluation ev = evaluate(d.branchId(), d.warehouseId(), d.customerId(), rows.stream().map(LineRow::request).toList(), costVisible());
         List<String> errors = ev.issues().stream().filter(i -> i.level() == IssueLevel.ERROR).map(OrderIssue::message).toList();
         OrderModels.AdviceOutcome outcome = !errors.isEmpty() || rows.isEmpty() ? OrderModels.AdviceOutcome.BLOCKED
                 : ev.level() == null ? OrderModels.AdviceOutcome.READY : OrderModels.AdviceOutcome.APPROVAL;
         return new OrderModels.SubmitAdvice(outcome, ev.level(), ev.level() == null ? null : approver(ev.level()), ev.approvalReasons(),
-                errors, ev.total().toString());
+                errors, ev.total().toString(), ev.belowCost());
     }
 
-    /** Yuborish: xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — «Tasdiqlashda», aks holda — «Navbatda». Narx muzlatiladi. */
+    /**
+     * Yuborish: xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — «Tasdiqlashda», aks holda — «Navbatda». Narx muzlatiladi.
+     * TK-9: tannarxdan past qator boʻlsa — sabab majburiy (server tekshiradi), «Boshqa» — izoh bilan; aks holda sabab eʼtiborsiz.
+     */
     @Transactional
-    OrderStatus submit(Actor actor, long id) {
+    OrderStatus submit(Actor actor, long id, OrderModels.BelowCostReason belowCostReason, String belowCostNote) {
         Head h = lock(id, actor);
         requireStatus(h, OrderStatus.DRAFT);
         List<LineRow> rows = lineRows(id);
@@ -1200,6 +1344,28 @@ class Orders {
         if (ev.hasErrors()) {
             OrderIssue first = ev.issues().stream().filter(i -> i.level() == IssueLevel.ERROR).findFirst().orElseThrow();
             throw YuzplusException.badRequest("order.hasErrors", first.message());
+        }
+        String note = blankToNull(belowCostNote);
+        if (ev.belowCost()) {
+            if (belowCostReason == null) {
+                throw YuzplusException.badRequest("order.belowCostReasonRequired");
+            }
+            if (belowCostReason == OrderModels.BelowCostReason.OTHER && note == null) {
+                throw YuzplusException.badRequest("order.belowCostNoteRequired");
+            }
+        } else {
+            belowCostReason = null;
+            note = null;
+        }
+        List<String> reasons = new ArrayList<>();
+        for (OrderIssue i : ev.issues()) {
+            if (i.level() == IssueLevel.APPROVAL) {
+                reasons.add("order.belowCost".equals(i.code()) ? uz.yuzplus.shared.text.CostReasons.mark(i.message()) : i.message());
+            }
+        }
+        if (ev.belowCost()) {
+            String label = texts.get("belowCostReason." + belowCostReason.name());
+            reasons.add(note == null ? texts.get("issue.order.belowCostWhy", label) : texts.get("issue.order.belowCostWhyNote", label, note));
         }
         // Narxni muzlatish: qatorlar hali qoralamada — yangilanadi, keyin holat o'zgaradi.
         for (LineRow r : rows) {
@@ -1217,49 +1383,94 @@ class Orders {
         }
         jdbc.sql("""
                 UPDATE sales_order SET status = :s, total = :t, approval_level = :lvl, approval_reasons = :rs, submitted_at = now(), approval_debt = :debt,
+                       below_cost_reason = :bcr, below_cost_note = :bcn, approval_level_other = :lvlo,
                        queued_at = CASE WHEN :s = 'QUEUED' THEN now() ELSE NULL END, decided_by = NULL, decided_at = NULL, decision_reason = NULL,
                        status_changed_at = now(), updated_at = now(), version = version + 1 WHERE id = :id""")
                 .param("s", next.name())
                 .param("t", ev.total().amount())
                 .param("lvl", ev.level() == null ? null : ev.level().name())
-                .param("rs", ev.level() == null ? null : String.join("\n", ev.approvalReasons()))
+                .param("rs", ev.level() == null ? null : String.join("\n", reasons))
+                .param("bcr", belowCostReason == null ? null : belowCostReason.name())
+                .param("bcn", note)
+                .param("lvlo", ev.levelOther() == null ? null : ev.levelOther().name())
                 // NQ: toʻxtatish sababi «Qarz limiti oshgan» — tasdiqqa limit yoki muddati oʻtgan qarz sababli tushganda
                 .param("debt", ev.level() != null && ev.issues().stream()
                         .anyMatch(i -> i.level() == IssueLevel.APPROVAL && ("order.overLimit".equals(i.code()) || "order.overdue".equals(i.code()))))
                 .param("id", id)
                 .update();
-        audit.record(AuditEntry.of("order.submit", "sales_order", id).change(Map.of("status", OrderStatus.DRAFT.name()),
-                Map.of("status", next.name(), "total", ev.total().toString())));
+        Map<String, Object> after = new java.util.LinkedHashMap<>(Map.of("status", next.name(), "total", ev.total().toString()));
+        if (belowCostReason != null) {
+            after.put("belowCostReason", belowCostReason.name());
+            if (note != null) {
+                after.put("belowCostNote", note);
+            }
+        }
+        audit.record(AuditEntry.of("order.submit", "sales_order", id).change(Map.of("status", OrderStatus.DRAFT.name()), after));
         if (next == OrderStatus.PENDING_APPROVAL) {
+            List<String> shown = uz.yuzplus.shared.text.CostReasons.display(reasons, true, texts);
             // Tasdiqlovchiga bildirishnoma: Direktor darajasi — faqat approvals.director, aks holda approvals.branch (Direktor ham ko'radi)
             String permission = ev.level() == ApprovalLevel.DIRECTOR ? "approvals.director" : "approvals.branch";
             Notifications.Message m = notifications.message("order.approval", "order.approval", "/orders?open=" + id,
-                    "order.approval:" + id + ":" + clock.millis(), h.number(), String.join("; ", ev.approvalReasons()));
+                    "order.approval:" + id + ":" + clock.millis(), h.number(), String.join("; ", shown));
             notifications.notify(permission, h.branchId(), List.of(), m);
             if (ev.level() != ApprovalLevel.DIRECTOR) {
                 notifications.notify("approvals.director", h.branchId(), List.of(), m);
             }
+            if (ev.belowCost()) {
+                // TK-9: Bosh administrator ham tasdiqlaydi
+                notifications.notify("approvals.belowCost", h.branchId(), List.of(), m);
+            }
             // V5-5: Telegram bogʻlagan tasdiqlovchilarga — inline «Tasdiqlash / Rad etish» (tranzaksiya yakunlangach)
             telegram.ifAvailable(tg -> tg.approvalRequest(id, h.branchId(),
-                    ev.level() == ApprovalLevel.DIRECTOR ? List.of("approvals.director") : List.of("approvals.branch", "approvals.director"),
-                    telegramText(id, ev.approvalReasons())));
+                    ev.belowCost() ? List.of("approvals.director", "approvals.belowCost")
+                            : ev.level() == ApprovalLevel.DIRECTOR ? List.of("approvals.director") : List.of("approvals.branch", "approvals.director"),
+                    telegramText(id, shown)));
         }
         return next;
     }
 
-    /** Tasdiq: Filial rahbari darajasi — approvals.branch (yoki Direktor), Direktor darajasi — faqat approvals.director. */
+    /** Tasdiq darajasi: (daraja, tannarxdan pastmi, boshqa sabablar darajasi). */
+    private record Decision(ApprovalLevel level, boolean belowCost, ApprovalLevel other) {}
+
+    private Decision decision(long id) {
+        return jdbc.sql("SELECT approval_level, below_cost_reason, approval_level_other FROM sales_order WHERE id = :id")
+                .param("id", id)
+                .query((rs, n) -> new Decision(ApprovalLevel.valueOf(rs.getString("approval_level")), rs.getString("below_cost_reason") != null,
+                        rs.getString("approval_level_other") == null ? null : ApprovalLevel.valueOf(rs.getString("approval_level_other"))))
+                .single();
+    }
+
+    /**
+     * Kim tasdiqlay oladi: Direktor darajasi — approvals.director; TK-9 tannarxdan past sotuv — yana approvals.belowCost (Bosh admin),
+     * agar boshqa sabablar Direktor darajasida boʻlmasa (Filial rahbari darajasidagi sabab — approvals.branch ham kerak).
+     */
+    static boolean canDecide(ApprovalLevel level, boolean belowCost, ApprovalLevel other, boolean branchRight, boolean directorRight,
+            boolean belowCostRight) {
+        if (directorRight) {
+            return true;
+        }
+        if (belowCost) {
+            return belowCostRight && (other == null || (other == ApprovalLevel.BRANCH && branchRight));
+        }
+        return level != ApprovalLevel.DIRECTOR && branchRight;
+    }
+
     @Transactional
-    void approve(Actor actor, long id, boolean branchRight, boolean directorRight) {
+    void approve(Actor actor, long id, boolean branchRight, boolean directorRight, boolean belowCostRight) {
         Head h = lock(id, actor);
         requireStatus(h, OrderStatus.PENDING_APPROVAL);
-        ApprovalLevel level = ApprovalLevel.valueOf(jdbc.sql("SELECT approval_level FROM sales_order WHERE id = :id").param("id", id)
-                .query(String.class).single());
-        if (level == ApprovalLevel.DIRECTOR ? !directorRight : !(branchRight || directorRight)) {
+        Decision dc = decision(id);
+        ApprovalLevel level = dc.level();
+        if (!canDecide(level, dc.belowCost(), dc.other(), branchRight, directorRight, belowCostRight)) {
             throw YuzplusException.forbidden(level == ApprovalLevel.DIRECTOR ? "order.directorOnly" : "order.approveForbidden");
         }
         List<LineRow> rows = lineRows(id);
-        reserve(h, rows, evaluate(h.branchId(), h.warehouseId(), h.customerId(),
-                rows.stream().map(LineRow::request).toList()));
+        Evaluation ev = evaluate(h.branchId(), h.warehouseId(), h.customerId(), rows.stream().map(LineRow::request).toList());
+        // TK-9: tasdiqda FEFO qayta tanlanadi — yangi rejada tannarxdan past chiqsa (yuborishda boʻlmagan), Direktorsiz oʻtmasin
+        if (ev.belowCost() && !dc.belowCost()) {
+            throw YuzplusException.conflict("order.costChanged");
+        }
+        reserve(h, rows, ev);
         jdbc.sql("""
                 UPDATE sales_order SET status = 'QUEUED', decided_by = :by, decided_at = now(), queued_at = now(), status_changed_at = now(),
                        updated_at = now(), version = version + 1 WHERE id = :id""")
@@ -1273,12 +1484,12 @@ class Orders {
     }
 
     @Transactional
-    void reject(Actor actor, long id, String reason, boolean branchRight, boolean directorRight) {
+    void reject(Actor actor, long id, String reason, boolean branchRight, boolean directorRight, boolean belowCostRight) {
         Head h = lock(id, actor);
         requireStatus(h, OrderStatus.PENDING_APPROVAL);
-        ApprovalLevel level = ApprovalLevel.valueOf(jdbc.sql("SELECT approval_level FROM sales_order WHERE id = :id").param("id", id)
-                .query(String.class).single());
-        if (level == ApprovalLevel.DIRECTOR ? !directorRight : !(branchRight || directorRight)) {
+        Decision dc = decision(id);
+        ApprovalLevel level = dc.level();
+        if (!canDecide(level, dc.belowCost(), dc.other(), branchRight, directorRight, belowCostRight)) {
             throw YuzplusException.forbidden(level == ApprovalLevel.DIRECTOR ? "order.directorOnly" : "order.approveForbidden");
         }
         jdbc.sql("""
@@ -1306,12 +1517,14 @@ class Orders {
     /** V5-5: Telegram tugmasidan — joriy xodim (SecurityContext) ruxsatlari bilan, API bilan bir xil yoʻl. */
     @Transactional
     void approveFromTelegram(Actor actor, long id, java.util.Set<String> permissions) {
-        approve(actor, id, permissions.contains("approvals.branch"), permissions.contains("approvals.director"));
+        approve(actor, id, permissions.contains("approvals.branch"), permissions.contains("approvals.director"),
+                permissions.contains("approvals.belowCost"));
     }
 
     @Transactional
     void rejectFromTelegram(Actor actor, long id, String reason, java.util.Set<String> permissions) {
-        reject(actor, id, reason, permissions.contains("approvals.branch"), permissions.contains("approvals.director"));
+        reject(actor, id, reason, permissions.contains("approvals.branch"), permissions.contains("approvals.director"),
+                permissions.contains("approvals.belowCost"));
     }
 
     /** Muallifga (o'zi qaror qilmagan bo'lsa) — bildirishnoma; ruxsat kaliti yo'q, faqat aniq xodim. */
@@ -1331,6 +1544,7 @@ class Orders {
         }
         jdbc.sql("""
                 UPDATE sales_order SET status = 'DRAFT', approval_level = NULL, approval_reasons = NULL, submitted_at = NULL,
+                       below_cost_reason = NULL, below_cost_note = NULL, approval_level_other = NULL,
                        status_changed_at = now(), updated_at = now(), version = version + 1 WHERE id = :id""")
                 .param("id", id)
                 .update();
@@ -1420,8 +1634,69 @@ class Orders {
                         rs.getLong("customer_id"), OrderStatus.valueOf(rs.getString("status")), rs.getLong("created_by")))
                 .single();
         List<LineRow> rows = lineRows(orderId).stream().filter(r -> onlyLines == null || onlyLines.contains(r.id())).toList();
-        reserve(h, rows, evaluate(h.branchId(), h.warehouseId(), h.customerId(),
+        List<StockReservations.Allocation> got = reserve(h, rows, evaluate(h.branchId(), h.warehouseId(), h.customerId(),
                 rows.stream().map(LineRow::request).toList()));
+        // TK-9: qayta zahira boshqa (qimmatroq) partiyaga tushsa — muzlatilgan narx tannarxdan past boʻlmasin
+        Map<Long, Set<Long>> batches = new HashMap<>();
+        for (StockReservations.Allocation a : got) {
+            batches.computeIfAbsent(a.lineId(), k -> new HashSet<>()).add(a.batchId());
+        }
+        requireBatchesNotBelowCost(orderId, batches, "order.reserveBelowCost");
+    }
+
+    /**
+     * TK-9: buyurtma narxi muzlatilgandan keyin partiya almashsa (teruvchi boshqa partiya oldi, qayta zahira) — qator narxi (chegirmadan
+     * keyin, QQS bilan) tanlangan partiya tannarxidan past boʻlmasin. Bonus partiya tekshirilmaydi; narx yozuvidagi oldindan tasdiq
+     * ({@link #belowCostProducts} bilan bir xil shart) va buyurtmaning oʻzi tannarxdan past sifatida tasdiqlangan boʻlsa — qayta soʻralmaydi.
+     * Past boʻlsa — rad etiladi (tannarx qiymati xabarda yoʻq), {@code code} — xato kaliti ({0} — qator raqami).
+     */
+    void requireBatchesNotBelowCost(long orderId, Map<Long, Set<Long>> batchesByLine, String code) {
+        if (batchesByLine.isEmpty() || !features.isOn(uz.yuzplus.shared.feature.Feature.NEW_FEATURES)) {
+            return;
+        }
+        record O(long branchId, long customerId, boolean approvedBelowCost) {}
+        O o = jdbc.sql("SELECT branch_id, customer_id, below_cost_reason IS NOT NULL AS bc FROM sales_order WHERE id = :id")
+                .param("id", orderId)
+                .query((rs, n) -> new O(rs.getLong("branch_id"), rs.getLong("customer_id"), rs.getBoolean("bc")))
+                .single();
+        if (o.approvedBelowCost()) {
+            return; // tannarxdan past sotuvni Direktor yoki Bosh admin tasdiqlagan
+        }
+        Map<Long, LineRow> rows = new HashMap<>();
+        for (LineRow r : lineRows(orderId)) {
+            rows.put(r.id(), r);
+        }
+        Map<Long, uz.yuzplus.inventory.BatchCosts.BatchCost> costs = batchCosts.costs(batchesByLine.values().stream()
+                .flatMap(Set::stream).distinct().toList());
+        Map<Long, List<PriceBook.BatchShare>> shares = new HashMap<>();
+        batchesByLine.forEach((lineId, set) -> {
+            LineRow r = rows.get(lineId);
+            if (r != null) {
+                set.forEach(b -> shares.computeIfAbsent(r.productId(), k -> new ArrayList<>()).add(new PriceBook.BatchShare(b, 1)));
+            }
+        });
+        Map<Long, List<PriceBook.BatchPart>> parts = prices.batchParts(o.branchId(), terms(o.customerId(), o.branchId()).priceTypeId(),
+                shares, today());
+        for (Map.Entry<Long, Set<Long>> e : batchesByLine.entrySet()) {
+            LineRow r = rows.get(e.getKey());
+            if (r == null || r.price() == null) {
+                continue;
+            }
+            Money price = new Money(r.price());
+            BigDecimal d = pct(r.discountPct());
+            for (Long b : e.getValue()) {
+                uz.yuzplus.inventory.BatchCosts.BatchCost c = costs.get(b);
+                if (c == null || c.bonus()) {
+                    continue;
+                }
+                Money approved = parts.getOrDefault(r.productId(), List.of()).stream().filter(pt -> b.equals(pt.batchId()))
+                        .map(PriceBook.BatchPart::approvedCost).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                boolean preApproved = approved != null && d.signum() == 0 && c.cost().compareTo(approved) <= 0;
+                if (price.compareTo(c.cost()) < 0 && !preApproved) {
+                    throw YuzplusException.conflict(code, r.lineNo());
+                }
+            }
+        }
     }
 
     /** Narx partiyalar bo'yicha (SPEC 6): FEFO rejasi — zahira qaysi partiyalardan olinsa, narx ham shulardan; qoldiq yetmagan qism — partiyasiz. */
@@ -1451,10 +1726,10 @@ class Orders {
         return out;
     }
 
-    private void reserve(Head h, List<LineRow> rows, Evaluation ev) {
+    private List<StockReservations.Allocation> reserve(Head h, List<LineRow> rows, Evaluation ev) {
         Terms t = terms(h.customerId(), h.branchId());
         LocalDate minExpiry = today().plusDays(t.minShelfLifeDays() == null ? 0 : t.minShelfLifeDays());
-        reservations.reserve(DOC_TYPE, h.id(), h.number(), h.warehouseId(), minExpiry, rows.stream()
+        return reservations.reserve(DOC_TYPE, h.id(), h.number(), h.warehouseId(), minExpiry, rows.stream()
                 .map(r -> new StockReservations.Request(r.id(), r.productId(), r.qty(), ev.products().get(r.productId()).name()))
                 .toList());
     }

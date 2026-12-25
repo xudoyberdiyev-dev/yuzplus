@@ -312,32 +312,35 @@ class OrderController {
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('orders.create')")
     @Operation(summary = "Yuborish", description = "Xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — tasdiqqa, aks holda — Navbatga.")
-    OrderDetail submit(@PathVariable long id) {
-        orders.submit(actor(), id);
+    OrderDetail submit(@PathVariable long id, @Valid @RequestBody(required = false) OrderModels.SubmitRequest r) {
+        Actor actor = actor();
+        // TK-9: tannarxni koʻrmaydigan xodim — chegirma qiymatlari cheklovi natija hisoblanishidan OLDIN (alohida tranzaksiya)
+        orders.belowCostGate(actor, id);
+        orders.submit(actor, id, r == null ? null : r.belowCostReason(), r == null ? null : r.belowCostNote());
         return detail(id);
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyAuthority('approvals.branch', 'approvals.director')")
-    @Operation(summary = "Tasdiqlash")
+    @PreAuthorize("hasAnyAuthority('approvals.branch', 'approvals.director', 'approvals.belowCost')")
+    @Operation(summary = "Tasdiqlash", description = "TK-9: tannarxdan past sotuv — Direktor yoki approvals.belowCost (Bosh admin).")
     OrderDetail approve(@PathVariable long id, Authentication auth) {
-        orders.approve(actor(), id, has(auth, "approvals.branch"), has(auth, "approvals.director"));
+        orders.approve(actor(), id, has(auth, "approvals.branch"), has(auth, "approvals.director"), has(auth, "approvals.belowCost"));
         return detail(id);
     }
 
     @PostMapping("/{id}/reject")
-    @PreAuthorize("hasAnyAuthority('approvals.branch', 'approvals.director')")
+    @PreAuthorize("hasAnyAuthority('approvals.branch', 'approvals.director', 'approvals.belowCost')")
     @Operation(summary = "Rad etish")
     OrderDetail reject(@PathVariable long id, @Valid @RequestBody OrderReasonRequest r, Authentication auth) {
-        orders.reject(actor(), id, r.reason(), has(auth, "approvals.branch"), has(auth, "approvals.director"));
+        orders.reject(actor(), id, r.reason(), has(auth, "approvals.branch"), has(auth, "approvals.director"), has(auth, "approvals.belowCost"));
         return detail(id);
     }
 
     @PostMapping("/{id}/return")
-    @PreAuthorize("hasAnyAuthority('orders.create', 'approvals.branch', 'approvals.director')")
+    @PreAuthorize("hasAnyAuthority('orders.create', 'approvals.branch', 'approvals.director', 'approvals.belowCost')")
     @Operation(summary = "Qoralamaga qaytarish", description = "Faqat «Tasdiqlashda» holatidan.")
     OrderDetail returnToDraft(@PathVariable long id, Authentication auth) {
-        orders.returnToDraft(actor(), id, has(auth, "approvals.branch") || has(auth, "approvals.director"));
+        orders.returnToDraft(actor(), id, has(auth, "approvals.branch") || has(auth, "approvals.director") || has(auth, "approvals.belowCost"));
         return detail(id);
     }
 

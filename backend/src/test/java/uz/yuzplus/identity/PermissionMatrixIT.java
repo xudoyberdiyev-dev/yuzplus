@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import uz.yuzplus.TestcontainersConfig;
 
-/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157; XB6 branches.edit = 158; DP1 products.noBarcode = 159; OK salesZones.assign, clients.zoneOnly, kpi.view, kpi.plan = 163; V1Y-3 panels.monitor; XV-7 warehouses.edit = 173; egasi 16.12 opening.finance = 174; KOʻCH-2 migration.run = 175; TK-4 recall.manage = 176; TK-1 clients.lapsed = 177; TK-5 temp.log, temp.manage = 179; INT-0 integrations.manage = 180; V2-M1 assets.view, assets.manage = 182) va 11 rolning standart matritsasi (T12-topshirish §7). */
+/** 1.3: 136 ta ruxsat kaliti (132 + E7 orders.discount + settings.edit, settings.security + qm.cancelPosted; O6 salesZones.view, salesZones.edit; O8 qm.late = 139; O10 marking.owner, zcodes.view, zcodes.edit = 142; O10d invoices.view, invoices.send = 144; O12 messages.use, messages.broadcast = 146; O14 prices.reference = 147; O18 invoices.edit = 148; O15 kk.view, kk.create, kk.approve = 151; KT1 shortage.view, shortage.writeOff = 153; HD2 tripExpenses.view = 154; FT6 invoices.costPrint = 155; BG1 B1 stock.batchEdit = 156; ET labels.print = 157; XB6 branches.edit = 158; DP1 products.noBarcode = 159; OK salesZones.assign, clients.zoneOnly, kpi.view, kpi.plan = 163; V1Y-3 panels.monitor; XV-7 warehouses.edit = 173; egasi 16.12 opening.finance = 174; KOʻCH-2 migration.run = 175; TK-4 recall.manage = 176; TK-1 clients.lapsed = 177; TK-5 temp.log, temp.manage = 179; INT-0 integrations.manage = 180; V2-M1 assets.view, assets.manage = 182; TK-9 approvals.belowCost = 183) va 11 rolning standart matritsasi (T12-topshirish §7). */
 @SpringBootTest
 @Import(TestcontainersConfig.class)
 class PermissionMatrixIT {
@@ -29,10 +29,11 @@ class PermissionMatrixIT {
 
     @Test
     void catalogAndDefaults() {
-        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(182);
+        assertThat(jdbc.sql("SELECT count(*) FROM permission").query(Long.class).single()).isEqualTo(183);
         // Q12-4 (egasi 12.12.2026): pul tasdiqlari («top») — faqat Direktor va Bosh administrator; Filial rahbari koʻradi, nazoratchi
         assertThat(jdbc.sql("SELECT key FROM permission WHERE lock_kind = 'top' ORDER BY key").query(String.class).list())
-                .containsExactly("cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove", "shortage.writeOff");
+                .containsExactly("approvals.belowCost", "cash.approve", "cash.closeApprove", "hc.director", "inventory.director", "payments.ytApprove",
+                        "shortage.writeOff");
         assertThat(of("DIRECTOR")).contains("cash.approve", "payments.ytApprove", "cash.supervise");
         assertThat(of("ADMIN")).contains("cash.approve", "payments.ytApprove", "shortage.writeOff", "hc.director", "inventory.director");
         assertThat(of("BRANCH_MANAGER")).contains("cash.view", "payments.view", "cash.supervise")
@@ -86,6 +87,12 @@ class PermissionMatrixIT {
         assertThat(of("WAREHOUSE_MANAGER")).contains("opening.view", "opening.list", "opening.create", "opening.goods")
                 .doesNotContain("opening.approve", "opening.lock", "opening.finance");
         assertThat(of("DIRECTOR")).contains("opening.finance");
+        // TK-9 (23.12): tannarxdan past sotuv tasdigʻi — faqat Direktor va Bosh administrator
+        assertThat(of("DIRECTOR")).contains("approvals.belowCost");
+        assertThat(of("ADMIN")).contains("approvals.belowCost");
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id
+                WHERE rp.permission_key = 'approvals.belowCost' AND r.code NOT IN ('DIRECTOR', 'ADMIN')""").query(Long.class).single()).isZero();
         // INT-0 (22.12): integratsiyalar (Asl Belgisi / Didox kalitlari) — faqat Direktor va Bosh administrator
         assertThat(of("DIRECTOR")).contains("integrations.manage");
         assertThat(of("ADMIN")).contains("integrations.manage");
