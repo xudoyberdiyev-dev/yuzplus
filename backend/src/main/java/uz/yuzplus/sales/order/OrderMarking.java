@@ -459,8 +459,11 @@ class OrderMarking {
                 markingCodes.shippedToCustomer(h.branchId(), m.productId(), m.gtin(), m.serial(), h.id(), h.number(), actor.employeeId());
         if (strict) {
             // MK2 qatʼiy rejim: reyestrda yoʻq kod — faqat «kodsiz qoldiq» qolgan boʻlsa (joriy dona ham hisobda). Mahsulot kodlari
-            // umuman kiritilmagan boʻlsa (UNTRACKED) — butun qoldiq kodsiz, oʻtadi. Boshqa filial / holatdagi kod (MISMATCH) — MK1
-            // dagidek faqat ogohlantirish: qaytarish va filiallararo koʻchirish oʻtishlari (MK1) boʻlmaguncha haqiqiy qadoq rad etilmasin.
+            // umuman kiritilmagan boʻlsa (UNTRACKED) — butun qoldiq kodsiz, oʻtadi. Boshqa filial / holatdagi kod (MISMATCH) — rad
+            // (qatʼiy rejim oʻchiq boʻlsa — MK1 dagidek faqat ogohlantirish).
+            if (out == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.MISMATCH) {
+                throw YuzplusException.conflict("marking.strict.mismatch");
+            }
             if (out == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.NOT_IN_REGISTRY
                     && markingCodes.uncodedLeft(h.branchId(), m.productId()) < 0) {
                 throw YuzplusException.conflict("marking.strict.notInRegistry");
@@ -775,6 +778,13 @@ class OrderMarking {
         }
         if (hasCodes && !verified) {
             throw YuzplusException.badRequest("marking.notVerified");
+        }
+        // MK2: qatʼiy rejimda rejim oʻchiq paytda qabul qilingan kodlar ham qayta tekshiriladi
+        if (hasCodes && lockStrict(head)) {
+            long bad = markingCodes.strictViolations(head.branchId(), id);
+            if (bad > 0) {
+                throw YuzplusException.conflict("marking.strict.finish", bad);
+            }
         }
         if (hasCodes) {
             for (uz.yuzplus.sales.MarkingCodeGate gate : codeGates) {

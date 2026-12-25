@@ -34,3 +34,11 @@ export function canScanCountCodes(opts: { status: string; canCount: boolean }): 
 export function countCodesBlind(data: { missingTotal?: number | null } | undefined): boolean {
   return data != null && data.missingTotal == null;
 }
+
+/**
+ * Hisob ustunlari («Kutilgan», «Topildi», «Topilmadi») koʻrsatiladimi: faqat javob kelgach va koʻr sanoq boʻlmasa — yuklanayotganda
+ * sarlavhalar bir lahza chiqib, keyin yoʻqolmasin.
+ */
+export function countCodesShowBook(data: { missingTotal?: number | null } | undefined): boolean {
+  return data != null && !countCodesBlind(data);
+}

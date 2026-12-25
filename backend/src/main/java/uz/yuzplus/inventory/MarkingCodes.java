@@ -74,6 +74,26 @@ public class MarkingCodes {
     }
 
     /**
+     * MK2: kirimdagi kodlar yoki qoldiq oʻzgaradigan yoʻllar (kod qoʻshish / olib tashlash, kirimni bekor qilish) ham markirovkadagi
+     * «kodsiz qoldiq» hisobi bilan bir xil qulfni oladi — qatʼiy rejimda parallel skaner eskirgan hisob bilan oʻtib ketmasin.
+     * Qatʼiy rejim oʻchiq — hech narsa. Reyestr qatorlari va qoldiq qulflaridan OLDIN chaqiriladi.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockUncodedForReceipt(long receiptId) {
+        if (!strict()) {
+            return;
+        }
+        record BranchProduct(long branchId, long productId) {}
+        List<BranchProduct> rows = jdbc.sql("""
+                SELECT DISTINCT r.branch_id, l.product_id FROM receipt_line l JOIN receipt r ON r.id = l.receipt_id WHERE r.id = :r""")
+                .param("r", receiptId)
+                .query((rs, n) -> new BranchProduct(rs.getLong("branch_id"), rs.getLong("product_id"))).list();
+        if (!rows.isEmpty()) {
+            lockUncoded(rows.getFirst().branchId(), rows.stream().map(BranchProduct::productId).toList());
+        }
+    }
+
+    /**
      * MK2 «kodsiz qoldiq» uchun umumiy SQL ({@link #uncodedLeft} va «Kodlar qoldigʻi» hisoboti bir xil hisoblaydi): hali sotilmagan
      * buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham) — filial × mahsulot boʻyicha.
      */
@@ -108,6 +128,38 @@ public class MarkingCodes {
                 .param("b", branchId).param("p", productId)
                 .query((rs, n) -> uncoded(rs.getLong("stock"), rs.getLong("in_stock"), rs.getLong("reserved"), rs.getLong("units")))
                 .single();
+    }
+
+    /**
+     * MK2: qatʼiy rejim yoqilganda markirovkani yakunlashdan oldin buyurtmaning faol kodlari qayta tekshiriladi (rejim oʻchiq paytda
+     * qabul qilinganlari ham): quti (SSCC) kodi; reyestrdagi, lekin shu buyurtmaga «Mijozga chiqdi» boʻlmagan kod; reyestrda yoʻq
+     * kod — mahsulot kod bilan kuzatilsa va «kodsiz qoldiq» yetmasa. Qaytadi — shunday kodlar soni (0 — davom etish mumkin).
+     * Chaqiruvchi avval {@link #lockUncoded} oladi.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long strictViolations(long branchId, long orderId) {
+        long bad = jdbc.sql("""
+                SELECT count(*) FROM sales_order_mark m
+                WHERE m.order_id = :o AND m.status = 'ACTIVE'
+                  AND (m.kind = 'A' OR EXISTS (SELECT 1 FROM marking_code c WHERE c.gtin = m.gtin AND c.serial = m.serial
+                        AND c.status <> 'VOID' AND NOT (c.status = 'SHIPPED_CUSTOMER' AND c.order_id = :o)))""")
+                .param("o", orderId).query(Long.class).single();
+        record Unregistered(long productId, long marks) {}
+        List<Unregistered> rows = jdbc.sql("""
+                SELECT l.product_id, count(*) AS n FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
+                WHERE m.order_id = :o AND m.status = 'ACTIVE' AND m.kind <> 'A'
+                  AND NOT EXISTS (SELECT 1 FROM marking_code c WHERE c.gtin = m.gtin AND c.serial = m.serial AND c.status <> 'VOID')
+                  AND EXISTS (SELECT 1 FROM marking_code c WHERE c.branch_id = :b AND c.product_id = l.product_id AND c.status <> 'VOID')
+                GROUP BY l.product_id ORDER BY l.product_id""")
+                .param("o", orderId).param("b", branchId)
+                .query((rs, n) -> new Unregistered(rs.getLong("product_id"), rs.getLong("n"))).list();
+        for (Unregistered u : rows) {
+            long left = uncodedLeft(branchId, u.productId());
+            if (left < 0) {
+                bad += Math.min(u.marks(), -left);
+            }
+        }
+        return bad;
     }
 
     private record Row(long id, String status, Long orderId, long branchId) {}

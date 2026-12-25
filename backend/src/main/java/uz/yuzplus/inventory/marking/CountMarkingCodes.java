@@ -16,7 +16,8 @@ import uz.yuzplus.shared.security.Actor;
 
 /**
  * MK2: inventarizatsiya kod boʻyicha. «Sanoq» holatida komissiya qadoqlarni skanerlaydi; har kod reyestr bilan solishtiriladi:
- * MATCH — shu filialda «Omborda»/«Zaxirada»; FOREIGN — reyestrda, lekin boshqa filial yoki holati boshqa (chiqib ketgan, qaytgan);
+ * MATCH — shu omborda «Omborda»/«Zaxirada»; FOREIGN — reyestrda, lekin boshqa ombor/filial yoki holati boshqa (chiqib ketgan,
+ * qaytgan; boshqa filial kodi — dorisiz, oʻsha filial maʼlumoti koʻrsatilmaydi);
  * UNKNOWN — reyestrda yoʻq (kodsiz qoldiq yoki kirimga kiritilmagan kod). Kutilgan kodlar — inventarizatsiya qatorlaridagi dorilarning
  * shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari; skanerlanmaganlari — «Topilmadi». Faqat solishtiruv: qoldiq, sanoq miqdori
  * va reyestr holati oʻzgarmaydi (farq sanoq miqdori orqali tasdiqlanadi).
@@ -81,20 +82,27 @@ class CountMarkingCodes {
         if (twice) {
             throw YuzplusException.conflict("inventory.codeTwice");
         }
-        record Reg(long id, long productId, long branchId, String status) {}
+        record Reg(long id, long productId, long branchId, Long warehouseId, String status) {}
         Optional<Reg> reg = jdbc.sql("""
-                SELECT id, product_id, branch_id, status FROM marking_code WHERE gtin = :g AND serial = :s AND status <> 'VOID'""")
+                SELECT m.id, m.product_id, m.branch_id, r.warehouse_id, m.status FROM marking_code m LEFT JOIN receipt r ON r.id = m.receipt_id
+                WHERE m.gtin = :g AND m.serial = :s AND m.status <> 'VOID'""")
                 .param("g", code.gtin()).param("s", code.serial())
-                .query((rs, n) -> new Reg(rs.getLong("id"), rs.getLong("product_id"), rs.getLong("branch_id"), rs.getString("status")))
+                .query((rs, n) -> new Reg(rs.getLong("id"), rs.getLong("product_id"), rs.getLong("branch_id"),
+                        rs.getObject("warehouse_id", Long.class), rs.getString("status")))
                 .optional();
         Result result;
-        Long productId;
+        Long productId = null;
         Long codeId = null;
-        if (reg.isPresent()) {
+        if (reg.isPresent() && reg.get().branchId() != h.branchId()) {
+            // Boshqa filial reyestri — faqat «boshqa joyniki»; uning maʼlumoti (dori, kod yozuvi) shu hujjatga olinmaydi
+            result = Result.FOREIGN;
+        } else if (reg.isPresent()) {
             Reg r = reg.get();
             codeId = r.id();
             productId = r.productId();
-            boolean here = r.branchId() == h.branchId() && ("IN_STOCK".equals(r.status()) || "RESERVED".equals(r.status()));
+            // Shu filialning boshqa omboridagi kod — kutilganlar qatorida yoʻq, shuning uchun MATCH emas
+            boolean here = Long.valueOf(h.warehouseId()).equals(r.warehouseId())
+                    && ("IN_STOCK".equals(r.status()) || "RESERVED".equals(r.status()));
             result = here ? Result.MATCH : Result.FOREIGN;
         } else {
             result = Result.UNKNOWN;

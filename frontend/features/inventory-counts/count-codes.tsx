@@ -17,7 +17,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatQuantity } from "@/lib/format";
-import { COUNT_CODE_ICON, COUNT_CODE_TONE, countCodesBlind, countCodesKey } from "./count-codes-model";
+import { COUNT_CODE_ICON, COUNT_CODE_TONE, countCodesBlind, countCodesKey, countCodesShowBook } from "./count-codes-model";
 
 type ProductRow = components["schemas"]["CountCodeProduct"];
 type Item = components["schemas"]["CountCodeItem"];
@@ -74,7 +74,7 @@ export function InventoryCountCodes({ countId, canScan }: { countId: number; can
   const blind = countCodesBlind(query.data);
   const columns: TableColumn<ProductRow>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
-    ...(blind
+    ...(!countCodesShowBook(query.data)
       ? []
       : ([
           { key: "expected", title: t("col.expected"), align: "right", render: (r) => qty(r.expected) },

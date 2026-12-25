@@ -124,7 +124,8 @@
     },
     "markingStrictCodes": {
       "name": "Kirimda yoʻq kod markirovkadan oʻtmaydi",
-      "desc": "Yoqilgan boʻlsa markirovkachi skanerlagan kod kirimda roʻyxatga olingan (shu filial, shu dori, «Omborda» yoki «Zaxirada») boʻlishi shart — aks holda kod qabul qilinmaydi. Eski (kodsiz) qoldiq tugaguncha roʻyxatda yoʻq kodlar oʻtadi. Oʻchiq boʻlsa — faqat ogohlantirish."
+      "desc": "Yoqilgan boʻlsa markirovkachi skanerlagan kod tekshiriladi: kirimda roʻyxatga olinmagan kod eski (kodsiz) qoldiq tugagach qabul qilinmaydi; boshqa filialdagi yoki boshqa holatdagi (qaytgan, chiqib ketgan) kod qabul qilinmaydi; quti (SSCC) kodi qabul qilinmaydi — donalar skanerlanadi. Rejim oʻchiq paytda qabul qilingan kodlar yakunlashda qayta tekshiriladi. Oʻchiq boʻlsa — faqat ogohlantirish.",
+      "inactive": "Hozir faolsiz: «Markirovka» moduli yoki «Yangi imkoniyatlar» kaliti oʻchiq — kodlar reyestri ishlamaydi. Avval ularni yoqing."
     },
     "avgSalesPeriod": {
       "name": "Oʻrtacha sotuv — standart davr",
