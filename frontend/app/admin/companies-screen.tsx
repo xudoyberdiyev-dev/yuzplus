@@ -62,6 +62,9 @@ export function CompaniesScreen() {
   // Tariflar roʻyxati — faqat «tariffs.view» (server ham 403); usiz ustunda tarif kodi, limit «—»
   const canTariffs = hasPlatformPermission(me.data, "tariffs.view");
   const tariffs = useTariffs(me.isSuccess && canTariffs);
+  const canExport = hasPlatformPermission(me.data, "companies.export");
+  // «Toʻxtatish»/«Faollik berish» — faqat «companies.suspend» (server ham 403)
+  const canSuspend = hasPlatformPermission(me.data, "companies.suspend");
   const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
@@ -165,7 +168,7 @@ export function CompaniesScreen() {
                 {t("filterReset")}
               </Button>
             ) : null}
-            {hasPlatformPermission(me.data, "companies.export") ? (
+            {canExport ? (
               <a
                 href={companiesExportHref(filter)}
                 download
@@ -175,9 +178,7 @@ export function CompaniesScreen() {
                 {t("exportExcel")}
               </a>
             ) : null}
-            <span
-              className={`text-caption text-text-secondary tabular-nums${hasPlatformPermission(me.data, "companies.export") ? "" : " ml-auto"}`}
-            >
+            <span className={`text-caption text-text-secondary tabular-nums${canExport ? "" : " ml-auto"}`}>
               {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
             </span>
           </div>
@@ -251,11 +252,11 @@ export function CompaniesScreen() {
                     <td className="px-[16px] py-[10px]">{c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}</td>
                     <td className="px-[16px] py-[10px]">{formatDateTime(new Date(c.createdAt))}</td>
                     <td className="px-[16px] py-[10px] text-right">
-                      {c.id === MAIN_COMPANY_ID ? null : (
+                      {canSuspend && c.id !== MAIN_COMPANY_ID ? (
                         <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>
                           {c.status === "SUSPENDED" ? t("activate") : t("suspend")}
                         </Button>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 ))}
