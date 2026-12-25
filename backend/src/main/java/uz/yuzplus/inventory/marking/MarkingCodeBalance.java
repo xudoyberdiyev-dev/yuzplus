@@ -83,7 +83,7 @@ class MarkingCodeBalance {
         String codesWhere = scope == null ? "" : " AND m.branch_id = :b";
         String stockWhere = scope == null ? "" : " AND sb.branch_id = :b";
         String unitsWhere = scope == null ? "" : " AND u.branch_id = :b";
-        return """
+        return ("""
                 WITH codes AS (SELECT m.branch_id, m.product_id,
                                       count(*) FILTER (WHERE m.status = 'IN_STOCK') AS in_stock,
                                       count(*) FILTER (WHERE m.status = 'RESERVED') AS reserved,
@@ -108,7 +108,7 @@ class MarkingCodeBalance {
                 LEFT JOIN codes c ON c.branch_id = k.branch_id AND c.product_id = k.product_id
                 LEFT JOIN stock s ON s.branch_id = k.branch_id AND s.product_id = k.product_id
                 LEFT JOIN units un ON un.branch_id = k.branch_id AND un.product_id = k.product_id
-                WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\')"""
+                WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\')""")
                 .formatted(UNSOLD, codesWhere, stockWhere, unitsWhere);
     }
 
