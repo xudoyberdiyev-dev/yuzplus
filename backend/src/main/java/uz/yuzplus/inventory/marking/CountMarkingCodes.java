@@ -37,7 +37,7 @@ class CountMarkingCodes {
         this.audit = audit;
     }
 
-    record CountHead(long id, String number, long branchId, long warehouseId, String status) {}
+    record CountHead(long id, String number, long branchId, long warehouseId, String status, boolean blind) {}
 
     private Optional<CountHead> head(Actor actor, long countId, boolean lock) {
         // Filial ruxsati qulfdan OLDIN: begona filial hujjati qatoriga FOR UPDATE qoʻyilmaydi
@@ -46,10 +46,10 @@ class CountMarkingCodes {
         if (!allowed) {
             return Optional.empty();
         }
-        return jdbc.sql("SELECT id, number, branch_id, warehouse_id, status FROM inventory_count WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
+        return jdbc.sql("SELECT id, number, branch_id, warehouse_id, status, blind FROM inventory_count WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
                 .param("id", countId)
                 .query((rs, n) -> new CountHead(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),
-                        rs.getString("status")))
+                        rs.getString("status"), rs.getBoolean("blind")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()));
     }
@@ -85,7 +85,7 @@ class CountMarkingCodes {
         Optional<Reg> reg = jdbc.sql("""
                 SELECT id, product_id, branch_id, status FROM marking_code WHERE gtin = :g AND serial = :s AND status <> 'VOID'""")
                 .param("g", code.gtin()).param("s", code.serial())
-                .query((rs, n) -> new Reg(rs.getLong("id"), rs.getLong("product_id"), rs.getLong("branch_id"), rs.getString("status")))
+                .query((rs, n) -> new Reg(rs.getLong("id"), rs.getLong("product_id"), rs.getLong("branch_id"), rs.getString("status"), rs.getBoolean("blind")))
                 .optional();
         Result result;
         Long productId;
@@ -118,7 +118,10 @@ class CountMarkingCodes {
     }
 
     /** Dori boʻyicha: kutilgan (shu ombor kirimlaridan «Omborda»/«Zaxirada»), topildi, topilmadi, reyestrda yoʻq, boshqa joyniki. */
-    record CountCodeProduct(long productId, String productName, long expected, long found, long missing, long unknown, long foreign) {}
+    record CountCodeProduct(long productId, String productName,
+            @Schema(nullable = true, description = "Koʻr sanoqda (Sanoq, inventory.openCount yoʻq) — boʻsh") Long expected,
+            @Schema(nullable = true, description = "Koʻr sanoqda — boʻsh") Long found,
+            @Schema(nullable = true, description = "Koʻr sanoqda — boʻsh") Long missing, long unknown, long foreign) {}
 
     record CountCodeItem(long id, String code, @Schema(nullable = true) String productName,
             @Schema(nullable = true, description = "Skanerlangan kod natijasi; topilmagan kodda — boʻsh") Result result,
@@ -128,7 +131,7 @@ class CountMarkingCodes {
             List<CountCodeProduct> products,
             @Schema(description = "Oxirgi skanerlangan kodlar (eng koʻpi 200)") List<CountCodeItem> scanned,
             @Schema(description = "Kutilgan, lekin skanerlanmagan kodlar (eng koʻpi 200)") List<CountCodeItem> missing,
-            long scannedTotal, long missingTotal) {}
+            long scannedTotal, @Schema(nullable = true, description = "Koʻr sanoqda — boʻsh") Long missingTotal) {}
 
     private static final String EXPECTED = """
             SELECT m.id, m.product_id, m.raw FROM marking_code m JOIN receipt r ON r.id = m.receipt_id
@@ -136,8 +139,10 @@ class CountMarkingCodes {
               AND m.product_id IN (SELECT product_id FROM inventory_count_line WHERE count_id = :c)""";
 
     @Transactional(readOnly = true)
-    CountCodes view(Actor actor, long countId) {
+    CountCodes view(Actor actor, long countId, boolean canSeeBook) {
         CountHead h = head(actor, countId, false).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        // Koʻr sanoq (inventarizatsiya hujjati va PDF bilan bir xil): kutilgan va topilmagan kodlar — hisob qoldigʻining oʻzi
+        boolean hideBook = h.blind() && "COUNTING".equals(h.status()) && !canSeeBook;
         List<CountCodeProduct> products = jdbc.sql("""
                 WITH exp AS (""" + EXPECTED + """
                      ),
@@ -168,6 +173,11 @@ class CountMarkingCodes {
                 .query((rs, n) -> new CountCodeItem(rs.getLong("id"), rs.getString("raw"), rs.getString("name"), null, null))
                 .list();
         long scannedTotal = jdbc.sql("SELECT count(*) FROM inventory_count_code WHERE count_id = :c").param("c", countId).query(Long.class).single();
+        if (hideBook) {
+            List<CountCodeProduct> blind = products.stream().filter(p -> p.found() + p.unknown() + p.foreign() > 0)
+                    .map(p -> new CountCodeProduct(p.productId(), p.productName(), null, null, null, p.unknown(), p.foreign())).toList();
+            return new CountCodes(blind, scanned, List.of(), scannedTotal, null);
+        }
         long missingTotal = products.stream().mapToLong(CountCodeProduct::missing).sum();
         return new CountCodes(products, scanned, missing, scannedTotal, missingTotal);
     }

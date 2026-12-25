@@ -17,6 +17,7 @@ import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -166,7 +167,7 @@ class MarkingCodeController {
     @Operation(summary = "MK2: kodlar qoldigʻi — dori × filial × holat",
             description = "Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira "
                     + "kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − "
-                    + "markirovkada), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham "
+                    + "sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham "
                     + "(butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.")
     MarkingCodeBalance.CodeBalancePage markingCodeBalance(@RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
@@ -192,9 +193,12 @@ class MarkingCodeController {
     @Operation(summary = "MK2: inventarizatsiya kod boʻyicha — solishtiruv",
             description = "Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/"
                     + "«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan "
-                    + "va topilmagan kodlar (har biri ≤ 200). Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.")
-    CountMarkingCodes.CountCodes inventoryCountCodes(@PathVariable long id) {
-        return countCodes.view(actor(), id);
+                    + "va topilmagan kodlar (har biri ≤ 200). Koʻr sanoqda «Sanoq» holatida inventory.openCount boʻlmasa kutilgan/topilmagan "
+                    + "(expected, missing, missingTotal) yuborilmaydi — faqat skanerlangan kodlar va natijasi. Qoldiq va sanoq miqdoriga "
+                    + "tegmaydi. Filial doirasida.")
+    CountMarkingCodes.CountCodes inventoryCountCodes(@PathVariable long id, Authentication auth) {
+        boolean canSeeBook = auth.getAuthorities().stream().anyMatch(a -> "inventory.openCount".equals(a.getAuthority()));
+        return countCodes.view(actor(), id, canSeeBook);
     }
 
     @PostMapping("/inventory-counts/{id}/codes")

@@ -1131,7 +1131,7 @@ class MarkingCodeRegistryIT {
     }
 
     @Test
-    void strictModeRejectsForeignShippedAndUnregisteredBeyondUncodedStock() throws Exception {
+    void strictModeRejectsUnregisteredBeyondUncodedStockAndBoxesWarnsOnForeign() throws Exception {
         Place p = place();
         Place q = place();
         Product a = product("MK Qatʼiy " + UUID.randomUUID().toString().substring(0, 4));
@@ -1529,5 +1529,43 @@ class MarkingCodeRegistryIT {
                 .query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = :p AND branch_id = :b").param("p", a.id())
                 .param("b", p.branchId()).query(Long.class).single()).isEqualTo(3L);
+    }
+
+    @Test
+    void blindCountHidesExpectedAndMissingCodesWithoutOpenCount() throws Exception {
+        Place p = place();
+        Product a = product("MK Koʻr " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "IC-B", 2);
+        String s1 = serial();
+        String s2 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        MvcResult created = mvc.perform(post("/api/inventory-counts").with(csrf()).cookie(manager.cookie()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"warehouseId\":" + p.warehouseId() + ",\"zoneId\":null,\"blind\":true,\"commission\":\"Komissiya\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long count = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        mvc.perform(post("/api/inventory-counts/" + count + "/start").with(csrf()).cookie(manager.cookie())).andExpect(status().isOk());
+        countScan(count, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("MATCH"));
+
+        // Sanovchi (inventory.count, openCount yoʻq) — faqat skanerlangan kodlar va natijasi
+        String body = mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scannedTotal").value(1))
+                .andExpect(jsonPath("$.scanned[0].result").value("MATCH"))
+                .andExpect(jsonPath("$.missing").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContainPattern("\"(expected|found|missing|missingTotal)\":[0-9]").doesNotContain(s2);
+
+        // inventory.openCount bilan — kutilgan va topilmagan bor
+        String sel = "$.products[?(@.productId == " + a.id() + ")].";
+        mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(manager.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(sel + "expected").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(sel + "missing").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$.missingTotal").value(1))
+                .andExpect(jsonPath("$.missing[0].code").value(org.hamcrest.Matchers.containsString(s2)));
     }
 }
