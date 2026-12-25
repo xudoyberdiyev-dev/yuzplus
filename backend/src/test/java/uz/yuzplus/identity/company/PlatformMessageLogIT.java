@@ -84,6 +84,9 @@ class PlatformMessageLogIT {
     @MockitoBean
     PlatformTelegram telegram;
 
+    @Autowired
+    PlatformSupport support;
+
     @Test
     void testMessageOwnerOnlyAndLogged() throws Exception {
         Cookie owner = staff("sa-ml-egasi", null);
@@ -421,6 +424,110 @@ class PlatformMessageLogIT {
         messages.deliver(event);
         assertThat(calls.get()).isEqualTo(sent);
         assertThat(rows(key)).hasSize(logged);
+    }
+
+    /**
+     * SA5-1: murojaat xabarlari (auto-send yoqilgan): SLA ogohlantirishi har xodimga bir marta (ikki parallel va takroriy aylanishda ham),
+     * ustuvorlik oʻzgarib yangi muddat oʻtsa — yangi ogohlantirish; javob — murojaatchiga; «kutilmoqda» eslatmasi har kutish davriga bir marta.
+     */
+    @Test
+    @Timeout(120)
+    void supportMessagesOncePerKeyToRightRecipient() throws Exception {
+        Cookie owner = staff("sa-ml-egasi", null);
+        staff("sa-ml-yordam", "SUPPORT");
+        long actor = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-ml-egasi'").query(Long.class).single();
+        long c = sharedCompany(owner);
+        uz.yuzplus.shared.tenant.Tenant tenant = new uz.yuzplus.shared.tenant.Tenant(c, uz.yuzplus.shared.tenant.Tenant.schemaFor(c));
+        long requester = uz.yuzplus.shared.tenant.TenantContext.callAs(tenant, () -> jdbc.sql("""
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = 'DIRECTOR' ORDER BY e.id LIMIT 1""")
+                .query(Long.class).single());
+        when(telegram.configured()).thenReturn(true);
+        when(telegram.send(anyLong(), anyString())).thenReturn(PlatformTelegram.Outcome.SENT);
+        long id = support.companyCreate(c, requester, "Rustam Xolmatov", "Qoldiq notoʻgʻri", "Matn");
+        List<Long> staffEmployees = jdbc.sql("""
+                SELECT m.employee_id FROM platform.platform_admin p
+                JOIN platform.membership m ON m.account_id = p.account_id AND m.company_id = 1 AND m.status = 'ACTIVE'
+                WHERE p.status = 'ACTIVE' AND p.role IN ('OWNER', 'SUPPORT') ORDER BY m.employee_id""").query(Long.class).list();
+        assertThat(staffEmployees).isNotEmpty();
+
+        java.time.Instant due = due(id);
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Future<int[]>> runs = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                runs.add(pool.submit(() -> {
+                    go.await();
+                    return support.sweep(due.plusSeconds(60));
+                }));
+            }
+            go.countDown();
+            int alerts = 0;
+            for (var f : runs) {
+                alerts += f.get(60, TimeUnit.SECONDS)[0];
+            }
+            assertThat(alerts).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        support.sweep(due.plusSeconds(120));
+        String sla1 = "SUPPORT_SLA:" + id + ":" + due.toEpochMilli() + ":";
+        waitFor(() -> assertThat(slaRecipients(sla1)).containsExactlyElementsOf(staffEmployees));
+
+        // ustuvorlik Yuqori — muddat qayta hisoblanadi; oʻtsa — yangi kalit bilan yana bir marta
+        long version = jdbc.sql("SELECT version FROM platform.support_ticket WHERE id = :t").param("t", id).query(Long.class).single();
+        support.setPriority(id, SupportRules.Priority.HIGH, version, actor, null);
+        java.time.Instant due2 = due(id);
+        assertThat(due2).isNotEqualTo(due);
+        support.sweep(due2.plusSeconds(60));
+        support.sweep(due2.plusSeconds(90));
+        String sla2 = "SUPPORT_SLA:" + id + ":" + due2.toEpochMilli() + ":";
+        waitFor(() -> assertThat(slaRecipients(sla2)).containsExactlyElementsOf(staffEmployees));
+        assertThat(slaRecipients(sla1)).containsExactlyElementsOf(staffEmployees);
+
+        // javob — murojaatchiga (kompaniyadagi xodim), bir marta
+        long msg = support.reply(id, false, "Tekshiryapmiz", SupportRules.Status.WAITING, actor, null);
+        String replyKey = "SUPPORT_REPLY:" + msg;
+        waitFor(() -> assertThat(telegramRows(replyKey)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        assertThat(recipient(replyKey)).isEqualTo(requester);
+
+        // kutish eslatmasi: ikki aylanishda bitta; yangi kutish davri — yangi eslatma
+        java.time.Instant since = waitingSince(id);
+        support.sweep(since.plus(Duration.ofDays(3)).plusSeconds(60));
+        support.sweep(since.plus(Duration.ofDays(3)).plusSeconds(120));
+        String wait1 = "SUPPORT_WAITING:" + id + ":" + since.toEpochMilli();
+        waitFor(() -> assertThat(telegramRows(wait1)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        support.companyMessage(c, id, requester, "Rustam Xolmatov", "Mana maʼlumot");
+        support.reply(id, false, "Yana bir savol", SupportRules.Status.WAITING, actor, null);
+        java.time.Instant since2 = waitingSince(id);
+        support.sweep(since2.plus(Duration.ofDays(3)).plusSeconds(60));
+        support.sweep(since2.plus(Duration.ofDays(3)).plusSeconds(90));
+        String wait2 = "SUPPORT_WAITING:" + id + ":" + since2.toEpochMilli();
+        waitFor(() -> assertThat(telegramRows(wait2)).containsExactly("TELEGRAM/EMPLOYEE/SENT/"));
+        assertThat(telegramRows(wait1)).hasSize(1);
+        assertThat(recipient(wait2)).isEqualTo(requester);
+    }
+
+    private java.time.Instant due(long id) {
+        return jdbc.sql("SELECT first_response_due_at FROM platform.support_ticket WHERE id = :t").param("t", id)
+                .query(java.sql.Timestamp.class).single().toInstant();
+    }
+
+    private java.time.Instant waitingSince(long id) {
+        return jdbc.sql("SELECT waiting_since FROM platform.support_ticket WHERE id = :t").param("t", id)
+                .query(java.sql.Timestamp.class).single().toInstant();
+    }
+
+    private List<Long> slaRecipients(String prefix) {
+        return jdbc.sql("""
+                        SELECT recipient_id FROM platform.message_log WHERE event_key LIKE :p AND channel = 'TELEGRAM' AND status = 'SENT'
+                        ORDER BY recipient_id""")
+                .param("p", prefix + "%").query(Long.class).list();
+    }
+
+    private Long recipient(String key) {
+        return jdbc.sql("SELECT recipient_id FROM platform.message_log WHERE event_key = :k AND channel = 'TELEGRAM'").param("k", key)
+                .query(Long.class).single();
     }
 
     /** Faqat Telegram yozuvlari (Email/SMS kanallari holati boshqa testlarga bogʻliq). */

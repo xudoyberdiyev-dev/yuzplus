@@ -79,5 +79,6 @@
   "custody": "Javobgarlik",
   "accounting": "Buxgalteriya",
   "assets": "Inventar",
-  "markCodeStock": "Qoldiq ↔ markirovka kodlari"
+  "markCodeStock": "Qoldiq ↔ markirovka kodlari",
+  "help": "Yordam"
 }

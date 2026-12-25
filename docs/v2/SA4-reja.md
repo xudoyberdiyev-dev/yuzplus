@@ -76,3 +76,9 @@ Manba: `PLAN.md` → SA4; `design/superadmin/Sozlamalar 12b.dc.html` («Shablonl
   tahrir sahifasida «Sinov xabarini yuborish» (saqlanmagan oʻzgarish boʻlsa oʻchiq) va «Yuborishlar» jadvali. `{tolov_havolasi}` hozircha dastur
   manzili (onlayn toʻlov — egasi). Testlar: `PlatformMessageLogIT`, `PlatformMessageIT.autoSendOffWritesNothing`, `MessageTextsTest`, vitest.
   Qoldi: Telegram tugma matni/havolasi, «Namuna» paneli holatini saqlash, kompaniya administratori (direktordan boshqa) tanlovi; SA4-3 (egasi).
+- 25.12 (A oqim, `ish/a-sa4-kichik` → develop 9280b038): **SA4-2 kichiklari bajarildi** (25.12 kechki oynada tasdiqlandi, kod oʻzgarmadi) —
+  Telegram yuborish fonda (`PlatformMessages`: virtual oqimli `ThreadPoolExecutor`, navbat toʻlsa/xato — jurnalga, qayta urinish navbati
+  `FOR UPDATE SKIP LOCKED`; `PlatformMessageLogIT.autoMessageIsSentInBackground`); `BillingDebtors.warn` — har kompaniya alohida try/catch
+  (`BillingDebtorsWarningTest`); parallel yetkazish bir marta (`parallelDeliverSendsOnce`); Telegram tugmasi (matn kompaniya tilida, havola
+  oʻzgaruvchidan; `telegramButtonIsSent`); «Namuna» paneli holati brauzer xotirasida (`features/platform/preview-pref.ts`).
+  Qoldi: kompaniya administratori (direktordan boshqa) tanlovi; SA4-3 (egasi — SMS, Email).

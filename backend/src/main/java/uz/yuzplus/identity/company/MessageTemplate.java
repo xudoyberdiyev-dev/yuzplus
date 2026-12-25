@@ -27,6 +27,14 @@ enum MessageTemplate {
     COMPANY_ADMIN_INVITE(Set.of(Channel.SMS, Channel.TELEGRAM), false,
             List.of("kompaniya_nomi", "kirish_havolasi", "amal_muddati")),
     STAFF_INVITE(Set.of(Channel.EMAIL), false, List.of("xodim_ismi", "kirish_havolasi", "amal_muddati")),
+    /** SA5-1: murojaatga javob — murojaatchiga (Telegram; SMS — provayder ulanmagan). */
+    SUPPORT_REPLY(Set.of(Channel.SMS, Channel.TELEGRAM), false, List.of("kompaniya_nomi", "murojaat_raqami", "mavzu", "javob")),
+    /** SA5-1: «Mijoz javobi kutilmoqda» — 3 kundan keyin eslatma. */
+    SUPPORT_WAITING(Set.of(Channel.SMS, Channel.TELEGRAM), false, List.of("kompaniya_nomi", "murojaat_raqami", "mavzu")),
+    /** SA5-1: 7 kun javob boʻlmasa — avtomatik «Hal qilindi». */
+    SUPPORT_AUTO_RESOLVED(Set.of(Channel.SMS, Channel.TELEGRAM), false, List.of("kompaniya_nomi", "murojaat_raqami", "mavzu")),
+    /** SA5-1: birinchi javob muddati oʻtdi — masʼul xodimga (masʼulsiz — Egasi va Qoʻllab-quvvatlash xodimlariga). */
+    SUPPORT_SLA_BREACH(Set.of(Channel.TELEGRAM), false, List.of("kompaniya_nomi", "murojaat_raqami", "mavzu", "ustuvorlik", "muddat")),
     MAINTENANCE(Set.of(Channel.TELEGRAM), false, List.of("sana", "boshlanish", "tugash")),
     DOC_VERSION(Set.of(Channel.EMAIL, Channel.TELEGRAM), false,
             List.of("kompaniya_nomi", "hujjat_nomi", "versiya", "kuchga_kirish_sanasi"));
@@ -59,7 +67,12 @@ enum MessageTemplate {
             Map.entry("boshlanish", "01:00"),
             Map.entry("tugash", "03:00"),
             Map.entry("hujjat_nomi", "Ommaviy oferta"),
-            Map.entry("versiya", "2.2"));
+            Map.entry("versiya", "2.2"),
+            Map.entry("murojaat_raqami", "1051"),
+            Map.entry("mavzu", "Ombordagi qoldiq notoʻgʻri koʻrinmoqda"),
+            Map.entry("javob", "Qoldiq tuzatildi: endi 96 quti koʻrinadi."),
+            Map.entry("ustuvorlik", "Yuqori"),
+            Map.entry("muddat", "25.11.2026 16:15"));
 
     final Set<Channel> channels;
     /** Toʻlov shabloni — matnda {@code {tolov_havolasi}} boʻlmasa ogohlantirish (Qoidalar «Shablonlar»). */

@@ -13,7 +13,7 @@ import { hasPlatformPermission, usePlatformLogout, usePlatformMe } from "./api";
 import { PlatformSessionGuard } from "./session-guard";
 
 /** Super admin paneli sarlavhasi: «100+ · Platforma», «Platforma boshqaruvi» belgisi, til, chiqish. */
-export type PlatformSection = "companies" | "billing" | "audit" | "staff" | "settings";
+export type PlatformSection = "companies" | "support" | "billing" | "audit" | "staff" | "settings";
 
 export function PlatformHeader({ login, active }: { login?: string; active?: PlatformSection }) {
   const t = useTranslations("platform");
@@ -24,6 +24,7 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
   const items = (
     [
       ["companies", "/admin", t("companiesTitle"), "companies.view"],
+      ["support", "/admin/support", t("supNav"), "support.work"],
       ["billing", "/admin/billing", t("billingNav"), "billing.view"],
       ["audit", "/admin/audit", t("auditTitle"), "audit.view"],
       ["staff", "/admin/staff", t("staffNav"), "staff.manage"],
