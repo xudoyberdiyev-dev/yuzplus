@@ -27,7 +27,7 @@ export type MessageRecipientKind = MessageLogRow["recipientKind"];
 export { TEMPLATE_CODES, isTemplateCode, type TemplateCode } from "./message-codes";
 
 export const MESSAGE_CHANNELS: MessageChannel[] = ["EMAIL", "SMS", "TELEGRAM"];
-export const TEMPLATE_GROUPS: TemplateGroup[] = ["BILLING", "TRIAL", "INVITES", "PLATFORM"];
+export const TEMPLATE_GROUPS: TemplateGroup[] = ["BILLING", "TRIAL", "INVITES", "SUPPORT", "PLATFORM"];
 
 export const PLATFORM_TEMPLATES_KEY = ["platform", "message-templates"] as const;
 export const platformTemplateKey = (code: string) => ["platform", "message-templates", code] as const;

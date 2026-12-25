@@ -60,7 +60,7 @@ class PlatformMessageController {
 
     record MessageTemplateChannel(@Schema(allowableValues = {"EMAIL", "SMS", "TELEGRAM"}) String channel, boolean enabled) {}
 
-    record MessageTemplateRow(String code, @Schema(allowableValues = {"BILLING", "TRIAL", "INVITES", "PLATFORM"}) String group,
+    record MessageTemplateRow(String code, @Schema(allowableValues = {"BILLING", "TRIAL", "INVITES", "SUPPORT", "PLATFORM"}) String group,
             List<MessageTemplateChannel> channels,
             @Schema(description = "Kamida bitta matn standartdan farq qiladi") boolean custom,
             @Schema(nullable = true) Instant updatedAt, @Schema(nullable = true, description = "Oxirgi oʻzgartirgan login") String updatedBy) {}
@@ -87,7 +87,7 @@ class PlatformMessageController {
             @Schema(nullable = true, description = "Boʻsh yoki null — lotinchadan avtomatik") @Size(max = BUTTON_TEXT_MAX) String textCyrl,
             @Size(max = BUTTON_TEXT_MAX) String textRu, @Size(max = 500) String url) {}
 
-    record MessageTemplateDetail(String code, @Schema(allowableValues = {"BILLING", "TRIAL", "INVITES", "PLATFORM"}) String group,
+    record MessageTemplateDetail(String code, @Schema(allowableValues = {"BILLING", "TRIAL", "INVITES", "SUPPORT", "PLATFORM"}) String group,
             long version, @Schema(description = "Ruxsat etilgan oʻzgaruvchilar («kompaniya_nomi» …)") List<String> variables,
             @Schema(description = "Toʻlov shabloni — {tolov_havolasi} boʻlmasa ogohlantirish") boolean payment,
             @Schema(description = "Koʻrinish namunasi qiymatlari") Map<String, String> sample,

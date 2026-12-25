@@ -60,7 +60,18 @@ class PlatformMessages implements DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(PlatformMessages.class);
 
     /** Avtomatik xabar hodisasi; {@code values} — shablon oʻzgaruvchilari (kompaniya nomi va toʻlov havolasi shu yerda qoʻshiladi). */
-    record AutoMessage(MessageTemplate template, long companyId, String eventKey, Map<String, String> values) {}
+    record AutoMessage(MessageTemplate template, long companyId, String eventKey, Map<String, String> values, Recipient recipient) {
+
+        AutoMessage(MessageTemplate template, long companyId, String eventKey, Map<String, String> values) {
+            this(template, companyId, eventKey, values, null);
+        }
+    }
+
+    /**
+     * SA5-1: aniq qabul qiluvchi — {@code companyId} kompaniyasidagi xodim (murojaatchi; SLA ogohlantirishida — 1-kompaniyadagi platforma
+     * xodimi). {@code null} — kompaniya direktorlari (SA4-2).
+     */
+    record Recipient(long companyId, long employeeId) {}
 
     enum Status {
         SENT,
@@ -308,9 +319,12 @@ class PlatformMessages implements DisposableBean {
 
     private void save(AutoMessage e) {
         jdbc.sql("""
-                        INSERT INTO platform.message_outbox (event_key, template_code, company_id, vals, next_attempt_at)
-                        VALUES (:k, :t, :c, CAST(:v AS jsonb), now() + make_interval(mins => :m)) ON CONFLICT (event_key) DO NOTHING""")
+                        INSERT INTO platform.message_outbox (event_key, template_code, company_id, vals, next_attempt_at,
+                                                             recipient_company_id, recipient_employee_id)
+                        VALUES (:k, :t, :c, CAST(:v AS jsonb), now() + make_interval(mins => :m), :rc, :re) ON CONFLICT (event_key) DO NOTHING""")
                 .param("k", e.eventKey()).param("t", e.template().name()).param("c", e.companyId()).param("v", PlatformAdmins.json(e.values()))
+                .param("rc", e.recipient() == null ? null : e.recipient().companyId())
+                .param("re", e.recipient() == null ? null : e.recipient().employeeId())
                 .param("m", RETRY_AFTER_MINUTES).update();
     }
 
@@ -372,15 +386,16 @@ class PlatformMessages implements DisposableBean {
         if (!autoSend) {
             return 0;
         }
-        record Due(String key, String template, long companyId) {}
+        record Due(String key, String template, long companyId, Recipient recipient) {}
         List<Due> due = TenantContext.callPlatform(() -> jdbc.sql("""
                         UPDATE platform.message_outbox SET next_attempt_at = now() + make_interval(mins => 5)
                         WHERE event_key IN (SELECT event_key FROM platform.message_outbox
                                             WHERE next_attempt_at <= now() AND attempts < :max
                                             ORDER BY next_attempt_at LIMIT :n FOR UPDATE SKIP LOCKED)
-                        RETURNING event_key, template_code, company_id""")
+                        RETURNING event_key, template_code, company_id, recipient_company_id, recipient_employee_id""")
                 .param("max", MAX_ATTEMPTS).param("n", RETRY_BATCH)
-                .query((rs, n) -> new Due(rs.getString(1), rs.getString(2), rs.getLong(3))).list());
+                .query((rs, n) -> new Due(rs.getString(1), rs.getString(2), rs.getLong(3),
+                        rs.getObject(4) == null ? null : new Recipient(rs.getLong(4), rs.getLong(5)))).list());
         int submitted = 0;
         for (Due d : due) {
             MessageTemplate template;
@@ -395,7 +410,7 @@ class PlatformMessages implements DisposableBean {
                     .param("k", d.key()).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list())) {
                 values.put(kv[0], kv[1]);
             }
-            if (!submit(new AutoMessage(template, d.companyId(), d.key(), Map.copyOf(values)))) {
+            if (!submit(new AutoMessage(template, d.companyId(), d.key(), Map.copyOf(values), d.recipient()))) {
                 break;
             }
             submitted++;
@@ -441,7 +456,13 @@ class PlatformMessages implements DisposableBean {
                     case SMS -> insert(e, Channel.SMS, "COMPANY", null, new Result(Status.SKIPPED, Reason.NOT_CONNECTED));
                     case EMAIL -> insert(e, Channel.EMAIL, "COMPANY", null,
                             new Result(Status.SKIPPED, mailer.configured() ? Reason.NO_RECIPIENT : Reason.NOT_CONFIGURED));
-                    case TELEGRAM -> telegramToDirectors(e, x.getValue(), values);
+                    case TELEGRAM -> {
+                        if (e.recipient() == null) {
+                            telegramToDirectors(e, x.getValue(), values);
+                        } else {
+                            telegramToRecipient(e, x.getValue(), values);
+                        }
+                    }
                 }
             }
         }));
@@ -476,6 +497,28 @@ class PlatformMessages implements DisposableBean {
             }
             insert(e, Channel.TELEGRAM, "EMPLOYEE", id, r);
         }
+    }
+
+    /** SA5-1: bitta aniq xodimga (murojaatchi yoki platforma xodimi), uning kompaniyasi tilida. */
+    private void telegramToRecipient(AutoMessage e, Text text, Map<String, String> values) {
+        if (!telegram.configured()) {
+            insert(e, Channel.TELEGRAM, "EMPLOYEE", e.recipient().employeeId(), new Result(Status.SKIPPED, Reason.NOT_CONFIGURED));
+            return;
+        }
+        long to = e.recipient().employeeId();
+        Tenant tenant = new Tenant(e.recipient().companyId(), Tenant.schemaFor(e.recipient().companyId()));
+        String locale = TenantContext.callAs(tenant, () -> newTx.execute(s -> jdbc.sql("SELECT default_locale FROM company ORDER BY id LIMIT 1")
+                .query(String.class).optional().orElse("uz-Latn")));
+        String body = MessageTexts.render(text.in(locale == null ? "uz-Latn" : locale), values);
+        PlatformTelegram.Button button = buttonOrWarn(text, locale == null ? "uz-Latn" : locale, values, links, e.template(), e.eventKey());
+        Result r;
+        try {
+            r = result(TenantContext.callAs(tenant, () -> newTx.execute(s -> send(to, body, button))));
+        } catch (RuntimeException x) {
+            log.warn("Platforma xabari {} ({}): xodim {} — yuborishda xato ({})", e.template(), e.eventKey(), to, x.getClass().getSimpleName());
+            r = new Result(Status.FAILED, Reason.SEND_ERROR);
+        }
+        insert(e, Channel.TELEGRAM, "EMPLOYEE", to, r);
     }
 
     /** Tugma; havola yaroqsiz boʻlsa — tugmasiz va log (faqat shablon va hodisa kaliti — havola va shaxsiy maʼlumot yozilmaydi). */
