@@ -141,34 +141,46 @@ class OrderDispatchService implements OrderDispatch {
         if (!Delivery.PICKUP.name().equals(h.delivery())) {
             throw YuzplusException.badRequest("trip.notPickup");
         }
-        String sale;
         if (OrderModels.OrderStatus.LOADING.name().equals(h.status())) {
-            sale = sales.post(actor, orderId, null);
-        } else if (OrderModels.OrderStatus.IN_TRANSIT.name().equals(h.status())) {
-            sale = jdbc.sql("SELECT number FROM sale WHERE order_id = :o AND status = 'POSTED' AND trip_id IS NULL ORDER BY id DESC LIMIT 1")
-                    .param("o", orderId)
-                    .query(String.class)
-                    .optional()
-                    .orElseThrow(() -> YuzplusException.conflict("order.badStatus", h.status()));
-        } else {
+            String sale = sales.post(actor, orderId, null);
+            delivered(actor, orderId);
+            return sale;
+        }
+        if (!OrderModels.OrderStatus.IN_TRANSIT.name().equals(h.status())) {
             throw YuzplusException.conflict("order.badStatus", h.status());
         }
-        delivered(actor, orderId);
-        return sale;
+        // Oldin «Yo'lda» qolib ketgan: QM muddati asl topshirish (sotuv) vaqtidan sanalsin
+        record Posted(String number, java.sql.Timestamp at) {}
+        Posted sale = jdbc.sql("""
+                SELECT number, created_at FROM sale WHERE order_id = :o AND status = 'POSTED' AND trip_id IS NULL ORDER BY id DESC LIMIT 1""")
+                .param("o", orderId)
+                .query((rs, n) -> new Posted(rs.getString("number"), rs.getTimestamp("created_at")))
+                .optional()
+                .orElseThrow(() -> YuzplusException.conflict("order.badStatus", h.status()));
+        markDelivered(orderId, sale.at(), "Oʻzi olib ketadi: «Yoʻlda» holatidan tiklandi (" + sale.number() + ")");
+        return sale.number();
     }
 
     @Override
     public void delivered(Actor actor, long orderId) {
+        markDelivered(orderId, null, null);
+    }
+
+    /** at — «Yetkazildi» vaqti (QM muddati shundan sanaladi); null — hozir. */
+    private void markDelivered(long orderId, java.sql.Timestamp at, String reason) {
         int n = jdbc.sql("""
-                UPDATE sales_order SET status = 'DELIVERED', status_changed_at = now(), updated_at = now(), version = version + 1
+                UPDATE sales_order SET status = 'DELIVERED', status_changed_at = coalesce(CAST(:at AS TIMESTAMPTZ), now()), updated_at = now(),
+                       version = version + 1
                 WHERE id = :id AND status = 'IN_TRANSIT'""")
+                .param("at", at)
                 .param("id", orderId)
                 .update();
         if (n == 0) {
             throw YuzplusException.conflict("trip.orderNotInTransit");
         }
         CodesOwners.onDelivered(jdbc, orderId);
-        audit.record(AuditEntry.of("order.delivered", "sales_order", orderId).change(Map.of("status", "IN_TRANSIT"), Map.of("status", "DELIVERED")));
+        AuditEntry e = AuditEntry.of("order.delivered", "sales_order", orderId).change(Map.of("status", "IN_TRANSIT"), Map.of("status", "DELIVERED"));
+        audit.record(reason == null ? e : e.withReason(reason));
     }
 
     @Override
