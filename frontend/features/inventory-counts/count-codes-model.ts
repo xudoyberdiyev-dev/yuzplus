@@ -26,3 +26,11 @@ export function countCodesShown(opts: { newFeatures: boolean; markingModule: boo
 export function canScanCountCodes(opts: { status: string; canCount: boolean }): boolean {
   return opts.status === "COUNTING" && opts.canCount;
 }
+
+/**
+ * Koʻr sanoq: «Sanoq» holatida inventory.openCount boʻlmasa server kutilgan/topilmagan kodlarni yubormaydi (missingTotal — boʻsh).
+ * Shunda «Kutilgan», «Topildi», «Topilmadi» ustunlari va topilmagan kodlar roʻyxati koʻrsatilmaydi.
+ */
+export function countCodesBlind(data: { missingTotal?: number | null } | undefined): boolean {
+  return data != null && data.missingTotal == null;
+}

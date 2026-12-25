@@ -17,7 +17,7 @@ import { describeError } from "@/features/setup/form-error";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatQuantity } from "@/lib/format";
-import { COUNT_CODE_ICON, COUNT_CODE_TONE, countCodesKey } from "./count-codes-model";
+import { COUNT_CODE_ICON, COUNT_CODE_TONE, countCodesBlind, countCodesKey } from "./count-codes-model";
 
 type ProductRow = components["schemas"]["CountCodeProduct"];
 type Item = components["schemas"]["CountCodeItem"];
@@ -70,12 +70,17 @@ export function InventoryCountCodes({ countId, canScan }: { countId: number; can
     }
   }
 
-  const qty = (n: number) => formatQuantity(n);
+  const qty = (n: number | null | undefined) => (n == null ? "—" : formatQuantity(n));
+  const blind = countCodesBlind(query.data);
   const columns: TableColumn<ProductRow>[] = [
     { key: "productName", title: t("col.product"), wrap: true },
-    { key: "expected", title: t("col.expected"), align: "right", render: (r) => qty(r.expected) },
-    { key: "found", title: t("col.found"), align: "right", render: (r) => qty(r.found) },
-    { key: "missing", title: t("col.missing"), align: "right", render: (r) => qty(r.missing) },
+    ...(blind
+      ? []
+      : ([
+          { key: "expected", title: t("col.expected"), align: "right", render: (r) => qty(r.expected) },
+          { key: "found", title: t("col.found"), align: "right", render: (r) => qty(r.found) },
+          { key: "missing", title: t("col.missing"), align: "right", render: (r) => qty(r.missing) },
+        ] satisfies TableColumn<ProductRow>[])),
     { key: "unknown", title: t("col.unknown"), align: "right", render: (r) => qty(r.unknown) },
     { key: "foreign", title: t("col.foreign"), align: "right", render: (r) => qty(r.foreign) },
   ];
@@ -105,7 +110,9 @@ export function InventoryCountCodes({ countId, canScan }: { countId: number; can
       actions={
         data ? (
           <span className="text-body text-text-secondary tabular-nums">
-            {t("progress", { scanned: qty(data.scannedTotal), missing: qty(data.missingTotal) })}
+            {blind
+              ? t("scannedTitle", { n: qty(data.scannedTotal) })
+              : t("progress", { scanned: qty(data.scannedTotal), missing: qty(data.missingTotal) })}
           </span>
         ) : undefined
       }
@@ -144,26 +151,28 @@ export function InventoryCountCodes({ countId, canScan }: { countId: number; can
               emptyState={<EmptyState icon={ScanBarcode} title={t("emptyTitle")} description={t("emptyHint")} />}
             />
             {data && (data.missing.length > 0 || data.scanned.length > 0) ? (
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className="min-w-0">
-                  <h3 className="mb-2 flex items-center gap-1.5 text-body font-medium">
-                    <CircleAlert size={16} strokeWidth={1.5} aria-hidden className="text-danger" />
-                    {t("missingTitle", { n: qty(data.missingTotal) })}
-                  </h3>
-                  <Table
-                    caption={t("missingTitle", { n: qty(data.missingTotal) })}
-                    density="compact"
-                    columns={itemColumns.slice(0, 2)}
-                    rows={data.missing}
-                    rowKey={(r) => `m${r.id}`}
-                    emptyState={
-                      <div className="flex items-center justify-center gap-1.5 px-4 py-6 text-caption text-text-secondary">
-                        <CircleCheck size={16} strokeWidth={1.5} aria-hidden className="text-success" />
-                        {t("noMissing")}
-                      </div>
-                    }
-                  />
-                </div>
+              <div className={blind ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
+                {blind ? null : (
+                  <div className="min-w-0">
+                    <h3 className="mb-2 flex items-center gap-1.5 text-body font-medium">
+                      <CircleAlert size={16} strokeWidth={1.5} aria-hidden className="text-danger" />
+                      {t("missingTitle", { n: qty(data.missingTotal) })}
+                    </h3>
+                    <Table
+                      caption={t("missingTitle", { n: qty(data.missingTotal) })}
+                      density="compact"
+                      columns={itemColumns.slice(0, 2)}
+                      rows={data.missing}
+                      rowKey={(r) => `m${r.id}`}
+                      emptyState={
+                        <div className="flex items-center justify-center gap-1.5 px-4 py-6 text-caption text-text-secondary">
+                          <CircleCheck size={16} strokeWidth={1.5} aria-hidden className="text-success" />
+                          {t("noMissing")}
+                        </div>
+                      }
+                    />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <h3 className="mb-2 flex items-center gap-1.5 text-body font-medium">
                     <CircleHelp size={16} strokeWidth={1.5} aria-hidden className="text-text-secondary" />
