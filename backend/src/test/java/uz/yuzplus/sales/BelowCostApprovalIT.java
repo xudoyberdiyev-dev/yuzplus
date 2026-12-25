@@ -319,6 +319,21 @@ class BelowCostApprovalIT {
                 .andExpect(jsonPath("$.status").value("QUEUED"));
     }
 
+    /** Buyurtma satrida dona kasr son boʻlsa (1.5 / 2.0) — 400, qoralama yaratilmaydi (jimgina kesilmaydi). */
+    @Test
+    void fractionalOrderQtyIsRejected() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Kasr", 12, "100", false, COST, false);
+        for (String qty : List.of("1.5", "2.0")) {
+            send(post("/api/orders"), operator, order(p, c, a, 1, null).replace("\"qty\":1", "\"qty\":" + qty))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("error.request.wholeNumber"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM sales_order WHERE customer_id = :c").param("c", c).query(Long.class).single()).isZero();
+    }
+
     @Test
     void adminCannotApproveWhenAnotherReasonNeedsDirector() throws Exception {
         Place p = place();
