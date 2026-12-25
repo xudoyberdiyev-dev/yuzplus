@@ -541,10 +541,15 @@ class PlatformBillingIT {
         assertThat(rows.get(0)).containsEntry("daysOverdue", 35).containsEntry("stage", "SUSPEND_DUE")
                 .containsEntry("suspendOn", fStart.plusDays(24).toString()).containsEntry("debt", "1200000.00");
         // roʻyxatda «Toʻlov kutilmoqda» belgisi: F — 35 kun, toʻlangan E — null
-        String companies = mvc.perform(get("/api/platform/companies").cookie(support)).andExpect(status().isOk()).andReturn().getResponse()
+        String companies = mvc.perform(get("/api/platform/companies").cookie(sales)).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString();
         assertThat(JsonPath.<List<Object>>read(companies, "$.companies[?(@.id == " + f + ")].paymentOverdueDays")).containsExactly(35);
         assertThat(JsonPath.<List<Object>>read(companies, "$.companies[?(@.id == " + e + ")].paymentOverdueDays")).containsExactly((Object) null);
+        // billing.view yoʻq (Qoʻllab-quvvatlash) — belgi koʻrinmaydi
+        String supportList = mvc.perform(get("/api/platform/companies").cookie(support)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(supportList, "$.companies[?(@.id == " + f + ")].paymentOverdueDays"))
+                .containsExactly((Object) null);
         // rejali vazifa standart oʻchiq (yuzplus.billing.auto-suspend.enabled=false): daily() hech narsa qilmaydi
         debtors.daily();
         assertThat(companyStatus(f)).isEqualTo("TRIAL");
@@ -958,6 +963,38 @@ class PlatformBillingIT {
             assertThat(made.periodStart()).isEqualTo(w[0]);
             assertThat(made.periodEnd()).isEqualTo(w[1]);
         }
+    }
+
+    /** Kompaniya kartasi: billing.view boʻlmasa — hisob-faktura/toʻlov amallari va «Toʻlov kutilmoqda» kunlari koʻrinmaydi. */
+    @Test
+    void companyCardHidesBillingWithoutBillingView() throws Exception {
+        Cookie owner = staff("sa-bl-egasi", null);
+        Cookie accountant = staff("sa-bl-buxgalter", "ACCOUNTANT");
+        Cookie sales = staff("sa-bl-sotuv", "SALES");
+        Cookie support = staff("sa-bl-yordam", "SUPPORT");
+        LocalDate today = today();
+        long g = company(owner, "Karta G");
+        LocalDate start = today.minusDays(30);
+        long inv = id(mvc.perform(json(post("/api/platform/companies/" + g + "/invoices"), accountant,
+                "{\"periodStart\":\"" + start + "\",\"dueDate\":\"" + start.plusDays(10) + "\"}")).andExpect(status().isOk()).andReturn());
+        mvc.perform(json(post("/api/platform/companies/" + g + "/payments"), accountant, payment("1000", today, inv)))
+                .andExpect(status().isOk());
+
+        // Sotuv (billing.view bor) — amallar va kunlar koʻrinadi
+        String bySales = mvc.perform(get("/api/platform/companies/" + g).cookie(sales)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(bySales, "$.recentAudit[*].action")).contains("platform.invoiceCreate", "platform.paymentManual");
+        assertThat(JsonPath.<Object>read(bySales, "$.company.paymentOverdueDays")).isEqualTo(20);
+
+        // Qoʻllab-quvvatlash — kartada hisob-kitob izi yoʻq
+        String bySupport = mvc.perform(get("/api/platform/companies/" + g).cookie(support)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        List<String> actions = JsonPath.read(bySupport, "$.recentAudit[*].action");
+        assertThat(actions).contains("platform.companyCreate")
+                .doesNotContain("platform.invoiceCreate", "platform.invoiceAuto", "platform.invoiceCancel", "platform.paymentManual",
+                        "platform.paymentRefund");
+        assertThat(JsonPath.<List<Object>>read(bySupport, "$.recentAudit[*].details").toString()).doesNotContain("amount");
+        assertThat(JsonPath.<Object>read(bySupport, "$.company.paymentOverdueDays")).isNull();
     }
 
     private BillingDebtors.BillingDebtor debtor(LocalDate on, long company) {

@@ -1,0 +1,86 @@
+import { screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderIntl as render } from "@/test/render";
+import type { CompanyRow } from "@/features/platform/api";
+import { CompaniesScreen } from "./companies-screen";
+
+const state: { permissions: string[]; tariffsEnabled: boolean[] } = { permissions: [], tariffsEnabled: [] };
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+vi.mock("@/features/platform/platform-shell", () => ({ PlatformPage: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+
+const rows: CompanyRow[] = [
+  {
+    id: 1,
+    name: "Asosiy kompaniya",
+    industry: "PHARMA",
+    status: "ACTIVE",
+    createdAt: "2026-01-10T05:00:00Z",
+    employees: 40,
+    tariff: "CORPORATE",
+  },
+  {
+    id: 7,
+    name: "Shifo-Nur Farm",
+    tin: "305482917",
+    industry: "PHARMA",
+    status: "ACTIVE",
+    createdAt: "2026-03-30T05:00:00Z",
+    employees: 18,
+    tariff: "BUSINESS",
+  },
+];
+
+vi.mock("@/features/platform/api", async (orig) => {
+  const real = await orig<typeof import("@/features/platform/api")>();
+  return {
+    ...real,
+    usePlatformMe: () => ({ isSuccess: true, isError: false, data: { login: "xodim", permissions: state.permissions } }),
+    useCompanies: () => ({ isSuccess: true, isError: false, data: { companies: rows, secondLayer: true } }),
+    useTariffs: (enabled: boolean) => {
+      state.tariffsEnabled.push(enabled);
+      return {
+        isPending: !enabled,
+        isError: false,
+        data: enabled ? [{ code: "BUSINESS", name: "Biznes", maxBranches: 5, maxUsers: 30 }] : undefined,
+      };
+    },
+    useCompanyStatus: () => ({ isPending: false, mutate: vi.fn() }),
+  };
+});
+
+describe("SA1 kompaniyalar roʻyxati: rol ruxsatlari boʻyicha tugmalar", () => {
+  beforeEach(() => {
+    state.permissions = [];
+    state.tariffsEnabled = [];
+  });
+
+  it("Egasi (barcha ruxsatlar) — Excel, tariflar va «Toʻxtatish» (asosiy kompaniyadan tashqari)", () => {
+    state.permissions = ["companies.view", "companies.export", "companies.suspend", "tariffs.view"];
+    render(<CompaniesScreen />);
+    expect(screen.getByText("Excel’ga yuklab olish")).toBeInTheDocument();
+    expect(state.tariffsEnabled).toContain(true);
+    expect(screen.getAllByRole("button", { name: "Toʻxtatish" })).toHaveLength(1);
+  });
+
+  it("companies.export yoʻq — Excel tugmasi yoʻq", () => {
+    state.permissions = ["companies.view", "companies.suspend"];
+    render(<CompaniesScreen />);
+    expect(screen.queryByText("Excel’ga yuklab olish")).not.toBeInTheDocument();
+  });
+
+  it("tariffs.view yoʻq — tariflar soʻralmaydi", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    expect(state.tariffsEnabled.length).toBeGreaterThan(0);
+    expect(state.tariffsEnabled).not.toContain(true);
+  });
+
+  it("companies.suspend yoʻq (Qoʻllab-quvvatlash, Sotuv) — «Toʻxtatish»/«Yoqish» tugmasi yoʻq", () => {
+    state.permissions = ["companies.view", "companies.export", "tariffs.view"];
+    render(<CompaniesScreen />);
+    expect(screen.queryByRole("button", { name: "Toʻxtatish" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yoqish" })).not.toBeInTheDocument();
+  });
+});
