@@ -431,7 +431,7 @@ export function ShipmentsPage() {
                             <Button
                               size="sm"
                               icon={HandHelping}
-                              loading={pending === c.id}
+                              loading={pending === c.id || me.isPending}
                               onClick={() => (proofOn ? setHanding(c) : void handover(c.id))}
                             >
                               {tr("shipments.hand")}

@@ -3665,6 +3665,11 @@ class OrderIT {
                     .andExpect(jsonPath("$.proof").doesNotExist());
             mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(foreign)).andExpect(status().isNotFound());
             mvc.perform(get("/api/trips/pickup/" + (o + 100000) + "/proof/photos/" + photo).cookie(operator)).andExpect(status().isNotFound());
+            // shu filialdagi boshqa operator (mijoz uning zonasida emas, buyurtmani u yaratmagan) — isbot va rasm koʻrinmaydi
+            Cookie otherOperator = loginAs("OPERATOR", p.branchId());
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(otherOperator)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.proof").doesNotExist());
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(otherOperator)).andExpect(status().isNotFound());
 
             // isbot va rasm — faqat qoʻshiladi
             assertThatThrownBy(() -> jdbc.sql("UPDATE pickup_handover SET receiver_name = 'Boshqa' WHERE order_id = :o").param("o", o).update())

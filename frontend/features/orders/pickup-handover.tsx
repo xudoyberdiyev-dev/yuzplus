@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { ensureCsrf } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -230,10 +231,13 @@ export function PickupHandoverModal({
 /** Buyurtma kartasida «Topshirish isboti» (namuna `design/olib-ketish/3.png`): rasm(lar), kim topshirdi/olib ketdi, telefon, vaqt. */
 export function PickupProofCard({ orderId, total }: { orderId: number; total: string }) {
   const t = useTranslations("orders");
+  const proofOn = useFeature("new_features");
   const q = useQuery({
     queryKey: ["orders", "pickup-proof", orderId],
     queryFn: () => unwrap(api.GET("/api/trips/pickup/{orderId}/proof", { params: { path: { orderId } } })),
   });
+  // kalit oʻchiq boʻlsa isbot odatda yoʻq — yuklanish/xato bloki eski kartada koʻrinmasin
+  if ((q.isPending || q.isError) && !proofOn) return null;
   if (q.isPending) {
     return (
       <section className="rounded-card border border-border bg-surface p-5 shadow-sm">

@@ -312,6 +312,11 @@ class TripController {
                 .cacheControl(org.springframework.http.CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "sandbox; default-src 'none'")
+                .header("Content-Disposition", "inline; filename=\"isbot-" + photoId + "." + switch (p.contentType()) {
+                    case "image/png" -> "png";
+                    case "image/webp" -> "webp";
+                    default -> "jpg";
+                } + "\"")
                 .body(p.data());
     }
 

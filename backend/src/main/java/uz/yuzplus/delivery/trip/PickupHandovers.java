@@ -15,6 +15,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * OLIB-RASM (egasi 25.12.2026): «Oʻzi olib ketadi» buyurtmasini mijozga topshirish isboti — kamida 1 rasm va «Kim olib ketdi»
@@ -52,12 +53,14 @@ class PickupHandovers {
     private final OrderDispatch dispatch;
     private final Features features;
     private final AuditLog audit;
+    private final ClientZoneScope zoneScope;
 
-    PickupHandovers(JdbcClient jdbc, OrderDispatch dispatch, Features features, AuditLog audit) {
+    PickupHandovers(JdbcClient jdbc, OrderDispatch dispatch, Features features, AuditLog audit, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.dispatch = dispatch;
         this.features = features;
         this.audit = audit;
+        this.zoneScope = zoneScope;
     }
 
     /** Kalit yoqilgan boʻlsa — isbotsiz (eski) topshirish rad etiladi. */
@@ -143,19 +146,21 @@ class PickupHandovers {
                 .update();
     }
 
-    /** Buyurtma isboti (filial doirasida); isbot yoʻq — boʻsh. */
+    /** Buyurtma isboti (filial va operator zonasi doirasida — buyurtma kartasi bilan bir xil); isbot yoʻq — boʻsh. */
     @Transactional(readOnly = true)
     Optional<PickupProof> proof(Actor actor, long orderId) {
-        record Head(long id, long branch, String sale, String name, String phone, String by, Instant at) {}
+        record Head(long id, long branch, String sale, String name, String phone, String by, Instant at, long customerId, long createdBy) {}
         Optional<Head> head = jdbc.sql("""
-                SELECT h.id, h.branch_id, s.number, h.receiver_name, h.receiver_phone, e.full_name, h.created_at
+                SELECT h.id, h.branch_id, s.number, h.receiver_name, h.receiver_phone, e.full_name, h.created_at, so.customer_id, so.created_by
                 FROM pickup_handover h JOIN sale s ON s.id = h.sale_id JOIN employee e ON e.id = h.created_by
+                JOIN sales_order so ON so.id = h.order_id
                 WHERE h.order_id = :o""")
                 .param("o", orderId)
                 .query((rs, n) -> new Head(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-                        rs.getTimestamp(7).toInstant()))
+                        rs.getTimestamp(7).toInstant(), rs.getLong(8), rs.getLong(9)))
                 .optional()
-                .filter(h -> actor.canAccessBranch(h.branch()));
+                .filter(h -> actor.canAccessBranch(h.branch()))
+                .filter(h -> zoneScope.orderVisible(h.customerId(), h.createdBy()));
         return head.map(h -> new PickupProof(orderId, h.sale(), h.name(), h.phone(), h.by(), h.at(),
                 jdbc.sql("SELECT id, kind FROM pickup_handover_photo WHERE handover_id = :h ORDER BY kind, id")
                         .param("h", h.id())
@@ -163,18 +168,20 @@ class PickupHandovers {
                         .list()));
     }
 
-    /** Bitta isbot rasmi — buyurtma va filial doirasida. */
+    /** Bitta isbot rasmi — buyurtma, filial va operator zonasi doirasida. */
     @Transactional(readOnly = true)
     Photo photo(Actor actor, long orderId, long photoId) {
-        record Row(long branch, String type, byte[] data) {}
+        record Row(long branch, String type, byte[] data, long customerId, long createdBy) {}
         return jdbc.sql("""
-                SELECT h.branch_id, p.content_type, p.data FROM pickup_handover_photo p JOIN pickup_handover h ON h.id = p.handover_id
+                SELECT h.branch_id, p.content_type, p.data, so.customer_id, so.created_by
+                FROM pickup_handover_photo p JOIN pickup_handover h ON h.id = p.handover_id JOIN sales_order so ON so.id = h.order_id
                 WHERE p.id = :p AND h.order_id = :o""")
                 .param("p", photoId)
                 .param("o", orderId)
-                .query((rs, n) -> new Row(rs.getLong(1), rs.getString(2), rs.getBytes(3)))
+                .query((rs, n) -> new Row(rs.getLong(1), rs.getString(2), rs.getBytes(3), rs.getLong(4), rs.getLong(5)))
                 .optional()
                 .filter(r -> actor.canAccessBranch(r.branch()))
+                .filter(r -> zoneScope.orderVisible(r.customerId(), r.createdBy()))
                 .map(r -> new Photo(r.type(), r.data()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
