@@ -71,7 +71,7 @@ class ExpectedReceiptActPdf {
             anyDiff |= diff;
             Money amount = Money.ZERO;
             if (l.price() != null) {
-                amount = sc.amount(Money.of(l.price()), l.productId(), excess - shortQty - a.damaged());
+                amount = sc.amount(Money.ofStored(l.price()), l.productId(), excess - shortQty - a.damaged());
                 diffTotal = diffTotal.plus(amount);
             }
             Map<String, Object> r = new HashMap<>();
@@ -83,7 +83,7 @@ class ExpectedReceiptActPdf {
             r.put("short", shortQty > 0 ? String.valueOf(shortQty) : "—");
             r.put("excess", excess > 0 ? String.valueOf(excess) : "—");
             r.put("remaining", l.remainingQty() > 0 ? String.valueOf(l.remainingQty()) : "—");
-            r.put("price", l.price() == null ? "" : Money.of(l.price()).format());
+            r.put("price", l.price() == null ? "" : Money.ofStored(l.price()).format());
             r.put("amount", l.price() == null || amount.isZero() ? "—" : amount.format());
             r.put("diff", diff);
             rows.add(r);

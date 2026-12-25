@@ -117,6 +117,6 @@ class OrderInvoiceExcel {
 
     /** Pul — boshqa eksportlar kabi formatlangan matn ({@code 1.250.000,00}); float/double ishlatilmaydi. */
     private static void num(Row row, int i, String v, CellStyle style) {
-        text(row, i, v == null ? "" : Money.of(v).format(), style);
+        text(row, i, v == null ? "" : Money.ofStored(v).format(), style);
     }
 }

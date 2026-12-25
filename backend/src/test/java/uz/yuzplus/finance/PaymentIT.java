@@ -263,6 +263,25 @@ class PaymentIT {
     }
 
     @Test
+    void tooLargeOrOverPreciseAmountIsRejectedWith400AndNothingIsCreated() throws Exception {
+        // NUMERIC(18,2) ga sigʻmaydigan summa avval bazada «numeric field overflow» → 500 berardi.
+        long b = branch();
+        long c = customer();
+        Cookie cashier = loginAs("CASHIER", b);
+        long k = kassa(cashier, b);
+        for (String bad : List.of("99999999999999999999.99", "10000000000000000", "9999999999999999.995", "1E999999999", "1.005")) {
+            send(post("/api/payments/customer"), cashier, draft(b, c, k, bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("payment.amountInvalid"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_payment WHERE customer_id = :c").param("c", c).query(Long.class).single()).isZero();
+        // chegaraning oʻzi sigʻadi (qoralama yaratiladi)
+        send(post("/api/payments/customer"), cashier, draft(b, c, k, "9999999999999999.99")).andExpect(status().isCreated());
+        assertThat(jdbc.sql("SELECT amount::text FROM customer_payment WHERE customer_id = :c").param("c", c).query(String.class).single())
+                .isEqualTo("9999999999999999.99");
+    }
+
+    @Test
     void cancelFailsWhenCashAlreadySpentAndParallelPostsNeverOverAllocate() throws Exception {
         long b = branch();
         long c = customer();

@@ -102,7 +102,7 @@ class BankReconciliations {
         Accounts.Account acc = bank(actor, accountId);
         LocalDate d = date == null ? ops.today() : date;
         List<Move> moves = unmatched(accountId, d);
-        Money total = moves.stream().map(m -> Money.of(m.amount())).reduce(Money.ZERO, Money::plus);
+        Money total = moves.stream().map(m -> Money.ofStored(m.amount())).reduce(Money.ZERO, Money::plus);
         Optional<Last> l = last(accountId);
         return new ReconPreview(accountId, acc.name(), d, balanceThrough(accountId, d).toString(), l.map(Last::date).orElse(null),
                 l.map(x -> x.bankBalance().toString()).orElse(null), moves, total.toString());

@@ -53,10 +53,10 @@ class DebtSummariesService implements DebtSummaries {
         record P(long id, Debts.Buckets b, int maxOverdueDays) {}
         List<P> best = by.entrySet().stream()
                 .map(e -> new P(e.getKey(), Debts.Buckets.of(e.getValue()), e.getValue().maxOverdueDays()))
-                .filter(x -> Money.of(x.b().debt()).isPositive())
+                .filter(x -> Money.ofStored(x.b().debt()).isPositive())
                 // Debts.report tartibi (muddati oʻtgan, keyin qarz) ustidan barqaror saralash — avvalgi natija bilan bir xil
-                .sorted(Comparator.comparing((P x) -> Money.of(x.b().debt())).reversed()
-                        .thenComparing((P x) -> Money.of(x.b().overdue()), Comparator.reverseOrder()))
+                .sorted(Comparator.comparing((P x) -> Money.ofStored(x.b().debt())).reversed()
+                        .thenComparing((P x) -> Money.ofStored(x.b().overdue()), Comparator.reverseOrder()))
                 .limit(Math.max(0, top))
                 .toList();
         Map<Long, String> names = new LinkedHashMap<>();

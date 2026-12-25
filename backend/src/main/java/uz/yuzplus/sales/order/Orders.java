@@ -596,7 +596,7 @@ class Orders {
         CreditState cs = parties.creditState(o.branchId(), o.customerId(), Side.CUSTOMER, today());
         String over = null;
         if (t.creditLimit() != null) {
-            Money exposure = cs.debt().plus(Money.of(o.total()));
+            Money exposure = cs.debt().plus(Money.ofStored(o.total()));
             Money limit = new Money(t.creditLimit());
             if (exposure.compareTo(limit) > 0) {
                 over = exposure.minus(limit).toString();
@@ -822,7 +822,7 @@ class Orders {
     static List<StatusCount> statusTabs(List<StatusCount> found) {
         Map<OrderStatus, StatusCount> by = new java.util.EnumMap<>(OrderStatus.class);
         found.forEach(c -> by.put(c.status(), c));
-        Money all = found.stream().map(c -> Money.of(c.total())).reduce(Money.ZERO, Money::plus);
+        Money all = found.stream().map(c -> Money.ofStored(c.total())).reduce(Money.ZERO, Money::plus);
         List<StatusCount> out = new java.util.ArrayList<>();
         out.add(new StatusCount(null, found.stream().mapToLong(StatusCount::count).sum(), all.toString()));
         for (OrderStatus st : OrderStatus.values()) {

@@ -210,7 +210,7 @@ class CounterpartyOverview {
         List<BranchSummary> out = new java.util.ArrayList<>();
         for (Br b : brs) {
             DebtSummaries.PartyDebt d = debts.ofParty(actor, side, b.id(), id).orElse(null);
-            Money debt = d == null ? Money.ZERO : Money.of(d.debt());
+            Money debt = d == null ? Money.ZERO : Money.ofStored(d.debt());
             Money left = null;
             if (b.creditLimit() != null) {
                 Money l = new Money(b.creditLimit()).minus(debt);
@@ -275,7 +275,7 @@ class CounterpartyOverview {
 
     private static List<String> buckets(DebtSummaries.PartyDebt d) {
         String[][] b = {{"1-30", d.d1to30()}, {"31-60", d.d31to60()}, {"61-90", d.d61to90()}, {"90plus", d.d90plus()}};
-        return Arrays.stream(b).filter(x -> Money.of(x[1]).isPositive()).map(x -> x[0]).toList();
+        return Arrays.stream(b).filter(x -> Money.ofStored(x[1]).isPositive()).map(x -> x[0]).toList();
     }
 
     private static List<String> split(String s, String sep) {

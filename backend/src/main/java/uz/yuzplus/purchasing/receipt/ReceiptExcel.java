@@ -67,7 +67,7 @@ final class ReceiptExcel {
                 x.createCell(col++).setCellValue(r.lines());
                 x.createCell(col++).setCellValue(r.totalQty());
                 if (prices) {
-                    x.createCell(col++).setCellValue(r.amount() == null ? "" : Money.of(r.amount()).format());
+                    x.createCell(col++).setCellValue(r.amount() == null ? "" : Money.ofStored(r.amount()).format());
                 }
                 x.createCell(col++).setCellValue(day(r.dueDate()));
                 x.createCell(col++).setCellValue(r.prepaid() ? "Ha" : "");

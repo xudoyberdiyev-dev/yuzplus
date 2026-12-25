@@ -179,9 +179,9 @@ class TelegramMorningSummary {
         BigDecimal overdue = null;
         long debtors = 0;
         if (debtActor != null) {
-            overdue = Money.of(debts.summary(debtActor, Side.CUSTOMER, branchId, 0).overdue()).amount();
+            overdue = Money.ofStored(debts.summary(debtActor, Side.CUSTOMER, branchId, 0).overdue()).amount();
             debtors = debts.byParty(debtActor, Side.CUSTOMER, branchId).values().stream()
-                    .filter(p -> Money.of(p.overdue()).isPositive())
+                    .filter(p -> Money.ofStored(p.overdue()).isPositive())
                     .count();
         }
         // Kecha tugagan tovar: kecha filialdan chiqim boʻlgan va hozir shu filialning sotiladigan zonalarida (z.sellable) qoldigʻi 0

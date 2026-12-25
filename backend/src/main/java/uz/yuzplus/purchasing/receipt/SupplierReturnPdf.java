@@ -73,7 +73,7 @@ class SupplierReturnPdf {
         vars.put("reason", REASON.get(d.reason()));
         vars.put("date", LocalDate.ofInstant(d.postedAt() != null ? d.postedAt() : d.createdAt(), TASHKENT).format(DATE));
         vars.put("totalQty", String.valueOf(d.totalQty()));
-        vars.put("total", d.totalAmount() == null ? "" : Money.of(d.totalAmount()).format());
+        vars.put("total", d.totalAmount() == null ? "" : Money.ofStored(d.totalAmount()).format());
         vars.put("branchName", branch.get("name"));
         vars.put("legalName", branch.get("legal_name"));
         return new Rendered(d.number(), pdf.render("supplier-return", vars));
@@ -81,7 +81,7 @@ class SupplierReturnPdf {
 
     private static Map<String, Object> row(SupplierReturnLine l) {
         return Map.of("code", l.productCode(), "name", l.productName(), "bonus", l.bonus(), "batch", l.batchNumber(), "expiry",
-                uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()), "qty", String.valueOf(l.qty()), "price", l.price() == null ? "" : Money.of(l.price()).format(),
-                "amount", l.amount() == null ? "" : Money.of(l.amount()).format());
+                uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()), "qty", String.valueOf(l.qty()), "price", l.price() == null ? "" : Money.ofStored(l.price()).format(),
+                "amount", l.amount() == null ? "" : Money.ofStored(l.amount()).format());
     }
 }

@@ -272,8 +272,8 @@ public class TripExpenses {
                         rs.getString("full_name"), rs.getTimestamp("created_at").toInstant(), rs.getObject("accept_id") != null))
                 .list();
         List<TripExpense> expenses = expenses("x.trip_id = :t", Map.of("t", tripId), 500);
-        Money advOpen = advances.stream().filter(a -> !a.settled()).map(a -> Money.of(a.amount())).reduce(Money.ZERO, Money::plus);
-        Money expOpen = expenses.stream().filter(x -> !x.settled() && x.status() != Status.REJECTED).map(x -> Money.of(x.amount()))
+        Money advOpen = advances.stream().filter(a -> !a.settled()).map(a -> Money.ofStored(a.amount())).reduce(Money.ZERO, Money::plus);
+        Money expOpen = expenses.stream().filter(x -> !x.settled() && x.status() != Status.REJECTED).map(x -> Money.ofStored(x.amount()))
                 .reduce(Money.ZERO, Money::plus);
         int pending = (int) expenses.stream().filter(x -> x.status() == Status.PENDING).count();
         return new TripMoneyView(h.id(), h.number(), TripModels.TripStatus.valueOf(h.status()), h.driver(), h.branchId(), advances, expenses,
@@ -365,7 +365,7 @@ public class TripExpenses {
     }
 
     private static Money sum(List<TripExpense> rows, boolean approvedOnly) {
-        return rows.stream().filter(x -> !approvedOnly || x.status() == Status.APPROVED).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
+        return rows.stream().filter(x -> !approvedOnly || x.status() == Status.APPROVED).map(x -> Money.ofStored(x.amount())).reduce(Money.ZERO, Money::plus);
     }
 
     /** Guruhlar; {@code withKm} — odometr (max − min) va tasdiqlangan xarajat / km. */
@@ -575,8 +575,8 @@ public class TripExpenses {
         p.put("f", java.sql.Timestamp.from(month.atDay(1).atStartOfDay(TASHKENT).toInstant()));
         p.put("to", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(TASHKENT).toInstant()));
         List<TripExpense> rows = expenses("x.driver_id = :d AND x.spent_at >= :f AND x.spent_at < :to", p, 500);
-        Money total = rows.stream().filter(x -> x.status() != Status.REJECTED).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
-        Money pending = rows.stream().filter(x -> x.status() == Status.PENDING).map(x -> Money.of(x.amount())).reduce(Money.ZERO, Money::plus);
+        Money total = rows.stream().filter(x -> x.status() != Status.REJECTED).map(x -> Money.ofStored(x.amount())).reduce(Money.ZERO, Money::plus);
+        Money pending = rows.stream().filter(x -> x.status() == Status.PENDING).map(x -> Money.ofStored(x.amount())).reduce(Money.ZERO, Money::plus);
         int pendingCount = (int) rows.stream().filter(x -> x.status() == Status.PENDING).count();
         return new MyExpenses(month.toString(), rows, total.toString(), pending.toString(), pendingCount, sum(rows, true).toString());
     }

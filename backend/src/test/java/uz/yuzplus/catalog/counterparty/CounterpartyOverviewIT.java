@@ -186,6 +186,47 @@ class CounterpartyOverviewIT {
     }
 
     @Test
+    void overviewLoadsWhenDebtSumExceedsSingleColumnLimit() throws Exception {
+        long b = branch();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
+        String tin = tin();
+        long c = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false) RETURNING id")
+                .param("t", tin)
+                .param("n", "Katta Qarz " + tin)
+                .query(Long.class)
+                .single();
+        // Har qator NUMERIC(18,2) ga sigʻadi, yigʻindi esa 10^16 dan katta
+        for (int k = 0; k < 2; k++) {
+            ledger(b, c, "9900000000000000.00", today.minusDays(5), 810_000_000L + c * 10 + k);
+        }
+        Cookie director = loginAs("DIRECTOR", null);
+        String row = "$.items[?(@.id == " + c + ")]";
+        try {
+            mvc.perform(get("/api/counterparties/overview").param("role", "CUSTOMER").param("branchId", String.valueOf(b)).cookie(director))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(row + ".debt").value(contains("19800000000000000.00")));
+        } finally {
+            // jurnal faqat qoʻshiladi — boshqa testlarning yigʻindilariga ta'sir qilmasin deb nolga qaytariladi
+            for (int k = 0; k < 2; k++) {
+                ledger(b, c, "-9900000000000000.00", today.minusDays(5), 820_000_000L + c * 10 + k);
+            }
+        }
+    }
+
+    private void ledger(long b, long c, String amount, LocalDate due, long docId) {
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, 'SV', :i, :n)""")
+                .param("b", b)
+                .param("c", c)
+                .param("a", amount)
+                .param("d", due)
+                .param("i", docId)
+                .param("n", "SV-BIG-" + docId)
+                .update();
+    }
+
+    @Test
     void kindIsSavedOnCard() throws Exception {
         Cookie manager = loginAs("BRANCH_MANAGER", null);
         String tin = tin();

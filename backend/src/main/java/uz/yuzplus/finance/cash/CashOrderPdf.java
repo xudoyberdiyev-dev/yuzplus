@@ -47,7 +47,7 @@ class CashOrderPdf {
             case "BANK" -> "Bank";
             default -> "Terminal";
         };
-        Money amount = Money.of(o.amount());
+        Money amount = Money.ofStored(o.amount());
         String words = MoneyWords.of(amount);
 
         Map<String, Object> vars = new HashMap<>();

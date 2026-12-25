@@ -256,7 +256,7 @@ class OpeningExcel {
 
     /** Sarlavha bo'yicha ustunlar; sana kataklari {@link LocalDate}, qolganlari matn. Oxiridagi bo'sh qatorlar tashlanadi. */
     private static List<Map<String, Object>> read(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             Row header = sheet.getRow(sheet.getFirstRowNum());

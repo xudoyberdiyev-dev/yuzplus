@@ -635,6 +635,9 @@ class CashIT {
                 .andReturn();
         long m1 = ((Number) JsonPath.read(pv.getResponse().getContentAsString(), "$.unmatched[0].id")).longValue();
         String recon = "{\"accountId\":" + bank + ",\"statementDate\":\"%s\",\"bankBalance\":\"%s\",\"moveIds\":[%s]%s}";
+        send(post("/api/bank-reconciliations"), acct, recon.formatted(yesterday, "1E-99999999", m1, ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("bankRecon.balanceInvalid"));
         send(post("/api/bank-reconciliations"), acct, recon.formatted(yesterday, "1000000", m1, ""))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.difference").value("0.00"))

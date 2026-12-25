@@ -48,6 +48,11 @@ describe("TextField", () => {
     expect(parseAmount("1.250.000,5")).toBe("1250000.50"); // T8-2: eski nuqtali yozuv ham qabul qilinadi
     expect(parseAmount("1 250 000,5")).toBe("1250000.50");
     expect(parseAmount("12")).toBe("12.00");
+    // NUMERIC(18,2): butun qismi ≤ 16 xona
+    expect(parseAmount("9999999999999999,99")).toBe("9999999999999999.99");
+    expect(parseAmount("99999999999999999999,99")).toBeNull();
+    expect(parseAmount("10000000000000000")).toBeNull();
+    expect(parseAmount("0000000000000000012")).toBe("12.00");
     expect(parseAmount("-0,5")).toBe("-0.50");
     expect(parseAmount("-0")).toBe("0.00");
     expect(parseAmount("")).toBe("");

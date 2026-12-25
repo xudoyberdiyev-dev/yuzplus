@@ -90,7 +90,7 @@ class PriceExcel {
                 for (int i = 0; i < types.size(); i++) {
                     String v = p.prices().get(String.valueOf(types.get(i).id()));
                     Cell c = row.createCell(3 + i);
-                    c.setCellValue(v == null ? "" : Money.of(v).format());
+                    c.setCellValue(v == null ? "" : Money.ofStored(v).format());
                     c.setCellStyle(money);
                 }
             }
@@ -136,7 +136,7 @@ class PriceExcel {
                 String[] prices = {x.currentPrice(), x.newPrice()};
                 for (int i = 0; i < 2; i++) {
                     Cell c = row.createCell(2 + i);
-                    c.setCellValue(prices[i] == null || prices[i].isBlank() ? "" : Money.of(prices[i]).format());
+                    c.setCellValue(prices[i] == null || prices[i].isBlank() ? "" : Money.ofStored(prices[i]).format());
                     c.setCellStyle(money);
                 }
             }
@@ -159,7 +159,7 @@ class PriceExcel {
     SetImportResult importSet(InputStream in) throws IOException {
         DataFormatter fmt = new DataFormatter(Locale.ROOT);
         List<String[]> cells = new ArrayList<>();
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             for (int i = 0; i <= Math.min(sheet.getLastRowNum(), MAX_IMPORT_ROWS + 10); i++) {
                 Row row = sheet.getRow(i);
@@ -250,10 +250,10 @@ class PriceExcel {
         return new int[] {code, newPrice >= 0 ? newPrice : price};
     }
 
-    /** «1.250.000,00», «1 250 000.5», «1250000» → BigDecimal; tushunarsiz bo'lsa null. */
+    /** «1.250.000,00», «1 250 000.5», «1250000» → BigDecimal; tushunarsiz yoki 10^16 dan katta boʻlsa null. */
     static BigDecimal parseAmount(String raw) {
         String s = raw.strip().replaceAll("(?iu)\\s*(so[ʻ'‘]?m|сум|сўм|uzs)$", "").replaceAll("[\\s\u00A0\u202F']", "");
-        if (!s.matches("[0-9.,]+")) {
+        if (s.length() > 40 || !s.matches("[0-9.,]+")) {
             return null;
         }
         int dot = s.lastIndexOf('.');
@@ -271,7 +271,10 @@ class PriceExcel {
             normal = s;
         }
         try {
-            return new BigDecimal(normal).stripTrailingZeros();
+            BigDecimal v = new BigDecimal(normal).stripTrailingZeros();
+            // NUMERIC(18,2) ga sigʻmaydi (|narx| ≥ 10^16) — PRICE_BAD, bazada overflow emas
+            BigDecimal stored = v.setScale(2, java.math.RoundingMode.HALF_UP).abs();
+            return stored.compareTo(uz.yuzplus.shared.money.Money.LIMIT) >= 0 ? null : v;
         } catch (NumberFormatException e) {
             return null;
         }

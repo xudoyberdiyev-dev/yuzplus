@@ -351,7 +351,7 @@ class Migrations {
 
     /** Varaqdan katalog qatorlari: sarlavhadan keyingi qatorlar, moslangan ustunlar; hamma qiymati boʻsh qator tashlanadi. */
     private static List<CatalogImport.Row> rows(byte[] bytes, SheetPlan p) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(bytes)))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(bytes)))) {
             Sheet sheet = wb.getSheet(p.sheet());
             if (sheet == null || p.headerRow() < 1) {
                 throw YuzplusException.badRequest("migration.badSheet", p.sheet());
@@ -503,7 +503,7 @@ class Migrations {
     }
 
     private static List<SheetGuess> classify(byte[] bytes) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(bytes)))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(bytes)))) {
             return MigrationSheets.classify(wb);
         } catch (IOException | RuntimeException e) {
             if (e instanceof YuzplusException me) {

@@ -375,7 +375,7 @@ class PlatformBilling {
                         LocalDate due = rs.getObject(3, LocalDate.class);
                         return new ReopenedInvoice(rs.getLong(1), rs.getString(2), due, money(rs, 4).toString(),
                                 Math.max(0, ChronoUnit.DAYS.between(due, today)));
-                    }).list().stream().filter(r -> Money.of(r.remaining()).isPositive()).toList();
+                    }).list().stream().filter(r -> Money.ofStored(r.remaining()).isPositive()).toList();
             LocalDate notBefore = null;
             if (!reopened.isEmpty()) {
                 notBefore = jdbc.sql("""
@@ -445,11 +445,11 @@ class PlatformBilling {
             List<BillingPayment> payments = payments("p.company_id = :k", companyId);
             Money debt = Money.ZERO;
             for (BillingInvoice i : invoices) {
-                debt = debt.plus(Money.of(i.remaining()));
+                debt = debt.plus(Money.ofStored(i.remaining()));
             }
             Money advance = Money.ZERO;
             for (BillingPayment p : payments) {
-                advance = advance.plus(Money.of(p.unallocated()));
+                advance = advance.plus(Money.ofStored(p.unallocated()));
             }
             return new BillingSummary(balance.toString(), debt.toString(), advance.toString(), invoices, payments);
         }));
@@ -617,12 +617,12 @@ class PlatformBilling {
             List<BillingAllocation> list = allocations.getOrDefault(r.id(), List.of());
             Money allocated = Money.ZERO;
             for (BillingAllocation a : list) {
-                allocated = allocated.plus(Money.of(a.amount()));
+                allocated = allocated.plus(Money.ofStored(a.amount()));
             }
             List<BillingRefund> back = refunds.getOrDefault(r.id(), List.of());
             Money refunded = Money.ZERO;
             for (BillingRefund x : back) {
-                refunded = refunded.plus(Money.of(x.amount()));
+                refunded = refunded.plus(Money.ofStored(x.amount()));
             }
             return new BillingPayment(r.id(), r.companyId(), r.amount().toString(), allocated.toString(),
                     r.amount().minus(allocated).minus(refunded).toString(), refunded.toString(),

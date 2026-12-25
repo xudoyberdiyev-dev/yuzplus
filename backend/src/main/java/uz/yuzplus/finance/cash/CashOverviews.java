@@ -88,7 +88,7 @@ class CashOverviews {
                 .stream()
                 .filter(c -> actor.canAccessBranch(c.branchId()))
                 .toList();
-        Money total = cards.stream().map(c -> Money.of(c.balance())).reduce(Money.ZERO, Money::plus);
+        Money total = cards.stream().map(c -> Money.ofStored(c.balance())).reduce(Money.ZERO, Money::plus);
         return new CashOverview(today, total.toString(), cards);
     }
 
@@ -113,7 +113,7 @@ class CashOverviews {
                 .stream()
                 .filter(c -> actor.canAccessBranch(c.branchId()))
                 .toList();
-        Money total = cards.stream().map(c -> Money.of(c.balance())).reduce(Money.ZERO, Money::plus);
+        Money total = cards.stream().map(c -> Money.ofStored(c.balance())).reduce(Money.ZERO, Money::plus);
         return new BankOverview(total.toString(), cards);
     }
 

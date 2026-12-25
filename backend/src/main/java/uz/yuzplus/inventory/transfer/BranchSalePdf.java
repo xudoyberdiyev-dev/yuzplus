@@ -60,8 +60,8 @@ class BranchSalePdf {
         Instant at = d.sentAt() != null ? d.sentAt() : d.createdAt();
         vars.put("date", LocalDate.ofInstant(at, TASHKENT).format(DATE));
         vars.put("totalQty", String.valueOf(d.totalQty()));
-        vars.put("total", d.total() == null ? "" : Money.of(d.total()).format());
-        vars.put("vatTotal", d.vatTotal() == null ? "" : Money.of(d.vatTotal()).format());
+        vars.put("total", d.total() == null ? "" : Money.ofStored(d.total()).format());
+        vars.put("vatTotal", d.vatTotal() == null ? "" : Money.ofStored(d.vatTotal()).format());
         return new Rendered(d.number(), pdf.render("branch-sale", vars));
     }
 
@@ -76,8 +76,8 @@ class BranchSalePdf {
 
     private static Map<String, Object> row(BranchSaleLine l) {
         return Map.of("code", l.productCode(), "name", l.productName(), "batch", l.batchNumber(), "expiry", uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()),
-                "qty", String.valueOf(l.qty()), "price", l.unitCost() == null ? "" : Money.of(l.unitCost()).format(),
-                "amount", l.amount() == null ? "" : Money.of(l.amount()).format(),
-                "vat", l.vatAmount() == null ? "" : Money.of(l.vatAmount()).format());
+                "qty", String.valueOf(l.qty()), "price", l.unitCost() == null ? "" : Money.ofStored(l.unitCost()).format(),
+                "amount", l.amount() == null ? "" : Money.ofStored(l.amount()).format(),
+                "vat", l.vatAmount() == null ? "" : Money.ofStored(l.vatAmount()).format());
     }
 }

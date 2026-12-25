@@ -46,7 +46,7 @@ public final class ReferenceSheetReader {
         if (name.toLowerCase(Locale.ROOT).endsWith(".csv")) {
             return new RefFile(name, size, List.of(new RefSheet(name.replaceAll("(?i)\\.csv$", ""), readCsv(in))));
         }
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             List<RefSheet> sheets = new ArrayList<>();
             for (int s = 0; s < Math.min(wb.getNumberOfSheets(), MAX_SHEETS); s++) {

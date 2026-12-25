@@ -94,7 +94,7 @@ class StockHealthReportController {
                         .setScale(sc, java.math.RoundingMode.HALF_UP).toPlainString()).replace('.', ','));
                 x.createCell(6).setCellValue(PdfFormat.qty(b.sellable(), sc) + " (" + b.sellablePct() + "%)");
                 Cell m = x.createCell(7);
-                m.setCellValue(Money.of(b.atRisk()).format());
+                m.setCellValue(Money.ofStored(b.atRisk()).format());
                 m.setCellStyle(right);
                 x.createCell(8).setCellValue(ADVICE.get(b.advice()));
             }

@@ -75,7 +75,7 @@ class PriceChangePdf {
                 : l.batchNumber() + (l.expiryDate() == null ? "" : " · " + fmt(l.expiryDate()));
         String change = l.changePercent() == null ? "yangi" : (l.bigChange() ? "⚠ " : "") + l.changePercent().replace('.', ',') + " %";
         return new Row(l.productCode(), l.productName(), batch, l.priceType(),
-                l.oldPrice() == null ? "—" : Money.of(l.oldPrice()).format(), Money.of(l.newPrice()).format(), change);
+                l.oldPrice() == null ? "—" : Money.ofStored(l.oldPrice()).format(), Money.ofStored(l.newPrice()).format(), change);
     }
 
     private static String fmt(LocalDate d) {

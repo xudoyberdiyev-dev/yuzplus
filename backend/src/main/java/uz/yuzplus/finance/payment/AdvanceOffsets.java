@@ -120,7 +120,7 @@ class AdvanceOffsets {
         Money cap = null;
         if (r.amount() != null && !r.amount().isBlank()) {
             try {
-                cap = Money.of(r.amount().strip());
+                cap = Money.parseInput(r.amount()).orElseThrow();
             } catch (RuntimeException e) {
                 throw YuzplusException.badRequest("payment.amountInvalid");
             }
@@ -135,7 +135,7 @@ class AdvanceOffsets {
             for (Allocation al : r.allocations()) {
                 Money m;
                 try {
-                    m = Money.of(al.amount().strip());
+                    m = Money.parseInput(al.amount()).orElseThrow();
                 } catch (RuntimeException e) {
                     throw YuzplusException.badRequest("payment.amountInvalid");
                 }

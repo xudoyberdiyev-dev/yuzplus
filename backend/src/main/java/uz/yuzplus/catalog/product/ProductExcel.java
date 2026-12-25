@@ -117,7 +117,7 @@ class ProductExcel {
                 setInt(row.createCell(i++), p.minQty());
                 setInt(row.createCell(i++), p.maxQty());
                 row.createCell(i++).setCellValue(p.stock());
-                row.createCell(i++).setCellValue(p.price() == null ? "" : uz.yuzplus.shared.money.Money.of(p.price()).format());
+                row.createCell(i++).setCellValue(p.price() == null ? "" : uz.yuzplus.shared.money.Money.ofStored(p.price()).format());
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.location()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.note()).orElse(""));
                 row.createCell(i).setCellValue(p.active() ? "Faol" : "Nofaol");
@@ -300,7 +300,7 @@ class ProductExcel {
     }
 
     private static List<Map<String, String>> read(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             Sheet sheet = wb.getSheetAt(0);
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
             Row header = sheet.getRow(sheet.getFirstRowNum());

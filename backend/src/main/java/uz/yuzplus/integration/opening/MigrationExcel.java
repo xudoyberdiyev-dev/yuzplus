@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,8 +45,10 @@ final class MigrationExcel {
 
     static void errors(List<byte[]> files, List<String> fileNames, List<ErrorRow> errors, Labels labels, OutputStream out) throws IOException {
         DataFormatter fmt = new DataFormatter(Locale.ROOT);
-        Map<Integer, Workbook> books = new HashMap<>();
-        try (XSSFWorkbook wb = new XSSFWorkbook()) {
+        // Bir vaqtda faqat bitta manba fayl ochiq turadi (fayllar ketma-ket koʻriladi).
+        Workbook src = null;
+        int srcFile = -1;
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); XSSFWorkbook wb = new XSSFWorkbook()) {
             CellStyle bold = boldStyle(wb);
             Set<String> used = new HashSet<>();
             // (fayl, varaq) → qator → xatolar
@@ -62,10 +63,20 @@ final class MigrationExcel {
                         .computeIfAbsent(e.row(), k -> new ArrayList<>())
                         .add(e.message());
             }
-            for (Map.Entry<String, Map<Integer, List<String>>> en : bySheet.entrySet()) {
-                int file = Integer.parseInt(en.getKey().substring(0, en.getKey().indexOf('\u0000')));
+            List<Map.Entry<String, Map<Integer, List<String>>>> sheets = new ArrayList<>(bySheet.entrySet());
+            sheets.sort(java.util.Comparator.comparingInt(en -> fileOf(en.getKey())));
+            for (Map.Entry<String, Map<Integer, List<String>>> en : sheets) {
+                int file = fileOf(en.getKey());
                 String sheetName = en.getKey().substring(en.getKey().indexOf('\u0000') + 1);
-                Workbook src = books.computeIfAbsent(file, f -> open(files.get(f)));
+                if (file != srcFile) {
+                    if (src != null) {
+                        Workbook prev = src;
+                        src = null;
+                        prev.close();
+                    }
+                    src = open(files.get(file));
+                    srcFile = file;
+                }
                 Sheet from = src.getSheet(sheetName);
                 if (from == null) {
                     en.getValue().forEach((row, msgs) -> msgs.forEach(m -> general.add(new ErrorRow(file, sheetName, row, m))));
@@ -108,10 +119,14 @@ final class MigrationExcel {
             }
             wb.write(out);
         } finally {
-            for (Workbook b : books.values()) {
-                b.close();
+            if (src != null) {
+                src.close();
             }
         }
+    }
+
+    private static int fileOf(String key) {
+        return Integer.parseInt(key.substring(0, key.indexOf('\u0000')));
     }
 
     static void missingProducts(List<MissingProduct> missing, OutputStream out) throws IOException {

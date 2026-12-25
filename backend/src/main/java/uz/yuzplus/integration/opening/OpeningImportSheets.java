@@ -30,6 +30,7 @@ import uz.yuzplus.integration.opening.OpeningImportModels.Section;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
+import uz.yuzplus.shared.money.Money;
 
 /**
  * SmartUp / 100+ shablonidagi ko'p varaqli Excel'ni o'qish (BQ1). Varaq turi sarlavhalar (uz-Latn, uz-Cyrl, ru sinonimlari) va
@@ -126,7 +127,7 @@ final class OpeningImportSheets {
     record Parsed(List<ParsedSheet> sheets, List<SkippedSheet> skipped) {}
 
     static Parsed read(InputStream in) {
-        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
+        try (ExcelUploadGuard.Permit _ = ExcelUploadGuard.permit(); Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(in))) {
             List<ParsedSheet> sheets = new ArrayList<>();
             List<SkippedSheet> skipped = new ArrayList<>();
             DataFormatter fmt = new DataFormatter(Locale.ROOT);
@@ -572,7 +573,7 @@ final class OpeningImportSheets {
             return null;
         }
         if (v instanceof BigDecimal d) {
-            return d.setScale(2, RoundingMode.HALF_UP);
+            return fitting(d, d.stripTrailingZeros().toPlainString());
         }
         String s = v.toString().strip();
         if (s.isEmpty()) {
@@ -582,7 +583,20 @@ final class OpeningImportSheets {
         if (n == null) {
             throw new ValueError("openingImport.badAmount", s);
         }
-        return n.setScale(2, RoundingMode.HALF_UP);
+        return fitting(n, s);
+    }
+
+    /** Bazadagi {@code NUMERIC(18,2)} ga sigʻmaydigan summa (|summa| ≥ 10^16) — qator xatosi, bazada overflow emas. */
+    private static BigDecimal fitting(BigDecimal n, String shown) {
+        // Avval xom qiymat: ulkan daraja (1E999999999) setScale da ulkan son yasamasin.
+        if (n.abs().compareTo(Money.LIMIT) >= 0) {
+            throw new ValueError("openingImport.badAmount", shown);
+        }
+        BigDecimal r = n.setScale(2, RoundingMode.HALF_UP);
+        if (r.abs().compareTo(Money.LIMIT) >= 0) {
+            throw new ValueError("openingImport.badAmount", shown);
+        }
+        return r;
     }
 
     /** Butun musbat son: «1 200», «120», Excel 120.0. Bo'sh — {@code null}. */

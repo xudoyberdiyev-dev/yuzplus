@@ -420,15 +420,9 @@ class ExpectedReceipts {
     }
 
     private static Money parsePrice(String raw, int lineNo) {
-        try {
-            Money m = Money.of(raw.strip());
-            if (m.isNegative()) {
-                throw YuzplusException.badRequest("kk.priceInvalid", lineNo);
-            }
-            return m;
-        } catch (NumberFormatException | ArithmeticException e) {
-            throw YuzplusException.badRequest("kk.priceInvalid", lineNo);
-        }
+        return Money.parseInput(raw)
+                .filter(m -> !m.isNegative())
+                .orElseThrow(() -> YuzplusException.badRequest("kk.priceInvalid", lineNo));
     }
 
     // ===== Tasdiqlash / bekor qilish =====

@@ -167,10 +167,10 @@ class ReturnsReportController {
         x.createCell(2).setCellValue(r.documents());
         x.createCell(3).setCellValue(qty(r.qty(), scale));
         Cell a = x.createCell(4);
-        a.setCellValue(Money.of(r.amount()).format());
+        a.setCellValue(Money.ofStored(r.amount()).format());
         a.setCellStyle(money);
         Cell s = x.createCell(5);
-        s.setCellValue(r.sales() == null ? "—" : Money.of(r.sales()).format());
+        s.setCellValue(r.sales() == null ? "—" : Money.ofStored(r.sales()).format());
         s.setCellStyle(money);
         Cell rate = x.createCell(6);
         rate.setCellValue(r.rate() == null ? "—" : r.rate().replace('.', ','));

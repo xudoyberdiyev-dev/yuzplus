@@ -38,7 +38,7 @@ class TripSheetPdf {
     PdfDocument render(Actor actor, long id) {
         TripDetail t = trips.find(actor, id);
         List<TripStop> stops = t.stops().stream().sorted(Comparator.comparingInt(TripStop::seq)).toList();
-        Money cash = stops.stream().filter(s -> "CASH".equals(s.paymentType())).map(s -> Money.of(s.total())).reduce(Money.ZERO, Money::plus);
+        Money cash = stops.stream().filter(s -> "CASH".equals(s.paymentType())).map(s -> Money.ofStored(s.total())).reduce(Money.ZERO, Money::plus);
         String printedBy = jdbc.sql("SELECT full_name FROM employee WHERE id = :e").param("e", actor.employeeId())
                 .query(String.class).optional().orElse(PdfFormat.DASH);
 

@@ -20,6 +20,9 @@ class ExpectedReceiptImportTest {
         assertThat(ExpectedReceiptImport.qty("")).isEmpty();
         assertThat(ExpectedReceiptImport.qty(null)).isEmpty();
         assertThat(ExpectedReceiptImport.qty("abc")).isEmpty();
+        assertThat(ExpectedReceiptImport.qty("1.000.000")).contains(1_000_000);
+        assertThat(ExpectedReceiptImport.qty("999,999,999,999,999,999,999")).isEmpty();
+        assertThat(ExpectedReceiptImport.qty("1.000.000.000.000")).isEmpty();
     }
 
     @Test
