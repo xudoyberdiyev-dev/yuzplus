@@ -3993,6 +3993,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marking/code-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK2: kodlar qoldigʻi — dori × filial × holat
+         * @description Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − markirovkada), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.
+         */
+        get: operations["markingCodeBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/code-balance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK2: kodlar qoldigʻi .xlsx
+         * @description Roʻyxat bilan bir xil filtr va filial doirasi; sarlavhalar foydalanuvchi tilida, sonlar — raqamli katak, oxirida jami. ≤ 50 000 qator.
+         */
+        get: operations["markingCodeBalanceExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/code-stock": {
         parameters: {
             query?: never;
@@ -4078,6 +4118,30 @@ export interface paths {
         get: operations["importTemplate_1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marking/inventory-counts/{id}/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MK2: inventarizatsiya kod boʻyicha — solishtiruv
+         * @description Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan va topilmagan kodlar (har biri ≤ 200). Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.
+         */
+        get: operations["inventoryCountCodes"];
+        put?: never;
+        /**
+         * MK2: inventarizatsiyada bitta kod (skaner)
+         * @description Faqat «Sanoq» holatida; GS1 dona kodi; shu inventarizatsiyada takror — 409. Natija: MATCH — shu filialda «Omborda»/«Zaxirada», FOREIGN — boshqa filial yoki chiqib ketgan, UNKNOWN — reyestrda yoʻq. Qoldiqqa tegmaydi.
+         */
+        post: operations["inventoryCountCodeScan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15517,6 +15581,58 @@ export interface components {
             /** @description Farq ruxsat etilgan chegaradan (sozlama cashCloseTolerance) katta boʻlsa majburiy */
             note?: string;
         };
+        CodeBalancePage: {
+            items: components["schemas"]["CodeBalanceRow"][];
+            /** Format: int64 */
+            total: number;
+            totals: components["schemas"]["CodeBalanceTotals"];
+        };
+        CodeBalanceRow: {
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            /** Format: int64 */
+            excess: number;
+            /** Format: int64 */
+            inStock: number;
+            /** Format: int64 */
+            marked: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int64 */
+            shippedCustomer: number;
+            /** Format: int64 */
+            shippedReserve: number;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            withoutCodes: number;
+        };
+        CodeBalanceTotals: {
+            /** Format: int64 */
+            excess: number;
+            /** Format: int64 */
+            inStock: number;
+            /** Format: int64 */
+            marked: number;
+            /** Format: int64 */
+            reserved: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int64 */
+            shippedCustomer: number;
+            /** Format: int64 */
+            shippedReserve: number;
+            /** Format: int64 */
+            stockQty: number;
+            /** Format: int64 */
+            withoutCodes: number;
+        };
         CodeChange: {
             /** Format: date-time */
             changedAt: string;
@@ -15898,6 +16014,53 @@ export interface components {
             amount: string;
             /** Format: int32 */
             count: number;
+        };
+        CountCodeItem: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            productName?: string;
+            /**
+             * @description Skanerlangan kod natijasi; topilmagan kodda — boʻsh
+             * @enum {string}
+             */
+            result?: "MATCH" | "FOREIGN" | "UNKNOWN";
+            /** Format: date-time */
+            scannedAt?: string;
+        };
+        CountCodeProduct: {
+            /** Format: int64 */
+            expected: number;
+            /** Format: int64 */
+            foreign: number;
+            /** Format: int64 */
+            found: number;
+            /** Format: int64 */
+            missing: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** Format: int64 */
+            unknown: number;
+        };
+        CountCodeScanned: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            productName?: string;
+            /** @enum {string} */
+            result: "MATCH" | "FOREIGN" | "UNKNOWN";
+        };
+        CountCodes: {
+            /** @description Kutilgan, lekin skanerlanmagan kodlar (eng koʻpi 200) */
+            missing: components["schemas"]["CountCodeItem"][];
+            /** Format: int64 */
+            missingTotal: number;
+            products: components["schemas"]["CountCodeProduct"][];
+            /** @description Oxirgi skanerlangan kodlar (eng koʻpi 200) */
+            scanned: components["schemas"]["CountCodeItem"][];
+            /** Format: int64 */
+            scannedTotal: number;
         };
         CounterpartyDetail: {
             active: boolean;
@@ -24061,11 +24224,11 @@ export interface components {
             /** Format: int64 */
             count: number;
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
             kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP";
             /** Format: int64 */
@@ -32170,6 +32333,52 @@ export interface operations {
             };
         };
     };
+    markingCodeBalance: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeBalancePage"];
+                };
+            };
+        };
+    };
+    markingCodeBalanceExport: {
+        parameters: {
+            query?: {
+                branchId?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     markingCodeStock: {
         parameters: {
             query?: {
@@ -32285,6 +32494,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    inventoryCountCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountCodes"];
+                };
+            };
+        };
+    };
+    inventoryCountCodeScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkCodeAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountCodeScanned"];
+                };
             };
         };
     };
