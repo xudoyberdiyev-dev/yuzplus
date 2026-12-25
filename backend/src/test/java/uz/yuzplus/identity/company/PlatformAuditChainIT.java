@@ -217,16 +217,21 @@ class PlatformAuditChainIT {
 
     @Test
     void resultLivesInsideHashedDetailsAndOldRowsStayIntact() {
+        long start = jdbc.sql("SELECT coalesce(max(seq), 0) FROM platform.platform_audit").query(Long.class).single();
         // SA6-2 dan oldingi koʻrinish: «result» kalitisiz — rad etilgan kirish 'denied', qolgani 'done'
         jdbc.sql("INSERT INTO platform.platform_audit (action, details) VALUES ('platform.loginCodeWrong', '{}'), ('platform.test', '{}')")
                 .update();
         admins.audit(null, "platform.test", null, Map.of("n", "rad"), null, PlatformAdmins.AuditResult.DENIED);
         admins.audit(null, "platform.test", null, Map.of("n", "nosoz"), null, PlatformAdmins.AuditResult.FAILED);
         admins.audit(null, "platform.test", null, Map.of("n", "ok"), null, PlatformAdmins.AuditResult.DONE);
-        List<String> results = jdbc.sql("SELECT result FROM platform.platform_audit ORDER BY seq DESC LIMIT 5").query(String.class).list();
+        // fon vazifalari (avto-hisob, avto-yopish) ham yozishi mumkin — faqat shu sinov yozuvlari
+        List<String> results = jdbc.sql("""
+                SELECT result FROM platform.platform_audit
+                WHERE seq > :s AND action IN ('platform.loginCodeWrong', 'platform.test') ORDER BY seq DESC""")
+                .param("s", start).query(String.class).list();
         assertThat(results).containsExactly("done", "failed", "denied", "done", "denied");
-        assertThat(jdbc.sql("SELECT (details ->> 'result') IS NULL FROM platform.platform_audit ORDER BY seq DESC LIMIT 1").query(Boolean.class)
-                .single()).isTrue();
+        assertThat(jdbc.sql("SELECT (details ->> 'result') IS NULL FROM platform.platform_audit WHERE details ->> 'n' = 'ok' AND seq > :s")
+                .param("s", start).query(Boolean.class).single()).isTrue();
         // natija qoʻlda berilmaydi va notoʻgʻri qiymat qabul qilinmaydi
         assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.platform_audit (action, result) VALUES ('platform.test', 'done')").update())
                 .hasStackTraceContaining("result");
