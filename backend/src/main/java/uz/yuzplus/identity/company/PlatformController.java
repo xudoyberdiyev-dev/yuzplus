@@ -485,7 +485,7 @@ class PlatformController {
                         SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
                                CASE WHEN :billing OR p.action <> 'platform.autoSuspend' THEN
                                    (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e) END,
-                               p.ip, """ + INTACT_SQL + """
+                               p.ip,""" + INTACT_SQL + """
 
                         FROM platform.platform_audit p
                         LEFT JOIN platform.account a ON a.id = p.account_id
