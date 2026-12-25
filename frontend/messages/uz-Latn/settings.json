@@ -122,6 +122,10 @@
       "name": "Markirovkachida qatʼiy navbat",
       "desc": "Yoqilgan boʻlsa markirovkachi buyurtma tanlamaydi — «Keyingisini olish» eng eski boshlanmagan buyurtmani beradi (Ombor mudiri navbatsiz bera oladi). Oʻchirilsa — avvalgi roʻyxat koʻrinishi."
     },
+    "markingStrictCodes": {
+      "name": "Kirimda yoʻq kod markirovkadan oʻtmaydi",
+      "desc": "Yoqilgan boʻlsa markirovkachi skanerlagan kod kirimda roʻyxatga olingan (shu filial, shu dori, «Omborda» yoki «Zaxirada») boʻlishi shart — aks holda kod qabul qilinmaydi. Eski (kodsiz) qoldiq tugaguncha roʻyxatda yoʻq kodlar oʻtadi. Oʻchiq boʻlsa — faqat ogohlantirish."
+    },
     "avgSalesPeriod": {
       "name": "Oʻrtacha sotuv — standart davr",
       "desc": "«Oʻrtacha sotuv» sahifasi shu davr bilan ochiladi: 1 — 4 hafta, 3 yoki 6 oy."
