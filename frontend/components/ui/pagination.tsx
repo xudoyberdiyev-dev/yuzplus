@@ -64,7 +64,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
           </select>
           <ChevronDown size={14} strokeWidth={1.5} aria-hidden className="pointer-events-none absolute right-2" />
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             className={arrow}

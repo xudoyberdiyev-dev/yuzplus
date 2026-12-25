@@ -82,9 +82,13 @@ class Receipts {
     private final Features features;
     private final QtyScales qtyScales;
 
+    /** MK1: kirim bekor qilinsa — uning markirovka kodlari ham bekor qilinadi. */
+    private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+
     Receipts(JdbcClient jdbc, StockLedger stock, PartyLedger parties, AuditLog audit, DocumentSequenceService numbers, Clock clock,
             SupplierBonuses bonuses, Notifications notifications, ExpectedReceiptLinks kkLinks, SystemSettings settings, Features features,
-            QtyScales qtyScales) {
+            QtyScales qtyScales, uz.yuzplus.inventory.MarkingCodes markingCodes) {
+        this.markingCodes = markingCodes;
         this.features = features;
         this.qtyScales = qtyScales;
         this.settings = settings;
@@ -910,6 +914,7 @@ class Receipts {
                 .param("r", why)
                 .param("id", id)
                 .update();
+        markingCodes.voidReceipt(id, h.number(), actor.employeeId(), why);
         audit.record(AuditEntry.of("receipt.cancel", "receipt", id)
                 .change(Map.of("status", h.status().name()), Map.of("status", ReceiptStatus.CANCELLED.name()))
                 .withReason(why));

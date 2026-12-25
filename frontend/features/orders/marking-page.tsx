@@ -50,6 +50,7 @@ import { MONITOR_PERMISSION, PanelMonitorFallback } from "@/features/panel-monit
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
 import { AslCodeCheck, codeCheckKey } from "@/features/integrations/asl-code-check";
+import { markingWarningKey } from "@/features/receipts/marking-codes-model";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
 import { makeBundle } from "@/lib/api/bundle";
@@ -557,6 +558,9 @@ function ActiveMarking({ work }: { work: MarkWork }) {
       // INT-1: kodlar oʻzgardi — Asl Belgisi natijasi «eskirgan» boʻlishi mumkin (server hisoblaydi)
       void qc.invalidateQueries({ queryKey: codeCheckKey(work.id) });
       show({ ok: true, title: tr("marking.accepted"), detail: `${r.accepted.productName} · ${counterText(r.work, tr)}` });
+      // MK1: kod kirimda roʻyxatga olinmagan yoki boshqa filialniki / chiqib ketgan — faqat ogohlantirish (buyurtma toʻxtamaydi)
+      const warn = markingWarningKey(r.warning);
+      if (warn) toast({ tone: "warning", title: tr(`marking.${warn}`) });
     } catch (e) {
       if (!(e instanceof ApiError) && isNetworkError(e)) {
         offline.current.push({ raw, lineId });

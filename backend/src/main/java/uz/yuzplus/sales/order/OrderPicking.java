@@ -48,8 +48,12 @@ class OrderPicking {
 
     private final Features features;
 
+    /** MK1: yigʻishga qaytarishda reyestrdagi kodlar omborga qaytadi. */
+    private final uz.yuzplus.inventory.MarkingCodes markingCodes;
+
     OrderPicking(JdbcClient jdbc, StockLedger stock, StockReservations reservations, AuditLog audit, Orders orders, OrderQueue orderQueue,
-            Features features) {
+            Features features, uz.yuzplus.inventory.MarkingCodes markingCodes) {
+        this.markingCodes = markingCodes;
         this.features = features;
         this.orders = orders;
         this.orderQueue = orderQueue;
@@ -453,7 +457,7 @@ class OrderPicking {
             stock.post(new DocRef(Orders.DOC_TYPE, id, h.number()), moves);
         }
         // Kodlar bekor qilinadi (tarixda qoladi), qayta markirovkada yana urish mumkin (SPEC 5.2)
-        OrderMarking.releaseCodes(jdbc, id, whole ? null : chosen, actor.employeeId(), reason.strip());
+        OrderMarking.releaseCodes(jdbc, markingCodes, id, whole ? null : chosen, actor.employeeId(), reason.strip());
         List<Long> repick = whole ? null : all.stream().filter(chosen::contains).toList();
         String repickText = repick == null ? null : "{" + String.join(",", repick.stream().map(String::valueOf).toList()) + "}";
         jdbc.sql("""

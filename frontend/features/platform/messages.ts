@@ -95,6 +95,68 @@ export interface DraftText {
   bodyLatn: string;
   bodyCyrl: string | null;
   bodyRu: string;
+  /** Faqat Telegram: tugma matni (uz-Cyrl `null` — avtomatik) va havolasi; hammasi boʻsh — tugmasiz. */
+  buttonLatn: string;
+  buttonCyrl: string | null;
+  buttonRu: string;
+  buttonUrl: string;
+}
+
+/**
+ * Tugma havolasi qoidasi (backend `PlatformMessages.Links` bilan bir xil): ruxsat etilgan xostlar («*.» — subdomenlari) va havolada
+ * ishlatish mumkin boʻlgan oʻzgaruvchilar (avtomatik yuborishda qiymati beriladiganlari). Ekranda — shablon tafsilotidan.
+ */
+export interface ButtonRules {
+  hosts: readonly string[];
+  variables: readonly string[];
+}
+
+export const DEFAULT_BUTTON_RULES: ButtonRules = { hosts: ["100plus.uz", "*.100plus.uz"], variables: ["tolov_havolasi"] };
+
+/**
+ * Tugma havolasi (backend `PlatformMessages.BUTTON_URL` bilan bir xil): `https://…` yoki havola boshida `{…_havolasi}` oʻzgaruvchisi,
+ * undan keyin — hech narsa yoki `/`, `?`, `#` bilan boshlanadigan qism; boshqa joyda oʻzgaruvchi, jingalak qavs va boʻsh joy yoʻq.
+ */
+const BUTTON_URL = /^(?:https:\/\/[^\s{}]+|\{([a-z_]+_havolasi)\}(?:[/?#][^\s{}]*)?)$/;
+/** Yakuniy havolada boʻlmasligi kerak boʻlgan belgilar (backend `java.net.URI` ularni rad etadi). */
+const URL_FORBIDDEN = /[\s\u00a0{}<>"`\\|^[\]]/;
+/** Xost — faqat ASCII (backend bilan bir xil). */
+const ASCII_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
+
+export function buttonHostAllowed(host: string, hosts: readonly string[]): boolean {
+  return hosts.some((h) => (h.startsWith("*.") ? host.endsWith(h.slice(1)) : host === h));
+}
+
+/**
+ * Yakuniy tugma havolasi namuna qiymatlari bilan (sxemasiz boʻlsa https:// qoʻshiladi): faqat https, ASCII xost ruxsat etilganlardan,
+ * foydalanuvchi qismi va boʻsh joy yoʻq; yaroqsiz — `null` (backend bilan bir xil qoida).
+ */
+export function buttonFinalUrl(template: string, sample: Record<string, string>, rules: ButtonRules = DEFAULT_BUTTON_RULES): string | null {
+  const tpl = template.trim();
+  const m = BUTTON_URL.exec(tpl);
+  if (!m) return null;
+  if (m[1] !== undefined && !rules.variables.includes(m[1])) return null;
+  let url = renderSample(tpl, sample).trim();
+  if (url === "" || URL_FORBIDDEN.test(url)) return null;
+  if (!url.includes(":")) url = `https://${url}`;
+  if (!url.startsWith("https://")) return null;
+  const authority = url.slice("https://".length).split(/[/?#]/, 1)[0] ?? "";
+  if (authority.includes("@")) return null;
+  const host = authority.replace(/:\d*$/, "").toLowerCase();
+  if (!ASCII_HOST.test(host) || !buttonHostAllowed(host, rules.hosts)) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.hostname !== host || parsed.username !== "" || parsed.password !== "") return null;
+  } catch {
+    return null;
+  }
+  return url;
+}
+/** Backend bilan bir xil: tugma matni koʻpi bilan 40 belgi. */
+export const BUTTON_TEXT_MAX = 40;
+
+export function hasButton(t: DraftText): boolean {
+  return [t.buttonLatn, t.buttonCyrl ?? "", t.buttonRu, t.buttonUrl].some((v) => v.trim() !== "");
 }
 
 export type Draft = Partial<Record<MessageChannel, DraftText>>;
@@ -110,20 +172,30 @@ export function draftOf(detail: MessageTemplateDetail): Draft {
       bodyLatn: t.bodyLatn,
       bodyCyrl: t.bodyCyrlAuto ? null : t.bodyCyrl,
       bodyRu: t.bodyRu,
+      buttonLatn: t.button?.textLatn ?? "",
+      buttonCyrl: !t.button || t.button.textCyrlAuto ? null : t.button.textCyrl,
+      buttonRu: t.button?.textRu ?? "",
+      buttonUrl: t.button?.url ?? "",
     };
   }
   return d;
 }
 
 /** Kanal matnining birinchi xatosi (maydon xatosi — saqlash oʻchiq). */
-export type DraftField = "subject" | "body";
+export type DraftField = "subject" | "body" | "button" | "buttonUrl";
 export type DraftError =
   | { kind: "unknownVariable"; channel: MessageChannel; lang: TextLang; field: DraftField; variable: string }
   | { kind: "required"; channel: MessageChannel; lang: TextLang; field: DraftField }
   | { kind: "smsTooLong"; channel: MessageChannel; lang: TextLang; field: DraftField }
+  | { kind: "buttonUrl"; channel: MessageChannel; lang: TextLang; field: DraftField }
   | { kind: "noChannel" };
 
-export function draftErrors(draft: Draft, allowed: readonly string[], sample: Record<string, string>): DraftError[] {
+export function draftErrors(
+  draft: Draft,
+  allowed: readonly string[],
+  sample: Record<string, string>,
+  rules: ButtonRules = DEFAULT_BUTTON_RULES,
+): DraftError[] {
   const errors: DraftError[] = [];
   const channels = MESSAGE_CHANNELS.filter((c) => draft[c]);
   if (channels.length > 0 && channels.every((c) => !draft[c]!.enabled)) errors.push({ kind: "noChannel" });
@@ -141,6 +213,15 @@ export function draftErrors(draft: Draft, allowed: readonly string[], sample: Re
         ["cyrl", "subject", t.subjectCyrl ?? "", false],
       );
     }
+    const button = channel === "TELEGRAM" && hasButton(t);
+    if (button) {
+      fields.push(
+        ["latn", "button", t.buttonLatn, true],
+        ["ru", "button", t.buttonRu, true],
+        ["cyrl", "button", t.buttonCyrl ?? "", false],
+        ["latn", "buttonUrl", t.buttonUrl, true],
+      );
+    }
     for (const [lang, field, value, required] of fields) {
       if (required && value.trim() === "") {
         errors.push({ kind: "required", channel, lang, field });
@@ -148,6 +229,10 @@ export function draftErrors(draft: Draft, allowed: readonly string[], sample: Re
       }
       const bad = unknownVariables(value, allowed);
       if (bad.length > 0) errors.push({ kind: "unknownVariable", channel, lang, field, variable: bad[0]! });
+      if (field === "buttonUrl" && buttonFinalUrl(value, sample, rules) === null) {
+        errors.push({ kind: "buttonUrl", channel, lang, field });
+        continue;
+      }
       if (channel === "SMS" && smsParts(renderSample(value.trim(), sample)) > SMS_MAX_PARTS) {
         errors.push({ kind: "smsTooLong", channel, lang, field });
       }
@@ -169,6 +254,15 @@ export function updateOf(draft: Draft): MessageTextUpdate[] {
       bodyLatn: t.bodyLatn.trim(),
       bodyCyrl: t.bodyCyrl?.trim() ? t.bodyCyrl.trim() : undefined,
       bodyRu: t.bodyRu.trim(),
+      button:
+        channel === "TELEGRAM" && hasButton(t)
+          ? {
+              textLatn: t.buttonLatn.trim(),
+              textCyrl: t.buttonCyrl?.trim() ? t.buttonCyrl.trim() : undefined,
+              textRu: t.buttonRu.trim(),
+              url: t.buttonUrl.trim(),
+            }
+          : undefined,
     };
   });
 }

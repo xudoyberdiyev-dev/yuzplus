@@ -1,1 +1,1 @@
-▶️ 100+: 00:08 sessiya boshlandi — reja: reliz 27.12 kirish himoyasi (A), «Oʻzi olib ketadi» qaytarish xatosi (B), MK1 tuzatishlari (C), 2-ssenariy (S); xavfsizlik sohasi — fayl yuklash, Excel/PDF
+▶️ 100+: 06:06 sessiya boshlandi — reja: reliz 27.12 kirish himoyasi qayta xavfsizlik tekshiruvi → reliz branch’i; tayyor branch’larni tekshirib develop’ga qoʻshish (kirish-rol, ssenariy-2, ozi-muddat, fayl-himoya, summa-chegara)

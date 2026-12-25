@@ -93,6 +93,13 @@ function plain(text: string): string {
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
+    // Havola (https://…) va oʻzgaruvchi nomi (tolov_havolasi, _havolasi) lotincha qoladi.
+    const literal = isLetter(text[i - 1]) ? null : text.slice(i).match(/^(?:https?:\/\/[^\s]*|[A-Za-z0-9]*_[A-Za-z0-9_]+)/);
+    if (literal) {
+      out += literal[0];
+      i += literal[0].length;
+      continue;
+    }
     if (isLetter(ch) && !isLetter(text[i - 1])) {
       // Butun soʻzni oʻqiymiz — KEEP roʻyxati va raqamli kodlar (GS1, A4) oʻgirilmaydi.
       let j = i;
