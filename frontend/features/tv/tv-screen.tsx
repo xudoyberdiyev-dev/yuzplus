@@ -45,7 +45,7 @@ export function TvScreen() {
   });
 
   return (
-    <div className="theme-dark min-h-screen bg-background p-12 text-text-primary">
+    <div className="theme-dark flex min-h-screen flex-col bg-background p-12 leading-[1.3] text-text-primary">
       {key === undefined ? null : !key ? (
         <Message text={t("noKey")} />
       ) : info.error ? (
@@ -162,7 +162,7 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
           <Stage label={t("wh.loading")} n={d.loading} />
         </Card>
       </div>
-      <div className="mt-6 grid grid-cols-[1.25fr_1fr_0.9fr] gap-6">
+      <div className="mt-6 grid flex-1 grid-cols-[1.25fr_1fr_0.9fr] gap-6">
         <Card>
           <h2 className="mb-4 text-[30px] font-semibold">{t("wh.pickingList")}</h2>
           {d.pickingNow.length === 0 ? <p className="text-[24px] text-text-secondary">{t("wh.nobody")}</p> : null}
@@ -306,7 +306,7 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
   return (
     <>
       <Header title={title} live={!q.isError} now={now} />
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid flex-1 grid-cols-2 grid-rows-2 gap-6">
         <Card>
           <p className="text-[30px] text-text-secondary">{t("mg.sales")}</p>
           <Money amount={d.sales.today} big />
