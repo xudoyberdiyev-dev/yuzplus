@@ -467,14 +467,19 @@ class BelowCostApprovalIT {
             submitNew(operator, p, c, a, String.valueOf(i), "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
         }
         // Limitdan keyin yangi qiymat — natija hisoblanmasdan rad: past (45%) va past emas (6%) bir xil javob
-        String below = body(submitNew(operator, p, c, a, "45", "")
+        // Bitta qoralama: past (45%) va past emas (6%) — javob aynan bir xil (natija hisoblanmaydi)
+        long probe = draft(operator, order(p, c, a, 1, "45"), false);
+        String below = body(send(post("/api/orders/" + probe + "/submit"), operator, "")
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany")));
-        String notBelow = body(submitNew(operator, p, c, a, "6", "")
+        send(put("/api/orders/" + probe), operator, order(p, c, a, 1, "6")).andExpect(status().isOk());
+        String notBelow = body(send(post("/api/orders/" + probe + "/submit"), operator, "")
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany")));
         assertThat(below).isEqualTo(notBelow);
         // Sabab oldindan berilsa ham — bir xil
-        assertThat(body(submitNew(operator, p, c, a, "50", "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isTooManyRequests())))
-                .isEqualTo(below);
+        send(put("/api/orders/" + probe), operator, order(p, c, a, 1, "50")).andExpect(status().isOk());
+        assertThat(body(send(post("/api/orders/" + probe + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}")
+                .andExpect(status().isTooManyRequests()))).isEqualTo(below);
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", probe).query(String.class).single()).isEqualTo("DRAFT");
         assertThat(jdbc.sql("SELECT count(*) FROM below_cost_probe WHERE product_id = :p").param("p", a).query(Long.class).single())
                 .isEqualTo(LIMIT);
         // Boshqa mahsulot — alohida hisob
