@@ -587,7 +587,7 @@ test("B qabul qiladi: ortiqcha va izohsiz kamomad — rad; ikki xodim bir vaqtda
 
 // ===== B da sotuv va qaytarish =====
 
-test("B da sotuv: 12 dona (oʻzi olib ketadi) → 5 dona qaytarish; QM ni ikki xodim bir vaqtda qabul qiladi — bitta", async () => {
+test("B da sotuv: 12 dona (oʻzi olib ketadi) → 5 dona qaytarish (CEO — darhol qabul); qayta «Qabul qilish» ikki xodimdan — rad", async () => {
   test.setTimeout(180_000);
   const c = await ceo();
   const i = await ids(c);
@@ -635,12 +635,15 @@ test("B da sotuv: 12 dona (oʻzi olib ketadi) → 5 dona qaytarish; QM ni ikki x
     lines: [{ saleLineId: lines[0].saleLineId, qty: RET, reason: "REFUSED" }],
   });
   expect(cents(qm.total), "QM = 5 × B narxi").toBe(PRICE_B * BigInt(RET));
+  // CEO da qm.approve bor — QM darhol qabul qilinadi; keyin ikki xodim bir vaqtda yana «Qabul qilish» — ikkalasi rad, tovar bir marta kiradi
   const [x1, x2] = await Promise.all([
     kb.raw(`/api/customer-returns/${qm.id}/approve`, {}),
     c.raw(`/api/customer-returns/${qm.id}/approve`, {}),
   ]);
-  expect([x1, x2].filter((r) => r.status === 200).length, `${x1.status} ${x1.body} | ${x2.status} ${x2.body}`).toBe(1);
-  expect(Math.max(x1.status, x2.status)).toBeLessThan(500);
+  for (const x of [x1, x2]) {
+    expect(x.status, x.body).toBe(409);
+    expect(code(x)).toBe("qm.notPending");
+  }
   await kb.dispose();
   expect(await stockOf(c, i.product, i.b, "B")).toBe(B_LEFT);
   await c.dispose();
