@@ -16,6 +16,7 @@ export type Industry = NewCompany["industry"];
 export type CompanyCard = components["schemas"]["CompanyCard"];
 export type AuditRow = components["schemas"]["PlatformAuditRow"];
 export type AuditPage = components["schemas"]["PlatformAuditPage"];
+export type AuditIntegrity = components["schemas"]["AuditIntegrity"];
 export type CompanyModuleRow = components["schemas"]["CompanyModuleRow"];
 export type TariffRow = components["schemas"]["TariffRow"];
 
@@ -235,13 +236,111 @@ export function useCompanyCard(id: number, enabled: boolean) {
   });
 }
 
-export function usePlatformAudit(enabled: boolean, pageSize = 50) {
+/** SA6-1: audit jurnali harakat turlari (dizayn «Audit jurnali» → «Harakat turi»; nomidan kirish — SA5-2 dan keyin). */
+export const AUDIT_GROUPS = {
+  companies: [
+    "platform.companyCreate",
+    "platform.companyStatus",
+    "platform.companyTerm",
+    "platform.companiesExport",
+    "platform.mainCompany",
+    "platform.supportCreate",
+    "platform.supportCompanyCreate",
+    "platform.supportAssign",
+    "platform.supportStatus",
+    "platform.supportPriority",
+    "platform.supportReply",
+    "platform.supportNote",
+    "platform.supportAutoResolve",
+  ],
+  billing: [
+    "platform.invoiceCreate",
+    "platform.invoiceAuto",
+    "platform.invoiceCancel",
+    "platform.paymentManual",
+    "platform.paymentRefund",
+    "platform.autoSuspend",
+    "platform.billingExport",
+  ],
+  tariffs: ["platform.companyTariff", "platform.companyTrial", "platform.companyModule"],
+  staff: [
+    "platform.staffInvite",
+    "platform.staffInviteResend",
+    "platform.staffInviteRevoke",
+    "platform.staffInviteAccept",
+    "platform.staffRole",
+    "platform.staffBlock",
+    "platform.staffUnblock",
+    "platform.staffTotpReset",
+    "platform.staffPasswordReset",
+    "platform.staffSessionEnd",
+    "platform.staffSessionEndAll",
+  ],
+  settings: ["platform.templateUpdate", "platform.templateReset", "platform.messageTest"],
+  login: [
+    "platform.login",
+    "platform.loginWrong",
+    "platform.loginPasswordWrong",
+    "platform.loginCodeWrong",
+    "platform.loginCodeLocked",
+    "platform.loginLocked",
+    "platform.loginManyFailures",
+    "platform.loginBackup",
+    "platform.loginBackupWrong",
+    "platform.codeWrong",
+    "platform.totpEnrolled",
+    "platform.totpSetupDenied",
+    "platform.backupRegenerate",
+    "platform.passwordForgot",
+    "platform.passwordReset",
+  ],
+  system: ["platform.keyMissing"],
+} as const;
+
+export type AuditGroup = keyof typeof AUDIT_GROUPS;
+export const AUDIT_GROUP_KEYS = Object.keys(AUDIT_GROUPS) as AuditGroup[];
+
+export interface AuditFilter {
+  q: string;
+  group: AuditGroup | null;
+  from: string | null;
+  to: string | null;
+}
+
+export const EMPTY_AUDIT_FILTER: AuditFilter = { q: "", group: null, from: null, to: null };
+
+export function isAuditFilterEmpty(f: AuditFilter): boolean {
+  return f.q.trim() === "" && f.group === null && f.from === null && f.to === null;
+}
+
+/** Filtr → API soʻrov parametrlari (boʻsh qiymatlar yuborilmaydi). */
+export function auditQuery(f: AuditFilter): { q?: string; actions?: string; from?: string; to?: string } {
+  const q = f.q.trim();
+  return {
+    ...(q ? { q } : {}),
+    ...(f.group ? { actions: AUDIT_GROUPS[f.group].join(",") } : {}),
+    ...(f.from ? { from: f.from } : {}),
+    ...(f.to ? { to: f.to } : {}),
+  };
+}
+
+export function usePlatformAudit(enabled: boolean, pageSize = 50, filter: AuditFilter = EMPTY_AUDIT_FILTER) {
+  const query = auditQuery(filter);
   return useInfiniteQuery({
-    queryKey: [...PLATFORM_AUDIT_KEY, pageSize],
+    queryKey: [...PLATFORM_AUDIT_KEY, pageSize, query],
     queryFn: ({ pageParam }: { pageParam: number | undefined }) =>
-      unwrap(api.GET("/api/platform/audit", { params: { query: { limit: pageSize, beforeId: pageParam } } })),
+      unwrap(api.GET("/api/platform/audit", { params: { query: { limit: pageSize, beforeId: pageParam, ...query } } })),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last: AuditPage) => last.nextBeforeId ?? undefined,
+    enabled,
+  });
+}
+
+/** SA6-1: audit zanjiri butunligi (barcha yozuvlar xeshi qayta hisoblanadi). */
+export function useAuditIntegrity(enabled: boolean) {
+  return useQuery({
+    queryKey: [...PLATFORM_AUDIT_KEY, "integrity"],
+    queryFn: () => unwrap(api.GET("/api/platform/audit/integrity")),
     enabled,
   });
 }
