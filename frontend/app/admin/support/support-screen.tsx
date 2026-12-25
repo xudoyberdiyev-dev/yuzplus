@@ -1,24 +1,26 @@
 "use client";
 
-import { Inbox, Lock, MessageSquareText, Send } from "lucide-react";
+import { Inbox, Lock, MessageSquareText, Plus, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
 import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
-import { hasPlatformPermission, usePlatformMe } from "@/features/platform/api";
+import { hasPlatformPermission, useCompanies, usePlatformMe } from "@/features/platform/api";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import {
   CHANNEL_ICON,
   PRIORITY_LOOK,
   STATUS_LOOK,
   SUPPORT_PRIORITIES,
+  STAFF_CHANNELS,
   SUPPORT_SEGMENTS,
   SUPPORT_STATUSES,
   defaultReplyNext,
@@ -33,11 +35,13 @@ import {
   asPriority,
   asStatus,
   type SupportPriority,
+  type SupportChannel,
   type SupportSegment,
   type SupportStatus,
 } from "@/features/platform/support";
 import {
   useSupportAssign,
+  useSupportCreate,
   useSupportReply,
   useSupportStaff,
   useSupportStatus,
@@ -67,6 +71,7 @@ export function SupportScreen() {
   const [priority, setPriority] = useState<SupportPriority | null>(null);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
   const list = useSupportTickets(
     { segment, status: status ?? undefined, priority: priority ?? undefined, q: q.trim() || undefined },
     me.isSuccess && canWork,
@@ -83,7 +88,23 @@ export function SupportScreen() {
   return (
     <PlatformPage login={me.data?.login} active="support">
       <div className="flex flex-col gap-[16px] p-[16px] md:p-[24px]">
-        <h1 className="text-page-title text-text-primary">{t("supTitle")}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-[12px]">
+          <h1 className="text-page-title text-text-primary">{t("supTitle")}</h1>
+          {canWork ? (
+            <Button icon={Plus} onClick={() => setCreating(true)}>
+              {t("supCreate")}
+            </Button>
+          ) : null}
+        </div>
+        {creating ? (
+          <CreateTicketModal
+            onClose={() => setCreating(false)}
+            onCreated={(id) => {
+              setCreating(false);
+              setSelected(id);
+            }}
+          />
+        ) : null}
         {me.isError && !unauthorized ? (
           <ErrorState error={me.error} onRetry={() => void me.refetch()} />
         ) : forbidden ? (
@@ -440,5 +461,94 @@ function MessageItem({ m }: { m: SupportMessage }) {
         {m.body}
       </div>
     </li>
+  );
+}
+
+function CreateTicketModal({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const t = useTranslations("platform");
+  const companies = useCompanies(true);
+  const create = useSupportCreate();
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [channel, setChannel] = useState<SupportChannel>("PHONE");
+  const [name, setName] = useState("");
+  const [contact, setContact] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [priority, setPriority] = useState<SupportPriority>("MEDIUM");
+  const ready = companyId != null && name.trim() !== "" && subject.trim() !== "" && body.trim() !== "";
+  return (
+    <Modal
+      open
+      size="lg"
+      onClose={onClose}
+      title={t("supCreate")}
+      primaryAction={{
+        label: t("supCreate"),
+        disabled: !ready,
+        loading: create.isPending,
+        onClick: () =>
+          create.mutate(
+            {
+              companyId: Number(companyId),
+              channel,
+              requesterName: name.trim(),
+              requesterContact: contact.trim() || undefined,
+              subject: subject.trim(),
+              body: body.trim(),
+              priority,
+            },
+            {
+              onSuccess: (r) => {
+                toast({ tone: "success", title: t("supCreatedToast") });
+                onCreated(r.id);
+              },
+              onError: (e) =>
+                toast({ tone: "danger", title: t("supActionFailed"), description: e instanceof ApiError ? e.message : undefined }),
+            },
+          ),
+      }}
+    >
+      <div className="flex flex-col gap-[12px]">
+        <p className="text-caption text-text-secondary">{t("supCreateHint")}</p>
+        <Select
+          label={t("supCompany")}
+          required
+          searchable
+          loading={companies.isPending}
+          value={companyId}
+          onChange={setCompanyId}
+          options={(companies.data?.companies ?? []).map((c) => ({ value: String(c.id), label: c.name }))}
+        />
+        <Select
+          label={t("supChannel")}
+          value={channel}
+          onChange={(v) => v && setChannel(v as SupportChannel)}
+          options={STAFF_CHANNELS.map((c) => ({ value: c, label: t(`sup_ch_${c}`) }))}
+        />
+        <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
+          <TextField label={t("supRequester")} required value={name} onChange={setName} maxLength={200} />
+          <TextField label={t("supContact")} value={contact} onChange={setContact} maxLength={64} />
+        </div>
+        <TextField label={t("supSubject")} required value={subject} onChange={setSubject} maxLength={200} />
+        <label className="text-caption font-medium text-text-primary" htmlFor="sup-new-body">
+          {t("supBody")}
+        </label>
+        <textarea
+          id="sup-new-body"
+          value={body}
+          maxLength={4000}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder={t("supBodyPh")}
+          className="min-h-[96px] w-full resize-y rounded-control border border-border bg-surface px-[12px] py-[8px] text-body text-text-primary placeholder:text-text-disabled focus:border-primary focus:outline-none"
+        />
+        <Select
+          label={t("supPriority")}
+          value={priority}
+          onChange={(v) => v && setPriority(v as SupportPriority)}
+          options={SUPPORT_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_LOOK[p].key) }))}
+          hint={t(`sup_due_${priority}`)}
+        />
+      </div>
+    </Modal>
   );
 }

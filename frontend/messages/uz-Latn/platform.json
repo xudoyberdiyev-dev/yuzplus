@@ -873,5 +873,15 @@
   "sup_ev_SLA_BREACHED": "Birinchi javob muddati oʻtdi",
   "sup_ev_WAITING_REMINDED": "Mijozga eslatma yuborildi",
   "sup_ev_AUTO_RESOLVED": "7 kun javob boʻlmagani uchun avtomatik hal qilindi",
-  "supNoteBadge": "Ichki eslatma · mijoz koʻrmaydi"
+  "supNoteBadge": "Ichki eslatma · mijoz koʻrmaydi",
+  "supCreate": "Murojaat yaratish",
+  "supCreatedToast": "Murojaat yaratildi",
+  "supCreateHint": "Telefon qoʻngʻirogʻi yoki boshqa kanaldan kelgan soʻrov uchun",
+  "supContact": "Telefon yoki email",
+  "supSubject": "Mavzu",
+  "supBody": "Tavsif",
+  "supBodyPh": "Mijoz nima deganini qisqacha yozing",
+  "sup_due_HIGH": "Birinchi javob — 1 soat ichida",
+  "sup_due_MEDIUM": "Birinchi javob — 4 soat ichida",
+  "sup_due_LOW": "Birinchi javob — 1 ish kuni ichida (09:00–18:00, du–ju)"
 }
