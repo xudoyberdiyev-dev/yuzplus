@@ -7103,9 +7103,29 @@ export interface paths {
         };
         /**
          * Platforma auditi
-         * @description Super admin amallari, yangidan eskiga; beforeId — sahifalash.
+         * @description Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi).
          */
         get: operations["audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-1: audit zanjirini tekshirish
+         * @description Barcha yozuvlar xeshi qayta hisoblanadi (SHA-256) va oldingi yozuvga bogʻlanishi tekshiriladi.
+         */
+        get: operations["auditIntegrity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14160,6 +14180,22 @@ export interface components {
             categories: components["schemas"]["AuditFacet"][];
             employees: components["schemas"]["AuditFacet"][];
             entityTypes: components["schemas"]["AuditFacet"][];
+        };
+        AuditIntegrity: {
+            /**
+             * Format: int64
+             * @description Birinchi buzilgan yozuv id (butun boʻlsa — null)
+             */
+            brokenId?: number;
+            /**
+             * Format: int64
+             * @description Tekshirilgan yozuvlar soni
+             */
+            checked: number;
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description Zanjir butun — birorta yozuv oʻzgartirilmagan va oʻchirilmagan */
+            intact: boolean;
         };
         AuditPage: {
             items: components["schemas"]["AuditRow"][];
@@ -21726,6 +21762,8 @@ export interface components {
             details?: string;
             /** Format: int64 */
             id: number;
+            /** @description SA6-1: yaxlitlik belgisi — xesh qayta hisoblanganda mos va oldingi yozuvga bogʻlangan */
+            intact: boolean;
             ip?: string;
             /** Format: date-time */
             occurredAt: string;
@@ -36931,6 +36969,10 @@ export interface operations {
                 beforeId?: number;
                 companyId?: number;
                 limit?: number;
+                q?: string;
+                actions?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -36945,6 +36987,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformAuditPage"];
+                };
+            };
+        };
+    };
+    auditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
                 };
             };
         };

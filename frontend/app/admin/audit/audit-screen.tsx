@@ -124,7 +124,7 @@ export function AuditScreen() {
                 onApply={(iso) => setFilter((f) => ({ ...f, to: iso, from: iso && f.from && f.from > iso ? iso : f.from }))}
               />
               {!isAuditFilterEmpty(filter) ? (
-                <Button variant="ghost" size="sm" onClick={() => setFilter(EMPTY_AUDIT_FILTER)}>
+                <Button variant="tertiary" size="sm" onClick={() => setFilter(EMPTY_AUDIT_FILTER)}>
                   {t("auditClear")}
                 </Button>
               ) : null}
@@ -133,11 +133,7 @@ export function AuditScreen() {
               {me.isError && !unauthorized ? (
                 <ErrorState error={me.error} onRetry={() => void me.refetch()} />
               ) : audit.isError ? (
-                <ErrorState
-                  title={t("auditLoadError")}
-                  description={t("auditLoadErrorText")}
-                  onRetry={() => void audit.refetch()}
-                />
+                <ErrorState title={t("auditLoadError")} description={t("auditLoadErrorText")} onRetry={() => void audit.refetch()} />
               ) : !audit.data ? (
                 <div className="flex flex-col gap-[8px] p-[16px]" aria-busy>
                   {[0, 1, 2, 3, 4].map((i) => (
