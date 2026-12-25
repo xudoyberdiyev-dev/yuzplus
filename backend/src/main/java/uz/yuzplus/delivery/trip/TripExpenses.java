@@ -171,8 +171,6 @@ public class TripExpenses {
         return id;
     }
 
-    private static final java.util.Set<String> IMAGE_TYPES = java.util.Set.of("image/jpeg", "image/png", "image/webp");
-
     /** Chek rasmi (hisob-kitobgacha) — reys orqali (eski yo'l). */
     @Transactional
     long addPhoto(Actor actor, long tripId, long expenseId, String contentType, byte[] data) {
@@ -201,16 +199,14 @@ public class TripExpenses {
         if (x.closed()) {
             throw YuzplusException.conflict("trip.expenseClosed");
         }
-        if (contentType == null || !IMAGE_TYPES.contains(contentType) || data.length == 0 || data.length > 5 * 1024 * 1024) {
-            throw YuzplusException.badRequest("trip.photoInvalid");
-        }
+        String type = Trips.imageType(contentType, data);
         int count = jdbc.sql("SELECT count(*) FROM trip_expense_photo WHERE expense_id = :e").param("e", expenseId).query(Integer.class).single();
         if (count >= MAX_PHOTOS) {
             throw YuzplusException.badRequest("trip.photoTooMany");
         }
         return jdbc.sql("""
                 INSERT INTO trip_expense_photo (expense_id, content_type, size_bytes, data) VALUES (:e, :ct, :sz, :d) RETURNING id""")
-                .param("e", expenseId).param("ct", contentType).param("sz", data.length).param("d", data)
+                .param("e", expenseId).param("ct", type).param("sz", data.length).param("d", data)
                 .query(Long.class).single();
     }
 

@@ -53,6 +53,9 @@ import uz.yuzplus.shared.money.Money;
 class OrderIT {
 
     private static final String PASSWORD = "Sinov-parol-2026";
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+    private static final byte[] NOT_IMAGE = "<html><script>alert(1)</script>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     @Autowired
     MockMvc mvc;
@@ -2611,14 +2614,20 @@ class OrderIT {
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isBadRequest());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", NOT_IMAGE))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.photoInvalid"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "imzo.png", "image/png", new byte[] {4, 5}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "imzo.png", "image/jpeg", PNG))
                         .param("signature", "true")
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
+        assertThat(jdbc.sql("SELECT content_type FROM delivery_photo WHERE stop_id = :s AND kind = 'SIGNATURE'").param("s", stop)
+                .query(String.class).single()).isEqualTo("image/png");
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{\"cash\":\"5000\"}")
                 .andExpect(jsonPath("$.code").value("trip.payOver"));
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.code").value("trip.stopsOpen"));
@@ -2794,7 +2803,7 @@ class OrderIT {
         // Rasm majburiy; hammasi qaytsa — «Yetkazilmadi»; 0 — xato; ko'p — xato
         send(post(path), driverSession, two + "}").andExpect(jsonPath("$.code").value("trip.photoRequired"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post(path), driverSession, two.replace("\"qty\":2", "\"qty\":5") + "}").andExpect(jsonPath("$.code").value("partial.allReturned"));
@@ -3079,7 +3088,7 @@ class OrderIT {
                 CROSS JOIN generate_series(1, 2) g WHERE sa.order_id = :o""")
                 .param("o", o).param("s", serial).update();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
@@ -3171,7 +3180,7 @@ class OrderIT {
                 CROSS JOIN generate_series(1, :n) g WHERE sa.order_id = :o""")
                 .param("o", o).param("s", serial).param("n", codes).update();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
@@ -3406,6 +3415,8 @@ class OrderIT {
         long fileId = efIds.getFirst().longValue();
         mvc.perform(get("/api/invoice-tasks/files/" + fileId).cookie(operator))
                 .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Content-Security-Policy", containsString("sandbox")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(pdf));
         mvc.perform(get("/api/invoice-tasks/files/" + fileId).cookie(otherAccountant)).andExpect(status().isNotFound());
         mvc.perform(get("/api/invoice-tasks").param("q", number).param("status", "SENT").cookie(accountant))
@@ -3439,7 +3450,7 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/stops/" + stop + "/load"), driverSession, "{\"places\":1}").andExpect(status().isOk());
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(status().isOk());
@@ -3827,7 +3838,7 @@ class OrderIT {
         send(post("/api/trips/" + trip + "/start"), driverSession, "").andExpect(status().isOk());
         for (int i = 0; i < cash.length; i++) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stops[i] + "/photos")
-                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                             .with(csrf()).cookie(driverSession))
                     .andExpect(status().isCreated());
             send(post("/api/trips/" + trip + "/stops/" + stops[i] + "/deliver"), driverSession, "{\"cash\":\"" + cash[i] + "\"}")
@@ -4405,7 +4416,7 @@ class OrderIT {
 
     private ResultActions driverPhoto(long expenseId, Cookie session) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/driver/expenses/" + expenseId + "/photos")
-                .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", JPEG))
                 .with(csrf()).cookie(session));
     }
 
@@ -4437,6 +4448,10 @@ class OrderIT {
         // Yoqilgʻi rasmsiz tasdiqlanmaydi; bir nechta rasm
         send(post("/api/trip-expenses/" + e1 + "/decide"), cashier, "{\"approve\":true,\"accountId\":" + k + "}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("trip.expensePhotoRequired"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/driver/expenses/" + e1 + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", NOT_IMAGE))
+                        .with(csrf()).cookie(driver))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.photoInvalid"));
         driverPhoto(e1, driver).andExpect(status().isCreated());
         driverPhoto(e1, driver).andExpect(status().isCreated());
         mvc.perform(get("/api/trip-expenses/" + e1 + "/photos").cookie(driver)).andExpect(jsonPath("$.length()").value(2));
@@ -4551,7 +4566,7 @@ class OrderIT {
         send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other + ",\"approve\":false}]}")
                 .andExpect(jsonPath("$.code").value("trip.expensePhotoRequired"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(trip + "/expenses/" + fuel + "/photo")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", new byte[] {7, 7, 7}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "chek.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(ct.driverSession()))
                 .andExpect(status().isCreated());
         send(post(accept), cashier, head + ",\"expenses\":[" + approveFuel + "," + approveMeal + ",{\"expenseId\":" + other + ",\"approve\":false}]}")
@@ -4608,7 +4623,9 @@ class OrderIT {
 
         // Chek rasmi va hisobot
         mvc.perform(get("/api/trip-expenses/" + fuel + "/photo").cookie(cashier))
-                .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
+                .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Content-Security-Policy", containsString("sandbox")));
         mvc.perform(get("/api/trip-expenses").param("branchId", String.valueOf(p.branchId())).param("driverId", String.valueOf(ct.driver()))
                         .cookie(cashier))
                 .andExpect(status().isOk())
@@ -4678,7 +4695,7 @@ class OrderIT {
         send(post(t + "/start"), drv, "").andExpect(status().isOk());
         for (int i = 0; i < 2; i++) {
             mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(t + "/stops/" + stops[i] + "/photos")
-                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                            .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                             .with(csrf()).cookie(drv))
                     .andExpect(status().isCreated());
         }
@@ -4747,7 +4764,7 @@ class OrderIT {
 
     private void photo(long trip, long stop, Cookie driverSession) throws Exception {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
                         .with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
     }
@@ -4812,7 +4829,7 @@ class OrderIT {
         }
         // V2-M4-1: 2-bekatda mijoz imzosi bor — qarz tasdiqlangan boʻladi
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stops[1] + "/photos")
-                        .file(new org.springframework.mock.web.MockMultipartFile("file", "s.png", "image/png", new byte[] {4, 5}))
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "s.png", "image/png", PNG))
                         .param("signature", "true").with(csrf()).cookie(driverSession))
                 .andExpect(status().isCreated());
 

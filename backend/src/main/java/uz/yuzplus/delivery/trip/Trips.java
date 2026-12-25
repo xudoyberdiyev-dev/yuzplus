@@ -602,18 +602,24 @@ class Trips {
 
     private static final java.util.Set<String> IMAGE_TYPES = java.util.Set.of("image/jpeg", "image/png", "image/webp");
 
+    /** Rasm turi mazmun boʻyicha (JPEG/PNG/WEBP, ≤ 5 MB); mos kelmasa — rad. */
+    static String imageType(String contentType, byte[] data) {
+        if (contentType == null || !IMAGE_TYPES.contains(contentType) || data == null || data.length == 0 || data.length > 5 * 1024 * 1024) {
+            throw YuzplusException.badRequest("trip.photoInvalid");
+        }
+        return uz.yuzplus.shared.file.FileSignatures.image(data).orElseThrow(() -> YuzplusException.badRequest("trip.photoInvalid"));
+    }
+
     /** Yetkazish rasmi (yoki imzo) — manzil natijasi belgilanmaguncha. */
     @Transactional
     long addPhoto(Actor actor, long tripId, long stopId, String contentType, byte[] data, String kind) {
         lockOwn(actor, tripId, TripStatus.IN_TRANSIT);
         openStop(tripId, stopId);
-        if (contentType == null || !IMAGE_TYPES.contains(contentType) || data.length == 0 || data.length > 5 * 1024 * 1024) {
-            throw YuzplusException.badRequest("trip.photoInvalid");
-        }
+        String type = imageType(contentType, data);
         return jdbc.sql("""
                 INSERT INTO delivery_photo (stop_id, content_type, size_bytes, data, kind, created_by) VALUES (:s, :ct, :sz, :d, :k, :by) RETURNING id""")
                 .param("s", stopId)
-                .param("ct", contentType)
+                .param("ct", type)
                 .param("sz", data.length)
                 .param("d", data)
                 .param("k", kind)

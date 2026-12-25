@@ -35,5 +35,34 @@ class ExcelTextTest {
         assertThat(ExcelText.dangerous("\n+998")).isTrue();
         assertThat(ExcelText.dangerous("\u00A0-1")).isTrue();
         assertThat(ExcelText.dangerous(" \n @cmd")).isTrue();
+        assertThat(ExcelText.dangerous("\uFEFF=1")).isTrue();
+        assertThat(ExcelText.dangerous("\uFEFF Ali")).isFalse();
+    }
+
+    @Test
+    void unquoteReversesOnlyOurPrefix() {
+        assertThat(ExcelText.unquote(null)).isNull();
+        assertThat(ExcelText.unquote("")).isEmpty();
+        assertThat(ExcelText.unquote("'")).isEqualTo("'");
+        assertThat(ExcelText.unquote("'=SUM(A1)")).isEqualTo("=SUM(A1)");
+        assertThat(ExcelText.unquote("'+998")).isEqualTo("+998");
+        assertThat(ExcelText.unquote("'-1")).isEqualTo("-1");
+        assertThat(ExcelText.unquote("'@cmd")).isEqualTo("@cmd");
+        assertThat(ExcelText.unquote("'\t=1")).isEqualTo("\t=1");
+        assertThat(ExcelText.unquote("'\rx")).isEqualTo("\rx");
+        assertThat(ExcelText.unquote("'  =1")).isEqualTo("  =1");
+        // Foydalanuvchining oʻz «'» belgisi — tegilmaydi
+        assertThat(ExcelText.unquote("'abc")).isEqualTo("'abc");
+        assertThat(ExcelText.unquote("'s Gravenhage")).isEqualTo("'s Gravenhage");
+        assertThat(ExcelText.unquote("''=1")).isEqualTo("''=1");
+        assertThat(ExcelText.unquote("=1")).isEqualTo("=1");
+        assertThat(ExcelText.unquote("A'=1")).isEqualTo("A'=1");
+    }
+
+    @Test
+    void unquoteIsInverseOfSafe() {
+        for (String v : new String[] {"Noutbuk", "=SUM(A1)", "+998", "-1", "@cmd", "\t=1", "\rx", "  =1", " \n @cmd", "'abc"}) {
+            assertThat(ExcelText.unquote(ExcelText.safe(v))).as(v).isEqualTo(v);
+        }
     }
 }

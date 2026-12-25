@@ -133,6 +133,7 @@ class TripExpenseController {
                 .contentType(MediaType.parseMediaType(p.contentType()))
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox; default-src 'none'")
                 .body(p.data());
     }
 
@@ -202,6 +203,7 @@ class TripExpenseController {
                 .contentType(MediaType.parseMediaType(p.contentType()))
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox; default-src 'none'")
                 .body(p.data());
     }
 

@@ -31,6 +31,7 @@ import uz.yuzplus.catalog.product.ProductModels.ProductRow;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
 /**
@@ -352,7 +353,7 @@ class ProductExcel {
             BigDecimal d = BigDecimal.valueOf(c.getNumericCellValue());
             return d.stripTrailingZeros().toPlainString();
         }
-        return fmt.formatCellValue(c).strip();
+        return ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
     }
 
     private static CellStyle headerStyle(Workbook wb) {

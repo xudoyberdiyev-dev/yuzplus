@@ -393,7 +393,11 @@ class TripController {
     @Operation(summary = "Online toʻlov cheki (rasm)")
     ResponseEntity<byte[]> onlineReceipt(@PathVariable long onlineId) {
         TripPayments.Receipt r = stopPayments.receipt(actor(), onlineId);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(r.contentType())).body(r.data());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(r.contentType()))
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "sandbox; default-src 'none'")
+                .body(r.data());
     }
 
     @GetMapping("/cash")

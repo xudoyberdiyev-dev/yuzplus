@@ -1,5 +1,7 @@
 /** Import ustasi (prototip `ImportWizard`) — sof funksiyalar: nom normallash, avtomatik moslashtirish, qatorlar, CSV. */
 
+import { csvSafe } from "@/lib/csv";
+
 export type FieldKey =
   | "code"
   | "name"
@@ -209,8 +211,8 @@ export function toCsv(rows: string[][]): string {
       .map((r) =>
         r
           .map((v) => {
-            const s = String(v ?? "");
-            return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+            const s = csvSafe(String(v ?? ""));
+            return /[;,"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
           })
           .join(";"),
       )
