@@ -62,7 +62,8 @@
   "common": {
     "retry": "Qayta urinish",
     "loadError": "Maʼlumotni yuklab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.",
-    "saveError": "Saqlab boʻlmadi. Internetni tekshirib, qayta urinib koʻring."
+    "saveError": "Saqlab boʻlmadi. Internetni tekshirib, qayta urinib koʻring.",
+    "sessionGone": "Sessiya tugadi — qayta kiring. Kiritgan maʼlumotingiz saqlanmadi."
   },
   "weekday": {
     "0": "Yakshanba",

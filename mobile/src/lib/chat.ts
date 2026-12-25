@@ -2,8 +2,8 @@ import * as Crypto from "expo-crypto";
 import { ApiError, api } from "./api";
 import type { components } from "./api-schema";
 import { keepOnError, type Outgoing } from "./chat-core";
-import { isMine, splitByOwner } from "./owner-core";
-import { currentEmployee, readJson, writeJson } from "./queue";
+import { drain, OwnedList, SessionGoneError } from "./owned-list";
+import { currentEmployee, localIo } from "./queue";
 
 // CHT-6 (egasi 11.12.2026): haydovchi chati — suhbatlar, xabar, rasm, ovozli xabar, oflayn navbat.
 export type ThreadSummary = components["schemas"]["ThreadSummary"];
@@ -59,43 +59,34 @@ export const fileUrl = (base: string, id: number) => `${base}/api/messages/files
 // ---------------------------------------------------------------- oflayn navbat
 
 const OUTBOX = "chat-navbat.json";
-let outbox: Outgoing[] | null = null;
+// Har xabar uni yozgan xodimga bogʻlangan: boshqa xodimniki yashiriladi (faylda qoladi) va uning nomidan yuborilmaydi
+const outbox = new OwnedList<Outgoing>(localIo, OUTBOX, currentEmployee);
 let flushing = false;
 const listeners = new Set<() => void>();
 
-async function load(): Promise<Outgoing[]> {
-  if (outbox === null) {
-    // Faqat joriy xodim yozgan xabarlar; boshqasi va eski formatdagisi — tashlanadi
-    const me = await currentEmployee();
-    if (me === null) return []; // sessiya yoʻq — fayl saqlanadi, kirgan xodimga qarab keyin saralanadi
-    const { mine, foreign } = splitByOwner(await readJson<Outgoing[]>(OUTBOX, []), me);
-    outbox = mine;
-    if (foreign.length > 0) await save();
-  }
-  return outbox;
+function notify(): void {
+  listeners.forEach((l) => l());
 }
 
-/** Kirgandan keyin: chiquvchi navbat fayldan qayta oʻqiladi (faqat yangi sessiya xodimiga tegishlisi qoladi). */
+/** Kirgandan keyin: chiquvchi navbat fayldan qayta oʻqiladi (faqat yangi sessiya xodimiga tegishlisi koʻrinadi). */
 export function reloadOutbox(): void {
-  outbox = null;
-  listeners.forEach((l) => l());
+  outbox.reset();
+  notify();
 }
 
-/** Chiqishda va boshqa xodim kirganda: chat chiqish qutisi telefondan oʻchiriladi. Hech qachon xato tashlamaydi. */
+/** Aniq chiqishda (tasdiq bilan): chat chiqish qutisi telefondan oʻchiriladi (hammaniki). Hech qachon xato tashlamaydi. */
 export async function wipeOutbox(): Promise<void> {
-  outbox = [];
   try {
-    await writeJson(OUTBOX, []);
+    await outbox.wipe();
   } catch {
-    // fayl yozilmadi — keyingi yuklashda xodim boʻyicha baribir saralanadi
+    // fayl yozilmadi
   }
-  outbox = null;
-  listeners.forEach((l) => l());
+  notify();
 }
 
 async function save(): Promise<void> {
-  if (outbox !== null) await writeJson(OUTBOX, outbox); // yuklanmagan (sessiya yoʻq) navbat ustidan yozilmaydi
-  listeners.forEach((l) => l());
+  await outbox.save();
+  notify();
 }
 
 export function subscribeOutbox(fn: () => void): () => void {
@@ -104,16 +95,22 @@ export function subscribeOutbox(fn: () => void): () => void {
 }
 
 export async function outboxItems(): Promise<Outgoing[]> {
-  return [...(await load())];
+  return [...(await outbox.load())];
 }
 
-/** Xabarni navbatga qoʻyib darhol yuborishga urinadi (internet yoʻq boʻlsa — keyinroq). Qaytaradi: rad etish xatosi yoki null. */
+/** Telefondagi yuborilmagan xabarlar (har qanday xodimniki). */
+export function unsentChatCount(): Promise<number> {
+  return outbox.countAll();
+}
+
+/**
+ * Xabarni navbatga qoʻyib darhol yuborishga urinadi (internet yoʻq boʻlsa — keyinroq). Qaytaradi: rad etish xatosi yoki null.
+ * Sessiya yoʻq — {@link SessionGoneError}.
+ */
 export async function enqueue(threadId: number, body: string | null, file: Outgoing["file"]): Promise<ApiError | null> {
-  const list = await load();
-  const employeeId = await currentEmployee();
-  if (employeeId === null) return null; // sessiya yoʻq
-  list.push({ id: Crypto.randomUUID(), threadId, body, file, at: new Date().toISOString(), employeeId });
-  await save();
+  if ((await currentEmployee()) === null) throw new SessionGoneError();
+  await outbox.add({ id: Crypto.randomUUID(), threadId, body, file, at: new Date().toISOString() });
+  notify();
   return flushChat();
 }
 
@@ -123,31 +120,27 @@ export async function flushChat(): Promise<ApiError | null> {
   flushing = true;
   let rejected: ApiError | null = null;
   try {
-    const list = await load();
-    while (list.length > 0) {
-      const item = list[0];
-      if (!isMine(item, await currentEmployee())) {
-        // Boshqa xodim yozgan (sessiya almashgan) — yuborilmaydi
-        list.shift();
-        await save();
-        continue;
-      }
+    await drain(outbox, currentEmployee, (m) => m.id, async (item, alive) => {
       try {
         if (item.file && item.fileId == null) {
-          item.fileId = (await upload(item.file)).id;
+          const fileId = (await upload(item.file)).id;
+          if (!alive()) return "stop";
+          outbox.replace((xs) => xs.map((x) => (x.id === item.id ? { ...x, fileId } : x)));
+          item.fileId = fileId;
           await save();
         }
         await send(item.threadId, { kind: "MESSAGE", body: item.body ?? undefined, fileIds: item.fileId != null ? [item.fileId] : [] });
-        list.shift();
-        await save();
       } catch (e) {
         const status = e instanceof ApiError ? e.problem.status : 0;
-        if (keepOnError(status)) break;
+        // 401 — sessiya tugagan: xabar egasi qayta kirguncha qoladi (boshqa xodim nomidan yuborilmaydi)
+        if (keepOnError(status) || status === 401) return "stop";
         rejected = e instanceof ApiError ? e : null;
-        list.shift();
-        await save();
       }
-    }
+      return "done";
+    });
+    notify();
+  } catch {
+    // fayl yozilmadi — keyingi urinishda
   } finally {
     flushing = false;
   }

@@ -4,10 +4,10 @@ import { api, ApiError } from "./api";
 import { loginErrorKind, type LoginErrorKind } from "./api-errors";
 import { clearPin } from "./pin-store";
 import type { components } from "./api-schema";
-import { clearSession, getMe, getToken, saveMe, saveSession, type Me } from "./session";
+import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
 import { unregisterPush } from "./push";
-import { outboxItems, reloadOutbox, wipeOutbox } from "./chat";
-import { pending, reloadQueue, wipeQueue } from "./queue";
+import { reloadOutbox, unsentChatCount, wipeOutbox } from "./chat";
+import { reloadQueue, unsentQueueCount, wipeQueue } from "./queue";
 
 // Mobil kirish (M2): POST /api/mobile/auth/login → qurilma tokeni (faqat haydovchi). Keyin ilovada PIN.
 export type { LoginErrorKind };
@@ -27,25 +27,29 @@ function deviceName(): string {
   return `${name} · ${Platform.OS === "android" ? "Android" : Platform.OS} ${String(Platform.Version)}`.slice(0, 160);
 }
 
-/** Oflayn navbat va chat chiqish qutisi telefondan oʻchiriladi. */
+/** Aniq chiqishda (tasdiq bilan): oflayn navbat va chat chiqish qutisi telefondan oʻchiriladi (hammaniki). */
 export async function wipeLocal(): Promise<void> {
   await wipeQueue();
   await wipeOutbox();
 }
 
-/** Chiqishdan oldin: yuborilmagan amallar va xabarlar soni (boʻlsa — tasdiq soʻraladi). */
+/**
+ * Chiqishdan oldin: telefondagi yuborilmagan amallar, rad etilganlar, egasi aniqlanmagan yozuvlar va xabarlar soni
+ * (har qanday xodimniki — chiqishda hammasi oʻchadi; boʻlsa — tasdiq soʻraladi). Oʻqib boʻlmasa — 1 (baribir soʻraladi).
+ */
 export async function unsentCount(): Promise<number> {
   try {
-    return (await pending()).length + (await outboxItems()).length;
+    return (await unsentQueueCount()) + (await unsentChatCount());
   } catch {
-    return 0;
+    return 1;
   }
 }
 
-/** Yangi sessiya: boshqa xodim kirdi — avvalgisining mahalliy navbati oʻchiriladi; aks holda navbat qayta oʻqiladi. */
+/**
+ * Yangi sessiya: navbat fayldan qayta oʻqiladi — faqat kirgan xodimniki koʻrinadi va yuboriladi.
+ * Boshqa xodimniki (masalan, sessiyasi tugagan A) oʻchirilmaydi: A qayta kirsa, uning nomidan yuboriladi.
+ */
 async function startSession(token: string, me: Me): Promise<void> {
-  const prev = await getMe().catch(() => null);
-  if (prev !== null && prev.id !== me.id) await wipeLocal();
   await saveSession(token, me);
   reloadQueue();
   reloadOutbox();

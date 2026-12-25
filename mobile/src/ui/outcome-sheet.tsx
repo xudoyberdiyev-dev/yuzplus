@@ -6,6 +6,7 @@ import { ApiError } from "../lib/api";
 import { formatMoney, formatTiyin, toTiyin } from "../lib/format";
 import { returnedAmount } from "../lib/stop-view";
 import { sendOutcome } from "../lib/queue";
+import { SessionGoneError } from "../lib/owned-list";
 import { recordPoint } from "../lib/location";
 import { formatQty, parseQty, qtyInputText } from "../lib/qty";
 import { partial, requestDebt, stopLinesScaled, undeliver } from "../lib/trips";
@@ -78,7 +79,13 @@ export function OutcomeSheet({
       else await sendOutcome({ kind: "undeliver", tripId, stopId: stop.id, reason: reasonText }, () => undeliver(tripId, stop.id, reasonText));
       onDone();
     } catch (e) {
-      setError(e instanceof ApiError && e.problem.status > 0 && e.problem.detail ? e.problem.detail : t("common.saveError"));
+      setError(
+        e instanceof SessionGoneError
+          ? t("common.sessionGone")
+          : e instanceof ApiError && e.problem.status > 0 && e.problem.detail
+            ? e.problem.detail
+            : t("common.saveError"),
+      );
       setBusy(false);
     }
   }
