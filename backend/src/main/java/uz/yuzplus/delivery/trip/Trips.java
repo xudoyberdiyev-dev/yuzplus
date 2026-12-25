@@ -610,12 +610,20 @@ class Trips {
         return uz.yuzplus.shared.file.FileSignatures.image(data).orElseThrow(() -> YuzplusException.badRequest("trip.photoInvalid"));
     }
 
+    /** Bitta manzilga eng koʻp rasm (yetkazish rasmi, imzo va chek birga). */
+    static final int MAX_STOP_PHOTOS = 10;
+
     /** Yetkazish rasmi (yoki imzo) — manzil natijasi belgilanmaguncha. */
     @Transactional
     long addPhoto(Actor actor, long tripId, long stopId, String contentType, byte[] data, String kind) {
         lockOwn(actor, tripId, TripStatus.IN_TRANSIT);
         openStop(tripId, stopId);
         String type = imageType(contentType, data);
+        // Bitta manzilga koʻpi bilan MAX_STOP_PHOTOS ta rasm (reys FOR UPDATE bilan qulflangan — parallel yuborishda ham)
+        int count = jdbc.sql("SELECT count(*) FROM delivery_photo WHERE stop_id = :s").param("s", stopId).query(Integer.class).single();
+        if (count >= MAX_STOP_PHOTOS) {
+            throw YuzplusException.badRequest("trip.stopPhotoTooMany", MAX_STOP_PHOTOS);
+        }
         return jdbc.sql("""
                 INSERT INTO delivery_photo (stop_id, content_type, size_bytes, data, kind, created_by) VALUES (:s, :ct, :sz, :d, :k, :by) RETURNING id""")
                 .param("s", stopId)

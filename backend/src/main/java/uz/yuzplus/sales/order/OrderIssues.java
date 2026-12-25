@@ -75,6 +75,7 @@ class OrderIssues {
                         OrderStatus.valueOf(rs.getString("status")), (Long) rs.getObject("picker_id"), (Long) rs.getObject("marker_id")))
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> !driverOnly() || inOwnActiveTrip(actor, x.id()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         if (!STAGES.contains(h.status())) {
             throw YuzplusException.conflict("order.badStatus", h.status().name());
@@ -102,6 +103,21 @@ class OrderIssues {
                 n == null ? "order.issue" : "order.issueNote", "/warehouse?tab=issues&issue=" + id, "order.issue:" + id, h.number(),
                 label(reason), n == null ? "" : n));
         return find(actor, id);
+    }
+
+    /** Faqat haydovchi ruxsati bilan (yigʻuvchi/markirovkachi emas) — buyurtma oʻz faol reysida boʻlishi shart. */
+    private static boolean driverOnly() {
+        return !uz.yuzplus.shared.security.Authorities.has("picking.do") && !uz.yuzplus.shared.security.Authorities.has("marking.scan");
+    }
+
+    private boolean inOwnActiveTrip(Actor actor, long orderId) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM trip_stop s JOIN trip t ON t.id = s.trip_id
+                               WHERE s.order_id = :o AND s.active AND t.driver_id = :e AND t.status IN ('PLANNED', 'IN_TRANSIT'))""")
+                .param("o", orderId)
+                .param("e", actor.employeeId())
+                .query(Boolean.class)
+                .single());
     }
 
     @Transactional

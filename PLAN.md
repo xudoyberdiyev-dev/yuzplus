@@ -438,6 +438,13 @@ Taklif (egasi tasdigʻidan keyin batafsil reja + rasm):
 - [ ] DOP-5 «Yil yopish» sahifasi: taʼminotchi va mijozlar boʻyicha reja/fakt, hisoblangan/berilgan/qolgan bonuslar, Excel.
 Mijozdan kerak: (1) yoʻnalish A / B / ikkalasi; (2) bonus qanday hisoblanadi (yillik summadan %, dona, aniq tovar); (3) hozir qanday qilinadi va kim ruxsat beradi; (4) 31.12 gacha kerakmi (kerak boʻlsa — eng zarur qismi tezkor ish sifatida). Pul/qoldiq — IT testlari bilan; SPEC narx/qarz qoidasiga tegadi → egasi tasdigʻi.
 
+## 💡 BUX — BUXGALTERIYA (egasi gʻoyasi 26.12.2026; TASDIQLANMAGAN, KOD BOSHLANMAYDI)
+Manba: `docs/v2/buxgalteriya/tadqiqot.md` (egasining tadqiqoti, 26.12.2026; namuna oyi — 36 provodka, egasi chatida qayta hisoblandi, balans teng). Buxgalter tekshirmaguncha asos emas. Taklif tartibi, pilotdan keyin:
+- BUX-1 Oyni yopish: 10 qadamli roʻyxat + yopilgan oy qulfi (kim/qachon), sanali sozlamalar. Hozir faqat kassa kuni yopiladi.
+- BUX-2 1C ga uzatish: provodka emas, HUJJAT; asosiy yoʻl OData, zaxira — fayl; oʻtkazilmagan holda; ERP raqami boʻyicha takrorsiz; STIR va MXIK/kod bilan moslash; kunlik solishtirish. Eskisi: INT4.
+- BUX-3 Provodka va aylanma-qoldiq, 3 oy 1C bilan yonma-yon. BUX-4 Balans, soliq hisoboti, oylik (V4). 2027-yil MHMS — hisob raqami va shakl kodda qotirilmaydi.
+- **USTAMA — dori ulgurji ustamasi 15% nazorati (tadqiqot 14-savol: faqat retseptli, QQSsiz bazaviy narxdan, zanjirdagi hammaga birga):** dasturda YOʻQ (hozir faqat «Referent narxlar» qoʻlda solishtirish). Buxgalter/mijoz qoidani tasdiqlasin, soʻng egasi qarori; taklif — toʻxtatmaydi, narx qoʻyishda ogohlantiradi.
+
 ## 🗓 B2B — 100+ B2B (egasi 17.12.2026 01:03 «yaxshi»): **mijozlar Telegram boti V2 dan OLIB TASHLANDI (egasi 19.12.2026 11:16) — B2B bilan birga V3 yoki V4 da** (qarz, akt sverka, buyurtma holati, eslatma, mijoz tasdigʻi); toʻliq 100+ B2B (apteka oʻzi buyurtma beradi: jonli narx/qoldiq, aksiya, takrorlash, qarz limiti) — **V3, taxminan kuz 2027**, Agent’dan keyin. Shart: SA0 (tashqi foydalanuvchilar uchun xavfsiz kirish); B2B buyurtmasi aptekaga biriktirilgan agent rejasiga hisoblanadi. Hozir hech narsa qilinmaydi.
 
 ## 💡 CHK — CHAKANA SOTUV (GʻOYA, egasi 24.12.2026 14:05: «gʻoya sifatida olib qoʻy») — TASDIQLANMAGAN, KOD ham, REJA ham BOSHLANMAYDI
