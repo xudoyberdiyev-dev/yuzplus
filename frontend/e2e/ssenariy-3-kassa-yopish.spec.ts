@@ -272,9 +272,29 @@ async function closes(a: Api) {
 
 async function livePayments(a: Api) {
   const { branch, customer } = await ids(a);
-  return (await a.get<Payment[]>(`/api/payments/customer?branchId=${branch}&customerId=${customer}`)).filter(
-    (p) => p.status !== "CANCELLED",
-  );
+  return (await a.get<Payment[]>(`/api/payments/customer?branchId=${branch}&customerId=${customer}`)).filter((p) => p.status === "POSTED");
+}
+
+/**
+ * MT qoralamasi yopilgan (yopilmoqda) kunga yaratilishi mumkin — pul harakati «Oʻtkazish» da. Shuning uchun: qoralama → oʻtkazish
+ * rad etilishi kerak → qoralama CEO tomonidan bekor qilinadi (keyingi solishtirishga taʼsir qilmasin).
+ */
+async function tryPostMt(a: Api, c: Api, amount: string) {
+  const { branch, customer, kassa } = await ids(c);
+  const d = await a.raw("/api/payments/customer", { branchId: branch, customerId: customer, accountId: kassa, amount });
+  if (d.status !== 201) return d;
+  const id = (JSON.parse(d.body) as Payment).id;
+  const r = await a.raw(`/api/payments/customer/${id}/post`, {});
+  await cancelDrafts(c);
+  return r;
+}
+
+async function cancelDrafts(c: Api) {
+  const { branch, customer } = await ids(c);
+  const all = await c.get<Payment[]>(`/api/payments/customer?branchId=${branch}&customerId=${customer}`);
+  for (const p of all.filter((x) => x.status === "DRAFT")) {
+    await c.post(`/api/payments/customer/${p.id}/cancel`, { reason: "Ssenariy-3: yopilgan kun" });
+  }
 }
 
 async function kassaOps(a: Api) {
@@ -688,7 +708,7 @@ test("Ataylab (API): juda katta sanoq (NUMERIC(18,2) dan katta) — 400 va tushu
 test("0 sanoq izoh bilan: ikki parallel yuborish — bitta «Yopilmoqda»; yopilmoqda kunga MT/KO yozilmaydi; rad etish sababsiz — yoʻq, sabab bilan — rad", async () => {
   const cs = await cashier();
   const c = await ceo();
-  const { branch, customer, kassa } = await ids(c);
+  const { branch, kassa } = await ids(c);
   const body = { accountId: kassa, denominations: [], note: "Ssenariy-3: sanoq 0" };
   const [r1, r2] = await Promise.all([cs.raw("/api/cash-close", body), cs.raw("/api/cash-close", body)]);
   const ok = [r1, r2].filter((r) => r.status === 201);
@@ -710,10 +730,9 @@ test("0 sanoq izoh bilan: ikki parallel yuborish — bitta «Yopilmoqda»; yopil
 
   // Yopilmoqda kunga pul harakati yozilmaydi
   const before = (await livePayments(c)).length;
-  expect4xx(
-    await c.raw("/api/payments/customer", { branchId: branch, customerId: customer, accountId: kassa, amount: "1.00" }),
-    "MT yopilmoqda kunga",
-  );
+  const mt = await tryPostMt(c, c, "1.00");
+  expect4xx(mt, "MT yopilmoqda kunga");
+  expect(mt.body).toMatch(/yopil/);
   expect((await livePayments(c)).length).toBe(before);
   const out = await expenseItem(c, "OUT");
   const opsBefore = (await kassaOps(c)).length;
@@ -806,7 +825,7 @@ test("CEO UI tasdiqlaydi — kamomad tuzatuvchi KO (chiqim 1 250,50); kun «Yopi
 test("Yopilgan kun: ikkinchi yopish, MT (kassir va CEO), KO, haydovchi puli — rad etiladi; hujjat yaratilmaydi", async ({ page }) => {
   const cs = await cashier();
   const c = await ceo();
-  const { branch, customer, kassa } = await ids(c);
+  const { branch, kassa } = await ids(c);
   const again = await cs.raw("/api/cash-close", { accountId: kassa, denominations: [], coins: plain(COUNTED) });
   expect(again.status, again.body).toBe(409);
   expect(again.body).toMatch(/gacha kun yopilgan/);
@@ -822,7 +841,7 @@ test("Yopilgan kun: ikkinchi yopish, MT (kassir va CEO), KO, haydovchi puli — 
     ["kassir", cs],
     ["CEO", c],
   ] as const) {
-    const r = await a.raw("/api/payments/customer", { branchId: branch, customerId: customer, accountId: kassa, amount: "1000.00" });
+    const r = await tryPostMt(a, c, "1000.00");
     expect4xx(r, `${who}: MT yopilgan kunga`);
     expect(r.body).toMatch(/yopilgan/);
   }
@@ -845,10 +864,12 @@ test("Yopilgan kun: ikkinchi yopish, MT (kassir va CEO), KO, haydovchi puli — 
   await field(page, "Summa").press("Tab");
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).first().click();
   const dlg = page.getByRole("dialog", { name: "Toʻlovni tasdiqlaysizmi?" });
-  if (await dlg.isVisible().catch(() => false)) await dlg.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
+  const closedText = page.getByText(/yopilgan/).first();
+  await expect(dlg.or(closedText).first()).toBeVisible();
+  if (await dlg.isVisible()) await dlg.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByText(/yopilgan/).first()).toBeVisible();
-  await expect(page).not.toHaveURL(/\/payments\/mt\/\d+$/);
-  expect((await livePayments(c)).length, "UI: MT yaratilmagan").toBe(pays);
+  expect((await livePayments(c)).length, "UI: MT oʻtkazilmagan").toBe(pays);
+  await cancelDrafts(c);
   await cs.dispose();
   await c.dispose();
 });
