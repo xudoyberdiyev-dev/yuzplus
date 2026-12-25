@@ -3541,6 +3541,123 @@ class OrderIT {
         assertThat(saleNo).isNotEqualTo(sale2);
     }
 
+    private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder proofRequest(long order, Cookie session,
+            String name, String phone, int photos, boolean signature) {
+        var b = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/pickup/" + order + "/handover-proof");
+        for (int i = 0; i < photos; i++) {
+            b.file(new org.springframework.mock.web.MockMultipartFile("photos", "r" + i + ".png", "image/png", PNG));
+        }
+        if (signature) {
+            b.file(new org.springframework.mock.web.MockMultipartFile("signature", "imzo.png", "image/png", PNG));
+        }
+        if (name != null) {
+            b.param("receiverName", name);
+        }
+        if (phone != null) {
+            b.param("receiverPhone", phone);
+        }
+        b.with(csrf()).cookie(session);
+        return b;
+    }
+
+    /** OLIB-RASM: «Yangi imkoniyatlar» yoqilganda topshirish faqat isbot bilan; ikki marta (parallel) bosish — bitta sotuv va isbot. */
+    @Test
+    void pickupHandoverWithProof() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Olib ketish isboti", "1000", 20, null, null);
+        long o = documenting(p, c, prod, 2, 1, "PICKUP", operator, keeper, picker);
+        send(post("/api/trips/pickup"), keeper, "{\"orderId\":" + o + "}").andExpect(status().isOk());
+
+        // kalit oʻchiq — isbotli yoʻl ishlamaydi (eski oqim oʻzgarmaydi)
+        mvc.perform(proofRequest(o, keeper, "Dilshod Karimov", null, 1, false)).andExpect(status().isForbidden());
+        jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        try {
+            // eski (isbotsiz) topshirish endi rad etiladi
+            send(post("/api/trips/pickup/" + o + "/handover"), keeper, "").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.photoRequired"));
+            // rasmsiz / ismsiz / notoʻgʻri fayl / koʻp rasm — 400, sotuv yozilmaydi
+            mvc.perform(proofRequest(o, keeper, "Dilshod Karimov", null, 0, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.photoRequired"));
+            mvc.perform(proofRequest(o, keeper, "  ", null, 1, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.receiverRequired"));
+            mvc.perform(proofRequest(o, keeper, null, null, 1, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.receiverRequired"));
+            mvc.perform(proofRequest(o, keeper, "Dilshod", "telefon", 1, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.phoneInvalid"));
+            mvc.perform(proofRequest(o, keeper, "Dilshod", null, 4, false)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("pickup.tooManyPhotos"));
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/pickup/" + o + "/handover-proof")
+                            .file(new org.springframework.mock.web.MockMultipartFile("photos", "x.png", "image/png", "<svg/>".getBytes()))
+                            .param("receiverName", "Dilshod").with(csrf()).cookie(keeper))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("trip.photoInvalid"));
+            assertThat(statusOf(o)).isEqualTo("LOADING");
+            assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single()).isZero();
+            // boshqa filial — topilmaydi
+            Cookie foreign = loginAs("WAREHOUSE_MANAGER", place().branchId());
+            mvc.perform(proofRequest(o, foreign, "Dilshod", null, 1, false)).andExpect(status().isNotFound());
+
+            // ikki marta bosish (parallel): ikkalasi ham oʻsha sotuv raqamini oladi, sotuv/isbot/rasm — bir marta
+            var pool = uz.yuzplus.TestTenants.pool(2);
+            var go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                futures.add(pool.submit(() -> {
+                    go.await();
+                    MvcResult r = mvc.perform(proofRequest(o, keeper, " Dilshod Karimov ", "+998 90 123 45 67", 2, true)).andReturn();
+                    assertThat(r.getResponse().getStatus()).isEqualTo(200);
+                    return JsonPath.read(r.getResponse().getContentAsString(), "$.sale");
+                }));
+            }
+            go.countDown();
+            List<String> sales = new java.util.ArrayList<>();
+            for (var f : futures) {
+                sales.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            pool.shutdown();
+            assertThat(sales.get(0)).matches("SV-[A-Z]{3}-\\d{6}").isEqualTo(sales.get(1));
+            assertThat(statusOf(o)).isEqualTo("DELIVERED");
+            assertThat(jdbc.sql("SELECT count(*) FROM sale WHERE order_id = :o").param("o", o).query(Long.class).single()).isEqualTo(1);
+            assertThat(debtOf(c)).isEqualTo("2000.00");
+            assertThat(jdbc.sql("SELECT count(*) FROM pickup_handover WHERE order_id = :o").param("o", o).query(Long.class).single()).isEqualTo(1);
+            assertThat(jdbc.sql("""
+                    SELECT string_agg(ph.kind, ',' ORDER BY ph.kind, ph.id) FROM pickup_handover_photo ph
+                    JOIN pickup_handover h ON h.id = ph.handover_id WHERE h.order_id = :o""").param("o", o).query(String.class).single())
+                    .isEqualTo("PHOTO,PHOTO,SIGNATURE");
+
+            // «Topshirish isboti» — buyurtma kartasi uchun; boshqa filialga — yoʻq
+            MvcResult proof = mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(operator))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.proof.sale").value(sales.get(0)))
+                    .andExpect(jsonPath("$.proof.receiverName").value("Dilshod Karimov"))
+                    .andExpect(jsonPath("$.proof.receiverPhone").value("+998 90 123 45 67"))
+                    .andExpect(jsonPath("$.proof.handedBy").value("Sinov WAREHOUSE_MANAGER"))
+                    .andExpect(jsonPath("$.proof.photos.length()").value(3))
+                    .andReturn();
+            long photo = ((Number) JsonPath.read(proof.getResponse().getContentAsString(), "$.proof.photos[0].id")).longValue();
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(operator))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("image/png"))
+                    .andExpect(content().bytes(PNG));
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(foreign)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.proof").doesNotExist());
+            mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(foreign)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/trips/pickup/" + (o + 100000) + "/proof/photos/" + photo).cookie(operator)).andExpect(status().isNotFound());
+
+            // isbot va rasm — faqat qoʻshiladi
+            assertThatThrownBy(() -> jdbc.sql("UPDATE pickup_handover SET receiver_name = 'Boshqa' WHERE order_id = :o").param("o", o).update())
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+            assertThatThrownBy(() -> jdbc.sql("DELETE FROM pickup_handover_photo WHERE id = :p").param("p", photo).update())
+                    .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        }
+    }
+
     private String debtOf(long customer) {
         return jdbc.sql("SELECT coalesce(sum(amount), 0)::text FROM party_ledger WHERE counterparty_id = :c AND side = 'CUSTOMER'")
                 .param("c", customer).query(String.class).single();
