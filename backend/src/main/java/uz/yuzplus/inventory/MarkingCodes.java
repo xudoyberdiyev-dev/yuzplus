@@ -74,13 +74,6 @@ public class MarkingCodes {
     }
 
     /**
-     * MK2: filialdagi mahsulotning «kodsiz qoldigʻi» (MK1 dan oldingi yoki kodi kiritilmagan kirim): tizimdagi qoldiq − reyestrda
-     * «Omborda»/«Zaxirada» kodlar − hali sotilmagan buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham; joriy skaner
-     * ham kiradi). Tovar sotuv oʻtkazilguncha qoldiqda turadi, shuning uchun markirovkadagi donalar ayriladi. Quti (SSCC) kodlari
-     * hisobga olinmaydi (ichidagi donalar MK3 gacha reyestrda «Omborda» qoladi — ikki marta ayirilmasin). Manfiy — kodsiz dona
-     * qolmagan.
-     */
-    /**
      * MK2 «kodsiz qoldiq» uchun umumiy SQL ({@link #uncodedLeft} va «Kodlar qoldigʻi» hisoboti bir xil hisoblaydi): hali sotilmagan
      * buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham) — filial × mahsulot boʻyicha.
      */
@@ -97,6 +90,13 @@ public class MarkingCodes {
         return stock - inStock - reserved - activeOrderUnits;
     }
 
+    /**
+     * MK2: filialdagi mahsulotning «kodsiz qoldigʻi» (MK1 dan oldingi yoki kodi kiritilmagan kirim): tizimdagi qoldiq − reyestrda
+     * «Omborda»/«Zaxirada» kodlar − hali sotilmagan buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham; joriy skaner
+     * ham kiradi). Tovar sotuv oʻtkazilguncha qoldiqda turadi, shuning uchun markirovkadagi donalar ayriladi. Quti (SSCC) kodlari
+     * hisobga olinmaydi (ichidagi donalar MK3 gacha reyestrda «Omborda» qoladi — ikki marta ayirilmasin). Manfiy — kodsiz dona
+     * qolmagan.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public long uncodedLeft(long branchId, long productId) {
         return jdbc.sql("""
