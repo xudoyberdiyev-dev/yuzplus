@@ -1104,6 +1104,17 @@ class MarkingCodeRegistryIT {
 
     // ---------------------------------------------------------------- MK2: qatʼiy rejim va kodlar qoldigʻi
 
+    /** Takrorlanmaydigan quti (SSCC) kodi: GS1 nazorat raqami bilan. */
+    private static String sscc() {
+        String body = "0478001" + String.format("%010d", ThreadLocalRandom.current().nextLong(10_000_000_000L));
+        int sum = 0;
+        for (int i = 0; i < body.length(); i++) {
+            int d = body.charAt(i) - '0';
+            sum += ((body.length() - i) % 2 == 1) ? d * 3 : d;
+        }
+        return "00" + body + ((10 - sum % 10) % 10);
+    }
+
     private void strictCodes(boolean on) {
         jdbc.sql("UPDATE app_setting SET value = :v WHERE key = 'markingStrictCodes'").param("v", on ? 1 : 0).update();
     }
@@ -1157,14 +1168,17 @@ class MarkingCodeRegistryIT {
             scan(o1, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.warning").value("marking.notInRegistry"))
                     .andExpect(jsonPath("$.work.lines[0].owner").value("RESERVE"));
+            // Hisobotdagi «Kodsiz qoldiq» = qatʼiy hisob: reyestrda yoʻq faol buyurtma kodi ham ayiriladi (0 — keyingisi rad)
+            mvc.perform(get("/api/marking/code-balance").param("branchId", String.valueOf(p.branchId())).param("q", "MK Qatʼiy")
+                            .cookie(keeper.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[?(@.productId == " + a.id() + ")].withoutCodes").value(org.hamcrest.Matchers.contains(0)))
+                    .andExpect(jsonPath("$.totals.withoutCodes").value(0))
+                    .andExpect(jsonPath("$.total").value(1));
             // Kodsiz qoldiq tugadi — reyestrda yoʻq kod rad etiladi, kod saqlanmaydi
             scan(o1, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("marking.strict.notInRegistry"));
             assertThat(activeMarks(o1)).isEqualTo(1L);
-            // Boshqa filial kodi — rad, holati oʻzgarmaydi
-            scan(o1, marker.cookie(), unit(a.gtin(), sq)).andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("marking.strict.mismatch"));
-            assertThat(codeStatus(a.gtin(), sq)).isEqualTo("IN_STOCK");
             // Reyestrdagi kod — oʻtadi; ikki marta skanerlash — rad, holat oʻzgarmaydi
             scan(o1, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
             assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
@@ -1172,14 +1186,9 @@ class MarkingCodeRegistryIT {
             assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
             assertThat(activeMarksOf(a.gtin(), s1)).isEqualTo(1L);
 
-            // «Zaxira kodlarga» chiqqan kod — rad
-            jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_RESERVE' WHERE gtin = :g AND serial = :s").param("g", a.gtin())
-                    .param("s", s3).update();
             Login marker2 = loginAs("MARKER", p.branchId());
             long o2 = markingOrder(p, a, batch, marker2, 1);
             jdbc.sql("UPDATE sales_order SET payment_type = 'TRANSFER' WHERE id = :o").param("o", o2).update();
-            scan(o2, marker2.cookie(), unit(a.gtin(), s3)).andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value("marking.strict.mismatch"));
             // Boshqa buyurtmadagi kod — ikkinchi buyurtmaga tushmaydi
             scan(o2, marker2.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict());
             assertThat(activeMarksOf(a.gtin(), s1)).isEqualTo(1L);
@@ -1203,6 +1212,124 @@ class MarkingCodeRegistryIT {
                 .andExpect(jsonPath("$.warning").value("marking.notInRegistry"));
         scan(o4, marker4.cookie(), unit(a.gtin(), sq)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
+    }
+
+    @Test
+    void strictModeOnlyWarnsOnReturnedTransferredAndReserveCodesButRejectsBoxes() throws Exception {
+        Place p = place();
+        Place q = place();
+        Product a = product("MK Qatʼiy qaytgan " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SR-1", 3);
+        long docQ = receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "SR-Q", 1);
+        String returned = serial();
+        String reserve = serial();
+        String moved = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), returned)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), reserve)).andExpect(status().isCreated());
+        add(docQ, keeperQ.cookie(), unit(a.gtin(), moved)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        // Mijozdan qaytgan va «Zaxira kodlarga» chiqqan (bekor qilinib qaytgan) qadoqlar; `moved` — boshqa filialdan koʻchirilgan qadoq
+        jdbc.sql("UPDATE marking_code SET status = 'RETURNED' WHERE gtin = :g AND serial = :s").param("g", a.gtin()).param("s", returned)
+                .update();
+        jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_RESERVE' WHERE gtin = :g AND serial = :s").param("g", a.gtin())
+                .param("s", reserve).update();
+        strictCodes(true);
+        try {
+            Login marker = loginAs("MARKER", p.branchId());
+            long o = markingOrder(p, a, batch, marker, 3);
+            // Quti kodi — qatʼiy rejimda rad, saqlanmaydi
+            scan(o, marker.cookie(), sscc()).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("marking.strict.box"));
+            assertThat(activeMarks(o)).isZero();
+            // MK1 oʻtishlari yoʻq — haqiqiy qadoqlar faqat ogohlantirish bilan oʻtadi, reyestr holati oʻzgarmaydi
+            scan(o, marker.cookie(), unit(a.gtin(), returned)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
+            scan(o, marker.cookie(), unit(a.gtin(), moved)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
+            scan(o, marker.cookie(), unit(a.gtin(), reserve)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
+            assertThat(activeMarks(o)).isEqualTo(3L);
+            assertThat(codeStatus(a.gtin(), returned)).isEqualTo("RETURNED");
+            assertThat(codeStatus(a.gtin(), moved)).isEqualTo("IN_STOCK");
+        } finally {
+            strictCodes(false);
+        }
+    }
+
+    @Test
+    void strictModeFileImportPreviewAndApply() throws Exception {
+        Place p = place();
+        Product a = product("MK Qatʼiy fayl " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        // Qoldiq 2: 1 tasi kod bilan, 1 tasi kodsiz
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SF-1", 2);
+        String s1 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        String u1 = serial();
+        String u2 = serial();
+        String csv = "kod\n" + unit(a.gtin(), u1) + "\n" + unit(a.gtin(), s1) + "\n" + unit(a.gtin(), u2) + "\n" + sscc() + "\n";
+        strictCodes(true);
+        try {
+            Login marker = loginAs("MARKER", p.branchId());
+            long o = markingOrder(p, a, batch, marker, 4);
+            for (boolean apply : new boolean[] {false, true}) {
+                var file = new MockMultipartFile("file", "qatiy.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+                mvc.perform(multipart("/api/marking/orders/" + o + "/import").file(file).param("apply", String.valueOf(apply)).with(csrf())
+                                .cookie(marker.cookie()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.accepted").value(2))
+                        .andExpect(jsonPath("$.rejected").value(2))
+                        .andExpect(jsonPath("$.rows[0].warning").value("marking.notInRegistry"))
+                        .andExpect(jsonPath("$.rows[1].ok").value(true))
+                        .andExpect(jsonPath("$.rows[2].errorCode").value("marking.strict.notInRegistry"))
+                        .andExpect(jsonPath("$.rows[3].errorCode").value("marking.strict.box"));
+                if (!apply) {
+                    // Oldindan koʻrish — hech narsa saqlanmaydi
+                    assertThat(activeMarks(o)).isZero();
+                    assertThat(codeStatus(a.gtin(), s1)).isEqualTo("IN_STOCK");
+                }
+            }
+            assertThat(activeMarks(o)).isEqualTo(2L);
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
+        } finally {
+            strictCodes(false);
+        }
+    }
+
+    @Test
+    void strictSettingWithoutNewFeaturesKeepsMk1Behaviour() throws Exception {
+        Place p = place();
+        Product a = product("MK Qatʼiy kalitsiz " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SK-1", 1);
+        String s1 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        Login marker = loginAs("MARKER", p.branchId());
+        long o = markingOrder(p, a, batch, marker, 3);
+        strictCodes(true);
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        try {
+            // Kodsiz qoldiq yoʻq, lekin kalit oʻchiq — reyestrga tegilmaydi, notanish kod ham, quti ham qabul qilinadi
+            scan(o, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
+            scan(o, marker.cookie(), sscc()).andExpect(status().isOk());
+            scan(o, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("IN_STOCK");
+            assertThat(activeMarks(o)).isEqualTo(3L);
+        } finally {
+            strictCodes(false);
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        }
     }
 
     @Test

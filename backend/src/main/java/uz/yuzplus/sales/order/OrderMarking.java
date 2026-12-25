@@ -449,16 +449,18 @@ class OrderMarking {
                 .query((rs, n) -> new M(rs.getString("gtin"), rs.getString("serial"), rs.getString("kind"), rs.getLong("product_id")))
                 .single();
         if ("A".equals(m.kind())) {
+            if (strict) {
+                // MK2 qatʼiy rejim: quti ichidagi donalar MK3 gacha reyestrda tekshirilmaydi — quti kodi qabul qilinmaydi
+                throw YuzplusException.conflict("marking.strict.box");
+            }
             return uz.yuzplus.inventory.MarkingCodes.ScanOutcome.UNTRACKED;
         }
         uz.yuzplus.inventory.MarkingCodes.ScanOutcome out =
                 markingCodes.shippedToCustomer(h.branchId(), m.productId(), m.gtin(), m.serial(), h.id(), h.number(), actor.employeeId());
         if (strict) {
-            // MK2 qatʼiy rejim: boshqa filial / holatdagi kod — rad; reyestrda yoʻq kod — faqat «kodsiz qoldiq» qolgan boʻlsa
-            // (joriy dona ham hisobda). Mahsulot kodlari umuman kiritilmagan boʻlsa (UNTRACKED) — butun qoldiq kodsiz, oʻtadi.
-            if (out == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.MISMATCH) {
-                throw YuzplusException.conflict("marking.strict.mismatch");
-            }
+            // MK2 qatʼiy rejim: reyestrda yoʻq kod — faqat «kodsiz qoldiq» qolgan boʻlsa (joriy dona ham hisobda). Mahsulot kodlari
+            // umuman kiritilmagan boʻlsa (UNTRACKED) — butun qoldiq kodsiz, oʻtadi. Boshqa filial / holatdagi kod (MISMATCH) — MK1
+            // dagidek faqat ogohlantirish: qaytarish va filiallararo koʻchirish oʻtishlari (MK1) boʻlmaguncha haqiqiy qadoq rad etilmasin.
             if (out == uz.yuzplus.inventory.MarkingCodes.ScanOutcome.NOT_IN_REGISTRY
                     && markingCodes.uncodedLeft(h.branchId(), m.productId()) < 0) {
                 throw YuzplusException.conflict("marking.strict.notInRegistry");

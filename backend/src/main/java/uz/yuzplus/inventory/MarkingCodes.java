@@ -80,17 +80,34 @@ public class MarkingCodes {
      * hisobga olinmaydi (ichidagi donalar MK3 gacha reyestrda «Omborda» qoladi — ikki marta ayirilmasin). Manfiy — kodsiz dona
      * qolmagan.
      */
+    /**
+     * MK2 «kodsiz qoldiq» uchun umumiy SQL ({@link #uncodedLeft} va «Kodlar qoldigʻi» hisoboti bir xil hisoblaydi): hali sotilmagan
+     * buyurtmalardagi faol dona kodlari (reyestrdagisi ham, yoʻgʻi ham) — filial × mahsulot boʻyicha.
+     */
+    public static final String ACTIVE_ORDER_UNITS = """
+            SELECT o.branch_id, l.product_id, sum(m.units) AS n FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
+            JOIN sales_order o ON o.id = l.order_id
+            WHERE m.status = 'ACTIVE' AND m.kind <> 'A'
+              AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')
+              AND NOT EXISTS (SELECT 1 FROM sales_return_pending rp WHERE rp.order_id = o.id AND rp.received_at IS NULL)
+            GROUP BY o.branch_id, l.product_id""";
+
+    /** Kodsiz qoldiq formulasi (umumiy): qoldiq − «Omborda»/«Zaxirada» kodlar − faol buyurtma donalari. Manfiy boʻlishi mumkin. */
+    public static long uncoded(long stock, long inStock, long reserved, long activeOrderUnits) {
+        return stock - inStock - reserved - activeOrderUnits;
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public long uncodedLeft(long branchId, long productId) {
         return jdbc.sql("""
-                SELECT (SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE branch_id = :b AND product_id = :p)
-                     - (SELECT count(*) FROM marking_code WHERE branch_id = :b AND product_id = :p AND status IN ('IN_STOCK', 'RESERVED'))
-                     - (SELECT coalesce(sum(m.units), 0) FROM sales_order_mark m JOIN sales_order_line l ON l.id = m.line_id
-                        JOIN sales_order o ON o.id = l.order_id
-                        WHERE o.branch_id = :b AND l.product_id = :p AND m.status = 'ACTIVE' AND m.kind <> 'A'
-                          AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')
-                          AND NOT EXISTS (SELECT 1 FROM sales_return_pending rp WHERE rp.order_id = o.id AND rp.received_at IS NULL))""")
-                .param("b", branchId).param("p", productId).query(Long.class).single();
+                SELECT (SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE branch_id = :b AND product_id = :p) AS stock,
+                       (SELECT count(*) FROM marking_code WHERE branch_id = :b AND product_id = :p AND status = 'IN_STOCK') AS in_stock,
+                       (SELECT count(*) FROM marking_code WHERE branch_id = :b AND product_id = :p AND status = 'RESERVED') AS reserved,
+                       (SELECT coalesce(sum(a.n), 0) FROM (""" + ACTIVE_ORDER_UNITS + """
+                        ) a WHERE a.branch_id = :b AND a.product_id = :p) AS units""")
+                .param("b", branchId).param("p", productId)
+                .query((rs, n) -> uncoded(rs.getLong("stock"), rs.getLong("in_stock"), rs.getLong("reserved"), rs.getLong("units")))
+                .single();
     }
 
     private record Row(long id, String status, Long orderId, long branchId) {}

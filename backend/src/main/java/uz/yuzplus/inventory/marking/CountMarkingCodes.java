@@ -40,6 +40,12 @@ class CountMarkingCodes {
     record CountHead(long id, String number, long branchId, long warehouseId, String status) {}
 
     private Optional<CountHead> head(Actor actor, long countId, boolean lock) {
+        // Filial ruxsati qulfdan OLDIN: begona filial hujjati qatoriga FOR UPDATE qoʻyilmaydi
+        boolean allowed = jdbc.sql("SELECT branch_id FROM inventory_count WHERE id = :id").param("id", countId).query(Long.class).optional()
+                .filter(actor::canAccessBranch).isPresent();
+        if (!allowed) {
+            return Optional.empty();
+        }
         return jdbc.sql("SELECT id, number, branch_id, warehouse_id, status FROM inventory_count WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
                 .param("id", countId)
                 .query((rs, n) -> new CountHead(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),

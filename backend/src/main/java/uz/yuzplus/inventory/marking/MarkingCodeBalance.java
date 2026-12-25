@@ -51,9 +51,12 @@ class MarkingCodeBalance {
 
     record CodeBalancePage(List<CodeBalanceRow> items, long total, CodeBalanceTotals totals) {}
 
-    /** Kodsiz qoldiq — qoldiq tomonidagi kodlardan ortigʻi (manfiy emas). */
-    static long withoutCodes(long stock, long inStock, long reserved, long marked) {
-        return Math.max(stock - inStock - reserved - marked, 0);
+    /**
+     * Kodsiz qoldiq — qatʼiy markirovka hisobi bilan bir xil ({@link uz.yuzplus.inventory.MarkingCodes#uncoded}): qoldiq − «Omborda» −
+     * «Zaxirada» − sotilmagan buyurtmalardagi faol dona kodlari (reyestrda yoʻqlari ham). Manfiy emas.
+     */
+    static long withoutCodes(long stock, long inStock, long reserved, long activeOrderUnits) {
+        return Math.max(uz.yuzplus.inventory.MarkingCodes.uncoded(stock, inStock, reserved, activeOrderUnits), 0);
     }
 
     /** Kodlar qoldiqdan koʻp — ortigʻi (manfiy emas). */
@@ -79,6 +82,7 @@ class MarkingCodeBalance {
     private String sql(Long scope) {
         String codesWhere = scope == null ? "" : " AND m.branch_id = :b";
         String stockWhere = scope == null ? "" : " AND sb.branch_id = :b";
+        String unitsWhere = scope == null ? "" : " AND u.branch_id = :b";
         return """
                 WITH codes AS (SELECT m.branch_id, m.product_id,
                                       count(*) FILTER (WHERE m.status = 'IN_STOCK') AS in_stock,
@@ -93,16 +97,19 @@ class MarkingCodeBalance {
                                  AND (EXISTS (SELECT 1 FROM product pm WHERE pm.id = sb.product_id AND pm.marked)
                                       OR EXISTS (SELECT 1 FROM codes c2 WHERE c2.branch_id = sb.branch_id AND c2.product_id = sb.product_id))
                                GROUP BY sb.branch_id, sb.product_id),
+                     units AS (SELECT u.branch_id, u.product_id, u.n FROM (""" + uz.yuzplus.inventory.MarkingCodes.ACTIVE_ORDER_UNITS + """
+                               ) u WHERE TRUE%4$s),
                      keys AS (SELECT branch_id, product_id FROM codes UNION SELECT branch_id, product_id FROM stock)
                 SELECT p.id AS product_id, p.name AS product, b.id AS branch_id, b.name AS branch, coalesce(s.n, 0) AS stock_qty,
                        coalesce(c.in_stock, 0) AS in_stock, coalesce(c.reserved, 0) AS reserved, coalesce(c.marked, 0) AS marked,
                        coalesce(c.shipped_customer, 0) AS shipped_customer, coalesce(c.shipped_reserve, 0) AS shipped_reserve,
-                       coalesce(c.returned, 0) AS returned
+                       coalesce(c.returned, 0) AS returned, coalesce(un.n, 0) AS order_units
                 FROM keys k JOIN product p ON p.id = k.product_id JOIN branch b ON b.id = k.branch_id
                 LEFT JOIN codes c ON c.branch_id = k.branch_id AND c.product_id = k.product_id
                 LEFT JOIN stock s ON s.branch_id = k.branch_id AND s.product_id = k.product_id
+                LEFT JOIN units un ON un.branch_id = k.branch_id AND un.product_id = k.product_id
                 WHERE (CAST(:q AS text) IS NULL OR lower(p.name) LIKE :q ESCAPE '\\')"""
-                .formatted(UNSOLD, codesWhere, stockWhere);
+                .formatted(UNSOLD, codesWhere, stockWhere, unitsWhere);
     }
 
     /**
@@ -120,7 +127,7 @@ class MarkingCodeBalance {
         long marked = rs.getLong("marked");
         return new CodeBalanceRow(rs.getLong("product_id"), rs.getString("product"), rs.getLong("branch_id"), rs.getString("branch"), stock,
                 in, res, marked, rs.getLong("shipped_customer"), rs.getLong("shipped_reserve"), rs.getLong("returned"),
-                withoutCodes(stock, in, res, marked), excess(stock, in, res, marked));
+                withoutCodes(stock, in, res, rs.getLong("order_units")), excess(stock, in, res, marked));
     }
 
     private List<CodeBalanceRow> rows(Long scope, String q, int limit, long offset) {
@@ -128,8 +135,12 @@ class MarkingCodeBalance {
         if (scope != null) {
             st = st.param("b", scope);
         }
-        return st.param("q", q == null || q.isBlank() ? null : ReceiptMarkingCodes.likeContains(q)).param("lim", limit).param("off", offset)
+        return st.param("q", like(q)).param("lim", limit).param("off", offset)
                 .query((rs, n) -> row(rs)).list();
+    }
+
+    private static String like(String q) {
+        return q == null || q.isBlank() ? null : ReceiptMarkingCodes.likeContains(q);
     }
 
     static CodeBalanceTotals totals(List<CodeBalanceRow> rows) {
@@ -152,10 +163,27 @@ class MarkingCodeBalance {
     @Transactional(readOnly = true)
     CodeBalancePage page(Actor actor, Long branchId, String q, int page, int size) {
         Long scope = scope(actor, branchId);
-        List<CodeBalanceRow> all = rows(scope, q, Integer.MAX_VALUE, 0);
-        int from = (int) Math.min((long) page * size, all.size());
-        int to = Math.min(from + size, all.size());
-        return new CodeBalancePage(List.copyOf(all.subList(from, to)), all.size(), totals(all));
+        List<CodeBalanceRow> items = rows(scope, q, size, (long) page * size);
+        // Jami — SQL’da (barcha sahifalar): qator boʻyicha kodsiz/ortiqcha farqlar ham agregatsiyada hisoblanadi
+        var st = jdbc.sql("""
+                SELECT count(*) AS total, coalesce(sum(r.stock_qty), 0) AS stock_qty, coalesce(sum(r.in_stock), 0) AS in_stock,
+                       coalesce(sum(r.reserved), 0) AS reserved, coalesce(sum(r.marked), 0) AS marked,
+                       coalesce(sum(r.shipped_customer), 0) AS shipped_customer, coalesce(sum(r.shipped_reserve), 0) AS shipped_reserve,
+                       coalesce(sum(r.returned), 0) AS returned,
+                       coalesce(sum(GREATEST(r.stock_qty - r.in_stock - r.reserved - r.order_units, 0)), 0) AS without_codes,
+                       coalesce(sum(GREATEST(r.in_stock + r.reserved + r.marked - r.stock_qty, 0)), 0) AS excess
+                FROM (""" + sql(scope) + """
+                ) r""");
+        if (scope != null) {
+            st = st.param("b", scope);
+        }
+        record Agg(long total, CodeBalanceTotals totals) {}
+        Agg agg = st.param("q", like(q))
+                .query((rs, n) -> new Agg(rs.getLong("total"), new CodeBalanceTotals(rs.getLong("stock_qty"), rs.getLong("in_stock"),
+                        rs.getLong("reserved"), rs.getLong("marked"), rs.getLong("shipped_customer"), rs.getLong("shipped_reserve"),
+                        rs.getLong("returned"), rs.getLong("without_codes"), rs.getLong("excess"))))
+                .single();
+        return new CodeBalancePage(items, agg.total(), agg.totals());
     }
 
     record CodeBalanceExport(List<CodeBalanceRow> rows, boolean truncated) {}
