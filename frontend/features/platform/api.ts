@@ -342,6 +342,9 @@ export function useAuditIntegrity(enabled: boolean) {
     queryKey: [...PLATFORM_AUDIT_KEY, "integrity"],
     queryFn: () => unwrap(api.GET("/api/platform/audit/integrity")),
     enabled,
+    // butun jurnal qayta hisoblanadi — har fokusda emas
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 

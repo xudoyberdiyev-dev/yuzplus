@@ -67,6 +67,10 @@ class PlatformAuditChainIT {
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.platform_audit WHERE id = :i").param("i", id).update())
                 .hasStackTraceContaining("faqat qoʻshiladi");
         assertThatThrownBy(() -> jdbc.sql("TRUNCATE platform.platform_audit").update()).hasStackTraceContaining("faqat qoʻshiladi");
+        // zanjir boshi: orqaga surib ham, oʻchirib ham boʻlmaydi
+        assertThatThrownBy(() -> jdbc.sql("UPDATE platform.platform_audit_head SET seq = 1").update())
+                .hasStackTraceContaining("faqat qoʻshiladi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.platform_audit_head").update()).hasStackTraceContaining("faqat qoʻshiladi");
         // qoʻshishda seq, prev_hash va hash — trigger hisoblaydi (qoʻlda berilgani ustidan yoziladi)
         jdbc.sql("INSERT INTO platform.platform_audit (action, seq, prev_hash, hash) VALUES ('platform.test', 1, :z, :z)")
                 .param("z", "f".repeat(64)).update();
@@ -165,11 +169,50 @@ class PlatformAuditChainIT {
             jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_append_only").update();
         }
         mvc.perform(get("/api/platform/audit/integrity").cookie(owner)).andExpect(jsonPath("$.intact").value(true));
+
+        // oxirgi yozuvlarni chetlab oʻchirish → zanjir boshi bilan mos emas («oxirgi yozuvlar yetishmaydi»); keyin qaytariladi
+        admins.audit(null, "platform.test", null, Map.of("dum", "1"), null);
+        admins.audit(null, "platform.test", null, Map.of("dum", "2"), null);
+        jdbc.sql("DROP TABLE IF EXISTS platform.audit_tail_test").update();
+        jdbc.sql("""
+                CREATE TABLE platform.audit_tail_test AS
+                SELECT * FROM platform.platform_audit WHERE seq > (SELECT max(seq) - 2 FROM platform.platform_audit)""").update();
+        try {
+            jdbc.sql("ALTER TABLE platform.platform_audit DISABLE TRIGGER platform_audit_append_only").update();
+            jdbc.sql("DELETE FROM platform.platform_audit WHERE id IN (SELECT id FROM platform.audit_tail_test)").update();
+            mvc.perform(get("/api/platform/audit/integrity").cookie(owner))
+                    .andExpect(jsonPath("$.intact").value(false))
+                    .andExpect(jsonPath("$.tailMissing").value(true))
+                    .andExpect(jsonPath("$.brokenId").doesNotExist());
+        } finally {
+            jdbc.sql("ALTER TABLE platform.platform_audit DISABLE TRIGGER platform_audit_chain").update();
+            jdbc.sql("INSERT INTO platform.platform_audit OVERRIDING SYSTEM VALUE SELECT * FROM platform.audit_tail_test").update();
+            jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_chain").update();
+            jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_append_only").update();
+            jdbc.sql("DROP TABLE platform.audit_tail_test").update();
+        }
+        mvc.perform(get("/api/platform/audit/integrity").cookie(owner))
+                .andExpect(jsonPath("$.intact").value(true))
+                .andExpect(jsonPath("$.tailMissing").value(false));
+        assertChainIntact();
+    }
+
+    @Test
+    void companyUserCannotReadPlatformAudit() throws Exception {
+        employee("sa-au-direktor");
+        MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"sa-au-direktor\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        Cookie erp = cookie(r);
+        mvc.perform(get("/api/platform/audit").cookie(erp)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/audit/integrity").cookie(erp)).andExpect(status().isForbidden());
     }
 
     private void assertChainIntact() {
-        Map<String, Object> r = jdbc.sql("SELECT checked, broken_id, last_seq FROM platform.audit_chain_break()").query().singleRow();
+        Map<String, Object> r = jdbc.sql("SELECT checked, broken_id, last_seq, tail_ok FROM platform.audit_chain_break()")
+                .query().singleRow();
         assertThat(r.get("broken_id")).isNull();
+        assertThat(r.get("tail_ok")).isEqualTo(true);
         assertThat(r.get("checked")).isEqualTo(r.get("last_seq"));
     }
 

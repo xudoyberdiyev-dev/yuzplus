@@ -14184,7 +14184,7 @@ export interface components {
         AuditIntegrity: {
             /**
              * Format: int64
-             * @description Birinchi buzilgan yozuv id (butun boʻlsa — null)
+             * @description Birinchi buzilgan yozuv id (topilmasa — null)
              */
             brokenId?: number;
             /**
@@ -14194,8 +14194,10 @@ export interface components {
             checked: number;
             /** Format: date-time */
             checkedAt: string;
-            /** @description Zanjir butun — birorta yozuv oʻzgartirilmagan va oʻchirilmagan */
+            /** @description Zanjirda uzilish topilmadi (xesh, bogʻlanish, seq va zanjir boshi mos) */
             intact: boolean;
+            /** @description Oxirgi yozuv(lar) yetishmaydi — zanjir boshi saqlagan oxirgi yozuvga mos emas */
+            tailMissing: boolean;
         };
         AuditPage: {
             items: components["schemas"]["AuditRow"][];

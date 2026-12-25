@@ -98,9 +98,10 @@ class PlatformController {
             @Schema(nullable = true, description = "Tafsilot: «kalit=qiymat, …»") String details, @Schema(nullable = true) String ip,
             @Schema(description = "SA6-1: yaxlitlik belgisi — xesh qayta hisoblanganda mos va oldingi yozuvga bogʻlangan") boolean intact) {}
 
-    record AuditIntegrity(@Schema(description = "Zanjir butun — birorta yozuv oʻzgartirilmagan va oʻchirilmagan") boolean intact,
+    record AuditIntegrity(@Schema(description = "Zanjirda uzilish topilmadi (xesh, bogʻlanish, seq va zanjir boshi mos)") boolean intact,
             @Schema(description = "Tekshirilgan yozuvlar soni") long checked,
-            @Schema(nullable = true, description = "Birinchi buzilgan yozuv id (butun boʻlsa — null)") Long brokenId,
+            @Schema(nullable = true, description = "Birinchi buzilgan yozuv id (topilmasa — null)") Long brokenId,
+            @Schema(description = "Oxirgi yozuv(lar) yetishmaydi — zanjir boshi saqlagan oxirgi yozuvga mos emas") boolean tailMissing,
             Instant checkedAt) {}
 
     record PlatformAuditPage(List<PlatformAuditRow> items,
@@ -448,9 +449,12 @@ class PlatformController {
     @Operation(summary = "SA6-1: audit zanjirini tekshirish",
             description = "Barcha yozuvlar xeshi qayta hisoblanadi (SHA-256) va oldingi yozuvga bogʻlanishi tekshiriladi.")
     AuditIntegrity auditIntegrity() {
-        return TenantContext.callPlatform(() -> jdbc.sql("SELECT checked, broken_id FROM platform.audit_chain_break()")
-                .query((rs, n) -> new AuditIntegrity(rs.getObject(2) == null, rs.getLong(1),
-                        rs.getObject(2) == null ? null : rs.getLong(2), clock.instant()))
+        return TenantContext.callPlatform(() -> jdbc.sql("SELECT checked, broken_id, tail_ok FROM platform.audit_chain_break()")
+                .query((rs, n) -> {
+                    Long broken = rs.getObject(2) == null ? null : rs.getLong(2);
+                    boolean tailMissing = !rs.getBoolean(3);
+                    return new AuditIntegrity(broken == null && !tailMissing, rs.getLong(1), broken, tailMissing, clock.instant());
+                })
                 .single());
     }
 

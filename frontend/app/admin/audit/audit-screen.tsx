@@ -3,7 +3,7 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DayField } from "@/components/ui/day-field";
@@ -24,7 +24,7 @@ import {
 import { AuditTable } from "@/features/platform/audit-table";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatQuantity } from "@/lib/format";
 
 /** Super admin: audit jurnali — kim, qachon, qaysi kompaniyada nima qildi; yaxlitlik zanjiri (SA6-1). Faqat Egasi (`audit.view`). */
 export function AuditScreen() {
@@ -34,7 +34,12 @@ export function AuditScreen() {
   const unauthorized = me.error instanceof ApiError && me.error.isUnauthorized;
   const canView = me.data ? hasPlatformPermission(me.data, "audit.view") : false;
   const [filter, setFilter] = useState<AuditFilter>(EMPTY_AUDIT_FILTER);
-  const q = useDeferredValue(filter.q);
+  const [q, setQ] = useState(filter.q);
+  // qidiruv — 300 ms kutib (har harfga soʻrov ketmasin)
+  useEffect(() => {
+    const id = window.setTimeout(() => setQ(filter.q), 300);
+    return () => window.clearTimeout(id);
+  }, [filter.q]);
   const applied = { ...filter, q };
   const audit = usePlatformAudit(me.isSuccess && canView, 50, applied);
   const integrity = useAuditIntegrity(me.isSuccess && canView);
@@ -67,13 +72,13 @@ export function AuditScreen() {
               integrity.data.intact ? (
                 <Alert tone="success" icon={ShieldCheck} title={t("auditChainOk")}>
                   {t("auditChainOkText", {
-                    count: integrity.data.checked,
+                    count: formatQuantity(integrity.data.checked),
                     at: formatDateTime(new Date(integrity.data.checkedAt)),
                   })}
                 </Alert>
               ) : (
                 <Alert tone="danger" icon={ShieldAlert} title={t("auditChainBroken")}>
-                  {t("auditChainBrokenText", { id: integrity.data.brokenId ?? 0 })}
+                  {integrity.data.brokenId != null ? t("auditChainBrokenText", { id: integrity.data.brokenId }) : t("auditChainTailText")}
                 </Alert>
               )
             ) : integrity.isError ? (

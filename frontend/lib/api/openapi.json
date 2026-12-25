@@ -30853,7 +30853,7 @@
           "brokenId" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "Birinchi buzilgan yozuv id (butun boʻlsa — null)"
+            "description" : "Birinchi buzilgan yozuv id (topilmasa — null)"
           },
           "checked" : {
             "type" : "integer",
@@ -30866,10 +30866,14 @@
           },
           "intact" : {
             "type" : "boolean",
-            "description" : "Zanjir butun — birorta yozuv oʻzgartirilmagan va oʻchirilmagan"
+            "description" : "Zanjirda uzilish topilmadi (xesh, bogʻlanish, seq va zanjir boshi mos)"
+          },
+          "tailMissing" : {
+            "type" : "boolean",
+            "description" : "Oxirgi yozuv(lar) yetishmaydi — zanjir boshi saqlagan oxirgi yozuvga mos emas"
           }
         },
-        "required" : [ "checked", "checkedAt", "intact" ]
+        "required" : [ "checked", "checkedAt", "intact", "tailMissing" ]
       },
       "AuditPage" : {
         "type" : "object",

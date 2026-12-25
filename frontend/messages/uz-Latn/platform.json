@@ -887,8 +887,8 @@
   "auditColIntegrity": "Yaxlitlik",
   "auditIntact": "Oʻzgartirilmagan · tekshirildi",
   "auditTampered": "Tekshiruvdan oʻtmadi",
-  "auditChainOk": "Zanjir butun",
-  "auditChainOkText": "{count} ta yozuv tekshirildi ({at}): birortasi oʻzgartirilmagan va oʻchirilmagan.",
+  "auditChainOk": "Uzilish topilmadi",
+  "auditChainOkText": "Yozuvlar zanjiri tekshirildi ({at}, {count} ta yozuv): uzilish topilmadi.",
   "auditChainBroken": "Audit zanjiri buzilgan",
   "auditChainBrokenText": "#{id} yozuv tekshiruvdan oʻtmadi: maʼlumot oʻzgartirilgan boʻlishi mumkin. Platforma xavfsizligi uchun masʼul xodimga darhol xabar bering.",
   "auditChainError": "Zanjirni tekshirib boʻlmadi",
@@ -911,5 +911,6 @@
   "auditClear": "Filtrlarni tozalash",
   "auditLoadError": "Audit jurnali yuklanmadi",
   "auditLoadErrorText": "Jurnal xizmatidan javob kelmadi. Yozuvlar saqlangan — bu faqat koʻrsatishdagi xato. Bir daqiqadan soʻng qayta urinib koʻring; takrorlansa, «Platforma holati» sahifasini tekshiring.",
-  "auditForbidden": "Audit jurnalini faqat Egasi koʻradi."
+  "auditForbidden": "Audit jurnalini faqat Egasi koʻradi.",
+  "auditChainTailText": "Oxirgi yozuvlar yetishmaydi: jurnal oxiridan yozuvlar oʻchirilgan boʻlishi mumkin. Platforma xavfsizligi uchun masʼul xodimga darhol xabar bering."
 }
