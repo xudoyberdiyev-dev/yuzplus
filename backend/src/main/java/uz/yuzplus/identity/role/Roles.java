@@ -209,17 +209,14 @@ public class Roles {
     }
 
     /**
-     * XV-1: yangi beriladigan (oldin yoʻq) nozik kalitlar beruvchida boʻlishi shart. Nozik — «Boshqaruv» va «Maxsus» guruhlari,
-     * tasdiqlash amallari va tannarx ({@code prices.cost}); «excl» (doirani toraytiruvchi: oʻz ombori/kassasi, markirovka) — tekshirilmaydi.
+     * XV-1: yangi beriladigan (oldin yoʻq) imtiyozli kalitlar ({@link PrivilegedPermissions}) beruvchida boʻlishi shart.
      */
     private void requireOwned(Set<String> keys, java.util.Collection<String> before, Set<String> grantorPermissions) {
         if (grantorPermissions == null) {
             return;
         }
-        Set<String> guarded = new HashSet<>(jdbc.sql("""
-                SELECT key FROM permission
-                WHERE (grp IN ('admin', 'special') OR kind = 'approve' OR key = 'prices.cost') AND lock_kind IS DISTINCT FROM 'excl'""")
-                .query(String.class).list());
+        Set<String> guarded = new HashSet<>(jdbc.sql("SELECT p.key FROM permission p WHERE " + PrivilegedPermissions.CONDITION)
+                .param("sensitive", PrivilegedPermissions.SENSITIVE).query(String.class).list());
         for (String k : new TreeSet<>(keys)) {
             if (guarded.contains(k) && !before.contains(k) && !grantorPermissions.contains(k)) {
                 throw YuzplusException.forbidden("role.grantNotOwned", k);
@@ -405,8 +402,10 @@ public class Roles {
         while (jdbc.sql("SELECT EXISTS (SELECT 1 FROM role WHERE code = :c)").param("c", code).query(Boolean.class).single()) {
             code = "CUSTOM_" + (++n);
         }
-        long id = jdbc.sql("INSERT INTO role (code, name, system, copied_from, scope, home_kind) SELECT :c, :n, false, :src, scope, home_kind FROM role WHERE id = :src RETURNING id")
+        // E14: «Barcha filiallar» doirasini faqat Direktor beradi — boshqa beruvchida nusxa «Oʻz filiali» bilan yaratiladi.
+        long id = jdbc.sql("INSERT INTO role (code, name, system, copied_from, scope, home_kind) SELECT :c, :n, false, :src, :s, home_kind FROM role WHERE id = :src RETURNING id")
                 .param("c", code)
+                .param("s", director ? source.scope() : "own")
                 .param("n", name.strip())
                 .param("src", source.id())
                 .query(Long.class)

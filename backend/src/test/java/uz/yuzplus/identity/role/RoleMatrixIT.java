@@ -274,6 +274,56 @@ class RoleMatrixIT {
                 .andExpect(jsonPath("$.permissions", not(hasItem("roles.view"))));
     }
 
+    /** XV-1/E14: roles.edit egasi (Direktor emas) rol doirasini oʻzgartirmaydi va oʻzida yoʻq pul kalitini bera olmaydi. */
+    @Test
+    void xv1ScopeAndMoneyKeysStayWithGrantor() throws Exception {
+        String code = "XS_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'own') RETURNING id")
+                .param("c", code).param("n", "XS sinov " + code).query(Long.class).single();
+        for (String k : new String[] {"roles.view", "roles.edit", "orders.view"}) {
+            jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, :k)").param("r", roleId).param("k", k).update();
+        }
+        Cookie editor = login(employee(code));
+        // Oʻz rolining doirasi — «Barcha filiallar» ga oʻtkazilmaydi
+        mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(editor).contentType(MediaType.APPLICATION_JSON)
+                        .content(draft(code, "XS sinov " + code, "all", "operator", true, "\"roles.view\",\"roles.edit\",\"orders.view\"")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("role.scopeDirectorOnly"));
+        // Mavjud standart rolning doirasi ham
+        String operatorPerms = String.join(",", jdbc.sql("""
+                SELECT '"' || rp.permission_key || '"' FROM role_permission rp JOIN role r ON r.id = rp.role_id WHERE r.code = 'OPERATOR'""")
+                .query(String.class).list());
+        mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(editor).contentType(MediaType.APPLICATION_JSON)
+                        .content(draft("OPERATOR", "Operator", "all", "operator", true, operatorPerms)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("role.scopeDirectorOnly"));
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT scope FROM role WHERE code IN (:c, 'OPERATOR') GROUP BY scope")
+                .param("c", code).query(String.class).list()).containsExactly("own");
+
+        // «Pul» guruhidagi amal kaliti (cash.supervise) — beruvchida yoʻq: ikkala yoʻl bilan ham berilmaydi
+        org.assertj.core.api.Assertions.assertThat(operatorPerms).doesNotContain("cash.supervise");
+        mvc.perform(put("/api/roles/OPERATOR/permissions").with(csrf()).cookie(editor)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[" + operatorPerms + ",\"cash.supervise\"]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("role.grantNotOwned"));
+        mvc.perform(put("/api/roles/matrix").with(csrf()).cookie(editor).contentType(MediaType.APPLICATION_JSON)
+                        .content(draft(code, "XS sinov " + code, "own", "operator", true,
+                                "\"roles.view\",\"roles.edit\",\"orders.view\",\"cash.view\",\"cash.supervise\"")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("role.grantNotOwned"));
+        mvc.perform(get("/api/roles/matrix").cookie(editor))
+                .andExpect(jsonPath("$.grants." + code, not(hasItem("cash.supervise"))))
+                .andExpect(jsonPath("$.grants.OPERATOR", not(hasItem("cash.supervise"))));
+
+        // «Barcha filiallar» doirali rol nusxasi Direktor boʻlmagan beruvchida — «Oʻz filiali» bilan
+        Cookie admin = login(employee("ADMIN"));
+        String name = "XS admin nusxa " + UUID.randomUUID().toString().substring(0, 4);
+        mvc.perform(post("/api/roles/ADMIN/copy").with(csrf()).cookie(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.scope").value("own"));
+    }
+
     /** XV-4: sessiyaning mutlaq muddati (sessionMaxHours, standart 12 soat) — faollikdan qatʼi nazar tugaydi. */
     @Test
     void xv4AbsoluteSessionLifetime() throws Exception {
