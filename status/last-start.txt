@@ -1,1 +1,1 @@
-▶️ 100+: 19:08 sessiya boshlandi — reja: TK-9 va MK2 yangi tekshiruv → develop; keyin B — OLIB-RASM, C — TVM; A — SA4 qoldigʻi → SA6; S — tadqiqot misollari (2, 9, 10); xavfsizlik sohasi — mobil ilova
+▶️ 100+: 00:08 sessiya boshlandi — reja: mobil tuzatishlar (B, C) → develop; B — OLIB-RASM, C — TVM, A — SA6-2; sinovchi 5-ssenariy; xavfsizlik sohasi — bogʻliqliklar va CI; tezlik agenti (shanba)

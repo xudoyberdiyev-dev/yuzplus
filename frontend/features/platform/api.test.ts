@@ -17,6 +17,11 @@ import {
   isAuditWarning,
   isValidTin,
   normalizeCode,
+  AUDIT_GROUPS,
+  AUDIT_GROUP_KEYS,
+  EMPTY_AUDIT_FILTER,
+  auditQuery,
+  isAuditFilterEmpty,
 } from "./api";
 
 describe("platform", () => {
@@ -130,5 +135,23 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
     expect(rows.every((r) => r.roles.includes("OWNER"))).toBe(true);
     expect(rows.find((r) => r.key === "staff.manage")?.roles).toEqual(["OWNER"]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+  });
+
+  it("SA6-1: audit filtri → soʻrov; boʻsh qiymatlar yuborilmaydi; harakat turlari uch tilda va takrorlanmaydi", () => {
+    expect(auditQuery(EMPTY_AUDIT_FILTER)).toEqual({});
+    expect(isAuditFilterEmpty({ ...EMPTY_AUDIT_FILTER, q: "  " })).toBe(true);
+    expect(auditQuery({ q: " Shifo ", group: "tariffs", from: "2026-12-01", to: null })).toEqual({
+      q: "Shifo",
+      actions: "platform.companyTariff,platform.companyTrial,platform.companyModule",
+      from: "2026-12-01",
+    });
+    const all = AUDIT_GROUP_KEYS.flatMap((g) => [...AUDIT_GROUPS[g]]);
+    expect(new Set(all).size).toBe(all.length);
+    for (const loc of ["uz-Latn", "uz-Cyrl", "ru"] as const) {
+      const m = MESSAGES[loc].platform as Record<string, string>;
+      for (const g of AUDIT_GROUP_KEYS) expect(m[`auditGroup_${g}`]).toBeTruthy();
+      expect(m.auditIntact).toBeTruthy();
+      expect(m.auditChainBrokenText).toContain("{id}");
+    }
   });
 });

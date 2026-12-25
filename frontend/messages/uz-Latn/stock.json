@@ -295,17 +295,35 @@
       "inStock": "Omborda kod",
       "marked": "Markirovkada",
       "without": "Kodsiz qoldiq",
-      "state": "Holat"
+      "state": "Holat",
+      "branch": "Filial",
+      "inStockShort": "Omborda",
+      "reserved": "Zaxirada",
+      "shippedCustomer": "Mijozga chiqdi",
+      "shippedReserve": "Zaxira kodlarga",
+      "returned": "Qaytdi"
     },
     "state": {
       "full": "Hammasi kodli",
       "partial": "Kodsiz qoldiq bor",
-      "exceed": "Kod qoldiqdan koʻp"
+      "exceed": "Kod qoldiqdan koʻp",
+      "excessBy": "Kod qoldiqdan {n} ta koʻp"
     },
     "sum": "Sahifada: qoldiq {stock} · omborda kod {inStock} · markirovkada {marked} · kodsiz {without}",
     "emptyTitle": "Markirovka kodlari hali kiritilmagan",
     "emptyHint": "Kodlar kirim hujjatida kiritiladi: qabul qilingan kirimni oching va «Markirovka kodlari» blokida qadoqni skanerlang yoki taʼminotchi faylini yuklang.",
     "note": "«Markirovkada» — kod buyurtmaga skanerlangan, tovar hali omborda (sotuv oʻtkazilmagan). «Kod qoldiqdan koʻp» — tovar kodsiz chiqib ketgan (hisobdan chiqarish, koʻchirish, taʼminotchiga qaytarish) yoki kirimga ortiqcha kod kiritilgan: dori kirimlaridagi kodlarni tekshiring, omborda yoʻq qadoq kodini sabab bilan olib tashlang.",
-    "forbidden": "Bu sahifa yopiq: «Yangi imkoniyatlar» kaliti, «Markirovka» moduli va qoldiqni koʻrish ruxsati kerak. Administratorga murojaat qiling."
+    "forbidden": "Bu sahifa yopiq: «Yangi imkoniyatlar» kaliti, «Markirovka» moduli va qoldiqni koʻrish ruxsati kerak. Administratorga murojaat qiling.",
+    "export": "Excelʼga yuklab olish",
+    "exportFailed": "Excel fayl yuklanmadi. Internetni tekshirib, qayta urinib koʻring.",
+    "viewLabel": "Koʻrinish",
+    "view": {
+      "product": "Dori boʻyicha",
+      "balance": "Filial va holat boʻyicha"
+    },
+    "searchProduct": "Dori nomi",
+    "balanceTitle": "Kodlar qoldigʻi",
+    "balanceSum": "Jami: qoldiq {stock} · omborda va zaxirada kod {inStock} · markirovkada {marked} · kodsiz {without} · ortiqcha kod {excess}",
+    "balanceNote": "«Omborda», «Zaxirada» va «Markirovkada» kodlar tovar bilan birga qoldiqda turadi; «Mijozga chiqdi», «Zaxira kodlarga» va «Qaytdi» — chiqib ketgan kodlar tarixi. «Kodsiz qoldiq» — qoldiq kodlardan koʻp (eski qoldiq yoki kodi kiritilmagan kirim). Excel — dori × filial × holat, joriy filtr bilan."
   }
 }

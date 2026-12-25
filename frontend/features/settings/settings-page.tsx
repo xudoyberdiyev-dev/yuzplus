@@ -46,7 +46,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { useBranchList } from "@/features/organization/api";
 import { mainBank, requisiteGaps } from "./requisites";
-import { useFeature } from "@/features/auth/use-feature";
+import { moduleShown, useFeature } from "@/features/auth/use-feature";
 import { FeaturesSection } from "./features-section";
 import { SystemStatusSection } from "./system-status";
 import { displaySetting, settingChanges, settingError, vatRateValid, type SettingKind } from "./settings-form";
@@ -100,7 +100,10 @@ export function SettingsPage() {
     return n === undefined ? undefined : t(`fx.${k}` as "fx.pinTries", { n });
   };
   const [sec, setSec] = useState<SectionKey>("WH");
-  const migration = useFeature("new_features") && can(me.data, "migration.run");
+  const newFeatures = useFeature("new_features");
+  // MK2: qatʼiy rejim faqat «Yangi imkoniyatlar» (kodlar reyestri) va «Markirovka» moduli yoqilganda ishlaydi
+  const strictCodesActive = newFeatures && moduleShown(me.data, "mod_marking");
+  const migration = newFeatures && can(me.data, "migration.run");
   const [draft, setDraft] = useState<Partial<Record<SettingKeyName, string>>>({});
   const [confirm, setConfirm] = useState(false);
   const [roMsg, setRoMsg] = useState<string | null>(null);
@@ -263,11 +266,16 @@ export function SettingsPage() {
                   const raw = draft[v.key] ?? displaySetting(v.kind as SettingKind, v.value);
                   const err = has ? errText(v, raw) : null;
                   const changed = has && !err;
+                  const inactive = v.key === "markingStrictCodes" && !strictCodesActive;
                   return (
                     <SettingRow
                       key={v.key}
                       name={t(`cfg.${v.key}.name` as "cfg.pwMin.name")}
-                      desc={t(`cfg.${v.key}.desc` as "cfg.pwMin.desc")}
+                      desc={
+                        inactive
+                          ? `${t("cfg.markingStrictCodes.desc")} ${t("cfg.markingStrictCodes.inactive")}`
+                          : t(`cfg.${v.key}.desc` as "cfg.pwMin.desc")
+                      }
                       meta={meta(v)}
                       fields={[
                         {
@@ -281,8 +289,16 @@ export function SettingsPage() {
                           onChange: (x) => setVal(v, x),
                         },
                       ]}
-                      readOnly={!editable}
-                      roMsg={roMsg === v.key ? (cur.scope === "sec" ? t("roSec") : t("roDir")) : null}
+                      readOnly={!editable || inactive}
+                      roMsg={
+                        roMsg === v.key
+                          ? inactive
+                            ? t("cfg.markingStrictCodes.inactive")
+                            : cur.scope === "sec"
+                              ? t("roSec")
+                              : t("roDir")
+                          : null
+                      }
                       onRoClick={() => showRo(v.key)}
                       effect={effect(v.key)}
                     />
