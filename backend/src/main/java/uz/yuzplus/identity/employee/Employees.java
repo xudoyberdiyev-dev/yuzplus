@@ -363,11 +363,14 @@ public class Employees {
 
     /** Haydovchi ilovasi qurilma tokenlari ham sessiya bilan birga bekor qilinadi (M2). */
     private int revokeMobileTokens(long employeeId) {
-        return jdbc.sql("""
+        int n = jdbc.sql("""
                 UPDATE mobile_device_token SET revoked_at = now(), revoke_reason = 'ADMIN'
                 WHERE employee_id = :id AND revoked_at IS NULL""")
                 .param("id", employeeId)
                 .update();
+        // push bildirishnoma qurilmalari ham (qayta kirganda ilova tokenni yana yuboradi)
+        jdbc.sql("UPDATE device_token SET active = false WHERE employee_id = :id AND active").param("id", employeeId).update();
+        return n;
     }
 
     private Employee get(long id) {
