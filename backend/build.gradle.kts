@@ -87,9 +87,21 @@ if (testShardCount > 1) {
     tasks.named<Test>("test") {
         val count = testShardCount
         val index = testShardIndex
-        val pinned = setOf("uz.yuzplus.shared.web.OpenApiSpecExportIT")
+        // Qoʻlda biriktirilgan klasslar (faqat count == 2 da): OpenAPI IT → 0; eng uzoq AvgSalesIT (~9 daq) → 1,
+        // uning oʻrniga 1-shard’ning uzoq Platform*IT lari → 0 (26.12 oʻlchovi: 18,2 / 7,6 daq edi).
+        val pinned = if (count == 2) {
+            mapOf(
+                "uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0,
+                "uz.yuzplus.reporting.avgsales.AvgSalesIT" to 1,
+                "uz.yuzplus.identity.company.PlatformBillingIT" to 0,
+                "uz.yuzplus.identity.company.PlatformSupportIT" to 0,
+                "uz.yuzplus.identity.company.PlatformMessageLogIT" to 0,
+            )
+        } else {
+            mapOf("uz.yuzplus.shared.web.OpenApiSpecExportIT" to 0)
+        }
         val shardOf = { className: String ->
-            if (className in pinned) 0 else Math.floorMod(className.hashCode(), count)
+            pinned[className] ?: Math.floorMod(className.hashCode(), count)
         }
         val topLevel = { relativePath: String ->
             relativePath.removeSuffix(".class").substringBefore('$').replace('/', '.')
