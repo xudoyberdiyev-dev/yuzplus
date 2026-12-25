@@ -96,6 +96,9 @@
     "description" : "Buyurtma fakturalari: 5 tur, oldindan ko'rish va tuzatish (O18)",
     "name" : "invoice-forms"
   }, {
+    "description" : "100+ qoʻllab-quvvatlash",
+    "name" : "support"
+  }, {
     "description" : "Kompaniya",
     "name" : "company"
   }, {
@@ -1033,7 +1036,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_46",
+        "operationId" : "list_48",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1654,7 +1657,7 @@
     },
     "/api/bank-reconciliations" : {
       "get" : {
-        "operationId" : "list_30",
+        "operationId" : "list_32",
         "parameters" : [ {
           "in" : "query",
           "name" : "accountId",
@@ -1683,7 +1686,7 @@
         "tags" : [ "bank-reconciliations" ]
       },
       "post" : {
-        "operationId" : "create_32",
+        "operationId" : "create_34",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1778,7 +1781,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_45",
+        "operationId" : "list_47",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -1932,7 +1935,7 @@
     "/api/branch-payments" : {
       "get" : {
         "description" : "Filial to'lovchi yoki oluvchi bo'lganlari.",
-        "operationId" : "list_29",
+        "operationId" : "list_31",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -1962,7 +1965,7 @@
       },
       "post" : {
         "description" : "Darhol o'tkaziladi: to'lovchi hisobidan chiqim, oluvchi hisobiga kirim, filiallararo qarz kamayadi. Qarzdan oshmaydi.",
-        "operationId" : "create_31",
+        "operationId" : "create_33",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2071,7 +2074,7 @@
     "/api/branch-sales" : {
       "get" : {
         "description" : "branchId — sotuvchi yoki xaridor filial.",
-        "operationId" : "list_28",
+        "operationId" : "list_30",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -2124,7 +2127,7 @@
       },
       "post" : {
         "description" : "Tovar joʻnatilguncha joyida qoladi.",
-        "operationId" : "create_30",
+        "operationId" : "create_32",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2500,7 +2503,7 @@
     },
     "/api/branches" : {
       "get" : {
-        "operationId" : "list_27",
+        "operationId" : "list_29",
         "responses" : {
           "200" : {
             "content" : {
@@ -2520,7 +2523,7 @@
         "tags" : [ "branches" ]
       },
       "post" : {
-        "operationId" : "create_29",
+        "operationId" : "create_31",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3446,7 +3449,7 @@
     "/api/counterparties" : {
       "get" : {
         "description" : "Qidiruv: nom, STIR, telefon, kontakt (lotin/kirill farqsiz).",
-        "operationId" : "list_26",
+        "operationId" : "list_28",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -3558,7 +3561,7 @@
         "tags" : [ "counterparties" ]
       },
       "post" : {
-        "operationId" : "create_28",
+        "operationId" : "create_30",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3804,7 +3807,7 @@
     "/api/counterparties/managers/assign" : {
       "post" : {
         "description" : "Doira: hammasi / filial / savdo zonasi / tanlanganlar / bir xodimdan. Xodimning filial doirasi bilan toraytiriladi.",
-        "operationId" : "assign_1",
+        "operationId" : "assign_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4819,7 +4822,7 @@
     "/api/customer-returns" : {
       "get" : {
         "description" : "Qidiruv: raqam, mijoz, sotuv raqami.",
-        "operationId" : "list_25",
+        "operationId" : "list_27",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4895,7 +4898,7 @@
       },
       "post" : {
         "description" : "«Qabul kutilmoqda» holatida yaratiladi; yaratuvchida qm.approve bo'lsa darhol qabul qilinadi.",
-        "operationId" : "create_27",
+        "operationId" : "create_29",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5161,7 +5164,7 @@
     "/api/debt-confirmations" : {
       "get" : {
         "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
-        "operationId" : "list_44",
+        "operationId" : "list_46",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -5868,7 +5871,7 @@
     },
     "/api/dictionaries/{kind}" : {
       "get" : {
-        "operationId" : "list_24",
+        "operationId" : "list_26",
         "parameters" : [ {
           "in" : "path",
           "name" : "kind",
@@ -5897,7 +5900,7 @@
         "tags" : [ "dictionaries" ]
       },
       "post" : {
-        "operationId" : "create_26",
+        "operationId" : "create_28",
         "parameters" : [ {
           "in" : "path",
           "name" : "kind",
@@ -6157,7 +6160,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_43",
+        "operationId" : "list_45",
         "responses" : {
           "200" : {
             "content" : {
@@ -6180,7 +6183,7 @@
     "/api/employees" : {
       "get" : {
         "description" : "branchId — faqat shu filial xodimlari (F1).",
-        "operationId" : "list_23",
+        "operationId" : "list_25",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6209,7 +6212,7 @@
         "tags" : [ "employees" ]
       },
       "post" : {
-        "operationId" : "create_25",
+        "operationId" : "create_27",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6591,7 +6594,7 @@
     "/api/expected-receipts" : {
       "get" : {
         "description" : "open — Yo'lda va Qisman; late — kutilgan sana o'tgan. Summa — narx ko'rish huquqi bilan.",
-        "operationId" : "list_22",
+        "operationId" : "list_24",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6683,7 +6686,7 @@
       },
       "post" : {
         "description" : "Qarz hali yozilmaydi — «Tasdiqlash» da.",
-        "operationId" : "create_24",
+        "operationId" : "create_26",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7147,7 +7150,7 @@
     },
     "/api/expense-items" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_23",
         "responses" : {
           "200" : {
             "content" : {
@@ -7167,7 +7170,7 @@
         "tags" : [ "expense-items" ]
       },
       "post" : {
-        "operationId" : "create_23",
+        "operationId" : "create_25",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7604,7 +7607,7 @@
     "/api/integrations" : {
       "get" : {
         "description" : "branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.",
-        "operationId" : "list_42",
+        "operationId" : "list_44",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7837,7 +7840,7 @@
     "/api/inventory-counts" : {
       "get" : {
         "description" : "Kamomad / ortiqcha tannarxi — faqat prices.cost.",
-        "operationId" : "list_20",
+        "operationId" : "list_22",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7898,7 +7901,7 @@
       },
       "post" : {
         "description" : "Qoralama. Bitta omborda bitta faol inventarizatsiya.",
-        "operationId" : "create_22",
+        "operationId" : "create_24",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8371,7 +8374,7 @@
     "/api/invoice-tasks" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.",
-        "operationId" : "list_41",
+        "operationId" : "list_43",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -9477,7 +9480,7 @@
       },
       "post" : {
         "description" : "Boshlanmagan «Markirovkada» buyurtma tanlangan markirovkachiga — uning «Keyingisi»da birinchi chiqadi; sabab majburiy, audit, bildirishnoma.",
-        "operationId" : "assign",
+        "operationId" : "assign_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -10740,7 +10743,7 @@
     "/api/messages/{messageId}/status" : {
       "post" : {
         "description" : "Ijrochi: IN_PROGRESS, DONE (o'z holati). Yuboruvchi: NEW — «Qayta ochish», CANCELLED — «Bekor qilish».",
-        "operationId" : "status_2",
+        "operationId" : "status_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "messageId",
@@ -11107,7 +11110,7 @@
     },
     "/api/money-accounts" : {
       "get" : {
-        "operationId" : "list_19",
+        "operationId" : "list_21",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11136,7 +11139,7 @@
         "tags" : [ "money-accounts" ]
       },
       "post" : {
-        "operationId" : "create_21",
+        "operationId" : "create_23",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11428,7 +11431,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "operationId" : "list_40",
+        "operationId" : "list_42",
         "responses" : {
           "200" : {
             "content" : {
@@ -11499,7 +11502,7 @@
     },
     "/api/opening-balances" : {
       "get" : {
-        "operationId" : "list_18",
+        "operationId" : "list_20",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11552,7 +11555,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (BQ-TSH-000001). Qoralama qoldiqqa ta'sir qilmaydi.",
-        "operationId" : "create_20",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11812,7 +11815,7 @@
     "/api/opening-finance" : {
       "get" : {
         "description" : "Oxirgi 500 ta.",
-        "operationId" : "list_17",
+        "operationId" : "list_19",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11841,7 +11844,7 @@
         "tags" : [ "opening-finance" ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12168,7 +12171,7 @@
     "/api/orders" : {
       "get" : {
         "description" : "operatorId — kiritgan xodim; soldFrom/soldTo — shu davrda sotilgan yoki qaytarilgan (Savdo hisoboti qatoridan hujjatlarga o'tish, SPEC 8); orderFrom/orderTo — buyurtma sanasi; customerId/operatorId/statuses/deliveryType/paymentType/regionId/salesZoneId — bir nechta qiymat (prototip filtr chiplari); q — raqam, STIR yoki mijoz nomi (lotin/kirill farqsiz); overdue — yetkazish sanasi oʻtgan jarayondagi buyurtmalar; sort/desc — saralash (standart: kiritilgan vaqti, yangisi tepada).",
-        "operationId" : "list_16",
+        "operationId" : "list_18",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -12370,7 +12373,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.",
-        "operationId" : "create_18",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -14786,7 +14789,7 @@
     },
     "/api/payments/customer" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_17",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -14831,7 +14834,7 @@
         "tags" : [ "payments" ]
       },
       "post" : {
-        "operationId" : "create_17",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15859,7 +15862,7 @@
       },
       "post" : {
         "description" : "Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).",
-        "operationId" : "create_16",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -16177,7 +16180,7 @@
     "/api/platform/companies/{id}/status" : {
       "post" : {
         "description" : "1-kompaniyani toʻxtatib boʻlmaydi.",
-        "operationId" : "status_1",
+        "operationId" : "status_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -16834,7 +16837,7 @@
     "/api/platform/staff" : {
       "get" : {
         "description" : "Xodimlar (faol va bloklangan) va ochiq takliflar.",
-        "operationId" : "list_39",
+        "operationId" : "list_41",
         "responses" : {
           "200" : {
             "content" : {
@@ -17249,6 +17252,282 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/support/staff" : {
+      "get" : {
+        "description" : "Faol platforma xodimlari.",
+        "operationId" : "staff",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SupportStaff"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: masʼul tanlash roʻyxati",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/support/tickets" : {
+      "get" : {
+        "description" : "Ochiq murojaatlar (birinchi javob muddati boʻyicha) va oxirgi 7 kunda hal qilingan/yopilganlar; segment MINE / UNASSIGNED / ALL, filtr holat, ustuvorlik, kanal, qidiruv (raqam, kompaniya, mavzu). Son belgilari — faqat ochiq murojaatlar.",
+        "operationId" : "list_16",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "segment",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "MINE", "UNASSIGNED", "ALL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "priority",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "channel",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ERP", "PHONE", "EMAIL", "TELEGRAM", "OTHER" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: murojaatlar",
+        "tags" : [ "platform" ]
+      },
+      "post" : {
+        "description" : "Telefon yoki boshqa kanaldan kelgan soʻrov; tavsif — mijoz xabari sifatida. Birinchi javob muddati ustuvorlikdan hisoblanadi. Masʼul — faqat support.assign bilan.",
+        "operationId" : "create_17",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewSupportTicket"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: murojaat yaratish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/support/tickets/{id}" : {
+      "get" : {
+        "description" : "Suhbat (mijoz xabarlari, javoblar, ichki eslatmalar, tizim hodisalari), SLA.",
+        "operationId" : "detail_4",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportTicketDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: murojaat kartasi",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/support/tickets/{id}/assignee" : {
+      "put" : {
+        "description" : "Faol platforma xodimi yoki null. Eski versiya — 409.",
+        "operationId" : "assign",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportAssign"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: masʼul tayinlash",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/support/tickets/{id}/messages" : {
+      "post" : {
+        "description" : "Javob — birinchi javob vaqti yoziladi, murojaatchiga xabar («Murojaatga javob» shabloni, avto-yuborish yoqilgan boʻlsa). Yopilgan murojaatga — 409.",
+        "operationId" : "reply",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportReply"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: javob yoki ichki eslatma",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/support/tickets/{id}/priority" : {
+      "put" : {
+        "description" : "Javob berilmagan boʻlsa — birinchi javob muddati qayta hisoblanadi.",
+        "operationId" : "priority",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportPriorityChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: ustuvorlik",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/support/tickets/{id}/status" : {
+      "put" : {
+        "description" : "Ochiq holatlar orasida — support.work; «Hal qilindi» va «Yopilgan» — support.assign. Yopilgan — oxirgi; ochiqdan toʻgʻridan-toʻgʻri yopib boʻlmaydi. Eski versiya — 409.",
+        "operationId" : "status",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportStatusChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: holat",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/tariffs" : {
       "get" : {
         "description" : "Limitlar va modullar; narxlar faqat «tariffs.view» ruxsati bilan.",
@@ -17304,7 +17583,7 @@
     },
     "/api/price-changes" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -17402,7 +17681,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (NO-TSH-000001).",
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -17730,7 +18009,7 @@
     },
     "/api/price-types" : {
       "get" : {
-        "operationId" : "list_13",
+        "operationId" : "list_14",
         "responses" : {
           "200" : {
             "content" : {
@@ -17751,7 +18030,7 @@
       },
       "post" : {
         "description" : "Bazaviy tur bitta: yangisi bazaviy boʻlsa oldingisi oddiy turga oʻtadi. Bazaviy tur partiyaga bogʻliq boʻlmaydi.",
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -18189,7 +18468,7 @@
     "/api/products" : {
       "get" : {
         "description" : "Qidiruv lotin/kirill farqsiz: nom, kod, shtrix-kod, IKPU, Farm ID, ishlab chiqaruvchi. Yorliqlar soni va filtr variantlari (soni bilan) bilan.",
-        "operationId" : "list_12",
+        "operationId" : "list_13",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -18369,7 +18648,7 @@
       },
       "post" : {
         "description" : "8 raqamli kod: berilsa — shu (band bo'lsa 409), aks holda avtomatik.",
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -19424,7 +19703,7 @@
     "/api/recalls" : {
       "get" : {
         "description" : "TK-4/2: faol (hamma filiallar) va oʻz filialining yopilganlari, yangisi birinchi.",
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "responses" : {
           "200" : {
             "content" : {
@@ -19445,7 +19724,7 @@
       },
       "post" : {
         "description" : "TK-4/2: seriya sotuvdan bloklanadi, faol zahiralar boʻshatiladi (buyurtmalarga «Muammo»), sotuv zonalaridagi qoldiq Karantinga ZK bilan koʻchiriladi — bitta tranzaksiya.",
-        "operationId" : "create_11",
+        "operationId" : "create_12",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -19511,7 +19790,7 @@
     "/api/recalls/{id}" : {
       "get" : {
         "description" : "TK-4/2: partiyalar, Karantinga koʻchirish hujjatlari (ZK), boʻshatilgan zahiralar.",
-        "operationId" : "detail_2",
+        "operationId" : "detail_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19579,7 +19858,7 @@
     "/api/recalls/{id}/customer-returns" : {
       "get" : {
         "description" : "TK-4/3: mijozlardan qaytarish hujjatlari va holati (POSTED — qaytdi).",
-        "operationId" : "list_11",
+        "operationId" : "list_12",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19609,7 +19888,7 @@
       },
       "post" : {
         "description" : "TK-4/3: har yetkazilgan sotuv uchun QM loyihasi (sabab RECALL, qolgan miqdor, «Qabul kutilmoqda») — ombor tovarni sanab qabul qiladi. Qayta bosilsa faqat yangi qolganlar uchun.",
-        "operationId" : "create_12",
+        "operationId" : "create_13",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19638,7 +19917,7 @@
     "/api/receipts" : {
       "get" : {
         "description" : "Yorliqlar soni (holat filtrisiz), filtr variantlari va kartalar bilan.",
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -19752,7 +20031,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (KR-TSH-000001). Qoralama qoldiq va qarzga ta'sir qilmaydi.",
-        "operationId" : "create_10",
+        "operationId" : "create_11",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -20259,7 +20538,7 @@
     "/api/recon-cases" : {
       "get" : {
         "description" : "status boʻsh — hammasi; ochiqlari va eskisi avval, 500 tagacha.",
-        "operationId" : "list_38",
+        "operationId" : "list_40",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -20338,7 +20617,7 @@
     "/api/reconciliations" : {
       "get" : {
         "description" : "Filial tanlanmasa — xodim koʻradigan barcha filiallar.",
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -20364,7 +20643,7 @@
         "tags" : [ "reconciliations" ]
       },
       "post" : {
-        "operationId" : "create_9",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -20496,7 +20775,7 @@
     },
     "/api/reconciliations/{id}/status" : {
       "post" : {
-        "operationId" : "status",
+        "operationId" : "status_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -20756,7 +21035,7 @@
     },
     "/api/reference-prices/{id}" : {
       "get" : {
-        "operationId" : "detail_1",
+        "operationId" : "detail_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -21481,7 +21760,7 @@
     "/api/reports/marking-codes" : {
       "get" : {
         "description" : "Davr — skanerlangan sana (standart: oy boshidan bugungacha); mijoz, mahsulot, egasi (mijoz / zaxira), holat, qidiruv. Olib tashlangan kodlar — faqat status=REMOVED bilan.",
-        "operationId" : "list_37",
+        "operationId" : "list_39",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -22506,7 +22785,7 @@
     "/api/reserve-codes" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), mahsulot, holat, davr (zaxiraga tushgan sana), qidiruv.",
-        "operationId" : "list_36",
+        "operationId" : "list_38",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -22959,7 +23238,7 @@
     },
     "/api/roles" : {
       "get" : {
-        "operationId" : "list_35",
+        "operationId" : "list_37",
         "responses" : {
           "200" : {
             "content" : {
@@ -23175,7 +23454,7 @@
       },
       "post" : {
         "description" : "Bir operatorda kesishgan faol rejalar boʻlmaydi.",
-        "operationId" : "create_8",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -23282,7 +23561,7 @@
     "/api/sales-zones" : {
       "get" : {
         "description" : "branchId — bitta filial; activeOnly — faqat faollari; q — nom bo'yicha.",
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -23326,7 +23605,7 @@
         "tags" : [ "sales-zones" ]
       },
       "post" : {
-        "operationId" : "create_7",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -23779,7 +24058,7 @@
     "/api/settings/features" : {
       "get" : {
         "description" : "«Yangi imkoniyatlar» va keyingi modul kalitlari; standart — oʻchiq.",
-        "operationId" : "list_34",
+        "operationId" : "list_36",
         "responses" : {
           "200" : {
             "content" : {
@@ -23911,7 +24190,7 @@
     },
     "/api/settings/system-status" : {
       "get" : {
-        "operationId" : "status_4",
+        "operationId" : "status_5",
         "responses" : {
           "200" : {
             "content" : {
@@ -24028,7 +24307,7 @@
     },
     "/api/setup" : {
       "get" : {
-        "operationId" : "status_3",
+        "operationId" : "status_4",
         "responses" : {
           "200" : {
             "content" : {
@@ -24397,7 +24676,7 @@
     "/api/shortages" : {
       "get" : {
         "description" : "Qoldiqlar (ochiq / hammasi) va jurnal (oxirgi 300 ta).",
-        "operationId" : "list_33",
+        "operationId" : "list_35",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -24495,7 +24774,7 @@
     "/api/stock" : {
       "get" : {
         "description" : "expiringWithinDays — muddat nazorati: shu kun ichida tugaydigan yoki o'tganlar.",
-        "operationId" : "list_32",
+        "operationId" : "list_34",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -25379,7 +25658,7 @@
     },
     "/api/supplier-bonuses" : {
       "get" : {
-        "operationId" : "list_31",
+        "operationId" : "list_33",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -25442,7 +25721,7 @@
     },
     "/api/supplier-bonuses/{supplierId}" : {
       "get" : {
-        "operationId" : "detail",
+        "operationId" : "detail_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "supplierId",
@@ -25479,7 +25758,7 @@
     "/api/supplier-returns" : {
       "get" : {
         "description" : "Summa — faqat prices.cost.",
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -25548,7 +25827,7 @@
       },
       "post" : {
         "description" : "«Tasdiqda» holatida yaratiladi; yaratuvchida qy.approve bo'lsa darhol o'tkaziladi (tovar chiqadi, YB qarzi kamayadi).",
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -25731,6 +26010,118 @@
         },
         "summary" : "Rad etish",
         "tags" : [ "supplier-return" ]
+      }
+    },
+    "/api/support/tickets" : {
+      "get" : {
+        "description" : "Faqat joriy kompaniya; ochiqlari birinchi.",
+        "operationId" : "list_6",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CompanyTicketRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: kompaniya murojaatlari",
+        "tags" : [ "support" ]
+      },
+      "post" : {
+        "description" : "Kanal — ERP, ustuvorlik — Oʻrta (qoʻllab-quvvatlash xodimi oʻzgartiradi).",
+        "operationId" : "create_6",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewCompanyTicket"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: murojaat yuborish",
+        "tags" : [ "support" ]
+      }
+    },
+    "/api/support/tickets/{id}" : {
+      "get" : {
+        "description" : "Boshqa kompaniya murojaati — 404.",
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyTicketDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: murojaat suhbati",
+        "tags" : [ "support" ]
+      }
+    },
+    "/api/support/tickets/{id}/messages" : {
+      "post" : {
+        "description" : "Kutish yoki hal qilingan murojaat — «Jarayonda»ga qaytadi; yopilgan — 409.",
+        "operationId" : "message",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompanyTicketMessage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-1: murojaatga yozish",
+        "tags" : [ "support" ]
       }
     },
     "/api/telemetry/timings" : {
@@ -34896,6 +35287,69 @@
         },
         "required" : [ "effective" ]
       },
+      "CompanyTicketDetail" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessage"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED" ]
+          },
+          "subject" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "messages", "status", "subject" ]
+      },
+      "CompanyTicketMessage" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body" ]
+      },
+      "CompanyTicketRow" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED" ]
+          },
+          "subject" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "lastMessageAt", "status", "subject" ]
+      },
       "CompareDetail" : {
         "type" : "object",
         "properties" : {
@@ -43881,7 +44335,7 @@
           },
           "group" : {
             "type" : "string",
-            "enum" : [ "BILLING", "TRIAL", "INVITES", "PLATFORM" ]
+            "enum" : [ "BILLING", "TRIAL", "INVITES", "SUPPORT", "PLATFORM" ]
           },
           "payment" : {
             "type" : "boolean",
@@ -43961,7 +44415,7 @@
           },
           "group" : {
             "type" : "string",
-            "enum" : [ "BILLING", "TRIAL", "INVITES", "PLATFORM" ]
+            "enum" : [ "BILLING", "TRIAL", "INVITES", "SUPPORT", "PLATFORM" ]
           },
           "updatedAt" : {
             "type" : "string",
@@ -44950,6 +45404,22 @@
         },
         "required" : [ "directorName", "industry", "name" ]
       },
+      "NewCompanyTicket" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "subject" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body", "subject" ]
+      },
       "NewInvite" : {
         "type" : "object",
         "properties" : {
@@ -44986,6 +45456,50 @@
           }
         },
         "required" : [ "password" ]
+      },
+      "NewSupportTicket" : {
+        "type" : "object",
+        "properties" : {
+          "assigneeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Masʼul (platforma xodimi hisobi); faqat support.assign bilan"
+          },
+          "body" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "channel" : {
+            "type" : "string",
+            "description" : "PHONE, EMAIL, TELEGRAM, OTHER (ERP — faqat kompaniya ichidan)",
+            "enum" : [ "ERP", "PHONE", "EMAIL", "TELEGRAM", "OTHER" ]
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          },
+          "requesterContact" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "requesterName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "subject" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "body", "channel", "companyId", "priority", "requesterName", "subject" ]
       },
       "NewThreadRequest" : {
         "type" : "object",
@@ -57195,6 +57709,260 @@
           }
         },
         "required" : [ "brought", "id", "left", "name", "sold" ]
+      },
+      "SupportAssign" : {
+        "type" : "object",
+        "properties" : {
+          "assigneeId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "null — masʼulsiz"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
+      },
+      "SupportCounts" : {
+        "type" : "object",
+        "properties" : {
+          "all" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Barcha ochiq"
+          },
+          "mine" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Menga biriktirilgan ochiq"
+          },
+          "unassigned" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Masʼulsiz ochiq"
+          }
+        },
+        "required" : [ "all", "mine", "unassigned" ]
+      },
+      "SupportCreated" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "SupportMessage" : {
+        "type" : "object",
+        "properties" : {
+          "authorName" : {
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "event" : {
+            "type" : "string",
+            "description" : "Tizim hodisasi: CREATED, ASSIGNED, UNASSIGNED, STATUS, REOPENED, PRIORITY, SLA_BREACHED, WAITING_REMINDED, AUTO_RESOLVED"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMER", "STAFF", "NOTE", "SYSTEM" ]
+          },
+          "params" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Hodisa qiymatlari (masalan from/to, name)"
+          }
+        },
+        "required" : [ "createdAt", "id", "kind", "params" ]
+      },
+      "SupportPriorityChange" : {
+        "type" : "object",
+        "properties" : {
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "priority", "version" ]
+      },
+      "SupportReply" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "next" : {
+            "type" : "string",
+            "description" : "Javobdan keyingi holat: IN_PROGRESS, WAITING, RESOLVED (support.assign); berilmasa — yangi murojaat «Jarayonda»ga, boshqasi oʻzgarmaydi",
+            "enum" : [ "NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED" ]
+          },
+          "note" : {
+            "type" : "boolean",
+            "description" : "true — ichki eslatma (mijoz koʻrmaydi)"
+          }
+        },
+        "required" : [ "body", "note" ]
+      },
+      "SupportStaff" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountId", "name", "role" ]
+      },
+      "SupportStatusChange" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "status", "version" ]
+      },
+      "SupportTicketDetail" : {
+        "type" : "object",
+        "properties" : {
+          "companyStatus" : {
+            "type" : "string",
+            "description" : "Kompaniya holati (ACTIVE, TRIAL, SUSPENDED …)"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessage"
+            }
+          },
+          "requesterContact" : {
+            "type" : "string"
+          },
+          "ticket" : {
+            "$ref" : "#/components/schemas/SupportTicketRow"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "companyStatus", "messages", "ticket", "version" ]
+      },
+      "SupportTicketList" : {
+        "type" : "object",
+        "properties" : {
+          "counts" : {
+            "$ref" : "#/components/schemas/SupportCounts"
+          },
+          "tickets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportTicketRow"
+            }
+          }
+        },
+        "required" : [ "counts", "tickets" ]
+      },
+      "SupportTicketRow" : {
+        "type" : "object",
+        "properties" : {
+          "assigneeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "assigneeName" : {
+            "type" : "string"
+          },
+          "channel" : {
+            "type" : "string",
+            "enum" : [ "ERP", "PHONE", "EMAIL", "TELEGRAM", "OTHER" ]
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "firstResponseAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "firstResponseDueAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "priority" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          },
+          "requesterName" : {
+            "type" : "string"
+          },
+          "sla" : {
+            "type" : "string",
+            "description" : "OK, SOON (30 daqiqadan kam), OVERDUE, MET (muddatida javob), LATE (kech javob), NONE (javobsiz yopilgan)",
+            "enum" : [ "OK", "SOON", "OVERDUE", "MET", "LATE", "NONE" ]
+          },
+          "slaMinutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Javob berilmagan ochiq murojaat: muddatgacha daqiqa (manfiy — oʻtib ketgan); boshqa holatda 0"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED" ]
+          },
+          "subject" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "channel", "companyId", "companyName", "createdAt", "firstResponseDueAt", "id", "lastMessageAt", "priority", "requesterName", "sla", "slaMinutes", "status", "subject" ]
       },
       "SystemErrorGroup" : {
         "type" : "object",

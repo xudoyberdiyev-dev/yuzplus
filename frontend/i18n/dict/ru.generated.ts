@@ -20,6 +20,7 @@ import m_dictionaries from "@/messages/ru/dictionaries.json";
 import m_director from "@/messages/ru/director.json";
 import m_employees from "@/messages/ru/employees.json";
 import m_expectedReceipts from "@/messages/ru/expectedReceipts.json";
+import m_helpdesk from "@/messages/ru/helpdesk.json";
 import m_home from "@/messages/ru/home.json";
 import m_integrations from "@/messages/ru/integrations.json";
 import m_inventoryCounts from "@/messages/ru/inventoryCounts.json";
@@ -89,6 +90,7 @@ export const ru = {
   "director": m_director,
   "employees": m_employees,
   "expectedReceipts": m_expectedReceipts,
+  "helpdesk": m_helpdesk,
   "home": m_home,
   "integrations": m_integrations,
   "inventoryCounts": m_inventoryCounts,

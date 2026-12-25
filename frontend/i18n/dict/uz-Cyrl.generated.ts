@@ -20,6 +20,7 @@ import m_dictionaries from "@/messages/uz-Cyrl/dictionaries.json";
 import m_director from "@/messages/uz-Cyrl/director.json";
 import m_employees from "@/messages/uz-Cyrl/employees.json";
 import m_expectedReceipts from "@/messages/uz-Cyrl/expectedReceipts.json";
+import m_helpdesk from "@/messages/uz-Cyrl/helpdesk.json";
 import m_home from "@/messages/uz-Cyrl/home.json";
 import m_integrations from "@/messages/uz-Cyrl/integrations.json";
 import m_inventoryCounts from "@/messages/uz-Cyrl/inventoryCounts.json";
@@ -89,6 +90,7 @@ export const uzCyrl = {
   "director": m_director,
   "employees": m_employees,
   "expectedReceipts": m_expectedReceipts,
+  "helpdesk": m_helpdesk,
   "home": m_home,
   "integrations": m_integrations,
   "inventoryCounts": m_inventoryCounts,

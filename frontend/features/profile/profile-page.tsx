@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpdeskLinkCard } from "@/features/helpdesk/helpdesk-page";
 import { ArrowUpRight, CircleAlert, CircleCheck, Grid3x3, Info, KeyRound, Monitor, Moon, Pencil, Smartphone, Sun } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -78,6 +79,7 @@ export function ProfilePage() {
         </div>
         <div className="flex flex-col gap-4">
           <SessionsCard />
+          <HelpdeskLinkCard />
           <ActionsCard />
         </div>
       </div>
