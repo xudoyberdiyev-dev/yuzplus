@@ -2607,6 +2607,14 @@ class OrderIT {
         send(post("/api/orders/" + o1 + "/cancel"), keeper, "{\"reason\":\"Kech\"}").andExpect(status().isConflict());
         assertThatThrownBy(() -> jdbc.sql("UPDATE sale SET total = 1 WHERE order_id = :o").param("o", o1).update()).hasMessageContaining("oʻzgarmaydi");
 
+        // «Muammo bor»: boshqa haydovchi (bu buyurtma uning reysida emas) — holatni ochmaydigan 404; oʻz reysidagi — qabul
+        Cookie otherDriver = loginAs("DRIVER", p.branchId());
+        send(post("/api/orders/" + o1 + "/issues"), otherDriver, "{\"reason\":\"DAMAGED\"}")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("error.notFound"));
+        send(post("/api/orders/999999999/issues"), otherDriver, "{\"reason\":\"DAMAGED\"}")
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("error.notFound"));
+        send(post("/api/orders/" + o1 + "/issues"), driverSession, "{\"reason\":\"DAMAGED\"}").andExpect(status().isCreated());
+
         // Yetkazildi: rasm majburiy, naqd ≤ summa; reys yakuni — naqd bor → «Qaytish kutilmoqda»
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{}").andExpect(jsonPath("$.code").value("trip.photoRequired"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
@@ -2628,6 +2636,16 @@ class OrderIT {
                 .andExpect(status().isCreated());
         assertThat(jdbc.sql("SELECT content_type FROM delivery_photo WHERE stop_id = :s AND kind = 'SIGNATURE'").param("s", stop)
                 .query(String.class).single()).isEqualTo("image/png");
+        // Bitta manzilga koʻpi bilan 10 ta rasm
+        for (int i = 0; i < 8; i++) {
+            jdbc.sql("""
+                    INSERT INTO delivery_photo (stop_id, content_type, size_bytes, data, kind, created_by)
+                    VALUES (:s, 'image/jpeg', 1, '\\x01', 'SIGNATURE', :by)""").param("s", stop).param("by", driver).update();
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/trips/" + trip + "/stops/" + stop + "/photos")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", JPEG))
+                        .with(csrf()).cookie(driverSession))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("trip.stopPhotoTooMany"));
         send(post("/api/trips/" + trip + "/stops/" + stop + "/deliver"), driverSession, "{\"cash\":\"5000\"}")
                 .andExpect(jsonPath("$.code").value("trip.payOver"));
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.code").value("trip.stopsOpen"));
