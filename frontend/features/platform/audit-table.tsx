@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, History } from "lucide-react";
+import { CircleAlert, History, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,16 @@ import { formatDateTime } from "@/lib/format";
 import { auditActionKey, isAuditWarning, type AuditRow } from "./api";
 
 /** Platforma auditi jadvali (karta va «Audit» sahifasi uchun umumiy). */
-export function AuditTable({ rows, showCompany }: { rows: AuditRow[]; showCompany: boolean }) {
+export function AuditTable({
+  rows,
+  showCompany,
+  showIntegrity = false,
+}: {
+  rows: AuditRow[];
+  showCompany: boolean;
+  /** SA6-1: «Yaxlitlik» ustuni (audit jurnali sahifasi) */
+  showIntegrity?: boolean;
+}) {
   const t = useTranslations("platform");
   if (rows.length === 0) return <EmptyState icon={History} title={t("auditEmptyTitle")} description={t("auditEmptyText")} />;
   return (
@@ -22,6 +31,7 @@ export function AuditTable({ rows, showCompany }: { rows: AuditRow[]; showCompan
           {showCompany ? <th className="px-[16px] py-[10px] font-medium">{t("colCompany")}</th> : null}
           <th className="px-[16px] py-[10px] font-medium">{t("auditColDetails")}</th>
           <th className="px-[16px] py-[10px] font-medium">{t("auditColIp")}</th>
+          {showIntegrity ? <th className="px-[16px] py-[10px] font-medium">{t("auditColIntegrity")}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -54,6 +64,19 @@ export function AuditTable({ rows, showCompany }: { rows: AuditRow[]; showCompan
               ) : null}
               <td className="px-[16px] py-[10px] text-text-secondary">{r.details ?? "—"}</td>
               <td className="px-[16px] py-[10px] text-text-secondary tabular-nums">{r.ip ?? "—"}</td>
+              {showIntegrity ? (
+                <td className="px-[16px] py-[10px] whitespace-nowrap">
+                  {r.intact ? (
+                    <Badge tone="success" icon={ShieldCheck}>
+                      {t("auditIntact")}
+                    </Badge>
+                  ) : (
+                    <Badge tone="danger" icon={ShieldAlert}>
+                      {t("auditTampered")}
+                    </Badge>
+                  )}
+                </td>
+              ) : null}
             </tr>
           );
         })}

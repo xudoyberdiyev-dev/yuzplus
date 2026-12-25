@@ -863,6 +863,8 @@ class Receipts {
         if (h.status() != ReceiptStatus.POSTED && !canCancel) {
             throw YuzplusException.forbidden("receipt.cancelForbidden");
         }
+        // MK2: qoldiq va kodlar oʻzgaradi — markirovkadagi «kodsiz qoldiq» qulfi (qoldiq qulflaridan oldin)
+        markingCodes.lockUncodedForReceipt(id);
         if (h.status() != ReceiptStatus.DRAFT) {
             boolean used = jdbc.sql("""
                     SELECT EXISTS (SELECT 1 FROM stock_move m

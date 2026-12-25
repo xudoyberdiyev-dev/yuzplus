@@ -1101,4 +1101,588 @@ class MarkingCodeRegistryIT {
         assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
         assertThat(codeStatus(a.gtin(), s2)).isEqualTo("SHIPPED_CUSTOMER");
     }
+
+    // ---------------------------------------------------------------- MK2: qatʼiy rejim va kodlar qoldigʻi
+
+    /** Takrorlanmaydigan quti (SSCC) kodi: GS1 nazorat raqami bilan. */
+    private static String sscc() {
+        String body = "0478001" + String.format("%010d", ThreadLocalRandom.current().nextLong(10_000_000_000L));
+        int sum = 0;
+        for (int i = 0; i < body.length(); i++) {
+            int d = body.charAt(i) - '0';
+            sum += ((body.length() - i) % 2 == 1) ? d * 3 : d;
+        }
+        return "00" + body + ((10 - sum % 10) % 10);
+    }
+
+    private void strictCodes(boolean on) {
+        jdbc.sql("UPDATE app_setting SET value = :v WHERE key = 'markingStrictCodes'").param("v", on ? 1 : 0).update();
+    }
+
+    private long activeMarks(long order) {
+        return jdbc.sql("SELECT count(*) FROM sales_order_mark WHERE order_id = :o AND status = 'ACTIVE'").param("o", order)
+                .query(Long.class).single();
+    }
+
+    /** Dona kodining faol buyurtmalardagi soni (bitta kod ikki buyurtmaga tushmasin). */
+    private long activeMarksOf(String gtin, String serial) {
+        return jdbc.sql("SELECT count(*) FROM sales_order_mark WHERE gtin = :g AND serial = :s AND status = 'ACTIVE'")
+                .param("g", gtin).param("s", serial).query(Long.class).single();
+    }
+
+    @Test
+    void strictModeRejectsUnregisteredBeyondUncodedStockAndForeignWarnsOnlyWhenOff() throws Exception {
+        Place p = place();
+        Place q = place();
+        Product a = product("MK Qatʼiy " + UUID.randomUUID().toString().substring(0, 4));
+        Product plain = product("MK Kodsiz " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        // Qoldiq 4: 3 tasi kod bilan, 1 tasi kodsiz (MK1 dan oldingi qoldiq kabi)
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "ST-1", 4);
+        long docQ = receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "ST-Q", 1);
+        long docPlain = receipt(p, purchaser.cookie(), keeper.cookie(), plain.id(), "ST-P", 2);
+        String s1 = serial();
+        String s2 = serial();
+        String s3 = serial();
+        String sq = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s3)).andExpect(status().isCreated());
+        add(docQ, keeperQ.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        long plainBatch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", docPlain).query(Long.class).single();
+        // Kodsiz qoldiq — 1 (hisobotda ham)
+        mvc.perform(get("/api/marking/code-balance").param("branchId", String.valueOf(p.branchId())).param("q", "MK Qatʼiy")
+                        .cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.productId == " + a.id() + ")].withoutCodes").value(org.hamcrest.Matchers.contains(1)));
+
+        strictCodes(true);
+        try {
+            Login marker = loginAs("MARKER", p.branchId());
+            long o1 = markingOrder(p, a, batch, marker, 3);
+            // Kodsiz dona qolgan — reyestrda yoʻq kod oʻtadi (ogohlantirish bilan), naqd buyurtma kodlari — «Zaxira kodlar»ga
+            scan(o1, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.warning").value("marking.notInRegistry"))
+                    .andExpect(jsonPath("$.work.lines[0].owner").value("RESERVE"));
+            // Hisobotdagi «Kodsiz qoldiq» = qatʼiy hisob: reyestrda yoʻq faol buyurtma kodi ham ayiriladi (0 — keyingisi rad)
+            mvc.perform(get("/api/marking/code-balance").param("branchId", String.valueOf(p.branchId())).param("q", "MK Qatʼiy")
+                            .cookie(keeper.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[?(@.productId == " + a.id() + ")].withoutCodes").value(org.hamcrest.Matchers.contains(0)))
+                    .andExpect(jsonPath("$.totals.withoutCodes").value(0))
+                    .andExpect(jsonPath("$.total").value(1));
+            // Kodsiz qoldiq tugadi — reyestrda yoʻq kod rad etiladi, kod saqlanmaydi
+            scan(o1, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("marking.strict.notInRegistry"));
+            assertThat(activeMarks(o1)).isEqualTo(1L);
+            // Boshqa filial kodi — rad
+            scan(o1, marker.cookie(), unit(a.gtin(), sq)).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("marking.strict.mismatch"));
+            assertThat(codeStatus(a.gtin(), sq)).isEqualTo("IN_STOCK");
+            // Reyestrdagi kod — oʻtadi; ikki marta skanerlash — rad, holat oʻzgarmaydi
+            scan(o1, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
+            scan(o1, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict());
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
+            assertThat(activeMarksOf(a.gtin(), s1)).isEqualTo(1L);
+
+            Login marker2 = loginAs("MARKER", p.branchId());
+            long o2 = markingOrder(p, a, batch, marker2, 1);
+            jdbc.sql("UPDATE sales_order SET payment_type = 'TRANSFER' WHERE id = :o").param("o", o2).update();
+            // Boshqa buyurtmadagi kod — ikkinchi buyurtmaga tushmaydi
+            scan(o2, marker2.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict());
+            assertThat(activeMarksOf(a.gtin(), s1)).isEqualTo(1L);
+            // Perechisleniye — «Mijoz nomiga» (qatʼiy rejim kodlar egasini oʻzgartirmaydi)
+            scan(o2, marker2.cookie(), unit(a.gtin(), s2)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.work.lines[0].owner").value("CUSTOMER"));
+
+            // Kodi umuman kiritilmagan dori — butun qoldiq kodsiz, qatʼiy rejimda ham oʻtadi (ogohlantirishsiz)
+            Login marker3 = loginAs("MARKER", p.branchId());
+            long o3 = markingOrder(p, plain, plainBatch, marker3, 1);
+            scan(o3, marker3.cookie(), unit(plain.gtin(), serial())).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.warning").doesNotExist());
+        } finally {
+            strictCodes(false);
+        }
+
+        // Oʻchiq — MK1 ogohlantirish rejimi: reyestrda yoʻq kod ham, boshqa filial kodi ham qabul qilinadi
+        Login marker4 = loginAs("MARKER", p.branchId());
+        long o4 = markingOrder(p, a, batch, marker4, 2);
+        scan(o4, marker4.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.warning").value("marking.notInRegistry"));
+        scan(o4, marker4.cookie(), unit(a.gtin(), sq)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
+    }
+
+    @Test
+    void strictModeRejectsReturnedForeignAndReserveCodesAndBoxes() throws Exception {
+        Place p = place();
+        Place q = place();
+        Product a = product("MK Qatʼiy qaytgan " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SR-1", 3);
+        long docQ = receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "SR-Q", 1);
+        String returned = serial();
+        String reserve = serial();
+        String moved = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), returned)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), reserve)).andExpect(status().isCreated());
+        add(docQ, keeperQ.cookie(), unit(a.gtin(), moved)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        // Mijozdan qaytgan va «Zaxira kodlarga» chiqqan (bekor qilinib qaytgan) qadoqlar; `moved` — boshqa filialdan koʻchirilgan qadoq
+        jdbc.sql("UPDATE marking_code SET status = 'RETURNED' WHERE gtin = :g AND serial = :s").param("g", a.gtin()).param("s", returned)
+                .update();
+        jdbc.sql("UPDATE marking_code SET status = 'SHIPPED_RESERVE' WHERE gtin = :g AND serial = :s").param("g", a.gtin())
+                .param("s", reserve).update();
+        strictCodes(true);
+        try {
+            Login marker = loginAs("MARKER", p.branchId());
+            long o = markingOrder(p, a, batch, marker, 3);
+            // Quti kodi — qatʼiy rejimda rad, saqlanmaydi
+            scan(o, marker.cookie(), sscc()).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("marking.strict.box"));
+            assertThat(activeMarks(o)).isZero();
+            // Boshqa filial / holatdagi kod — qatʼiy rejimda rad (aylanib oʻtish yoʻli boʻlmasin), saqlanmaydi, holat oʻzgarmaydi
+            for (String s : List.of(returned, moved, reserve)) {
+                scan(o, marker.cookie(), unit(a.gtin(), s)).andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("marking.strict.mismatch"));
+            }
+            // Fayldan yuklashda ham xuddi shunday
+            String csv = "kod\n" + unit(a.gtin(), moved) + "\n";
+            var file = new MockMultipartFile("file", "qatiy.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+            mvc.perform(multipart("/api/marking/orders/" + o + "/import").file(file).param("apply", "true").with(csrf())
+                            .cookie(marker.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rejected").value(1))
+                    .andExpect(jsonPath("$.rows[0].errorCode").value("marking.strict.mismatch"));
+            assertThat(activeMarks(o)).isZero();
+            assertThat(codeStatus(a.gtin(), returned)).isEqualTo("RETURNED");
+            assertThat(codeStatus(a.gtin(), moved)).isEqualTo("IN_STOCK");
+            assertThat(codeStatus(a.gtin(), reserve)).isEqualTo("SHIPPED_RESERVE");
+        } finally {
+            strictCodes(false);
+        }
+    }
+
+    @Test
+    void strictModeFileImportPreviewAndApply() throws Exception {
+        Place p = place();
+        Product a = product("MK Qatʼiy fayl " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        // Qoldiq 2: 1 tasi kod bilan, 1 tasi kodsiz
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SF-1", 2);
+        String s1 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        String u1 = serial();
+        String u2 = serial();
+        String csv = "kod\n" + unit(a.gtin(), u1) + "\n" + unit(a.gtin(), s1) + "\n" + unit(a.gtin(), u2) + "\n" + sscc() + "\n";
+        strictCodes(true);
+        try {
+            Login marker = loginAs("MARKER", p.branchId());
+            long o = markingOrder(p, a, batch, marker, 4);
+            for (boolean apply : new boolean[] {false, true}) {
+                var file = new MockMultipartFile("file", "qatiy.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+                mvc.perform(multipart("/api/marking/orders/" + o + "/import").file(file).param("apply", String.valueOf(apply)).with(csrf())
+                                .cookie(marker.cookie()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.accepted").value(2))
+                        .andExpect(jsonPath("$.rejected").value(2))
+                        .andExpect(jsonPath("$.rows[0].warning").value("marking.notInRegistry"))
+                        .andExpect(jsonPath("$.rows[1].ok").value(true))
+                        .andExpect(jsonPath("$.rows[2].errorCode").value("marking.strict.notInRegistry"))
+                        .andExpect(jsonPath("$.rows[3].errorCode").value("marking.strict.box"));
+                if (!apply) {
+                    // Oldindan koʻrish — hech narsa saqlanmaydi
+                    assertThat(activeMarks(o)).isZero();
+                    assertThat(codeStatus(a.gtin(), s1)).isEqualTo("IN_STOCK");
+                }
+            }
+            assertThat(activeMarks(o)).isEqualTo(2L);
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
+        } finally {
+            strictCodes(false);
+        }
+    }
+
+    @Test
+    void strictSettingWithoutNewFeaturesKeepsMk1Behaviour() throws Exception {
+        Place p = place();
+        Product a = product("MK Qatʼiy kalitsiz " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SK-1", 1);
+        String s1 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        Login marker = loginAs("MARKER", p.branchId());
+        long o = markingOrder(p, a, batch, marker, 3);
+        strictCodes(true);
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        try {
+            // Kodsiz qoldiq yoʻq, lekin kalit oʻchiq — reyestrga tegilmaydi, notanish kod ham, quti ham qabul qilinadi
+            scan(o, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
+            scan(o, marker.cookie(), sscc()).andExpect(status().isOk());
+            scan(o, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isOk()).andExpect(jsonPath("$.warning").doesNotExist());
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("IN_STOCK");
+            assertThat(activeMarks(o)).isEqualTo(3L);
+        } finally {
+            strictCodes(false);
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'new_features'").update();
+        }
+    }
+
+    @Test
+    void strictModeFinishRechecksCodesAcceptedWhileOff() throws Exception {
+        Place p = place();
+        Place q = place();
+        Product a = product("MK Qatʼiy yakun " + UUID.randomUUID().toString().substring(0, 4));
+        jdbc.sql("UPDATE product SET per_pack = 1 WHERE id = :p").param("p", a.id()).update();
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        // Qoldiq 3: 1 tasi kod bilan, 2 tasi kodsiz
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SY-1", 3);
+        long docQ = receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "SY-Q", 1);
+        add(doc, keeper.cookie(), unit(a.gtin(), serial())).andExpect(status().isCreated());
+        String sq = serial();
+        add(docQ, keeperQ.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        Login marker = loginAs("MARKER", p.branchId());
+        long o = markingOrder(p, a, batch, marker, 3);
+        // Rejim oʻchiq: 2 ta reyestrda yoʻq kod (kodsiz qoldiq — 2, joriy hisobda 1 tasi ortiqcha) va boshqa filial kodi — ogohlantirish
+        scan(o, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk());
+        scan(o, marker.cookie(), unit(a.gtin(), serial())).andExpect(status().isOk());
+        scan(o, marker.cookie(), unit(a.gtin(), sq)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.warning").value("marking.registryMismatch"));
+        mvc.perform(get("/api/marking/orders/" + o + "/verify-export").cookie(marker.cookie())).andExpect(status().isOk());
+        strictCodes(true);
+        try {
+            // Rejim yoqildi — yakunlashda qayta tekshiruv: boshqa filial kodi + kodsiz qoldiqdan ortiq reyestrsiz kod
+            mvc.perform(post("/api/marking/orders/" + o + "/finish").with(csrf()).cookie(marker.cookie())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("marking.strict.finish"));
+        } finally {
+            strictCodes(false);
+        }
+        // Rejim oʻchiq — eski xatti-harakat: yakunlanadi
+        mvc.perform(post("/api/marking/orders/" + o + "/finish").with(csrf()).cookie(marker.cookie())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"verified\":true}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :o").param("o", o).query(String.class).single())
+                .isEqualTo("CHECKING");
+    }
+
+    /** Markirovkadagi «kodsiz qoldiq» qulfini boshqa tranzaksiyada ushlab turib, {@code action} shu qulfni kutishini tekshiradi. */
+    private void waitsForUncodedLock(long branchId, long productId, Callable<Integer> action, int expected) throws Exception {
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService pool = TestTenants.pool(2);
+        try {
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(t -> {
+                jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('marking-uncoded:' || :b || ':' || :p)::bigint # yuzplus_lock_salt())")
+                        .param("b", branchId).param("p", productId).query((rs, n) -> 1).list();
+                held.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(held.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            Future<Integer> f = pool.submit(action);
+            Thread.sleep(700);
+            assertThat(f.isDone()).as("qulf boʻshaguncha kutadi").isFalse();
+            release.countDown();
+            holder.get();
+            assertThat(f.get()).isEqualTo(expected);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void strictModeReceiptCodeAddAndCancelTakeUncodedLock() throws Exception {
+        Place p = place();
+        Product a = product("MK Qatʼiy kirim qulf " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SL-1", 2);
+        strictCodes(true);
+        try {
+            waitsForUncodedLock(p.branchId(), a.id(),
+                    () -> add(doc, keeper.cookie(), unit(a.gtin(), serial())).andReturn().getResponse().getStatus(), 201);
+            waitsForUncodedLock(p.branchId(), a.id(),
+                    () -> mvc.perform(post("/api/receipts/" + doc + "/cancel").with(csrf()).cookie(manager.cookie())
+                                    .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"IT: qulf\"}"))
+                            .andReturn().getResponse().getStatus(), 200);
+        } finally {
+            strictCodes(false);
+        }
+    }
+
+    @Test
+    void strictModeParallelMarkersNeverShareCodeOrLastUncodedUnit() throws Exception {
+        Place p = place();
+        Product a = product("MK Qatʼiy parallel " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        // Qoldiq 3: 2 tasi kod bilan, 1 tasi kodsiz
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "SP-1", 3);
+        String s1 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), serial())).andExpect(status().isCreated());
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        Login m1 = loginAs("MARKER", p.branchId());
+        Login m2 = loginAs("MARKER", p.branchId());
+        long o1 = markingOrder(p, a, batch, m1, 2);
+        long o2 = markingOrder(p, a, batch, m2, 2);
+        strictCodes(true);
+        try {
+            // 1) bitta reyestr kodi ikki buyurtmaga parallel; 2) oxirgi kodsiz dona uchun ikki xil reyestrda yoʻq kod
+            String[][] rounds = {{unit(a.gtin(), s1), unit(a.gtin(), s1)}, {unit(a.gtin(), serial()), unit(a.gtin(), serial())}};
+            for (String[] codes : rounds) {
+                CountDownLatch go = new CountDownLatch(1);
+                ExecutorService pool = TestTenants.pool(2);
+                try {
+                    Future<Integer> f1 = pool.submit(() -> {
+                        go.await();
+                        return scan(o1, m1.cookie(), codes[0]).andReturn().getResponse().getStatus();
+                    });
+                    Future<Integer> f2 = pool.submit(() -> {
+                        go.await();
+                        return scan(o2, m2.cookie(), codes[1]).andReturn().getResponse().getStatus();
+                    });
+                    go.countDown();
+                    assertThat(List.of(f1.get(), f2.get())).containsExactlyInAnyOrder(200, 409);
+                } finally {
+                    pool.shutdownNow();
+                }
+            }
+            assertThat(activeMarksOf(a.gtin(), s1)).isEqualTo(1L);
+            assertThat(codeStatus(a.gtin(), s1)).isEqualTo("SHIPPED_CUSTOMER");
+            // Har buyurtmada jami 2 faol kod (bittasi reyestrdan, bittasi — yagona kodsiz dona yoki hech narsa)
+            assertThat(activeMarks(o1) + activeMarks(o2)).isEqualTo(2L);
+        } finally {
+            strictCodes(false);
+        }
+    }
+
+    @Test
+    void codeBalanceByBranchAndStatusWithExcelAndBranchScope() throws Exception {
+        Place p = place();
+        Place q = place();
+        String tag = UUID.randomUUID().toString().substring(0, 4);
+        Product a = product("=MK Balans " + tag);
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        Login marker = loginAs("MARKER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "BL-1", 5);
+        receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "BL-Q", 2);
+        String s1 = serial();
+        String s2 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), serial())).andExpect(status().isCreated());
+        jdbc.sql("UPDATE marking_code SET status = 'RESERVED' WHERE gtin = :g AND serial = :s").param("g", a.gtin()).param("s", s2).update();
+        long batch = jdbc.sql("SELECT batch_id FROM receipt_line WHERE receipt_id = :r").param("r", doc).query(Long.class).single();
+        long order = markingOrder(p, a, batch, marker, 1);
+        scan(order, marker.cookie(), unit(a.gtin(), s1)).andExpect(status().isOk());
+
+        // Filial p: qoldiq 5 = omborda 1 + zaxirada 1 + markirovkada 1 + kodsiz 2; filial q: kodi yoʻq, qoldiq 2 — butunlay kodsiz
+        Login director = loginAs("DIRECTOR", null);
+        String selP = "$.items[?(@.productId == " + a.id() + " && @.branchId == " + p.branchId() + ")].";
+        String selQ = "$.items[?(@.productId == " + a.id() + " && @.branchId == " + q.branchId() + ")].";
+        mvc.perform(get("/api/marking/code-balance").param("q", tag).param("size", "200").cookie(director.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(selP + "stockQty").value(org.hamcrest.Matchers.contains(5)))
+                .andExpect(jsonPath(selP + "inStock").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(selP + "reserved").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(selP + "marked").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(selP + "withoutCodes").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(selP + "excess").value(org.hamcrest.Matchers.contains(0)))
+                .andExpect(jsonPath(selQ + "stockQty").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(selQ + "withoutCodes").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath("$.totals.withoutCodes").value(4));
+        // Filial xodimi — faqat oʻz filiali; boshqa filialni soʻrasa — 403
+        mvc.perform(get("/api/marking/code-balance").param("q", tag).cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].branchId").value((int) p.branchId()));
+        mvc.perform(get("/api/marking/code-balance").param("branchId", String.valueOf(q.branchId())).cookie(keeper.cookie()))
+                .andExpect(status().isForbidden());
+
+        // Excel: sarlavha, «=» bilan boshlangan nom — quote prefix (formula emas), sonlar — raqamli katak
+        byte[] xlsx = mvc.perform(get("/api/marking/code-balance/export").param("q", tag).cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Dori");
+            var name = sheet.getRow(1).getCell(0);
+            assertThat(name.getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.STRING);
+            assertThat(name.getStringCellValue()).isEqualTo("=MK Balans " + tag);
+            assertThat(name.getCellStyle().getQuotePrefixed()).isTrue();
+            assertThat(sheet.getRow(1).getCell(2).getNumericCellValue()).isEqualTo(5.0);
+            assertThat(sheet.getRow(1).getCell(9).getNumericCellValue()).isEqualTo(2.0);
+            assertThat(sheet.getRow(2).getCell(0).getStringCellValue()).startsWith("Jami");
+        }
+
+        // Kalit oʻchiq — 404/403 (MK1 kabi kalit ortida)
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update();
+        assertThat(mvc.perform(get("/api/marking/code-balance").cookie(keeper.cookie())).andReturn().getResponse().getStatus())
+                .isGreaterThanOrEqualTo(400);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions countScan(long count, Cookie c, String code) throws Exception {
+        return mvc.perform(post("/api/marking/inventory-counts/" + count + "/codes").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + code + "\"}"));
+    }
+
+    @Test
+    void inventoryCountByCodeComparesWithRegistryAndNeverTouchesStock() throws Exception {
+        Place p = place();
+        Place q = place();
+        Product a = product("MK Sanoq " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        Login manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Login managerQ = loginAs("BRANCH_MANAGER", q.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "IC-1", 3);
+        long docQ = receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "IC-Q", 1);
+        String s1 = serial();
+        String s2 = serial();
+        String sq = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        add(docQ, keeperQ.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated());
+        // Shu filialning boshqa ombori
+        Warehouses.Warehouse w2 = tx.execute(t -> warehouses.create(p.branchId(), "MK ombor 2 " + UUID.randomUUID().toString().substring(0, 4),
+                null, Set.of()));
+        Place p2 = new Place(p.branchId(), w2.id(), w2.zones().stream().filter(z -> z.type() == ZoneType.MAIN).findFirst().orElseThrow().id(),
+                w2.zones().stream().filter(z -> z.type() == ZoneType.RECEIVING).findFirst().orElseThrow().id());
+        long doc2 = receipt(p2, purchaser.cookie(), keeper.cookie(), a.id(), "IC-2", 1);
+        String sw = serial();
+        add(doc2, keeper.cookie(), unit(a.gtin(), sw)).andExpect(status().isCreated());
+
+        MvcResult created = mvc.perform(post("/api/inventory-counts").with(csrf()).cookie(manager.cookie()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"warehouseId\":" + p.warehouseId() + ",\"zoneId\":null,\"blind\":false,\"commission\":\"Komissiya\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long count = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        // Qoralamada skanerlanmaydi
+        countScan(count, manager.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("inventory.wrongStatus"));
+        mvc.perform(post("/api/inventory-counts/" + count + "/start").with(csrf()).cookie(manager.cookie())).andExpect(status().isOk());
+
+        countScan(count, manager.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("MATCH"));
+        // Ikki marta — rad
+        countScan(count, manager.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("inventory.codeTwice"));
+        // Boshqa filial kodi — FOREIGN; reyestrda yoʻq — UNKNOWN (dori shtrix-kod boʻyicha topiladi)
+        // Boshqa filial kodi — FOREIGN, oʻsha filial reyestridan dori nomi qaytmaydi
+        countScan(count, manager.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("FOREIGN"))
+                .andExpect(jsonPath("$.productName").doesNotExist());
+        // Shu filialning boshqa omboridagi kod — MATCH emas, FOREIGN (dori jamlanmada koʻrinadi)
+        countScan(count, manager.cookie(), unit(a.gtin(), sw)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("FOREIGN"))
+                .andExpect(jsonPath("$.productName").value(org.hamcrest.Matchers.startsWith("MK Sanoq")));
+        countScan(count, manager.cookie(), unit(a.gtin(), serial())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.result").value("UNKNOWN"))
+                .andExpect(jsonPath("$.productName").value(org.hamcrest.Matchers.startsWith("MK Sanoq")));
+
+        // Parallel bitta kod — bir marta yoziladi
+        String same = unit(a.gtin(), serial());
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = TestTenants.pool(2);
+        try {
+            List<Future<Integer>> fs = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return countScan(count, manager.cookie(), same).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            assertThat(List.of(fs.get(0).get(), fs.get(1).get())).containsExactlyInAnyOrder(201, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        String sel = "$.products[?(@.productId == " + a.id() + ")].";
+        mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(manager.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(sel + "expected").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(sel + "found").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(sel + "missing").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(sel + "unknown").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(sel + "foreign").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$.scannedTotal").value(5))
+                .andExpect(jsonPath("$.missingTotal").value(1))
+                .andExpect(jsonPath("$.missing[0].code").value(org.hamcrest.Matchers.containsString(s2)));
+        // Boshqa filial — koʻrmaydi
+        mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(managerQ.cookie())).andExpect(status().isNotFound());
+        // Qoldiq, sanoq miqdori va reyestr holati oʻzgarmadi
+        assertThat(codeStatus(a.gtin(), s1)).isEqualTo("IN_STOCK");
+        assertThat(codeStatus(a.gtin(), sq)).isEqualTo("IN_STOCK");
+        assertThat(jdbc.sql("SELECT count(*) FROM inventory_count_line WHERE count_id = :c AND counted_qty IS NOT NULL").param("c", count)
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = :p AND branch_id = :b").param("p", a.id())
+                .param("b", p.branchId()).query(Long.class).single()).isEqualTo(4L);
+    }
+
+    @Test
+    void blindCountHidesExpectedAndMissingCodesWithoutOpenCount() throws Exception {
+        Place p = place();
+        Product a = product("MK Koʻr " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login manager = loginAs("BRANCH_MANAGER", p.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "IC-B", 2);
+        String s1 = serial();
+        String s2 = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        MvcResult created = mvc.perform(post("/api/inventory-counts").with(csrf()).cookie(manager.cookie()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"warehouseId\":" + p.warehouseId() + ",\"zoneId\":null,\"blind\":true,\"commission\":\"Komissiya\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long count = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        mvc.perform(post("/api/inventory-counts/" + count + "/start").with(csrf()).cookie(manager.cookie())).andExpect(status().isOk());
+        countScan(count, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("MATCH"));
+
+        // Sanovchi (inventory.count, openCount yoʻq) — faqat skanerlangan kodlar va natijasi
+        String body = mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(keeper.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scannedTotal").value(1))
+                .andExpect(jsonPath("$.scanned[0].result").value("MATCH"))
+                .andExpect(jsonPath("$.missing").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContainPattern("\"(expected|found|missing|missingTotal)\":[0-9]").doesNotContain(s2);
+
+        // inventory.openCount bilan — kutilgan va topilmagan bor
+        String sel = "$.products[?(@.productId == " + a.id() + ")].";
+        mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(manager.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(sel + "expected").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(sel + "missing").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$.missingTotal").value(1))
+                .andExpect(jsonPath("$.missing[0].code").value(org.hamcrest.Matchers.containsString(s2)));
+    }
 }

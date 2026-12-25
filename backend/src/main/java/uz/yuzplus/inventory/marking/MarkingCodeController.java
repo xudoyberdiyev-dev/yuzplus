@@ -6,13 +6,18 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,16 +50,25 @@ import uz.yuzplus.shared.text.Texts;
 @Tag(name = "marking-codes", description = "Kirimdagi markirovka kodlari reyestri")
 class MarkingCodeController {
 
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private final ReceiptMarkingCodes codes;
+    private final MarkingCodeBalance balance;
+    private final CountMarkingCodes countCodes;
     private final CurrentActor currentActor;
     private final Features features;
     private final Texts texts;
+    private final Clock clock;
 
-    MarkingCodeController(ReceiptMarkingCodes codes, CurrentActor currentActor, Features features, Texts texts) {
+    MarkingCodeController(ReceiptMarkingCodes codes, MarkingCodeBalance balance, CountMarkingCodes countCodes, CurrentActor currentActor,
+            Features features, Texts texts, Clock clock) {
         this.codes = codes;
+        this.balance = balance;
+        this.countCodes = countCodes;
         this.currentActor = currentActor;
         this.features = features;
         this.texts = texts;
+        this.clock = clock;
     }
 
     private Actor actor() {
@@ -146,5 +160,54 @@ class MarkingCodeController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
         return codes.stock(actor(), branchId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
+    }
+
+    @GetMapping("/code-balance")
+    @PreAuthorize("hasAuthority('stock.view')")
+    @Operation(summary = "MK2: kodlar qoldigʻi — dori × filial × holat",
+            description = "Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira "
+                    + "kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − "
+                    + "sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham "
+                    + "(butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.")
+    MarkingCodeBalance.CodeBalancePage markingCodeBalance(@RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return balance.page(actor(), branchId, q, Math.max(page, 0), Math.clamp(size, 1, 200));
+    }
+
+    @GetMapping("/code-balance/export")
+    @PreAuthorize("hasAuthority('stock.view')")
+    @Operation(summary = "MK2: kodlar qoldigʻi .xlsx", description = "Roʻyxat bilan bir xil filtr va filial doirasi; sarlavhalar "
+            + "foydalanuvchi tilida, sonlar — raqamli katak, oxirida jami. ≤ 50 000 qator.")
+    void markingCodeBalanceExport(@RequestParam(required = false) Long branchId, @RequestParam(required = false) String q,
+            HttpServletResponse response) throws IOException {
+        MarkingCodeBalance.CodeBalanceExport export = balance.exportRows(actor(), branchId, q);
+        response.setContentType(XLSX);
+        response.setHeader("Content-Disposition",
+                "attachment; filename=\"kodlar-qoldigi-" + LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent"))) + ".xlsx\"");
+        balance.excel(export, Texts.requestLocale(), response.getOutputStream());
+    }
+
+    @GetMapping("/inventory-counts/{id}/codes")
+    @PreAuthorize("hasAnyAuthority('inventory.view', 'inventory.create', 'inventory.count', 'inventory.approve')")
+    @Operation(summary = "MK2: inventarizatsiya kod boʻyicha — solishtiruv",
+            description = "Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/"
+                    + "«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan "
+                    + "va topilmagan kodlar (har biri ≤ 200). Koʻr sanoqda «Sanoq» holatida inventory.openCount boʻlmasa kutilgan/topilmagan "
+                    + "(expected, missing, missingTotal) yuborilmaydi — faqat skanerlangan kodlar va natijasi. Qoldiq va sanoq miqdoriga "
+                    + "tegmaydi. Filial doirasida.")
+    CountMarkingCodes.CountCodes inventoryCountCodes(@PathVariable long id, Authentication auth) {
+        boolean canSeeBook = auth.getAuthorities().stream().anyMatch(a -> "inventory.openCount".equals(a.getAuthority()));
+        return countCodes.view(actor(), id, canSeeBook);
+    }
+
+    @PostMapping("/inventory-counts/{id}/codes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventory.count')")
+    @Operation(summary = "MK2: inventarizatsiyada bitta kod (skaner)",
+            description = "Faqat «Sanoq» holatida; GS1 dona kodi; shu inventarizatsiyada takror — 409. Natija: MATCH — shu filialda "
+                    + "«Omborda»/«Zaxirada», FOREIGN — boshqa filial yoki chiqib ketgan, UNKNOWN — reyestrda yoʻq. Qoldiqqa tegmaydi.")
+    CountMarkingCodes.CountCodeScanned inventoryCountCodeScan(@PathVariable long id, @Valid @RequestBody MarkCodeAddRequest r) {
+        return countCodes.scan(actor(), id, r.code());
     }
 }
