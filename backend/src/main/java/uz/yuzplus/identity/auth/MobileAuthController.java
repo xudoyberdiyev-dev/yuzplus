@@ -89,6 +89,7 @@ class MobileAuthController {
     @Operation(summary = "Vaqtinchalik parol bilan kirib, yangi parol oʻrnatish va token olish (faqat haydovchi)")
     MobileLoginResponse password(@Valid @RequestBody MobilePasswordRequest body, HttpServletRequest request) {
         return TenantContext.callAs(directory.forLogin(AuthService.normalizeLogin(body.login())), () -> {
+            features.require(CompanyModule.DRIVER_APP);
             var issued = tokens.loginWithNewPassword(body.login(), body.currentPassword(), body.newPassword(), body.device());
             var p = (YuzplusPrincipal) issued.authentication().getPrincipal();
             noSession(request);
