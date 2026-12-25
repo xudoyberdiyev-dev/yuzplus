@@ -53,6 +53,8 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can, canAny } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
+import { InventoryCountCodes } from "./count-codes";
+import { canScanCountCodes, countCodesShown } from "./count-codes-model";
 import { useBranchList, useWarehouses } from "@/features/organization/api";
 import { Steps } from "@/features/payments/payment-doc-page";
 import { describeError } from "@/features/setup/form-error";
@@ -93,7 +95,7 @@ import {
   type StartError,
 } from "./doc-model";
 import { InventoryCountStatusBadge } from "./inventory-counts-page";
-import { useExpiryShown } from "@/features/auth/use-feature";
+import { hasFeature, moduleShown, useExpiryShown } from "@/features/auth/use-feature";
 
 const ZONE_ICON: Record<string, LucideIcon> = {
   RECEIVING: PackageOpen,
@@ -1054,6 +1056,13 @@ function WorkDoc({ doc }: { doc: InventoryCountDetail }) {
           </div>
         ) : null}
       </section>
+      {countCodesShown({
+        newFeatures: hasFeature(me.data, "new_features"),
+        markingModule: moduleShown(me.data, "mod_marking"),
+        status: st,
+      }) ? (
+        <InventoryCountCodes countId={doc.id} canScan={canScanCountCodes({ status: st, canCount })} />
+      ) : null}
 
       <Modal
         open={dlg === "post"}

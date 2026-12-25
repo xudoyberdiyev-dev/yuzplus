@@ -319,5 +319,36 @@
     "back": "Hujjatga qaytish",
     "rowsU": "qator",
     "cLocation": "Hudud"
+  },
+  "codes": {
+    "title": "Markirovka kodlari boʻyicha sanoq",
+    "about": "Qadoqlarni skanerlang: har kod kirimda roʻyxatga olingan kodlar bilan solishtiriladi. Bu faqat solishtiruv — sanalgan miqdorni jadvalda alohida kiriting, qoldiq va kodlar holati oʻzgarmaydi.",
+    "progress": "Skanerlangan {scanned} · topilmadi {missing}",
+    "scanLabel": "Markirovka kodi",
+    "scanHint": "Qadoqdagi DataMatrix kodini skanerlang (Enter — saqlash).",
+    "scanFailed": "Kod saqlanmadi. Internetni tekshirib, qayta skanerlang.",
+    "col": {
+      "product": "Dori",
+      "expected": "Kutilgan",
+      "found": "Topildi",
+      "missing": "Topilmadi",
+      "unknown": "Roʻyxatda yoʻq",
+      "foreign": "Boshqa joyniki",
+      "code": "Kod",
+      "result": "Natija"
+    },
+    "result": {
+      "MATCH": "Roʻyxatda bor",
+      "FOREIGN": "Boshqa filial yoki chiqib ketgan",
+      "UNKNOWN": "Kirimda roʻyxatga olinmagan"
+    },
+    "notFound": "Topilmadi",
+    "missingTitle": "Topilmagan kodlar ({n})",
+    "scannedTitle": "Skanerlangan kodlar ({n})",
+    "noMissing": "Kutilgan kodlarning hammasi topildi",
+    "noScanned": "Hali kod skanerlanmagan",
+    "emptyTitle": "Solishtiradigan kod yoʻq",
+    "emptyHint": "Bu ombor kirimlarida inventarizatsiyadagi dorilar uchun kod kiritilmagan. Qadoqni skanerlasangiz — natija shu yerda chiqadi.",
+    "note": "«Kutilgan» — inventarizatsiyadagi dorilarning shu ombor kirimlaridan «Omborda» yoki «Zaxirada» turgan kodlari. «Boshqa joyniki» — kod boshqa filialda yoki allaqachon chiqib ketgan deb turibdi: qadoqni ajratib, Ombor mudiriga xabar bering. Roʻyxatlarda eng koʻpi 200 ta kod koʻrinadi."
   }
 }
