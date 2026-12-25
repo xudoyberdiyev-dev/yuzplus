@@ -73,3 +73,46 @@ tasks.withType<Test> {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
+
+// 26.12: CI’da testlar parallel job’larga boʻlinadi (-PshardCount=2 -PshardIndex=0|1) — 25 daqiqa chegarasi.
+// Har yuqori darajadagi klass (ichki/@Nested klasslari bilan) aniq bitta shard’ga tushadi: nom xeshi mod N.
+// OpenAPI tavsifini yozadigan IT doim 0-shard’da («OpenAPI frontend bilan mosmi» qadami shu job’da).
+// Taqsimot rejasi build/test-shard-plan.txt ga yoziladi — CI agregat job’i toʻliqlik/takrorlanmaslikni tekshiradi.
+val testShardCount = (findProperty("shardCount") as String?)?.toInt() ?: 1
+val testShardIndex = (findProperty("shardIndex") as String?)?.toInt() ?: 0
+require(testShardCount >= 1 && testShardIndex in 0 until testShardCount) {
+    "shardIndex $testShardIndex shardCount $testShardCount oraligʻida emas"
+}
+if (testShardCount > 1) {
+    tasks.named<Test>("test") {
+        val count = testShardCount
+        val index = testShardIndex
+        val pinned = setOf("uz.yuzplus.shared.web.OpenApiSpecExportIT")
+        val shardOf = { className: String ->
+            if (className in pinned) 0 else Math.floorMod(className.hashCode(), count)
+        }
+        val topLevel = { relativePath: String ->
+            relativePath.removeSuffix(".class").substringBefore('$').replace('/', '.')
+        }
+        inputs.property("shardCount", count)
+        inputs.property("shardIndex", index)
+        exclude(
+            Spec<FileTreeElement> { el ->
+                !el.isDirectory && el.name.endsWith(".class") && shardOf(topLevel(el.relativePath.pathString)) != index
+            },
+        )
+        val planFile = layout.buildDirectory.file("test-shard-plan.txt").get().asFile
+        val classDirs = testClassesDirs
+        doFirst {
+            val plan = sortedSetOf<String>()
+            classDirs.asFileTree.visit {
+                if (!isDirectory && name.endsWith(".class")) {
+                    val cls = topLevel(relativePath.pathString)
+                    plan.add("$cls ${shardOf(cls)}")
+                }
+            }
+            planFile.parentFile.mkdirs()
+            planFile.writeText(plan.joinToString("\n", postfix = "\n"))
+        }
+    }
+}
