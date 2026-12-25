@@ -577,14 +577,23 @@ test("10-misol: 1-faktura 11 200 000, 2-faktura 5 600 000; API da notoʻgʻri su
   expect(od.docs.map((d) => cents(d.open))).toEqual([I1, I2]);
   const [n1, n2] = od.docs.map((d) => d.docNumber);
 
-  // Ataylab (API): boʻsh joy, vergul, 3 kasr, harf, boʻsh, juda katta, 0 — 4xx, hujjat yaratilmaydi
+  // Ataylab (API): boʻsh joy / U+00A0 / vergul — Money.parseInput ataylab qabul qiladi (qiymat aynan 8 000 000,00), qoralama bekor qilinadi
+  for (const amount of ["8 000 000.00", "8000000,00", "8\u00a0000\u00a0000,00", "  8000000  "]) {
+    const r = await c.raw("/api/payments/customer", { branchId: branch, customerId: c10, accountId: kassa, amount });
+    expect(r.status, `«${amount}»: ${r.body}`).toBe(201);
+    const p = JSON.parse(r.body) as Payment;
+    expect(cents(p.amount), `«${amount}» → 8 000 000,00`).toBe(PAY10);
+    await c.post(`/api/payments/customer/${p.id}/cancel`, { reason: "Ssenariy-4: format sinovi" });
+  }
+  // 3 kasr, nuqtali minglar, harf, boʻsh, juda katta, 0, manfiy — 4xx, hujjat yaratilmaydi
   const before = (await allPayments(c, c10)).length;
-  for (const amount of ["8 000 000.00", "8000000,00", "8000000.001", "8e6", "", "99999999999999999.99", "0"]) {
+  for (const amount of ["8000000.001", "8.000.000", "8e6", "", "99999999999999999.99", "0", "-8000000"]) {
     const r = await c.raw("/api/payments/customer", { branchId: branch, customerId: c10, accountId: kassa, amount });
     expect(r.status, `«${amount}»: ${r.body}`).toBeGreaterThanOrEqual(400);
     expect(r.status, `«${amount}»: ${r.body}`).toBeLessThan(500);
   }
   expect((await allPayments(c, c10)).length, "notoʻgʻri summa bilan hujjat yaratilmagan").toBe(before);
+  expect(await posted(c, c10), "hali oʻtkazilgan MT yoʻq").toHaveLength(0);
 
   const mt = await apiMt(c, c10, PAY10);
   expect(mt.allocations.map((x) => [x.docNumber, cents(x.amount)])).toEqual([[n1, PAY10]]);
