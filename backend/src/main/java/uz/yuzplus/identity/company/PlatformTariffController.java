@@ -34,7 +34,7 @@ import uz.yuzplus.shared.tenant.Tenants;
 
 /**
  * SA2-1: tariflar (koʻrish), kompaniya tarifini oʻzgartirish va sinovni uzaytirish (docs/v2/SA2-reja.md, Qoidalar «Tariflar va limitlar», «Sinov»).
- * Narxlar faqat {@code tariffs.view} ruxsati borlarga (Qoʻllab-quvvatlash rolida summalar koʻrinmaydi). Tarifni tahrirlash — SA3.
+ * Tariflar roʻyxati — faqat {@code tariffs.view} ruxsati borlarga (SA1 matritsasi: Qoʻllab-quvvatlashda yoʻq). Tarifni tahrirlash — SA3.
  */
 @RestController
 @RequestMapping("/api/platform")
@@ -76,7 +76,7 @@ class PlatformTariffController {
     }
 
     @GetMapping("/tariffs")
-    @PreAuthorize("@platformAdmins.can('companies.view')")
+    @PreAuthorize("@platformAdmins.can('tariffs.view')")
     @Operation(summary = "SA2: tariflar", description = "Limitlar va modullar; narxlar faqat «tariffs.view» ruxsati bilan.")
     List<TariffRow> tariffs() {
         boolean prices = admins.can("tariffs.view");

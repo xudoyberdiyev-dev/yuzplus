@@ -67,7 +67,7 @@ class PlatformCompanyExport {
     }
 
     @GetMapping("/companies/export")
-    @PreAuthorize("@platformAdmins.can('companies.view')")
+    @PreAuthorize("@platformAdmins.can('companies.export')")
     @Operation(summary = "SA2-3: kompaniyalar .xlsx", description = "Roʻyxat filtrlari bilan: q (nomi yoki STIR), status, tariff, industry.")
     void export(@RequestParam(required = false) String q, @RequestParam(required = false) String status,
             @RequestParam(required = false) String tariff, @RequestParam(required = false) String industry, HttpServletRequest request,
