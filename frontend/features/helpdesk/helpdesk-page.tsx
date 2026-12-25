@@ -206,7 +206,7 @@ function Conversation({ id }: { id: number }) {
           ) : (
             <li key={m.id} className={cn("flex flex-col gap-1", m.kind === "STAFF" ? "items-start" : "items-end")}>
               <span className="text-caption text-text-secondary">
-                {m.kind === "STAFF" ? t("staff", { name: m.authorName ?? "" }) : (m.authorName ?? "")} ·{" "}
+                {m.kind === "STAFF" ? (m.authorName ? t("staff", { name: m.authorName }) : t("staffNoName")) : (m.authorName ?? "")} ·{" "}
                 {formatDateTime(new Date(m.createdAt))}
               </span>
               <div

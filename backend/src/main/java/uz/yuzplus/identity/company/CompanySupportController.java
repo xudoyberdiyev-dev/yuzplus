@@ -20,6 +20,7 @@ import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
 import uz.yuzplus.shared.tenant.TenantContext;
+import uz.yuzplus.shared.web.RateLimits;
 
 /**
  * SA5-1: kompaniya ichidan «Yordam» — 100+ qoʻllab-quvvatlashga murojaat yuborish va javobni koʻrish («Yangi imkoniyatlar» kaliti ortida).
@@ -39,8 +40,14 @@ class CompanySupportController {
     private final Features features;
     private final CurrentActor current;
     private final JdbcClient jdbc;
+    private final RateLimits limits;
 
-    CompanySupportController(PlatformSupport support, Features features, CurrentActor current, JdbcClient jdbc) {
+    /** Xodim boʻyicha daqiqalik chegaralar. */
+    static final int CREATE_PER_MINUTE = 5;
+    static final int MESSAGE_PER_MINUTE = 30;
+
+    CompanySupportController(PlatformSupport support, Features features, CurrentActor current, JdbcClient jdbc, RateLimits limits) {
+        this.limits = limits;
         this.support = support;
         this.features = features;
         this.current = current;
@@ -68,6 +75,7 @@ class CompanySupportController {
     @Operation(summary = "SA5-1: murojaat yuborish", description = "Kanal — ERP, ustuvorlik — Oʻrta (qoʻllab-quvvatlash xodimi oʻzgartiradi).")
     PlatformSupportController.SupportCreated create(@Valid @RequestBody NewCompanyTicket body) {
         Actor a = actor();
+        limit("support-create", a, CREATE_PER_MINUTE, false);
         return new PlatformSupportController.SupportCreated(
                 support.companyCreate(company(), a.employeeId(), name(a), body.subject(), body.body()));
     }
@@ -77,7 +85,15 @@ class CompanySupportController {
     @Operation(summary = "SA5-1: murojaatga yozish", description = "Kutish yoki hal qilingan murojaat — «Jarayonda»ga qaytadi; yopilgan — 409.")
     void message(@PathVariable long id, @Valid @RequestBody CompanyTicketMessage body) {
         Actor a = actor();
+        limit("support-message", a, MESSAGE_PER_MINUTE, true);
         support.companyMessage(company(), id, a.employeeId(), name(a), body.body());
+    }
+
+    /** Daqiqalik (xodim) va kunlik (kompaniya) chegara — oshsa 429. */
+    private void limit(String bucket, Actor a, int perMinute, boolean messages) {
+        if (!limits.tryAcquire(bucket, String.valueOf(a.employeeId()), perMinute) || support.companyDailyExceeded(company(), messages)) {
+            throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "support.tooMany");
+        }
     }
 
     private Actor actor() {
