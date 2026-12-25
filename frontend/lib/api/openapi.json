@@ -15690,7 +15690,7 @@
     },
     "/api/platform/audit" : {
       "get" : {
-        "description" : "Super admin amallari, yangidan eskiga; beforeId — sahifalash.",
+        "description" : "Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi).",
         "operationId" : "audit",
         "parameters" : [ {
           "in" : "query",
@@ -15717,6 +15717,36 @@
             "format" : "int32",
             "default" : 50
           }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "actions",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -15731,6 +15761,26 @@
           }
         },
         "summary" : "Platforma auditi",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/audit/integrity" : {
+      "get" : {
+        "description" : "Barcha yozuvlar xeshi qayta hisoblanadi (SHA-256) va oldingi yozuvga bogʻlanishi tekshiriladi.",
+        "operationId" : "auditIntegrity",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AuditIntegrity"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-1: audit zanjirini tekshirish",
         "tags" : [ "platform" ]
       }
     },
@@ -30955,6 +31005,34 @@
           }
         },
         "required" : [ "branches", "categories", "employees", "entityTypes" ]
+      },
+      "AuditIntegrity" : {
+        "type" : "object",
+        "properties" : {
+          "brokenId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Birinchi buzilgan yozuv id (topilmasa — null)"
+          },
+          "checked" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tekshirilgan yozuvlar soni"
+          },
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "intact" : {
+            "type" : "boolean",
+            "description" : "Zanjirda uzilish topilmadi (xesh, bogʻlanish, seq va zanjir boshi mos)"
+          },
+          "tailMissing" : {
+            "type" : "boolean",
+            "description" : "Oxirgi yozuv(lar) yetishmaydi — zanjir boshi saqlagan oxirgi yozuvga mos emas"
+          }
+        },
+        "required" : [ "checked", "checkedAt", "intact", "tailMissing" ]
       },
       "AuditPage" : {
         "type" : "object",
@@ -49385,6 +49463,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "intact" : {
+            "type" : "boolean",
+            "description" : "SA6-1: yaxlitlik belgisi — xesh qayta hisoblanganda mos va oldingi yozuvga bogʻlangan"
+          },
           "ip" : {
             "type" : "string"
           },
@@ -49393,7 +49475,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "action", "id", "occurredAt" ]
+        "required" : [ "action", "id", "intact", "occurredAt" ]
       },
       "PlatformLogin" : {
         "type" : "object",
