@@ -1,0 +1,434 @@
+"use client";
+
+import { Inbox, Lock, MessageSquareText, Send } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Select } from "@/components/ui/select";
+import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { Tabs } from "@/components/ui/tabs";
+import { TextField } from "@/components/ui/text-field";
+import { toast } from "@/components/ui/toast";
+import { hasPlatformPermission, usePlatformMe } from "@/features/platform/api";
+import { PlatformPage } from "@/features/platform/platform-shell";
+import {
+  CHANNEL_ICON,
+  PRIORITY_LOOK,
+  STATUS_LOOK,
+  SUPPORT_PRIORITIES,
+  SUPPORT_SEGMENTS,
+  SUPPORT_STATUSES,
+  defaultReplyNext,
+  durationParts,
+  groupTickets,
+  isOpen,
+  replyNextOptions,
+  slaLook,
+  statusActions,
+  type SupportPriority,
+  type SupportSegment,
+  type SupportStatus,
+} from "@/features/platform/support";
+import {
+  useSupportAssign,
+  useSupportReply,
+  useSupportStaff,
+  useSupportStatus,
+  useSupportTicket,
+  useSupportTickets,
+  type SupportMessage,
+  type SupportTicketRow,
+} from "@/features/platform/support-api";
+import { ApiError } from "@/lib/api/client";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/format";
+
+/**
+ * SA5-1: «Qoʻllab-quvvatlash» (dizayn `design/superadmin/Qoʻllab-quvvatlash.dc.html`): chapda murojaatlar (segment, qidiruv, holat va
+ * ustuvorlik filtri, SLA belgisi), oʻrtada suhbat va javob/ichki eslatma, oʻngda murojaat maʼlumoti (masʼul, holat). Kompaniya nomidan
+ * kirish — SA5-2.
+ */
+export function SupportScreen() {
+  const t = useTranslations("platform");
+  const router = useRouter();
+  const me = usePlatformMe();
+  const unauthorized = me.error instanceof ApiError && me.error.isUnauthorized;
+  const canWork = me.data ? hasPlatformPermission(me.data, "support.work") : false;
+  const canAssign = me.data ? hasPlatformPermission(me.data, "support.assign") : false;
+  const [segment, setSegment] = useState<SupportSegment>("ALL");
+  const [status, setStatus] = useState<SupportStatus | null>(null);
+  const [priority, setPriority] = useState<SupportPriority | null>(null);
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<number | null>(null);
+  const list = useSupportTickets(
+    { segment, status: status ?? undefined, priority: priority ?? undefined, q: q.trim() || undefined },
+    me.isSuccess && canWork,
+  );
+
+  useEffect(() => {
+    if (unauthorized) router.replace("/admin/login");
+  }, [unauthorized, router]);
+
+  const forbidden = (me.isSuccess && !canWork) || (list.error instanceof ApiError && list.error.isForbidden);
+  const counts = list.data?.counts;
+  const groups = groupTickets(list.data?.tickets ?? []);
+
+  return (
+    <PlatformPage login={me.data?.login} active="support">
+      <div className="flex flex-col gap-[16px] p-[16px] md:p-[24px]">
+        <h1 className="text-page-title text-text-primary">{t("supTitle")}</h1>
+        {me.isError && !unauthorized ? (
+          <ErrorState error={me.error} onRetry={() => void me.refetch()} />
+        ) : forbidden ? (
+          <ForbiddenState description={t("supForbidden")} />
+        ) : (
+          <div className="grid min-h-[600px] grid-cols-1 gap-[16px] lg:grid-cols-[360px_minmax(0,1fr)_300px]">
+            <section
+              className="flex min-w-0 flex-col gap-[12px] rounded-card border border-border bg-surface p-[12px]"
+              aria-label={t("supListLabel")}
+            >
+              <Tabs
+                aria-label={t("supSegments")}
+                value={segment}
+                onChange={(k) => setSegment(k as SupportSegment)}
+                items={SUPPORT_SEGMENTS.map((s) => ({
+                  key: s,
+                  label: t(`sup_seg_${s}`),
+                  count: counts ? (s === "MINE" ? counts.mine : s === "UNASSIGNED" ? counts.unassigned : counts.all) : undefined,
+                }))}
+              />
+              <TextField label={t("supSearch")} variant="search" value={q} onChange={setQ} placeholder={t("supSearchPh")} />
+              <div className="grid grid-cols-2 gap-[8px]">
+                <Select
+                  label={t("supStatus")}
+                  size="sm"
+                  placeholder={t("supAll")}
+                  value={status}
+                  onChange={(v) => setStatus(v as SupportStatus | null)}
+                  options={SUPPORT_STATUSES.map((s) => ({ value: s, label: t(STATUS_LOOK[s].key) }))}
+                />
+                <Select
+                  label={t("supPriority")}
+                  size="sm"
+                  placeholder={t("supAll")}
+                  value={priority}
+                  onChange={(v) => setPriority(v as SupportPriority | null)}
+                  options={SUPPORT_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_LOOK[p].key) }))}
+                />
+              </div>
+              {list.isPending ? (
+                <div className="flex flex-col gap-[8px]" aria-busy="true">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <Skeleton key={i} className="h-[72px]" />
+                  ))}
+                </div>
+              ) : list.isError ? (
+                <ErrorState title={t("supLoadErrorTitle")} description={t("supLoadErrorBody")} onRetry={() => void list.refetch()} />
+              ) : groups.open.length + groups.done.length === 0 ? (
+                <EmptyState
+                  icon={Inbox}
+                  title={segment === "MINE" ? t("supEmptyMineTitle") : t("supEmptyTitle")}
+                  description={segment === "MINE" ? t("supEmptyMineBody") : t("supEmptyBody")}
+                  action={
+                    segment !== "ALL" ? (
+                      <Button variant="secondary" onClick={() => setSegment("ALL")}>
+                        {t("supShowAll")}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <div className="flex flex-col gap-[12px] overflow-y-auto">
+                  {(
+                    [
+                      [t("supGroupOpen"), groups.open],
+                      [t("supGroupDone"), groups.done],
+                    ] as const
+                  ).map(([title, rows]) =>
+                    rows.length === 0 ? null : (
+                      <div key={title} className="flex flex-col gap-[4px]">
+                        <p className="text-caption font-medium text-text-secondary">
+                          {title} · {rows.length}
+                        </p>
+                        {rows.map((r) => (
+                          <TicketItem key={r.id} row={r} active={r.id === selected} onSelect={() => setSelected(r.id)} />
+                        ))}
+                      </div>
+                    ),
+                  )}
+                </div>
+              )}
+            </section>
+            {selected == null ? (
+              <section className="lg:col-span-2">
+                <EmptyState icon={MessageSquareText} title={t("supNoSelTitle")} description={t("supNoSelBody")} />
+              </section>
+            ) : (
+              <TicketPanel key={selected} id={selected} canAssign={canAssign} />
+            )}
+          </div>
+        )}
+      </div>
+    </PlatformPage>
+  );
+}
+
+function SlaBadge({ row }: { row: Pick<SupportTicketRow, "sla" | "slaMinutes"> }) {
+  const t = useTranslations("platform");
+  const look = slaLook(row.sla);
+  if (!look) return null;
+  const p = durationParts(row.slaMinutes);
+  const span = p.d > 0 ? t("supDurDays", { d: p.d }) : p.h > 0 ? t("supDurHours", { h: p.h, m: p.m }) : t("supDurMinutes", { m: p.m });
+  return (
+    <Badge tone={look.tone} icon={look.icon}>
+      {t(look.key, { span })}
+    </Badge>
+  );
+}
+
+function TicketItem({ row, active, onSelect }: { row: SupportTicketRow; active: boolean; onSelect: () => void }) {
+  const t = useTranslations("platform");
+  const st = STATUS_LOOK[row.status];
+  const pri = PRIORITY_LOOK[row.priority];
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={active ? "true" : undefined}
+      className={cn(
+        "flex w-full flex-col gap-[6px] rounded-control border px-[12px] py-[10px] text-left",
+        active ? "border-primary bg-primary-soft" : "border-border bg-surface hover:bg-background",
+      )}
+    >
+      <span className="flex items-center gap-[8px] text-caption text-text-secondary">
+        <span className="font-medium text-text-primary">#{row.id}</span>
+        <Icon icon={CHANNEL_ICON[row.channel]} size={14} />
+        <span className="ml-auto">{formatDateTime(new Date(row.lastMessageAt))}</span>
+      </span>
+      <span className="truncate text-body font-medium text-text-primary">{row.subject}</span>
+      <span className="truncate text-caption text-text-secondary">{row.companyName}</span>
+      <span className="flex flex-wrap items-center gap-[6px]">
+        <Badge tone={pri.tone} icon={pri.icon}>
+          {t(pri.key)}
+        </Badge>
+        <Badge tone={st.tone} icon={st.icon}>
+          {t(st.key)}
+        </Badge>
+        <SlaBadge row={row} />
+        {row.assigneeName ? <span className="ml-auto text-caption text-text-secondary">{row.assigneeName}</span> : null}
+      </span>
+    </button>
+  );
+}
+
+function TicketPanel({ id, canAssign }: { id: number; canAssign: boolean }) {
+  const t = useTranslations("platform");
+  const detail = useSupportTicket(id);
+  const staff = useSupportStaff(canAssign);
+  const reply = useSupportReply(id);
+  const setStatus = useSupportStatus(id);
+  const assign = useSupportAssign(id);
+  const [note, setNote] = useState(false);
+  const [text, setText] = useState("");
+  const [next, setNext] = useState<SupportStatus | null>(null);
+
+  if (detail.isPending) {
+    return (
+      <section className="flex flex-col gap-[12px] lg:col-span-2" aria-busy="true">
+        <Skeleton className="h-[48px]" />
+        <Skeleton className="h-[320px]" />
+      </section>
+    );
+  }
+  if (detail.isError) {
+    return (
+      <section className="lg:col-span-2">
+        <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+      </section>
+    );
+  }
+  const d = detail.data;
+  const tk = d.ticket;
+  const open = isOpen(tk.status);
+  const after = next ?? defaultReplyNext(tk.status);
+  const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : t("supActionFailed"));
+
+  function send() {
+    const body = text.trim();
+    if (!body) return;
+    reply.mutate(
+      { body, note, next: note ? undefined : after },
+      {
+        onSuccess: () => {
+          setText("");
+          setNext(null);
+          toast.success(note ? t("supNoteSaved") : t("supReplySent"));
+        },
+        onError,
+      },
+    );
+  }
+
+  return (
+    <>
+      <section className="flex min-w-0 flex-col rounded-card border border-border bg-surface" aria-label={t("supConversation")}>
+        <header className="flex flex-wrap items-center gap-[8px] border-b border-border px-[16px] py-[12px]">
+          <span className="text-caption text-text-secondary">#{tk.id}</span>
+          <h2 className="min-w-0 flex-1 truncate text-section-title text-text-primary">{tk.subject}</h2>
+          <Badge tone={STATUS_LOOK[tk.status].tone} icon={STATUS_LOOK[tk.status].icon}>
+            {t(STATUS_LOOK[tk.status].key)}
+          </Badge>
+          <SlaBadge row={tk} />
+        </header>
+        <ol className="flex flex-1 flex-col gap-[12px] overflow-y-auto px-[16px] py-[12px]">
+          {d.messages.map((m) => (
+            <MessageItem key={m.id} m={m} />
+          ))}
+        </ol>
+        {open || tk.status === "RESOLVED" ? (
+          <div className={cn("flex flex-col gap-[8px] border-t border-border p-[12px]", note && "bg-background")}>
+            <Tabs
+              aria-label={t("supComposeMode")}
+              value={note ? "note" : "reply"}
+              onChange={(k) => setNote(k === "note")}
+              items={[
+                { key: "reply", label: t("supModeReply"), icon: Send },
+                { key: "note", label: t("supModeNote"), icon: Lock },
+              ]}
+            />
+            <label className="sr-only" htmlFor="sup-text">
+              {note ? t("supNotePh") : t("supReplyPh")}
+            </label>
+            <textarea
+              id="sup-text"
+              value={text}
+              maxLength={4000}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={note ? t("supNotePh") : t("supReplyPh")}
+              className="min-h-[96px] w-full resize-y rounded-control border border-border bg-surface px-[12px] py-[8px] text-body text-text-primary placeholder:text-text-disabled focus:border-primary focus:outline-none"
+            />
+            <p className="flex items-center gap-[6px] text-caption text-text-secondary">
+              <Icon icon={note ? Lock : CHANNEL_ICON[tk.channel]} size={14} />
+              {note ? t("supNoteHint") : t(`sup_hint_${tk.channel}`)}
+            </p>
+            <div className="flex flex-wrap items-end gap-[8px]">
+              {!note ? (
+                <Select
+                  label={t("supAfter")}
+                  size="sm"
+                  className="w-[220px]"
+                  value={after}
+                  onChange={(v) => setNext(v as SupportStatus | null)}
+                  options={replyNextOptions(canAssign).map((s) => ({ value: s, label: t(STATUS_LOOK[s].key) }))}
+                />
+              ) : null}
+              <Button className="ml-auto" icon={note ? Lock : Send} disabled={!text.trim()} loading={reply.isPending} onClick={send}>
+                {note ? t("supSaveNote") : t("supSendReply")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+      <aside className="flex flex-col gap-[12px] rounded-card border border-border bg-surface p-[16px]" aria-label={t("supContext")}>
+        <h3 className="text-body font-medium text-text-primary">{t("supTicket")}</h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-[12px] gap-y-[8px] text-caption">
+          <dt className="text-text-secondary">{t("supCompany")}</dt>
+          <dd className="text-text-primary">{tk.companyName}</dd>
+          <dt className="text-text-secondary">{t("supPriority")}</dt>
+          <dd>
+            <Badge tone={PRIORITY_LOOK[tk.priority].tone} icon={PRIORITY_LOOK[tk.priority].icon}>
+              {t(PRIORITY_LOOK[tk.priority].key)}
+            </Badge>
+          </dd>
+          <dt className="text-text-secondary">{t("supChannel")}</dt>
+          <dd className="text-text-primary">{t(`sup_ch_${tk.channel}`)}</dd>
+          <dt className="text-text-secondary">{t("supRequester")}</dt>
+          <dd className="text-text-primary">
+            {tk.requesterName}
+            {d.requesterContact ? ` · ${d.requesterContact}` : ""}
+          </dd>
+          <dt className="text-text-secondary">{t("supCreated")}</dt>
+          <dd className="text-text-primary">{formatDateTime(new Date(tk.createdAt))}</dd>
+          <dt className="text-text-secondary">{t("supFirstResponse")}</dt>
+          <dd className="text-text-primary">
+            {tk.firstResponseAt
+              ? t("supRespondedAt", { at: formatDateTime(new Date(tk.firstResponseAt)) })
+              : t("supDueAt", { at: formatDateTime(new Date(tk.firstResponseDueAt)) })}
+          </dd>
+        </dl>
+        {canAssign && open ? (
+          <Select
+            label={t("supAssignee")}
+            placeholder={t("supUnassigned")}
+            value={tk.assigneeId != null ? String(tk.assigneeId) : null}
+            loading={staff.isPending}
+            onChange={(v) => assign.mutate({ assigneeId: v ? Number(v) : null, version: d.version }, { onError })}
+            options={(staff.data ?? []).map((s) => ({ value: String(s.accountId), label: s.name }))}
+          />
+        ) : (
+          <p className="text-caption text-text-secondary">
+            {t("supAssignee")}: <span className="text-text-primary">{tk.assigneeName ?? t("supUnassigned")}</span>
+          </p>
+        )}
+        <div className="flex flex-wrap gap-[8px]">
+          {statusActions(tk.status, canAssign).map((s) => (
+            <Button
+              key={s}
+              variant="secondary"
+              size="sm"
+              icon={STATUS_LOOK[s].icon}
+              loading={setStatus.isPending && setStatus.variables?.status === s}
+              onClick={() => setStatus.mutate({ status: s, version: d.version }, { onError })}
+            >
+              {t(`sup_to_${s}`)}
+            </Button>
+          ))}
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function MessageItem({ m }: { m: SupportMessage }) {
+  const t = useTranslations("platform");
+  const at = formatDateTime(new Date(m.createdAt));
+  if (m.kind === "SYSTEM") {
+    const p = m.params;
+    const label =
+      m.event === "STATUS" && p.to
+        ? t("sup_ev_STATUS", { to: t(STATUS_LOOK[p.to as SupportStatus]?.key ?? "sup_st_NEW") })
+        : m.event === "PRIORITY" && p.to
+          ? t("sup_ev_PRIORITY", { to: t(PRIORITY_LOOK[p.to as SupportPriority]?.key ?? "sup_pri_MEDIUM") })
+          : t(`sup_ev_${m.event ?? "CREATED"}`, { name: p.name ?? "", channel: p.channel ? t(`sup_ch_${p.channel}`) : "" });
+    return (
+      <li className="text-center text-caption text-text-secondary">
+        {label} · {at}
+      </li>
+    );
+  }
+  const staff = m.kind === "STAFF" || m.kind === "NOTE";
+  return (
+    <li className={cn("flex flex-col gap-[4px]", staff ? "items-end" : "items-start")}>
+      <span className="text-caption text-text-secondary">
+        {m.authorName ?? "—"} · {at}
+      </span>
+      <div
+        className={cn(
+          "max-w-[85%] whitespace-pre-wrap rounded-card px-[12px] py-[8px] text-body text-text-primary",
+          m.kind === "NOTE" ? "border border-dashed border-primary bg-background" : staff ? "bg-primary-soft" : "bg-background",
+        )}
+      >
+        {m.kind === "NOTE" ? (
+          <span className="mb-[4px] flex items-center gap-[4px] text-caption text-text-secondary">
+            <Icon icon={Lock} size={12} />
+            {t("supNoteBadge")}
+          </span>
+        ) : null}
+        {m.body}
+      </div>
+    </li>
+  );
+}
