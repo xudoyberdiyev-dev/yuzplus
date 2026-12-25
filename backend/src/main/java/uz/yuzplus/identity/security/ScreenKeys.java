@@ -79,8 +79,7 @@ public class ScreenKeys {
     /** Roʻyxat: barcha filiallarni koʻradigan — hammasi; aks holda faqat oʻz filiali kalitlari. Xesh qaytarilmaydi. */
     @Transactional(readOnly = true)
     public List<Row> list(Actor actor) {
-        return jdbc.sql(SELECT + """
-                 WHERE (:all OR k.branch_id = :b) ORDER BY k.revoked_at IS NOT NULL, k.created_at DESC, k.id DESC""")
+        return jdbc.sql(SELECT + " WHERE (:all OR k.branch_id = :b) ORDER BY k.revoked_at IS NOT NULL, k.created_at DESC, k.id DESC")
                 .param("all", actor.allBranches())
                 .param("b", actor.branchId() == null ? -1L : actor.branchId())
                 .query(ScreenKeys::map)
