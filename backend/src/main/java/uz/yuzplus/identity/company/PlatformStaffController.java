@@ -366,13 +366,15 @@ class PlatformStaffController {
     List<PlatformController.PlatformAuditRow> recent(@PathVariable long accountId) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
-                               (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e), p.ip
+                               (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e), p.ip,
+                               """ + PlatformController.INTACT_SQL + """
+
                         FROM platform.platform_audit p
                         LEFT JOIN platform.account a ON a.id = p.account_id
                         LEFT JOIN platform.company c ON c.id = p.company_id
                         WHERE p.account_id = :a ORDER BY p.id DESC LIMIT 5""").param("a", accountId)
                 .query((rs, n) -> new PlatformController.PlatformAuditRow(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3),
-                        rs.getString(4), rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8)))
+                        rs.getString(4), rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getBoolean(9)))
                 .list());
     }
 
