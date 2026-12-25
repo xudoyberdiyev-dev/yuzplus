@@ -85,7 +85,7 @@ class CountMarkingCodes {
         Optional<Reg> reg = jdbc.sql("""
                 SELECT id, product_id, branch_id, status FROM marking_code WHERE gtin = :g AND serial = :s AND status <> 'VOID'""")
                 .param("g", code.gtin()).param("s", code.serial())
-                .query((rs, n) -> new Reg(rs.getLong("id"), rs.getLong("product_id"), rs.getLong("branch_id"), rs.getString("status"), rs.getBoolean("blind")))
+                .query((rs, n) -> new Reg(rs.getLong("id"), rs.getLong("product_id"), rs.getLong("branch_id"), rs.getString("status")))
                 .optional();
         Result result;
         Long productId;
