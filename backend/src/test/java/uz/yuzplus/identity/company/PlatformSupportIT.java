@@ -145,6 +145,9 @@ class PlatformSupportIT {
                 .andExpect(jsonPath("$.messages[*].kind").value(not(hasItem("NOTE"))))
                 .andExpect(jsonPath("$.messages[*].event").value(not(hasItem("ASSIGNED"))))
                 .andExpect(jsonPath("$.messages[*].body").value(hasItem("Assalomu alaykum, tekshiryapmiz")));
+        // platforma xodimi logini kompaniyaga berilmaydi
+        mvc.perform(get("/api/support/tickets/" + id).cookie(ca)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[*].authorName").value(not(hasItem("sa-sp-sotuv"))));
         mvc.perform(get("/api/platform/support/tickets/" + id).cookie(sup)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.messages[*].kind").value(hasItem("NOTE")));
         // bloklangan/nomaʼlum masʼul — 400
@@ -232,6 +235,51 @@ class PlatformSupportIT {
         assertThat(events(id).stream().filter("SLA_BREACHED"::equals).count()).isEqualTo(1);
         assertThat(SupportRules.sla(SupportRules.Status.NEW, low, null, low.plusSeconds(60))).isEqualTo(SupportRules.Sla.OVERDUE);
         assertThat(SupportRules.sla(SupportRules.Status.NEW, low, null, low.minusSeconds(600))).isEqualTo(SupportRules.Sla.SOON);
+    }
+
+    @Test
+    void companyRateLimits() throws Exception {
+        Tenant a = company(true);
+        Cookie ca = director(a);
+        // daqiqalik chegara: koʻpi bilan 2 oyna (daqiqa almashishi) ichida 429 keladi
+        int created = untilLimited(() -> mvc.perform(post("/api/support/tickets").with(csrf()).cookie(ca)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"subject\":\"Savol\",\"body\":\"Matn\"}")).andReturn(),
+                CompanySupportController.CREATE_PER_MINUTE);
+        assertThat(created).isBetween(CompanySupportController.CREATE_PER_MINUTE, 2 * CompanySupportController.CREATE_PER_MINUTE);
+        long id = jdbc.sql("SELECT min(id) FROM platform.support_ticket WHERE company_id = :c").param("c", a.companyId())
+                .query(Long.class).single();
+        untilLimited(() -> customer(ca, id, "Xabar").andReturn(), CompanySupportController.MESSAGE_PER_MINUTE);
+        // kunlik chegara (kompaniya boʻyicha): boshqa xodim ham yarata olmaydi
+        jdbc.sql("""
+                INSERT INTO platform.support_ticket (company_id, channel, subject, priority, requester_employee_id, requester_name,
+                                                     first_response_due_at)
+                SELECT :c, 'ERP', 'Toʻldirish', 'LOW', 1, 'X', now() + interval '1 hour' FROM generate_series(1, :n)""")
+                .param("c", a.companyId()).param("n", PlatformSupport.COMPANY_TICKETS_PER_DAY).update();
+        Cookie other = director(a);
+        mvc.perform(post("/api/support/tickets").with(csrf()).cookie(other).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"subject\":\"Kunlik\",\"body\":\"Matn\"}")).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("support.tooMany"));
+        assertThat(PlatformSupport.telegramSnippet("a".repeat(1500))).hasSize(PlatformSupport.TELEGRAM_SNIPPET);
+        assertThat(PlatformSupport.telegramSnippet("qisqa")).isEqualTo("qisqa");
+    }
+
+    interface Call {
+        MvcResult run() throws Exception;
+    }
+
+    /** 429 gacha yuboradi (koʻpi bilan 2 daqiqalik oyna); muvaffaqiyatli soʻrovlar soni qaytadi. */
+    private static int untilLimited(Call call, int perMinute) throws Exception {
+        int ok = 0;
+        for (int i = 0; i <= 2 * perMinute; i++) {
+            int st = call.run().getResponse().getStatus();
+            if (st == 429) {
+                assertThat(ok).isGreaterThanOrEqualTo(perMinute);
+                return ok;
+            }
+            assertThat(st).isEqualTo(200);
+            ok++;
+        }
+        throw new AssertionError("429 kelmadi");
     }
 
     @Test

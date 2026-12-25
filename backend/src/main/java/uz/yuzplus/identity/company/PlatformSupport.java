@@ -208,6 +208,7 @@ class PlatformSupport {
             long msg = insertStaffMessage(id, note ? MessageKind.NOTE : MessageKind.STAFF, clean, actor);
             if (note) {
                 jdbc.sql("UPDATE platform.support_ticket SET updated_at = now() WHERE id = :id").param("id", id).update();
+                admins.audit(actor, "platform.supportNote", t.companyId(), Map.of("ticket", id, "message", msg), ip);
                 return msg;
             }
             Status to = next != null ? next : (t.status() == Status.NEW ? Status.IN_PROGRESS : t.status());
@@ -221,7 +222,7 @@ class PlatformSupport {
                 moveStatus(id, t.status(), to, actor);
             }
             admins.audit(actor, "platform.supportReply", t.companyId(), Map.of("ticket", id, "status", to.name()), ip);
-            notifyRequester(t, MessageTemplate.SUPPORT_REPLY, "SUPPORT_REPLY:" + msg, Map.of("javob", clean));
+            notifyRequester(t, MessageTemplate.SUPPORT_REPLY, "SUPPORT_REPLY:" + msg, Map.of("javob", telegramSnippet(clean)));
             return msg;
         }));
     }
@@ -372,8 +373,9 @@ class PlatformSupport {
         Timestamp remind = Timestamp.from(now.minus(Duration.ofDays(SupportRules.WAITING_REMIND_DAYS)));
         Timestamp resolve = Timestamp.from(now.minus(Duration.ofDays(SupportRules.WAITING_RESOLVE_DAYS)));
         for (long id : TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT id FROM platform.support_ticket WHERE status = 'WAITING' AND waiting_since <= :r ORDER BY id LIMIT 100""")
-                .param("r", remind).query(Long.class).list())) {
+                        SELECT id FROM platform.support_ticket WHERE status = 'WAITING' AND waiting_since <= :r
+                          AND (waiting_reminded_at IS NULL OR waiting_since <= :res) ORDER BY id LIMIT 100""")
+                .param("r", remind).param("res", resolve).query(Long.class).list())) {
             int kind = TenantContext.callPlatform(() -> tx.execute(st -> waiting(id, remind, resolve)));
             if (kind > 0) {
                 done[kind]++;
@@ -403,7 +405,7 @@ class PlatformSupport {
                 "ustuvorlik", priorityName(t.get().priority()), "muddat", DUE_FORMAT.format(t.get().due()));
         for (long e : employees) {
             events.publishEvent(new PlatformMessages.AutoMessage(MessageTemplate.SUPPORT_SLA_BREACH, t.get().companyId(),
-                    "SUPPORT_SLA:" + id + ":" + e, vals, new PlatformMessages.Recipient(Tenant.DEFAULT.companyId(), e)));
+                    "SUPPORT_SLA:" + id + ":" + t.get().due().toEpochMilli() + ":" + e, vals, new PlatformMessages.Recipient(Tenant.DEFAULT.companyId(), e)));
         }
         return true;
     }
@@ -418,6 +420,7 @@ class PlatformSupport {
         if (!since.isAfter(resolve.toInstant())) {
             bump(id);
             system(id, "AUTO_RESOLVED", Map.of(), null);
+            admins.audit(null, "platform.supportAutoResolve", t.get().companyId(), Map.of("ticket", id), null);
             moveStatus(id, Status.WAITING, Status.RESOLVED, null);
             notifyRequester(t.get(), MessageTemplate.SUPPORT_AUTO_RESOLVED, "SUPPORT_AUTO_RESOLVED:" + id + ":" + since.toEpochMilli(), Map.of());
             return 2;
@@ -532,7 +535,8 @@ class PlatformSupport {
         record Raw(SupportMessage m, String params) {}
         List<Raw> raw = new ArrayList<>();
         jdbc.sql("""
-                        SELECT m.id, m.kind, m.body, m.event, m.params::text, coalesce(m.author_name, p.full_name, a.login), m.created_at
+                        SELECT m.id, m.kind, m.body, m.event, m.params::text, coalesce(m.author_name, p.full_name, a.login), m.created_at,
+                               coalesce(m.author_name, p.full_name)
                         FROM platform.support_message m
                         LEFT JOIN platform.account a ON a.id = m.author_account_id
                         LEFT JOIN platform.platform_admin p ON p.account_id = m.author_account_id
@@ -544,7 +548,8 @@ class PlatformSupport {
                     if (forCompany && (kind == MessageKind.NOTE || (kind == MessageKind.SYSTEM && !PUBLIC_EVENTS.contains(event)))) {
                         return null;
                     }
-                    String author = kind == MessageKind.SYSTEM && forCompany ? null : rs.getString(6);
+                    // kompaniyaga platforma xodimi logini berilmaydi — faqat toʻliq ismi (yoʻq boʻlsa null: UI «100+ qoʻllab-quvvatlash»)
+                    String author = kind == MessageKind.SYSTEM && forCompany ? null : rs.getString(forCompany ? 8 : 6);
                     return new Raw(new SupportMessage(rs.getLong(1), kind, rs.getString(3), event, Map.of(), author, instant(rs, 7)),
                             rs.getString(5));
                 })
@@ -597,6 +602,33 @@ class PlatformSupport {
     private static Instant instant(ResultSet rs, int i) throws SQLException {
         Timestamp t = rs.getTimestamp(i);
         return t == null ? null : t.toInstant();
+    }
+
+    /** Telegram xabari uchun javob qisqartmasi (toʻliq matn — ERP «Yordam»da). */
+    static final int TELEGRAM_SNIPPET = 1000;
+
+    static String telegramSnippet(String body) {
+        if (body.codePointCount(0, body.length()) <= TELEGRAM_SNIPPET) {
+            return body;
+        }
+        return body.substring(0, body.offsetByCodePoints(0, TELEGRAM_SNIPPET - 1)) + "…";
+    }
+
+    /** Kompaniya ERP’dan: kuniga yangi murojaatlar va xabarlar chegarasi (kompaniya boʻyicha). */
+    static final int COMPANY_TICKETS_PER_DAY = 50;
+    static final int COMPANY_MESSAGES_PER_DAY = 500;
+
+    /** Oxirgi 24 soatda chegaradan oshdimi: {@code messages} — mijoz xabarlari, aks holda ERP murojaatlari. */
+    boolean companyDailyExceeded(long companyId, boolean messages) {
+        return TenantContext.callPlatform(() -> messages
+                ? jdbc.sql("""
+                        SELECT count(*) FROM platform.support_message m JOIN platform.support_ticket t ON t.id = m.ticket_id
+                        WHERE t.company_id = :c AND m.kind = 'CUSTOMER' AND m.created_at > now() - interval '1 day'""")
+                        .param("c", companyId).query(Long.class).single() >= COMPANY_MESSAGES_PER_DAY
+                : jdbc.sql("""
+                        SELECT count(*) FROM platform.support_ticket
+                        WHERE company_id = :c AND channel = 'ERP' AND created_at > now() - interval '1 day'""")
+                        .param("c", companyId).query(Long.class).single() >= COMPANY_TICKETS_PER_DAY);
     }
 
     private static String blankToNull(String s) {
