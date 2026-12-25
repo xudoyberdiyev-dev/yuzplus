@@ -20,13 +20,16 @@ def summary(backend_dir: str, shard: str, out_dir: str) -> None:
     os.makedirs(out_dir, exist_ok=True)
     tests = skipped = failures = errors = 0
     classes = set()
+    times: dict[str, float] = {}
     for path in glob.glob(os.path.join(backend_dir, "build/test-results/test/*.xml")):
         root = ET.parse(path).getroot()
         tests += int(root.get("tests", 0))
         skipped += int(root.get("skipped", 0))
         failures += int(root.get("failures", 0))
         errors += int(root.get("errors", 0))
-        classes.add(root.get("name", "").split("$")[0])
+        cls = root.get("name", "").split("$")[0]
+        classes.add(cls)
+        times[cls] = times.get(cls, 0.0) + float(root.get("time", 0) or 0)
     data = {
         "shard": int(shard),
         "tests": tests,
@@ -41,6 +44,9 @@ def summary(backend_dir: str, shard: str, out_dir: str) -> None:
     if os.path.exists(plan):
         with open(plan) as src, open(os.path.join(out_dir, "plan.txt"), "w") as dst:
             dst.write(src.read())
+    for cls, t in sorted(times.items(), key=lambda kv: -kv[1])[:25]:
+        print(f"{t:8.1f}s {cls}")
+    print(f"Jami klass vaqti: {sum(times.values()):.1f}s")
     print(
         f"::notice::Shard {shard}: {tests} test ({skipped} oʻtkazib yuborilgan, "
         f"{failures} yiqilgan, {errors} xato), {len(classes)} klass"
