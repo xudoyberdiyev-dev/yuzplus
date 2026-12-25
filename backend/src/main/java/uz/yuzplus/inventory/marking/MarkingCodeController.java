@@ -53,15 +53,17 @@ class MarkingCodeController {
 
     private final ReceiptMarkingCodes codes;
     private final MarkingCodeBalance balance;
+    private final CountMarkingCodes countCodes;
     private final CurrentActor currentActor;
     private final Features features;
     private final Texts texts;
     private final Clock clock;
 
-    MarkingCodeController(ReceiptMarkingCodes codes, MarkingCodeBalance balance, CurrentActor currentActor, Features features, Texts texts,
-            Clock clock) {
+    MarkingCodeController(ReceiptMarkingCodes codes, MarkingCodeBalance balance, CountMarkingCodes countCodes, CurrentActor currentActor,
+            Features features, Texts texts, Clock clock) {
         this.codes = codes;
         this.balance = balance;
+        this.countCodes = countCodes;
         this.currentActor = currentActor;
         this.features = features;
         this.texts = texts;
@@ -183,5 +185,25 @@ class MarkingCodeController {
         response.setHeader("Content-Disposition",
                 "attachment; filename=\"kodlar-qoldigi-" + LocalDate.now(clock.withZone(ZoneId.of("Asia/Tashkent"))) + ".xlsx\"");
         balance.excel(export, Texts.requestLocale(), response.getOutputStream());
+    }
+
+    @GetMapping("/inventory-counts/{id}/codes")
+    @PreAuthorize("hasAnyAuthority('inventory.view', 'inventory.create', 'inventory.count', 'inventory.approve')")
+    @Operation(summary = "MK2: inventarizatsiya kod boʻyicha — solishtiruv",
+            description = "Dori boʻyicha: kutilgan kodlar (inventarizatsiya qatorlaridagi dorilarning shu ombor kirimlaridan «Omborda»/"
+                    + "«Zaxirada» kodlari), topildi, topilmadi, reyestrda yoʻq (UNKNOWN), boshqa filial/holat (FOREIGN); oxirgi skanerlangan "
+                    + "va topilmagan kodlar (har biri ≤ 200). Qoldiq va sanoq miqdoriga tegmaydi. Filial doirasida.")
+    CountMarkingCodes.CountCodes inventoryCountCodes(@PathVariable long id) {
+        return countCodes.view(actor(), id);
+    }
+
+    @PostMapping("/inventory-counts/{id}/codes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('inventory.count')")
+    @Operation(summary = "MK2: inventarizatsiyada bitta kod (skaner)",
+            description = "Faqat «Sanoq» holatida; GS1 dona kodi; shu inventarizatsiyada takror — 409. Natija: MATCH — shu filialda "
+                    + "«Omborda»/«Zaxirada», FOREIGN — boshqa filial yoki chiqib ketgan, UNKNOWN — reyestrda yoʻq. Qoldiqqa tegmaydi.")
+    CountMarkingCodes.CountCodeScanned inventoryCountCodeScan(@PathVariable long id, @Valid @RequestBody MarkCodeAddRequest r) {
+        return countCodes.scan(actor(), id, r.code());
     }
 }

@@ -26,3 +26,14 @@ export function markCodeStockTotals(rows: Row[]): Row {
 export function codesExceedStock(r: Row): boolean {
   return r.codesInStock + r.codesMarked > r.stockQty;
 }
+
+/** MK2 kodlar qoldigʻi eksporti: joriy filial va qidiruv (boʻsh qiymatlar yuborilmaydi). */
+export function markCodeBalanceQuery(f: { branchId: number | null; q: string }) {
+  return { branchId: f.branchId ?? undefined, q: f.q.trim() || undefined };
+}
+
+/** Fayl nomi: «kodlar-qoldigi-2026-12-25.xlsx» (Toshkent sanasi). */
+export function markCodeBalanceFileName(now: Date = new Date()): string {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(now);
+  return `kodlar-qoldigi-${day}.xlsx`;
+}

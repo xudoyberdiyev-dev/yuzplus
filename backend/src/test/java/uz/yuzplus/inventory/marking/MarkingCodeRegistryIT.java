@@ -1319,4 +1319,88 @@ class MarkingCodeRegistryIT {
         assertThat(mvc.perform(get("/api/marking/code-balance").cookie(keeper.cookie())).andReturn().getResponse().getStatus())
                 .isGreaterThanOrEqualTo(400);
     }
+
+    private org.springframework.test.web.servlet.ResultActions countScan(long count, Cookie c, String code) throws Exception {
+        return mvc.perform(post("/api/marking/inventory-counts/" + count + "/codes").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + code + "\"}"));
+    }
+
+    @Test
+    void inventoryCountByCodeComparesWithRegistryAndNeverTouchesStock() throws Exception {
+        Place p = place();
+        Place q = place();
+        Product a = product("MK Sanoq " + UUID.randomUUID().toString().substring(0, 4));
+        Login purchaser = loginAs("PURCHASER", p.branchId());
+        Login keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Login purchaserQ = loginAs("PURCHASER", q.branchId());
+        Login keeperQ = loginAs("WAREHOUSE_MANAGER", q.branchId());
+        Login manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Login managerQ = loginAs("BRANCH_MANAGER", q.branchId());
+        long doc = receipt(p, purchaser.cookie(), keeper.cookie(), a.id(), "IC-1", 3);
+        long docQ = receipt(q, purchaserQ.cookie(), keeperQ.cookie(), a.id(), "IC-Q", 1);
+        String s1 = serial();
+        String s2 = serial();
+        String sq = serial();
+        add(doc, keeper.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated());
+        add(doc, keeper.cookie(), unit(a.gtin(), s2)).andExpect(status().isCreated());
+        add(docQ, keeperQ.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated());
+
+        MvcResult created = mvc.perform(post("/api/inventory-counts").with(csrf()).cookie(manager.cookie()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"warehouseId\":" + p.warehouseId() + ",\"zoneId\":null,\"blind\":false,\"commission\":\"Komissiya\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long count = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
+        // Qoralamada skanerlanmaydi
+        countScan(count, manager.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("inventory.wrongStatus"));
+        mvc.perform(post("/api/inventory-counts/" + count + "/start").with(csrf()).cookie(manager.cookie())).andExpect(status().isOk());
+
+        countScan(count, manager.cookie(), unit(a.gtin(), s1)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("MATCH"));
+        // Ikki marta — rad
+        countScan(count, manager.cookie(), unit(a.gtin(), s1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("inventory.codeTwice"));
+        // Boshqa filial kodi — FOREIGN; reyestrda yoʻq — UNKNOWN (dori shtrix-kod boʻyicha topiladi)
+        countScan(count, manager.cookie(), unit(a.gtin(), sq)).andExpect(status().isCreated()).andExpect(jsonPath("$.result").value("FOREIGN"));
+        countScan(count, manager.cookie(), unit(a.gtin(), serial())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.result").value("UNKNOWN"))
+                .andExpect(jsonPath("$.productName").value(org.hamcrest.Matchers.startsWith("MK Sanoq")));
+
+        // Parallel bitta kod — bir marta yoziladi
+        String same = unit(a.gtin(), serial());
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = TestTenants.pool(2);
+        try {
+            List<Future<Integer>> fs = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                fs.add(pool.submit(() -> {
+                    go.await();
+                    return countScan(count, manager.cookie(), same).andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+            assertThat(List.of(fs.get(0).get(), fs.get(1).get())).containsExactlyInAnyOrder(201, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        String sel = "$.products[?(@.productId == " + a.id() + ")].";
+        mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(manager.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(sel + "expected").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(sel + "found").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(sel + "missing").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath(sel + "unknown").value(org.hamcrest.Matchers.contains(2)))
+                .andExpect(jsonPath(sel + "foreign").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$.scannedTotal").value(4))
+                .andExpect(jsonPath("$.missingTotal").value(1))
+                .andExpect(jsonPath("$.missing[0].code").value(org.hamcrest.Matchers.containsString(s2)));
+        // Boshqa filial — koʻrmaydi
+        mvc.perform(get("/api/marking/inventory-counts/" + count + "/codes").cookie(managerQ.cookie())).andExpect(status().isNotFound());
+        // Qoldiq, sanoq miqdori va reyestr holati oʻzgarmadi
+        assertThat(codeStatus(a.gtin(), s1)).isEqualTo("IN_STOCK");
+        assertThat(codeStatus(a.gtin(), sq)).isEqualTo("IN_STOCK");
+        assertThat(jdbc.sql("SELECT count(*) FROM inventory_count_line WHERE count_id = :c AND counted_qty IS NOT NULL").param("c", count)
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT coalesce(sum(qty), 0) FROM stock_balance WHERE product_id = :p AND branch_id = :b").param("p", a.id())
+                .param("b", p.branchId()).query(Long.class).single()).isEqualTo(3L);
+    }
 }
