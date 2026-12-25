@@ -43,8 +43,9 @@ import uz.yuzplus.shared.tenant.Tenants;
  * kutish → mijoz yozdi → jarayonda → hal qilindi → mijoz yozdi → qayta ochildi → yopildi), eski versiya — 409, ichki eslatma kompaniyaga
  * koʻrinmaydi, SLA (muddat, buzilish bir marta), kutishda 3 kun — eslatma, 7 kun — avtomatik hal qilindi.
  */
-@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-sp-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026",
-        "yuzplus.platform.support.sweep=false"})
+// Kontekst PlatformMessageIT bilan bir xil (xuddi shu xususiyatlar): alohida kontekst kesh chegarasidan (12) oshib, umumiy kontekstni
+// (va uning bazasini) chiqarib yuboradi — keyingi testlar boʻsh baza bilan qoladi. Egasi logini ishlatilmaydi (PlatformMessageIT niki).
+@SpringBootTest(properties = {"yuzplus.platform.owner-login=sa-ms-egasi", "yuzplus.platform.secret-key=sinov-kaliti-2026"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfig.class)
 class PlatformSupportIT {
@@ -196,13 +197,13 @@ class PlatformSupportIT {
     @Test
     void createByStaffAndSla() throws Exception {
         Tenant a = company(true);
-        Cookie owner = staff("sa-sp-egasi", null);
+        Cookie owner = staff("sa-sp-yordam", "SUPPORT");
         Cookie sales = staff("sa-sp-sotuv", "SALES");
         String body = "{\"companyId\":" + a.companyId() + ",\"channel\":\"PHONE\",\"requesterName\":\"Aziz Saidov\","
                 + "\"requesterContact\":\"+998 90 318 44 27\",\"subject\":\"Kassa cheki chiqmayapti\",\"body\":\"Printer\",\"priority\":\"HIGH\"";
         // masʼul bilan yaratish — faqat support.assign
         mvc.perform(post("/api/platform/support/tickets").with(csrf()).cookie(sales).contentType(MediaType.APPLICATION_JSON)
-                .content(body + ",\"assigneeId\":" + account("sa-sp-egasi") + "}")).andExpect(status().isForbidden());
+                .content(body + ",\"assigneeId\":" + account("sa-sp-yordam") + "}")).andExpect(status().isForbidden());
         mvc.perform(post("/api/platform/support/tickets").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
                 .content(body.replace("PHONE", "ERP") + "}")).andExpect(status().isBadRequest());
         MvcResult r = mvc.perform(post("/api/platform/support/tickets").with(csrf()).cookie(sales).contentType(MediaType.APPLICATION_JSON)
