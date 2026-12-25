@@ -467,6 +467,31 @@ public class PlatformAdmins implements org.springframework.boot.ApplicationRunne
         return a.totpSecret() == null ? null : decrypt(a.totpSecret());
     }
 
+    /** SA6-2: audit yozuvi natijasi (P21: {@code platform_audit.result} tafsilotdagi «result» kalitidan hisoblanadi). */
+    enum AuditResult {
+        DONE("done"), DENIED("denied"), FAILED("failed");
+
+        final String code;
+
+        AuditResult(String code) {
+            this.code = code;
+        }
+    }
+
+    /**
+     * SA6-2: natija bilan — tafsilotga «result» kaliti qoʻshiladi (xesh ichida: natijani keyin oʻzgartirib boʻlmaydi). {@code DONE} —
+     * kalitsiz (standart).
+     */
+    void audit(Long accountId, String action, Long companyId, Map<String, ?> details, String ip, AuditResult result) {
+        if (result == AuditResult.DONE) {
+            audit(accountId, action, companyId, details, ip);
+            return;
+        }
+        Map<String, Object> withResult = new java.util.LinkedHashMap<>(details);
+        withResult.put("result", result.code);
+        audit(accountId, action, companyId, withResult, ip);
+    }
+
     void audit(Long accountId, String action, Long companyId, Map<String, ?> details, String ip) {
         TenantContext.runPlatform(() -> jdbc.sql("""
                 INSERT INTO platform.platform_audit (account_id, action, company_id, details, ip)

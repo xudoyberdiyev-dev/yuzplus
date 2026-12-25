@@ -186,7 +186,12 @@ class PlatformAuditChainIT {
                     .andExpect(jsonPath("$.brokenId").doesNotExist());
         } finally {
             jdbc.sql("ALTER TABLE platform.platform_audit DISABLE TRIGGER platform_audit_chain").update();
-            jdbc.sql("INSERT INTO platform.platform_audit OVERRIDING SYSTEM VALUE SELECT * FROM platform.audit_tail_test").update();
+            // SA6-2: result — hisoblanadigan ustun (P21), qoʻlda qiymat berilmaydi
+            jdbc.sql("""
+                    INSERT INTO platform.platform_audit OVERRIDING SYSTEM VALUE
+                        (id, occurred_at, account_id, action, company_id, details, ip, seq, prev_hash, hash)
+                    SELECT id, occurred_at, account_id, action, company_id, details, ip, seq, prev_hash, hash FROM platform.audit_tail_test""")
+                    .update();
             jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_chain").update();
             jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_append_only").update();
             jdbc.sql("DROP TABLE platform.audit_tail_test").update();
@@ -206,6 +211,160 @@ class PlatformAuditChainIT {
         Cookie erp = cookie(r);
         mvc.perform(get("/api/platform/audit").cookie(erp)).andExpect(status().isForbidden());
         mvc.perform(get("/api/platform/audit/integrity").cookie(erp)).andExpect(status().isForbidden());
+    }
+
+    // ===== SA6-2 =====
+
+    @Test
+    void resultLivesInsideHashedDetailsAndOldRowsStayIntact() {
+        // SA6-2 dan oldingi koʻrinish: «result» kalitisiz — rad etilgan kirish 'denied', qolgani 'done'
+        jdbc.sql("INSERT INTO platform.platform_audit (action, details) VALUES ('platform.loginCodeWrong', '{}'), ('platform.test', '{}')")
+                .update();
+        admins.audit(null, "platform.test", null, Map.of("n", "rad"), null, PlatformAdmins.AuditResult.DENIED);
+        admins.audit(null, "platform.test", null, Map.of("n", "nosoz"), null, PlatformAdmins.AuditResult.FAILED);
+        admins.audit(null, "platform.test", null, Map.of("n", "ok"), null, PlatformAdmins.AuditResult.DONE);
+        List<String> results = jdbc.sql("SELECT result FROM platform.platform_audit ORDER BY seq DESC LIMIT 5").query(String.class).list();
+        assertThat(results).containsExactly("done", "failed", "denied", "done", "denied");
+        assertThat(jdbc.sql("SELECT (details ->> 'result') IS NULL FROM platform.platform_audit ORDER BY seq DESC LIMIT 1").query(Boolean.class)
+                .single()).isTrue();
+        // natija qoʻlda berilmaydi va notoʻgʻri qiymat qabul qilinmaydi
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.platform_audit (action, result) VALUES ('platform.test', 'done')").update())
+                .hasStackTraceContaining("result");
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO platform.platform_audit (action, details) VALUES ('platform.test', '{\"result\":\"x\"}')")
+                .update()).hasStackTraceContaining("platform_audit_result_ck");
+        assertChainIntact();
+
+        // natijani chetlab oʻzgartirish (rad etildi → bajarildi) = tafsilotni oʻzgartirish → xesh mos emas
+        long id = jdbc.sql("SELECT id FROM platform.platform_audit WHERE details ->> 'n' = 'rad' ORDER BY id DESC LIMIT 1").query(Long.class)
+                .single();
+        try {
+            jdbc.sql("ALTER TABLE platform.platform_audit DISABLE TRIGGER platform_audit_append_only").update();
+            jdbc.sql("UPDATE platform.platform_audit SET details = details - 'result' WHERE id = :i").param("i", id).update();
+            assertThat(jdbc.sql("SELECT result FROM platform.platform_audit WHERE id = :i").param("i", id).query(String.class).single())
+                    .isEqualTo("done");
+            assertThat(jdbc.sql("SELECT broken_id FROM platform.audit_chain_break()").query(Long.class).optional()).contains(id);
+        } finally {
+            jdbc.sql("UPDATE platform.platform_audit SET details = details || '{\"result\":\"denied\"}' WHERE id = :i").param("i", id)
+                    .update();
+            jdbc.sql("ALTER TABLE platform.platform_audit ENABLE TRIGGER platform_audit_append_only").update();
+        }
+        assertChainIntact();
+    }
+
+    @Test
+    void filtersDetailPanelAndTotal() throws Exception {
+        employee("sa-au2-egasi");
+        role("sa-au2-egasi", "OWNER");
+        Cookie owner = enroll("sa-au2-egasi");
+        long ownerId = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-au2-egasi'").query(Long.class).single();
+        // MockMvc manzili 127.0.0.1 — seans shu IP va «SinovBrauzer/1.0» bilan ochilgan
+        admins.audit(ownerId, "platform.companyStatus", null,
+                Map.of("from", "ACTIVE", "to", "SUSPENDED", "reason", "tafsil-sinov-41 qarz"), "127.0.0.1");
+        admins.audit(ownerId, "platform.test", null, Map.of("belgi", "tafsil-sinov-41"), "127.0.0.1", PlatformAdmins.AuditResult.DENIED);
+        admins.audit(null, "platform.test", null, Map.of("belgi", "tafsil-sinov-41"), null, PlatformAdmins.AuditResult.FAILED);
+
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.items[0].result").value("failed"))
+                .andExpect(jsonPath("$.items[1].result").value("denied"))
+                .andExpect(jsonPath("$.items[1].details").value("belgi=tafsil-sinov-41"))
+                .andExpect(jsonPath("$.items[2].result").value("done"));
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("results", "denied,failed").cookie(owner))
+                .andExpect(jsonPath("$.total").value(2));
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("accountId", String.valueOf(ownerId)).cookie(owner))
+                .andExpect(jsonPath("$.total").value(2));
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("accountId", "0").cookie(owner))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].actor").doesNotExist());
+        mvc.perform(get("/api/platform/audit").param("q", "tafsil-sinov-41").param("limit", "1").cookie(owner))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.total").value(3));
+
+        long statusId = jdbc.sql("SELECT id FROM platform.platform_audit WHERE details ->> 'reason' = 'tafsil-sinov-41 qarz'")
+                .query(Long.class).single();
+        mvc.perform(get("/api/platform/audit/{id}", statusId).cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.row.id").value(statusId))
+                .andExpect(jsonPath("$.row.intact").value(true))
+                .andExpect(jsonPath("$.actorRole").value("OWNER"))
+                .andExpect(jsonPath("$.device").value("SinovBrauzer/1.0"))
+                .andExpect(jsonPath("$.fields.length()").value(3))
+                .andExpect(jsonPath("$.fields[0].key").value("from"))
+                .andExpect(jsonPath("$.fields[0].value").value("ACTIVE"));
+        long deniedId = jdbc.sql("SELECT id FROM platform.platform_audit WHERE details ->> 'belgi' = 'tafsil-sinov-41' AND result = 'denied'")
+                .query(Long.class).single();
+        // natija kaliti tafsilot roʻyxatiga kirmaydi
+        mvc.perform(get("/api/platform/audit/{id}", deniedId).cookie(owner))
+                .andExpect(jsonPath("$.fields.length()").value(1))
+                .andExpect(jsonPath("$.row.result").value("denied"));
+        mvc.perform(get("/api/platform/audit/{id}", Long.MAX_VALUE).cookie(owner)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void exportOnlyOwnerFormulaSafeAuditedAndCapped() throws Exception {
+        employee("sa-au3-egasi");
+        employee("sa-au3-yordam");
+        employee("sa-au3-sotuv");
+        employee("sa-au3-direktor");
+        role("sa-au3-egasi", "OWNER");
+        role("sa-au3-yordam", "SUPPORT");
+        role("sa-au3-sotuv", "SALES");
+        Cookie owner = enroll("sa-au3-egasi");
+        Cookie support = enroll("sa-au3-yordam");
+        Cookie sales = enroll("sa-au3-sotuv");
+        MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"sa-au3-direktor\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        Cookie erp = cookie(r);
+        // Qoidalar: eksport — faqat Egasi (boshqa platforma roli ham, kompaniya foydalanuvchisi ham — 403)
+        mvc.perform(get("/api/platform/audit/export").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/audit/export").cookie(sales)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/audit/export").cookie(erp)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/audit/{id}", 1).cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/audit/{id}", 1).cookie(erp)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/audit/export")).andExpect(status().is4xxClientError());
+
+        // formula inyeksiyasi: tafsilot va IP «=», «+», «-», «@» bilan boshlansa — matn (quotePrefixed)
+        admins.audit(null, "platform.test", null, Map.of("x", "eksport-sinov-58"), "=HYPERLINK(\"http://x\")");
+        admins.audit(null, "platform.test", null, Map.of("x", "eksport-sinov-58"), "@SUM(1)");
+        admins.audit(null, "platform.test", null, Map.of("x", "eksport-sinov-58"), "10.0.0.1");
+        long before = jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.auditExport'").query(Long.class).single();
+        MvcResult file = mvc.perform(get("/api/platform/audit/export").param("q", "eksport-sinov-58").cookie(owner))
+                .andExpect(status().isOk()).andReturn();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(file.getResponse().getContentAsByteArray()))) {
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getLastRowNum()).isEqualTo(3);
+            assertThat(sheet.getRow(0).getCell(7).getStringCellValue()).isEqualTo("IP manzil");
+            // yangidan eskiga: 1 — oddiy IP, 2 — «@SUM», 3 — «=HYPERLINK»
+            assertThat(sheet.getRow(1).getCell(7).getCellStyle().getQuotePrefixed()).isFalse();
+            assertThat(sheet.getRow(2).getCell(7).getStringCellValue()).isEqualTo("@SUM(1)");
+            assertThat(sheet.getRow(2).getCell(7).getCellStyle().getQuotePrefixed()).isTrue();
+            assertThat(sheet.getRow(3).getCell(7).getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.STRING);
+            assertThat(sheet.getRow(3).getCell(7).getCellStyle().getQuotePrefixed()).isTrue();
+            assertThat(sheet.getRow(3).getCell(6).getStringCellValue()).isEqualTo("Bajarildi");
+        }
+        // eksportning oʻzi auditga yozildi (nechta yozuv, qaysi filtr)
+        Map<String, Object> last = jdbc.sql("""
+                SELECT details ->> 'rows' AS rows, details ->> 'q' AS q, result FROM platform.platform_audit
+                WHERE action = 'platform.auditExport' ORDER BY seq DESC LIMIT 1""").query().singleRow();
+        assertThat(last).containsEntry("rows", "3").containsEntry("q", "eksport-sinov-58").containsEntry("result", "done");
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.auditExport'").query(Long.class).single())
+                .isEqualTo(before + 1);
+
+        // > 10 000 — aniq xato, fayl yoʻq; rad etilgan urinish ham auditga yoziladi
+        jdbc.sql("""
+                INSERT INTO platform.platform_audit (action, details)
+                SELECT 'platform.test', jsonb_build_object('x', 'eksport-katta-59') FROM generate_series(1, :n)""")
+                .param("n", PlatformAuditExport.MAX_ROWS + 1).update();
+        mvc.perform(get("/api/platform/audit/export").param("q", "eksport-katta-59").cookie(owner))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("platform.auditExportTooMany"));
+        assertThat(jdbc.sql("""
+                SELECT result FROM platform.platform_audit WHERE action = 'platform.auditExport' ORDER BY seq DESC LIMIT 1""")
+                .query(String.class).single()).isEqualTo("denied");
+        assertThat(PlatformAuditExport.grouped(13242)).isEqualTo("13\u00A0242");
+        assertChainIntact();
     }
 
     private void assertChainIntact() {
