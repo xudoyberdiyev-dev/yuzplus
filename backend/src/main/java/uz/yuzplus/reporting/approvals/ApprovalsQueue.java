@@ -75,8 +75,10 @@ class ApprovalsQueue {
     private final JdbcClient jdbc;
     private final PartyLedger ledger;
     private final Clock clock;
+    private final uz.yuzplus.shared.text.Texts texts;
 
-    ApprovalsQueue(JdbcClient jdbc, PartyLedger ledger, Clock clock) {
+    ApprovalsQueue(JdbcClient jdbc, PartyLedger ledger, Clock clock, uz.yuzplus.shared.text.Texts texts) {
+        this.texts = texts;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.clock = clock;
@@ -138,7 +140,9 @@ class ApprovalsQueue {
             // TK-9: tannarxdan past — Direktor yoki approvals.belowCost (boshqa sabab Direktor darajasida boʻlmasa)
             boolean mine = dir || (belowCost ? perms.contains("approvals.belowCost")
                     && (r.levelOther() == null || ("BRANCH".equals(r.levelOther()) && br)) : !"DIRECTOR".equals(r.level()) && br);
-            List<String> reasons = r.reasons() == null || r.reasons().isBlank() ? List.of() : Arrays.asList(r.reasons().split("\n"));
+            List<String> reasons = r.reasons() == null || r.reasons().isBlank() ? List.of()
+                    : uz.yuzplus.shared.text.CostReasons.display(Arrays.asList(r.reasons().split("\n")),
+                            uz.yuzplus.shared.security.Authorities.has("prices.cost"), texts);
             orders.add(new OrderApproval(r.id(), r.number(), r.branchId(), r.branchCode(), r.customerId(), r.customer(), r.customerTin(),
                     r.customerAddress(), r.createdBy(), new Money(r.total()).toString(), r.lines(), r.submittedAt().toInstant(),
                     Math.max(0, Duration.between(r.submittedAt().toInstant(), now).toMinutes()), r.level(), mine, reasons, cs.debt().toString(),

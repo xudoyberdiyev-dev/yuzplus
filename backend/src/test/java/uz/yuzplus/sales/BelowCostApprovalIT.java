@@ -1,6 +1,8 @@
 package uz.yuzplus.sales;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -452,14 +454,59 @@ class BelowCostApprovalIT {
         Cookie operator = loginAs("OPERATOR", p.branchId());
         long a = product(p, "TP Urinish", 12, "100", false, COST, false);
         long doc = draft(operator, order(p, c, a, 2, null));
-        for (int i = 0; i < 10; i++) {
+        // Har buyurtmaning 2 ta hodisasi bepul, keyingi 10 tasi sanaladi
+        for (int i = 0; i < 12; i++) {
             send(post("/api/orders/" + doc + "/submit"), operator, "")
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
         }
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.belowCostProbe' AND entity_id = :id")
-                .param("id", String.valueOf(doc)).query(Long.class).single()).isEqualTo(10);
+                .param("id", String.valueOf(doc)).query(Long.class).single()).isEqualTo(12);
         send(post("/api/orders/" + doc + "/submit"), operator, "")
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany"));
+        // Sabab oldindan yuborilsa ham chegara amal qiladi
         send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isTooManyRequests());
+        // Oddiy (tannarxdan past boʻlmagan) buyurtma bloklanmaydi
+        long ok = product(p, "TP Oddiy", 12, "200", false, COST, false);
+        long normal = draft(operator, order(p, c, ok, 1, null), false);
+        send(post("/api/orders/" + normal + "/submit"), operator, "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
+    @Test
+    void elevenLegitBelowCostOrdersEachOnceAreNotLimited() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Qonuniy", 12, "100", false, COST, false);
+        for (int i = 0; i < 11; i++) {
+            long doc = draft(operator, order(p, c, a, 1, null));
+            send(post("/api/orders/" + doc + "/submit"), operator, "")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
+            send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                    // prices.cost ruxsatisiz xodimga qator raqami/mahsulotsiz umumiy sabab
+                    .andExpect(jsonPath("$.approvalReasons[*]", everyItem(not(containsString("TP Qonuniy")))))
+                    .andExpect(jsonPath("$.approvalReasons[*]", hasItem("Direktor tasdigʻi kerak (tannarx).")));
+        }
+    }
+
+    @Test
+    void returningAndResubmittingOneOrderReachesTheLimit() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Qayta", 12, "100", false, COST, false);
+        long doc = draft(operator, order(p, c, a, 1, null));
+        send(post("/api/orders/" + doc + "/submit"), operator, "").andExpect(status().isBadRequest());
+        send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
+        // Har aylanish: qaytarish + qayta yuborish = 2 hodisa; 5 aylanish (10 ta) oʻtadi, 6-qayta yuborish — 429
+        for (int i = 0; i < 5; i++) {
+            send(post("/api/orders/" + doc + "/return"), operator, "").andExpect(status().isOk());
+            send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
+        }
+        send(post("/api/orders/" + doc + "/return"), operator, "").andExpect(status().isOk());
+        send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}")
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany"));
     }
 }

@@ -411,20 +411,31 @@ class Orders {
         return uz.yuzplus.shared.security.Authorities.has("prices.cost");
     }
 
-    /** TK-9: oxirgi soatdagi «tannarxdan past — sabab soʻraldi» javoblari soni (xodim boʻyicha). */
+    /** TK-9: soatiga takroriy tannarx hodisalari chegarasi (xodim boʻyicha). */
+    static final int BELOW_COST_REPEATS_PER_HOUR = 10;
+
+    /**
+     * TK-9: oxirgi soatdagi takroriy tannarx hodisalari (xodim boʻyicha). Hodisa — {@code prices.cost} ruxsatisiz xodimning tannarxdan
+     * past buyurtmani yuborishi (muvaffaqiyatli ham, «sabab kerak» ham) yoki oʻz shunday buyurtmasini qoralamaga qaytarishi.
+     * Har buyurtmaning dastlabki 2 ta hodisasi (sababsiz → sabab bilan yuborish) bepul, qolgani sanaladi.
+     */
     @Transactional(readOnly = true)
-    int belowCostProbes(Actor actor) {
+    int belowCostRepeats(Actor actor) {
         return jdbc.sql("""
-                SELECT count(*) FROM audit_log WHERE employee_id = :e AND action = 'order.belowCostProbe' AND occurred_at > now() - interval '1 hour'""")
+                SELECT coalesce(sum(greatest(c - 2, 0)), 0)::int FROM (
+                    SELECT count(*) AS c FROM audit_log WHERE employee_id = :e AND action = 'order.belowCostProbe'
+                       AND occurred_at > now() - interval '1 hour' GROUP BY entity_id) t""")
                 .param("e", actor.employeeId())
                 .query(Integer.class)
                 .single();
     }
 
-    /** TK-9: yuborishdagi har «sabab kerak» javobi auditga — alohida tranzaksiyada (yuborish bekor qilinsa ham qoladi). */
+    /** TK-9: «sabab kerak» javobi auditga — alohida tranzaksiyada (yuborish bekor qilinsa ham qoladi). */
     @Transactional
     void recordBelowCostProbe(Actor actor, long id) {
-        audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
+        if (!costVisible()) {
+            audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
+        }
     }
 
     private static ApprovalLevel max(ApprovalLevel a, ApprovalLevel b) {
@@ -790,7 +801,7 @@ class Orders {
             issues.add(issue(IssueLevel.WARNING, "order.priceChanged", null));
         }
         List<String> reasons = h.approvalReasons() == null || h.approvalReasons().isBlank() ? List.of()
-                : Arrays.asList(h.approvalReasons().split("\n"));
+                : uz.yuzplus.shared.text.CostReasons.display(Arrays.asList(h.approvalReasons().split("\n")), costVisible(), texts);
         Money totalMoney = draft ? ev.total() : new Money(h.total());
         String total = totalMoney.toString();
         Money gross = draft ? ev.gross() : storedGross;
@@ -1273,12 +1284,10 @@ class Orders {
                 errors, ev.total().toString(), ev.belowCost());
     }
 
-    /** Yuborish: xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — «Tasdiqlashda», aks holda — «Navbatda». Narx muzlatiladi. */
-    OrderStatus submit(Actor actor, long id) {
-        return submit(actor, id, null, null);
-    }
-
-    /** TK-9: tannarxdan past qator boʻlsa — sabab majburiy (server tekshiradi), «Boshqa» — izoh bilan; aks holda sabab eʼtiborsiz. */
+    /**
+     * Yuborish: xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — «Tasdiqlashda», aks holda — «Navbatda». Narx muzlatiladi.
+     * TK-9: tannarxdan past qator boʻlsa — sabab majburiy (server tekshiradi), «Boshqa» — izoh bilan; aks holda sabab eʼtiborsiz.
+     */
     @Transactional
     OrderStatus submit(Actor actor, long id, OrderModels.BelowCostReason belowCostReason, String belowCostNote) {
         Head h = lock(id, actor);
@@ -1291,6 +1300,10 @@ class Orders {
             throw YuzplusException.badRequest("order.hasErrors", first.message());
         }
         String note = blankToNull(belowCostNote);
+        boolean probe = ev.belowCost() && !costVisible();
+        if (probe && belowCostRepeats(actor) >= BELOW_COST_REPEATS_PER_HOUR) {
+            throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "order.belowCostTooMany");
+        }
         if (ev.belowCost()) {
             if (belowCostReason == null) {
                 throw YuzplusException.badRequest("order.belowCostReasonRequired");
@@ -1302,7 +1315,12 @@ class Orders {
             belowCostReason = null;
             note = null;
         }
-        List<String> reasons = new ArrayList<>(ev.approvalReasons());
+        List<String> reasons = new ArrayList<>();
+        for (OrderIssue i : ev.issues()) {
+            if (i.level() == IssueLevel.APPROVAL) {
+                reasons.add("order.belowCost".equals(i.code()) ? uz.yuzplus.shared.text.CostReasons.mark(i.message()) : i.message());
+            }
+        }
         if (ev.belowCost()) {
             String label = texts.get("belowCostReason." + belowCostReason.name());
             reasons.add(note == null ? texts.get("issue.order.belowCostWhy", label) : texts.get("issue.order.belowCostWhyNote", label, note));
@@ -1346,11 +1364,15 @@ class Orders {
             }
         }
         audit.record(AuditEntry.of("order.submit", "sales_order", id).change(Map.of("status", OrderStatus.DRAFT.name()), after));
+        if (probe) {
+            audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
+        }
         if (next == OrderStatus.PENDING_APPROVAL) {
+            List<String> shown = uz.yuzplus.shared.text.CostReasons.display(reasons, true, texts);
             // Tasdiqlovchiga bildirishnoma: Direktor darajasi — faqat approvals.director, aks holda approvals.branch (Direktor ham ko'radi)
             String permission = ev.level() == ApprovalLevel.DIRECTOR ? "approvals.director" : "approvals.branch";
             Notifications.Message m = notifications.message("order.approval", "order.approval", "/orders?open=" + id,
-                    "order.approval:" + id + ":" + clock.millis(), h.number(), String.join("; ", reasons));
+                    "order.approval:" + id + ":" + clock.millis(), h.number(), String.join("; ", shown));
             notifications.notify(permission, h.branchId(), List.of(), m);
             if (ev.level() != ApprovalLevel.DIRECTOR) {
                 notifications.notify("approvals.director", h.branchId(), List.of(), m);
@@ -1363,14 +1385,9 @@ class Orders {
             telegram.ifAvailable(tg -> tg.approvalRequest(id, h.branchId(),
                     ev.belowCost() ? List.of("approvals.director", "approvals.belowCost")
                             : ev.level() == ApprovalLevel.DIRECTOR ? List.of("approvals.director") : List.of("approvals.branch", "approvals.director"),
-                    telegramText(id, reasons)));
+                    telegramText(id, shown)));
         }
         return next;
-    }
-
-    /** Tasdiq: Filial rahbari darajasi — approvals.branch (yoki Direktor), Direktor darajasi — faqat approvals.director. */
-    void approve(Actor actor, long id, boolean branchRight, boolean directorRight) {
-        approve(actor, id, branchRight, directorRight, false);
     }
 
     /** Tasdiq darajasi: (daraja, tannarxdan pastmi, boshqa sabablar darajasi). */
@@ -1425,10 +1442,6 @@ class Orders {
                 Map.of("status", OrderStatus.QUEUED.name(), "level", level.name())));
         notifyAuthor(h, actor, notifications.message("order.approved", "order.approved", "/orders?open=" + id,
                 "order.approved:" + id + ":" + clock.millis(), h.number()));
-    }
-
-    void reject(Actor actor, long id, String reason, boolean branchRight, boolean directorRight) {
-        reject(actor, id, reason, branchRight, directorRight, false);
     }
 
     @Transactional
@@ -1489,6 +1502,12 @@ class Orders {
         requireStatus(h, OrderStatus.PENDING_APPROVAL);
         if (!approver && h.createdBy() != actor.employeeId()) {
             throw YuzplusException.forbidden("order.notOwner");
+        }
+        // TK-9: oʻz tannarxdan past buyurtmasini qaytarish ham tannarx hodisasi (qayta-qayta oʻzgartirib yuborish sanalsin)
+        boolean belowCostOrder = Boolean.TRUE.equals(jdbc.sql("SELECT below_cost_reason IS NOT NULL FROM sales_order WHERE id = :id")
+                .param("id", id).query(Boolean.class).single());
+        if (belowCostOrder && h.createdBy() == actor.employeeId() && !costVisible()) {
+            audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
         }
         jdbc.sql("""
                 UPDATE sales_order SET status = 'DRAFT', approval_level = NULL, approval_reasons = NULL, submitted_at = NULL,

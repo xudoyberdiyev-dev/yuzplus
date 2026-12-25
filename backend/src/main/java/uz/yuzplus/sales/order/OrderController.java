@@ -42,8 +42,6 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Tag(name = "orders", description = "Buyurtmalar")
 class OrderController {
 
-    static final int BELOW_COST_PROBES_PER_HOUR = 10;
-
     private final Orders orders;
     private final OrderPicking picking;
     private final OrderBulkCheck bulkCheck;
@@ -316,14 +314,11 @@ class OrderController {
     @Operation(summary = "Yuborish", description = "Xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — tasdiqqa, aks holda — Navbatga.")
     OrderDetail submit(@PathVariable long id, @Valid @RequestBody(required = false) OrderModels.SubmitRequest r) {
         Actor actor = actor();
-        // TK-9: «sabab kerak» javobi tannarx haqida belgi beradi — har biri auditga, xodim boʻyicha soatiga 10 tagacha
-        if (orders.belowCostProbes(actor) >= BELOW_COST_PROBES_PER_HOUR) {
-            throw new uz.yuzplus.shared.error.YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "order.belowCostTooMany");
-        }
+        // TK-9: tannarxdan past yuborishlar xodim boʻyicha sanaladi (Orders.belowCostRepeats); «sabab kerak» javobi — alohida tranzaksiyada auditga
         try {
             orders.submit(actor, id, r == null ? null : r.belowCostReason(), r == null ? null : r.belowCostNote());
         } catch (uz.yuzplus.shared.error.YuzplusException e) {
-            if (e.code().startsWith("order.belowCost")) {
+            if ("order.belowCostReasonRequired".equals(e.code()) || "order.belowCostNoteRequired".equals(e.code())) {
                 orders.recordBelowCostProbe(actor, id);
             }
             throw e;
