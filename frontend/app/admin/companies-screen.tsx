@@ -59,7 +59,9 @@ export function CompaniesScreen() {
   const me = usePlatformMe();
   const unauthorized = me.error instanceof ApiError && (me.error.isUnauthorized || me.error.isForbidden);
   const companies = useCompanies(me.isSuccess);
-  const tariffs = useTariffs(me.isSuccess);
+  // Tariflar roʻyxati — faqat «tariffs.view» (server ham 403); usiz ustunda tarif kodi, limit «—»
+  const canTariffs = hasPlatformPermission(me.data, "tariffs.view");
+  const tariffs = useTariffs(me.isSuccess && canTariffs);
   const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
@@ -138,15 +140,17 @@ export function CompaniesScreen() {
               value={filter.status}
               onChange={(v) => setFilter((f) => ({ ...f, status: v }))}
             />
-            <Select
-              className="w-[200px]"
-              size="sm"
-              label={t("colTariff")}
-              placeholder={t("filterAll")}
-              options={tariffOptions}
-              value={filter.tariff}
-              onChange={(v) => setFilter((f) => ({ ...f, tariff: v }))}
-            />
+            {canTariffs ? (
+              <Select
+                className="w-[200px]"
+                size="sm"
+                label={t("colTariff")}
+                placeholder={t("filterAll")}
+                options={tariffOptions}
+                value={filter.tariff}
+                onChange={(v) => setFilter((f) => ({ ...f, tariff: v }))}
+              />
+            ) : null}
             <Select
               className="w-[220px]"
               size="sm"
@@ -161,15 +165,19 @@ export function CompaniesScreen() {
                 {t("filterReset")}
               </Button>
             ) : null}
-            <a
-              href={companiesExportHref(filter)}
-              download
-              className="ml-auto inline-flex h-control-sm items-center gap-2 rounded-control border border-border bg-surface px-3 font-medium hover:bg-background"
+            {hasPlatformPermission(me.data, "companies.export") ? (
+              <a
+                href={companiesExportHref(filter)}
+                download
+                className="ml-auto inline-flex h-control-sm items-center gap-2 rounded-control border border-border bg-surface px-3 font-medium hover:bg-background"
+              >
+                <FileDown size={16} strokeWidth={1.5} aria-hidden />
+                {t("exportExcel")}
+              </a>
+            ) : null}
+            <span
+              className={`text-caption text-text-secondary tabular-nums${hasPlatformPermission(me.data, "companies.export") ? "" : " ml-auto"}`}
             >
-              <FileDown size={16} strokeWidth={1.5} aria-hidden />
-              {t("exportExcel")}
-            </a>
-            <span className="text-caption text-text-secondary tabular-nums">
               {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
             </span>
           </div>

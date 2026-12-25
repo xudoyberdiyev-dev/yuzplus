@@ -3,7 +3,6 @@ package uz.yuzplus.identity.company;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -56,6 +55,11 @@ class PlatformCompanyIT {
         jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING")
                 .param("a", supportId).update();
         Cookie support = enroll("sa-co-yordam");
+        employee("sa-co-hisob");
+        long accountantId = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-co-hisob'").query(Long.class).single();
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'ACCOUNTANT') ON CONFLICT DO NOTHING")
+                .param("a", accountantId).update();
+        Cookie accountant = enroll("sa-co-hisob");
 
         mvc.perform(get("/api/platform/tariffs").cookie(owner))
                 .andExpect(status().isOk())
@@ -63,9 +67,11 @@ class PlatformCompanyIT {
                 .andExpect(jsonPath("$[0].price").value("750000.00"))
                 .andExpect(jsonPath("$[0].maxWarehouses").value(1))
                 .andExpect(jsonPath("$[1].modules").value(hasItem("mod_marking")));
-        // Qoʻllab-quvvatlash — limitlarni koʻradi, summalarni emas; tarifni oʻzgartira olmaydi
-        mvc.perform(get("/api/platform/tariffs").cookie(support))
-                .andExpect(jsonPath("$[0].price").value(nullValue()))
+        // Qoʻllab-quvvatlash — tariflar roʻyxati yoʻq (SA1: tariffs.view yoʻq); tarifni oʻzgartira olmaydi
+        mvc.perform(get("/api/platform/tariffs").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/tariffs").cookie(accountant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].price").value("750000.00"))
                 .andExpect(jsonPath("$[0].maxUsers").value(10));
 
         String tin = String.valueOf(300000000L + (System.nanoTime() % 99999999L));
@@ -130,8 +136,9 @@ class PlatformCompanyIT {
                 SELECT count(*) FROM platform.platform_audit WHERE company_id = :c AND action IN ('platform.companyTariff', 'platform.companyTrial')""")
                 .param("c", id).query(Long.class).single()).isEqualTo(4);
 
-        // SA2-3: Excel eksport — roʻyxat filtrlari bilan (STIR boʻyicha bitta qator), auditga yoziladi
-        MvcResult xlsx = mvc.perform(get("/api/platform/companies/export").param("q", tin).param("tariff", "START").cookie(support))
+        // SA2-3: Excel eksport — faqat companies.export (Qoʻllab-quvvatlashda yoʻq); roʻyxat filtrlari bilan, auditga yoziladi
+        mvc.perform(get("/api/platform/companies/export").param("q", tin).cookie(support)).andExpect(status().isForbidden());
+        MvcResult xlsx = mvc.perform(get("/api/platform/companies/export").param("q", tin).param("tariff", "START").cookie(accountant))
                 .andExpect(status().isOk()).andReturn();
         try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx.getResponse().getContentAsByteArray()))) {
             var sheet = wb.getSheetAt(0);
