@@ -28,6 +28,10 @@ import {
   replyNextOptions,
   slaLook,
   statusActions,
+  asChannel,
+  asEvent,
+  asPriority,
+  asStatus,
   type SupportPriority,
   type SupportSegment,
   type SupportStatus,
@@ -254,7 +258,8 @@ function TicketPanel({ id, canAssign }: { id: number; canAssign: boolean }) {
   const tk = d.ticket;
   const open = isOpen(tk.status);
   const after = next ?? defaultReplyNext(tk.status);
-  const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : t("supActionFailed"));
+  const onError = (e: unknown) =>
+    toast({ tone: "danger", title: t("supActionFailed"), description: e instanceof ApiError ? e.message : undefined });
 
   function send() {
     const body = text.trim();
@@ -265,7 +270,7 @@ function TicketPanel({ id, canAssign }: { id: number; canAssign: boolean }) {
         onSuccess: () => {
           setText("");
           setNext(null);
-          toast.success(note ? t("supNoteSaved") : t("supReplySent"));
+          toast({ tone: "success", title: note ? t("supNoteSaved") : t("supReplySent") });
         },
         onError,
       },
@@ -383,7 +388,7 @@ function TicketPanel({ id, canAssign }: { id: number; canAssign: boolean }) {
               loading={setStatus.isPending && setStatus.variables?.status === s}
               onClick={() => setStatus.mutate({ status: s, version: d.version }, { onError })}
             >
-              {t(`sup_to_${s}`)}
+              {t(`sup_to_${s as Exclude<SupportStatus, "NEW">}`)}
             </Button>
           ))}
         </div>
@@ -397,12 +402,17 @@ function MessageItem({ m }: { m: SupportMessage }) {
   const at = formatDateTime(new Date(m.createdAt));
   if (m.kind === "SYSTEM") {
     const p = m.params;
-    const label =
-      m.event === "STATUS" && p.to
-        ? t("sup_ev_STATUS", { to: t(STATUS_LOOK[p.to as SupportStatus]?.key ?? "sup_st_NEW") })
-        : m.event === "PRIORITY" && p.to
-          ? t("sup_ev_PRIORITY", { to: t(PRIORITY_LOOK[p.to as SupportPriority]?.key ?? "sup_pri_MEDIUM") })
-          : t(`sup_ev_${m.event ?? "CREATED"}`, { name: p.name ?? "", channel: p.channel ? t(`sup_ch_${p.channel}`) : "" });
+    const ev = asEvent(m.event);
+    const to = ev === "STATUS" ? asStatus(p.to) : null;
+    const pri = ev === "PRIORITY" ? asPriority(p.to) : null;
+    const ch = asChannel(p.channel);
+    const label = to
+      ? t("sup_ev_STATUS", { to: t(STATUS_LOOK[to].key) })
+      : pri
+        ? t("sup_ev_PRIORITY", { to: t(PRIORITY_LOOK[pri].key) })
+        : ev === "STATUS" || ev === "PRIORITY"
+          ? t(`sup_ev_${ev}`, { to: "" })
+          : t(`sup_ev_${ev}`, { name: p.name ?? "", channel: ch ? t(`sup_ch_${ch}`) : "" });
     return (
       <li className="text-center text-caption text-text-secondary">
         {label} · {at}
