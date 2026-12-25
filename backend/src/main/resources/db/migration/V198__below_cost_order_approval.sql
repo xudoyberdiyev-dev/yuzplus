@@ -33,3 +33,15 @@ ON CONFLICT DO NOTHING;
 
 UPDATE role SET perm_version = perm_version + 1
 WHERE id IN (SELECT role_id FROM role_permission WHERE permission_key = 'approvals.belowCost');
+
+-- 4) Tannarxni koʻrmaydigan xodim: standartdan farqli chegirma qiymatlari — xodim, mahsulot va kun boʻyicha (kunlik cheklov uchun).
+CREATE TABLE below_cost_probe (
+    employee_id   BIGINT        NOT NULL REFERENCES employee (id),
+    product_id    BIGINT        NOT NULL REFERENCES product (id),
+    day           DATE          NOT NULL,
+    discount_pct  NUMERIC(5, 2) NOT NULL CHECK (discount_pct >= 0 AND discount_pct <= 100),
+    branch_id     BIGINT        NOT NULL REFERENCES branch (id),
+    created_at    TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    PRIMARY KEY (employee_id, product_id, day, discount_pct)
+);
+COMMENT ON TABLE below_cost_probe IS 'TK-9: xodim bir kunda mahsulotga bergan turli chegirma qiymatlari (prices.cost ruxsatisiz) — cheklov uchun';

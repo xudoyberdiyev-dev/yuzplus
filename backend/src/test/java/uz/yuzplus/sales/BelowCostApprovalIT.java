@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -447,37 +448,66 @@ class BelowCostApprovalIT {
                 .isEqualTo("PENDING_APPROVAL");
     }
 
-    @Test
-    void belowCostProbesAreAuditedAndRateLimited() throws Exception {
-        Place p = place();
-        long c = customer(p.branchId(), null);
-        Cookie operator = loginAs("OPERATOR", p.branchId());
-        long a = product(p, "TP Urinish", 12, "100", false, COST, false);
-        long doc = draft(operator, order(p, c, a, 2, null));
-        // Har buyurtmaning 2 ta hodisasi bepul, keyingi 10 tasi sanaladi
-        for (int i = 0; i < 12; i++) {
-            send(post("/api/orders/" + doc + "/submit"), operator, "")
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("order.belowCostReasonRequired"));
-        }
-        assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.belowCostProbe' AND entity_id = :id")
-                .param("id", String.valueOf(doc)).query(Long.class).single()).isEqualTo(12);
-        send(post("/api/orders/" + doc + "/submit"), operator, "")
-                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany"));
-        // Sabab oldindan yuborilsa ham chegara amal qiladi
-        send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isTooManyRequests());
-        // Oddiy (tannarxdan past boʻlmagan) buyurtma bloklanmaydi
-        long ok = product(p, "TP Oddiy", 12, "200", false, COST, false);
-        long normal = draft(operator, order(p, c, ok, 1, null), false);
-        send(post("/api/orders/" + normal + "/submit"), operator, "").andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("QUEUED"));
+    private static final int LIMIT = 5;
+
+    private ResultActions submitNew(Cookie who, Place p, long c, long product, String discount, String body) throws Exception {
+        long doc = draft(who, order(p, c, product, 1, discount), false);
+        return send(post("/api/orders/" + doc + "/submit"), who, body);
     }
 
     @Test
-    void elevenLegitBelowCostOrdersEachOnceAreNotLimited() throws Exception {
+    void newDraftsWithDifferentDiscountsReachTheLimit() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        // Narx 200, tannarx 123,45: 38% gacha past emas, 40% dan — past
+        long a = product(p, "TP Chegirma", 12, "200", false, COST, false);
+        // Har safar YANGI qoralama, har xil chegirma — cheklov buyurtma emas, xodim+mahsulot boʻyicha
+        for (int i = 1; i <= LIMIT; i++) {
+            submitNew(operator, p, c, a, String.valueOf(i), "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
+        }
+        // Limitdan keyin yangi qiymat — natija hisoblanmasdan rad: past (45%) va past emas (6%) bir xil javob
+        String below = body(submitNew(operator, p, c, a, "45", "")
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany")));
+        String notBelow = body(submitNew(operator, p, c, a, "6", "")
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany")));
+        assertThat(below).isEqualTo(notBelow);
+        // Sabab oldindan berilsa ham — bir xil
+        assertThat(body(submitNew(operator, p, c, a, "50", "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isTooManyRequests())))
+                .isEqualTo(below);
+        assertThat(jdbc.sql("SELECT count(*) FROM below_cost_probe WHERE product_id = :p").param("p", a).query(Long.class).single())
+                .isEqualTo(LIMIT);
+        // Boshqa mahsulot — alohida hisob
+        long other = product(p, "TP Boshqa", 12, "200", false, COST, false);
+        submitNew(operator, p, c, other, "7", "").andExpect(status().isOk());
+    }
+
+    @Test
+    void ordinaryAndAlreadyUsedDiscountAreNotBlockedAfterLimit() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "TP Oddiy", 12, "200", false, COST, false);
+        for (int i = 1; i <= LIMIT; i++) {
+            submitNew(operator, p, c, a, String.valueOf(i), "").andExpect(status().isOk());
+        }
+        submitNew(operator, p, c, a, "8", "").andExpect(status().isTooManyRequests());
+        // Standart chegirma (oddiy ish) va bugun ishlatilgan qiymat — cheklanmaydi
+        submitNew(operator, p, c, a, null, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        submitNew(operator, p, c, a, "0", "").andExpect(status().isOk());
+        submitNew(operator, p, c, a, "3", "").andExpect(status().isOk());
+        // Tannarxni koʻradigan xodim (Direktor) — cheklanmaydi
+        Cookie director = loginAs("DIRECTOR", null);
+        submitNew(director, p, c, a, "9", "").andExpect(status().isOk());
+    }
+
+    @Test
+    void elevenLegitBelowCostOrdersAreNotLimited() throws Exception {
         Place p = place();
         long c = customer(p.branchId(), null);
         Cookie operator = loginAs("OPERATOR", p.branchId());
         long a = product(p, "TP Qonuniy", 12, "100", false, COST, false);
+        long b = product(p, "TP Qonuniy2", 12, "200", false, COST, false);
         for (int i = 0; i < 11; i++) {
             long doc = draft(operator, order(p, c, a, 1, null));
             send(post("/api/orders/" + doc + "/submit"), operator, "")
@@ -488,25 +518,89 @@ class BelowCostApprovalIT {
                     // prices.cost ruxsatisiz xodimga qator raqami/mahsulotsiz umumiy sabab
                     .andExpect(jsonPath("$.approvalReasons[*]", everyItem(not(containsString("TP Qonuniy")))))
                     .andExpect(jsonPath("$.approvalReasons[*]", hasItem("Direktor tasdigʻi kerak (tannarx).")));
+            // Bir xil (kelishilgan) chegirma bilan takroriy sotuv ham — 11 marta
+            long doc2 = draft(operator, order(p, c, b, 1, "45"));
+            send(post("/api/orders/" + doc2 + "/submit"), operator, "{\"belowCostReason\":\"REGULAR\"}").andExpect(status().isOk());
         }
     }
 
     @Test
-    void returningAndResubmittingOneOrderReachesTheLimit() throws Exception {
+    void returningAndResubmittingWithNewDiscountsReachesTheLimit() throws Exception {
         Place p = place();
         long c = customer(p.branchId(), null);
         Cookie operator = loginAs("OPERATOR", p.branchId());
-        long a = product(p, "TP Qayta", 12, "100", false, COST, false);
-        long doc = draft(operator, order(p, c, a, 1, null));
-        send(post("/api/orders/" + doc + "/submit"), operator, "").andExpect(status().isBadRequest());
+        long a = product(p, "TP Qayta", 12, "200", false, COST, false);
+        long doc = draft(operator, order(p, c, a, 1, "45"));
         send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
-        // Har aylanish: qaytarish + qayta yuborish = 2 hodisa; 5 aylanish (10 ta) oʻtadi, 6-qayta yuborish — 429
-        for (int i = 0; i < 5; i++) {
+        for (int i = 1; i < LIMIT; i++) {
             send(post("/api/orders/" + doc + "/return"), operator, "").andExpect(status().isOk());
+            send(put("/api/orders/" + doc), operator, order(p, c, a, 1, String.valueOf(40 + i))).andExpect(status().isOk());
             send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
         }
+        // Bir xil qiymatga qaytish — cheklanmaydi; yangisi — rad
         send(post("/api/orders/" + doc + "/return"), operator, "").andExpect(status().isOk());
-        send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}")
+        send(post("/api/orders/" + doc + "/submit"), operator, "{\"belowCostReason\":\"PROMO\"}").andExpect(status().isOk());
+        send(post("/api/orders/" + doc + "/return"), operator, "").andExpect(status().isOk());
+        send(put("/api/orders/" + doc), operator, order(p, c, a, 1, "30")).andExpect(status().isOk());
+        send(post("/api/orders/" + doc + "/submit"), operator, "")
                 .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("order.belowCostTooMany"));
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", doc).query(String.class).single()).isEqualTo("DRAFT");
+    }
+
+    /** Arzon partiya (FEFO birinchi) bilan tasdiqsiz oʻtgan buyurtma; qimmat partiya — narxdan yuqori tannarx. */
+    private record TwoBatches(long order, long cheap, long expensive) {}
+
+    private TwoBatches queuedOnCheapBatch(Place p, long c, Cookie operator) throws Exception {
+        long a = product(p, "TP Partiya", 12, "200", false, "300", false);
+        batch(p, a, "150", 6);
+        long doc = draft(operator, order(p, c, a, 2, null), false);
+        send(post("/api/orders/" + doc + "/submit"), operator, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        long cheap = jdbc.sql("SELECT id FROM batch WHERE product_id = :p AND cost = 150").param("p", a).query(Long.class).single();
+        long expensive = jdbc.sql("SELECT id FROM batch WHERE product_id = :p AND cost = 300").param("p", a).query(Long.class).single();
+        return new TwoBatches(doc, cheap, expensive);
+    }
+
+    @Test
+    void pickerCannotTakeBatchWhoseCostIsAboveFrozenPrice() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        TwoBatches o = queuedOnCheapBatch(p, c, operator);
+        send(post("/api/orders/" + o.order() + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o.order() + "/pick/start"), picker, "").andExpect(status().isOk());
+        long line = jdbc.sql("SELECT id FROM sales_order_line WHERE order_id = :o").param("o", o.order()).query(Long.class).single();
+        String err = body(send(post("/api/orders/" + o.order() + "/pick/finish"), picker,
+                "{\"lines\":[{\"lineId\":" + line + ",\"batchId\":" + o.expensive() + "}]}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("order.pickBelowCost")));
+        assertThat(err).doesNotContain("300.00", "300,00", "150.00", "150,00");
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", o.order()).query(String.class).single())
+                .isEqualTo("PICKING");
+        // Zahiradagi (arzon) partiya — oʻtadi
+        send(post("/api/orders/" + o.order() + "/pick/finish"), picker, "{\"lines\":[{\"lineId\":" + line + ",\"batchId\":" + o.cheap() + "}]}")
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void reReservationOnExpensiveBatchIsRejected() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        TwoBatches o = queuedOnCheapBatch(p, c, operator);
+        send(post("/api/orders/" + o.order() + "/time"), keeper, "{\"pickMinutes\":15}").andExpect(status().isOk());
+        send(post("/api/orders/" + o.order() + "/pick/start"), picker, "").andExpect(status().isOk());
+        send(post("/api/orders/" + o.order() + "/pick/finish"), picker, "{\"lines\":[]}").andExpect(status().isOk());
+        String before = jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", o.order()).query(String.class).single();
+        // Mijoz talabi oʻzgardi — arzon partiya endi mos emas, qayta zahira qimmat partiyaga tushadi
+        jdbc.sql("UPDATE counterparty_branch_terms SET min_shelf_life_days = 365 WHERE counterparty_id = :c").param("c", c).update();
+        send(post("/api/orders/" + o.order() + "/return-to-pick"), keeper, "{\"reason\":\"Qayta yigʻish\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("order.reserveBelowCost"));
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id = :id").param("id", o.order()).query(String.class).single())
+                .isEqualTo(before);
     }
 }

@@ -383,10 +383,7 @@ class Orders {
         Map<Long, List<PriceBook.BatchPart>> parts = prices.batchParts(branchId, priceTypeId, shares, today);
         Map<Long, uz.yuzplus.inventory.BatchCosts.BatchCost> costs = batchCosts.costs(parts.values().stream().flatMap(List::stream)
                 .map(PriceBook.BatchPart::batchId).filter(java.util.Objects::nonNull).distinct().toList());
-        Map<Long, BigDecimal> discount = new HashMap<>();
-        for (OrderLineRequest l : lines) {
-            discount.putIfAbsent(l.productId(), pct(l.discountPct() != null ? l.discountPct() : standardDiscount));
-        }
+        Map<Long, BigDecimal> discount = lineDiscounts(lines, standardDiscount);
         Set<Long> out = new HashSet<>();
         parts.forEach((productId, list) -> {
             BigDecimal d = discount.getOrDefault(productId, BigDecimal.ZERO);
@@ -411,30 +408,79 @@ class Orders {
         return uz.yuzplus.shared.security.Authorities.has("prices.cost");
     }
 
-    /** TK-9: soatiga takroriy tannarx hodisalari chegarasi (xodim boʻyicha). */
-    static final int BELOW_COST_REPEATS_PER_HOUR = 10;
-
-    /**
-     * TK-9: oxirgi soatdagi takroriy tannarx hodisalari (xodim boʻyicha). Hodisa — {@code prices.cost} ruxsatisiz xodimning tannarxdan
-     * past buyurtmani yuborishi (muvaffaqiyatli ham, «sabab kerak» ham) yoki oʻz shunday buyurtmasini qoralamaga qaytarishi.
-     * Har buyurtmaning dastlabki 2 ta hodisasi (sababsiz → sabab bilan yuborish) bepul, qolgani sanaladi.
-     */
-    @Transactional(readOnly = true)
-    int belowCostRepeats(Actor actor) {
-        return jdbc.sql("""
-                SELECT coalesce(sum(greatest(c - 2, 0)), 0)::int FROM (
-                    SELECT count(*) AS c FROM audit_log WHERE employee_id = :e AND action = 'order.belowCostProbe'
-                       AND occurred_at > now() - interval '1 hour' GROUP BY entity_id) t""")
-                .param("e", actor.employeeId())
-                .query(Integer.class)
-                .single();
+    /** TK-9: mahsulot boʻyicha chegirma — bir mahsulot bir necha qatorda boʻlsa, eng kattasi (eng past narx) tekshiriladi. */
+    static Map<Long, BigDecimal> lineDiscounts(List<OrderLineRequest> lines, BigDecimal standardDiscount) {
+        Map<Long, BigDecimal> discount = new HashMap<>();
+        for (OrderLineRequest l : lines) {
+            discount.merge(l.productId(), pct(l.discountPct() != null ? l.discountPct() : standardDiscount), BigDecimal::max);
+        }
+        return discount;
     }
 
-    /** TK-9: «sabab kerak» javobi auditga — alohida tranzaksiyada (yuborish bekor qilinsa ham qoladi). */
+    /** TK-9: tannarxni koʻrmaydigan xodim — bir mahsulotga bir kunda nechta turli (standartdan farqli) chegirma bilan yubora oladi. */
+    static final int BELOW_COST_VALUES_PER_DAY = 5;
+
+    /**
+     * TK-9: yuborishdan OLDIN (natija hisoblanmasdan) — {@code prices.cost} ruxsatisiz xodim uchun standartdan farqli chegirma
+     * qiymatlari xodim va mahsulot boʻyicha kunlik roʻyxatga yoziladi. Yangi qiymat chegaradan oshsa — natijadan qatʼi nazar rad etiladi.
+     * Standart chegirma va bugun ishlatilgan qiymat cheklanmaydi. Alohida tranzaksiya: yuborish rad etilsa ham yozuv qoladi.
+     */
     @Transactional
-    void recordBelowCostProbe(Actor actor, long id) {
-        if (!costVisible()) {
-            audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
+    void belowCostGate(Actor actor, long id) {
+        if (costVisible() || !features.isOn(uz.yuzplus.shared.feature.Feature.NEW_FEATURES)) {
+            return;
+        }
+        Optional<Head> head = jdbc.sql("SELECT id, number, branch_id, warehouse_id, customer_id, status, created_by FROM sales_order WHERE id = :id")
+                .param("id", id)
+                .query((rs, n) -> new Head(rs.getLong("id"), rs.getString("number"), rs.getLong("branch_id"), rs.getLong("warehouse_id"),
+                        rs.getLong("customer_id"), OrderStatus.valueOf(rs.getString("status")), rs.getLong("created_by")))
+                .optional()
+                .filter(h -> actor.canAccessBranch(h.branchId()) && h.status() == OrderStatus.DRAFT);
+        if (head.isEmpty()) {
+            return; // holat/ruxsat xatosini yuborishning oʻzi beradi
+        }
+        Head h = head.get();
+        BigDecimal standard = pct(terms(h.customerId(), h.branchId()).discountPct()).setScale(2, RoundingMode.HALF_UP);
+        Map<Long, BigDecimal> custom = new java.util.TreeMap<>();
+        for (LineRow r : lineRows(id)) {
+            if (r.discountPct() != null) {
+                BigDecimal d = pct(r.discountPct()).setScale(2, RoundingMode.HALF_UP);
+                if (d.compareTo(standard) != 0) {
+                    custom.merge(r.productId(), d, BigDecimal::max);
+                }
+            }
+        }
+        if (custom.isEmpty()) {
+            return;
+        }
+        // Bir xodimning parallel soʻrovlari ketma-ket
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('below_cost_probe'), CAST(:e AS INT))")
+                .param("e", actor.employeeId())
+                .query((rs, n) -> 1)
+                .list();
+        LocalDate day = today();
+        for (Map.Entry<Long, BigDecimal> e : custom.entrySet()) {
+            List<BigDecimal> used = jdbc.sql("""
+                    SELECT discount_pct FROM below_cost_probe WHERE employee_id = :e AND product_id = :p AND day = :d""")
+                    .param("e", actor.employeeId())
+                    .param("p", e.getKey())
+                    .param("d", java.sql.Date.valueOf(day))
+                    .query(BigDecimal.class)
+                    .list();
+            if (used.stream().noneMatch(u -> u.compareTo(e.getValue()) == 0) && used.size() >= BELOW_COST_VALUES_PER_DAY) {
+                throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "order.belowCostTooMany");
+            }
+        }
+        for (Map.Entry<Long, BigDecimal> e : custom.entrySet()) {
+            jdbc.sql("""
+                    INSERT INTO below_cost_probe (employee_id, product_id, day, discount_pct, branch_id) VALUES (:e, :p, :d, :v, :b)
+                    ON CONFLICT DO NOTHING""")
+                    .param("e", actor.employeeId())
+                    .param("p", e.getKey())
+                    .param("d", java.sql.Date.valueOf(day))
+                    .param("v", e.getValue())
+                    .param("b", h.branchId())
+                    .update();
         }
     }
 
@@ -1300,10 +1346,6 @@ class Orders {
             throw YuzplusException.badRequest("order.hasErrors", first.message());
         }
         String note = blankToNull(belowCostNote);
-        boolean probe = ev.belowCost() && !costVisible();
-        if (probe && belowCostRepeats(actor) >= BELOW_COST_REPEATS_PER_HOUR) {
-            throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "order.belowCostTooMany");
-        }
         if (ev.belowCost()) {
             if (belowCostReason == null) {
                 throw YuzplusException.badRequest("order.belowCostReasonRequired");
@@ -1364,9 +1406,6 @@ class Orders {
             }
         }
         audit.record(AuditEntry.of("order.submit", "sales_order", id).change(Map.of("status", OrderStatus.DRAFT.name()), after));
-        if (probe) {
-            audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
-        }
         if (next == OrderStatus.PENDING_APPROVAL) {
             List<String> shown = uz.yuzplus.shared.text.CostReasons.display(reasons, true, texts);
             // Tasdiqlovchiga bildirishnoma: Direktor darajasi — faqat approvals.director, aks holda approvals.branch (Direktor ham ko'radi)
@@ -1503,12 +1542,6 @@ class Orders {
         if (!approver && h.createdBy() != actor.employeeId()) {
             throw YuzplusException.forbidden("order.notOwner");
         }
-        // TK-9: oʻz tannarxdan past buyurtmasini qaytarish ham tannarx hodisasi (qayta-qayta oʻzgartirib yuborish sanalsin)
-        boolean belowCostOrder = Boolean.TRUE.equals(jdbc.sql("SELECT below_cost_reason IS NOT NULL FROM sales_order WHERE id = :id")
-                .param("id", id).query(Boolean.class).single());
-        if (belowCostOrder && h.createdBy() == actor.employeeId() && !costVisible()) {
-            audit.record(AuditEntry.of("order.belowCostProbe", "sales_order", id));
-        }
         jdbc.sql("""
                 UPDATE sales_order SET status = 'DRAFT', approval_level = NULL, approval_reasons = NULL, submitted_at = NULL,
                        below_cost_reason = NULL, below_cost_note = NULL, approval_level_other = NULL,
@@ -1601,8 +1634,69 @@ class Orders {
                         rs.getLong("customer_id"), OrderStatus.valueOf(rs.getString("status")), rs.getLong("created_by")))
                 .single();
         List<LineRow> rows = lineRows(orderId).stream().filter(r -> onlyLines == null || onlyLines.contains(r.id())).toList();
-        reserve(h, rows, evaluate(h.branchId(), h.warehouseId(), h.customerId(),
+        List<StockReservations.Allocation> got = reserve(h, rows, evaluate(h.branchId(), h.warehouseId(), h.customerId(),
                 rows.stream().map(LineRow::request).toList()));
+        // TK-9: qayta zahira boshqa (qimmatroq) partiyaga tushsa — muzlatilgan narx tannarxdan past boʻlmasin
+        Map<Long, Set<Long>> batches = new HashMap<>();
+        for (StockReservations.Allocation a : got) {
+            batches.computeIfAbsent(a.lineId(), k -> new HashSet<>()).add(a.batchId());
+        }
+        requireBatchesNotBelowCost(orderId, batches, "order.reserveBelowCost");
+    }
+
+    /**
+     * TK-9: buyurtma narxi muzlatilgandan keyin partiya almashsa (teruvchi boshqa partiya oldi, qayta zahira) — qator narxi (chegirmadan
+     * keyin, QQS bilan) tanlangan partiya tannarxidan past boʻlmasin. Bonus partiya tekshirilmaydi; narx yozuvidagi oldindan tasdiq
+     * ({@link #belowCostProducts} bilan bir xil shart) va buyurtmaning oʻzi tannarxdan past sifatida tasdiqlangan boʻlsa — qayta soʻralmaydi.
+     * Past boʻlsa — rad etiladi (tannarx qiymati xabarda yoʻq), {@code code} — xato kaliti ({0} — qator raqami).
+     */
+    void requireBatchesNotBelowCost(long orderId, Map<Long, Set<Long>> batchesByLine, String code) {
+        if (batchesByLine.isEmpty() || !features.isOn(uz.yuzplus.shared.feature.Feature.NEW_FEATURES)) {
+            return;
+        }
+        record O(long branchId, long customerId, boolean approvedBelowCost) {}
+        O o = jdbc.sql("SELECT branch_id, customer_id, below_cost_reason IS NOT NULL AS bc FROM sales_order WHERE id = :id")
+                .param("id", orderId)
+                .query((rs, n) -> new O(rs.getLong("branch_id"), rs.getLong("customer_id"), rs.getBoolean("bc")))
+                .single();
+        if (o.approvedBelowCost()) {
+            return; // tannarxdan past sotuvni Direktor yoki Bosh admin tasdiqlagan
+        }
+        Map<Long, LineRow> rows = new HashMap<>();
+        for (LineRow r : lineRows(orderId)) {
+            rows.put(r.id(), r);
+        }
+        Map<Long, uz.yuzplus.inventory.BatchCosts.BatchCost> costs = batchCosts.costs(batchesByLine.values().stream()
+                .flatMap(Set::stream).distinct().toList());
+        Map<Long, List<PriceBook.BatchShare>> shares = new HashMap<>();
+        batchesByLine.forEach((lineId, set) -> {
+            LineRow r = rows.get(lineId);
+            if (r != null) {
+                set.forEach(b -> shares.computeIfAbsent(r.productId(), k -> new ArrayList<>()).add(new PriceBook.BatchShare(b, 1)));
+            }
+        });
+        Map<Long, List<PriceBook.BatchPart>> parts = prices.batchParts(o.branchId(), terms(o.customerId(), o.branchId()).priceTypeId(),
+                shares, today());
+        for (Map.Entry<Long, Set<Long>> e : batchesByLine.entrySet()) {
+            LineRow r = rows.get(e.getKey());
+            if (r == null || r.price() == null) {
+                continue;
+            }
+            Money price = new Money(r.price());
+            BigDecimal d = pct(r.discountPct());
+            for (Long b : e.getValue()) {
+                uz.yuzplus.inventory.BatchCosts.BatchCost c = costs.get(b);
+                if (c == null || c.bonus()) {
+                    continue;
+                }
+                Money approved = parts.getOrDefault(r.productId(), List.of()).stream().filter(pt -> b.equals(pt.batchId()))
+                        .map(PriceBook.BatchPart::approvedCost).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                boolean preApproved = approved != null && d.signum() == 0 && c.cost().compareTo(approved) <= 0;
+                if (price.compareTo(c.cost()) < 0 && !preApproved) {
+                    throw YuzplusException.conflict(code, r.lineNo());
+                }
+            }
+        }
     }
 
     /** Narx partiyalar bo'yicha (SPEC 6): FEFO rejasi — zahira qaysi partiyalardan olinsa, narx ham shulardan; qoldiq yetmagan qism — partiyasiz. */
@@ -1632,10 +1726,10 @@ class Orders {
         return out;
     }
 
-    private void reserve(Head h, List<LineRow> rows, Evaluation ev) {
+    private List<StockReservations.Allocation> reserve(Head h, List<LineRow> rows, Evaluation ev) {
         Terms t = terms(h.customerId(), h.branchId());
         LocalDate minExpiry = today().plusDays(t.minShelfLifeDays() == null ? 0 : t.minShelfLifeDays());
-        reservations.reserve(DOC_TYPE, h.id(), h.number(), h.warehouseId(), minExpiry, rows.stream()
+        return reservations.reserve(DOC_TYPE, h.id(), h.number(), h.warehouseId(), minExpiry, rows.stream()
                 .map(r -> new StockReservations.Request(r.id(), r.productId(), r.qty(), ev.products().get(r.productId()).name()))
                 .toList());
     }

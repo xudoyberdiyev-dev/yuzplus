@@ -69,7 +69,7 @@ import {
   useReturnOrder,
   useSaveOrder,
   useSubmitOrder,
-  BELOW_COST_REASON_REQUIRED,
+  belowCostAsked,
   useOrderAdvice,
   submitsDirectly,
   type OrderDetail,
@@ -491,7 +491,7 @@ function Editor({
       },
       (e: unknown) => {
         // TK-9: server sababni soʻradi (maslahatsiz oqim) — sabab oynasi ochiladi, xato matni koʻrsatilmaydi
-        if (e instanceof ApiError && e.code === BELOW_COST_REASON_REQUIRED) {
+        if (e instanceof ApiError && belowCostAsked(e.code)) {
           submit.reset();
           setBelowCostFor(id);
         }

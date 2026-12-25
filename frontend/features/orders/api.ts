@@ -136,6 +136,13 @@ export const useSubmitOrder = () =>
 /** TK-9: server sababni talab qildi (maslahatsiz yuborish oqimi — masalan, Direktor oʻzi yuborganda). */
 export const BELOW_COST_REASON_REQUIRED = "order.belowCostReasonRequired";
 
+/** TK-9: «Boshqa» sabab izohsiz yuborildi — sabab oynasi qayta ochiladi. */
+export const BELOW_COST_NOTE_REQUIRED = "order.belowCostNoteRequired";
+
+/** TK-9: server sabab yoki izohni soʻradimi — ikkalasida ham sabab oynasi ochiladi. */
+export const belowCostAsked = (code: string | null | undefined): boolean =>
+  code === BELOW_COST_REASON_REQUIRED || code === BELOW_COST_NOTE_REQUIRED;
+
 export const useApproveOrder = () =>
   useOrderMutation((id: number) => unwrap(api.POST("/api/orders/{id}/approve", { params: { path: { id } } })));
 

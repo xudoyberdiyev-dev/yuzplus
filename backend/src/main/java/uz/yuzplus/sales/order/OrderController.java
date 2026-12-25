@@ -314,15 +314,9 @@ class OrderController {
     @Operation(summary = "Yuborish", description = "Xato bo'lsa — yuborilmaydi; tasdiq sababi bo'lsa — tasdiqqa, aks holda — Navbatga.")
     OrderDetail submit(@PathVariable long id, @Valid @RequestBody(required = false) OrderModels.SubmitRequest r) {
         Actor actor = actor();
-        // TK-9: tannarxdan past yuborishlar xodim boʻyicha sanaladi (Orders.belowCostRepeats); «sabab kerak» javobi — alohida tranzaksiyada auditga
-        try {
-            orders.submit(actor, id, r == null ? null : r.belowCostReason(), r == null ? null : r.belowCostNote());
-        } catch (uz.yuzplus.shared.error.YuzplusException e) {
-            if ("order.belowCostReasonRequired".equals(e.code()) || "order.belowCostNoteRequired".equals(e.code())) {
-                orders.recordBelowCostProbe(actor, id);
-            }
-            throw e;
-        }
+        // TK-9: tannarxni koʻrmaydigan xodim — chegirma qiymatlari cheklovi natija hisoblanishidan OLDIN (alohida tranzaksiya)
+        orders.belowCostGate(actor, id);
+        orders.submit(actor, id, r == null ? null : r.belowCostReason(), r == null ? null : r.belowCostNote());
         return detail(id);
     }
 
