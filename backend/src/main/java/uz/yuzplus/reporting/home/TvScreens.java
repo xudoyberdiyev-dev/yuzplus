@@ -63,7 +63,7 @@ public class TvScreens {
             @Schema(nullable = true, description = "Reja yoʻq — null") String plan, String forecast) {}
 
     @Schema(name = "TvAttention")
-    public record Attention(int lateOrders, String overdueDebt) {}
+    public record Attention(int lateOrders, @Schema(description = "Kechikish chegarasi (kun)") int lateDays, String overdueDebt) {}
 
     @Schema(name = "TvBestBranch")
     public record BestBranch(String name, String sales) {}
@@ -222,7 +222,7 @@ public class TvScreens {
         return new Manager(today, now, branchName(b), new Sales(salesToday.toString(), yesterday.toString()), collected(today, b).toString(),
                 new MonthPlan(month.toString(), today.getDayOfMonth(), month.lengthOfMonth(), monthSales.toString(),
                         plan == null ? null : plan.toString(), forecast.toString()),
-                new Attention(lateOrders, overdue), best);
+                new Attention(lateOrders, lateDays, overdue), best);
     }
 
     /** Sof savdo (Direktor bosh sahifasi manbasi) — kun ichida berilgan paytgacha kiritilgan hujjatlar. */
