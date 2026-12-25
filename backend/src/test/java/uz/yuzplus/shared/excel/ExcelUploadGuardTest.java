@@ -14,7 +14,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -150,6 +152,47 @@ class ExcelUploadGuardTest {
                 ExcelUploadGuard.Permit b = ExcelUploadGuard.permit();
                 ExcelUploadGuard.Permit c = ExcelUploadGuard.permit()) {
             assertThat(List.of(a, b, c)).hasSize(3);
+        }
+    }
+
+    private static byte[] ole2With(String... entries) throws IOException {
+        try (POIFSFileSystem fs = new POIFSFileSystem();
+                ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            for (String name : entries) {
+                fs.createDocument(new ByteArrayInputStream(new byte[] {1, 2, 3, 4}), name);
+            }
+            fs.writeFilesystem(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void ole2IchidagiPaketRadEtiladi() throws IOException {
+        for (String[] entries : List.of(
+                new String[] {"EncryptionInfo", "EncryptedPackage"},
+                new String[] {"EncryptionInfo"},
+                new String[] {"encryptedpackage"},
+                new String[] {"Package"})) {
+            byte[] data = ole2With(entries);
+            assertThatThrownBy(() -> ExcelUploadGuard.check(new ByteArrayInputStream(data)))
+                    .isInstanceOfSatisfying(YuzplusException.class, e -> {
+                        assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(e.code()).isEqualTo("import.unreadable");
+                    });
+        }
+    }
+
+    @Test
+    void eskiXlsOtadiVaPoiOqiydi() throws IOException {
+        byte[] xls;
+        try (HSSFWorkbook wb = new HSSFWorkbook();
+                ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            wb.createSheet("A").createRow(0).createCell(0).setCellValue("Analgin");
+            wb.write(out);
+            xls = out.toByteArray();
+        }
+        try (Workbook wb = WorkbookFactory.create(ExcelUploadGuard.check(new ByteArrayInputStream(xls)))) {
+            assertThat(wb.getSheetAt(0).getRow(0).getCell(0).getStringCellValue()).isEqualTo("Analgin");
         }
     }
 }
