@@ -38,6 +38,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
+import { useFeature } from "@/features/auth/use-feature";
 import { ensureCsrf, useMe } from "@/features/auth/session";
 import { formatIsoDate } from "@/features/counterparties/api";
 import { describeError } from "@/features/setup/form-error";
@@ -58,6 +59,7 @@ import {
   type TripSummary,
 } from "./shipments-model";
 import type { OrdersT } from "./i18n";
+import { PickupHandoverModal } from "./pickup-handover";
 
 export { placesText, TRIP_STATUS, type ReadyOrder, type TripStatus, type TripSummary } from "./shipments-model";
 
@@ -95,6 +97,9 @@ export function ShipmentsPage() {
   const allowed = can(me.data, "shipments.view");
   const canTrip = can(me.data, "shipments.trip");
   const canShip = can(me.data, "shipments.ship");
+  // OLIB-RASM: «Yangi imkoniyatlar» yoqilgan — topshirish isbot bilan (rasm + kim olib ketdi)
+  const proofOn = useFeature("new_features");
+  const [handing, setHanding] = useState<PickupCard | null>(null);
   const selectedBranch = useBranchStore((s) => s.branchId);
   const scopeBranch = me.data?.allBranches ? (selectedBranch ?? null) : null;
   const ready = useQuery({
@@ -159,6 +164,13 @@ export function ShipmentsPage() {
   const readyCount = deliveries.length + pickups.length;
   const activeTrips = (trips.data ?? []).filter((t) => ["PLANNED", "IN_TRANSIT", "RETURN_WAIT"].includes(t.status)).length;
   const today = todayIso();
+
+  async function handedOver(sale: string) {
+    setHanding(null);
+    toast({ tone: "success", title: tr("shipments.pickedUp"), description: tr("shipments.pickedUpHint", { sale }) });
+    await qc.invalidateQueries({ queryKey: ["orders"] });
+    await qc.invalidateQueries({ queryKey: ["trips"] });
+  }
 
   async function handover(id: number) {
     setPending(id);
@@ -416,7 +428,12 @@ export function ShipmentsPage() {
                             {wait !== null ? tr("shipments.picked", { t: agoText(wait, tr) }) : c.waybill ? tr("shipments.waiting") : ""}
                           </span>
                           {c.waybill && canShip ? (
-                            <Button size="sm" icon={HandHelping} loading={pending === c.id} onClick={() => void handover(c.id)}>
+                            <Button
+                              size="sm"
+                              icon={HandHelping}
+                              loading={pending === c.id}
+                              onClick={() => (proofOn ? setHanding(c) : void handover(c.id))}
+                            >
                               {tr("shipments.hand")}
                             </Button>
                           ) : !c.waybill ? (
@@ -538,6 +555,21 @@ export function ShipmentsPage() {
             emptyState={<EmptyState icon={Receipt} title={tr("shipments.doneEmptyT")} description={tr("shipments.doneEmptyD")} />}
           />
         )
+      ) : null}
+
+      {handing ? (
+        <PickupHandoverModal
+          key={handing.id}
+          order={{
+            id: handing.id,
+            number: handing.number,
+            customer: handing.customer,
+            total: handing.ready?.total ?? handing.total,
+            meta: handing.ready ? tr("handover.meta", { q: formatQuantity(handing.ready.qty) }) : undefined,
+          }}
+          onClose={() => setHanding(null)}
+          onDone={(sale) => void handedOver(sale)}
+        />
       ) : null}
 
       <Modal

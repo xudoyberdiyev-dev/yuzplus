@@ -12570,6 +12570,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/pickup/{orderId}/handover-proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OLIB-RASM: mijozga topshirish isbot bilan
+         * @description «Yangi imkoniyatlar» yoqilganda. photos — 1…3 ta rasm (JPEG/PNG/WEBP, ≤ 5 MB), receiverName — majburiy, receiverPhone va signature (imzo rasmi) — ixtiyoriy. Sotuv va hisob-faktura; «Yetkazildi». Takroriy soʻrov — oʻsha sotuv.
+         */
+        post: operations["handoverProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OLIB-RASM: «Topshirish isboti»
+         * @description Filial doirasida; isbot boʻlmasa proof = null.
+         */
+        get: operations["proof"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/proof/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OLIB-RASM: isbot rasmi */
+        get: operations["proofPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/ready": {
         parameters: {
             query?: never;
@@ -21840,6 +21897,18 @@ export interface components {
             /** @description Navbatda (vaqt berilgan) — eng uzoq kutayotgani birinchi */
             waiting: components["schemas"]["PickQueueItem"][];
         };
+        /** @description «Topshirish isboti»: kim olib ketdi, telefoni, topshirgan xodim, vaqti, sotuv raqami va rasmlar */
+        PickupProof: {
+            /** Format: date-time */
+            handedAt: string;
+            handedBy: string;
+            /** Format: int64 */
+            orderId: number;
+            photos: components["schemas"]["ProofPhoto"][];
+            receiverName: string;
+            receiverPhone?: string;
+            sale: string;
+        };
         PickupRequest: {
             /** Format: int64 */
             orderId: number;
@@ -22687,6 +22756,17 @@ export interface components {
             months: components["schemas"]["PnlMonth"][];
             /** Format: date */
             today: string;
+        };
+        /** @description Topshirish isboti rasmi (id va turi: PHOTO — topshirish rasmi, SIGNATURE — imzo) */
+        ProofPhoto: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "PHOTO" | "SIGNATURE";
+        };
+        ProofResult: {
+            /** @description Isbot yoʻq (eski topshirish yoki hali topshirilmagan) — null */
+            proof?: components["schemas"]["PickupProof"];
         };
         PurchaserHomeView: {
             bonus: components["schemas"]["BonusInfo"];
@@ -44575,6 +44655,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+        };
+    };
+    handoverProof: {
+        parameters: {
+            query?: {
+                receiverName?: string;
+                receiverPhone?: string;
+            };
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    photos?: string[];
+                    /** Format: binary */
+                    signature?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+        };
+    };
+    proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofResult"];
+                };
+            };
+        };
+    };
+    proofPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                photoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
