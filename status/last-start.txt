@@ -1,1 +1,1 @@
-▶️ 100+: 14:08 sessiya boshlandi — reja: «Oʻzi olib ketadi» tuzatishini relizga (tekshiruv + toʻliq CI), keyin B — TK-9, A — SA4 qoldigʻi → SA5, C — MK2, S — 3-ssenariy (kassa yopish); xavfsizlik sohasi — integratsiya kalitlari va webhook
+▶️ 100+: 19:08 sessiya boshlandi — reja: TK-9 va MK2 yangi tekshiruv → develop; keyin B — OLIB-RASM, C — TVM; A — SA4 qoldigʻi → SA6; S — tadqiqot misollari (2, 9, 10); xavfsizlik sohasi — mobil ilova
