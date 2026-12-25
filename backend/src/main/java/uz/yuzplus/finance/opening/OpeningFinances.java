@@ -97,7 +97,7 @@ class OpeningFinances {
                         (Long) rs.getObject("account_id"), rs.getString("name"), rs.getString("tin"),
                         new Money(rs.getBigDecimal("amount")).toString(), date(rs.getDate("due_date")), rs.getString("doc_ref")))
                 .list();
-        Money total = lines.stream().map(l -> Money.of(l.amount())).reduce(Money.ZERO, Money::plus);
+        Money total = lines.stream().map(l -> Money.ofStored(l.amount())).reduce(Money.ZERO, Money::plus);
         return jdbc.sql("""
                 SELECT o.*, b.name AS branch, ec.full_name AS created_name, ep.full_name AS posted_name, ex.full_name AS cancelled_name
                 FROM opening_finance o

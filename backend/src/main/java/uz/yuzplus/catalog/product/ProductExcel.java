@@ -116,7 +116,7 @@ class ProductExcel {
                 setInt(row.createCell(i++), p.minQty());
                 setInt(row.createCell(i++), p.maxQty());
                 row.createCell(i++).setCellValue(p.stock());
-                row.createCell(i++).setCellValue(p.price() == null ? "" : uz.yuzplus.shared.money.Money.of(p.price()).format());
+                row.createCell(i++).setCellValue(p.price() == null ? "" : uz.yuzplus.shared.money.Money.ofStored(p.price()).format());
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.location()).orElse(""));
                 row.createCell(i++).setCellValue(Optional.ofNullable(p.note()).orElse(""));
                 row.createCell(i).setCellValue(p.active() ? "Faol" : "Nofaol");

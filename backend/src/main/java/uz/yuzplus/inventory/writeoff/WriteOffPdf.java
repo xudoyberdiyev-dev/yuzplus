@@ -65,7 +65,7 @@ class WriteOffPdf {
         vars.put("reason", REASON.get(d.reason()));
         vars.put("date", LocalDate.ofInstant(d.postedAt() != null ? d.postedAt() : d.createdAt(), TASHKENT).format(DATE));
         vars.put("totalQty", String.valueOf(d.totalQty()));
-        vars.put("total", d.totalCost() == null ? "" : Money.of(d.totalCost()).format());
+        vars.put("total", d.totalCost() == null ? "" : Money.ofStored(d.totalCost()).format());
         vars.put("branchName", branch.get("name"));
         vars.put("legalName", branch.get("legal_name"));
         return new Rendered(d.number(), pdf.render("write-off", vars));
@@ -73,7 +73,7 @@ class WriteOffPdf {
 
     private static Map<String, Object> row(WriteOffLine l) {
         return Map.of("code", l.productCode(), "name", l.productName(), "batch", l.batchNumber(), "expiry", uz.yuzplus.shared.pdf.PdfFormat.date(l.expiryDate()), "qty",
-                String.valueOf(l.qty()), "cost", l.cost() == null ? "" : Money.of(l.cost()).format(), "amount",
-                l.amount() == null ? "" : Money.of(l.amount()).format());
+                String.valueOf(l.qty()), "cost", l.cost() == null ? "" : Money.ofStored(l.cost()).format(), "amount",
+                l.amount() == null ? "" : Money.ofStored(l.amount()).format());
     }
 }

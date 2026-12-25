@@ -89,7 +89,7 @@ class PriceExcel {
                 for (int i = 0; i < types.size(); i++) {
                     String v = p.prices().get(String.valueOf(types.get(i).id()));
                     Cell c = row.createCell(3 + i);
-                    c.setCellValue(v == null ? "" : Money.of(v).format());
+                    c.setCellValue(v == null ? "" : Money.ofStored(v).format());
                     c.setCellStyle(money);
                 }
             }
@@ -135,7 +135,7 @@ class PriceExcel {
                 String[] prices = {x.currentPrice(), x.newPrice()};
                 for (int i = 0; i < 2; i++) {
                     Cell c = row.createCell(2 + i);
-                    c.setCellValue(prices[i] == null || prices[i].isBlank() ? "" : Money.of(prices[i]).format());
+                    c.setCellValue(prices[i] == null || prices[i].isBlank() ? "" : Money.ofStored(prices[i]).format());
                     c.setCellStyle(money);
                 }
             }

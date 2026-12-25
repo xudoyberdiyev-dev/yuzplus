@@ -127,5 +127,11 @@ class MoneyTest {
         assertThat(Money.parseInput("abc")).isEmpty();
         assertThat(Money.parseInput("")).isEmpty();
         assertThat(Money.parseInput(null)).isEmpty();
+        // faqat ASCII raqamlar, ixtiyoriy minus va kasr qismi (frontend bilan bir xil)
+        assertThat(Money.parseInput("1e15")).isEmpty();
+        assertThat(Money.parseInput("+5")).isEmpty();
+        assertThat(Money.parseInput("\u0661\u0662")).isEmpty();
+        assertThat(Money.parseInput("5.")).isEmpty();
+        assertThat(Money.parseInput(".5")).isEmpty();
     }
 }

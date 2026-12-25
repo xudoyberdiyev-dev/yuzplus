@@ -68,6 +68,9 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
         return new Money(new BigDecimal(amount));
     }
 
+    /** Kiritma shakli: faqat ASCII raqamlar, ixtiyoriy minus va kasr qismi. */
+    private static final java.util.regex.Pattern INPUT = java.util.regex.Pattern.compile("-?[0-9]+(\\.[0-9]+)?");
+
     /**
      * Foydalanuvchi kiritgan summa (qatʼiy): boʻsh joy/U+00A0 olib tashlanadi, vergul — kasr ajratgich; koʻpi bilan 2 kasr xona
      * (yaxlitlanmaydi — «1,005» xato), |summa| &lt; 10^16. Ishora tekshirilmaydi (chaqiruvchi tekshiradi). Notoʻgʻri boʻlsa — boʻsh.
@@ -77,7 +80,7 @@ public record Money(BigDecimal amount) implements Comparable<Money> {
             return Optional.empty();
         }
         String s = raw.strip().replaceAll("[\\s\u00A0]", "").replace(',', '.');
-        if (s.isEmpty() || s.length() > 40) {
+        if (s.isEmpty() || s.length() > 40 || !INPUT.matcher(s).matches()) {
             return Optional.empty();
         }
         BigDecimal v;

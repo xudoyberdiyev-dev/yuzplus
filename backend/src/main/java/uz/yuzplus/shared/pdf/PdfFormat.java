@@ -88,7 +88,7 @@ public final class PdfFormat {
 
     /** Pul satri (API formatidagi «1250000.00») → «1 250 000,00»; null → «—». */
     public static String money(String amount) {
-        return amount == null ? DASH : Money.of(amount).format();
+        return amount == null ? DASH : Money.ofStored(amount).format();
     }
 
     public static String orDash(String s) {

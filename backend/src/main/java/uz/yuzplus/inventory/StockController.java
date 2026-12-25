@@ -218,12 +218,12 @@ class StockController {
                         ? java.math.BigDecimal.valueOf(s.qty(), scales.get(s.productId())).doubleValue() : s.qty()); // KS5: kg «1,5»
                 if (showCost && s.cost() != null) {
                     // Pul matn sifatida (1.250.000,00): float/double ishlatilmaydi (CLAUDE.md), hisob BigDecimal da.
-                    Money cost = Money.of(s.cost());
+                    Money cost = Money.ofStored(s.cost());
                     Cell c1 = row.createCell(i++);
                     c1.setCellValue(cost.format());
                     c1.setCellStyle(money);
                     Cell c2 = row.createCell(i);
-                    c2.setCellValue(s.costSum() == null ? cost.times(s.qty()).format() : Money.of(s.costSum()).format());
+                    c2.setCellValue(s.costSum() == null ? cost.times(s.qty()).format() : Money.ofStored(s.costSum()).format());
                     c2.setCellStyle(money);
                 }
             }

@@ -74,8 +74,8 @@ class InventoryCountPdf {
                 .format(DATE));
         vars.put("shortageQty", String.valueOf(d.shortageQty()));
         vars.put("surplusQty", String.valueOf(d.surplusQty()));
-        vars.put("shortageCost", d.shortageCost() == null ? "" : Money.of(d.shortageCost()).format());
-        vars.put("surplusCost", d.surplusCost() == null ? "" : Money.of(d.surplusCost()).format());
+        vars.put("shortageCost", d.shortageCost() == null ? "" : Money.ofStored(d.shortageCost()).format());
+        vars.put("surplusCost", d.surplusCost() == null ? "" : Money.ofStored(d.surplusCost()).format());
         vars.put("branchName", branch.get("name"));
         vars.put("legalName", branch.get("legal_name"));
         return new Rendered(d.number(), pdf.render("inventory-count", vars));
@@ -93,7 +93,7 @@ class InventoryCountPdf {
         // Sanoq varag'ida «Sanaldi» bo'sh — qo'lda yoziladi
         m.put("counted", sheet || l.countedQty() == null ? "" : String.valueOf(l.countedQty()));
         m.put("diff", sheet || l.diff() == null || l.diff() == 0 ? "" : (l.diff() > 0 ? "+" : "") + l.diff());
-        m.put("amount", sheet || l.diffAmount() == null || l.diff() == null || l.diff() == 0 ? "" : Money.of(l.diffAmount()).format());
+        m.put("amount", sheet || l.diffAmount() == null || l.diff() == null || l.diff() == 0 ? "" : Money.ofStored(l.diffAmount()).format());
         return m;
     }
 }

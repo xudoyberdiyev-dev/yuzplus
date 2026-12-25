@@ -58,7 +58,7 @@ final class OrderExcel {
                 row.createCell(i++).setCellValue(o.customer());
                 row.createCell(i++).setCellValue(delivery(o));
                 row.createCell(i++).setCellValue(o.lines());
-                Money sum = Money.of(o.total());
+                Money sum = Money.ofStored(o.total());
                 Cell m = row.createCell(i++);
                 m.setCellValue(sum.format());
                 m.setCellStyle(money);

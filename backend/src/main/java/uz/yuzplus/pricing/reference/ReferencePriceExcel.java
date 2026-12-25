@@ -85,7 +85,7 @@ class ReferencePriceExcel {
     private static void num(Row row, int i, String v, CellStyle style) {
         if (v != null) {
             Cell c = row.createCell(i);
-            c.setCellValue(style == null ? v.replace('.', ',') : Money.of(v).format());
+            c.setCellValue(style == null ? v.replace('.', ',') : Money.ofStored(v).format());
             if (style != null) {
                 c.setCellStyle(style);
             }
