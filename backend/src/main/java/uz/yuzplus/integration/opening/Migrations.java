@@ -52,6 +52,7 @@ import uz.yuzplus.integration.opening.OpeningImportModels.Section;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
@@ -369,7 +370,7 @@ class Migrations {
                         continue;
                     }
                     Cell c = row.getCell(m.getValue());
-                    String v = c == null ? "" : fmt.formatCellValue(c).strip();
+                    String v = c == null ? "" : ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
                     values.put(m.getKey(), v);
                     blank &= v.isEmpty();
                 }

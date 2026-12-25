@@ -16,6 +16,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 
 /**
@@ -141,7 +142,7 @@ public final class MarkCodeFile {
                         // Raqam bo'lib qolgan SSCC/GTIN: ilmiy ko'rinishsiz (oldingi nollar parse'da tiklanadi)
                         cells.add(c == null ? "" : c.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC
                                 ? java.math.BigDecimal.valueOf(c.getNumericCellValue()).toPlainString().replaceAll("\\.0+$", "")
-                                : fmt.formatCellValue(c));
+                                : ExcelText.unquote(fmt.formatCellValue(c)));
                     }
                 }
                 rows.add(cells);

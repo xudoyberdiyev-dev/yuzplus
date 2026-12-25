@@ -4,7 +4,7 @@ package uz.yuzplus.shared.excel;
  * Excel eksporti uchun foydalanuvchi kiritgan matn (nom, xona, izoh): «formula injection» himoyasi (CSV/Excel injection, OWASP).
  *
  * <p>Xavfli matn — tab / qatorni qaytarish belgisi bilan boshlanadigan yoki boshidagi boʻsh belgilardan (probel, qator oxiri,
- * uzilmaydigan boʻsh joy) keyin {@code =}, {@code +}, {@code -}, {@code @} keladigan matn.
+ * uzilmaydigan boʻsh joy, BOM {@code U+FEFF}) keyin {@code =}, {@code +}, {@code -}, {@code @} keladigan matn.
  *
  * <ul>
  *   <li><b>xlsx</b> — matn oʻzgarmaydi: xavfli katakka {@code CellStyle.setQuotePrefixed(true)} qoʻyiladi ({@link #dangerous});
@@ -28,7 +28,7 @@ public final class ExcelText {
         }
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+            if (Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\uFEFF') {
                 continue;
             }
             return c == '=' || c == '+' || c == '-' || c == '@';

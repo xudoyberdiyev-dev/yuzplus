@@ -35,6 +35,7 @@ import uz.yuzplus.inventory.opening.OpeningModels.OpeningImportError;
 import uz.yuzplus.inventory.opening.OpeningModels.OpeningLineRequest;
 import uz.yuzplus.inventory.opening.OpeningModels.Status;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.security.Actor;
 
@@ -308,6 +309,6 @@ class OpeningExcel {
             }
             return BigDecimal.valueOf(c.getNumericCellValue()).stripTrailingZeros().toPlainString();
         }
-        return fmt.formatCellValue(c).strip();
+        return ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
     }
 }

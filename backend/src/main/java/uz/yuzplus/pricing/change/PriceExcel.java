@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.pricing.change.PriceChangeModels.PricePage;
 import uz.yuzplus.pricing.change.PriceChangeModels.PriceRow;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
 import uz.yuzplus.shared.money.Money;
 
@@ -169,7 +170,7 @@ class PriceExcel {
                 String[] v = new String[Math.max(row.getLastCellNum(), 0)];
                 for (int c = 0; c < v.length; c++) {
                     Cell cell = row.getCell(c);
-                    v[c] = cell == null ? "" : fmt.formatCellValue(cell).strip();
+                    v[c] = cell == null ? "" : ExcelText.unquote(fmt.formatCellValue(cell).strip()).strip();
                 }
                 cells.add(v);
             }

@@ -212,7 +212,7 @@ export function toCsv(rows: string[][]): string {
         r
           .map((v) => {
             const s = csvSafe(String(v ?? ""));
-            return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+            return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
           })
           .join(";"),
       )

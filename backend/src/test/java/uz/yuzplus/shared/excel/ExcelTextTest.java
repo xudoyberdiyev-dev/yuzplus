@@ -35,6 +35,8 @@ class ExcelTextTest {
         assertThat(ExcelText.dangerous("\n+998")).isTrue();
         assertThat(ExcelText.dangerous("\u00A0-1")).isTrue();
         assertThat(ExcelText.dangerous(" \n @cmd")).isTrue();
+        assertThat(ExcelText.dangerous("\uFEFF=1")).isTrue();
+        assertThat(ExcelText.dangerous("\uFEFF Ali")).isFalse();
     }
 
     @Test
