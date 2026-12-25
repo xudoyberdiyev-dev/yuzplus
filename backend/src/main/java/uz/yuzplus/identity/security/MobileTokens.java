@@ -150,6 +150,12 @@ public class MobileTokens {
                 .update();
         if (n > 0) {
             audit.record(AuditEntry.of("mobile.logout", "employee", principal.id()), principal.toActor());
+            // boshqa faol qurilma seansi qolmasa — push qurilmalari ham oʻchiriladi
+            jdbc.sql("""
+                    UPDATE device_token SET active = false WHERE employee_id = :e AND active
+                       AND NOT EXISTS (SELECT 1 FROM mobile_device_token WHERE employee_id = :e AND revoked_at IS NULL)""")
+                    .param("e", principal.id())
+                    .update();
         }
     }
 

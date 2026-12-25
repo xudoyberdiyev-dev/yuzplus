@@ -80,12 +80,22 @@ public class PushSender {
         }
     }
 
+    /** Faol qurilma tokenlari — faqat faol (bloklanmagan) xodimlarniki. */
+    List<String> tokens(Collection<Long> employees) {
+        if (employees.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT d.token FROM device_token d JOIN employee e ON e.id = d.employee_id AND e.status = 'ACTIVE'
+                WHERE d.active AND d.employee_id IN (:ids) ORDER BY d.id""")
+                .param("ids", employees)
+                .query(String.class)
+                .list();
+    }
+
     private void send(List<Long> employees, String title, String body, String link) {
         try {
-            List<String> tokens = jdbc.sql("SELECT token FROM device_token WHERE active AND employee_id IN (:ids) ORDER BY id")
-                    .param("ids", employees)
-                    .query(String.class)
-                    .list();
+            List<String> tokens = tokens(employees);
             if (tokens.isEmpty()) {
                 return;
             }

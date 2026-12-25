@@ -199,6 +199,41 @@ class MobileAuthIT {
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + phone2)).andExpect(status().isOk());
     }
 
+    private boolean pushActive(String login) {
+        return jdbc.sql("SELECT bool_or(d.active) FROM device_token d JOIN employee e ON e.id = d.employee_id WHERE e.login = :l")
+                .param("l", login).query(Boolean.class).single();
+    }
+
+    @Test
+    void pushDevicesAreDisabledWhenLastAppSessionEnds() throws Exception {
+        String login = newEmployee("DRIVER", false);
+        String phone1 = token(login);
+        String phone2 = token(login);
+        jdbc.sql("INSERT INTO device_token (employee_id, token, platform) SELECT id, :t, 'ANDROID' FROM employee WHERE login = :l")
+                .param("t", "ExponentPushToken[" + UUID.randomUUID() + "]").param("l", login).update();
+        // Boshqa qurilma seansi qolsa — push ishlayveradi; oxirgisi yopilsa — oʻchadi
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone1)).andExpect(status().isNoContent());
+        assertThat(pushActive(login)).isTrue();
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone2)).andExpect(status().isNoContent());
+        assertThat(pushActive(login)).isFalse();
+    }
+
+    @Test
+    void passwordEndpointRespectsDriverAppModule() throws Exception {
+        String temp = newEmployee("DRIVER", true);
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_driver_app'").update();
+        try {
+            mvc.perform(post("/api/mobile/auth/password").contentType(MediaType.APPLICATION_JSON)
+                            .content(passwordBody(temp, PASSWORD, "Yangi-parol-2026")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            assertThat(jdbc.sql("SELECT must_change_password FROM employee WHERE login = :l").param("l", temp).query(Boolean.class).single())
+                    .isTrue();
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_driver_app'").update();
+        }
+    }
+
     @Test
     void blockedRoleChangedOrIdleTokenStopsWorking() throws Exception {
         String blocked = newEmployee("DRIVER", false);
