@@ -98,7 +98,9 @@ export function useSupportAssign(id: number) {
   return useMutation({
     mutationFn: async (body: { assigneeId: number | null; version: number }) => {
       await ensureCsrf();
-      return unwrap(api.PUT("/api/platform/support/tickets/{id}/assignee", { params: { path: { id } }, body }));
+      // null — masʼulsiz (maydon yuborilmaydi)
+      const payload = { version: body.version, ...(body.assigneeId == null ? {} : { assigneeId: body.assigneeId }) };
+      return unwrap(api.PUT("/api/platform/support/tickets/{id}/assignee", { params: { path: { id } }, body: payload }));
     },
     onSettled: refresh,
   });

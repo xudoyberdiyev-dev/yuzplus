@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -68,6 +69,29 @@ class PlatformSupportIT {
 
     @Autowired
     PlatformSupport support;
+
+    private final List<Tenant> created = new java.util.ArrayList<>();
+
+    /**
+     * Sinov kompaniyalari oʻchiriladi (CompanyScopeIT dagidek — boshqa testlar 1-kompaniya maʼlumotiga tayanadi). Murojaat xabarlari faqat
+     * qoʻshiladigan jadvalda — sinov tozalashida trigger shu ulanish uchun oʻchiriladi.
+     */
+    @AfterEach
+    void dropCompanies() {
+        for (Tenant t : created) {
+            TenantContext.runPlatform(() -> jdbc.sql("""
+                    SET session_replication_role = replica;
+                    DELETE FROM platform.support_message WHERE ticket_id IN (SELECT id FROM platform.support_ticket WHERE company_id = %1$d);
+                    DELETE FROM platform.support_ticket WHERE company_id = %1$d;
+                    DELETE FROM platform.device_route WHERE company_id = %1$d;
+                    DELETE FROM platform.membership WHERE company_id = %1$d;
+                    DELETE FROM platform.company WHERE id = %1$d;
+                    SET session_replication_role = origin;
+                    DROP SCHEMA %2$s CASCADE""".formatted(t.companyId(), t.schema())).update());
+        }
+        created.clear();
+        tenants.invalidate();
+    }
 
     @Test
     void wallFeatureAndPermissions() throws Exception {
@@ -291,6 +315,7 @@ class PlatformSupportIT {
                         .update();
             }
         });
+        created.add(t);
         return t;
     }
 

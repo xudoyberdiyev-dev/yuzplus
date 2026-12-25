@@ -28,10 +28,48 @@ export type SupportSla = "OK" | "SOON" | "OVERDUE" | "MET" | "LATE" | "NONE";
 export type SupportChannel = "ERP" | "PHONE" | "EMAIL" | "TELEGRAM" | "OTHER";
 export type SupportSegment = "MINE" | "UNASSIGNED" | "ALL";
 
-export interface Look {
+export interface Look<K extends string = string> {
   tone: Tone;
   icon: LucideIcon;
-  key: string;
+  key: K;
+}
+
+export type SupportEvent =
+  "CREATED" | "ASSIGNED" | "UNASSIGNED" | "STATUS" | "REOPENED" | "PRIORITY" | "SLA_BREACHED" | "WAITING_REMINDED" | "AUTO_RESOLVED";
+export const SUPPORT_EVENTS: SupportEvent[] = [
+  "CREATED",
+  "ASSIGNED",
+  "UNASSIGNED",
+  "STATUS",
+  "REOPENED",
+  "PRIORITY",
+  "SLA_BREACHED",
+  "WAITING_REMINDED",
+  "AUTO_RESOLVED",
+];
+/** Kompaniyaga koʻrinadigan tizim hodisalari (backend `PlatformSupport.PUBLIC_EVENTS`). */
+export type PublicSupportEvent = "CREATED" | "STATUS" | "REOPENED" | "WAITING_REMINDED" | "AUTO_RESOLVED";
+
+/** Nomaʼlum qiymat (server yangi hodisa qoʻshsa) — xavfsiz standart. */
+export function asEvent(e: string | null | undefined): SupportEvent {
+  return (SUPPORT_EVENTS as string[]).includes(e ?? "") ? (e as SupportEvent) : "CREATED";
+}
+
+export function asPublicEvent(e: string | null | undefined): PublicSupportEvent {
+  const x = asEvent(e);
+  return x === "STATUS" || x === "REOPENED" || x === "WAITING_REMINDED" || x === "AUTO_RESOLVED" ? x : "CREATED";
+}
+
+export function asStatus(s: string | null | undefined): SupportStatus | null {
+  return (SUPPORT_STATUSES as string[]).includes(s ?? "") ? (s as SupportStatus) : null;
+}
+
+export function asPriority(p: string | null | undefined): SupportPriority | null {
+  return (SUPPORT_PRIORITIES as string[]).includes(p ?? "") ? (p as SupportPriority) : null;
+}
+
+export function asChannel(c: string | null | undefined): SupportChannel | null {
+  return (SUPPORT_CHANNELS as string[]).includes(c ?? "") ? (c as SupportChannel) : null;
 }
 
 export const SUPPORT_STATUSES: SupportStatus[] = ["NEW", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED"];
@@ -41,7 +79,7 @@ export const SUPPORT_CHANNELS: SupportChannel[] = ["ERP", "PHONE", "EMAIL", "TEL
 export const STAFF_CHANNELS: SupportChannel[] = ["PHONE", "EMAIL", "OTHER"];
 export const SUPPORT_SEGMENTS: SupportSegment[] = ["MINE", "UNASSIGNED", "ALL"];
 
-export const STATUS_LOOK: Record<SupportStatus, Look> = {
+export const STATUS_LOOK: { [S in SupportStatus]: Look<`sup_st_${S}`> } = {
   NEW: { tone: "info", icon: CircleDot, key: "sup_st_NEW" },
   IN_PROGRESS: { tone: "primary", icon: Loader, key: "sup_st_IN_PROGRESS" },
   WAITING: { tone: "neutral", icon: Hourglass, key: "sup_st_WAITING" },
@@ -49,7 +87,7 @@ export const STATUS_LOOK: Record<SupportStatus, Look> = {
   CLOSED: { tone: "neutral", icon: Archive, key: "sup_st_CLOSED" },
 };
 
-export const PRIORITY_LOOK: Record<SupportPriority, Look> = {
+export const PRIORITY_LOOK: { [P in SupportPriority]: Look<`sup_pri_${P}`> } = {
   HIGH: { tone: "danger", icon: ChevronsUp, key: "sup_pri_HIGH" },
   MEDIUM: { tone: "warning", icon: ChevronUp, key: "sup_pri_MEDIUM" },
   LOW: { tone: "neutral", icon: ChevronDown, key: "sup_pri_LOW" },
@@ -68,7 +106,7 @@ export function isOpen(status: SupportStatus): boolean {
 }
 
 /** SLA belgisi: faqat ogohlantirish kerak boʻlganda (30 daqiqadan kam qoldi — warning, oʻtdi — danger); boshqa holatda null. */
-export function slaLook(sla: SupportSla): Look | null {
+export function slaLook(sla: SupportSla): Look<"sup_sla_OVERDUE" | "sup_sla_SOON"> | null {
   if (sla === "OVERDUE") return { tone: "danger", icon: AlarmClock, key: "sup_sla_OVERDUE" };
   if (sla === "SOON") return { tone: "warning", icon: Timer, key: "sup_sla_SOON" };
   return null;

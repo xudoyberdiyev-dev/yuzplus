@@ -13,7 +13,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
-import { STATUS_LOOK, canCustomerWrite } from "@/features/platform/support";
+import { STATUS_LOOK, asPublicEvent, asStatus, canCustomerWrite } from "@/features/platform/support";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
@@ -24,6 +24,14 @@ export type CompanyTicketRow = components["schemas"]["CompanyTicketRow"];
 export type CompanyTicketDetail = components["schemas"]["CompanyTicketDetail"];
 
 const KEY = ["helpdesk"] as const;
+
+type HelpdeskT = ReturnType<typeof useTranslations<"helpdesk">>;
+
+function eventText(t: HelpdeskT, event: string | null | undefined, to: string | undefined): string {
+  const ev = asPublicEvent(event);
+  const st = asStatus(to);
+  return ev === "STATUS" ? t("ev_STATUS", { to: st ? t(`st_${st}`) : "" }) : t(`ev_${ev}`);
+}
 
 function useTickets(enabled: boolean) {
   return useQuery({ queryKey: [...KEY, "list"], queryFn: () => unwrap(api.GET("/api/support/tickets")), enabled });
@@ -72,10 +80,10 @@ export function HelpdeskPage() {
       setSubject("");
       setBody("");
       setSelected(r.id);
-      toast.success(t("sent"));
+      toast({ tone: "success", title: t("sent") });
       void qc.invalidateQueries({ queryKey: KEY });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : t("failed")),
+    onError: (e) => toast({ tone: "danger", title: t("failed"), description: e instanceof ApiError ? e.message : undefined }),
   });
 
   if (!on || (list.error instanceof ApiError && list.error.isForbidden)) return <ForbiddenState description={t("off")} />;
@@ -176,7 +184,7 @@ function Conversation({ id }: { id: number }) {
       setText("");
       void qc.invalidateQueries({ queryKey: KEY });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : t("failed")),
+    onError: (e) => toast({ tone: "danger", title: t("failed"), description: e instanceof ApiError ? e.message : undefined }),
   });
   if (d.isPending) return <Skeleton className="h-64 w-full" />;
   if (d.isError) return <ErrorState error={d.error} onRetry={() => void d.refetch()} />;
@@ -193,7 +201,7 @@ function Conversation({ id }: { id: number }) {
         {tk.messages.map((m) =>
           m.kind === "SYSTEM" ? (
             <li key={m.id} className="text-center text-caption text-text-secondary">
-              {t(`ev_${m.event ?? "CREATED"}`, { to: m.params.to ? t(`st_${m.params.to}`) : "" })} · {formatDateTime(new Date(m.createdAt))}
+              {eventText(t, m.event, m.params.to)} · {formatDateTime(new Date(m.createdAt))}
             </li>
           ) : (
             <li key={m.id} className={cn("flex flex-col gap-1", m.kind === "STAFF" ? "items-start" : "items-end")}>

@@ -383,7 +383,7 @@ class PlatformSupport {
     }
 
     private boolean slaBreach(long id, Timestamp now) {
-        Optional<Locked> t = jdbc.sql(LOCK + """
+        Optional<Locked> t = jdbc.sql(LOCK + " " + """
                          AND status IN ('NEW', 'IN_PROGRESS', 'WAITING') AND first_response_at IS NULL AND sla_alerted_at IS NULL
                          AND first_response_due_at <= :now FOR UPDATE""").param("id", id).param("now", now).query(PlatformSupport::locked).optional();
         if (t.isEmpty()) {
