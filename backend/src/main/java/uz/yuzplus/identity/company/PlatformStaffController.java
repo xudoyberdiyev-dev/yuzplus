@@ -365,8 +365,8 @@ class PlatformStaffController {
     @Operation(summary = "SA1-2: xodimning oxirgi 5 harakati")
     List<PlatformController.PlatformAuditRow> recent(@PathVariable long accountId) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
-                               """ + PlatformController.DETAILS_SQL + ", p.ip," + PlatformController.INTACT_SQL + """
+                        SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,\
+                        """ + PlatformController.DETAILS_SQL + ", p.ip," + PlatformController.INTACT_SQL + """
                         , p.result
 
                         FROM platform.platform_audit p
