@@ -339,7 +339,8 @@ class ScreenKeyIT {
     }
 
     private static java.math.BigDecimal num(String json, String path) {
-        return new java.math.BigDecimal(String.valueOf((Object) JsonPath.read(json, path)));
+        Object v = JsonPath.read(json, path);
+        return new java.math.BigDecimal(String.valueOf(v));
     }
 
     @Test
@@ -396,7 +397,8 @@ class ScreenKeyIT {
         assertThat(num(body, "$.sales.yesterdaySameTime")).isEqualByComparingTo("300000.00");
         assertThat(num(body, "$.collectedToday")).isEqualByComparingTo("250000.00");
         assertThat(num(body, "$.attention.overdueDebt")).isEqualByComparingTo("600000.00");
-        assertThat((Object) JsonPath.read(body, "$.bestBranch")).isNull();
+        Object best = JsonPath.read(body, "$.bestBranch");
+        assertThat(best).isNull();
         assertThat(body).doesNotContain("90000000000").doesNotContain("55555.55").doesNotContain("4444444.44");
 
         // Butun kompaniya ekrani — eng yaxshi filial
