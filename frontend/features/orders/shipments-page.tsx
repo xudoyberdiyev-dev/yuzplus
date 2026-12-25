@@ -1,7 +1,7 @@
 "use client";
 
 import { formatPhone } from "@/lib/numeric-format";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   Ban,
@@ -51,6 +51,7 @@ import {
   deliveryDateState,
   groupByRegion,
   minutesSince,
+  pickupCards,
   TRIP_STATUS,
   tripProgress,
   type HandedSale,
@@ -65,16 +66,6 @@ type ShipTab = "ready" | "trips" | "done";
 
 function todayIso(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(new Date());
-}
-
-/** Olib ketishni kutayotgan (nakladnoy berilgan, «Yuklanmoqda») buyurtma — kartada koʻrsatish uchun. */
-interface PickupCard {
-  id: number;
-  number: string;
-  customer: string;
-  total: string;
-  ready?: ReadyOrder;
-  waybill?: boolean;
 }
 
 /**
@@ -113,25 +104,22 @@ export function ShipmentsPage() {
     queryFn: () => unwrap(api.GET("/api/trips/handed", { params: { query: { branchId: scopeBranch ?? undefined } } })),
     enabled: allowed,
   });
-  const waiting = useQuery({
-    queryKey: ["orders", "list", "pickup-loading", scopeBranch],
-    queryFn: () =>
-      unwrap(
-        api.GET("/api/orders", {
-          // IN_TRANSIT — oldin topshirilib «Yoʻlda» qolib ketgan pickup: qayta bosish «Yetkazildi» ga oʻtkazadi
-          params: {
-            query: {
-              statuses: ["LOADING", "IN_TRANSIT"],
-              deliveryType: ["PICKUP"],
-              branchId: scopeBranch ?? undefined,
-              size: 200,
-            },
-          },
-        }),
-      ),
-    enabled: allowed,
-    select: (p) => p.items.filter((o) => o.deliveryType === "PICKUP"),
-  });
+  // LOADING va IN_TRANSIT alohida soʻrovlar — biri ikkinchisini sahifa chegarasidan siqib chiqarmasin
+  const pickupQuery = (status: "LOADING" | "IN_TRANSIT") =>
+    queryOptions({
+      queryKey: ["orders", "list", "pickup", status, scopeBranch],
+      queryFn: () =>
+        unwrap(
+          api.GET("/api/orders", {
+            params: { query: { statuses: [status], deliveryType: ["PICKUP"], branchId: scopeBranch ?? undefined, size: 200 } },
+          }),
+        ),
+      enabled: allowed,
+      select: (p) => p.items.filter((o) => o.deliveryType === "PICKUP"),
+    });
+  const waiting = useQuery(pickupQuery("LOADING"));
+  // oldin topshirilib «Yoʻlda» qolib ketgan pickup: qayta topshirish «Yetkazildi» ga oʻtkazadi (mijoz kutmayapti)
+  const stuck = useQuery(pickupQuery("IN_TRANSIT"));
   const [error, setError] = useState<unknown>(null);
   const [cancelling, setCancelling] = useState<TripSummary | null>(null);
   const [reason, setReason] = useState("");
@@ -144,19 +132,14 @@ export function ShipmentsPage() {
     return () => window.clearInterval(id);
   }, []);
   const deliveries = useMemo(() => (ready.data ?? []).filter((o) => o.delivery === "DELIVERY"), [ready.data]);
-  const pickups: PickupCard[] = useMemo(
-    () => [
-      ...(waiting.data ?? []).map((o) => ({ id: o.id, number: o.number, customer: o.customer, total: o.total, waybill: true })),
-      ...(ready.data ?? [])
-        .filter((o) => o.delivery === "PICKUP")
-        .map((o) => ({ id: o.id, number: o.number, customer: o.customer, total: o.total, ready: o })),
-    ],
-    [ready.data, waiting.data],
+  const { cards: pickups, waitingCount } = useMemo(
+    () => pickupCards(waiting.data ?? [], stuck.data ?? [], ready.data ?? []),
+    [ready.data, waiting.data, stuck.data],
   );
 
   if (me.data && !allowed) return <ForbiddenState description={tr("shipments.forbidden")} />;
 
-  const readyCount = deliveries.length + pickups.length;
+  const readyCount = deliveries.length + waitingCount;
   const activeTrips = (trips.data ?? []).filter((t) => ["PLANNED", "IN_TRANSIT", "RETURN_WAIT"].includes(t.status)).length;
   const today = todayIso();
 
@@ -375,20 +358,27 @@ export function ShipmentsPage() {
               <Info size={14} strokeWidth={1.5} aria-hidden className="mt-0.5 flex-none" />
               {tr("shipments.tripInDocs")}
             </p>
-            {readyCount === 0 ? (
+            {readyCount === 0 && pickups.length === 0 ? (
               <div className="rounded-card border border-border bg-surface">
                 <EmptyState icon={PackageCheck} title={tr("shipments.readyEmptyTitle")} description={tr("shipments.readyEmptyHint")} />
               </div>
             ) : null}
             {pickups.length > 0 ? (
               <section aria-label={tr("shipments.gPickup")} className="flex flex-col gap-3">
-                <GroupTitle icon={User} title={tr("shipments.gPickup")} count={pickups.length} />
+                <GroupTitle icon={User} title={tr("shipments.gPickup")} count={waitingCount} />
                 <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {pickups.map((c) => {
                     const r = c.ready;
                     const wait = r ? minutesSince(r.readyAt, now) : null;
                     return (
-                      <li key={c.id} className="flex min-w-0 flex-col gap-2.5 rounded-card border border-border bg-surface p-4">
+                      <li
+                        key={c.id}
+                        data-stuck={c.stuck ? "" : undefined}
+                        className={cn(
+                          "flex min-w-0 flex-col gap-2.5 rounded-card border bg-surface p-4",
+                          c.stuck ? "border-warning" : "border-border",
+                        )}
+                      >
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <span className="truncate text-body font-semibold">{c.customer}</span>
                           <button
@@ -404,6 +394,11 @@ export function ShipmentsPage() {
                             ? tr("shipments.meta", { l: formatQuantity(r.lines), q: formatQuantity(r.qty), s: formatMoney(r.total) })
                             : formatMoney(c.total)}
                         </div>
+                        {c.stuck ? (
+                          <Badge tone="warning" icon={Truck} className="self-start">
+                            {tr("shipments.stuck")}
+                          </Badge>
+                        ) : null}
                         {r && (r.controlled || r.shortQty > 0) ? <FlagBadges o={r} tr={tr} /> : null}
                         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5">
                           <span
@@ -413,11 +408,15 @@ export function ShipmentsPage() {
                             )}
                           >
                             <Clock size={12} strokeWidth={1.5} aria-hidden />
-                            {wait !== null ? tr("shipments.picked", { t: agoText(wait, tr) }) : c.waybill ? tr("shipments.waiting") : ""}
+                            {wait !== null
+                              ? tr("shipments.picked", { t: agoText(wait, tr) })
+                              : c.waybill && !c.stuck
+                                ? tr("shipments.waiting")
+                                : ""}
                           </span>
                           {c.waybill && canShip ? (
                             <Button size="sm" icon={HandHelping} loading={pending === c.id} onClick={() => void handover(c.id)}>
-                              {tr("shipments.hand")}
+                              {c.stuck ? tr("shipments.finishStuck") : tr("shipments.hand")}
                             </Button>
                           ) : !c.waybill ? (
                             <span className="text-caption text-text-secondary">{tr("shipments.waitWaybill")}</span>

@@ -7,6 +7,40 @@ export type ReadyOrder = components["schemas"]["ReadyOrder"];
 export type TripSummary = components["schemas"]["TripSummary"];
 export type TripStatus = TripSummary["status"];
 export type HandedSale = components["schemas"]["HandedSale"];
+type OrderRow = Pick<components["schemas"]["OrderSummary"], "id" | "number" | "customer" | "total">;
+
+/** «Mijoz oʻzi olib ketadi» kartasi (Joʻnatish → Tayyor). */
+export interface PickupCard {
+  id: number;
+  number: string;
+  customer: string;
+  total: string;
+  ready?: ReadyOrder;
+  /** Nakladnoy berilgan (LOADING yoki IN_TRANSIT) — topshirish mumkin. */
+  waybill?: boolean;
+  /** Oldin topshirilib «Yoʻlda» (IN_TRANSIT) qolib ketgan — mijoz kutmayapti, faqat yakunlash kerak. */
+  stuck?: boolean;
+}
+
+/**
+ * Kartalar tartibi: avval haqiqiy kutayotgan mijozlar (LOADING), keyin «Yoʻlda» qolib ketganlar (IN_TRANSIT,
+ * alohida belgilanadi), oxirida nakladnoy kutayotgan terilganlar. `waitingCount` — faqat haqiqiy kutayotganlar
+ * (LOADING + terilgan), qolib ketganlar «Tayyor» soniga kirmaydi.
+ */
+export function pickupCards(
+  loading: OrderRow[],
+  inTransit: OrderRow[],
+  ready: ReadyOrder[],
+): { cards: PickupCard[]; waitingCount: number } {
+  const row = (o: OrderRow) => ({ id: o.id, number: o.number, customer: o.customer, total: o.total, waybill: true });
+  const seen = new Set(loading.map((o) => o.id));
+  const stuck = inTransit.filter((o) => !seen.has(o.id)).map((o) => ({ ...row(o), stuck: true }));
+  stuck.forEach((o) => seen.add(o.id));
+  const picked = ready
+    .filter((o) => o.delivery === "PICKUP" && !seen.has(o.id))
+    .map((o) => ({ id: o.id, number: o.number, customer: o.customer, total: o.total, ready: o }));
+  return { cards: [...loading.map(row), ...stuck, ...picked], waitingCount: loading.length + picked.length };
+}
 
 /** Reys holati koʻrinishi; nomi — lugʻatda (`orders.shipments.tripStatus.*`). */
 export const TRIP_STATUS: Record<TripStatus, { tone: "info" | "warning" | "success" | "neutral"; icon: typeof Truck }> = {
