@@ -72,11 +72,13 @@ class PlatformAnnouncements {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final PlatformAdmins admins;
+    private final PlatformMaintenance maintenance;
 
-    PlatformAnnouncements(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins) {
+    PlatformAnnouncements(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, PlatformMaintenance maintenance) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.admins = admins;
+        this.maintenance = maintenance;
     }
 
     // ===== platforma tomoni =====
@@ -281,8 +283,16 @@ class PlatformAnnouncements {
               AND (a.audience = 'ALL' OR EXISTS (SELECT 1 FROM platform.announcement_company x
                                                  WHERE x.announcement_id = a.id AND x.company_id = :c))""".formatted(WORKING);
 
+    /** SA6-5: birinchi — yaqinlashayotgan texnik ishlar banneri (24 soat oldin, yopib boʻlmaydi), keyin eʼlonlar. */
     List<CompanyAnnouncement> live(long companyId, long employeeId, Locale locale) {
-        return TenantContext.callPlatform(() -> jdbc.sql("""
+        List<CompanyAnnouncement> out = new ArrayList<>();
+        maintenance.banner(locale).ifPresent(out::add);
+        out.addAll(announcements(companyId, employeeId, locale));
+        return out;
+    }
+
+    private List<CompanyAnnouncement> announcements(long companyId, long employeeId, Locale locale) {
+        return TenantContext.callPlatform(() -> jdbc.sql(""""""
                         SELECT a.id, a.title_latn, a.body_latn, a.title_ru, a.body_ru, a.tone, a.dismissible
                         """ + VISIBLE + """
 
