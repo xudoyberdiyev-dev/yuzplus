@@ -192,7 +192,8 @@
     "BOOL": "1 — yoqilgan, 0 — oʻchiq",
     "TIME": "soat:daqiqa",
     "GRACE": "daqiqa",
-    "AVGP": "oy (1 — 4 hafta, 3, 6)"
+    "AVGP": "oy (1 — 4 hafta, 3, 6)",
+    "NPCT": "%"
   },
   "lastChange": "Oxirgi oʻzgarish: {t}, {n}",
   "defaultVal": "Standart qiymat",

@@ -24621,7 +24621,7 @@ export interface components {
             /** @enum {string} */
             key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "aiDebtOverdueDays" | "aiCashHoldDays" | "aiDiscountPct" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
-            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP";
+            kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP" | "NPCT";
             /** Format: int64 */
             max: number;
             /** Format: int64 */

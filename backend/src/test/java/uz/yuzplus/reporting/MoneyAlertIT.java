@@ -109,14 +109,38 @@ class MoneyAlertIT {
                 .single();
     }
 
-    /** Mijoz qarzi (sotuv hujjati) — party_ledger orqali (party_doc_balance trigger bilan). */
-    private void debt(long branch, long customer, String amount, LocalDate due, String number) {
+    /** Mijoz qarzi (sotuv hujjati) — party_ledger orqali (party_doc_balance trigger bilan); hujjat id. */
+    private long debt(long branch, long customer, String amount, LocalDate due, String number) {
+        long id = ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000);
         jdbc.sql("""
                 INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
                 VALUES (now() - INTERVAL '60 days', :b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), :d, 'SALE', :id, :n)""")
                 .param("b", branch).param("c", customer).param("a", amount).param("d", Date.valueOf(due))
-                .param("id", ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000)).param("n", number)
+                .param("id", id).param("n", number)
                 .update();
+        return id;
+    }
+
+    /** Mijoz toʻlovi: appliesTo = null — taqsimlanmagan avans; aks holda shu sotuvni yopadi. */
+    private void pay(long branch, long customer, String amount, Long appliesTo) {
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number, applies_doc_type, applies_doc_id)
+                VALUES (:b, :c, 'CUSTOMER', -CAST(:a AS NUMERIC), 'MT', :id, :n, :at, :ai)""")
+                .param("b", branch).param("c", customer).param("a", amount)
+                .param("id", ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000)).param("n", "MT-" + rnd())
+                .param("at", appliesTo == null ? null : "SALE").param("ai", appliesTo)
+                .update();
+    }
+
+    private record Row(long id, String amount, int days, String docNumber, boolean closed) {}
+
+    private java.util.List<Row> rows(long branch, String kind) {
+        return jdbc.sql("""
+                SELECT id, amount, days, doc_number, closed_at IS NOT NULL AS closed FROM money_alert WHERE branch_id = :b AND kind = :k ORDER BY id""")
+                .param("b", branch).param("k", kind)
+                .query((rs, i) -> new Row(rs.getLong("id"), rs.getBigDecimal("amount").toPlainString(), rs.getInt("days"), rs.getString("doc_number"),
+                        rs.getBoolean("closed")))
+                .list();
     }
 
     private long custody(long branch, String event, String fromType, long fromId, String toType, long toId, String amount, Instant at) {
@@ -222,15 +246,19 @@ class MoneyAlertIT {
                 .param("b", b)
                 .query((rs, i) -> new Object[] {rs.getBigDecimal("amount").toPlainString(), rs.getInt("days"), rs.getLong("subject_id"),
                         rs.getString("ref_key")}).single();
-        assertThat(cashRow).containsExactly("400.00", 3, driver, String.valueOf(old));
+        assertThat(cashRow).containsExactly("400.00", 3, driver, "ep:" + now.toEpochMilli());
+        assertThat(old).isPositive();
         var discRow = jdbc.sql("SELECT amount, pct, subject_id FROM money_alert WHERE branch_id = :b AND kind = 'BIG_DISCOUNT'").param("b", b)
                 .query((rs, i) -> new Object[] {rs.getBigDecimal("amount").toPlainString(), rs.getBigDecimal("pct").stripTrailingZeros().toPlainString(),
                         rs.getLong("subject_id")}).single();
         assertThat(discRow).containsExactly("300.00", "15", big);
 
-        // Faqat koʻrsatadi: ogohlantirishni oʻzgartirib/oʻchirib boʻlmaydi (trigger)
+        // Faqat koʻrsatadi: ogohlantirish kalitini oʻzgartirib/oʻchirib boʻlmaydi (trigger); yopilgan holat summasi ham oʻzgarmaydi
         long debtId = alertId(b, "DEBT_OVERDUE");
-        assertThatThrownBy(() -> jdbc.sql("UPDATE money_alert SET amount = 1 WHERE id = :id").param("id", debtId).update())
+        assertThatThrownBy(() -> jdbc.sql("UPDATE money_alert SET ref_key = 'x' WHERE id = :id").param("id", debtId).update())
+                .hasMessageContaining("money_alert");
+        long discId = alertId(b, "BIG_DISCOUNT");
+        assertThatThrownBy(() -> jdbc.sql("UPDATE money_alert SET amount = 1 WHERE id = :id").param("id", discId).update())
                 .hasMessageContaining("money_alert");
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM money_alert WHERE id = :id").param("id", debtId).update())
                 .hasMessageContaining("money_alert");
@@ -284,5 +312,144 @@ class MoneyAlertIT {
         mvc.perform(get("/api/money-alerts").cookie(director.cookie()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("feature.off"));
+    }
+
+    private void withFeatures(ThrowingRunnable r) throws Exception {
+        newFeatures(true);
+        try {
+            r.run();
+        } finally {
+            newFeatures(false);
+        }
+    }
+
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    /** Taqsimlanmagan avans eng eski qarzlardan FIFO ayiriladi (PartyLedger.creditState bilan bir xil): toʻliq qoplasa — holat yoʻq, qisman — summa kamayadi. */
+    @Test
+    void advanceOffsetsOverdueDebt() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            long covered = customer("Dorixona Avans " + rnd());
+            debt(b, covered, "1000.00", today.minusDays(45), "SV-E-" + rnd());
+            pay(b, covered, "1000.00", null);
+            long partial = customer("Dorixona Qisman " + rnd());
+            debt(b, partial, "1000.00", today.minusDays(45), "SV-F-" + rnd());
+            debt(b, partial, "500.00", today.minusDays(40), "SV-G-" + rnd());
+            pay(b, partial, "1200.00", null);
+            alerts.scan(Instant.now());
+            var debtRows = jdbc.sql("SELECT subject_id, amount, days FROM money_alert WHERE branch_id = :b AND kind = 'DEBT_OVERDUE'").param("b", b)
+                    .query((rs, i) -> new Object[] {rs.getLong("subject_id"), rs.getBigDecimal("amount").toPlainString(), rs.getInt("days")}).list();
+            // covered — yoʻq; partial: 1 000 (45 kun) avansdan yopildi, 500 dan 300 qoldi; kun — qolgan eng eski (40)
+            assertThat(debtRows).hasSize(1);
+            assertThat(debtRows.getFirst()).containsExactly(partial, "300.00", 40);
+        });
+    }
+
+    /** Holat davri: eng eski hujjat yopilsa ham (langar oʻzgarsa) yangi ogohlantirish yoʻq — summa/kun yangilanadi; toʻliq yopilsa — davr tugaydi. */
+    @Test
+    void episodeSurvivesAnchorChange() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            Instant now = Instant.now();
+            long cust = customer("Dorixona Davr " + rnd());
+            long first = debt(b, cust, "1000.00", today.minusDays(50), "SV-H-" + rnd());
+            long second = debt(b, cust, "400.00", today.minusDays(35), "SV-I-" + rnd());
+            alerts.scan(now);
+            var r1 = rows(b, "DEBT_OVERDUE");
+            assertThat(r1).hasSize(1);
+            assertThat(r1.getFirst().amount()).isEqualTo("1400.00");
+            assertThat(r1.getFirst().days()).isEqualTo(50);
+
+            pay(b, cust, "1000.00", first);
+            alerts.scan(now.plusSeconds(60));
+            var r2 = rows(b, "DEBT_OVERDUE");
+            assertThat(r2).hasSize(1);
+            assertThat(r2.getFirst().id()).isEqualTo(r1.getFirst().id());
+            assertThat(r2.getFirst().amount()).isEqualTo("400.00");
+            assertThat(r2.getFirst().days()).isEqualTo(35);
+            assertThat(r2.getFirst().closed()).isFalse();
+
+            // Qarz oshdi — summa qotib qolmaydi
+            long third = debt(b, cust, "600.00", today.minusDays(31), "SV-J-" + rnd());
+            alerts.scan(now.plusSeconds(120));
+            assertThat(rows(b, "DEBT_OVERDUE")).singleElement().extracting(Row::amount).isEqualTo("1000.00");
+
+            // Hammasi toʻlandi — davr yopiladi; yangi kechikish — yangi davr (toʻlov tarixi: priorCount = 1)
+            pay(b, cust, "400.00", second);
+            pay(b, cust, "600.00", third);
+            alerts.scan(now.plusSeconds(180));
+            assertThat(rows(b, "DEBT_OVERDUE")).singleElement().extracting(Row::closed).isEqualTo(true);
+            debt(b, cust, "200.00", today.minusDays(33), "SV-K-" + rnd());
+            alerts.scan(now.plusSeconds(240));
+            var r3 = rows(b, "DEBT_OVERDUE");
+            assertThat(r3).hasSize(2);
+            assertThat(r3.get(1).closed()).isFalse();
+            assertThat(r3.get(1).amount()).isEqualTo("200.00");
+
+            // Naqd: qisman topshirildi — eng eski yozuv oʻzgardi, ogohlantirish qayta chiqmaydi; toʻliq topshirilganda yopiladi
+            long driver = employee("DRIVER", b, "Haydovchi davr " + rnd());
+            custody(b, "CASH_COLLECTED", "CUSTOMER", cust, "DRIVER", driver, "300.00", now.minus(4, ChronoUnit.DAYS));
+            custody(b, "CASH_COLLECTED", "CUSTOMER", cust, "DRIVER", driver, "200.00", now.minus(3, ChronoUnit.DAYS));
+            alerts.scan(now);
+            var c1 = rows(b, "CASH_UNHANDED");
+            assertThat(c1).singleElement().extracting(Row::amount).isEqualTo("500.00");
+            custody(b, "CASH_HANDOVER", "DRIVER", driver, "CASHBOX", 1, "300.00", now.minus(1, ChronoUnit.HOURS));
+            alerts.scan(now.plusSeconds(60));
+            var c2 = rows(b, "CASH_UNHANDED");
+            assertThat(c2).hasSize(1);
+            assertThat(c2.getFirst().id()).isEqualTo(c1.getFirst().id());
+            assertThat(c2.getFirst().amount()).isEqualTo("200.00");
+            assertThat(c2.getFirst().days()).isEqualTo(3);
+            custody(b, "CASH_HANDOVER", "DRIVER", driver, "CASHBOX", 1, "200.00", now.minus(30, ChronoUnit.MINUTES));
+            alerts.scan(now.plusSeconds(120));
+            assertThat(rows(b, "CASH_UNHANDED")).singleElement().extracting(Row::closed).isEqualTo(true);
+        });
+    }
+
+    /** Ikki parallel tekshiruv — takror yozuv yoʻq. */
+    @Test
+    void parallelScansWriteOnce() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            long cust = customer("Dorixona Parallel " + rnd());
+            debt(b, cust, "800.00", today.minusDays(40), "SV-L-" + rnd());
+            long driver = employee("DRIVER", b, "Haydovchi parallel " + rnd());
+            custody(b, "CASH_COLLECTED", "CUSTOMER", cust, "DRIVER", driver, "250.00", Instant.now().minus(2, ChronoUnit.DAYS));
+            Instant now = Instant.now();
+            try (java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(2)) {
+                var start = new java.util.concurrent.CountDownLatch(1);
+                var a = pool.submit(() -> {
+                    start.await();
+                    return alerts.scan(now);
+                });
+                var c = pool.submit(() -> {
+                    start.await();
+                    return alerts.scan(now.plusMillis(5));
+                });
+                start.countDown();
+                a.get();
+                c.get();
+            }
+            assertThat(rows(b, "DEBT_OVERDUE")).hasSize(1);
+            assertThat(rows(b, "CASH_UNHANDED")).hasSize(1);
+        });
+    }
+
+    /** «Yangi imkoniyatlar» kaliti oʻchiq kompaniyada tekshiruv hech narsa yozmaydi. */
+    @Test
+    void scanSkippedWhenFeatureOff() {
+        newFeatures(false);
+        long b = branch();
+        long cust = customer("Dorixona Oʻchiq " + rnd());
+        debt(b, cust, "900.00", LocalDate.now(TASHKENT).minusDays(90), "SV-M-" + rnd());
+        assertThat(alerts.scan(Instant.now())).isZero();
+        assertThat(count(b)).isZero();
     }
 }

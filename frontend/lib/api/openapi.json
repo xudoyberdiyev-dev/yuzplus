@@ -55839,7 +55839,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT", "BOOL", "TIME", "GRACE", "AVGP" ]
+            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT", "BOOL", "TIME", "GRACE", "AVGP", "NPCT" ]
           },
           "max" : {
             "type" : "integer",
