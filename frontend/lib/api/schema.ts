@@ -1537,7 +1537,7 @@ export interface paths {
          * Kassalar roʻyxati (kartalar)
          * @description Qoldiq, masʼul, bugungi kirim/chiqim, oxirgi yopilgan kun.
          */
-        get: operations["overview_8"];
+        get: operations["overview_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1763,7 +1763,7 @@ export interface paths {
          * Mijozlar / Yetkazib beruvchilar ro'yxati (prototip Counterparties)
          * @description To'liq ro'yxat: filial shartlari, litsenziya, qarz, oxirgi sotuv/kirim. branchId — faqat barcha filiallarni ko'radiganlar uchun.
          */
-        get: operations["overview_7"];
+        get: operations["overview_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2629,7 +2629,7 @@ export interface paths {
          * Boshqa ma'lumotnomalar: soni va oxirgi o'zgarish
          * @description branchId — mashina/haydovchi soni shu filial bo'yicha (F1).
          */
-        get: operations["overview_6"];
+        get: operations["overview_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3558,7 +3558,7 @@ export interface paths {
             cookie?: never;
         };
         /** Inventarizatsiya: holatlar soni va har ombor boʻyicha oxirgi toʻliq inventarizatsiya */
-        get: operations["overview_5"];
+        get: operations["overview_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4087,6 +4087,46 @@ export interface paths {
          * @description TK-1: qoʻngʻiroq belgisi (gaplashdi / javob bermadi, izoh ixtiyoriy). Javob bermagan mijoz ertaga yana roʻyxatda; gaplashilgani — odatiy oraliq oʻtgach (shu orada buyurtma bermasa).
          */
         post: operations["lapsedCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6: qabul kutilayotgan versiyalar
+         * @description Administrator uchun: amaldagi (kuchga kirgan — blocking) va rejalashtirilgan, kompaniya hali qabul qilmagan versiyalar; foydalanuvchi tilida. Boshqa xodimlarga — boʻsh.
+         */
+        get: operations["pending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-6: versiyani qabul qilish
+         * @description Joriy kompaniya nomidan (sessiyadan). Arxiv versiya — 409, yoʻq — 404, takror — jim. Qabul yozuvi oʻzgarmaydi. Auditga yoziladi.
+         */
+        post: operations["accept_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7128,7 +7168,7 @@ export interface paths {
             cookie?: never;
         };
         /** To'lovlar ro'yxati: MT + YT bitta jadvalda (prototip Payments) */
-        get: operations["overview_4"];
+        get: operations["overview_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7378,7 +7418,7 @@ export interface paths {
          * SA6-4: qoralamani eʼlon qilish
          * @description Qoralama emas — 409. Auditga yoziladi.
          */
-        post: operations["publish"];
+        post: operations["publish_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7536,7 +7576,7 @@ export interface paths {
          * SA3-3: toʻlovlar va hisob-fakturalar (barcha kompaniyalar)
          * @description KPI: davrda tushgan, kutilayotgan, qarz, avans; davr boshi oraliqdagi hisob-fakturalar va toʻlov sanasi oraliqdagi toʻlovlar (har biri ≤ 500, eng yangisi birinchi). Oraliq koʻpi bilan 366 kun; berilmasa — joriy oy (Toshkent). Asosiy kompaniya kirmaydi.
          */
-        get: operations["overview_3"];
+        get: operations["overview_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7867,6 +7907,67 @@ export interface paths {
          * @description Sabab majburiy; alohida yozuv (hisob-faktura oʻzgarmaydi). Toʻlangan qism avansga qaytadi va boshqa ochiq hisob-fakturalarga yoziladi.
          */
         post: operations["cancelInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6: hujjat versiyalari
+         * @description Har tur: amaldagi, rejalashtirilgan, arxiv versiyalar va qabul qilganlar soni.
+         */
+        get: operations["overview"];
+        put?: never;
+        /**
+         * SA6-6: yangi versiyani eʼlon qilish
+         * @description Kuchga kirish ≥ bugun + 30 kun (400); versiya va sana shu turdagi oxirgisidan katta (409). Eʼlon qilingan versiya oʻzgarmaydi. Auditga yoziladi.
+         */
+        post: operations["publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SA6-6: versiya matni */
+        get: operations["text"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/{id}/not-accepted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6: qabul qilmagan kompaniyalar
+         * @description Ishlayotgan (Faol + Sinov) kompaniyalar, ≤ 1000.
+         */
+        get: operations["notAccepted"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8792,7 +8893,7 @@ export interface paths {
             cookie?: never;
         };
         /** Narx turlari jadvali (filial bo'yicha statistika bilan, nofaollari ham) */
-        get: operations["overview_2"];
+        get: operations["overview_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11850,6 +11951,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shortages/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kassa kamomadlari (oy)
+         * @description KASSA-KAM: kunni yopishdagi farqlar — kamomad va ortiqcha alohida; jamiga faqat tasdiqlangan kunlar. month — yyyy-MM (boʻsh — joriy oy, Toshkent). Kassir — faqat oʻzi yopgan kunlar. «Yangi imkoniyatlar» kaliti.
+         */
+        get: operations["cashReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shortages/cash/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kassa kamomadlari .xlsx
+         * @description KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.
+         */
+        get: operations["cashReportExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shortages/repay": {
         parameters: {
             query?: never;
@@ -12512,7 +12653,7 @@ export interface paths {
          * Ko'chirishlar (ZK, OK, FS)
          * @description Har turdan oxirgi 200 ta; branchId — filial.
          */
-        get: operations["overview_1"];
+        get: operations["overview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13776,7 +13917,7 @@ export interface paths {
             cookie?: never;
         };
         /** Omborlar va zonalar sahifasi: filial → ombor, omborchi, zonalar qoldig'i bilan */
-        get: operations["overview"];
+        get: operations["overview_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16210,6 +16351,75 @@ export interface components {
              */
             today: string;
             total: string;
+        };
+        CashShortageCashier: {
+            cashier: string;
+            /** Format: int64 */
+            cashierId: number;
+            /** Format: int32 */
+            pending: number;
+            shortage: string;
+            surplus: string;
+            /** Format: int32 */
+            times: number;
+        };
+        CashShortageDay: {
+            account: string;
+            /** Format: int64 */
+            accountId: number;
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            cashier: string;
+            /** Format: int64 */
+            cashierId: number;
+            /** @description Sanalgan */
+            counted: string;
+            /** Format: date */
+            date: string;
+            /** @description Boʻlishi kerak */
+            expected: string;
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** @description Kam chiqdi (≥ 0) */
+            shortage: string;
+            /** @enum {string} */
+            status: "CLOSED" | "PENDING";
+            /** @description Ortiqcha (≥ 0) */
+            surplus: string;
+        };
+        CashShortageReport: {
+            cashiers: components["schemas"]["CashShortageCashier"][];
+            days: components["schemas"]["CashShortageDay"][];
+            /** @description yyyy-MM */
+            month: string;
+            /** @description Faqat oʻz kunlari (kassir) */
+            ownOnly: boolean;
+            /**
+             * Format: int32
+             * @description Tasdiq kutilayotgan kunlar soni
+             */
+            pending: number;
+            /** @description Tasdiq kutilayotgan kamomadlar (jamiga kirmaydi) */
+            pendingShortage: string;
+            /** @description Oldingi oy tasdiqlangan kamomadlar jami */
+            previousShortage: string;
+            /**
+             * Format: int32
+             * @description Oldingi oy kamomadli kunlar soni
+             */
+            previousTimes: number;
+            /** @description Tasdiqlangan kamomadlar jami */
+            shortage: string;
+            /** @description Tasdiqlangan ortiqchalar jami (kamomaddan ayirilmaydi) */
+            surplus: string;
+            /**
+             * Format: int32
+             * @description Tasdiqlangan kamomadli kunlar soni
+             */
+            times: number;
+            truncated: boolean;
         };
         CashierOption: {
             cashName?: string;
@@ -19649,6 +19859,68 @@ export interface components {
             /** @enum {string} */
             step: "COMPANY" | "BRANCHES" | "WAREHOUSES" | "EMPLOYEES" | "PRODUCTS" | "OPENING_STOCK" | "CUSTOMERS" | "RESERVE_CODES";
         };
+        LegalDocumentText: {
+            bodyLatn: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            summaryLatn: string;
+            summaryRu?: string;
+            version: string;
+        };
+        LegalKind: {
+            /**
+             * Format: int32
+             * @description Amaldagi versiyani qabul qilganlar
+             */
+            acceptedCurrent: number;
+            current?: string;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            versions: components["schemas"]["LegalVersion"][];
+        };
+        LegalOverview: {
+            /**
+             * Format: int32
+             * @description Ishlayotgan kompaniyalar soni (Faol + Sinov)
+             */
+            companies: number;
+            /**
+             * Format: date
+             * @description Eng erta kuchga kirish sanasi (bugun + 30 kun)
+             */
+            earliestEffective: string;
+            kinds: components["schemas"]["LegalKind"][];
+        };
+        LegalPublished: {
+            /** Format: int64 */
+            id: number;
+        };
+        LegalVersion: {
+            /**
+             * Format: int32
+             * @description Qabul qilgan ishlayotgan kompaniyalar soni
+             */
+            accepted: number;
+            author: string;
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /** Format: date-time */
+            publishedAt: string;
+            /** @enum {string} */
+            status: "CURRENT" | "PLANNED" | "ARCHIVED";
+            summaryLatn: string;
+            summaryRu?: string;
+            version: string;
+        };
         License: {
             controlledAllowed: boolean;
             /** Format: int64 */
@@ -20957,6 +21229,18 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
         };
+        NewLegalVersion: {
+            bodyLatn: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn: string;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /** @description Oʻzgarishlar qisqacha (har qator — bitta band) */
+            summaryLatn: string;
+            summaryRu?: string;
+            version: string;
+        };
         NewMaintenance: {
             /** Format: date-time */
             endsAt: string;
@@ -21002,6 +21286,12 @@ export interface components {
             message: components["schemas"]["SendRequest"];
             /** @description ROLE — rol kodi */
             roleCode?: string;
+        };
+        NotAccepted: {
+            /** Format: int64 */
+            companyId: number;
+            name: string;
+            status: string;
         };
         NotificationItem: {
             body?: string;
@@ -22376,6 +22666,18 @@ export interface components {
             /** Format: int64 */
             receiptId: number;
             receiptNumber: string;
+        };
+        PendingLegal: {
+            blocking: boolean;
+            body: string;
+            changes: string[];
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            version: string;
         };
         PendingReturn: {
             batch: string;
@@ -30200,7 +30502,7 @@ export interface operations {
             };
         };
     };
-    overview_8: {
+    overview_9: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30541,7 +30843,7 @@ export interface operations {
             };
         };
     };
-    overview_7: {
+    overview_8: {
         parameters: {
             query?: {
                 role?: "CUSTOMER" | "SUPPLIER" | "ALL";
@@ -31744,7 +32046,7 @@ export interface operations {
             };
         };
     };
-    overview_6: {
+    overview_7: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -33141,7 +33443,7 @@ export interface operations {
             };
         };
     };
-    overview_5: {
+    overview_6: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -33819,6 +34121,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LapsedCall"];
                 };
+            };
+        };
+    };
+    pending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingLegal"][];
+                };
+            };
+        };
+    };
+    accept_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -38051,7 +38393,7 @@ export interface operations {
             };
         };
     };
-    overview_4: {
+    overview_5: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -38426,7 +38768,7 @@ export interface operations {
             };
         };
     };
-    publish: {
+    publish_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -38609,7 +38951,7 @@ export interface operations {
             };
         };
     };
-    overview_3: {
+    overview_4: {
         parameters: {
             query?: {
                 from?: string;
@@ -39062,6 +39404,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingInvoice"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalOverview"];
+                };
+            };
+        };
+    };
+    publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLegalVersion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPublished"];
+                };
+            };
+        };
+    };
+    text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocumentText"];
+                };
+            };
+        };
+    };
+    notAccepted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotAccepted"][];
                 };
             };
         };
@@ -40288,7 +40718,7 @@ export interface operations {
             };
         };
     };
-    overview_2: {
+    overview_3: {
         parameters: {
             query: {
                 branchId: number;
@@ -44552,6 +44982,50 @@ export interface operations {
             };
         };
     };
+    cashReport: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShortageReport"];
+                };
+            };
+        };
+    };
+    cashReportExport: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     repay: {
         parameters: {
             query?: never;
@@ -45442,7 +45916,7 @@ export interface operations {
             };
         };
     };
-    overview_1: {
+    overview_2: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -47145,7 +47619,7 @@ export interface operations {
             };
         };
     };
-    overview: {
+    overview_1: {
         parameters: {
             query?: {
                 branchId?: number;

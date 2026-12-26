@@ -20,6 +20,8 @@ export interface ModalProps {
   secondaryAction?: { label: string; onClick: () => void };
   /** Faqat maʼlumot oynasi (masalan, kirish sahifasidagi yordam): ikkinchi tugma koʻrsatilmaydi. */
   hideSecondary?: boolean;
+  /** `false` — yopish (×) tugmasi yoʻq: majburiy oyna (masalan, kuchga kirgan shartlarni qabul qilish). */
+  closable?: boolean;
 }
 
 const sizes = { sm: "max-w-modal-sm", md: "max-w-modal-md", lg: "max-w-modal-lg" };
@@ -38,6 +40,7 @@ export function Modal({
   primaryAction,
   secondaryAction,
   hideSecondary = false,
+  closable = true,
 }: ModalProps) {
   const t = useTranslations("ui");
   const ref = useDialog(open, onClose);
@@ -68,7 +71,7 @@ export function Modal({
         <h2 id="modal-title" className="flex-1 pt-[7px] text-subtitle">
           {title}
         </h2>
-        <Button variant="icon" icon={X} aria-label={t("close")} title={t("close")} onClick={onClose} />
+        {closable ? <Button variant="icon" icon={X} aria-label={t("close")} title={t("close")} onClick={onClose} /> : null}
       </div>
       <div className="overflow-auto px-6 pb-6">{children}</div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-border px-6 py-4">

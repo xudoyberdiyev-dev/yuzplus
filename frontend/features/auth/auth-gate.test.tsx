@@ -10,7 +10,7 @@ const refetch = vi.fn();
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/orders" }));
 vi.mock("./session", () => ({
-  useMe: () => ({ data: { mustChangePassword: false }, error: null, refetch }),
+  useMe: () => ({ data: { mustChangePassword: false, permissions: [], fullName: "Sinov" }, error: null, refetch }),
 }));
 
 const info = { message: "Baza yangilanadi", startsAt: "2026-11-28T21:00:00Z", endsAt: "2026-11-28T23:00:00Z" };

@@ -43,10 +43,15 @@ public class GlobalSearch {
 
     /** V1T-2(a): operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari va oʻzi yaratgan buyurtmalar. Id — son, SQL ga xavfsiz qoʻshiladi. */
     private static String orderZone(Actor actor) {
+        return docZone(actor, "o.customer_id", "o.created_by");
+    }
+
+    /** Mijoz hujjati (buyurtma, QM) koʻrinishi — roʻyxatdagidek: mijoz operator zonasida yoki hujjatni oʻzi yaratgan. */
+    private static String docZone(Actor actor, String customerExpr, String creatorExpr) {
         if (!uz.yuzplus.shared.security.Authorities.has(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
             return "";
         }
-        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.orderPredicate("o.customer_id", "o.created_by")
+        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.orderPredicate(customerExpr, creatorExpr)
                 .replace(":" + uz.yuzplus.shared.security.ClientZoneScope.PARAM, Long.toString(actor.employeeId()));
     }
 
@@ -86,7 +91,8 @@ public class GlobalSearch {
         if (any(permissions, "qm.view", "qm.create", "qm.approve", "qm.cancelPosted")) {
             hits.addAll(documents(actor, Kind.CUSTOMER_RETURN, """
                     SELECT d.id, d.number, c.name AS sub FROM customer_return d JOIN counterparty c ON c.id = d.customer_id
-                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""", "d", raw, id -> "/customer-returns/" + id));
+                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""" + docZone(actor, "d.customer_id", "d.created_by"), "d", raw,
+                    id -> "/customer-returns/" + id));
         }
         if (any(permissions, "qy.view", "qy.create", "qy.approve")) {
             hits.addAll(documents(actor, Kind.SUPPLIER_RETURN, """
