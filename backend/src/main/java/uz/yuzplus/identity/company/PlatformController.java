@@ -88,7 +88,9 @@ class PlatformController {
     record NewCompany(@NotBlank String name, @Schema(nullable = true) String tin, @NotNull CompanyProvisioner.Industry industry,
             @NotBlank String directorName,
             @Schema(nullable = true, description = "SA2: tarif kodi; null — Korporativ") String tariff,
-            @Schema(nullable = true, description = "SA2: sinov kuni, 14–30; null — 14") Integer trialDays) {}
+            @Schema(nullable = true, description = "SA2: sinov kuni, 14–30; null — 14") Integer trialDays,
+            @Schema(nullable = true, description = "SA6-6b: ustada mijoz tanishtirilgan amaldagi hujjat versiyalari (GET /api/platform/legal/current) — "
+                    + "kompaniya nomidan qabul qilinadi. Amaldagi versiya boʻlsa majburiy (yoʻq — 400, eskirgan — 409)") List<Long> legalAccepted) {}
 
     record CreatedCompany(long id, String directorLogin,
             @Schema(description = "Vaqtinchalik parol — faqat shu javobda, bir marta") String temporaryPassword) {}
@@ -147,9 +149,11 @@ class PlatformController {
     private final TenantRoles roles;
     private final Features features;
     private final TransactionTemplate tx;
+    private final PlatformLegal legal;
 
     PlatformController(PlatformAdmins admins, PasswordEncoder encoder, CompanyProvisioner provisioner, JdbcClient jdbc, Tenants tenants,
-            Clock clock, TenantRoles roles, Features features, TransactionTemplate tx) {
+            Clock clock, TenantRoles roles, Features features, TransactionTemplate tx, PlatformLegal legal) {
+        this.legal = legal;
         this.features = features;
         this.tx = tx;
         this.roles = roles;
@@ -363,10 +367,13 @@ class PlatformController {
     CreatedCompany create(@Valid @RequestBody NewCompany body, HttpServletRequest request) {
         long me = admins.currentAccountId();
         int trial = body.trialDays() == null ? CompanyProvisioner.DEFAULT_TRIAL_DAYS : body.trialDays();
+        List<Long> accepted = legal.checkOnboarding(body.legalAccepted());
         var created = provisioner.create(body.name(), body.tin(), body.industry(), body.directorName(), me, body.tariff(), trial);
         admins.audit(me, "platform.companyCreate", created.companyId(),
                 Map.of("name", body.name().strip(), "tariff", body.tariff() == null ? "CORPORATE" : body.tariff(), "trialDays", trial),
                 request.getRemoteAddr());
+        legal.acceptOnboarding(new Tenant(created.companyId(), created.schema()), created.directorLogin(), accepted, me, request.getRemoteAddr(),
+                request.getHeader("User-Agent"));
         return new CreatedCompany(created.companyId(), created.directorLogin(), created.temporaryPassword());
     }
 

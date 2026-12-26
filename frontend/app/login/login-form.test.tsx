@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl as render } from "@/test/render";
 import { LoginForm } from "./login-form";
@@ -69,5 +69,33 @@ describe("Kirish formasi: «Loginni eslab qolish»", () => {
     setter.call(loginInput(), "avto.xodim");
     act(() => vi.runOnlyPendingTimers());
     expect(loginInput().value).toBe("avto.xodim");
+  });
+
+  it("foydalanuvchi Login maydoniga kirgan (hali yozmagan) boʻlsa — eslab qolingan login qoʻyilmaydi, fokus koʻchmaydi", () => {
+    render(<LoginForm />);
+    // Maydonga bosildi, lekin birinchi harf hali kelmadi (e2e: Playwright `fill` — avval focus, keyin insertText)
+    act(() => loginInput().focus());
+    act(() => vi.runOnlyPendingTimers());
+    expect(loginInput().value).toBe("");
+    expect(document.activeElement).toBe(loginInput());
+
+    fireEvent.change(loginInput(), { target: { value: "ceo" } });
+    fireEvent.change(passwordInput(), { target: { value: "parol123" } });
+    fireEvent.submit(loginInput().form!);
+    expect(mutate.mock.calls[0][0]).toEqual({ login: "ceo", password: "parol123" });
+  });
+
+  it("foydalanuvchi avval Parol maydoniga kirgan boʻlsa — login qoʻyiladi, fokus Parolda qoladi", () => {
+    render(<LoginForm />);
+    act(() => passwordInput().focus());
+    act(() => vi.runOnlyPendingTimers());
+    expect(loginInput().value).toBe("oldingi.xodim");
+    expect(document.activeElement).toBe(passwordInput());
+  });
+
+  it("hech qaysi maydon tanlanmagan boʻlsa — eslab qolingan login bilan fokus Parolga oʻtadi", () => {
+    render(<LoginForm />);
+    act(() => vi.runOnlyPendingTimers());
+    expect(document.activeElement).toBe(passwordInput());
   });
 });

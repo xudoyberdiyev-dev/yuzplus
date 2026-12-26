@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * V1Y-1: mahsulotning ixtiyoriy «Xalqaro nomi (MNN)» maydoni. Direktor shaklda MNN yozadi → kartada koʻrinadi →
@@ -15,17 +16,8 @@ function field(page: Page, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("V1Y-1: mahsulotga MNN yozish → roʻyxatda MNN boʻyicha qidiruv", async ({ page }) => {
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const res = await page.request.get("/api/products?q=Paracetamol%20E2E%20500");
   expect(res.ok()).toBeTruthy();
   const id = ((await res.json()) as { items: { id: number }[] }).items[0]?.id;

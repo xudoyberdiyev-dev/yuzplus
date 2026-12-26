@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * Q12-3 / Q12-4 (egasi 12.12.2026): pulga oid tasdiqlar — faqat Direktor va Bosh administrator.
@@ -9,20 +10,6 @@ import { expect, test, type Page } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 const ACCT = 990777;
 const DAY = "2026-12-11";
@@ -91,7 +78,7 @@ async function mockCash(page: Page, state: { status: "PENDING" | "CLOSED" | "REJ
 }
 
 test("Q12-3: Direktor «Yopilmoqda» kunni sabab bilan rad etadi, keyin tasdiqlaydi", async ({ page }) => {
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   const sent: { url: string; body: unknown }[] = [];
   const state = { status: "PENDING" as "PENDING" | "CLOSED" | "REJECTED" };
   await mockCash(page, state, sent);
@@ -121,7 +108,7 @@ test("Q12-3: Direktor «Yopilmoqda» kunni sabab bilan rad etadi, keyin tasdiqla
 });
 
 test("Q12-3/Q12-4: Filial rahbari «Yopilmoqda» kunni koʻradi, lekin tasdiqlay olmaydi; pul tasdigʻi API — 403", async ({ page }) => {
-  await login(page, "manager.1");
+  await loginAs(page, "manager.1", PASSWORD);
   const sent: { url: string; body: unknown }[] = [];
   await mockCash(page, { status: "PENDING" }, sent);
   await page.goto(`/cash/close?acct=${ACCT}&date=${DAY}`);
@@ -142,7 +129,7 @@ test("Q12-3/Q12-4: Filial rahbari «Yopilmoqda» kunni koʻradi, lekin tasdiqlay
 });
 
 test("Q12-1: qatʼiy navbat yoqilgan — markirovkachi roʻyxatdan tanlamaydi, «Keyingisini olish»", async ({ page }) => {
-  await login(page, "marker.1");
+  await loginAs(page, "marker.1", PASSWORD);
   await page.route(/\/api\/marking\/mode/, (r) => r.fulfill({ json: { strict: true, waiting: 3, urgent: 1, assignedToMe: 1 } }));
   await page.route(/\/api\/marking\/mine/, (r) => r.fulfill({ status: 204, body: "" }));
   // TZ5-3: sahifa ochilganda rejim va faol ish yigʻma /api/marking/panel dan keladi — navbat haqiqiy, rejim/faol ish soxta
