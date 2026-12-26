@@ -37,7 +37,7 @@ class CounterpartyDocDirectory implements DocumentDirectory {
                 .param("id", id)
                 .query((rs, n) -> new DocRef(DocType.CUSTOMER, rs.getLong(1), rs.getString(2), rs.getString(3), null, null, null, null, null))
                 .optional()
-                .filter(r -> zoneScope.visible(r.id()));
+                .filter(r -> zoneScope.counterpartyVisible(r.id()));
     }
 
     @Override

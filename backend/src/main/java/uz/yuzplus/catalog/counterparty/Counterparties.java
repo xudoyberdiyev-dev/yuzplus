@@ -97,7 +97,8 @@ class Counterparties {
             params.put("manager", managerId);
         }
         if (zoneOperator != null) {
-            where.append(" AND c.is_customer AND ").append(uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id"));
+            // OK2: mijozlardan faqat oʻz zonalaridagilari; sof taʼminotchi — zonaga bogʻliq emas (sharh va qidiruvdagidek)
+            where.append(" AND (NOT c.is_customer OR ").append(uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id")).append(")");
             params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOperator);
         }
         switch (role) {
