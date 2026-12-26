@@ -401,6 +401,11 @@ class Orders {
 
     /** Bir mijozning limit tekshiruvi ketma-ket (filial, mijoz) — parallel yuborishda ikkalasi limitdan o'tib ketmasin. */
     private void lockCredit(long branchId, long customerId) {
+        lockCredit(jdbc, branchId, customerId);
+    }
+
+    /** Tartib: avval buyurtma qatori (FOR UPDATE), keyin shu qulf — jo'natish (sotuv) ham shu tartibda oladi. */
+    static void lockCredit(JdbcClient jdbc, long branchId, long customerId) {
         jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('order-credit:' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
                 .param("b", branchId)
                 .param("c", customerId)

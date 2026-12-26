@@ -90,6 +90,8 @@
     "itemChip": "Modda: {name} {period}"
   },
   "io": {
+    "approved": "Oʻtkazma tasdiqlandi",
+    "rejected": "Oʻtkazma rad etildi",
     "sentForApproval": "Oʻtkazma tasdiqqa yuborildi — pul tasdiqlangach oʻtadi",
     "caption": "Hisoblar orasida oʻtkazmalar",
     "empty": {

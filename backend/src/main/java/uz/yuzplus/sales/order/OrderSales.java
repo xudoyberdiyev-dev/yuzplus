@@ -84,6 +84,8 @@ class OrderSales {
         if (!OrderModels.OrderStatus.LOADING.name().equals(h.status())) {
             throw YuzplusException.conflict("order.badStatus", h.status());
         }
+        // Ochiq buyurtma qarzga aylanadi — limit tekshiruvi bilan ketma-ket
+        Orders.lockCredit(jdbc, h.branchId(), h.customerId());
         List<Piece> pieces = jdbc.sql("""
                 WITH picked AS (SELECT line_id, batch_id, to_zone_id AS z, sum(qty) AS q FROM sales_order_pick WHERE order_id = :o
                                 GROUP BY line_id, batch_id, to_zone_id),

@@ -347,7 +347,7 @@ export function TransfersTab(props: { branchId: number }) {
       await refreshMoney(qc);
       toast({
         tone: "success",
-        title: tc("pending.approved"),
+        title: tc("io.approved"),
         description: tc("amountLine", { number: t.number, amount: formatMoney(t.amount) }),
       });
     } catch (e) {
@@ -420,7 +420,7 @@ export function TransfersTab(props: { branchId: number }) {
             await ensureCsrf();
             await unwrap(api.POST("/api/money-transfers/{id}/reject", { params: { path: { id: rejecting.id } }, body: { reason } }));
             await refreshMoney(qc);
-            toast({ tone: "success", title: tc("pending.rejected"), description: rejecting.number });
+            toast({ tone: "success", title: tc("io.rejected"), description: rejecting.number });
           }}
         />
       ) : null}

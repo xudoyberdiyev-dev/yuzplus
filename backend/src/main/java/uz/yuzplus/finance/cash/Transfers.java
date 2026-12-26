@@ -18,6 +18,8 @@ import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
@@ -43,9 +45,10 @@ class Transfers {
     private final CashOps ops;
     private final SystemSettings settings;
     private final Notifications notifications;
+    private final Features features;
 
     Transfers(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, CashOps ops,
-            SystemSettings settings, Notifications notifications) {
+            SystemSettings settings, Notifications notifications, Features features) {
         this.jdbc = jdbc;
         this.money = money;
         this.accounts = accounts;
@@ -55,6 +58,7 @@ class Transfers {
         this.ops = ops;
         this.settings = settings;
         this.notifications = notifications;
+        this.features = features;
     }
 
     @Transactional
@@ -78,8 +82,8 @@ class Transfers {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
-        // Kassadan naqd pul chiqadi — katta kassa chiqimi bilan bir xil chegara va tasdiq
-        boolean needsApproval = from.kind() == Accounts.Kind.CASH && to.kind() != Accounts.Kind.CASH
+        // Kassadan naqd pul chiqadi — katta kassa chiqimi bilan bir xil chegara va tasdiq («Yangi imkoniyatlar» yoqilganda)
+        boolean needsApproval = features.isOn(Feature.NEW_FEATURES) && from.kind() == Accounts.Kind.CASH && to.kind() != Accounts.Kind.CASH
                 && amount.compareTo(settings.money(SettingKey.cashBranchApprove)) > 0;
         String number = numbers.next(DocumentPrefix.IO, branchCode).toString();
         long id = jdbc.sql("""
@@ -97,7 +101,7 @@ class Transfers {
                 .query(Long.class)
                 .single();
         if (needsApproval) {
-            notifications.notify("cash.approve", r.branchId(), List.of(), notifications.message("cash.approval", "cash.approval", "/cash",
+            notifications.notify("cash.approve", r.branchId(), List.of(), notifications.message("cash.approval", "transfer.approval", "/cash",
                     "cash.approval:IO:" + id, number, amount.format(), from.name()));
         } else {
             MoneyLedger.DocRef ref = new MoneyLedger.DocRef("IO", id, number);
@@ -138,7 +142,7 @@ class Transfers {
                 .param("id", id)
                 .update();
         audit.record(AuditEntry.of("cash.transfer.approve", "money_transfer", id).change(Map.of("status", "PENDING"), Map.of("status", "POSTED")));
-        notifyAuthor(h, actor, notifications.message("cash.approved", "cash.approved", "/cash", "cash.approved:IO:" + id,
+        notifyAuthor(h, actor, notifications.message("cash.approved", "transfer.approved", "/cash", "cash.approved:IO:" + id,
                 h.number(), h.amount().format()));
     }
 
@@ -158,7 +162,7 @@ class Transfers {
                 .update();
         audit.record(AuditEntry.of("cash.transfer.reject", "money_transfer", id).change(Map.of("status", "PENDING"), Map.of("status", "REJECTED"))
                 .withReason(why));
-        notifyAuthor(h, actor, notifications.message("cash.rejected", "cash.rejected", "/cash", "cash.rejected:IO:" + id, h.number(), why));
+        notifyAuthor(h, actor, notifications.message("cash.rejected", "transfer.rejected", "/cash", "cash.rejected:IO:" + id, h.number(), why));
     }
 
     private void notifyAuthor(Head h, Actor actor, Notifications.Message m) {

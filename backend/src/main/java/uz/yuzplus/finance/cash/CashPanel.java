@@ -181,7 +181,10 @@ class CashPanel {
         record Cnt(int cnt, BigDecimal amount) {}
         Cnt drafts = jdbc.sql("SELECT count(*)::int AS cnt, sum(amount) AS amount FROM customer_payment WHERE account_id IN (:ids) AND status = 'DRAFT'")
                 .param("ids", ids).query(Cnt.class).single();
-        Cnt pending = jdbc.sql("SELECT count(*)::int AS cnt, sum(amount) AS amount FROM cash_op WHERE account_id IN (:ids) AND status = 'PENDING'")
+        Cnt pending = jdbc.sql("""
+                SELECT count(*)::int AS cnt, sum(amount) AS amount FROM (
+                    SELECT amount FROM cash_op WHERE account_id IN (:ids) AND status = 'PENDING'
+                    UNION ALL SELECT amount FROM money_transfer WHERE from_account_id IN (:ids) AND status = 'PENDING') x""")
                 .param("ids", ids).query(Cnt.class).single();
 
         List<RecentMove> recent = jdbc.sql("""

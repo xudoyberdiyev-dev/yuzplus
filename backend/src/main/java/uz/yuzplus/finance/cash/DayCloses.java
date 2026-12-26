@@ -100,7 +100,10 @@ class DayCloses {
     }
 
     private int pendingOps(long accountId, LocalDate date) {
-        return jdbc.sql("SELECT count(*) FROM cash_op WHERE account_id = :a AND status = 'PENDING' AND op_date <= :d")
+        return jdbc.sql("""
+                SELECT (SELECT count(*) FROM cash_op WHERE account_id = :a AND status = 'PENDING' AND op_date <= :d)
+                     + (SELECT count(*) FROM money_transfer WHERE (from_account_id = :a OR to_account_id = :a) AND status = 'PENDING'
+                        AND transfer_date <= :d)""")
                 .param("a", accountId)
                 .param("d", Date.valueOf(date))
                 .query(Integer.class)
