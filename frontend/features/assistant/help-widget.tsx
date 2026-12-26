@@ -14,6 +14,7 @@ import { captureScreen, EXCLUDE_ATTR, safePagePath } from "@/features/feedback/s
 import { ApiError } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { MAX_QUESTION, suggestionGroup, useAsk, useHelpful } from "./api";
+import { HELP_ATTR, shouldDock, useHelpDock } from "./dock";
 
 type Msg =
   | { kind: "user"; text: string }
@@ -29,22 +30,74 @@ type Msg =
 export function HelpWidget() {
   const v2 = useFeature("new_features");
   const t = useTranslations("shell.help");
-  const [open, setOpen] = useState(false);
-  if (!v2) return null;
+  const { open, docked, setOpen, setDocked } = useHelpDock();
+  const pathname = usePathname();
+
+  // Tugma sahifa tugmasini toʻssa (yoki boshqa oyna ochiq boʻlsa) — yashiriladi, topbarda belgi chiqadi
+  useEffect(() => {
+    if (!v2) return;
+    let frame = 0;
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setDocked(shouldDock(document, window.innerWidth, window.innerHeight)));
+    };
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", check);
+    window.addEventListener("scroll", check, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      mo.disconnect();
+      window.removeEventListener("resize", check);
+      window.removeEventListener("scroll", check, true);
+    };
+  }, [v2, pathname, setDocked]);
+
+  if (!v2 || (docked && !open)) return null;
   return (
-    <div {...{ [EXCLUDE_ATTR]: "" }} className="fixed right-6 bottom-6 z-40 flex flex-col items-end gap-3 print:hidden">
-      {open ? <HelpPanel onClose={() => setOpen(false)} /> : null}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="help-panel"
-        className="flex h-control-lg items-center gap-2 rounded-full bg-primary-button px-5 text-body font-medium text-white shadow-lg hover:bg-primary-button-hover"
-      >
-        {open ? <X size={18} strokeWidth={1.5} aria-hidden /> : <CircleHelp size={18} strokeWidth={1.5} aria-hidden />}
-        {open ? t("close") : t("button")}
-      </button>
+    <div
+      {...{ [EXCLUDE_ATTR]: "", [HELP_ATTR]: "" }}
+      className="pointer-events-none fixed right-6 bottom-6 z-40 flex flex-col items-end gap-3 print:hidden"
+    >
+      {open ? (
+        <div className="pointer-events-auto">
+          <HelpPanel onClose={() => setOpen(false)} />
+        </div>
+      ) : null}
+      {docked ? null : (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="help-panel"
+          className="pointer-events-auto flex h-control-lg items-center gap-2 rounded-full bg-primary-button px-5 text-body font-medium text-white shadow-lg hover:bg-primary-button-hover"
+        >
+          {open ? <X size={18} strokeWidth={1.5} aria-hidden /> : <CircleHelp size={18} strokeWidth={1.5} aria-hidden />}
+          {open ? t("close") : t("button")}
+        </button>
+      )}
     </div>
+  );
+}
+
+/** Pastki tugma toʻsganda — topbardagi kichik «Yordam» belgisi. */
+export function HelpTopbarButton() {
+  const v2 = useFeature("new_features");
+  const t = useTranslations("shell.help");
+  const { open, docked, setOpen } = useHelpDock();
+  if (!v2 || !docked) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen(!open)}
+      aria-expanded={open}
+      aria-label={t("button")}
+      title={t("button")}
+      className="flex size-control-md items-center justify-center rounded-control text-text-secondary hover:bg-background"
+    >
+      <CircleHelp size={20} strokeWidth={1.5} aria-hidden />
+    </button>
   );
 }
 

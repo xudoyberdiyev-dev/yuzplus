@@ -316,9 +316,12 @@ test("Ruxsat: Bosh admin koʻradi, oʻzgartira olmaydi; Kassir koʻrmaydi; noma�
 
 // ===== Yoqish (UI): ikki marta bosish, ikkinchi tab, yangilash =====
 
-/** Kalit tugmasi: input koʻrinmas (opacity 0), foydalanuvchi uning yorligʻini (label) bosadi. */
+/** Kalit tugmasi: input koʻrinmas (opacity 0), foydalanuvchi uning yorligʻini (label) bosadi. «new_features» — roʻyxatda birinchi (keyin «ai_assistant»). */
 async function toggle(page: Page) {
-  await page.locator("label", { has: page.getByRole("switch", { name: "Yoqish" }) }).click();
+  await page
+    .locator("label", { has: page.getByRole("switch", { name: "Yoqish" }) })
+    .first()
+    .click();
 }
 
 async function openFeatures(page: Page) {

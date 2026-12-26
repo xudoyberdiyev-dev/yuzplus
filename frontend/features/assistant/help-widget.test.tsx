@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { renderIntl as render } from "@/test/render";
 import { suggestionGroup } from "./api";
+import { shouldDock } from "./dock";
 import { HelpPanel, HelpWidget } from "./help-widget";
 
 type AskOpts = { onSuccess?: (r: unknown) => void; onError?: (e: unknown) => void };
@@ -131,5 +132,20 @@ describe("YAI Yordam oynasi", () => {
     expect(suggestionGroup("/cash/close")).toBe("cash");
     expect(suggestionGroup("/receipts")).toBe("stock");
     expect(suggestionGroup("/")).toBe("default");
+  });
+
+  it("pastki tugma sahifa tugmasini yoki boshqa oynani toʻssa — topbarga oʻtadi", () => {
+    const btn = document.createElement("button");
+    const text = document.createElement("p");
+    const doc = (under: Element[], dialog = false) =>
+      ({ querySelector: () => (dialog ? text : null), elementsFromPoint: () => under }) as unknown as Document;
+    expect(shouldDock(doc([btn]), 1440, 900)).toBe(true);
+    expect(shouldDock(doc([text]), 1440, 900)).toBe(false);
+    expect(shouldDock(doc([], true), 1440, 900)).toBe(true);
+    const own = document.createElement("div");
+    own.setAttribute("data-help-widget", "");
+    const inner = document.createElement("button");
+    own.append(inner);
+    expect(shouldDock(doc([inner, text]), 1440, 900)).toBe(false);
   });
 });
