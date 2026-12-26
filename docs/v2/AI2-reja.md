@@ -30,7 +30,7 @@ Chegirma — `UNIQUE (…, ref_key='order')`. Barcha yozish `ON CONFLICT DO NOTH
 | `aiDebtOverdueDays` | **30** kun | mavjud `overdueDirDays` = 30 (shundan keyin buyurtmani faqat Direktor tasdiqlaydi) — bir xil chegarada koʻrsatish |
 | `aiCashHoldDays` | **1** kun | naqd reys yopilganda (HD2) shu kuni topshiriladi; ertasiga ham haydovchida — gʻayrioddiy |
 | `aiDiscountPct` | **10** % (oraliq 1–100, `NPCT`: 0 qoidani jim oʻchirmasin) | operator oʻzi 5 % gacha beradi (`Orders.DISCOUNT_SELF_PCT`), undan ortigʻi Filial rahbari tasdigʻida; 10 % — oʻz chegarasidan 2 baravar |
-| `aiPriceOffPct` (AI2-2) | 5 % | `refPriceTolPct`/`priceWarnPct` dan qatʼiy |
+| `aiPriceOffPct` (AI2-2, V203) | 5 % (`NPCT` 1–100; farq chegaradan **koʻp** boʻlsa) | `refPriceTolPct`/`priceWarnPct` dan qatʼiy |
 
 Haqiqiy production maʼlumotiga kirish yoʻq — standartlar mavjud sozlamalar va qoidalardan olindi; egasi Sozlamalarda oʻzgartiradi.
 
@@ -56,6 +56,14 @@ yoʻq holatlari; Direktor bosh sahifasida yangi ogohlantirishlar soni nishoni. U
 ## Qismlar
 - **AI2-1** (shu ish): V202, aniqlash (3 qoida), API, IT (filial devori, «bir marta», ruxsat, kalit), Sozlamalar kalitlari.
 - **AI2-2**: frontend «Pul nazorati» sahifasi + bosh sahifa nishoni; `PRICE_OFF`; toʻlov tarixi ulushi.
+  Bajarildi (26.12, `ish/b-ai2-2`, **V203**): `/money-alerts` (Qarzlar hub’i varagʻi, `alerts.money`), Direktor bosh sahifasida nishon;
+  `PRICE_OFF` — oxirgi 30 kunda yuborilgan buyurtma qatorlari, kalit `line:<qator id>`, sabab `reason` ustunida (`TYPE`/`PRICE`/`TYPE_PRICE`).
+  Kutilgan tur — `PriceBook.quotes` qoidasi: mijoz turida shu mahsulotga (yoki partiyasiga) narx boʻlmasa bazaviy tur (soxta ogohlantirish yoʻq).
+  Narx farqi — yuborilgan kundagi narx bilan, partiya narxlari boʻlsa oraliq (mahsulot narxi + partiyalar narxi) dan tashqari qism; chegarada (aynan 5 %) — yoʻq.
+  Summa: tur boshqa — |qator narxi − kutilgan tur narxi| × miqdor, aks holda oraliqdan tashqari qism × miqdor. Toʻlov tarixi — roʻyxatda
+  hisoblanadi (`closedTotal`/`lateClosed`): yopilgan vaqt — hujjatga qoʻllangan oxirgi yozuv, Toshkent kuni > muddat — kech.
+  Qoʻshimcha: qulf kaliti `# yuzplus_lock_salt()`, naqd FIFO `created_at` boʻyicha, chegirma/narx holatini yopish V203 qoʻriqchisida taqiqlandi.
+  Maʼlum cheklov: mijoz shartlari (`counterparty_branch_terms`) tarixsiz — 30 kun ichida mijoz narx turi oʻzgarsa, oldingi buyurtmalar «tur boshqa» chiqishi mumkin.
 - **AI2-3**: Telegram (ertalabki xulosaga «yangi ogohlantirishlar» qatori, faqat Direktor/Bosh admin) — egasi tasdiqlasa.
 
 ## Egasiga savollar (javobgacha — eng ehtiyotkor variant)

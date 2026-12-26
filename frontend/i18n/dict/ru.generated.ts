@@ -31,6 +31,7 @@ import m_lapsed from "@/messages/ru/lapsed.json";
 import m_login from "@/messages/ru/login.json";
 import m_migration from "@/messages/ru/migration.json";
 import m_mobileApp from "@/messages/ru/mobileApp.json";
+import m_moneyAlerts from "@/messages/ru/moneyAlerts.json";
 import m_nav from "@/messages/ru/nav.json";
 import m_navGroups from "@/messages/ru/navGroups.json";
 import m_notifications from "@/messages/ru/notifications.json";
@@ -102,6 +103,7 @@ export const ru = {
   "login": m_login,
   "migration": m_migration,
   "mobileApp": m_mobileApp,
+  "moneyAlerts": m_moneyAlerts,
   "nav": m_nav,
   "navGroups": m_navGroups,
   "notifications": m_notifications,
