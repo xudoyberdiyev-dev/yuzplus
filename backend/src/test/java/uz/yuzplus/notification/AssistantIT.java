@@ -52,6 +52,9 @@ class AssistantIT {
     @Autowired
     PasswordEncoder encoder;
 
+    @Autowired
+    Assistant assistant;
+
     @MockitoBean
     AssistantProvider provider;
 
@@ -159,7 +162,7 @@ class AssistantIT {
         AssistantProvider.Request req = sent.getValue();
         assertThat(req.question()).contains("[STIR]").contains("[telefon]").contains("[karta]")
                 .doesNotContain("301234567").doesNotContain("8600").doesNotContain("123 45 67");
-        assertThat(req.pageName()).isEqualTo("/orders/:id").doesNotContain("15").doesNotContain("maxfiy");
+        assertThat(req.pageName()).isEqualTo("—");
         assertThat(req.snippets()).isNotEmpty().allSatisfy(h -> assertThat(h.entry().roles()).contains("OPERATOR"));
         assertThat(req.pages()).noneMatch(p -> p.contains("/cash/close"));
         assertThat(req.toString()).doesNotContain("Sinov ai").doesNotContain("Shifo Dori");
@@ -242,5 +245,67 @@ class AssistantIT {
                 .andExpect(jsonPath("$.code").value("assistant.dailyLimit"))
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Muammo yuborish")));
         verify(provider, never()).ask(any());
+    }
+
+    @Test
+    void longNumericPageDoesNotOverflowColumn() throws Exception {
+        on();
+        Session s = login("OPERATOR");
+        mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/1".repeat(100)).cookie(s.cookie())).andExpect(status().isOk());
+        String page = jdbc.sql("SELECT page FROM assistant_question WHERE employee_id = :e").param("e", s.id()).query(String.class).single();
+        assertThat(page).hasSizeLessThanOrEqualTo(200).startsWith("/:id/:id");
+    }
+
+    @Test
+    void expandingUnicodeQuestionFitsColumn() throws Exception {
+        on();
+        Session s = login("OPERATOR");
+        // «﷽» NFKC da 18 belgiga yoyiladi: 500 ta — 9000 belgi
+        mvc.perform(ask("buyurtma " + "\uFDFD".repeat(480), "/orders").cookie(s.cookie())).andExpect(status().isOk());
+        String q = jdbc.sql("SELECT question FROM assistant_question WHERE employee_id = :e").param("e", s.id()).query(String.class).single();
+        assertThat(q).hasSizeLessThanOrEqualTo(Assistant.MAX_STORED_QUESTION);
+    }
+
+    @Test
+    void globalQuotaCountsOnlyRealAiCalls() throws Exception {
+        on();
+        int before = assistant.globalUsed();
+        Session a = login("OPERATOR");
+        when(provider.ask(any())).thenReturn(AssistantProvider.Reply.error());
+        mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders").cookie(a.cookie())).andExpect(status().isServiceUnavailable());
+        when(provider.ask(any())).thenThrow(new IllegalStateException("sinov"));
+        mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders").cookie(a.cookie())).andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.sql("SELECT count(*) FROM assistant_question WHERE employee_id = :e AND source = 'error'").param("e", a.id())
+                .query(Long.class).single()).isEqualTo(2L);
+        Session b = login("PICKER");
+        mvc.perform(ask("Kassani qanday yopaman va pulni topshiraman", "/").cookie(b.cookie())).andExpect(status().isOk());
+        assertThat(assistant.globalUsed()).isEqualTo(before);
+
+        when(provider.ask(any())).thenReturn(new AssistantProvider.Reply(AssistantProvider.Kind.ANSWER, "1. Bosing.", 10, 2));
+        Session c = login("OPERATOR");
+        mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders").cookie(c.cookie())).andExpect(status().isOk());
+        assertThat(assistant.globalUsed()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void companyDailyLimitGives429() throws Exception {
+        on();
+        Session filler = login("OPERATOR");
+        Session s = login("OPERATOR");
+        try {
+            jdbc.sql("""
+                    INSERT INTO assistant_question (employee_id, role_code, page, question, source, asked_at)
+                    SELECT :e, 'OPERATOR', '/', 'eski savol', 'manual',
+                           greatest(now() - interval '90 seconds', date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')
+                    FROM generate_series(1, 300)""")
+                    .param("e", filler.id())
+                    .update();
+            mvc.perform(ask("Yangi buyurtma qanday?", "/orders").cookie(s.cookie()))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value("assistant.companyDailyLimit"));
+            verify(provider, never()).ask(any());
+        } finally {
+            jdbc.sql("DELETE FROM assistant_question WHERE employee_id = :e").param("e", filler.id()).update();
+        }
     }
 }

@@ -30,6 +30,7 @@ class Assistant {
 
     static final int PER_MINUTE = 3;
     static final int MAX_QUESTION = 500;
+    static final int MAX_STORED_QUESTION = 1000;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final Pattern ID_SEGMENT = Pattern.compile("/(?:\\d+|[0-9a-fA-F\\-]{16,})(?=/|$)");
 
@@ -47,13 +48,15 @@ class Assistant {
     private final int perDay;
     private final int companyPerMonth;
     private final int globalPerDay;
+    private final int companyPerDay;
     private final Object globalLock = new Object();
     private LocalDate globalDay;
     private int globalCount;
 
     Assistant(JdbcClient jdbc, TransactionTemplate tx, Features features, AssistantManual manual, AssistantProvider provider,
             @Value("${yuzplus.assistant.per-day:20}") int perDay, @Value("${yuzplus.assistant.company-per-month:1000}") int companyPerMonth,
-            @Value("${yuzplus.assistant.global-per-day:3000}") int globalPerDay) {
+            @Value("${yuzplus.assistant.global-per-day:3000}") int globalPerDay,
+            @Value("${yuzplus.assistant.company-per-day:300}") int companyPerDay) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.features = features;
@@ -62,6 +65,7 @@ class Assistant {
         this.perDay = perDay;
         this.companyPerMonth = companyPerMonth;
         this.globalPerDay = globalPerDay;
+        this.companyPerDay = companyPerDay;
     }
 
     /** Kalitlar: «Yangi imkoniyatlar» va «AI yordamchi» ikkalasi yoqilgan boʻlishi shart (aks holda 403). */
@@ -74,7 +78,9 @@ class Assistant {
 
     Answer ask(Actor actor, String rawQuestion, String rawPage) {
         requireOn();
-        String question = AssistantPii.mask(ProblemReports.clean(rawQuestion == null ? "" : rawQuestion.replace('\n', ' '))).strip();
+        // NFKC (yashirishda) matnni uzaytirishi mumkin — ustun chegarasi (1000) ichida qolsin
+        String question = ProblemReports.cut(
+                AssistantPii.mask(ProblemReports.clean(rawQuestion == null ? "" : rawQuestion.replace('\n', ' '))).strip(), MAX_STORED_QUESTION);
         if (question.isEmpty()) {
             throw YuzplusException.badRequest("assistant.questionEmpty");
         }
@@ -100,22 +106,37 @@ class Assistant {
             // Qoʻllanmada mos parcha yoʻq — AI chaqirilmaydi (toʻqimaydi, xarajat yoʻq)
             reply = AssistantProvider.Reply.unknown();
             source = "none";
+        } else if (!globalAcquire(LocalDate.now(TASHKENT))) {
+            // Barcha kompaniyalar boʻyicha kunlik ulush tugadi — AI chaqirilmaydi; savol javobsiz yopiladi
+            finish(id, false, "none", AssistantProvider.Reply.unknown());
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "assistant.globalLimit");
         } else {
             var request = new AssistantProvider.Request(question, role.name(), manual.pageName(role.code(), path), language(), hits,
                     manual.pages(role.code()));
-            reply = provider.ask(request);
+            try {
+                reply = provider.ask(request);
+            } catch (RuntimeException e) {
+                reply = AssistantProvider.Reply.error();
+            }
+            if (reply.kind() == AssistantProvider.Kind.ERROR) {
+                globalRelease();
+            }
             source = reply.kind() == AssistantProvider.Kind.ERROR ? "error" : provider.source();
         }
         boolean answered = reply.kind() == AssistantProvider.Kind.ANSWER;
+        finish(id, answered, source, reply);
+        if (reply.kind() == AssistantProvider.Kind.ERROR) {
+            throw new YuzplusException(HttpStatus.SERVICE_UNAVAILABLE, "assistant.unavailable");
+        }
+        return new Answer(id, answered, answered ? reply.text() : null, answered ? source : "none", remaining);
+    }
+
+    private void finish(long id, boolean answered, String source, AssistantProvider.Reply reply) {
         tx.executeWithoutResult(s -> jdbc.sql("""
                 UPDATE assistant_question SET answered = :a, source = :s, input_tokens = :i, output_tokens = :o, answered_at = now()
                 WHERE id = :id""")
                 .param("a", answered).param("s", source).param("i", reply.inputTokens()).param("o", reply.outputTokens()).param("id", id)
                 .update());
-        if (reply.kind() == AssistantProvider.Kind.ERROR) {
-            throw new YuzplusException(HttpStatus.SERVICE_UNAVAILABLE, "assistant.unavailable");
-        }
-        return new Answer(id, answered, answered ? reply.text() : null, answered ? source : "none", remaining);
     }
 
     /** «Yordam berdi» / «Yordam bermadi» — faqat oʻz savoli (boshqasiniki — 404). */
@@ -146,7 +167,8 @@ class Assistant {
         Map<String, Object> c = jdbc.sql("""
                 SELECT count(*) FILTER (WHERE employee_id = :e AND asked_at >= (date_trunc('day', clock_timestamp() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')) AS mine,
                        count(*) FILTER (WHERE employee_id = :e AND asked_at > clock_timestamp() - interval '60 seconds') AS recent,
-                       count(*) AS company
+                       count(*) AS company,
+                       count(*) FILTER (WHERE asked_at >= (date_trunc('day', clock_timestamp() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')) AS company_today
                 FROM assistant_question
                 WHERE asked_at >= (date_trunc('month', clock_timestamp() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent')""")
                 .param("e", employeeId)
@@ -162,12 +184,13 @@ class Assistant {
         if (((Number) c.get("company")).longValue() >= companyPerMonth) {
             throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "assistant.monthlyLimit");
         }
-        if (!globalAcquire(LocalDate.now(TASHKENT))) {
-            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "assistant.globalLimit");
+        if (((Number) c.get("company_today")).longValue() >= companyPerDay) {
+            throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "assistant.companyDailyLimit");
         }
         return mine;
     }
 
+    /** Barcha kompaniyalar boʻyicha kunlik ulush — faqat AI haqiqatan chaqiriladigan savol uchun; xatoda {@link #globalRelease()}. */
     boolean globalAcquire(LocalDate today) {
         synchronized (globalLock) {
             if (!today.equals(globalDay)) {
@@ -179,6 +202,20 @@ class Assistant {
             }
             globalCount++;
             return true;
+        }
+    }
+
+    void globalRelease() {
+        synchronized (globalLock) {
+            if (globalCount > 0) {
+                globalCount--;
+            }
+        }
+    }
+
+    int globalUsed() {
+        synchronized (globalLock) {
+            return globalCount;
         }
     }
 
@@ -198,7 +235,8 @@ class Assistant {
             prev = p;
             p = ID_SEGMENT.matcher(p).replaceAll("/:id");
         } while (!p.equals(prev));
-        return p;
+        // «/1» → «/:id» yoʻlni uzaytiradi — ustun chegarasidan oshmasin
+        return p.length() > ProblemReports.MAX_PAGE ? p.substring(0, ProblemReports.MAX_PAGE) : p;
     }
 
     private static String language() {

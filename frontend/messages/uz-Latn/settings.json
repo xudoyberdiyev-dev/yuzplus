@@ -374,7 +374,13 @@
     },
     "ai_assistant": {
       "name": "AI yordamchi",
-      "desc": "«Yordam» oynasida xodim dastur boʻyicha savol beradi, javob faqat bizning qoʻllanmalardan. Mijoz, narx va savdo maʼlumoti AI’ga yuborilmaydi. «Yangi imkoniyatlar» bilan birga ishlaydi."
+      "desc": "«Yordam» oynasida xodim dastur boʻyicha savol beradi, javob faqat bizning qoʻllanmalardan. Mijoz, narx va savdo maʼlumoti AI’ga yuborilmaydi. «Yangi imkoniyatlar» bilan birga ishlaydi.",
+      "onTitle": "AI yordamchini yoqasizmi?",
+      "onText": "Xodimlar «Yordam» oynasida dastur boʻyicha savol bera oladi. Savol matni (raqamlar yashirilgan holda) AI xizmatiga yuboriladi; javob faqat qoʻllanmadan. Mijoz, narx va savdo maʼlumoti yuborilmaydi.",
+      "offTitle": "AI yordamchini oʻchirasizmi?",
+      "offText": "«Yordam» oynasida AI savol-javobi yopiladi, «Muammo yuborish» ishlayveradi. Oldingi savollar roʻyxati oʻchirilmaydi.",
+      "onDone": "AI yordamchi yoqildi",
+      "offDone": "AI yordamchi oʻchirildi"
     },
     "onTitle": "Yangi imkoniyatlarni yoqasizmi?",
     "offTitle": "Yangi imkoniyatlarni oʻchirasizmi?",

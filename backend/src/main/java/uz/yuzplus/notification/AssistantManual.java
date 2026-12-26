@@ -70,7 +70,8 @@ final class AssistantManual {
                 return e.title();
             }
         }
-        return path;
+        // Topilmasa — yoʻlning oʻzi emas (u tizim koʻrsatmasiga tushadi)
+        return "—";
     }
 
     /** Eng mos {@code limit} ta parcha (faqat shu rol), joriy sahifadagi parcha ustun. Moslik yoʻq — boʻsh roʻyxat. */

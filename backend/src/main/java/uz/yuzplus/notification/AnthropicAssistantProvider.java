@@ -50,13 +50,13 @@ final class AnthropicAssistantProvider implements AssistantProvider {
 
     @Override
     public Reply ask(Request r) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", model);
-        body.put("max_tokens", MAX_TOKENS);
-        body.put("temperature", 0.2);
-        body.put("system", AssistantPrompt.system(r));
-        body.put("messages", List.of(Map.of("role", "user", "content", AssistantPrompt.user(r))));
         try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("model", model);
+            body.put("max_tokens", MAX_TOKENS);
+            body.put("temperature", 0.2);
+            body.put("system", AssistantPrompt.system(r));
+            body.put("messages", List.of(Map.of("role", "user", "content", AssistantPrompt.user(r))));
             HttpRequest request = HttpRequest.newBuilder(endpoint)
                     .timeout(timeout)
                     .header("content-type", "application/json")
@@ -74,6 +74,9 @@ final class AnthropicAssistantProvider implements AssistantProvider {
             log.warn("AI yordamchi: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            // Kutilmagan xato (notoʻgʻri javob shakli va h.k.) — savol «pending» boʻlib qolmasin
+            log.warn("AI yordamchi: {}", e.getClass().getSimpleName());
         }
         return Reply.error();
     }

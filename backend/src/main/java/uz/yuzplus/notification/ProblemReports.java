@@ -35,7 +35,7 @@ class ProblemReports {
     static final int PER_DAY = 20;
     static final int PER_COMPANY_DAY = 100;
     static final String ACTION_RESULT = "feedback.problemResult";
-    private static final int MAX_PAGE = 200;
+    static final int MAX_PAGE = 200;
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private static final Pattern PAGE_UNSAFE = Pattern.compile("[^A-Za-z0-9/_\\-.~%]");
