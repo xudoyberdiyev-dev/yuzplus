@@ -28,7 +28,7 @@ export function PlatformHeader({ login, active }: { login?: string; active?: Pla
       ["billing", "/admin/billing", t("billingNav"), "billing.view"],
       ["audit", "/admin/audit", t("auditTitle"), "audit.view"],
       ["staff", "/admin/staff", t("staffNav"), "staff.manage"],
-      ["settings", "/admin/settings/templates", t("settingsNav"), "settings.manage"],
+      ["settings", "/admin/settings/announcements", t("settingsNav"), "settings.manage"],
     ] as const
   ).filter(([, , , perm]) => !me.data || hasPlatformPermission(me.data, perm));
   // 360 px: menyu gorizontal aylanadi — faol band ekrandan tashqarida qolmasin

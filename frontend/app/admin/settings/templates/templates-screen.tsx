@@ -18,6 +18,7 @@ import {
   type MessageTemplateList,
 } from "@/features/platform/messages";
 import { PlatformPage } from "@/features/platform/platform-shell";
+import { SettingsLayout } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 
@@ -38,7 +39,7 @@ export function TemplatesScreen() {
 
   return (
     <PlatformPage login={me.data?.login} active="settings">
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[16px] md:p-[24px]">
+      <SettingsLayout active="templates">
         <div className="flex min-w-0 flex-col gap-[4px]">
           <h1 className="text-page-title">{t("tplTitle")}</h1>
           <p className="text-body text-text-secondary">{t("tplSub")}</p>
@@ -60,7 +61,7 @@ export function TemplatesScreen() {
         ) : (
           <TemplatesBody data={list.data} />
         )}
-      </div>
+      </SettingsLayout>
     </PlatformPage>
   );
 }

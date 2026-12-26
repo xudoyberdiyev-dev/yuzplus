@@ -72,6 +72,10 @@ const AUDIT_ACTION_KEYS = {
   "platform.billingExport": "auditBillingExport",
   "platform.templateUpdate": "auditTemplateUpdate",
   "platform.templateReset": "auditTemplateReset",
+  "platform.announcementCreate": "auditAnnouncementCreate",
+  "platform.announcementPublish": "auditAnnouncementPublish",
+  "platform.announcementEnd": "auditAnnouncementEnd",
+  "platform.announcementDelete": "auditAnnouncementDelete",
   "platform.auditExport": "auditAuditExport",
 } as const;
 
@@ -300,7 +304,16 @@ export const AUDIT_GROUPS = {
     "platform.staffSessionEnd",
     "platform.staffSessionEndAll",
   ],
-  settings: ["platform.templateUpdate", "platform.templateReset", "platform.messageTest", "platform.auditExport"],
+  settings: [
+    "platform.templateUpdate",
+    "platform.templateReset",
+    "platform.messageTest",
+    "platform.announcementCreate",
+    "platform.announcementPublish",
+    "platform.announcementEnd",
+    "platform.announcementDelete",
+    "platform.auditExport",
+  ],
   login: [
     "platform.login",
     "platform.loginWrong",

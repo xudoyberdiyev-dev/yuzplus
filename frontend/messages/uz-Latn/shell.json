@@ -104,5 +104,6 @@
     "limitTitle": "Hozir yuborib boʻlmaydi",
     "failed": "Muammo yuborilmadi",
     "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshirib, qayta yuboring."
-  }
+  },
+  "announcementClose": "Eʼlonni yopish"
 }
