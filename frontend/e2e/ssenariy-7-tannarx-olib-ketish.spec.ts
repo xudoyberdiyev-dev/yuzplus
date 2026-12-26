@@ -561,8 +561,14 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = /api/stock; qarz = sotu
     stock.items.filter((r) => r.productId === i.product).reduce((s, r) => s + r.qty, 0),
     "/api/stock = kartochka",
   ).toBe(card.total);
-  const sold = card.moves.reduce((s, m) => s + m.out, 0);
-  expect(sold, "chiqim — faqat ikki sotuv (takroriy topshirish chiqim yozmagan)").toBe(Q_LOW + Q_OK);
+  // Hujjat turi boʻyicha sof harakat: ichki koʻchirishlar (yigʻish zonasi va h.k.) 0 ga teng, kirim +20, sotuv −5 (takroriy topshirish yozmagan)
+  const net = new Map<string, number>();
+  for (const m of card.moves) net.set(m.docType, (net.get(m.docType) ?? 0) + m.in - m.out);
+  const nonZero = [...net.entries()]
+    .filter(([, v]) => v !== 0)
+    .map(([, v]) => v)
+    .sort((a, b) => a - b);
+  expect(nonZero, `hujjat turlari boʻyicha sof harakat: ${JSON.stringify([...net.entries()])}`).toEqual([-(Q_LOW + Q_OK), IN]);
 
   // 2) Mijoz qarzi = sotuvlar − toʻlov (akt sverka)
   type Act = { opening: string; closing: string; debitTotal: string; creditTotal: string; lines: { debit: string; credit: string }[] };
