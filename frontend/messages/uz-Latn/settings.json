@@ -372,6 +372,10 @@
       "name": "Yangi imkoniyatlar (V2)",
       "desc": "Yangi menyu boʻlimlari va sahifalar. Yoqilgach hamma xodimlarga koʻrinadi."
     },
+    "ai_assistant": {
+      "name": "AI yordamchi",
+      "desc": "«Yordam» oynasida xodim dastur boʻyicha savol beradi, javob faqat bizning qoʻllanmalardan. Mijoz, narx va savdo maʼlumoti AI’ga yuborilmaydi. «Yangi imkoniyatlar» bilan birga ishlaydi."
+    },
     "onTitle": "Yangi imkoniyatlarni yoqasizmi?",
     "offTitle": "Yangi imkoniyatlarni oʻchirasizmi?",
     "onText": "Xodimlar menyusida yangi boʻlimlar paydo boʻladi. Ularni avval oʻqitganingizga ishonch hosil qiling.",

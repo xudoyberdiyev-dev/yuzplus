@@ -76,6 +76,16 @@ yuzplus:
     bot-username: ${YUZPLUS_TELEGRAM_BOT_USERNAME:}
     webhook-secret: ${YUZPLUS_TELEGRAM_WEBHOOK_SECRET:}
     app-url: ${YUZPLUS_PUBLIC_URL:}
+  # YAI: AI yordamchi. Kalit faqat env’da (brauzerga chiqmaydi); boʻsh — qoʻllanma boʻyicha soxta javob (tarmoqsiz).
+  # Cheklovlar: xodimga kuniga, kompaniyaga oyiga, barcha kompaniyalarga kuniga (savollar soni).
+  assistant:
+    api-key: ${YUZPLUS_AI_API_KEY:}
+    model: ${YUZPLUS_AI_MODEL:claude-haiku-5-5}
+    base-url: ${YUZPLUS_AI_BASE_URL:https://api.anthropic.com}
+    timeout-ms: ${YUZPLUS_AI_TIMEOUT_MS:20000}
+    per-day: ${YUZPLUS_AI_PER_DAY:20}
+    company-per-month: ${YUZPLUS_AI_COMPANY_MONTH:1000}
+    global-per-day: ${YUZPLUS_AI_GLOBAL_DAY:3000}
   # MON-2: ichki monitoring → tizim Telegram chati (faqat egasi); bot tokeni yoʻq boʻlsa jim. Bitta muammo — bitta xabar + «tuzaldi».
   monitoring:
     enabled: ${YUZPLUS_MONITORING_ENABLED:true}

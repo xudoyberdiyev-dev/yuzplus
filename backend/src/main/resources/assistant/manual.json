@@ -1,0 +1,2361 @@
+{
+ "source": "docs/oqitish/manba",
+ "entries": [
+  {
+   "id": "direktor-bosh-admin-1",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Direktor bosh sahifasi",
+   "text": "Menyu: Bosh sahifa. Eng tepada — sizni kutayotgan tasdiqlar. Pastda pul, qarz, buyurtmalar va filiallar.\n- Tasdiqlar: «Koʻrish» — tegishli roʻyxat ochiladi.\n- Buyurtma holatlari: 11 katak: soni, summa, «N kundan oshgan».\n- Filiallar kesimi: Har filial koʻrsatkichlari.\n- Eng katta qarzdorlar: Bosilsa — mijoz qarz kartasi."
+  },
+  {
+   "id": "direktor-bosh-admin-2",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/approvals",
+   "title": "Tasdiqlash",
+   "text": "Menyu: Savdo → Tasdiqlash. Barcha tasdiq kutayotgan hujjatlar: buyurtmalar, pul chiqimlari, YT, yopilmoqda kunlar.\n- Tasdiqlash: Hujjat oʻtadi.\n- Rad etish: Sabab majburiy."
+  },
+  {
+   "id": "direktor-bosh-admin-3",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/cash/close",
+   "title": "Kassa kunini tasdiqlash",
+   "text": "Menyu: Pul → Kassa → kun. Kassir sanagan va tizim qoldigʻi. Tasdiqlasangiz — farq tuzatuvchi KO bilan yoziladi.\n- Sanoq / Tizim qoldigʻi / Farq: Solishtirish.\n- Tasdiqlash: Kun «Yopilgan».\n- Rad etish: Sabab bilan — kassir qayta sanaydi."
+  },
+  {
+   "id": "direktor-bosh-admin-4",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/reports",
+   "title": "Hisobotlar",
+   "text": "Menyu: Hisobotlar. Barcha hisobotlar katalogi: savdo, ombor, pul, xodimlar. Tannarx va foyda — faqat sizga.\n- Sevimlilar: Yulduzcha — tez ochish.\n- Excel: Har hisobotda."
+  },
+  {
+   "id": "direktor-bosh-admin-5",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/debts/customers",
+   "title": "Mijozlar qarzi",
+   "text": "Menyu: Pul → Mijozlar qarzi. Qarz nazorati: muddat guruhlari va eng katta qarzdorlar.\n- 90+ kun: Eng xavfli qarzlar."
+  },
+  {
+   "id": "direktor-bosh-admin-6",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/opening",
+   "title": "Boshlangʻich qoldiq (BQ)",
+   "text": "Menyu: Ombor → Boshlangʻich qoldiq. Dasturni ishga tushirishda eski tizimdagi qoldiqlar bir marta kiritiladi: tovar, mijoz va taʼminotchi qarzi, kassa. Tovar qoralamasini Ombor mudiri ham tayyorlay oladi; oʻtkazish, yakunlash va pul qoldiqlari — sizda.\n- Koʻchirish holati: Har filial: Tovar qoldigʻi, Mijozlar qarzi, YB qarzi, Kassa va bank — Kiritilmagan / Qoralama / Oʻtkazildi. Katakni bosing.\n- Yangi hujjat: Turini tanlab qoʻlda kiritish.\n- SmartUp dan koʻchirish: Eski dasturdan bitta fayl bilan hammasini.\n- Yorliqlar: Hammasi, Qoralama, Oʻtkazildi, Bekor qilingan.\n- Kim nima qiladi: Ombor mudiri: tovar BQ ni koʻradi, yaratadi, Excelʼdan yuklaydi. Direktor: «Oʻtkazish», bekor qilish, «Yakunlash», qarz/kassa/bank BQ."
+  },
+  {
+   "id": "direktor-bosh-admin-7",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/settings/employees",
+   "title": "Xodimlar",
+   "text": "Menyu: Sozlamalar → Xodimlar. Xodim qoʻshish, rol va filial berish, bloklash. Yangi xodimga bir martalik parol beriladi.\n- Xodim qoʻshish: Familiya, ism, login, rol, filial, telefon.\n- Bir martalik parol: Birinchi kirishda xodim oʻzi almashtiradi.\n- Bloklash: Sabab bilan."
+  },
+  {
+   "id": "direktor-bosh-admin-8",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/settings/roles",
+   "title": "Rollar va ruxsatlar",
+   "text": "Menyu: Sozlamalar → Rollar va ruxsatlar. Har rolning ruxsatlar matritsasi. Rol nusxasini yaratish mumkin.\n- Ruxsat kalitlari: Belgilash / olib tashlash.\n- Qulf belgisi: Pul tasdiqlari — boshqa rolga berilmaydi."
+  },
+  {
+   "id": "direktor-bosh-admin-9",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/settings/branches",
+   "title": "Filiallar",
+   "text": "Menyu: Sozlamalar → Filiallar. Filial rekvizitlari, kassalar va hisoblar.\n- Filial kartasi: Nomi, yuridik nomi, manzil."
+  },
+  {
+   "id": "direktor-bosh-admin-10",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/settings/warehouses",
+   "title": "Omborlar",
+   "text": "Menyu: Sozlamalar → Omborlar. Omborlar va zonalari (Asosiy, Sovuq, Seyf, Karantin).\n- Zonalar: Qoʻshish, turini belgilash."
+  },
+  {
+   "id": "direktor-bosh-admin-11",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/settings",
+   "title": "Sozlamalar",
+   "text": "Menyu: Sozlamalar. Umumiy sozlamalar: pul chegaralari, navbat, bildirishnomalar.\n- Kassa chiqimi — Direktor tasdigʻi: Standart 2 000 000,00 soʻm.\n- Kunni yopish — izohsiz ruxsat etilgan farq: Standart 0 soʻm."
+  },
+  {
+   "id": "direktor-bosh-admin-12",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "page",
+   "path": "/settings/audit",
+   "title": "Audit jurnali",
+   "text": "Menyu: Sozlamalar → Audit jurnali. Kim, qachon, nima qilgan — eski va yangi qiymatlar bilan.\n- Filtrlar: Xodim, hujjat, sana."
+  },
+  {
+   "id": "direktor-bosh-admin-13",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Ertalabki nazorat (10 daqiqa)",
+   "text": "Natija: barcha tasdiqlar hal qilindi, muammolar egasiga yetkazildi.\n1. Bosh sahifa: tepadagi tasdiqlarni oching — har birini tasdiqlang yoki sabab bilan rad eting.\n2. «Yopilmoqda» kassa kunlarini tekshiring.\n3. Buyurtma holatlarida «N kundan oshgan»larni koʻring.\n4. Toʻlov kunlari: kechikkan va bugungi YB toʻlovlari.\n5. Eng katta qarzdorlar — Filial rahbariga topshiriq."
+  },
+  {
+   "id": "direktor-bosh-admin-14",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "howto",
+   "path": "/cash/close",
+   "title": "Kassa kunini tasdiqlash",
+   "text": "Natija: kun «Yopilgan» yoki sabab bilan kassirga qaytarildi.\n1. Bildirishnoma yoki Telegram: «… kassa kuni yopilmoqda».\n2. Kun sahifasini oching: sanoq, tizim qoldigʻi, farq va izoh.\n3. Farq izohi asosli boʻlsa — «Tasdiqlash».\n4. Aks holda — «Rad etish», sababni yozing: kassir qayta sanaydi.\n5. Telegramdagi «✓ Tasdiqlash / ✕ Rad etish» tugmalari ham ishlaydi."
+  },
+  {
+   "id": "direktor-bosh-admin-15",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "howto",
+   "path": "/opening",
+   "title": "Dasturni ishga tushirish: eski tizimdagi qoldiqni kiritish (BQ)",
+   "text": "Natija: dasturdagi tovar, qarz va kassa qoldigʻi eski tizim bilan bir xil.\n1. Misol: omborda Paratsetamol 500 mg — 120 quti; «Namuna Farm 1» qarzi 5 000 000,00 soʻm; kassada 2 300 000,00 soʻm.\n2. Ombor → Boshlangʻich qoldiq → «Koʻchirish holati»: qaysi filialda qaysi tur «Kiritilmagan».\n3. Tovar qoldigʻini Ombor mudiri ham tayyorlay oladi: u qoralamani qoʻlda yoki Excelʼdan kiritadi va sizga xabar beradi. Qarz, kassa va bank qoldigʻini faqat siz kiritasiz.\n4. Katakni bosing yoki «Yangi hujjat» → turi (Tovar qoldigʻi / Mijozlar qarzi / YB qarzi / Kassa va bank). Qoʻlda yoki «Excelʼdan yuklash» (avval shablonni yuklab oling).\n5. Import faqat qoralama yaratadi. Qatorlarni tekshiring (Ombor mudiri tayyorlagan qoralamani ham); muddati oʻtgan tovar — Karantin.\n6. «Oʻtkazish» — qoldiq, qarz yoki kassa jurnalga yoziladi.\n7. Xato: tovar sotilmagan boʻlsa — hujjatni bekor qiling; aks holda — Inventarizatsiya yoki oddiy hujjat bilan tuzating. Oxirida — yakunlang."
+  },
+  {
+   "id": "direktor-bosh-admin-16",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "howto",
+   "path": "/settings/employees",
+   "title": "Yangi xodim qoʻshish (Bosh administrator)",
+   "text": "Natija: xodim tizimga kirdi va oʻz parolini qoʻydi.\n1. Sozlamalar → Xodimlar → «Xodim qoʻshish».\n2. Familiya, ism, login, telefon; rol va filialni tanlang.\n3. Saqlang — bir martalik parol chiqadi. Uni xodimga shaxsan bering.\n4. Kassir boʻlsa — Kassa → «Kassirlar» da kassaga biriktiring.\n5. Xodim birinchi kirishda yangi parol qoʻyadi."
+  },
+  {
+   "id": "direktor-bosh-admin-17",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu kassada kun allaqachon yopilmoqda — Direktor yoki Bosh administrator tasdigʻini kuting.",
+   "text": "Nima boʻldi: Kun tasdiq kutmoqda, kassir qayta yubormoqchi.\nNima qilish kerak: Kun sahifasida tasdiqlang yoki rad eting."
+  },
+  {
+   "id": "direktor-bosh-admin-18",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Yopilmoqda paytida kassada oʻzgarish boʻldi — rad eting, kassir qayta sanasin.",
+   "text": "Nima boʻldi: Sanoqdan keyin kassada harakat boʻlgan.\nNima qilish kerak: «Rad etish» — kassir qayta sanaydi."
+  },
+  {
+   "id": "direktor-bosh-admin-19",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu filialda shu turdagi boshlangʻich qoldiq allaqachon oʻtkazilgan. Farqni oddiy hujjat bilan tuzating.",
+   "text": "Nima boʻldi: BQ ikkinchi marta kiritilmoqda.\nNima qilish kerak: Toʻlov, kassa amali yoki inventarizatsiya bilan tuzating."
+  },
+  {
+   "id": "direktor-bosh-admin-20",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Xodimlar chegarasiga yetildi. Kerak boʻlmagan xodimni bloklang yoki litsenziyani kengaytiring.",
+   "text": "Nima boʻldi: Litsenziyadagi xodim soni tugagan.\nNima qilish kerak: Ishlamaydigan xodimni bloklang."
+  },
+  {
+   "id": "direktor-bosh-admin-21",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Xarajat limitdan oshgan — uni faqat Direktor yoki Bosh administrator tasdiqlaydi.",
+   "text": "Nima boʻldi: Haydovchi yoʻl xarajati sozlamadagi limitdan katta.\nNima qilish kerak: Chekni koʻrib, tasdiqlang yoki rad eting."
+  },
+  {
+   "id": "direktor-bosh-admin-22",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Tasdiqlar",
+   "text": "Kassa/bank chiqimi, YT, kassa kunini yopish, kamomad va katta hisobdan chiqarish — faqat siz."
+  },
+  {
+   "id": "direktor-bosh-admin-23",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Nazorat",
+   "text": "Bosh sahifada pul, qarz, buyurtma holatlari, kechikishlar va filiallar kesimi."
+  },
+  {
+   "id": "direktor-bosh-admin-24",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Hisobotlar",
+   "text": "Direktor hisobotlari: savdo rejasi, prognoz, yalpi foyda, inkassatsiya."
+  },
+  {
+   "id": "direktor-bosh-admin-25",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Sozlamalar (Bosh administrator)",
+   "text": "Kompaniya, filiallar, omborlar, xodimlar, rollar va ruxsatlar, audit."
+  },
+  {
+   "id": "direktor-bosh-admin-26",
+   "roles": [
+    "DIRECTOR",
+    "ADMIN"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Ishga tushirish",
+   "text": "Boshlangʻich qoldiq (BQ): eski tizimdagi tovar, qarz va kassa qoldigʻini bir marta kiritish."
+  },
+  {
+   "id": "filial-rahbari-1",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Filial rahbari bosh sahifasi",
+   "text": "Menyu: Bosh sahifa. Filial holati: tasdiq kutayotganlar, buyurtma holatlari, kassalar va yopilmoqda kunlar.\n- Tasdiqlar: Eng tepada — bosilsa roʻyxat ochiladi.\n- Buyurtma holatlari: Soni, summa, «N kundan oshgan».\n- Kassalar: Qoldiq va kun holati."
+  },
+  {
+   "id": "filial-rahbari-2",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/approvals",
+   "title": "Tasdiqlash",
+   "text": "Menyu: Savdo → Tasdiqlash. Tasdiq kutayotgan buyurtmalar: har birida aniq sabab va mijoz qarzi.\n- Sabab: Masalan: «Limitdan … oshadi».\n- Tasdiqlash: Buyurtma navbatga oʻtadi.\n- Rad etish: Sabab majburiy — operatorga qaytadi."
+  },
+  {
+   "id": "filial-rahbari-3",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/orders",
+   "title": "Buyurtmalar",
+   "text": "Menyu: Savdo → Buyurtmalar. Filialdagi barcha buyurtmalar va «hozir kimda».\n- Holat yorliqlari: Har holat soni va summasi.\n- Kechikkanlar: Chegaradan oshganlar."
+  },
+  {
+   "id": "filial-rahbari-4",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/panel-monitor",
+   "title": "Monitor (panellar kuzatuvi)",
+   "text": "Menyu: Ombor → Monitor. Yigʻuvchi, markirovkachi va haydovchilar hozir nima qilyapti — faqat koʻrish.\n- Yorliqlar: Yigʻuvchilar, Markirovkachilar, Haydovchilar.\n- Taymer: Qizil — kechikmoqda."
+  },
+  {
+   "id": "filial-rahbari-5",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/receipts",
+   "title": "Kirimlar",
+   "text": "Menyu: Xarid → Kirim. Qabul qilingan kirimlarni oʻtkazish.\n- Qabul qilindi: Oʻtkazish kutayotganlar."
+  },
+  {
+   "id": "filial-rahbari-6",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/cash",
+   "title": "Kassa",
+   "text": "Menyu: Pul → Kassa. Kassalar nazorati: qoldiq, operatsiyalar, yopilgan kunlar. Tasdiqlamaydi — koʻradi.\n- Hisob kartalari: Har kassa holati.\n- Yopilgan kunlar: Kim yopdi, farq."
+  },
+  {
+   "id": "filial-rahbari-7",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/reports",
+   "title": "Hisobotlar",
+   "text": "Menyu: Hisobotlar. Oʻz filiali boʻyicha hisobotlar.\n- Katalog: Savdo, qarz, ombor, pul.\n- Excel: Yuklab olish."
+  },
+  {
+   "id": "filial-rahbari-8",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/settings/employees",
+   "title": "Xodimlar",
+   "text": "Menyu: Sozlamalar → Xodimlar. Filial xodimlari roʻyxati va kartasi.\n- Xodim kartasi: Rol, filial, holat."
+  },
+  {
+   "id": "filial-rahbari-9",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/approvals",
+   "title": "Buyurtmani tasdiqlash yoki rad etish",
+   "text": "Natija: operator va mijoz aniq javob oldi.\n1. Bosh sahifa → «Tasdiqlar» yoki Savdo → Tasdiqlash.\n2. Buyurtmani oching. Sababni oʻqing (limit, muddati oʻtgan qarz, max).\n3. Mijoz qarzi va toʻlov intizomini koʻring.\n4. Rozi boʻlsangiz — «Tasdiqlash»: buyurtma navbatga oʻtadi.\n5. Rozi boʻlmasangiz — «Rad etish» va sababni aniq yozing."
+  },
+  {
+   "id": "filial-rahbari-10",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/orders",
+   "title": "Kechikkan buyurtmani hal qilish",
+   "text": "Natija: buyurtma yana harakatda.\n1. Buyurtmalar → «Kechikkanlar».\n2. Holat va «Kutmoqda» ni koʻring — qaysi bosqichda turibdi.\n3. Ombor monitoridan kim bajarayotganini tekshiring.\n4. Kartadagi Xabarlar orqali masʼulga yozing.\n5. Kerak boʻlsa — sabab bilan bekor qiling (Yoʻlda dan oldin)."
+  },
+  {
+   "id": "filial-rahbari-11",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/receipts",
+   "title": "Kirimni oʻtkazish",
+   "text": "Natija: tovar sotuvga ochildi.\n1. Kirim → «Qabul qilindi».\n2. Hujjatni oching, farqlarni koʻring.\n3. Farq boʻlsa — qarorni tanlang.\n4. «Oʻtkazish»."
+  },
+  {
+   "id": "filial-rahbari-12",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "«Yoʻlda» va undan keyingi buyurtma bekor qilinmaydi. Yetkazilmadi yoki qaytarish orqali rasmiylashtiring.",
+   "text": "Nima boʻldi: Reys boshlangan buyurtmani bekor qilmoqchisiz.\nNima qilish kerak: Haydovchi «Yetkazilmadi» belgilaydi yoki qaytarish (QM) qiling."
+  },
+  {
+   "id": "filial-rahbari-13",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Qabulda farq bor — qarorni tanlang: «haqiqiy soni boʻyicha» yoki «hujjat boʻyicha».",
+   "text": "Nima boʻldi: Kirimda farq bor, qaror yoʻq.\nNima qilish kerak: Qarorni tanlab, keyin oʻtkazing."
+  },
+  {
+   "id": "filial-rahbari-14",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Sababini yozing.",
+   "text": "Nima boʻldi: Rad etish yoki bekor qilishda sabab boʻsh.\nNima qilish kerak: Qisqa va aniq sabab yozing — u operatorga koʻrinadi."
+  },
+  {
+   "id": "filial-rahbari-15",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Oʻtkazilgan kirimni faqat Direktor yoki Bosh administrator bekor qiladi.",
+   "text": "Nima boʻldi: Bu amal sizning huquqingizda emas.\nNima qilish kerak: Direktorga murojaat qiling."
+  },
+  {
+   "id": "filial-rahbari-16",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Buyurtma tasdigʻi",
+   "text": "Limit, muddati oʻtgan qarz yoki max miqdor sababli kelgan buyurtmalarni tasdiqlaysiz yoki rad etasiz."
+  },
+  {
+   "id": "filial-rahbari-17",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kirimni oʻtkazish",
+   "text": "Qabul qilingan kirimlarni oʻtkazasiz — tovar sotuvga ochiladi."
+  },
+  {
+   "id": "filial-rahbari-18",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Nazorat",
+   "text": "Ombor monitori, panellar, kechikkan buyurtmalar va kassalar holati."
+  },
+  {
+   "id": "filial-rahbari-19",
+   "roles": [
+    "BRANCH_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Bekor qilish",
+   "text": "Navbatdan yuklashgacha boʻlgan buyurtmani sabab bilan bekor qilasiz."
+  },
+  {
+   "id": "operator-1",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Operator bosh sahifasi",
+   "text": "Menyu: Bosh sahifa. Bugungi buyurtmalaringiz, holatlar va savdo koʻrsatkichlari.\n- Yangi buyurtma: Buyurtma formasini ochadi (klaviaturada N).\n- Holatlar: Qoralama, Tasdiqlashda, Navbatda … — bosilsa roʻyxat ochiladi.\n- Mening savdom: Oʻzingiz kiritgan buyurtmalar boʻyicha."
+  },
+  {
+   "id": "operator-2",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/orders",
+   "title": "Buyurtmalar",
+   "text": "Menyu: Savdo → Buyurtmalar. Barcha buyurtmalaringiz: holat, summa, kim bajaryapti va qancha kutmoqda.\n- Holat yorliqlari: Hammasi + har holat, soni va summasi bilan.\n- Qidiruv va filtrlar: Raqam, mijoz, STIR; Holat, Sana, Hudud, Toʻlov turi.\n- Mening / Bugun / Kechikkanlar: Tezkor tanlovlar.\n- Excelʼga yuklash: Roʻyxatni faylga chiqaradi.\n- Yangi buyurtma: Forma ochiladi."
+  },
+  {
+   "id": "operator-3",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/orders/new",
+   "title": "Yangi buyurtma formasi",
+   "text": "Menyu: Buyurtmalar → Yangi buyurtma. Buyurtma sarlavhasi va qatorlari. Oʻngda mijoz qarzi, limit va muammolar paneli.\n- Mijoz: Nom, STIR yoki telefon. Bloklangan va nofaol mijoz tanlanmaydi.\n- Joʻnatiladigan ombor, Yetkazish usuli: Yetkazib berish yoki Oʻzi olib ketadi.\n- Buyurtma va yetkazish sanasi, Toʻlov turi: Toʻlov turi — mijozning oxirgi buyurtmasidan.\n- Qatorlar: Mahsulot qoʻshish (Alt+K): Katalog; yoki mahsulot nomini yozib Enter. Ctrl+Enter — saqlash.\n- Qoralamani saqlash: Asosiy tugma."
+  },
+  {
+   "id": "operator-4",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/orders",
+   "title": "Buyurtma kartasi",
+   "text": "Menyu: Buyurtmalar → qator. Bitta buyurtmaning toʻliq maʼlumoti: qatorlar, holatlar tarixi, hujjatlar va maslahat.\n- Maslahat: 🟢 Navbatga oʻtkazish yoki 🟠 Tasdiqlashga yuborish.\n- Tarix: Kim, qachon, nima qildi.\n- Xabarlar: Hujjat boʻyicha yozishma."
+  },
+  {
+   "id": "operator-5",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/shipments",
+   "title": "Joʻnatish",
+   "text": "Menyu: Savdo → Joʻnatish. Buyurtmalaringiz qaysi reysda va qachon yoʻlga chiqishini koʻrasiz.\n- Reys: Haydovchi, mashina, holat."
+  },
+  {
+   "id": "operator-6",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/stock",
+   "title": "Qoldiqlar",
+   "text": "Menyu: Ombor → Qoldiqlar. Mijoz soʻraganda mahsulot borligini va muddatini tekshirasiz.\n- Qidiruv: Nom, kod yoki shtrix-kod.\n- Boʻsh qoldiq: Zahirasiz, sotsa boʻladigan miqdor."
+  },
+  {
+   "id": "operator-7",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/expected-receipts",
+   "title": "Kutilayotgan kirim",
+   "text": "Menyu: Ombor → Kutilayotgan kirim. Yoʻldagi tovar: qachon va qancha keladi. Mijozga «qachon boʻladi» deb javob berasiz.\n- Sana, Taʼminotchi: Kutilayotgan kun va kimdan."
+  },
+  {
+   "id": "operator-8",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/expiry",
+   "title": "Muddat nazorati",
+   "text": "Menyu: Ombor → Muddat nazorati. Muddati yaqin tovarlar — mijozga birinchi taklif qilinadiganlar.\n- Muddat guruhlari: Yaqin va oʻtgan partiyalar."
+  },
+  {
+   "id": "operator-9",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/customers",
+   "title": "Mijozlar",
+   "text": "Menyu: Maʼlumotnomalar → Mijozlar. Mijoz kartasi: rekvizitlar, kontaktlar, narx turi, limit va qarz. Operator mijoz qoʻsha olmaydi.\n- Qidiruv: Nom, STIR, telefon.\n- Qatorni bosish: Mijoz kartasi."
+  },
+  {
+   "id": "operator-10",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "page",
+   "path": "/prices",
+   "title": "Narxlar",
+   "text": "Menyu: Maʼlumotnomalar → Narxlar. Mahsulotning amaldagi sotuv narxlari (narx turlari boʻyicha).\n- Narx turi: Narx, Promo, Aksiya va boshqalar."
+  },
+  {
+   "id": "operator-11",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "howto",
+   "path": "/orders/new",
+   "title": "Yangi buyurtma: 0 dan navbatgacha",
+   "text": "Natija: buyurtma «Navbatda» — ombor ishlay boshlaydi.\n1. Buyurtmalar → «Yangi buyurtma» (yoki N tugmasi).\n2. «Mijoz»: nom yoki STIR yozing, roʻyxatdan tanlang. Oʻngda qarz va limitni koʻring.\n3. Ombor, yetkazish turi, sana va toʻlov turini tekshiring.\n4. «Mahsulot qoʻshish» (Alt+K) → katalogda miqdorlarni yozing. Yoki qator maydoniga nom yozib Enter.\n5. «Muammolar» paneli: «Muammo yoʻq» boʻlsa — «Qoralamani saqlash».\n6. Kartada 🟢 «Navbatga oʻtkazish» ni bosing."
+  },
+  {
+   "id": "operator-12",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "howto",
+   "path": "/orders/new",
+   "title": "Muammoli buyurtma: tasdiqqa yuborish",
+   "text": "Natija: buyurtma «Tasdiqlashda», Filial rahbari qaror qiladi.\n1. Qoralamani saqlang. Kartada 🟠 sabablar chiqadi: masalan, «Limitdan 4 200 000,00 soʻm oshadi — Filial rahbari tasdigʻi kerak».\n2. Sababni oʻqing. Miqdorni kamaytirib hal qilsa boʻladimi — tekshiring.\n3. Hal boʻlmasa — «Tasdiqlashga yuborish».\n4. Tasdiqlansa — buyurtma navbatga oʻtadi; rad etilsa — sababi bilan qaytadi.\n5. Rad etilgan buyurtmani tuzatib, qayta yuborish mumkin."
+  },
+  {
+   "id": "operator-13",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "howto",
+   "path": "/orders/new",
+   "title": "Doimiy mijoz: oldingi buyurtmani takrorlash",
+   "text": "Natija: bir necha soniyada yangi buyurtma tayyor.\n1. Yangi buyurtmada mijozni tanlang.\n2. «Oldingi buyurtmani takrorlash» → oxirgi 5 tadan birini tanlang (Alt+1…5).\n3. Qoldiq va narx yangidan hisoblanadi. Yetmaydiganlar muammolar panelida.\n4. Miqdorlarni mijoz bilan tekshiring.\n5. Qoralamani saqlang → navbatga oʻtkazing."
+  },
+  {
+   "id": "operator-14",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "howto",
+   "path": "/orders",
+   "title": "Mijoz soʻradi: «Buyurtmam qayerda?»",
+   "text": "Natija: mijozga aniq javob berildi.\n1. Buyurtmalar → qidiruvga raqam yoki mijoz nomini yozing.\n2. «Holat» va «Kutmoqda» ustunini koʻring.\n3. Kartani oching — «hozir kimda» va tarix.\n4. «Yoʻlda» boʻlsa — reys va haydovchini Joʻnatishdan toping.\n5. Kechikayotgan boʻlsa — kartadagi Xabarlar orqali Ombor mudiriga yozing."
+  },
+  {
+   "id": "operator-15",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Limitdan 4 200 000,00 soʻm oshadi — Filial rahbari tasdigʻi kerak.",
+   "text": "Nima boʻldi: Buyurtma bilan mijoz qarzi kredit limitidan oshadi.\nNima qilish kerak: Miqdorni kamaytiring yoki «Tasdiqlashga yuborish». Mijozga toʻlov haqida eslating."
+  },
+  {
+   "id": "operator-16",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "2-qator: Paratsetamol 500 mg — qoldiq yetmaydi: mavjud 40, kerak 50.",
+   "text": "Nima boʻldi: Omborda soʻralgancha tovar yoʻq.\nNima qilish kerak: Miqdorni mavjudgacha kamaytiring. Kutilayotgan kirimni tekshirib, mijozga ayting."
+  },
+  {
+   "id": "operator-17",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Muddati oʻtgan qarz 1 500 000,00 soʻm, 12 kun — Filial rahbari tasdigʻi kerak.",
+   "text": "Nima boʻldi: Mijozning toʻlov muddati oʻtgan qarzi bor.\nNima qilish kerak: Tasdiqqa yuboring va mijozdan toʻlovni soʻrang."
+  },
+  {
+   "id": "operator-18",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Mijoz bloklangan — buyurtma kiritilmaydi.",
+   "text": "Nima boʻldi: Mijoz bloklangan.\nNima qilish kerak: Blokni faqat Direktor yoki Admin olib tashlaydi — Filial rahbariga ayting."
+  },
+  {
+   "id": "operator-19",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Mijozning litsenziyasi muddati oʻtgan — buyurtma kiritilmaydi. Kartada yangi litsenziyani kiriting.",
+   "text": "Nima boʻldi: Dorixona litsenziyasi eskirgan.\nNima qilish kerak: Mijozdan yangi litsenziya soʻrang; kartaga ruxsatli xodim kiritadi."
+  },
+  {
+   "id": "operator-20",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "3-qator: Ibuprofen 200 mg — minimal miqdor 10.",
+   "text": "Nima boʻldi: Mahsulotning eng kam sotuv miqdoridan kam yozilgan.\nNima qilish kerak: Miqdorni minimalgacha oshiring yoki qatorni olib tashlang."
+  },
+  {
+   "id": "operator-21",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Buyurtma kiritish",
+   "text": "Mijozni tanlaysiz, katalogdan mahsulot va miqdor qoʻshasiz, qoralamani saqlaysiz."
+  },
+  {
+   "id": "operator-22",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Muammolarni tekshirish",
+   "text": "Dastur limit, qarz, qoldiq va min/max ni tekshiradi. Muammo boʻlsa — tasdiqqa yuborasiz."
+  },
+  {
+   "id": "operator-23",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Navbatga oʻtkazish",
+   "text": "Muammo boʻlmasa buyurtma darhol ombor navbatiga oʻtadi."
+  },
+  {
+   "id": "operator-24",
+   "roles": [
+    "OPERATOR"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kuzatish",
+   "text": "Buyurtma qaysi bosqichda va «hozir kimda» ekanini koʻrib, mijozga javob berasiz."
+  },
+  {
+   "id": "xarid-1",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Xarid bosh sahifasi",
+   "text": "Menyu: Bosh sahifa. Qabul va oʻtkazish kutayotgan kirimlar, YB qarzi va toʻlov kunlari, bonuslar.\n- Kutayotgan kirimlar: Bosilsa — tegishli roʻyxat.\n- Toʻlov kunlari: Kechikkan, bugun, 3 kun ichida.\n- Oʻz nomimdagi tovar: «Kim nomiga» sizga yozilgan kirimlar."
+  },
+  {
+   "id": "xarid-2",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/receipts",
+   "title": "Kirimlar",
+   "text": "Menyu: Xarid → Kirim. Barcha kirim hujjatlari va ularning holati.\n- Holatlar: Qoralama, Qabul qilindi, Oʻtkazildi, Bekor qilingan.\n- Yangi kirim: Kirim formasini ochadi.\n- Qidiruv: Raqam, yetkazib beruvchi, yuk xati."
+  },
+  {
+   "id": "xarid-3",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/receipts/new",
+   "title": "Yangi kirim formasi",
+   "text": "Menyu: Kirim → Yangi kirim. Sarlavha va qatorlar. Qoralama qoldiq va qarzga taʼsir qilmaydi.\n- Yetkazib beruvchi, Yuk xati: Kimdan va qaysi hujjat bilan.\n- Toʻlov turi va kuni: Naqd / Perechisleniye / Online; kun — avtomatik.\n- Kim nomiga, 100% oldindan toʻlangan: Ixtiyoriy belgilar.\n- Chegirma (bonus): Summa yoki foiz va olish sanasi.\n- Mahsulot qoʻshish: Partiya, sanalar, zona, soni, aksiya bonusi, narx."
+  },
+  {
+   "id": "xarid-4",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/receipts",
+   "title": "Kirim hujjati",
+   "text": "Menyu: Kirim → hujjat. Qabul natijasi, farqlar, qarz va tarix.\n- Farq: Ombor mudiri sanagan va hujjatdagi son.\n- Tarix: Kim yaratdi, qabul qildi, oʻtkazdi."
+  },
+  {
+   "id": "xarid-5",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/expected-receipts",
+   "title": "Kutilayotgan kirim (KK)",
+   "text": "Menyu: Xarid → Kutilayotgan kirim. Yoʻldagi tovar: yuk xati bor, tovar hali kelmagan.\n- Holatlar: Yoʻlda, Qisman qabul qilindi, Qabul qilindi.\n- Kutilayotgan sana: Qachon keladi."
+  },
+  {
+   "id": "xarid-6",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/avg-sales",
+   "title": "Oʻrtacha sotuv",
+   "text": "Menyu: Xarid → Oʻrtacha sotuv. Har dori: kunlik sotuv, necha kunga yetadi va tavsiya etilgan buyurtma.\n- Davr, Zaxira kunlari: Hisob shular boʻyicha.\n- Necha kunga yetadi: Qizil < 7, sariq 7–20, yashil.\n- Roʻyxatga qoʻshish: Buyurtma roʻyxatiga.\n- Excel / PDF: Taʼminotchiga yuborish uchun."
+  },
+  {
+   "id": "xarid-7",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/prices",
+   "title": "Narxlar",
+   "text": "Menyu: Maʼlumotnomalar → Narxlar. Sotuv narxlari va tannarx. Narx oʻrnatish hujjati shu yerdan.\n- Narx turi: Narx, Promo, Aksiya …\n- Narx oʻrnatish: Yangi narx hujjati."
+  },
+  {
+   "id": "xarid-8",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/debts/suppliers",
+   "title": "Yetkazib beruvchilar qarzi",
+   "text": "Menyu: Pul → Yetkazib beruvchilar qarzi. Kimga qancha qarzmiz va qachon toʻlash kerak.\n- Muddat guruhlari: Kelmagan, 1–30, 31–60, 61–90, 90+ kun.\n- Qatorni bosish: YB qarz kartasi."
+  },
+  {
+   "id": "xarid-9",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/supplier-returns",
+   "title": "Taʼminotchiga qaytarish (QY)",
+   "text": "Menyu: Ombor → Qaytarish. Shikastlangan yoki ortiqcha tovarni yetkazib beruvchiga qaytarish hujjatlari. QY bilan YB qarzi kamayadi.\n- Qatorni bosish: QY hujjati: mahsulot, partiya, miqdor.\n- Holat: Qoralama, Oʻtkazilgan, Bekor qilingan."
+  },
+  {
+   "id": "xarid-10",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "page",
+   "path": "/suppliers",
+   "title": "Yetkazib beruvchilar",
+   "text": "Menyu: Maʼlumotnomalar → Yetkazib beruvchilar. YB kartasi: rekvizitlar, toʻlov sharti (kun), yetkazish muddati.\n- Yetkazish muddati (kun): Oʻrtacha sotuv tavsiyasida ishlatiladi."
+  },
+  {
+   "id": "xarid-11",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "howto",
+   "path": "/receipts/new",
+   "title": "Yangi kirim kiritish",
+   "text": "Natija: kirim qoralamasi tayyor — Ombor mudiri qabul qiladi.\n1. Xarid → Kirim → «Yangi kirim».\n2. Yetkazib beruvchi va yuk xati raqamini kiriting.\n3. Toʻlov turi va hisob-faktura sanasini tekshiring — toʻlov kuni avtomatik.\n4. «Mahsulot qoʻshish»: partiya, ishlab chiqarilgan va yaroqlilik sanasi, zona, soni, narx.\n5. Aksiya boʻlsa (10 + 1) — «aksiya bonusi» ga 1 yozing.\n6. Qoralamani saqlang. Ombor mudiri sanab qabul qiladi, Buxgalter oʻtkazadi."
+  },
+  {
+   "id": "xarid-12",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "howto",
+   "path": "/avg-sales",
+   "title": "Nima buyurtma qilish kerak — Oʻrtacha sotuv",
+   "text": "Natija: taʼminotchiga yuboriladigan roʻyxat (Excel/PDF).\n1. Xarid → «Oʻrtacha sotuv». Davr — 3 oy, zaxira — 30 kun.\n2. Taʼminotchi yoki ishlab chiqaruvchi boʻyicha filtrlang.\n3. Qizil (< 7 kun) qatorlarga eʼtibor bering.\n4. «Nega shuncha?» — tavsiya qanday hisoblanganini koʻring.\n5. «Roʻyxatga qoʻshish» → soni tuzating → Excel yoki PDF."
+  },
+  {
+   "id": "xarid-13",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "howto",
+   "path": "/debts/suppliers",
+   "title": "Chegirma (bonus) bilan kirim",
+   "text": "Natija: bonus balansga yozildi, keyingi kirimda ishlatiladi.\n1. Kirimda «Chegirma»: summa yoki foiz va olish sanasini kiriting.\n2. Qarz kirim summasiga teng boʻlib qoladi — chegirma ayrilmaydi.\n3. Olish sanasida bonusni tasdiqlang («Bonus tasdiqlandi») — YB bonus balansi oshadi.\n4. Keyingi kirimda «bonus balans hisobidan» belgisi — qarz yozilmaydi, tannarx 0."
+  },
+  {
+   "id": "xarid-14",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Toʻlov kuni hisob-faktura sanasidan (u boʻlmasa — kirim sanasidan) oldin boʻlmaydi. Sanani tekshiring.",
+   "text": "Nima boʻldi: Toʻlov kuni qoʻlda notoʻgʻri yozilgan.\nNima qilish kerak: Toʻlov kunini hisob-faktura sanasidan keyinga qoʻying."
+  },
+  {
+   "id": "xarid-15",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "2-qator: bu mahsulot va partiya hujjatda ikki marta. Qatorlarni birlashtiring.",
+   "text": "Nima boʻldi: Bitta partiya ikki qatorda.\nNima qilish kerak: Bir qatorni oʻchirib, sonini ikkinchisiga qoʻshing."
+  },
+  {
+   "id": "xarid-16",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "3-qatorda ishlab chiqarilgan sana yaroqlilikdan keyin. Sanalarni tekshiring.",
+   "text": "Nima boʻldi: Sanalar almashib ketgan.\nNima qilish kerak: Qadoqdan sanalarni qayta oʻqing."
+  },
+  {
+   "id": "xarid-17",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Yetkazib beruvchi bloklangan — undan kirim qilib boʻlmaydi.",
+   "text": "Nima boʻldi: YB bloklangan.\nNima qilish kerak: Filial rahbari yoki Direktorga murojaat qiling."
+  },
+  {
+   "id": "xarid-18",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Yetkazib beruvchining bonus balansi yetmaydi: mavjud 1 000 000,00, kerak 1 500 000,00. Miqdorni kamaytiring yoki oddiy kirim qiling.",
+   "text": "Nima boʻldi: Bonus hisobidan kirim balansdan katta.\nNima qilish kerak: Miqdorni kamaytiring yoki oddiy kirim qiling."
+  },
+  {
+   "id": "xarid-19",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Kirimda narxlar kiritilgan — uni faqat narxni koʻradigan xodim (Xarid) tahrirlaydi.",
+   "text": "Nima boʻldi: Narxli kirimni boshqa rol oʻzgartirmoqchi.\nNima qilish kerak: Tahrirni Xarid bajaradi."
+  },
+  {
+   "id": "xarid-20",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kirim kiritish",
+   "text": "Yetkazib beruvchi, yuk xati, toʻlov turi va kuni, mahsulot qatorlari va faktura narxlari."
+  },
+  {
+   "id": "xarid-21",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Nima buyurtma qilish",
+   "text": "«Oʻrtacha sotuv» — qancha kunga yetadi va qancha buyurtma qilish kerak."
+  },
+  {
+   "id": "xarid-22",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Bonus va aksiya",
+   "text": "Chegirma bonus balansga yoziladi; aksiya tovari (10 + 1) alohida partiya boʻladi."
+  },
+  {
+   "id": "xarid-23",
+   "roles": [
+    "PURCHASER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "YB qarzi",
+   "text": "Yetkazib beruvchilarga qarz va toʻlov kunlarini kuzatasiz."
+  },
+  {
+   "id": "buxgalter-1",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Buxgalter bosh sahifasi",
+   "text": "Menyu: Bosh sahifa. Kutayotgan ishlar: oʻtkazish kutayotgan kirimlar, fakturalar, toʻlov kunlari, bonus tasdigʻi.\n- Har qator: Bosilsa — tegishli roʻyxat filtr bilan ochiladi."
+  },
+  {
+   "id": "buxgalter-2",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/receipts",
+   "title": "Kirimlar",
+   "text": "Menyu: Xarid → Kirim. «Qabul qilindi» holatidagi kirimlarni oʻtkazasiz.\n- Qabul qilindi: Oʻtkazish kutayotganlar.\n- Oʻtkazish: Hujjat ichida; farq boʻlsa — qaror tanlanadi."
+  },
+  {
+   "id": "buxgalter-3",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/payments",
+   "title": "Toʻlovlar",
+   "text": "Menyu: Pul → Toʻlovlar. MT va YT hujjatlari: holat, summa, hisob.\n- Yangi toʻlov: MT yoki YT.\n- Holatlar: Qoralama, Tasdiqlashda, Oʻtkazilgan."
+  },
+  {
+   "id": "buxgalter-4",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/payments/yt/new",
+   "title": "Yetkazib beruvchiga toʻlov (YT)",
+   "text": "Menyu: Toʻlovlar → YT. Taʼminotchiga pul toʻlash. Tasdiqni faqat Direktor yoki Bosh administrator beradi.\n- Yetkazib beruvchi: Kimga.\n- Hisob, Sana, Summa: Qaysi hisobdan va qancha.\n- Taqsimot: Qaysi kirim qarziga.\n- Tasdiqqa yuborish: Direktor tasdigʻidan keyin oʻtadi."
+  },
+  {
+   "id": "buxgalter-5",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/bank",
+   "title": "Bank",
+   "text": "Menyu: Pul → Bank. Bank hisobi koʻchirmasi va solishtirish.\n- Koʻchirma sanasi, Bankdagi qoldiq: Bank koʻchirmasidan.\n- Belgilanmagan harakatlar: Bankda borlarini belgilang.\n- Solishtirishni yozish: Farq boʻlsa — izoh majburiy."
+  },
+  {
+   "id": "buxgalter-6",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/invoices",
+   "title": "Fakturalar",
+   "text": "Menyu: Pul → Fakturalar. E-faktura yuborilishi kerak boʻlgan buyurtmalar navbati.\n- Yuborilishi kerak / Yuborildi: Holatlar.\n- E-faktura № va sanasi: Fayl ≤ 10 MB."
+  },
+  {
+   "id": "buxgalter-7",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/debts/customers",
+   "title": "Mijozlar qarzi",
+   "text": "Menyu: Pul → Mijozlar qarzi. Qarzlar muddat guruhlari bilan.\n- Muddat guruhlari: Kelmagan, 1–30, 31–60, 61–90, 90+ kun."
+  },
+  {
+   "id": "buxgalter-8",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/debts/suppliers",
+   "title": "Yetkazib beruvchilar qarzi",
+   "text": "Menyu: Pul → Yetkazib beruvchilar qarzi. Bizning qarzimiz va toʻlov kunlari.\n- Toʻlov kuni: Kechikkan / bugun / 3 kun ichida."
+  },
+  {
+   "id": "buxgalter-9",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/reconciliations",
+   "title": "Akt sverka",
+   "text": "Menyu: Pul → Akt sverka. Kontragent bilan davr boʻyicha qarzni solishtirish akti.\n- Yangi akt: Kontragent va davr.\n- Chop etish: Imzolash uchun."
+  },
+  {
+   "id": "buxgalter-10",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "page",
+   "path": "/reports",
+   "title": "Hisobotlar",
+   "text": "Menyu: Hisobotlar. Ruxsatingizga mos hisobotlar katalogi. Har birida filtr, jami va Excel.\n- Hisobotni tanlash: Katalogdan.\n- Excelʼga: Yuklab olish.\n- Qatorni bosish: Hujjatlari ochiladi."
+  },
+  {
+   "id": "buxgalter-11",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "howto",
+   "path": "/receipts",
+   "title": "Kirimni oʻtkazish",
+   "text": "Natija: tovar sotuvga ochildi, YB qarzi yozildi.\n1. Bosh sahifa → «Oʻtkazish kutayotgan kirimlar» yoki Kirim → «Qabul qilindi».\n2. Hujjatni oching. Ombor mudiri sanagan va hujjatdagi sonni solishtiring.\n3. Farq boʻlsa — qaror: «haqiqiy soni boʻyicha» yoki «hujjat boʻyicha».\n4. Narxlar va toʻlov kunini tekshiring.\n5. «Oʻtkazish». Tovar saqlash zonalariga, shikastlangani Karantinga oʻtadi."
+  },
+  {
+   "id": "buxgalter-12",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "howto",
+   "path": "/payments/yt/new",
+   "title": "Taʼminotchiga toʻlov (YT)",
+   "text": "Natija: toʻlov Direktor tasdigʻidan oʻtdi, YB qarzi kamaydi.\n1. Toʻlovlar → «Yangi» → YT.\n2. Yetkazib beruvchi, hisob (bank/kassa), sana va summani kiriting.\n3. Taqsimot: qaysi kirim qarziga — standart eng eskisidan.\n4. «Tasdiqqa yuborish». Direktor yoki Bosh administrator tasdiqlaydi.\n5. Tasdiqlangach holat «Oʻtkazilgan» — qarz kamayadi."
+  },
+  {
+   "id": "buxgalter-13",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "howto",
+   "path": "/bank",
+   "title": "Bank koʻchirmasini solishtirish",
+   "text": "Natija: 100+ va bankdagi qoldiq mos yoki farq izohlangan.\n1. Bank → hisobni tanlang.\n2. Koʻchirma sanasi va bankdagi qoldiqni kiriting.\n3. Bank koʻchirmasida bor harakatlarni belgilang.\n4. «Mos» boʻlsa — yozing. Farq boʻlsa — sababini toping, izoh yozing.\n5. «Solishtirishni yozish»."
+  },
+  {
+   "id": "buxgalter-14",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "howto",
+   "path": "/invoices",
+   "title": "E-faktura yuborilganini belgilash",
+   "text": "Natija: buyurtma fakturasi «Yuborildi».\n1. Pul → Fakturalar → «Yuborilishi kerak».\n2. Buyurtmani oching. Soliq tizimida e-fakturani yuboring.\n3. E-faktura № va sanasini kiriting, faylni biriktiring.\n4. Saqlang — holat «Yuborildi»."
+  },
+  {
+   "id": "buxgalter-15",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Taqsimot jami toʻlov summasidan oshib ketdi.",
+   "text": "Nima boʻldi: Qarzlarga taqsimlangan summa toʻlovdan katta.\nNima qilish kerak: Taqsimotdagi summalarni kamaytiring."
+  },
+  {
+   "id": "buxgalter-16",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Hujjatga uning ochiq qarzidan koʻp taqsimlab boʻlmaydi.",
+   "text": "Nima boʻldi: Bir hujjatga qarzidan ortiq yozilgan.\nNima qilish kerak: Ortiqchasini boshqa hujjatga yoki avansga qoldiring."
+  },
+  {
+   "id": "buxgalter-17",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Toʻlov sanasi kelajakda boʻlmaydi.",
+   "text": "Nima boʻldi: Sana ertangi kun.\nNima qilish kerak: Bugungi yoki oʻtgan sanani kiriting."
+  },
+  {
+   "id": "buxgalter-18",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Qabulda farq bor — qarorni tanlang: «haqiqiy soni boʻyicha» yoki «hujjat boʻyicha».",
+   "text": "Nima boʻldi: Kirimni farq qarorisiz oʻtkazmoqchisiz.\nNima qilish kerak: Xarid bilan kelishib, qarorni tanlang."
+  },
+  {
+   "id": "buxgalter-19",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu kirim partiyalaridan sotilgan yoki koʻchirilgan tovar bor — bekor qilib boʻlmaydi.",
+   "text": "Nima boʻldi: Tovar allaqachon harakatda.\nNima qilish kerak: Farqni YB ga qaytarish (QY) bilan rasmiylashtiring."
+  },
+  {
+   "id": "buxgalter-20",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bankda hali oʻtmagan yoki 100+ʼga kiritilmagan harakatni tekshiring. Farq bilan yozish uchun izoh majburiy.",
+   "text": "Nima boʻldi: Bank va 100+ qoldigʻi farq qiladi.\nNima qilish kerak: Belgilanmagan harakatlarni koʻring, kerak boʻlsa hujjat kiriting."
+  },
+  {
+   "id": "buxgalter-21",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kirimni oʻtkazish",
+   "text": "Ombor mudiri qabul qilgan kirimni oʻtkazasiz: qoldiq kiradi, YB qarzi va toʻlov kuni yoziladi."
+  },
+  {
+   "id": "buxgalter-22",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Toʻlovlar",
+   "text": "Mijozdan toʻlov (MT) va yetkazib beruvchiga toʻlov (YT). YT — Direktor tasdigʻi bilan."
+  },
+  {
+   "id": "buxgalter-23",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Bank",
+   "text": "Bank koʻchirmasini 100+ qoldigʻi bilan solishtirasiz."
+  },
+  {
+   "id": "buxgalter-24",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Fakturalar",
+   "text": "E-faktura yuborilishi kerak boʻlgan buyurtmalar: № va sanasini kiritasiz."
+  },
+  {
+   "id": "buxgalter-25",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Akt sverka",
+   "text": "Mijoz yoki taʼminotchi bilan qarzni solishtirish akti."
+  },
+  {
+   "id": "buxgalter-26",
+   "roles": [
+    "ACCOUNTANT"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Hisobotlar",
+   "text": "Savdo, qarz, pul va boshqa hisobotlar — Excelʼga ham."
+  },
+  {
+   "id": "kassir-1",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Kassir paneli (bosh sahifa)",
+   "text": "Menyu: Bosh sahifa. Ish kunining boshlanishi. Hisoblardagi qoldiq, kirim, chiqim va kutilayotgan pullar bir joyda koʻrinadi.\n- Davr, Hisob, Toʻlov turi: Bugun / Shu hafta / Shu oy / Ixtiyoriy; Naqd, Perechisleniye, Online.\n- Qoldiq pullar: Naqd (kassalar), Terminal va bankdagi joriy qoldiq.\n- Kutilayotgan pullar: Haydovchilardagi pul, bugun toʻlashi kerak boʻlgan mijozlar, tasdiqlanmagan MT.\n- Mijozdan toʻlov / Chiqim / Kunni yopish: Tezkor tugmalar.\n- Haydovchidan pul qabul qilish · N: Topshirilmagan reyslar soni. Bosing — qabul oynasi ochiladi."
+  },
+  {
+   "id": "kassir-2",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/payments",
+   "title": "Toʻlovlar",
+   "text": "Menyu: Pul → Toʻlovlar. Barcha mijoz toʻlovlari (MT) roʻyxati. Bu yerdan yangi toʻlov kiritiladi va eskisi topiladi.\n- Mijozdan toʻlov: Yangi MT formasi.\n- Yetkazib beruvchiga toʻlov: YT — Direktor tasdigʻi bilan oʻtadi.\n- Bugun kirim / chiqim, Tasdiqlashda, Qoralamalar: Bugungi holat kartalari.\n- Yorliqlar: Hammasi, Mijozlardan, Yetkazib beruvchilarga, Tasdiqlashda, Bekor qilingan.\n- Qidiruv va filtrlar: Raqam, kontragent, Usul, Kassa / hisob, Holat, Sana."
+  },
+  {
+   "id": "kassir-3",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/payments/mt/new",
+   "title": "Mijozdan toʻlov (MT) formasi",
+   "text": "Menyu: Toʻlovlar → Yangi toʻlov. Mijoz pul olib kelganda shu forma toʻldiriladi. «Tasdiqlash»dan keyin mijoz qarzi darhol kamayadi.\n- Mijoz: Nom yoki STIR boʻyicha qidiring. Oʻngda mijozning ochiq hujjatlari chiqadi.\n- Sana va Summa: Bugungi sana; summa — qoʻlingizdagi aniq pul.\n- Usul: Naqd, Perechisleniye yoki Online.\n- Kassa: Pul tushadigan kassa; qoldigʻi pastda koʻrinadi.\n- Qoralamani saqlash / Tasdiqlash: Qoralama qarzni oʻzgartirmaydi; «Tasdiqlash» toʻlovni yozadi."
+  },
+  {
+   "id": "kassir-4",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/cash",
+   "title": "Kassa",
+   "text": "Menyu: Pul → Kassa. Kassadagi har bir pul harakati shu yerda. Koʻchirma, kirim-chiqimlar, oʻtkazmalar va yopilgan kunlar.\n- Hisob kartalari: Kassa, Terminal, bank: qoldiq va kun holati («Kun yopilgan», «yopilmoqda»).\n- Yorliqlar: Koʻchirma, Kirim / chiqim (KO, BO), Oʻtkazmalar (IO), Yopilgan kunlar, Bank koʻchirmasi.\n- Kassa operatsiyasi: Yangi kirim yoki chiqim.\n- Kunni yopish, Ichki oʻtkazma: Kun oxiri sanoq; hisoblar orasida pul oʻtkazish.\n- Yoʻl xarajatlari, Online toʻlovlar, Kamomadlar: Qoʻshimcha roʻyxatlar."
+  },
+  {
+   "id": "kassir-5",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/cash/ops/new",
+   "title": "Kassa operatsiyasi (kirim / chiqim)",
+   "text": "Menyu: Kassa → Kassa operatsiyasi. Xarajatlar (yoqilgʻi, xoʻjalik, ijara …) va boshqa kirimlar shu forma bilan yoziladi.\n- Yoʻnalish: Chiqim yoki Kirim.\n- Kassa: Qaysi kassadan. Oʻngda qoldiq va «Amaldan keyin».\n- Xarajat moddasi: Xarajat turi — majburiy.\n- Summa, Kimga, Asos hujjat №, Izoh: Qancha, kimga, chek raqami, nima uchun.\n- Oʻtkazish: Chiqim yoziladi; katta chiqim — tasdiqqa ketadi."
+  },
+  {
+   "id": "kassir-6",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/cash/close",
+   "title": "Kassa kunini yopish",
+   "text": "Menyu: Kassa → Kunni yopish. Kun oxirida kassadagi haqiqiy pul tizimdagi qoldiq bilan solishtiriladi.\n- Kupyuralar boʻyicha / Jami summa: Har nominalning sonini yoki umumiy summani kiriting.\n- Tizim qoldigʻi: Dastur hisoblagan kun oxiri qoldigʻi.\n- Farq: Sanoq − tizim. 0 boʻlsa «Mos keldi».\n- Farq sababi (izoh): Farq boʻlsa — majburiy.\n- Kunni yopish: Kun «Yopilmoqda» holatiga oʻtadi va tasdiqqa ketadi."
+  },
+  {
+   "id": "kassir-7",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/cash/shortages",
+   "title": "Xodim kamomadlari",
+   "text": "Menyu: Kassa → Kamomadlar. Haydovchi pulni kam topshirganda yozilgan xodim kamomadlari. Ochiq va yopilganlari koʻrinadi.\n- Ochiq / Hammasi: Qaytarilmagan va barcha kamomadlar.\n- Qoldiqlar: Xodim boʻyicha: jami, yopilgan, qoldiq.\n- Qaytardi: Xodim pulni olib kelganda — kassa kirimi bilan yopiladi.\n- Jurnal: Sana, reys, KO va izoh."
+  },
+  {
+   "id": "kassir-8",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "page",
+   "path": "/debts/customers",
+   "title": "Mijozlar qarzi",
+   "text": "Menyu: Pul → Mijozlar qarzi. Qaysi mijoz qancha qarz ekanini va muddati oʻtganini koʻrasiz. Toʻlov olishdan oldin tekshiring.\n- Jami qarz va muddat kartalari: 1–30, 31–60, 61–90, 90+ kun.\n- Yorliqlar: Hammasi, Muddati oʻtgan, Limitdan oshgan, Avansli.\n- Qidiruv va filtrlar: Nom yoki STIR, Hudud, Operator, Savdo zonasi.\n- Mijozdan toʻlov: Qatordagi havola — shu mijozga MT."
+  },
+  {
+   "id": "kassir-9",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "howto",
+   "path": "/payments/mt/new",
+   "title": "Mijoz pul olib keldi (MT)",
+   "text": "Natija: toʻlov yozildi, mijoz qarzi kamaydi, kassa qoldigʻi oshdi.\n1. Pulni sanang. Summani qogʻozga yozib qoʻying.\n2. Kassir panelida «Mijozdan toʻlov» tugmasini bosing.\n3. «Mijoz» maydonida nom yoki STIR yozib, mijozni tanlang. Oʻngda ochiq hujjatlari chiqadi.\n4. Summani kiriting. «Usul» — Naqd, Perechisleniye yoki Online. Kassangizni tekshiring.\n5. Ortiqcha summa boʻlsa — dastur avans qilib yozadi.\n6. «Tasdiqlash»ni bosing. Holat «Tasdiqlangan» boʻlganini tekshiring."
+  },
+  {
+   "id": "kassir-10",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Haydovchi reysdan qaytdi — pulni qabul qilish",
+   "text": "Natija: reysdagi naqd kassaga tushdi, mijozlar qarzi kamaydi.\n1. Panelda «Haydovchidan pul qabul qilish · N» tugmasini bosing (topshirilmagan reys boʻlsa chiqadi).\n2. Roʻyxatdan haydovchi va reysni toping. «Kutilgan» summani koʻring.\n3. Pulni sanang va «Topshirilgan summa»ga haqiqiy summani yozing.\n4. Farq boʻlsa — sababni tanlang: «Mijoz toʻlamagan», «Haydovchi kamomadi» yoki «Aralash». Izoh yozing.\n5. Yoʻl xarajatlari boʻlsa — chekni koʻrib tasdiqlang yoki sabab bilan rad eting.\n6. «Pulni qabul qilish» → tasdiq oynasida summalarni tekshirib, tasdiqlang."
+  },
+  {
+   "id": "kassir-11",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "howto",
+   "path": "/cash/ops/new",
+   "title": "Xarajat yozish (kassa chiqimi)",
+   "text": "Natija: xarajat modda bilan yozildi, kassa qoldigʻi kamaydi.\n1. Kassa → «Kassa operatsiyasi» (yoki panelda «Chiqim»).\n2. «Yoʻnalish» — Chiqim. Kassangizni tanlang.\n3. Moddani tanlang (masalan, «Transport va yoqilgʻi»).\n4. Summa va izoh yozing, chek raqamini «Asos hujjat №»ga kiriting.\n5. «Oʻtkazish»ni bosing. 2 000 000,00 soʻmdan katta chiqim tasdiqqa ketadi — Direktor yoki Bosh administrator tasdiqlagach yoziladi."
+  },
+  {
+   "id": "kassir-12",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "howto",
+   "path": "/cash/close",
+   "title": "Kun oxirida kunni yopish",
+   "text": "Natija: kun «Yopilmoqda», keyin Direktor tasdigʻi bilan «Yopilgan».\n1. Tasdiq kutayotgan chiqim yoʻqligini tekshiring.\n2. Kassa → «Kunni yopish» (yoki panelda «Kunni yopish»).\n3. Pulni kupyuralar boʻyicha sanab, har nominal sonini kiriting.\n4. «Farq»ni koʻring. 0 boʻlmasa — qayta sanang.\n5. Farq qolsa — sababini izohda yozing.\n6. «Kunni yopish»ni bosing. Rad etilsa — sababni oʻqing, qayta sanab yuboring."
+  },
+  {
+   "id": "kassir-13",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Hisobda pul yetmaydi: qoldiq … soʻm. Summani kamaytiring yoki boshqa hisobni tanlang.",
+   "text": "Nima boʻldi: Chiqim summasi kassadagi qoldiqdan katta.\nNima qilish kerak: Summani tekshiring. Kerak boʻlsa boshqa kassani tanlang yoki avval kirim yozilishini kuting."
+  },
+  {
+   "id": "kassir-14",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Kelajak sana boʻlmaydi. Bugungi yoki oldingi sanani kiriting.",
+   "text": "Nima boʻldi: Sana maydoniga ertangi yoki keyingi sana yozilgan.\nNima qilish kerak: Bugungi sanani kiriting (masalan, 16.12.2026)."
+  },
+  {
+   "id": "kassir-15",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "«Kassa» kassasida kunlar … sanasigacha yopilgan — bu davrga pul harakati yozilmaydi.",
+   "text": "Nima boʻldi: Yopilgan kunga hujjat kiritmoqchisiz.\nNima qilish kerak: Bugungi sanada kiriting. Eski kunni oʻzgartirish kerak boʻlsa — Direktorga murojaat qiling."
+  },
+  {
+   "id": "kassir-16",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Farq bor — izoh majburiy",
+   "text": "Nima boʻldi: Kunni yopishda sanoq tizim qoldigʻiga teng emas.\nNima qilish kerak: Pulni qayta sanang. Farq qolsa — sababini izohda aniq yozing."
+  },
+  {
+   "id": "kassir-17",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Tasdiqlashni kutayotgan chiqim bor — avval tasdiqlansin yoki rad etilsin",
+   "text": "Nima boʻldi: Katta chiqim hali Direktor tasdigʻida turibdi.\nNima qilish kerak: Direktor yoki Bosh administratorga xabar bering. Tasdiqdan keyin kunni yoping."
+  },
+  {
+   "id": "kassir-18",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "«…» boshqa kassirga biriktirilgan. Oʻz kassangizni tanlang yoki filial rahbariga murojaat qiling.",
+   "text": "Nima boʻldi: Boshqa kassirning kassasini tanlagansiz.\nNima qilish kerak: Roʻyxatdan oʻz kassangizni tanlang."
+  },
+  {
+   "id": "kassir-19",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Mijozdan toʻlov (MT)",
+   "text": "Mijoz olib kelgan pulni qabul qilasiz. Pul avtomatik eng eski qarzga yoziladi, ortigʻi avans boʻladi."
+  },
+  {
+   "id": "kassir-20",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Haydovchidan pul",
+   "text": "Reysdan qaytgan haydovchi yigʻgan naqdni sanab qabul qilasiz. Farq boʻlsa — sababini tanlaysiz."
+  },
+  {
+   "id": "kassir-21",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kirim va chiqim (KO)",
+   "text": "Xarajatlar va boshqa kirimlarni modda bilan yozasiz. Katta chiqim Direktor tasdigʻidan keyin oʻtadi."
+  },
+  {
+   "id": "kassir-22",
+   "roles": [
+    "CASHIER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kunni yopish",
+   "text": "Kun oxirida kassadagi pulni kupyuralar boʻyicha sanab, kunni yopasiz. Direktor yoki Bosh administrator tasdiqlaydi."
+  },
+  {
+   "id": "ombor-mudiri-1",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Ombor mudiri paneli",
+   "text": "Menyu: Bosh sahifa. Omborning bugungi holati: bosqichlar boʻyicha buyurtmalar, jonli taymerlar va kechikkanlar.\n- Yorliqlar: Monitor, Vaqt berish, Hisobdan oʻtkazish, Hujjatlashtirish, Muammolar, Kirim qabuli, Koʻchirish qabuli.\n- Monitor ustunlari: Vaqt kutilmoqda → Vaqt berildi → Yigʻilmoqda → Markirovkada → Hisobdan oʻtkazilmoqda → Hujjatlashtirilmoqda.\n- Faol buyurtmalar, Kechikkanlar, Ochiq muammolar: Bugungi holat.\n- Faqat kechikkanlar: Monitorda faqat kechikayotganlarni qoldiradi.\n- Hujjatlashtirish va reys: Reys tuzish oynasi."
+  },
+  {
+   "id": "ombor-mudiri-2",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/receipts",
+   "title": "Kirimlar",
+   "text": "Menyu: Ombor → Kirim. Yetkazib beruvchidan kelgan tovar hujjatlari. Ombor mudiri haqiqiy sonini kiritib qabul qiladi.\n- Holat yorliqlari: Qabul kutmoqda, Qabul qilingan, Oʻtkazilgan.\n- Qatorni bosish: Kirim hujjati — har qatorga haqiqiy soni.\n- Farq sababi: Kam keldi, Ortiqcha keldi, Shikastlangan."
+  },
+  {
+   "id": "ombor-mudiri-3",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/receipts",
+   "title": "Kirim hujjati — qabul",
+   "text": "Menyu: Kirim → hujjat. Har mahsulot qatori: partiya, yaroqlilik, zona va soni. Haqiqiy sonini kiritasiz.\n- Haqiqiy soni: Sanagan miqdor.\n- Zona: Asosiy, Sovuq, Seyf yoki Karantin.\n- Qabul qilish: Qabulni yakunlaydi."
+  },
+  {
+   "id": "ombor-mudiri-4",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/stock",
+   "title": "Qoldiqlar",
+   "text": "Menyu: Ombor → Qoldiqlar. Qaysi mahsulot qaysi zona va partiyada qancha turgani. Zahiradagi va boʻsh qoldiq alohida.\n- Qidiruv: Mahsulot nomi, kodi yoki shtrix-kodi.\n- Ombor / Zona filtri: Faqat kerakli joyni koʻrsatadi.\n- Qatorni bosish: Partiyalar va harakatlar tarixi."
+  },
+  {
+   "id": "ombor-mudiri-5",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/expiry",
+   "title": "Muddat nazorati",
+   "text": "Menyu: Ombor → Muddat nazorati. Yaroqlilik muddati yaqin va oʻtgan partiyalar. Muddati oʻtgan tovar sotilmaydi.\n- Muddat guruhlari: Oʻtgan, 30 kun ichida, 90 kun ichida.\n- Amallar: Karantinga koʻchirish yoki hisobdan chiqarish."
+  },
+  {
+   "id": "ombor-mudiri-6",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/transfers",
+   "title": "Koʻchirish",
+   "text": "Menyu: Ombor → Koʻchirish. Zona koʻchirishi (ZK) — bitta ombor ichida; ombor koʻchirishi (OK) — filial ichidagi omborlar orasida.\n- Yorliqlar: Zona, Ombor, Filiallararo.\n- Yangi hujjat: Qayerdan, qayerga, mahsulot va miqdor.\n- Qabul qilish: Kelgan OK ni sanab qabul qilish."
+  },
+  {
+   "id": "ombor-mudiri-7",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/inventory-counts",
+   "title": "Inventarizatsiya",
+   "text": "Menyu: Ombor → Inventarizatsiya. Sanoq hujjatlari: qaysi zona sanaldi, farq qancha.\n- Yangi inventarizatsiya: Ombor va zonani tanlab boshlash.\n- Sanoq: Har qatorga sanagan soni.\n- Farq: Ortiqcha va kamomad — tasdiq bilan yoziladi."
+  },
+  {
+   "id": "ombor-mudiri-8",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/opening",
+   "title": "Boshlangʻich qoldiq (BQ)",
+   "text": "Menyu: Ombor → Boshlangʻich qoldiq. Dasturni ishga tushirishda ombordagi tovar qoldigʻini bir marta kiritasiz: qoʻlda yoki Excelʼdan. Siz qoralama tayyorlaysiz — oʻtkazish va yakunlash Direktorda.\n- Koʻchirish holati: Har filial: Tovar qoldigʻi — Kiritilmagan / Qoralama / Oʻtkazildi. Katakni bosing.\n- Yangi hujjat: Turi «Tovar qoldigʻi» → ombor, zona, mahsulot, partiya, yaroqlilik, soni.\n- Excelʼdan yuklash: Qoralama hujjat ichida (saqlangandan keyin): avval shablonni yuklab oling; «Faylni tekshirish» xatolarni qatorma-qator koʻrsatadi; import faqat qoralama.\n- Sizda yoʻq: «Oʻtkazish», «Yakunlash» va qarz/kassa/bank qoldigʻini kiritish — Direktorda. Ularning holatini faqat koʻrasiz."
+  },
+  {
+   "id": "ombor-mudiri-9",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/inventory-counts/new",
+   "title": "Yangi inventarizatsiya",
+   "text": "Menyu: Inventarizatsiya → Yangi. Qaysi ombor va zonani sanashni tanlaysiz. Dastur shu joydagi qoldiqlar roʻyxatini tayyorlaydi.\n- Ombor, Zona: Sanaladigan joy.\n- Yaratish: Sanoq varagʻi ochiladi."
+  },
+  {
+   "id": "ombor-mudiri-10",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/customer-returns",
+   "title": "Qaytarish va hisobdan chiqarish",
+   "text": "Menyu: Ombor → Qaytarish va hisobdan chiqarish. Mijozdan qaytgan tovar (QM), hisobdan chiqarish (HC) va taʼminotchiga qaytarish (QY).\n- Yorliqlar: Mijozdan qaytarish, Hisobdan chiqarish, Taʼminotchiga qaytarish.\n- Qatorni bosish: Hujjatni ochadi."
+  },
+  {
+   "id": "ombor-mudiri-11",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/write-offs/new",
+   "title": "Hisobdan chiqarish (HC)",
+   "text": "Menyu: Qaytarish va hisobdan chiqarish → Yangi. Shikastlangan, muddati oʻtgan yoki yoʻqolgan tovar shu hujjat bilan qoldiqdan chiqariladi.\n- Mahsulot, Partiya, Zona: Nima va qayerdan.\n- Miqdor, Sabab: Qancha va nima uchun.\n- Tasdiqqa yuborish: Katta summa — Direktor tasdigʻi."
+  },
+  {
+   "id": "ombor-mudiri-12",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "page",
+   "path": "/shipments",
+   "title": "Joʻnatish va reyslar",
+   "text": "Menyu: Savdo → Joʻnatish. Yuklashga tayyor buyurtmalar va reyslar. Reys tuziladi, haydovchi biriktiriladi.\n- Reys tuzish: Buyurtmalarni tanlang → haydovchi, mashina, sana.\n- Manzillar tartibi: Yetkazish ketma-ketligi.\n- Reys kartasi: Holat, bekatlar, qaytgan tovar."
+  },
+  {
+   "id": "ombor-mudiri-13",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/receipts",
+   "title": "Kirimni qabul qilish",
+   "text": "Natija: tovar sanaldi, haqiqiy soni yozildi, kirim oʻtkazishga tayyor.\n1. Panelda «Kirim qabuli» yoki Ombor → Kirim → «Qabul kutmoqda».\n2. Hujjatni oching. Tovarni qutilab sanang.\n3. Har qatorga haqiqiy sonini kiriting. Partiya va muddatni qadoq bilan solishtiring.\n4. Farq boʻlsa — sabab: «Kam keldi», «Ortiqcha keldi» yoki «Shikastlangan».\n5. Zonani tekshiring (sovuq zanjir — Sovuq, nazoratdagi — Seyf).\n6. «Qabul qilish». Kirimni Buxgalter yoki Filial rahbari oʻtkazadi."
+  },
+  {
+   "id": "ombor-mudiri-14",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Buyurtmaga vaqt berish",
+   "text": "Natija: buyurtma yigʻuvchilar navbatiga tushdi.\n1. Panelda «Vaqt berish» yorligʻini oching.\n2. Buyurtmani tanlang: qatorlar soni va dona koʻrinadi.\n3. Yigʻish vaqtini daqiqada bering.\n4. Markirovkali mahsulot boʻlsa — markirovka vaqtini ham bering.\n5. Tasdiqlang. Buyurtma navbatga oʻtadi, taymer yigʻuvchi boshlaganda yuradi."
+  },
+  {
+   "id": "ombor-mudiri-15",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/shipments",
+   "title": "Reys tuzish (hujjatlashtirish)",
+   "text": "Natija: reys yaratildi, haydovchi telefonida koʻrinadi.\n1. Joʻnatish sahifasida tayyor buyurtmalarni belgilang (bitta filial).\n2. «Reys tuzish» — haydovchi, mashina va sanani tanlang.\n3. Manzillar tartibini yoʻl boʻyicha joylang.\n4. Saqlang. Haydovchi har buyurtma joylarini sanab qabul qiladi.\n5. «Oʻzi olib ketadi» buyurtmalari reysga qoʻshilmaydi."
+  },
+  {
+   "id": "ombor-mudiri-16",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/opening",
+   "title": "Dasturni ishga tushirish: eski tizimdagi qoldiqni kiritish (BQ)",
+   "text": "Natija: omborda real turgan tovar dasturda ham bor. Tovar BQ qoralamasini Ombor mudiri oʻzi tayyorlaydi (qoʻlda yoki Excelʼdan); Direktor tekshirib oʻtkazadi va yakunlaydi.\n1. Misol: omborda Paratsetamol 500 mg — 120 quti, partiya 2410A, yaroqli 01.2028.\n2. Har zonani sanang. Ombor → Boshlangʻich qoldiq → «Yangi hujjat» → turi «Tovar qoldigʻi» (yoki «Koʻchirish holati»da filial katagini bosing).\n3. Qoʻlda kiriting yoki qoralamani saqlab, uning ichida «Excelʼdan yuklash»: shablonni yuklab oling, toʻldiring, «Faylni tekshirish» — xatolarni tuzating.\n4. Muddati oʻtgan tovar — Karantin zonasiga. Qoralamani saqlang: qoldiq hali oʻzgarmaydi.\n5. Direktorga xabar bering (Xabarlar). U tekshirib «Oʻtkazish»ni bosadi — qoldiq omborga kiradi; hammasi tugagach «Yakunlash».\n6. Keyin farq topilsa — Inventarizatsiya bilan tuzatiladi (oʻtkazilgan BQ oʻzgartirilmaydi)."
+  },
+  {
+   "id": "ombor-mudiri-17",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/inventory-counts/new",
+   "title": "Inventarizatsiya (sanoq)",
+   "text": "Natija: dastur qoldigʻi haqiqiy sanoqqa tenglashdi.\n1. Inventarizatsiya → «Yangi» → ombor va zonani tanlang.\n2. Sanoq varagʻini oching. Har qatorga sanagan sonini kiriting.\n3. Roʻyxatda yoʻq tovar topilsa — qator qoʻshing.\n4. Farqlarni koʻring: ortiqcha va kamomad.\n5. Yakunlang. Katta kamomad — Direktor tasdigʻidan keyin yoziladi."
+  },
+  {
+   "id": "ombor-mudiri-18",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "howto",
+   "path": "/customer-returns",
+   "title": "Qaytgan tovarni qabul qilish",
+   "text": "Natija: qaytgan tovar sanaldi va Karantin zonasida.\n1. Panelda «Qaytgan tovar» — «Qaytmoqda» holatidagi hujjatlar.\n2. Haydovchi olib kelgan tovarni sanang.\n3. Haqiqiy sonini kiriting. Farq boʻlsa — muammo sifatida yoziladi.\n4. Qabul qiling — tovar Karantin zonasiga tushadi.\n5. Yaroqsiz boʻlsa — «Hisobdan chiqarish» hujjati bilan chiqaring."
+  },
+  {
+   "id": "ombor-mudiri-19",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "2-qatorda soni farq qiladi — sababini tanlang (kam keldi, ortiqcha keldi yoki shikastlangan).",
+   "text": "Nima boʻldi: Haqiqiy soni hujjatdagidan farq qiladi, sabab tanlanmagan.\nNima qilish kerak: Shu qatorda farq sababini tanlang."
+  },
+  {
+   "id": "ombor-mudiri-20",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "3-qatordagi mahsulot nazoratdagi — faqat Seyf zonasiga qoʻyiladi.",
+   "text": "Nima boʻldi: Nazoratdagi dori oddiy zonaga qoʻyilmoqda.\nNima qilish kerak: Zonani «Seyf» ga oʻzgartiring."
+  },
+  {
+   "id": "ombor-mudiri-21",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Qoldiq yetmaydi: Paratsetamol 500 mg, partiya 2410A — mavjud 40, kerak 50. Miqdorni kamaytiring yoki boshqa partiyani tanlang.",
+   "text": "Nima boʻldi: Koʻchirish yoki hisobdan chiqarishda partiyada tovar yetmaydi.\nNima qilish kerak: Miqdorni kamaytiring yoki boshqa partiyani tanlang."
+  },
+  {
+   "id": "ombor-mudiri-22",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Qayerdan va qayerga — bir xil zona. Boshqa zonani tanlang.",
+   "text": "Nima boʻldi: Zona koʻchirishida ikki tomon bir xil.\nNima qilish kerak: «Qayerga» zonasini oʻzgartiring."
+  },
+  {
+   "id": "ombor-mudiri-23",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Haydovchida faol reys bor: R-TSH-000012. Boshqa haydovchini tanlang yoki reysni yakunlang.",
+   "text": "Nima boʻldi: Haydovchi hali oldingi reysni tugatmagan.\nNima qilish kerak: Boshqa haydovchini tanlang yoki oldingi reys yakunlanishini kuting."
+  },
+  {
+   "id": "ombor-mudiri-24",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Buyurtmada markirovkali mahsulot bor — markirovka vaqtini ham bering.",
+   "text": "Nima boʻldi: Vaqt berishda markirovka vaqti yozilmagan.\nNima qilish kerak: Markirovka vaqtini daqiqada kiriting."
+  },
+  {
+   "id": "ombor-mudiri-25",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kirim qabuli",
+   "text": "Kelgan tovarni sanab qabul qilasiz. Kirimni Buxgalter yoki Filial rahbari oʻtkazadi."
+  },
+  {
+   "id": "ombor-mudiri-26",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Vaqt berish",
+   "text": "Buyurtmaga yigʻish (va markirovka) vaqtini berasiz — shundan keyin u yigʻuvchilar navbatiga tushadi."
+  },
+  {
+   "id": "ombor-mudiri-27",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Hujjatlashtirish va reys",
+   "text": "Tayyor buyurtmalardan reys tuzasiz: haydovchi, mashina, manzillar tartibi."
+  },
+  {
+   "id": "ombor-mudiri-28",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Koʻchirish",
+   "text": "Zonalar va omborlar orasida tovarni koʻchirasiz, kelgan koʻchirishni qabul qilasiz."
+  },
+  {
+   "id": "ombor-mudiri-29",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Inventarizatsiya",
+   "text": "Omborni sanab, dastur qoldigʻi bilan solishtirasiz. Kamomad tasdiq bilan yoziladi."
+  },
+  {
+   "id": "ombor-mudiri-30",
+   "roles": [
+    "WAREHOUSE_MANAGER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Qaytgan tovar va hisobdan chiqarish",
+   "text": "Mijozdan qaytgan tovarni sanab karantinga olasiz, yaroqsizini hisobdan chiqarasiz."
+  },
+  {
+   "id": "yiguvchi-1",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Yigʻuvchi paneli",
+   "text": "Menyu: Bosh sahifa. Bugungi ishingiz: joriy yigʻish, navbat va bugun yakunlanganlar. Koʻrsatkichlar — oʻz vaqtida va kechikkanlar.\n- Bugungi natijam: Yigʻilgan buyurtmalar, Oʻz vaqtida, Kechikkan, Oʻrtacha vaqt.\n- Navbat: Navbat qatʼiy: «Keyingisini olish» eng eski buyurtmani beradi (shoshilinchlar oldinda).\n- Mening yigʻishim: Hozir terayotgan buyurtma. Bir vaqtda faqat bitta.\n- Bugun yakunlanganlar: Berilgan va sarflangan vaqt, natija."
+  },
+  {
+   "id": "yiguvchi-2",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Yigʻish oynasi",
+   "text": "Menyu: Bosh sahifa → Yigʻishni boshlash. Buyurtmaning har qatori: mahsulot, joyi (zona), partiya, yaroqlilik muddati va miqdor.\n- Taymer: Berilgan vaqtdan qancha qoldi. Oshsa — qizil, «Kechikdi».\n- Qator: Mahsulot, partiya, yaroqlilik, zona, miqdor — belgilash katagi bilan.\n- Boshqa partiyadan oldim: Koʻrsatilgan partiya topilmasa.\n- Kartochka, Terish varagʻini chop etish: Buyurtma kartasi; qogʻoz varaq.\n- Muammo bor / Yigʻishni yakunlash: Ombor mudiriga xabar; hamma qator belgilangach yakunlash."
+  },
+  {
+   "id": "yiguvchi-3",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Telefonda",
+   "text": "Menyu: Bosh sahifa (telefon). Panel telefonda ham toʻliq ishlaydi: ombor boʻylab yurib, qoʻlingizda terasiz.\n- Katta tugmalar: Qoʻlqopda ham bosish oson.\n- Menyu: Yuqori chapdagi tugma: Xabarlar va Profil."
+  },
+  {
+   "id": "yiguvchi-4",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "page",
+   "path": "/messages",
+   "title": "Xabarlar",
+   "text": "Menyu: Xabarlar. Ombor mudiri yoki operator bilan buyurtma boʻyicha yozishma. Muammo boʻlsa shu yerda yozing.\n- Suhbatlar roʻyxati: Kim bilan va qaysi hujjat boʻyicha.\n- Xabar maydoni: Matn yozib, yuboring."
+  },
+  {
+   "id": "yiguvchi-5",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "page",
+   "path": "/profile",
+   "title": "Profil",
+   "text": "Menyu: Profil. Ismingiz, rolingiz, tili va parolni almashtirish.\n- Til: Oʻzbekcha (lotin/kirill) yoki ruscha.\n- Parolni oʻzgartirish: Eski va yangi parolni kiriting."
+  },
+  {
+   "id": "yiguvchi-6",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Buyurtmani terish: boshidan oxirigacha",
+   "text": "Natija: buyurtma yigʻildi, tovar Joʻnatish zonasida, markirovkaga oʻtdi.\n1. Panelda «Navbat» yorligʻini oching.\n2. «Keyingisini olish» ni bosing — buyurtma sizga beriladi, taymer boshlanadi.\n3. Har qatorda zonaga boring. Koʻrsatilgan partiyani toping.\n4. Miqdorni sanang va qator katagini belgilang («Ha, shundan oldim»).\n5. Hamma qator belgilangach — «Yigʻishni yakunlash».\n6. Tovarni Joʻnatish zonasiga qoʻying."
+  },
+  {
+   "id": "yiguvchi-7",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Koʻrsatilgan partiya topilmadi",
+   "text": "Natija: boshqa partiyadan olindi va toʻgʻri belgilandi.\n1. Javonni yaxshilab tekshiring: partiya raqami qadoqda yozilgan.\n2. Topilmasa — qatorda «Boshqa partiyadan oldim» ni bosing.\n3. Roʻyxatdan qoʻlingizdagi partiyani tanlang.\n4. Xato tanlasangiz — «Koʻrsatilganiga qaytarish».\n5. Partiyada tovar yetmasa — «Muammo bor» → sababni tanlang (masalan, «Miqdor yetmaydi»). Ombor mudiriga xabar ketadi, taymer davom etadi."
+  },
+  {
+   "id": "yiguvchi-8",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Muammo chiqdi: «Muammo bor»",
+   "text": "Natija: Ombor mudiri muammodan darhol xabar topdi.\n1. Tovar joyida yoʻq, yetmaydi yoki qadoq shikastlangan boʻlsa — toʻxtamang.\n2. «Muammo bor» tugmasini bosing.\n3. Sababni tanlang: Tovar joyida yoʻq, Miqdor yetmaydi, Qadoq shikastlangan, Partiya mos emas, Yaroqlilik muddati muammosi yoki Boshqa.\n4. Kerak boʻlsa izoh yozing («Boshqa»da majburiy) → «Muammoni yuborish».\n5. Taymer davom etadi. Ombor mudiri javobini Xabarlarda kuting, qolgan qatorlarni tering."
+  },
+  {
+   "id": "yiguvchi-9",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Sizda faol yigʻish bor: BY-TSH-000123. Avval uni yakunlang.",
+   "text": "Nima boʻldi: Bir vaqtda faqat bitta buyurtma yigʻiladi.\nNima qilish kerak: «Mening yigʻishim»ni oching va joriy buyurtmani yakunlang."
+  },
+  {
+   "id": "yiguvchi-10",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu buyurtmani boshqa yigʻuvchi yigʻyapti.",
+   "text": "Nima boʻldi: Hamkasbingiz bu buyurtmani sizdan oldin oldi.\nNima qilish kerak: Navbatdagi keyingi buyurtmani oling."
+  },
+  {
+   "id": "yiguvchi-11",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Tanlangan partiyada boʻsh qoldiq yetmaydi. Boshqa partiyani tanlang yoki zahiradagisini oling.",
+   "text": "Nima boʻldi: Siz tanlagan partiyada kerakli miqdor yoʻq.\nNima qilish kerak: Koʻrsatilgan partiyadan oling yoki boshqa partiyani tanlang."
+  },
+  {
+   "id": "yiguvchi-12",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Tanlangan partiya boshqa mahsulotga tegishli. Toʻgʻri partiyani tanlang.",
+   "text": "Nima boʻldi: Roʻyxatdan notoʻgʻri partiya tanlangan.\nNima qilish kerak: Qadoqdagi partiya raqamini qayta oʻqing va toʻgʻrisini tanlang."
+  },
+  {
+   "id": "yiguvchi-13",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Yigʻish paneli faqat yigʻuvchilar uchun.",
+   "text": "Nima boʻldi: Boshqa rol bilan kirgansiz.\nNima qilish kerak: Oʻz loginingiz bilan qayta kiring."
+  },
+  {
+   "id": "yiguvchi-14",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Navbatdan olish",
+   "text": "Ombor mudiri vaqt bergan buyurtmalar navbatga tushadi. Siz navbatdagisini olasiz."
+  },
+  {
+   "id": "yiguvchi-15",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Terish",
+   "text": "Har qatordagi mahsulotni koʻrsatilgan joy va partiyadan olasiz. Miqdorni sanaysiz."
+  },
+  {
+   "id": "yiguvchi-16",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Partiyani tasdiqlash",
+   "text": "Olingan partiyani «Ha, shundan oldim» bilan tasdiqlaysiz. Boshqa partiyadan olsangiz — belgilaysiz."
+  },
+  {
+   "id": "yiguvchi-17",
+   "roles": [
+    "PICKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Vaqtida yakunlash",
+   "text": "Har buyurtmaga vaqt berilgan. Yakunlagach tovar Joʻnatish zonasiga oʻtadi."
+  },
+  {
+   "id": "markirovkachi-1",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Markirovkachi paneli",
+   "text": "Menyu: Bosh sahifa. Joriy markirovka, navbat, bugun yakunlanganlar va kodlar jurnali — bitta sahifada.\n- Mening markirovkam: Hozir skanerlayotgan buyurtma.\n- Navbat: Yigʻilgan buyurtmalar: necha xil va necha kod kerak.\n- Markirovkani boshlash: Buyurtmani oʻzingizga olasiz.\n- Bugun yakunlanganlar: Buyurtmalar, urilgan kodlar, xato urishlar.\n- Kodlar jurnali: GTIN, seriya, partiya yoki buyurtma boʻyicha qidiruv."
+  },
+  {
+   "id": "markirovkachi-2",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Skanerlash oynasi",
+   "text": "Menyu: Bosh sahifa → Markirovkani boshlash. Skanerlash maydoni va hisoblagichlar: nechta quti va dona skanerlandi, nechtasi qoldi.\n- Skanerlash maydoni: Kod skanerlanadi (Enter bilan tugaydi).\n- 0 / 1 dona, taymer: Skanerlangan / kerak; qolgan vaqt.\n- Mijozga / Zaxiraga: Kod kimning nomiga yoziladi.\n- Muammo bor, Excelʼdan yuklash: Ombor mudiriga xabar; kodlarni fayldan yuklash.\n- Markirovkani yakunlash: Hamma kod skanerlangach."
+  },
+  {
+   "id": "markirovkachi-3",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Telefonda",
+   "text": "Menyu: Bosh sahifa (telefon). Telefon kamerasi yoki ulangan skaner bilan ishlaydi. Internet uzilsa — kod navbatga yoziladi.\n- Yashil ekran: Kod qabul qilindi.\n- Qizil ekran + ovoz: Kod qabul qilinmadi — sababini oʻqing."
+  },
+  {
+   "id": "markirovkachi-4",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "page",
+   "path": "/messages",
+   "title": "Xabarlar",
+   "text": "Menyu: Xabarlar. Ombor mudiri bilan buyurtma boʻyicha yozishma: partiya mos emas, qadoq shikastlangan va h.k.\n- Xabar maydoni: Muammoni qisqa yozing va yuboring."
+  },
+  {
+   "id": "markirovkachi-5",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Buyurtmani markirovka qilish",
+   "text": "Natija: barcha kodlar skanerlandi, Saplaynʼda tekshirildi, buyurtma hisobdan oʻtkazishga ketdi.\n1. Panelda «Navbat» → «Markirovkani boshlash» (qatʼiy navbat yoqilgan boʻlsa — «Keyingisini olish»).\n2. Butun qutilar uchun faqat quti (SSCC) kodini skanerlang.\n3. Ochiq donalar uchun har donaning kodini skanerlang.\n4. Hisoblagich «kerak»ka teng boʻlguncha davom eting.\n5. Markirovkasiz qatorlarni tekshirib «Tasdiqlash».\n6. «Excelʼga chiqarish» → Saplaynʼda tekshiring → belgini qoʻyib yakunlang."
+  },
+  {
+   "id": "markirovkachi-6",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Qizil ekran chiqdi — nima qilish kerak",
+   "text": "Natija: xato kod buyurtmaga tushmadi, toʻgʻri qadoq skanerlandi.\n1. Toʻxtang va qizil ekrandagi matnni oʻqing.\n2. «Allaqachon ishlatilgan» — bu qadoqni chetga oling, boshqasini skanerlang.\n3. «Partiya mos emas» — qadoqni yigʻilgan partiya bilan solishtiring.\n4. «Kod oʻqilmadi» — qadoqdagi kodni tozalab, qayta skanerlang.\n5. Hal boʻlmasa — «Muammo bor» → sabab (masalan, «Kod oʻqilmaydi»). Ombor mudiriga xabar ketadi."
+  },
+  {
+   "id": "markirovkachi-7",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "howto",
+   "path": "/",
+   "title": "Notoʻgʻri kodni olib tashlash",
+   "text": "Natija: xato skanerlangan kod buyurtmadan chiqdi, tarixda qoldi.\n1. «Skanerlangan kodlar» roʻyxatidan kodni toping.\n2. «Olib tashlash» ni bosing.\n3. Sababni yozing (masalan, «Saplayn: boshqa firma nomida / yaroqsiz»).\n4. Toʻgʻri qadoqni skanerlang."
+  },
+  {
+   "id": "markirovkachi-8",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu kod allaqachon ishlatilgan (buyurtma BY-TSH-000045). Boshqa qadoqni skanerlang.",
+   "text": "Nima boʻldi: Bu qadoq boshqa buyurtmaga sotilgan yoki kodi takrorlangan.\nNima qilish kerak: Qadoqni chetga oling va Ombor mudiriga xabar bering. Boshqa qadoqni skanerlang."
+  },
+  {
+   "id": "markirovkachi-9",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Partiya mos emas: yigʻilgan partiya — 2410A. Qadoqni tekshiring yoki Ombor mudiriga xabar bering.",
+   "text": "Nima boʻldi: Qoʻlingizdagi qadoq boshqa partiyadan.\nNima qilish kerak: Yigʻilgan partiyadagi qadoqni oling."
+  },
+  {
+   "id": "markirovkachi-10",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu qator qutida sotiladi — quti kodini (Q) skanerlang.",
+   "text": "Nima boʻldi: Quti oʻrniga dona kodi skanerlandi.\nNima qilish kerak: Qutidagi SSCC / quti kodini skanerlang."
+  },
+  {
+   "id": "markirovkachi-11",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Bu qator (partiya) toʻliq skanerlangan. Ortiqcha qadoqni ajrating.",
+   "text": "Nima boʻldi: Kerakli miqdordan ortiq qadoq.\nNima qilish kerak: Ortiqcha qadoqni omborga qaytaring."
+  },
+  {
+   "id": "markirovkachi-12",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Hali 3 ta kod skanerlanmagan. Hammasini skanerlab, keyin yakunlang.",
+   "text": "Nima boʻldi: Hisoblagich hali toʻlmagan.\nNima qilish kerak: Qolgan qadoqlarni skanerlang."
+  },
+  {
+   "id": "markirovkachi-13",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Avval «Excelʼga chiqarish» bilan kodlarni yuklab oling va Saplaynʼda tekshiring, keyin yakunlang.",
+   "text": "Nima boʻldi: Saplayn tekshiruvi qilinmagan.\nNima qilish kerak: Excelʼga chiqaring, tekshiring, belgini qoʻying, keyin yakunlang."
+  },
+  {
+   "id": "markirovkachi-14",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Navbatdan olish",
+   "text": "Yigʻish yakunlangan buyurtmalar markirovka navbatiga tushadi."
+  },
+  {
+   "id": "markirovkachi-15",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Kodlarni skanerlash",
+   "text": "Butun quti — bitta quti (SSCC) kodi. Ochiq dona — har donaning kodi."
+  },
+  {
+   "id": "markirovkachi-16",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Tekshiruv",
+   "text": "Dastur kodni darhol tekshiradi: mahsulot, partiya, takror. Xato boʻlsa — qizil ekran va ovoz."
+  },
+  {
+   "id": "markirovkachi-17",
+   "roles": [
+    "MARKER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Yakunlash",
+   "text": "Kodlarni Excelʼga chiqarib, Saplaynʼda tekshirasiz va buyurtmani yakunlaysiz."
+  },
+  {
+   "id": "haydovchi-1",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Yuklash",
+   "text": "Menyu: Reys (reys tuzilganda oʻzi ochiladi). Ombordan tovarni qabul qilasiz: har buyurtmaning qutilarini sanab, hujjatdagi son bilan solishtirasiz.\n- ✓ (doira): Qutilar soni hujjatdagidek — qabul qilindi.\n- Farq bor: Sanagan son va sababni yozib «Qabul qildim».\n- Hammasi toʻgʻri: Barcha buyurtmani birdan qabul qilish.\n- Reysni boshlash: Hammasi ✓ boʻlgach chiqadi — reys «Yoʻlda».\n- Yoʻl xarajatlari: Avans va xarajatlar (yoʻlga chiqmasdan ham)."
+  },
+  {
+   "id": "haydovchi-2",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Reys: keyingi manzil",
+   "text": "Menyu: Reys. Yoʻldagi asosiy ekran: qaysi mijozga borish, qancha naqd olish kerak va nechta manzil qoldi.\n- Qoʻldagi naqd / Olinadigan: Olingan naqd va hali olinadigan naqd.\n- Yoʻl / Qoʻngʻiroq: Xaritada yoʻl, mijozga qoʻngʻiroq.\n- Yetib keldim: Manzil sahifasini ochadi (joylashuv yoziladi).\n- Qolgan: Qolgan manzillar va ularning holati.\n- Reysni yakunlash: Barcha manzil belgilangach chiqadi."
+  },
+  {
+   "id": "haydovchi-3",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Manzil: rasm, imzo, toʻlov",
+   "text": "Menyu: Reys → Yetib keldim. Mijozga topshirishni shu yerda belgilaysiz. Rasm olinmaguncha «Yetkazildi» ishlamaydi.\n- Tovar rasmi: Kamida 1 ta rasm — majburiy.\n- Mijoz imzosi: Ixtiyoriy: mijoz barmogʻi bilan ekranga imzo qoʻyadi.\n- Toʻlov: Toʻlov turi va summa (keyingi slayd).\n- Yetkazildi: Hammasi topshirildi.\n- Qisman / Yetkazilmadi: Mijoz bir qismini yoki hammasini olmadi."
+  },
+  {
+   "id": "haydovchi-4",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Toʻlov",
+   "text": "Menyu: Manzil → Toʻlov. Mijozdan qancha va qanday pul olganingizni yozasiz. Kiritilmagan qism mijoz qarziga yoziladi.\n- Toʻliq toʻlov / Qisman / Toʻliq qarzga: Mijoz qancha toʻladi.\n- Naqd / Online / Aralash: Qanday toʻladi (karta, Click, Payme, bank).\n- Naqd summa: Qoʻlingizga olgan summa.\n- Mijoz qarziga: Olinmagan qism — mijoz qarzi.\n- Ruxsat soʻrash: Naqd buyurtmani toʻliq qarzga berish uchun menejer ruxsati."
+  },
+  {
+   "id": "haydovchi-5",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Qisman va Yetkazilmadi",
+   "text": "Menyu: Manzil → Qisman / Yetkazilmadi. Mijoz tovarning bir qismini yoki hammasini olmasa. Qaytgan tovar omborga (karantin) qaytadi.\n- Qaytdi: Har dori qatorida mijoz olmagan miqdor.\n- Mijoz toʻlaydi: Qaytgan qism ayirilgan summa (taxminiy).\n- Qisman yetkazildi deb belgilash: Qisman topshirishni saqlash.\n- Sabab: Mijoz yopiq, Pul yoʻq, Buyurtma bermagan, Manzil topilmadi, Boshqa.\n- Yetkazilmadi deb belgilash: Butun buyurtma qaytdi."
+  },
+  {
+   "id": "haydovchi-6",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Reys yakuni: topshirish",
+   "text": "Menyu: Reys → Reysni yakunlash. Kassirga qancha naqd va Ombor mudiriga qaysi tovar topshirilishini koʻrsatadi.\n- Kassirga topshiring: Naqd olindi, mijozlar qarziga, Topshiriladi.\n- Omborga qaytadi: Qisman va yetkazilmagan buyurtmalar tovari.\n- Kutilmoqda / Qabul qilindi: Kassir va Ombor mudiri qabul qilganini koʻrsatadi.\n- Bosh sahifaga: Asosiy ekranga qaytish."
+  },
+  {
+   "id": "haydovchi-7",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Yoʻl xarajatlari",
+   "text": "Menyu: Reys → Yoʻl xarajatlari · Xarajatlar. Yoqilgʻi, ovqat, yoʻl toʻlovi va boshqa xarajatni darhol yozasiz. Kassir chekni koʻrib tasdiqlaydi.\n- Avans: Berilgan avans va qoldigʻi.\n- Xarajat qoʻshish: Turi, summa, qaysi puldan (Avansdan, Yigʻilgan naqddan, Oʻz pulimdan).\n- Chek / rasmlar: Yoqilgʻida chek rasmi majburiy.\n- Litr, 1 litr narxi, Spidometr: Yoqilgʻi uchun qoʻshimcha maydonlar.\n- Holat: Tasdiq kutilmoqda, Tasdiqlangan, Rad etilgan."
+  },
+  {
+   "id": "haydovchi-8",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Chat",
+   "text": "Menyu: Chat. Oʻz filialingizdagi Ombor mudiri, Operator va Filial rahbari bilan yozishma.\n- Yangi xabar: Kimga yozishni tanlash.\n- Xabar yozing…: Matn; rasm va galereya tugmalari.\n- Mikrofon: Bosib turing — ovozli xabar.\n- Raqamli belgi: Oʻqilmagan xabarlar soni."
+  },
+  {
+   "id": "haydovchi-9",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": null,
+   "title": "Tarix va Profil",
+   "text": "Menyu: Tarix · Profil. Yakunlangan reyslar va shaxsiy sozlamalar.\n- Reyslar tarixi: Sana, manzillar soni, summa, holat.\n- PIN kodni oʻzgartirish: Yangi 4 xonali PIN.\n- Til: Oʻzbekcha (lotin, kirill) yoki ruscha.\n- Oflayn navbat: Internetsiz qilingan, hali yuborilmagan amallar soni.\n- Chiqish: Keyin login, parol va yangi PIN soʻraladi."
+  },
+  {
+   "id": "haydovchi-10",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "page",
+   "path": "/",
+   "title": "Zaxira: brauzerdagi Haydovchi paneli",
+   "text": "Menyu: Bosh sahifa (brauzer). Ilova ishlamasa yoki telefon almashsa — 100+ saytiga kirib, shu login bilan ishlaysiz. Qadamlar bir xil.\n- Toʻgʻri · N joy / Farq bor: Buyurtma joylarini qabul qilish.\n- Hammasi toʻgʻri: Barchasini birdan qabul qilish.\n- Reys kartasi: Raqam, mashina, sana, manzillar."
+  },
+  {
+   "id": "haydovchi-11",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "howto",
+   "path": null,
+   "title": "Reysni boshlash: tovarni qabul qilish",
+   "text": "Natija: barcha buyurtmalar qabul qilindi, reys «Yoʻlda».\n1. Ilovani PIN bilan oching — «Yuklash» ekrani oʻzi chiqadi.\n2. Har buyurtmaning qutilarini sanang («hujjatda N quti»).\n3. Son mos boʻlsa — ✓ ni bosing.\n4. Mos boʻlmasa — «Farq bor»: sanagan son va sababni yozib «Qabul qildim». Ombor mudiriga ayting.\n5. Hammasi belgilangach — «Reysni boshlash»."
+  },
+  {
+   "id": "haydovchi-12",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "howto",
+   "path": null,
+   "title": "Manzilda: hammasi yetkazildi",
+   "text": "Natija: buyurtma yetkazildi, rasm va toʻlov yozildi.\n1. «Keyingi manzil»da «Yoʻl» — xaritada yoʻl. Kerak boʻlsa «Qoʻngʻiroq».\n2. Yetganda «Yetib keldim».\n3. Tovarni topshiring va «Tovar rasmi» — suratga oling.\n4. Mijoz rozi boʻlsa — «Mijoz imzosi».\n5. Toʻlovni tanlang. Naqdda olingan summani tekshiring.\n6. «Yetkazildi»ni bosing."
+  },
+  {
+   "id": "haydovchi-13",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "howto",
+   "path": null,
+   "title": "Mijoz pulning bir qismini berdi",
+   "text": "Natija: olingan naqd toʻgʻri, qolgani mijoz qarzida.\n1. Toʻlovda «Qisman»ni tanlang.\n2. «Naqd» yoki «Online»ni tanlang.\n3. Qoʻlingizga olgan summani kiriting.\n4. «Mijoz qarziga» summasini mijozga ayting.\n5. «Yetkazildi»ni bosing."
+  },
+  {
+   "id": "haydovchi-14",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "howto",
+   "path": null,
+   "title": "Mijoz bir qismini yoki hammasini olmadi",
+   "text": "Natija: qaytgan tovar va sabab toʻgʻri yozildi.\n1. Bir qismini olmasa — «Qisman».\n2. Har qatorda «Qaytdi» miqdorini kiriting, «Mijoz toʻlaydi»ni tekshiring.\n3. «Qisman yetkazildi deb belgilash».\n4. Hech narsa olmasa — «Yetkazilmadi», sababni tanlang.\n5. «Yetkazilmadi deb belgilash». Qaytgan tovarni mashinada alohida saqlang."
+  },
+  {
+   "id": "haydovchi-15",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "howto",
+   "path": null,
+   "title": "Yoqilgʻi quydim: xarajat yozish",
+   "text": "Natija: xarajat yozildi, Kassir tasdiqlaydi.\n1. «Yoʻl xarajatlari» → «Xarajat qoʻshish».\n2. Turi: «Yoqilgʻi». Summani yozing.\n3. Qaysi puldan: odatda «Avansdan».\n4. Chekni suratga oling (yoqilgʻida majburiy). Litr va narxni yozing.\n5. «Xarajatni saqlash». Holat — «Tasdiq kutilmoqda»."
+  },
+  {
+   "id": "haydovchi-16",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "howto",
+   "path": null,
+   "title": "Reysni yakunlash va topshirish",
+   "text": "Natija: naqd kassada, qaytgan tovar omborda, reys «Topshirildi».\n1. Barcha manzillar belgilangach — «Reysni yakunlash».\n2. Internet boʻlsin: oflayn navbat avval yuboriladi.\n3. «Kassirga topshiring»dagi summani Kassirga bering.\n4. «Omborga qaytadi»dagi tovarni Ombor mudiriga bering.\n5. Ikkalasi qabul qilgach — «Qabul qilindi», reys tarixda «Topshirildi»."
+  },
+  {
+   "id": "haydovchi-17",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "PIN notoʻgʻri. Yana 3 ta urinish qoldi.",
+   "text": "Nima boʻldi: PIN xato kiritildi.\nNima qilish kerak: Sekin qayta kiriting. 5 marta xato boʻlsa — login va parol bilan kirasiz."
+  },
+  {
+   "id": "haydovchi-18",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Login yoki parol notoʻgʻri. Qayta kiriting yoki Ombor mudiriga murojaat qiling.",
+   "text": "Nima boʻldi: Login yoki parolda xato.\nNima qilish kerak: Katta-kichik harflarni tekshiring. Unutgan boʻlsangiz — Ombor mudiriga ayting."
+  },
+  {
+   "id": "haydovchi-19",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Joylar soni mos emas: hujjatda 6. Ombor mudiriga xabar bering.",
+   "text": "Nima boʻldi: Sanagan qutilar hujjatdagidan farq qiladi.\nNima qilish kerak: Qayta sanang. Farq qolsa — «Farq bor» va Ombor mudiriga ayting."
+  },
+  {
+   "id": "haydovchi-20",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Olingan summa kerakli summadan koʻp boʻlishi mumkin emas. Summani tekshiring.",
+   "text": "Nima boʻldi: Olinadigan summadan koʻp kiritilgan.\nNima qilish kerak: Mijozdan aslida olingan summani kiriting."
+  },
+  {
+   "id": "haydovchi-21",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Buyurtma naqd — toʻliq qarzga berish uchun menejer ruxsati kerak.",
+   "text": "Nima boʻldi: Naqd buyurtmani pulsiz bermoqchisiz.\nNima qilish kerak: «Ruxsat soʻrash»ni bosing va javobni kuting yoki mijozdan pul oling."
+  },
+  {
+   "id": "haydovchi-22",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Qaytgan miqdorni kiriting.",
+   "text": "Nima boʻldi: «Qisman»da hech bir qatorda «Qaytdi» yozilmagan.\nNima qilish kerak: Mijoz olmagan miqdorni kiriting. Hamma tovar qaytsa — «Yetkazilmadi»."
+  },
+  {
+   "id": "haydovchi-23",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Yoqilgʻi uchun chek rasmini oling.",
+   "text": "Nima boʻldi: Yoqilgʻi xarajatida chek rasmi yoʻq.\nNima qilish kerak: «Suratga olish» bilan chekni suratga oling, keyin saqlang."
+  },
+  {
+   "id": "haydovchi-24",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Avval oflayn navbatdagi amallar yuborilsin — internetga ulaning.",
+   "text": "Nima boʻldi: Internetsiz qilingan amallar hali serverga ketmagan.\nNima qilish kerak: Internet bor joyga chiqing, biroz kuting — keyin «Reysni yakunlash»."
+  },
+  {
+   "id": "haydovchi-25",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "error",
+   "path": null,
+   "title": "Kameraga ruxsat berilmagan. Telefon sozlamalarida 100+ Haydovchi uchun kamerani yoqing.",
+   "text": "Nima boʻldi: Ilovaga kamera ruxsati berilmagan.\nNima qilish kerak: Telefon Sozlamalar → Ilovalar → 100+ Haydovchi → Ruxsatlar → Kamera."
+  },
+  {
+   "id": "haydovchi-26",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Yuklash",
+   "text": "Har buyurtma qutilarini sanab ✓ bosasiz. Farq boʻlsa — «Farq bor». Soʻng «Reysni boshlash»."
+  },
+  {
+   "id": "haydovchi-27",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Yetkazish",
+   "text": "Har manzilda: rasm (majburiy), imzo (ixtiyoriy), toʻlov → Yetkazildi, Qisman yoki Yetkazilmadi."
+  },
+  {
+   "id": "haydovchi-28",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Toʻlov",
+   "text": "Naqd, online yoki aralash. Olingan summani aniq kiritasiz — qolgani mijoz qarziga yoziladi."
+  },
+  {
+   "id": "haydovchi-29",
+   "roles": [
+    "DRIVER"
+   ],
+   "kind": "duty",
+   "path": null,
+   "title": "Topshirish",
+   "text": "Reysni yakunlab, naqdni Kassirga, qaytgan tovarni Ombor mudiriga topshirasiz."
+  }
+ ]
+}
