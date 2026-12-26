@@ -149,7 +149,12 @@ function FormBody({ counts }: { counts: { all: number; active: number; trial: nu
   };
 
   const err = (k: AnnouncementFormError) => (shown.includes(k) ? t(`annErr_${k}`) : undefined);
-  const channels: [string, LucideIcon, string | null, boolean][] = [
+  const channels: [
+    "annChBannerFull" | "annChLogin" | "annChTelegram" | "annChSms",
+    LucideIcon,
+    "annChLater" | "annChSmsOff" | null,
+    boolean,
+  ][] = [
     ["annChBannerFull", PanelTop, null, true],
     ["annChLogin", MessageSquare, "annChLater", false],
     ["annChTelegram", Send, "annChLater", false],

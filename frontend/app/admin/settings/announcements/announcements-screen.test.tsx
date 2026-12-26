@@ -8,7 +8,10 @@ import { AnnouncementsScreen } from "./announcements-screen";
 
 let list: AnnouncementList = { recipients: 49, active: 42, trial: 7, announcements: [] };
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), usePathname: () => "/admin/settings/announcements" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  usePathname: () => "/admin/settings/announcements",
+}));
 vi.mock("@/features/platform/platform-shell", () => ({ PlatformPage: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@/features/platform/api", async (orig) => {
   const real = await orig<typeof import("@/features/platform/api")>();
