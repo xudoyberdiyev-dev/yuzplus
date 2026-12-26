@@ -15,7 +15,7 @@
 SET client_min_messages = warning;
 -- vaqtinchalik jadval — faqat shu ulanishda; soʻng tranzaksiya READ ONLY (doimiy jadvallarga yozish server tomonidan rad etiladi)
 CREATE TEMP TABLE sa0_snapshot (line text);
-BEGIN TRANSACTION READ ONLY;
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
 DO $$
 DECLARE
     r record;

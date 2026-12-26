@@ -8,6 +8,9 @@
 --   4) employee.account_id (V158, yangi ustun) tozalanadi — qayta relizda hisoblar yangidan bogʻlanadi.
 -- V158+ qoʻshgan jadval va ustunlar QOLADI — hammasi NULL boʻlishi mumkin yoki standart qiymatli, 27.12 kodi ularni bilmaydi.
 -- Qayta reliz qilinsa — YANGI backend ishga tushishidan OLDIN scripts/sa0/rollforward.sql.
+-- ⚠️ PLATFORMA MAʼLUMOTI YOʻQOLADI (hisoblar, aʼzoliklar, tariflar, billing, murojaatlar, platforma auditi, eʼlonlar,
+--    hujjat versiyalari). Shuning uchun AVVAL nusxa (repoga EMAS, egasi xavfsiz joyda saqlaydi):
+--      pg_dump "$DATABASE_URL" -n platform -Fc -f platform-oldin.dump && pg_restore -l platform-oldin.dump > /dev/null
 -- Ishlatish: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/sa0/rollback.sql
 BEGIN;
 DROP SCHEMA IF EXISTS platform CASCADE;
