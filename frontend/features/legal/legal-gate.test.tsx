@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "@/lib/api/query-client";
 import { renderIntl as render } from "@/test/render";
+import { useState } from "react";
 import { LegalGate } from "./legal-gate";
 
 const GET = vi.fn();
@@ -71,5 +72,31 @@ describe("SA6-6: LegalGate", () => {
     fireEvent.click(screen.getByRole("button", { name: "Qabul qilaman" }));
     await waitFor(() => expect(POST).toHaveBeenCalledWith("/api/legal/{id}/accept", { params: { path: { id: 7 } } }));
     await waitFor(() => expect(screen.queryByTestId("legal-modal")).not.toBeInTheDocument());
+  });
+
+  it("blocking almashganda children qayta mount boʻlmaydi, faqat aria-hidden oʻzgaradi", async () => {
+    let mounts = 0;
+    function Child() {
+      const [n] = useState(() => ++mounts);
+      return <p data-testid="child">ERP {n}</p>;
+    }
+    GET.mockResolvedValueOnce({ data: [doc(true)], response: new Response() });
+    POST.mockResolvedValue({ data: undefined, response: new Response(null, { status: 200 }) });
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <LegalGate admin fullName="Jasur Toshmatov">
+          <Child />
+        </LegalGate>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("legal-modal")).toBeInTheDocument());
+    const wrapper = screen.getByTestId("child").parentElement;
+    expect(wrapper).toHaveAttribute("aria-hidden", "true");
+    GET.mockResolvedValue({ data: [], response: new Response() });
+    fireEvent.click(screen.getByRole("button", { name: "Qabul qilaman" }));
+    await waitFor(() => expect(screen.queryByTestId("legal-modal")).not.toBeInTheDocument());
+    expect(screen.getByTestId("child").parentElement).not.toHaveAttribute("aria-hidden");
+    expect(screen.getByTestId("child")).toHaveTextContent("ERP 1");
+    expect(mounts).toBe(1);
   });
 });

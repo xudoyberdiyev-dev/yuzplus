@@ -34,6 +34,9 @@ describe("SA6-6: hujjat versiyalari", () => {
     expect(nextPending([pending(2, false)], [2])).toBeNull();
     expect(nextPending([pending(2, false)], [])?.id).toBe(2);
     expect(nextPending([pending(2, false), pending(1, true)], [1, 2])?.id).toBe(1);
+    // bir nechta rejalashtirilgan (server effectiveOn oʻsish tartibida) — birma-bir: «Keyinroq»dan keyin navbatdagisi
+    expect(nextPending([pending(3, false), pending(4, false)], [])?.id).toBe(3);
+    expect(nextPending([pending(3, false), pending(4, false)], [3])?.id).toBe(4);
   });
 
   it("matn kalitlari ikki tilda bir xil", () => {

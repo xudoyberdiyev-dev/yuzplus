@@ -188,17 +188,16 @@ class PlatformLegal {
     }
 
     /**
-     * ERP: shu kompaniya qabul qilmagan versiyalar — har tur uchun amaldagi (kuchga kirgan → {@code blocking}) va eng oxirgi
-     * rejalashtirilgan. Faqat administrator (Direktor / Bosh administrator) uchun chaqiriladi.
+     * ERP: shu kompaniya qabul qilmagan versiyalar — har tur uchun amaldagi (bittagina; kuchga kirgan → {@code blocking}) va qabul
+     * qilinmagan BARCHA rejalashtirilganlar ({@code effective_on} oʻsish tartibida: v2 01.02 va v3 01.03 boʻlsa — ikkalasi ham, avval v2,
+     * aks holda 01.02 da v2 kutilmaganda bloklaydi). Arxiv koʻrsatilmaydi. Faqat administrator (Direktor / Bosh administrator) uchun.
      */
     List<PendingLegal> pending(long companyId, Locale locale) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT * FROM (
-                          SELECT d.id, d.kind, d.version, d.effective_on, d.summary_latn, d.summary_ru, d.body_latn, d.body_ru, %s AS st,
-                                 row_number() OVER (PARTITION BY d.kind, d.effective_on > (now() AT TIME ZONE 'Asia/Tashkent')::date
-                                                    ORDER BY d.effective_on DESC) AS rn
+                          SELECT d.id, d.kind, d.version, d.effective_on, d.summary_latn, d.summary_ru, d.body_latn, d.body_ru, %s AS st
                           FROM platform.legal_document d) x
-                        WHERE x.st IN ('CURRENT', 'PLANNED') AND x.rn = 1
+                        WHERE x.st IN ('CURRENT', 'PLANNED')
                           AND NOT EXISTS (SELECT 1 FROM platform.legal_acceptance a WHERE a.document_id = x.id AND a.company_id = :c)
                         ORDER BY x.st = 'PLANNED', x.effective_on, x.id""".formatted(STATUS))
                 .param("c", companyId)

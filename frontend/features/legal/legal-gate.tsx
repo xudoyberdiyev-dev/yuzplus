@@ -24,11 +24,16 @@ export function LegalGate({ admin, fullName, children }: { admin: boolean; fullN
     staleTime: 10 * 60_000,
     retry: false,
   });
+  // Ataylab «fail-open»: /api/legal/pending xato bersa oyna chiqmaydi va ERP ishlayveradi — bloklash hozircha faqat shu veb-oynada,
+  // server tomonidagi soʻrov filtri yoʻq (egasi qarori, docs/v2/SA6-reja.md → SA6-6b). Xatoda bloklash kerak boʻlsa — shu yerda.
   const [later, setLater] = useState<number[]>(() => laterIds());
   const doc = admin ? nextPending(pending.data, later) : null;
   return (
     <>
-      {doc && doc.blocking ? <div aria-hidden="true">{children}</div> : children}
+      {/* Oʻram doim bir xil — blocking almashganda children qayta mount boʻlmasin (forma holati yoʻqolmasin) */}
+      <div className="contents" aria-hidden={doc?.blocking || undefined}>
+        {children}
+      </div>
       {doc ? (
         <LegalModal
           key={doc.id}

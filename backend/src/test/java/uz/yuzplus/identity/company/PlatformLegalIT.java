@@ -216,6 +216,58 @@ class PlatformLegalIT {
                 .param("c", a.companyId()).query(Long.class).single()).isOne();
     }
 
+    /** Bitta turda arxiv + amaldagi + ikkita rejalashtirilgan: hammasi toʻgʻri holatda, ikkala rejalashtirilgan ham kutilmoqda. */
+    @Test
+    void allPlannedVersionsArePendingInOrderAndArchiveIsRejected() throws Exception {
+        Tenant a = company();
+        Cookie dirA = cookie(login(employee(a, "DIRECTOR")).andExpect(status().isOk()).andReturn());
+        Cookie owner = staff("sa-lg-egasi", "OWNER");
+        long account = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-lg-egasi'").query(Long.class).single();
+
+        long archived = doc(account, "1.0", today().minusDays(20));
+        long current = doc(account, "1.1", today().minusDays(5));
+        long v2 = id(publish(owner, "OFFER", "2.0", today().plusDays(35)));
+        long v3 = id(publish(owner, "OFFER", "3.0", today().plusDays(60)));
+
+        mvc.perform(get("/api/platform/legal").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kinds[0].kind").value("OFFER"))
+                .andExpect(jsonPath("$.kinds[0].current").value("1.1"))
+                .andExpect(jsonPath("$.kinds[0].versions.length()").value(4))
+                .andExpect(jsonPath("$.kinds[0].versions[0].status").value("PLANNED"))
+                .andExpect(jsonPath("$.kinds[0].versions[1].status").value("PLANNED"))
+                .andExpect(jsonPath("$.kinds[0].versions[2].status").value("CURRENT"))
+                .andExpect(jsonPath("$.kinds[0].versions[3].status").value("ARCHIVED"));
+
+        // amaldagi (bloklaydi) → v2 (01.02) → v3 (01.03): ikkala rejalashtirilgan ham, erta kuchga kiradigani oldin; arxiv yoʻq
+        mvc.perform(get("/api/legal/pending").cookie(dirA)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(current))
+                .andExpect(jsonPath("$[0].blocking").value(true))
+                .andExpect(jsonPath("$[1].id").value(v2))
+                .andExpect(jsonPath("$[1].blocking").value(false))
+                .andExpect(jsonPath("$[2].id").value(v3))
+                .andExpect(jsonPath("$[2].blocking").value(false));
+
+        // arxivni qabul qilib boʻlmaydi
+        accept(dirA, archived).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("legal.archived"));
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.legal_acceptance WHERE document_id = :d").param("d", archived)
+                .query(Long.class).single()).isZero();
+
+        // v2 qabul qilinsa — v3 qoladi
+        accept(dirA, current).andExpect(status().isOk());
+        accept(dirA, v2).andExpect(status().isOk());
+        mvc.perform(get("/api/legal/pending").cookie(dirA)).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(v3));
+    }
+
+    /** Kuchga kirgan (oʻtmishdagi) OFFER versiyasi — eʼlon qoidasini chetlab, toʻgʻridan-toʻgʻri bazaga. */
+    private long doc(long account, String version, LocalDate on) {
+        return jdbc.sql("""
+                        INSERT INTO platform.legal_document (kind, version, summary_latn, body_latn, effective_on, published_at, published_by)
+                        VALUES ('OFFER', :v, 'Oʻzgarish', 'Oferta matni', :e, now() - interval '60 days', :a) RETURNING id""")
+                .param("v", version).param("e", java.sql.Date.valueOf(on)).param("a", account).query(Long.class).single();
+    }
+
     private ResultActions publish(Cookie c, String kind, String version, LocalDate on) throws Exception {
         return mvc.perform(post("/api/platform/legal").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"" + kind + "\",\"version\":\"" + version + "\",\"effectiveOn\":\"" + on
