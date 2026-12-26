@@ -387,7 +387,8 @@ class CompanySessionsRolesIT {
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return cookie(r);
+        // joriy kompaniyaning oʻzi — seans oʻzgarmaydi (yangi cookie yoʻq)
+        return r.getResponse().getHeaders("Set-Cookie").stream().anyMatch(h -> h.startsWith("YUZPLUS_SESSION=")) ? cookie(r) : session;
     }
 
     private Cookie switchTo(Cookie session, Tenant t) throws Exception {
@@ -395,7 +396,8 @@ class CompanySessionsRolesIT {
                         .content("{\"companyId\":" + t.companyId() + "}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return cookie(r);
+        // joriy kompaniyaning oʻzi — seans oʻzgarmaydi (yangi cookie yoʻq)
+        return r.getResponse().getHeaders("Set-Cookie").stream().anyMatch(h -> h.startsWith("YUZPLUS_SESSION=")) ? cookie(r) : session;
     }
 
     private static Cookie cookie(MvcResult r) {
