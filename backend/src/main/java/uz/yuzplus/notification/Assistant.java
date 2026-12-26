@@ -111,9 +111,10 @@ class Assistant {
             finish(id, false, "none", AssistantProvider.Reply.unknown());
             throw new YuzplusException(HttpStatus.TOO_MANY_REQUESTS, "assistant.globalLimit");
         } else {
-            var request = new AssistantProvider.Request(question, role.name(), manual.pageName(role.code(), path), language(), hits,
-                    manual.pages(role.code()));
             try {
+                // Soʻrov ham try ichida yasaladi — istalgan istisnoda kunlik ulush qaytariladi (globalRelease)
+                var request = new AssistantProvider.Request(question, role.name(), manual.pageName(role.code(), path), language(), hits,
+                        manual.pages(role.code()));
                 reply = provider.ask(request);
             } catch (RuntimeException e) {
                 reply = AssistantProvider.Reply.error();

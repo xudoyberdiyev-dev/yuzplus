@@ -75,6 +75,57 @@ class AssistantPiiTest {
         assertThat(AssistantPii.mask(s)).isEqualTo(s);
     }
 
+    /** Vergul guruhlari, barcha tirelar, tab va boshqa ajratgichlar, birikadigan belgilar, harf-raqam aralash soʻz. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "STIR 305,123,456 ga | STIR [telefon] ga",
+        "karta 8600,1234,5678,9012 | karta [karta]",
+        "1,250,000 soʻm | [son] soʻm",
+        "karta 8600\u20131234\u20145678\u22129012 | karta [karta]",
+        "karta 8600'1234\u20195678:9012 | karta [karta]",
+        "karta 8600*1234~5678*9012 | karta [karta]",
+        "karta 8\u03016\u034F0\uFE0F0 1234 5678 9012 | karta [karta]",
+        "kod 3a0a5a1a2a3a4a5a6 ga | kod [son] ga",
+        "04.10.2026 12345 | 04.10.2026 [son]",
+        "301234567 04.10.2026 | [STIR] 04.10.2026",
+    })
+    void masksOtherSeparators(String in, String out) {
+        assertThat(AssistantPii.mask(in)).isEqualTo(out);
+    }
+
+    @Test
+    void masksTabSeparatedCard() {
+        assertThat(AssistantPii.mask("karta 8600\t1234\t5678\t9012")).isEqualTo("karta [karta]");
+    }
+
+    /** Sanalar va vaqt, oʻnlik kasr — oʻzgarmaydi. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"04.10.2026 14:00", "01.12.2026 - 31.12.2026", "01.12.2026-31.12.2026 oraligʻida", "12,5 dona",
+        "1, 2, 3 va 4"})
+    void keepsDatesTimesAndDecimals(String s) {
+        assertThat(AssistantPii.mask(s)).isEqualTo(s);
+    }
+
+    /** NFKC matnni uzaytiradi: uzun/ataylab yasalgan kirish kichik stekda ham yiqilmaydi, raqam sizmaydi, uzunlik chegaralanadi. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"\u2487|500", "\u2488|500", "1-|5000", "1 - |2000", "(1|3000", "1a|3000", "\uFDFA|500", "b.|3000"})
+    void survivesLongInputOnSmallStack(String unit, int times) throws InterruptedException {
+        String in = (unit.equals("b.") ? "a@" : "") + unit.repeat(times) + "c";
+        String[] result = new String[1];
+        Throwable[] error = new Throwable[1];
+        Thread t = new Thread(null, () -> {
+            try {
+                result[0] = AssistantPii.mask(in);
+            } catch (Throwable e) {
+                error[0] = e;
+            }
+        }, "pii-small-stack", 256 * 1024);
+        t.start();
+        t.join();
+        assertThat(error[0]).isNull();
+        assertThat(result[0]).doesNotContainPattern("\\d{5}").hasSizeLessThanOrEqualTo(AssistantPii.MAX_INPUT);
+    }
+
     @Test
     void masksEveryOccurrenceAndEmpty() {
         assertThat(AssistantPii.mask("301234567 va 302345678")).isEqualTo("[STIR] va [STIR]");
