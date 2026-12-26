@@ -21,10 +21,23 @@ class AssistantConfig {
 
     private static final Logger log = LoggerFactory.getLogger(AssistantConfig.class);
     static final String MANUAL = "assistant/manual.json";
+    static final String MANUAL_RU = "assistant/manual.ru.json";
 
     @Bean
-    AssistantManual assistantManual(JsonMapper json) {
-        try (InputStream in = new ClassPathResource(MANUAL).getInputStream()) {
+    AssistantManuals assistantManuals(JsonMapper json) {
+        AssistantManual uz = new AssistantManual(read(json, MANUAL, true));
+        AssistantManual ru = uz.translated(read(json, MANUAL_RU, false));
+        log.info("AI yordamchi: qoʻllanma {} ta parcha, ruscha tarjima {} ta", uz.size(), ru.translatedCount(uz));
+        return new AssistantManuals(uz, ru);
+    }
+
+    /** Parchalar roʻyxati; {@code required=false} — fayl yoʻq boʻlsa boʻsh roʻyxat (tarjima ixtiyoriy). */
+    static List<AssistantManual.Entry> read(JsonMapper json, String resource, boolean required) {
+        ClassPathResource res = new ClassPathResource(resource);
+        if (!required && !res.exists()) {
+            return List.of();
+        }
+        try (InputStream in = res.getInputStream()) {
             JsonNode root = json.readTree(in);
             List<AssistantManual.Entry> entries = new ArrayList<>();
             for (JsonNode e : root.path("entries")) {
@@ -34,9 +47,9 @@ class AssistantConfig {
                 entries.add(new AssistantManual.Entry(e.path("id").asString(""), List.copyOf(roles), e.path("kind").asString(""), path,
                         e.path("title").asString(""), e.path("text").asString("")));
             }
-            return new AssistantManual(entries);
+            return entries;
         } catch (IOException e) {
-            throw new UncheckedIOException("YAI: " + MANUAL + " oʻqilmadi", e);
+            throw new UncheckedIOException("YAI: " + resource + " oʻqilmadi", e);
         }
     }
 

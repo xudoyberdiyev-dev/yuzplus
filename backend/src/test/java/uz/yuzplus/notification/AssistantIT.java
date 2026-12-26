@@ -198,6 +198,65 @@ class AssistantIT {
     }
 
     @Test
+    void russianLocaleUsesRussianManualSnippets() throws Exception {
+        on();
+        Session s = login("OPERATOR");
+        mvc.perform(ask("Как создать новый заказ?", "/orders/new").cookie(s.cookie(), new Cookie("YUZPLUS_LOCALE", "ru")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answered").value(true));
+        ArgumentCaptor<AssistantProvider.Request> sent = ArgumentCaptor.forClass(AssistantProvider.Request.class);
+        verify(provider).ask(sent.capture());
+        AssistantProvider.Request req = sent.getValue();
+        assertThat(req.language()).isEqualTo("ru");
+        assertThat(req.pageName()).isEqualTo("Форма нового заказа");
+        assertThat(req.snippets()).isNotEmpty().allSatisfy(h -> assertThat(h.entry().roles()).contains("OPERATOR"));
+        assertThat(req.snippets().getFirst().entry().title()).isEqualTo("Новый заказ: от нуля до очереди");
+        assertThat(req.pages()).contains("Заказы — /orders").noneMatch(p -> p.contains("/cash/close"));
+
+        // Lotincha (oʻzbekcha) til — oʻzbekcha parcha
+        clearInvocations(provider);
+        mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders/new").cookie(s.cookie())).andExpect(status().isOk());
+        verify(provider).ask(sent.capture());
+        assertThat(sent.getValue().language()).isEqualTo("uz-Latn");
+        assertThat(sent.getValue().snippets().getFirst().entry().title()).isEqualTo("Yangi buyurtma: 0 dan navbatgacha");
+    }
+
+    @Test
+    void ownerListCountsUnansweredAndNotHelpful() throws Exception {
+        on();
+        Session s = login("OPERATOR");
+        var rnd = ThreadLocalRandom.current();
+        String tag = "" + (char) ('a' + rnd.nextInt(26)) + (char) ('a' + rnd.nextInt(26)) + (char) ('a' + rnd.nextInt(26))
+                + (char) ('a' + rnd.nextInt(26)) + (char) ('a' + rnd.nextInt(26));
+        String q = "Yangi buyurtma qanday yaratiladi " + tag;
+        MvcResult r = mvc.perform(ask(q, "/stock").cookie(s.cookie())).andExpect(status().isOk()).andReturn();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
+        mvc.perform(post("/api/assistant/" + id + "/helpful").with(csrf()).cookie(s.cookie()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"helpful\":false}"))
+                .andExpect(status().isOk());
+        when(provider.ask(any())).thenReturn(AssistantProvider.Reply.unknown());
+        mvc.perform(ask(q.toUpperCase(java.util.Locale.ROOT), "/orders/new").cookie(s.cookie())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.answered").value(false));
+
+        Session director = login("DIRECTOR");
+        String body = mvc.perform(get("/api/assistant/questions?days=7").cookie(director.cookie()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        java.util.List<java.util.Map<String, Object>> rows = com.jayway.jsonpath.JsonPath.read(body, "$");
+        var mine = rows.stream().filter(m -> String.valueOf(m.get("question")).toLowerCase(java.util.Locale.ROOT).endsWith(tag)).toList();
+        assertThat(mine).hasSize(1);
+        assertThat(((Number) mine.getFirst().get("count")).intValue()).isEqualTo(2);
+        assertThat(((Number) mine.getFirst().get("unanswered")).intValue()).isEqualTo(1);
+        assertThat(((Number) mine.getFirst().get("notHelpful")).intValue()).isEqualTo(1);
+        assertThat(mine.getFirst().get("lastAsked")).isNotNull();
+        // Chegaradan tashqari kunlar — xato emas (1…180)
+        mvc.perform(get("/api/assistant/questions?days=9999").cookie(director.cookie())).andExpect(status().isOk());
+        // Kalit oʻchiq — roʻyxat ham yopiq
+        feature("ai_assistant", false);
+        mvc.perform(get("/api/assistant/questions").cookie(director.cookie())).andExpect(status().isForbidden());
+    }
+
+    @Test
     void questionOutsideManualIsNotSentToAi() throws Exception {
         on();
         Session s = login("PICKER");

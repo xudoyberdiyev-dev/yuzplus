@@ -47,6 +47,54 @@ class AssistantManualTest {
     }
 
     @Test
+    void russianTranslationKeepsRolesAndSearchesBothLanguages() {
+        // Tarjima boshqa rol/yoʻl bera olmaydi; nomaʼlum id va boʻsh matn eʼtiborsiz
+        AssistantManual ru = MANUAL.translated(List.of(
+                new AssistantManual.Entry("op-2", List.of("CASHIER"), "duty", "/cash", "Новый заказ: от нуля до очереди",
+                        "1. Нажмите «Новый заказ».\n2. Выберите клиента."),
+                new AssistantManual.Entry("op-1", List.of(), "page", null, "", ""),
+                new AssistantManual.Entry("yoq-1", List.of("OPERATOR"), "page", "/x", "Лишний", "Текст")));
+        assertThat(ru.size()).isEqualTo(MANUAL.size());
+        assertThat(ru.translatedCount(MANUAL)).isEqualTo(1);
+        var hit = ru.search("OPERATOR", "/", "Как создать новый заказ?", 3);
+        assertThat(hit).isNotEmpty();
+        AssistantManual.Entry e = hit.getFirst().entry();
+        assertThat(e.id()).isEqualTo("op-2");
+        assertThat(e.title()).startsWith("Новый заказ");
+        assertThat(e.roles()).containsExactly("OPERATOR");
+        assertThat(e.kind()).isEqualTo("howto");
+        assertThat(e.path()).isEqualTo("/orders/new");
+        // Lotincha savol ham ruscha parchani topadi; kassir ruscha parchani koʻrmaydi
+        assertThat(ru.search("OPERATOR", "/orders/new", "Yangi buyurtmani qanday yarataman", 3).getFirst().entry().title())
+                .startsWith("Новый заказ");
+        assertThat(ru.search("CASHIER", "/", "новый заказ", 3)).isEmpty();
+        // Tarjimasiz parcha oʻzbekcha qoladi
+        assertThat(ru.pages("OPERATOR")).containsExactly("Buyurtmalar — /orders");
+        assertThat(new AssistantManuals(MANUAL, ru).forLanguage("ru")).isSameAs(ru);
+        assertThat(new AssistantManuals(MANUAL, ru).forLanguage("uz-Cyrl")).isSameAs(MANUAL);
+    }
+
+    @Test
+    void bundledRussianManualMatchesUzbekIds() {
+        var uz = AssistantConfig.read(JSON, AssistantConfig.MANUAL, true);
+        var ru = AssistantConfig.read(JSON, AssistantConfig.MANUAL_RU, false);
+        var ids = uz.stream().collect(java.util.stream.Collectors.toMap(AssistantManual.Entry::id, x -> x));
+        assertThat(ru).isNotEmpty().allSatisfy(r -> {
+            assertThat(ids).containsKey(r.id());
+            assertThat(r.roles()).isEqualTo(ids.get(r.id()).roles());
+            assertThat(r.kind()).isEqualTo(ids.get(r.id()).kind());
+            assertThat(r.title()).isNotBlank();
+            assertThat(r.text()).isNotBlank();
+        });
+        AssistantManual base = new AssistantManual(uz);
+        AssistantManual tr = base.translated(ru);
+        assertThat(tr.translatedCount(base)).isEqualTo(ru.size());
+        assertThat(tr.search("OPERATOR", "/orders", "Где мой заказ?", 3)).isNotEmpty()
+                .allSatisfy(h -> assertThat(h.entry().roles()).contains("OPERATOR"));
+        assertThat(AssistantConfig.read(JSON, "assistant/yoq.json", false)).isEmpty();
+    }
+
+    @Test
     void fakeProviderAnswersFromManualOrSaysUnknown() {
         var fake = new FakeAssistantProvider();
         var strong = request("Yangi buyurtma qanday", MANUAL.search("OPERATOR", "/orders", "Yangi buyurtma qanday", 3));

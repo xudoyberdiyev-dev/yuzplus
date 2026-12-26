@@ -43,9 +43,54 @@ final class AssistantManual {
     private final List<List<String[]>> tokens;
 
     AssistantManual(List<Entry> entries) {
+        this(entries, entries);
+    }
+
+    /** {@code searchAlso} — har parchaga qoʻshimcha qidiruv matni (tarjimada — asl oʻzbekcha parcha, tartibi bir xil). */
+    private AssistantManual(List<Entry> entries, List<Entry> searchAlso) {
         this.entries = List.copyOf(entries);
-        this.titles = this.entries.stream().map(e -> pairs(e.title())).toList();
-        this.tokens = this.entries.stream().map(e -> pairs(e.title() + " " + e.text())).toList();
+        List<List<String[]>> t = new ArrayList<>();
+        List<List<String[]>> k = new ArrayList<>();
+        for (int i = 0; i < this.entries.size(); i++) {
+            Entry e = this.entries.get(i);
+            Entry o = searchAlso.get(i);
+            boolean same = o == e;
+            t.add(pairs(same ? e.title() : e.title() + " " + o.title()));
+            k.add(pairs(same ? e.title() + " " + e.text() : e.title() + " " + e.text() + " " + o.title() + " " + o.text()));
+        }
+        this.titles = List.copyOf(t);
+        this.tokens = List.copyOf(k);
+    }
+
+    /**
+     * YAI 2-qism: tarjima qilingan qoʻllanma (masalan, ruscha {@code assistant/manual.ru.json}). Tarjimada id boʻyicha mos parchaning
+     * faqat sarlavha va matni almashadi — rol, tur va sahifa yoʻli asl indeksdan (tarjima boshqa rolga parcha qoʻsha olmaydi).
+     * Tarjimasi yoʻq parcha oʻzbekcha qoladi; qidiruv ikkala tilda (lotincha savol ham topiladi).
+     */
+    AssistantManual translated(List<Entry> translations) {
+        Map<String, Entry> byId = new java.util.HashMap<>();
+        for (Entry t : translations) {
+            if (!t.title().isBlank() && !t.text().isBlank()) {
+                byId.putIfAbsent(t.id(), t);
+            }
+        }
+        List<Entry> out = new ArrayList<>(entries.size());
+        for (Entry e : entries) {
+            Entry t = byId.get(e.id());
+            out.add(t == null ? e : new Entry(e.id(), e.roles(), e.kind(), e.path(), t.title(), t.text()));
+        }
+        return new AssistantManual(out, entries);
+    }
+
+    /** Tarjima qilingan parchalar soni (asl indeksdan farqli). */
+    int translatedCount(AssistantManual base) {
+        int n = 0;
+        for (int i = 0; i < Math.min(entries.size(), base.entries.size()); i++) {
+            if (entries.get(i) != base.entries.get(i)) {
+                n++;
+            }
+        }
+        return n;
     }
 
     int size() {
