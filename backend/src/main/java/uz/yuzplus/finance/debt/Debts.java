@@ -19,6 +19,7 @@ import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * Mijozlar qarzi va yetkazib beruvchilar qarzi (SPEC 5.5): faqat qarz jurnalidan, muddat guruhlari bilan. Filial tanlanmasa —
@@ -178,12 +179,30 @@ class Debts {
      */
     @Transactional(readOnly = true)
     DebtReport report(Actor actor, Side side, Long branchId, boolean withManager, Long managerId, boolean noManager) {
+        return report(actor, side, branchId, withManager, managerId, noManager, null);
+    }
+
+    /**
+     * OK2: {@code zoneOperator} ≠ null ({@code clients.zoneOnly}, faqat mijozlar) — faqat shu operatorning bugungi zonalaridagi
+     * mijozlar; jamilar ham shulardan, guruh ichidagi (filiallararo) qarz koʻrsatilmaydi.
+     */
+    @Transactional(readOnly = true)
+    DebtReport report(Actor actor, Side side, Long branchId, boolean withManager, Long managerId, boolean noManager, Long zoneOperator) {
         boolean wm = withManager && side == Side.CUSTOMER;
         Long mgId = wm && !noManager ? managerId : null;
         boolean mgNone = wm && noManager;
-        boolean filtered = mgId != null || mgNone;
+        Long zoneOp = side == Side.CUSTOMER ? zoneOperator : null;
+        boolean filtered = mgId != null || mgNone || zoneOp != null;
         LocalDate today = today();
         Map<Long, Aging.Result> byParty = aging(actor, side, branchId, today);
+        if (zoneOp != null && !byParty.isEmpty()) {
+            List<Long> visible = jdbc.sql("SELECT c.id FROM counterparty c WHERE c.id IN (:ids) AND " + ClientZoneScope.predicate("c.id"))
+                    .param("ids", byParty.keySet())
+                    .param(ClientZoneScope.PARAM, zoneOp)
+                    .query(Long.class)
+                    .list();
+            byParty.keySet().retainAll(new java.util.HashSet<>(visible));
+        }
         if (byParty.isEmpty()) {
             List<GroupDebtRow> group = filtered ? List.of() : groupRows(side, branchId);
             return new DebtReport(branchId, today, Buckets.of(Aging.Result.EMPTY), List.of(), groupSum(group), group, wm ? List.of() : null,

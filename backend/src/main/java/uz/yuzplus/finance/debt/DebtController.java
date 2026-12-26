@@ -56,7 +56,8 @@ class DebtController {
             @RequestParam(required = false) Long managerId,
             @Parameter(description = "V2-M2: faqat masʼuli yoʻq mijozlar; «Yangi imkoniyatlar» oʻchiq boʻlsa eʼtiborsiz")
             @RequestParam(required = false) Boolean noManager) {
-        return debts.report(actor(), Side.CUSTOMER, branchId, features.isOn(Feature.NEW_FEATURES), managerId, Boolean.TRUE.equals(noManager));
+        return debts.report(actor(), Side.CUSTOMER, branchId, features.isOn(Feature.NEW_FEATURES), managerId, Boolean.TRUE.equals(noManager),
+                zoneScope.restrictedOperator().orElse(null)); // OK2
     }
 
     @GetMapping("/api/debts/customers/{id}/docs")
@@ -94,6 +95,7 @@ class DebtController {
     Debts.Act customerAct(@PathVariable long id, @RequestParam long branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        zoneScope.requireVisible(id); // OK2
         return debts.act(actor(), Side.CUSTOMER, branchId, id, from, to);
     }
 
@@ -114,6 +116,7 @@ class DebtController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String lang, @RequestParam(defaultValue = "true") boolean letter) {
+        zoneScope.requireVisible(id); // OK2
         return actPdf.render(actor(), Side.CUSTOMER, branchId, id, from, to, lang, letter).response();
     }
 
@@ -134,6 +137,7 @@ class DebtController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String lang, @RequestParam(defaultValue = "true") boolean letter) {
+        zoneScope.requireVisible(id); // OK2
         return actPdf.xlsxResponse(actDocs.build(actor(), Side.CUSTOMER, branchId, id, from, to, lang, null, null, null, letter));
     }
 
