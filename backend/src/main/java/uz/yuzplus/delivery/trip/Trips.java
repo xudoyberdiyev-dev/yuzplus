@@ -573,6 +573,8 @@ class Trips {
         if (notLoaded > 0) {
             throw YuzplusException.conflict("trip.notLoaded", notLoaded);
         }
+        // Kredit qulflari — barcha buyurtma va qoldiq qulflaridan oldin, saralangan tartibda
+        dispatch.lockCredit(stops.stream().map(S::orderId).toList());
         List<String> sales = new ArrayList<>();
         for (S x : stops) {
             sales.add(dispatch.ship(actor, x.orderId(), tripId));

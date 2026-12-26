@@ -4064,6 +4064,53 @@ class OrderIT {
         return new CashTrip(trip, driver, driverSession, stops, customers);
     }
 
+    /** Ikki reys bir xil mijozlarni teskari tartibda olib ketadi — parallel boshlash bir-birini kutib qolmaydi. */
+    @Test
+    void parallelTripStartsWithSharedCustomersDoNotDeadlock() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Reys parallel", "1000", 50, null, null);
+        long ca = customer(p.branchId(), "1000000");
+        long cb = customer(p.branchId(), "1000000");
+        long[][] plan = {{ca, cb}, {cb, ca}};
+        long[] trips = new long[2];
+        Cookie[] drivers = new Cookie[2];
+        for (int i = 0; i < 2; i++) {
+            drivers[i] = loginAs("DRIVER", p.branchId());
+            long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                    .query(Long.class).single();
+            long o1 = documenting(p, plan[i][0], prod, 1, 1, "DELIVERY", operator, keeper, picker);
+            long o2 = documenting(p, plan[i][1], prod, 1, 1, "DELIVERY", operator, keeper, picker);
+            long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                    .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+            trips[i] = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                    + "\",\"orderIds\":[" + o1 + "," + o2 + "]}").andExpect(status().isCreated()).andReturn());
+            for (long stop : jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t").param("t", trips[i]).query(Long.class).list()) {
+                send(post("/api/trips/" + trips[i] + "/stops/" + stop + "/load"), drivers[i], "{\"places\":1}").andExpect(status().isOk());
+            }
+        }
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            long trip = trips[i];
+            Cookie who = drivers[i];
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/trips/" + trip + "/start"), who, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(debt(ca)).isEqualTo("2000.00");
+        assertThat(debt(cb)).isEqualTo("2000.00");
+    }
+
     private long kassa(long branchId) {
         return jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
                 .param("b", branchId).param("c", "K-" + UUID.randomUUID().toString().substring(0, 8)).query(Long.class).single();
