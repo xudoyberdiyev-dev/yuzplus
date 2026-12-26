@@ -18,7 +18,7 @@ import uz.yuzplus.shared.settings.SystemSettings;
 /**
  * XV-4 (egasi 08.12.2026): brauzer sessiyasi har soʻrovda tekshiriladi.
  * <ul>
- *   <li>Mutlaq muddat — sessiya yaratilganidan {@code sessionMaxHours} soat (Sozlamalar → Xavfsizlik, standart 12) oʻtsa,
+ *   <li>Mutlaq muddat — dastlabki kirishdan (kompaniya almashtirish muddatni yangilamaydi) {@code sessionMaxHours} soat (Sozlamalar → Xavfsizlik, standart 12) oʻtsa,
  *       faollikdan qatʼi nazar bekor qilinadi (soʻrov anonim davom etadi → 401).</li>
  *   <li>Ruxsatlar — xodim rolining {@code perm_version} sessiyadagi qiymatdan farq qilsa (rol ruxsatlari yoki doirasi
  *       oʻzgargan), principal bazadan qayta oʻqiladi va sessiyaga yoziladi: ruxsat olib tashlansa — darhol kuchga kiradi.</li>
@@ -53,7 +53,8 @@ class SessionFreshnessFilter extends OncePerRequestFilter {
             return;
         }
         long maxMs = settings.intValue(SettingKey.sessionMaxHours) * 3_600_000L;
-        if (clock.millis() - session.getCreationTime() > maxMs) {
+        // yosh — dastlabki kirishdan (kompaniya almashtirilganda meros yosh bilan; {@link SessionAge})
+        if (SessionAge.ageMs(session, clock.millis()) > maxMs) {
             end(session);
             chain.doFilter(request, response);
             return;

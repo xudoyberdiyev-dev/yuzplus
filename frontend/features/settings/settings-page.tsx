@@ -49,6 +49,7 @@ import { mainBank, requisiteGaps } from "./requisites";
 import { moduleShown, useFeature } from "@/features/auth/use-feature";
 import { FeaturesSection } from "./features-section";
 import { SystemStatusSection } from "./system-status";
+import { ScreenKeysSection } from "@/features/tv/screen-keys-section";
 import { displaySetting, settingChanges, settingError, vatRateValid, type SettingKind } from "./settings-form";
 import { QueueSlaCard } from "@/features/orders/queue-sla";
 
@@ -327,6 +328,8 @@ export function SettingsPage() {
                 {sec === "PRINT" ? <PrintSection view={d} onSaved={onSaved} onFail={onFail} onRo={() => showRo("print")} /> : null}
                 {sec === "DOCS" ? <DocsSection view={d} /> : null}
                 {sec === "SEC" && d.canSecurity ? <SystemStatusSection /> : null}
+                {/* TVM-2: televizor ekranlari kalitlari — «Yangi imkoniyatlar» ortida */}
+                {sec === "SEC" && d.canSecurity && newFeatures ? <ScreenKeysSection /> : null}
                 {sec === "NEW" ? <FeaturesSection canEdit={d.canEdit} /> : null}
                 {sec === "BQ" ? (
                   <SettingRow

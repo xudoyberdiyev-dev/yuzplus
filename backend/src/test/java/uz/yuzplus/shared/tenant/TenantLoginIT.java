@@ -136,6 +136,20 @@ class TenantLoginIT {
             TenantContext.runAs(b, () -> jdbc.sql("UPDATE employee SET status = 'ACTIVE', blocked_reason = NULL WHERE id = :e")
                     .param("e", employeeB).update());
 
+            // XV-4: almashtirishda mutlaq muddat dastlabki kirishdan hisoblanadi (yangi seansga yosh oʻtadi)
+            Cookie first = login(login, newPassword);
+            jdbc.sql("UPDATE platform.spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+                    .param("ms", 11L * 3_600_000L).param("l", login).update();
+            Cookie switchedB = sessionCookie(mvc.perform(post("/api/auth/company").with(csrf()).cookie(first)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"companyId\":9902}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.company.id").value(9902))
+                    .andReturn());
+            mvc.perform(get("/api/auth/me").cookie(switchedB)).andExpect(status().isOk());
+            jdbc.sql("UPDATE platform.spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+                    .param("ms", 2L * 3_600_000L).param("l", login).update();
+            mvc.perform(get("/api/auth/me").cookie(switchedB)).andExpect(status().isUnauthorized());
+
             // B toʻxtatildi — ochiq B sessiyasi ishlamaydi; kirish 1-kompaniyaga tushadi
             jdbc.sql("UPDATE platform.company SET status = 'SUSPENDED' WHERE id = 9902").update();
             tenants.invalidate();

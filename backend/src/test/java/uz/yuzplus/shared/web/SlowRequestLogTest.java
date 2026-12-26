@@ -20,6 +20,20 @@ class SlowRequestLogTest {
     }
 
     @Test
+    void lineKeepsOnlyPatternForPathsWithLinkValues() {
+        assertThat(SlowRequestLog.line("POST", "/api/platform/password/reset/abc123", "/api/platform/password/reset/{token}", 200, 1200, null))
+                .isEqualTo("slow-request POST /api/platform/password/reset/{token} status=200 ms=1200");
+        assertThat(SlowRequestLog.line("POST", "/api/platform/invite/abc123/accept", "/api/platform/invite/{token}/accept", 200, 1200, null))
+                .isEqualTo("slow-request POST /api/platform/invite/{token}/accept status=200 ms=1200");
+        // qolip nomaʼlum — yoʻl oxiri qisqartiriladi
+        assertThat(SlowRequestLog.line("GET", "/api/platform/invite/abc123", null, 404, 1000, null))
+                .isEqualTo("slow-request GET /api/platform/invite/… status=404 ms=1000");
+        assertThat(SlowRequestLog.line("POST", "/api/platform/password/reset/abc123", null, 404, 1000, null))
+                .isEqualTo("slow-request POST /api/platform/password/reset/… status=404 ms=1000");
+        assertThat(SlowRequestLog.safeUri("/api/orders/15")).isEqualTo("/api/orders/15");
+    }
+
+    @Test
     void filtersOnlyApiAndCanBeDisabled() throws Exception {
         SlowRequestLog on = new SlowRequestLog(1000);
         assertThat(on.shouldNotFilter(new MockHttpServletRequest("GET", "/api/orders"))).isFalse();
