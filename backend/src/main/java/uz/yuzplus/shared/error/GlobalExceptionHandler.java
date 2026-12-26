@@ -46,6 +46,7 @@ public class GlobalExceptionHandler {
         if (e.refType() != null) {
             pd.setProperty("ref", Map.of("type", e.refType(), "id", e.refId()));
         }
+        e.properties().forEach(pd::setProperty);
         return pd;
     }
 

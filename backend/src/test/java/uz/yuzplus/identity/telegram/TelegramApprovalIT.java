@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -77,6 +78,9 @@ class TelegramApprovalIT {
 
     @MockitoBean
     TelegramBot bot;
+
+    @Autowired
+    uz.yuzplus.identity.company.MaintenanceGate maintenance;
 
     private record Place(long branchId, long warehouseId, long main) {}
 
@@ -256,5 +260,42 @@ class TelegramApprovalIT {
         assertThat(orderStatus(order2)).isEqualTo("REJECTED");
         assertThat(jdbc.sql("SELECT decision_reason FROM sales_order WHERE id = :id").param("id", order2).query(String.class).single())
                 .isEqualTo(TelegramApprovals.STANDARD_REJECT);
+    }
+
+    /** SA6-5: texnik ishlar davomida bot tugmalari va /start kompaniya maʼlumotiga yozmaydi (200, sabab aytiladi); oʻchirilgach — ishlaydi. */
+    @Test
+    void maintenanceBlocksBotActions() throws Exception {
+        when(bot.enabled()).thenReturn(true);
+        when(bot.send(anyLong(), any(), any())).thenReturn(Optional.of(56L));
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId()).cookie();
+        Session director = loginAs("DIRECTOR", null);
+        long c = customer(p.branchId());
+        long a = product(p);
+        long dChat = 8_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
+        start(dChat, link(director.cookie()));
+        long order = submitted(p, c, a, operator);
+        String code = link(director.cookie());
+        try {
+            jdbc.sql("""
+                    INSERT INTO platform.maintenance (starts_at, ends_at, message_latn, created_by)
+                    SELECT now() - interval '1 minute', now() + interval '30 minutes', 'Texnik', min(id) FROM platform.account""").update();
+            maintenance.invalidate();
+            press(dChat, "oa:" + order);
+            press(dChat, "ka:" + Long.MAX_VALUE);
+            start(dChat + 1, code);
+            assertThat(orderStatus(order)).isEqualTo("PENDING_APPROVAL");
+            assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'order.approve.telegram' AND entity_id = :id")
+                    .param("id", String.valueOf(order)).query(Long.class).single()).isZero();
+            verify(bot, times(2)).answer(eq("cb" + dChat), contains("texnik ishlar"));
+            verify(bot).send(eq(dChat + 1), contains("texnik ishlar"), any());
+            assertThat(jdbc.sql("SELECT count(*) FROM employee_telegram WHERE chat_id = :c").param("c", dChat + 1).query(Long.class).single())
+                    .isZero();
+        } finally {
+            jdbc.sql("DELETE FROM platform.maintenance").update();
+            maintenance.invalidate();
+        }
+        press(dChat, "oa:" + order);
+        assertThat(orderStatus(order)).isEqualTo("QUEUED");
     }
 }

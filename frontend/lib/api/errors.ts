@@ -11,6 +11,16 @@ export interface ProblemDetail {
   errors?: Record<string, string>;
   /** Xato bilan bogʻliq hujjat (masalan, takror kirim — mavjud kirim). */
   ref?: { type: string; id: number };
+  /** SA6-5: texnik ishlar (503 `maintenance.active`) — administrator matni (foydalanuvchi tilida) va davr. */
+  maintenance?: MaintenanceInfo;
+}
+
+export interface MaintenanceInfo {
+  message: string;
+  /** Ruscha matn (boʻlsa) — sahifada ikkinchi til sifatida. */
+  messageRu?: string;
+  startsAt: string;
+  endsAt: string;
 }
 
 export const FALLBACK_ERROR = "Soʻrov bajarilmadi. Sahifani yangilab, qayta urinib koʻring.";
@@ -43,6 +53,7 @@ export class ApiError extends Error {
   readonly code: string | undefined;
   readonly fieldErrors: Record<string, string>;
   readonly ref: { type: string; id: number } | undefined;
+  readonly maintenance: MaintenanceInfo | undefined;
 
   constructor(status: number, problem: ProblemDetail | undefined) {
     super(problem?.detail || problem?.title || fallbackErrorText());
@@ -51,6 +62,7 @@ export class ApiError extends Error {
     this.code = problem?.code;
     this.fieldErrors = problem?.errors ?? {};
     this.ref = problem?.ref;
+    this.maintenance = problem?.code === "maintenance.active" ? problem.maintenance : undefined;
   }
 
   get isUnauthorized() {
