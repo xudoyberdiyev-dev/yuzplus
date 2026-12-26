@@ -136,6 +136,7 @@ jobs:
   e2e-group:
     # 26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi (230+ test) — ikki parallel guruh (playwright.config.ts → E2E_GROUP):
     # «zanjir» — first-run + roles-chain + ssenariy-* + zv-role-sweep; «boshqa» — first-run + roles-chain + qolganlari.
+    # «pul» — first-run + ssenariy-8 (Pul nazorati fon tekshiruvini ≤ 15 daqiqa kutadi; zanjir 25 daqiqadan oshmasin).
     # Har guruh oʻz toza bazasida (alohida runner). Playwright --shard ishlatilmaydi: fayllar bir-biriga bogʻliq (first-run → …).
     name: E2E (${{ matrix.group }})
     # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
@@ -145,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [zanjir, boshqa]
+        group: [zanjir, boshqa, pul]
     services:
       postgres:
         image: postgres:18-alpine

@@ -12,17 +12,22 @@ process.env.E2E_RUN_DAY ??= tashkentDay();
  * CI e2e ikki parallel guruhga boʻlingan (26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi). Har guruh oʻz toza bazasida
  * `first-run` va `roles-chain` dan boshlaydi (kompaniya, CEO paroli, rol xodimlari), keyin:
  *  - `zanjir` — sinovchi ssenariylari (`ssenariy-*`, bir-biriga bogʻliq, alifbo tartibida) va `zv-role-sweep` (vaqt muvozanati uchun);
- *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas).
+ *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas);
+ *  - `pul` — 8-ssenariy («Pul nazorati»): fon tekshiruvini (har 15 daqiqada) kutadi — «zanjir» 25 daqiqadan oshmasligi uchun alohida
+ *    (oʻz xodimlari va maʼlumotini yaratadi, faqat `first-run` kerak).
  * `E2E_GROUP` berilmasa (mahalliy) — hamma fayl, avvalgidek.
  */
 const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
 const CHAIN_FILES = /\/(ssenariy-[^/]*|zv-role-sweep)\.spec\.ts$/;
+const MONEY_FILES = /\/ssenariy-8-pul-nazorati\.spec\.ts$/;
+const FIRST_RUN = /\/first-run\.spec\.ts$/;
 const group = process.env.E2E_GROUP;
-if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa") {
-  throw new Error(`E2E_GROUP notoʻgʻri: «${group}». Ruxsat etilgan: zanjir, boshqa (yoki boʻsh — hamma fayl).`);
+if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa" && group !== "pul") {
+  throw new Error(`E2E_GROUP notoʻgʻri: «${group}». Ruxsat etilgan: zanjir, boshqa, pul (yoki boʻsh — hamma fayl).`);
 }
-const groupMatch: RegExp[] | undefined = group === "zanjir" ? [BASE_FILES, CHAIN_FILES] : undefined;
-const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES] : undefined;
+const groupMatch: RegExp[] | undefined =
+  group === "zanjir" ? [BASE_FILES, CHAIN_FILES] : group === "pul" ? [FIRST_RUN, MONEY_FILES] : undefined;
+const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES] : group === "zanjir" ? [MONEY_FILES] : undefined;
 
 export default defineConfig({
   testDir: "./e2e",
