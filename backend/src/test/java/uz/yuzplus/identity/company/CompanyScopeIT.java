@@ -383,7 +383,8 @@ class CompanyScopeIT {
                         .content("{\"companyId\":" + t.companyId() + "}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        return cookie(r);
+        // joriy kompaniyaning oʻzi — seans oʻzgarmaydi (yangi cookie yoʻq)
+        return r.getResponse().getHeaders("Set-Cookie").stream().anyMatch(h -> h.startsWith("YUZPLUS_SESSION=")) ? cookie(r) : session;
     }
 
     private static Cookie cookie(MvcResult r) {

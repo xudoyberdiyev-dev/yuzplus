@@ -55,10 +55,27 @@ public class SlowRequestLog extends OncePerRequestFilter {
         }
     }
 
+    /** Yoʻl oʻzgaruvchisida maxfiy qiymat (taklif / parol tiklash havolasi) — haqiqiy manzil logga yozilmaydi, faqat qolip. */
+    private static final java.util.regex.Pattern SECRET_VARIABLE =
+            java.util.regex.Pattern.compile("\\{[^}]*(token|secret)[^}]*}", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Qolip nomaʼlum boʻlsa (masalan, 404): maxfiy qiymatli yoʻllar qisqartiriladi. */
+    private static final String[] SECRET_SEGMENTS = {"/invite/", "/password/reset/"};
+
+    static String safeUri(String uri) {
+        for (String seg : SECRET_SEGMENTS) {
+            int i = uri.indexOf(seg);
+            if (i >= 0 && uri.length() > i + seg.length()) {
+                return uri.substring(0, i + seg.length()) + "…";
+            }
+        }
+        return uri;
+    }
+
     /** Log qatori: {@code slow-request GET /api/orders/{id} uri=/api/orders/15 status=200 ms=1530 user=operator1}. */
     static String line(String method, String uri, String pattern, int status, long ms, String user) {
-        StringBuilder sb = new StringBuilder("slow-request ").append(method).append(' ').append(pattern == null ? uri : pattern);
-        if (pattern != null && !pattern.equals(uri)) {
+        StringBuilder sb = new StringBuilder("slow-request ").append(method).append(' ').append(pattern == null ? safeUri(uri) : pattern);
+        if (pattern != null && !pattern.equals(uri) && !SECRET_VARIABLE.matcher(pattern).find()) {
             sb.append(" uri=").append(uri);
         }
         sb.append(" status=").append(status).append(" ms=").append(ms);
