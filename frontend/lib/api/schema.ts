@@ -26410,20 +26410,41 @@ export interface components {
         TvAttention: {
             /**
              * Format: int32
+             * @description Kalit yaratuvchisi tasdigʻini kutayotgan hujjatlar (Direktor bosh sahifasi «Tasdigʻingizni kutmoqda» qoidasi)
+             */
+            approvals: number;
+            /**
+             * Format: int32
              * @description Kechikish chegarasi (kun)
              */
             lateDays: number;
             /** Format: int32 */
             lateOrders: number;
-            overdueDebt: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Qarzi muddatidan oʻtgan mijozlar soni
+             */
             overdueCustomers: number;
-            /** Format: int32 */
-            approvals: number;
+            overdueDebt: string;
         };
         TvBestBranch: {
             name: string;
             sales: string;
+        };
+        /** @description Bugun kelgan pul hisob turi boʻyicha: naqd (kassa), bank, karta (terminal) */
+        TvCollected: {
+            bank: string;
+            card: string;
+            cash: string;
+        };
+        /** @description Bugungi reyslar: yetkazilgan (toʻliq yoki qisman) manzillar / jami manzillar; yoʻldagi haydovchilar */
+        TvDelivery: {
+            /** Format: int32 */
+            delivered: number;
+            /** Format: int32 */
+            driversOnRoad: number;
+            /** Format: int32 */
+            total: number;
         };
         TvInfo: {
             branchName?: string;
@@ -26448,15 +26469,15 @@ export interface components {
             /** @description Faqat butun kompaniya ekranida */
             bestBranch?: components["schemas"]["TvBestBranch"];
             branchName?: string;
+            collectedBy: components["schemas"]["TvCollected"];
             collectedToday: string;
+            delivery: components["schemas"]["TvDelivery"];
             month: components["schemas"]["TvMonthPlan"];
             /** Format: date-time */
             now: string;
             sales: components["schemas"]["TvSales"];
             /** Format: date */
             today: string;
-            collectedBy: components["schemas"]["TvCollected"];
-            delivery: components["schemas"]["TvDelivery"];
         };
         TvMonthPlan: {
             /** Format: int32 */
@@ -26469,6 +26490,15 @@ export interface components {
             /** @description Reja yoʻq — null */
             plan?: string;
             sales: string;
+        };
+        /** @description Bugun yigʻilgan va berilgan vaqti (pick_minutes) boʻlganlardan oʻz vaqtida tugagani — Ishchilar hisoboti bilan bir qoida */
+        TvOnTime: {
+            /** Format: int32 */
+            measured: number;
+            /** Format: int32 */
+            onTime: number;
+            /** Format: int32 */
+            pct: number;
         };
         TvPickRow: {
             customer: string;
@@ -26520,6 +26550,8 @@ export interface components {
             marking: number;
             /** Format: date-time */
             now: string;
+            /** @description Bugun vaqti belgilangan yigʻish boʻlmasa — null */
+            onTime?: components["schemas"]["TvOnTime"];
             /** Format: int32 */
             pickedToday: number;
             /** Format: int32 */
@@ -26532,7 +26564,6 @@ export interface components {
             queued: number;
             /** Format: date */
             today: string;
-            onTime?: components["schemas"]["TvOnTime"];
         };
         /** @description Interfeys uchun chegaralar (barcha kirgan xodimlarga) */
         UiThresholds: {
@@ -27354,27 +27385,6 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
-        };
-        TvOnTime: {
-            /** Format: int32 */
-            measured: number;
-            /** Format: int32 */
-            onTime: number;
-            /** Format: int32 */
-            pct: number;
-        };
-        TvCollected: {
-            bank: string;
-            card: string;
-            cash: string;
-        };
-        TvDelivery: {
-            /** Format: int32 */
-            delivered: number;
-            /** Format: int32 */
-            driversOnRoad: number;
-            /** Format: int32 */
-            total: number;
         };
     };
     responses: never;
