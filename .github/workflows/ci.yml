@@ -133,12 +133,19 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  e2e:
-    name: E2E (Playwright, backend + frontend)
+  e2e-group:
+    # 26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi (230+ test) — ikki parallel guruh (playwright.config.ts → E2E_GROUP):
+    # «zanjir» — first-run + roles-chain + ssenariy-* + zv-role-sweep; «boshqa» — first-run + roles-chain + qolganlari.
+    # Har guruh oʻz toza bazasida (alohida runner). Playwright --shard ishlatilmaydi: fayllar bir-biriga bogʻliq (first-run → …).
+    name: E2E (${{ matrix.group }})
     # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [zanjir, boshqa]
     services:
       postgres:
         image: postgres:18-alpine
@@ -207,6 +214,8 @@ jobs:
         run: timeout 240 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
       - name: E2E testlar
         working-directory: frontend
+        env:
+          E2E_GROUP: ${{ matrix.group }}
         run: pnpm e2e
       - name: Loglar
         if: failure()
@@ -218,7 +227,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.group }}
           path: |
             frontend/playwright-report
             frontend/test-results
+
+  e2e:
+    # Agregat: eski check nomi («E2E (Playwright, backend + frontend)») saqlanadi — ikkala guruh yashil boʻlishi shart
+    name: E2E (Playwright, backend + frontend)
+    if: ${{ always() && github.event_name != 'push' }}
+    needs: e2e-group
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Guruhlar natijasi
+        run: |
+          echo "e2e-group: ${{ needs.e2e-group.result }}"
+          test "${{ needs.e2e-group.result }}" = "success"
