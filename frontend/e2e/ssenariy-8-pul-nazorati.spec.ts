@@ -44,6 +44,7 @@ const RECEIVER = "Laziz Nazoratov";
 
 const KEEPER = { login: "keeper.s8", first: "Komil", last: "Sakkizov", role: "WAREHOUSE_MANAGER", phone: "918880001" };
 const PICKER = { login: "picker.s8", first: "Pirmat", last: "Sakkizov", role: "PICKER", phone: "918880002" };
+const MARKER = { login: "marker.s8", first: "Malohat", last: "Sakkizova", role: "MARKER", phone: "918880005" };
 const CASHIER = { login: "cashier.s8", first: "Kamola", last: "Sakkizova", role: "CASHIER", phone: "918880003" };
 const DIRECTOR = { login: "director.s8", first: "Doniyor", last: "Sakkizov", role: "DIRECTOR", phone: "918880004" };
 
@@ -249,7 +250,7 @@ function orderBody(i: Ids, qty: number, discountPct?: string) {
   };
 }
 
-/** Navbatdagi «Oʻzi olib ketadi» buyurtma: vaqt → yigʻish → tekshiruv → yuk xati (LOADING). Mahsulot markirovkasiz. */
+/** Navbatdagi «Oʻzi olib ketadi» buyurtma: vaqt → yigʻish → (markirovka) → tekshiruv → yuk xati (LOADING). */
 async function toLoading(c: Api, i: Ids, orderId: number) {
   const keeper = await as(KEEPER.login, PASSWORD);
   await keeper.post(`/api/orders/${orderId}/time`, { pickMinutes: 15, markMinutes: 10 });
@@ -262,7 +263,14 @@ async function toLoading(c: Api, i: Ids, orderId: number) {
   await pk.post(`/api/orders/${orderId}/pick/finish`, { lines: picking.lines.map((l) => ({ lineId: l.id })) });
   await pk.dispose();
   const after = await keeper.get<Order>(`/api/orders/${orderId}`);
-  expect(after.status, "markirovkasiz mahsulot — tekshiruvga").not.toBe("MARKING");
+  if (after.status === "MARKING") {
+    // Markirovka bosqichi kompaniya sozlamasiga koʻra (markirovkasiz mahsulotda ham) — kodsiz tasdiqlanadi
+    const mk = await as(MARKER.login, PASSWORD);
+    const work = await mk.post<{ unmarkedLines: { lineId: number }[] }>(`/api/marking/orders/${orderId}/start`);
+    await mk.post(`/api/marking/orders/${orderId}/confirm`, { lineIds: work.unmarkedLines.map((l) => l.lineId) });
+    await mk.post(`/api/marking/orders/${orderId}/finish`, { verified: false });
+    await mk.dispose();
+  }
   await keeper.post(`/api/orders/${orderId}/check`, { checkedLines: after.lines.map((l) => l.id), places: 1 });
   await keeper.dispose();
   await c.post("/api/trips/pickup", { orderId });
@@ -371,6 +379,7 @@ test("Tayyorlov (CEO, API): kalit yoqiladi; xodimlar, mahsulot, kirim 20 × 8 00
   await c.post("/api/money-accounts", { branchId: b, kind: "CASH", name: KASSA_B });
   await newEmployee(c, a, KEEPER);
   await newEmployee(c, a, PICKER);
+  await newEmployee(c, a, MARKER);
   const cashier = await newEmployee(c, a, CASHIER, { cashAccountIds: [kassaA.id] });
   await c.post(`/api/money-accounts/${kassaA.id}/cashier`, { cashierId: cashier }, "put");
   await newEmployee(c, a, DIRECTOR);
