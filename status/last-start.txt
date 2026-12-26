@@ -1,1 +1,1 @@
-▶️ 100+: 19:00 sessiya boshlandi — reja: SA6-5 texnik ishlar va mijoz zona tuzatishini develop’ga qoʻshish; B — zona qoldiqlari, C — YAI, A — SA6 qoldigʻi, S — Pul nazorati ssenariysi; xavfsizlik sohasi — kompaniyalar orasidagi devor
+▶️ 100+: 00:08 sessiya boshlandi — reja: E2E kirish beqarorligi sababi, YAI xavfsizlik tuzatishi → develop; A — SA6-6b/SA7, B — AI2 qoldigʻi va zona, C — YAI 2-qism, D — reliz 01.01 mashq hujjati; xavfsizlik sohasi — pul va tasdiqni chetlab oʻtish
