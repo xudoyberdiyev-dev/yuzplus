@@ -4,6 +4,7 @@ import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,6 +50,14 @@ class NotificationStream {
         t.setDaemon(true);
         return t;
     });
+
+    /** SA6-5: texnik ishlar yoqilsa ochiq ulanishlar yopiladi (qayta ulanish kirish filtrida 503 oladi). */
+    private volatile uz.yuzplus.shared.maintenance.MaintenanceStatus maintenance;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setMaintenance(uz.yuzplus.shared.maintenance.MaintenanceStatus maintenance) {
+        this.maintenance = maintenance;
+    }
 
     @PreDestroy
     void shutdown() {
@@ -138,11 +147,28 @@ class NotificationStream {
     /** Proksi va brauzer ulanishni uzib qo'ymasligi uchun; uzilgan ulanishlar shu yerda tozalanadi. */
     @Scheduled(fixedDelay = 25_000, initialDelay = 25_000)
     void heartbeat() {
+        uz.yuzplus.shared.maintenance.MaintenanceStatus m = maintenance;
+        if (m != null && m.maintenanceActive()) {
+            closeAll();
+            return;
+        }
         try {
             sender.execute(() -> emitters.forEach((id, set) -> set.forEach(e -> send(id, e, SseEmitter.event().comment("ping")))));
         } catch (RuntimeException ex) {
             log.debug("SSE ping yuborilmadi", ex);
         }
+    }
+
+    /** Barcha ochiq ulanishlarni yopish (texnik ishlar). */
+    void closeAll() {
+        emitters.forEach((id, set) -> List.copyOf(set).forEach(e -> {
+            remove(id, e);
+            try {
+                e.complete();
+            } catch (Exception ignored) {
+                // allaqachon yopilgan
+            }
+        }));
     }
 
     /** Testlar uchun: navbatdagi barcha yuborishlar tugashini kutadi. */

@@ -106,5 +106,8 @@
     "failed": "Муаммо юборилмади",
     "networkFailed": "Сервер билан алоқа йўқ. Интернетни текшириб, қайта юборинг."
   },
-  "announcementClose": "Эълонни ёпиш"
+  "announcementClose": "Эълонни ёпиш",
+  "maintenanceTitle": "Тизимда техник ишлар олиб борилмоқда",
+  "maintenanceTitleRu": "В системе ведутся технические работы",
+  "maintenanceRetry": "Қайта уриниш"
 }

@@ -47,6 +47,6 @@ public class CurrentPasswordCheck {
                 .param("id", employeeId)
                 .query(String.class)
                 .optional()
-                .orElse("employee:?:" + employeeId);
+                .orElse("employee:" + uz.yuzplus.shared.tenant.TenantContext.effective().schema() + ":" + employeeId);
     }
 }

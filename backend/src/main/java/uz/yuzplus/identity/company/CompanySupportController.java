@@ -91,7 +91,8 @@ class CompanySupportController {
 
     /** Daqiqalik (xodim) va kunlik (kompaniya) chegara — oshsa 429. */
     private void limit(String bucket, Actor a, int perMinute, boolean messages) {
-        if (!limits.tryAcquire(bucket, String.valueOf(a.employeeId()), perMinute) || support.companyDailyExceeded(company(), messages)) {
+        // xodim id lari kompaniyalar orasida takrorlanadi — kalitda kompaniya ham
+        if (!limits.tryAcquire(bucket, company() + ":" + a.employeeId(), perMinute) || support.companyDailyExceeded(company(), messages)) {
             throw new YuzplusException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "support.tooMany");
         }
     }

@@ -59,13 +59,17 @@ public class TelegramApprovals implements TelegramNotifier {
     private final TransactionTemplate tx;
 
     private final PlatformDirectory directory;
+    private final uz.yuzplus.identity.company.MaintenanceGate maintenance;
+    private final uz.yuzplus.shared.text.Texts texts;
 
     TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders,
             org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks, Clock clock,
             @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
             TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses,
-            PlatformDirectory directory) {
+            PlatformDirectory directory, uz.yuzplus.identity.company.MaintenanceGate maintenance, uz.yuzplus.shared.text.Texts texts) {
         this.directory = directory;
+        this.texts = texts;
+        this.maintenance = maintenance;
         this.tx = tx;
         this.cashCloses = cashCloses;
         this.jdbc = jdbc;
@@ -301,6 +305,21 @@ public class TelegramApprovals implements TelegramNotifier {
     /** Telegram yangilanishi (update): /start &lt;kod&gt; yoki tugma bosilishi. */
     void handle(JsonNode update) {
         JsonNode cb = update.path("callback_query");
+        // SA6-5: texnik ishlar davomida kompaniya maʼlumotiga hech narsa yozilmaydi (tugma, /start). Javob 200 qoladi —
+        // aks holda Telegram yangilanishni qayta-qayta yuboradi; foydalanuvchiga sabab va muddat aytiladi.
+        Optional<uz.yuzplus.identity.company.MaintenanceGate.Window> off = maintenance.active();
+        if (off.isPresent()) {
+            String text = maintenanceText(off.get());
+            if (!cb.isMissingNode() && !cb.isNull()) {
+                bot.answer(cb.path("id").asString(""), text);
+            } else {
+                long chat = update.path("message").path("chat").path("id").asLong(0);
+                if (chat != 0) {
+                    bot.send(chat, text, null);
+                }
+            }
+            return;
+        }
         if (!cb.isMissingNode() && !cb.isNull()) {
             callback(cb);
             return;
@@ -315,6 +334,12 @@ public class TelegramApprovals implements TelegramNotifier {
                     : TenantContext.callAs(r.tenant().get(), () -> tx.execute(s -> link(chat, msg.path("from").path("username").asString(""), r.rest())));
             bot.send(chat, reply, null);
         }
+    }
+
+    /** Bot xabarlari — oʻzbekcha (lotin), {@code Texts.UZ}. */
+    private String maintenanceText(uz.yuzplus.identity.company.MaintenanceGate.Window w) {
+        return texts.get("maintenance.telegram", java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+                .withZone(java.time.ZoneId.of("Asia/Tashkent")).format(w.endsAt()));
     }
 
     /** SA0-3 (7a-15): kod / tugma maʼlumoti → kompaniya. Prefikssiz — 1-kompaniya (eski xabarlar ham ishlaydi). */

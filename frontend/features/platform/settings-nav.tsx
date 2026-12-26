@@ -1,22 +1,23 @@
 "use client";
 
-import { FileText, Megaphone, type LucideIcon } from "lucide-react";
+import { FileText, Megaphone, Wrench, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/cn";
 
-export type SettingsSection = "announcements" | "templates";
+export type SettingsSection = "announcements" | "maintenance" | "templates";
 
 const ITEMS: [SettingsSection, string, LucideIcon][] = [
   ["announcements", "/admin/settings/announcements", Megaphone],
+  ["maintenance", "/admin/settings/maintenance", Wrench],
   ["templates", "/admin/settings/templates", FileText],
 ];
 
 /**
  * «Sozlamalar» ichki menyusi (dizayn «Sozlamalar»: chapda boʻlimlar, 1440 px da 220 px ustun; telefonda — gorizontal).
- * Texnik ishlar rejimi va Hujjat versiyalari — keyingi qismlarda (SA6-5, SA6-6) qoʻshiladi.
+ * Hujjat versiyalari — keyingi qismda (SA6-6) qoʻshiladi.
  */
 export function SettingsLayout({ active, children }: { active: SettingsSection; children: ReactNode }) {
   const t = useTranslations("platform");
@@ -34,7 +35,7 @@ export function SettingsLayout({ active, children }: { active: SettingsSection; 
             )}
           >
             <Icon icon={icon} size={16} className={key === active ? "text-primary-button" : "text-text-secondary"} />
-            {t(key === "announcements" ? "annNav" : "tplTitle")}
+            {t(key === "announcements" ? "annNav" : key === "maintenance" ? "mtNav" : "tplTitle")}
           </Link>
         ))}
       </nav>
