@@ -292,9 +292,9 @@ describe("egasiz yozuvlar: «Men yaratganman — yuborish» / «Oʻchirish»", (
     p.state.me = 7;
     p.list.reset();
     const snapshot = structuredClone(io.files[ORPHANS_FILE]);
-    await claimOrphans(io, targets);
+    assert.equal(await claimOrphans(io, targets), 2); // xatolar roʻyxati sessiyasiz yuklanmagan — egasizlarda faqat navbat
     io.files[ORPHANS_FILE] = snapshot; // egasizlar fayli tozalanmay qolgan (uzilish)
-    await claimOrphans(io, targets);
+    assert.equal(await claimOrphans(io, targets), 0, "qayta qoʻshilmadi — soni ham 0");
     assert.equal((io.files["oflayn-navbat.json"] as Item[]).length, 2);
     assert.equal(await orphanCount(io), 0);
   });
@@ -318,5 +318,85 @@ describe("egasiz yozuvlar: «Men yaratganman — yuborish» / «Oʻchirish»", (
     assert.deepEqual(Object.keys(removed).sort(), ["oflayn-navbat.json", "oflayn-xatolar.json"]);
     assert.equal(await orphanCount(io), 0);
     assert.deepEqual(io.files["oflayn-navbat.json"], [{ id: "n1", kind: "deliver", employeeId: 7 }]);
+  });
+});
+
+/** Oʻqish/yozish har safar navbatni boʻshatadi — parallel amallar aralashadi (telefondagi asinxron fayl kabi). */
+function yieldingIo(files: Record<string, unknown> = {}): LocalIo & { files: Record<string, unknown>; failWrite?: (name: string) => boolean } {
+  const io: LocalIo & { files: Record<string, unknown>; failWrite?: (name: string) => boolean } = {
+    files,
+    async read<T>(name: string, fallback: T): Promise<T> {
+      await new Promise((r) => setTimeout(r, 1));
+      return name in files ? (structuredClone(files[name]) as T) : fallback;
+    },
+    async write(name: string, value: unknown): Promise<void> {
+      await new Promise((r) => setTimeout(r, 1));
+      if (io.failWrite?.(name)) throw new Error("ilova yopildi");
+      files[name] = structuredClone(value);
+    },
+  };
+  return io;
+}
+
+describe("poyga: yuklanmagan navbatda rewrite va parallel load()+add()", () => {
+  it("add yozuvi yoʻqolmaydi, rewrite ham qoʻllanadi (rewrite turli paytda boshlansa ham)", async () => {
+    for (const delay of [0, 1, 2, 3, 4, 5, 6, 8]) {
+      const io = yieldingIo({
+        "oflayn-navbat.json": [{ id: "a", kind: "deliver", employeeId: 7 }],
+        [FORMAT_MARKER]: { "oflayn-navbat.json": 1 },
+      });
+      const p = phone(io);
+      p.state.me = 7;
+      const adding = p.list.load().then(() => p.list.add({ id: "b", kind: "photo" }));
+      await new Promise((r) => setTimeout(r, delay));
+      const removing = p.list.rewrite((xs) => xs.filter((x) => x.id !== "a"));
+      await Promise.all([adding, removing]);
+      const fresh = phone(io);
+      fresh.state.me = 7;
+      assert.deepEqual(await fresh.list.load(), [{ id: "b", kind: "photo", employeeId: 7 }], `kechikish ${delay} ms`);
+    }
+  });
+
+  it("bir nechta parallel add + rewrite — hammasi faylda", async () => {
+    const io = yieldingIo({ [FORMAT_MARKER]: { "oflayn-navbat.json": 1 } });
+    const p = phone(io);
+    p.state.me = 7;
+    await Promise.all([
+      p.list.add({ id: "1", kind: "deliver" }),
+      p.list.rewrite((xs) => xs),
+      p.list.add({ id: "2", kind: "deliver" }),
+      p.list.rewrite((xs) => xs),
+      p.list.add({ id: "3", kind: "deliver" }),
+    ]);
+    const ids = (io.files["oflayn-navbat.json"] as Item[]).map((x) => x.id).sort();
+    assert.deepEqual(ids, ["1", "2", "3"]);
+  });
+});
+
+describe("koʻchirish uzilsa (belgi yozilmay ilova yopildi)", () => {
+  it("keyingi ishga tushishda egasizlar takror qoʻshilmaydi", async () => {
+    const io = yieldingIo({ "oflayn-navbat.json": [{ id: "1", kind: "deliver" }, { id: "2", kind: "photo" }] });
+    io.failWrite = (name) => name === "oflayn-navbat.json"; // egasizlar yozildi, navbat va belgi — yoʻq
+    const first = phone(io);
+    await assert.rejects(first.list.load());
+    assert.equal(await orphanCount(io), 2);
+    io.failWrite = undefined;
+    const second = phone(io); // qayta ishga tushish
+    assert.deepEqual(await second.list.load(), []);
+    assert.equal(await orphanCount(io), 2, "takrorlanmadi");
+    assert.deepEqual(io.files[FORMAT_MARKER], { "oflayn-navbat.json": 1 });
+  });
+
+  it("qabul qilish: roʻyxatda bir xil key ikki marta boʻlsa ham navbatga bir marta, soni haqiqiy", async () => {
+    const io = memoryIo({
+      [FORMAT_MARKER]: { "oflayn-navbat.json": 1 },
+      [ORPHANS_FILE]: { "oflayn-navbat.json": [{ id: "x", kind: "deliver" }, { id: "x", kind: "deliver" }, { id: "y", kind: "photo" }] },
+    });
+    const p = phone(io);
+    p.state.me = 7;
+    assert.equal(await claimOrphans(io, [orphanTarget(p.list, (x) => x.id)]), 2);
+    await p.flush();
+    assert.deepEqual(p.sent, [{ id: "x", as: 7 }, { id: "y", as: 7 }], "ikki marta yuborilmadi");
+    assert.equal(await orphanCount(io), 0);
   });
 });

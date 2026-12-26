@@ -1,3 +1,4 @@
+import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
 import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, type LocalIo, type OrphanTarget } from "./owned-list";
@@ -154,8 +155,7 @@ export async function enqueue(action: QueuedAction): Promise<void> {
           ? { ...action, uris: await Promise.all(action.uris.map(keep)) }
           : action;
   try {
-    const n = (await load()).length;
-    await queue.add({ ...a, id: `${Date.now()}-${n}`, at: new Date().toISOString() });
+    await queue.add({ ...a, id: Crypto.randomUUID(), at: new Date().toISOString() });
   } catch (e) {
     // Navbatga tushmadi (sessiya shu orada tugadi) — faqat yangi nusxalar oʻchiriladi
     const before = new Set(action.kind === "driverExpense" ? action.uris : "uri" in action && action.uri ? [action.uri] : []);

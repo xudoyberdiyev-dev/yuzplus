@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { api, ApiError } from "./api";
 import { loginErrorKind, type LoginErrorKind } from "./api-errors";
+import { runLogout, type LogoutOptions } from "./logout-core";
 import { clearPin } from "./pin-store";
 import type { components } from "./api-schema";
 import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
@@ -113,15 +114,13 @@ export async function hasSession(): Promise<boolean> {
   return (await getToken()) !== null;
 }
 
-/** Chiqish: server tokenni bekor qiladi (internet boʻlmasa ham telefondagi maʼlumot oʻchiriladi). */
-export async function logout(): Promise<void> {
-  await unregisterPush();
-  try {
-    await api("/api/mobile/auth/logout", { method: "POST" });
-  } catch {
-    // tarmoq yoʻq yoki token allaqachon yaroqsiz — baribir mahalliy tozalaymiz
-  }
-  await clearSession();
-  await clearPin();
-  await wipeLocal();
+/**
+ * Chiqish: server tokenni bekor qiladi (internet boʻlmasa ham mahalliy sessiya tozalanadi).
+ * Oflayn navbat faqat {@code wipe: true} da (aniq «Chiqish», tasdiq bilan) oʻchiriladi; PIN yoʻlida saqlanadi.
+ */
+export function logout(opts: LogoutOptions = {}): Promise<void> {
+  return runLogout(
+    { unregisterPush, revoke: () => api("/api/mobile/auth/logout", { method: "POST" }), clearSession, clearPin, wipeLocal },
+    opts,
+  );
 }

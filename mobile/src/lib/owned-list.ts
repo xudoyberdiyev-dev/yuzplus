@@ -109,8 +109,17 @@ export class OwnedList<T> {
     if (marker[this.file]) return raw;
     const { items, orphans } = migrateLegacy(raw, me, this.access);
     if (orphans.length > 0) {
+      // Oldingi koʻchirish belgi yozilmay uzilgan boʻlsa, xuddi shu egasizlar allaqachon qoʻshilgan — takrorlanmaydi
       const all = await this.io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
-      await this.io.write(ORPHANS_FILE, { ...all, [this.file]: [...(all[this.file] ?? []), ...orphans] });
+      const prev = all[this.file] ?? [];
+      const seen = new Set(prev.map((x) => JSON.stringify(x)));
+      const fresh = orphans.filter((x) => {
+        const k = JSON.stringify(x);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      if (fresh.length > 0) await this.io.write(ORPHANS_FILE, { ...all, [this.file]: [...prev, ...fresh] });
     }
     if (raw.length > 0) await this.io.write(this.file, items);
     await this.io.write(FORMAT_MARKER, { ...marker, [this.file]: 1 });
@@ -118,7 +127,12 @@ export class OwnedList<T> {
   }
 
   /** Faylga: joriy xodimniki + boshqalarniki (begona yozuv hech qachon jimgina oʻchmaydi). Yuklanmagan — yozilmaydi. */
-  async save(): Promise<void> {
+  save(): Promise<void> {
+    return serial(this.io, () => this.writeLoaded());
+  }
+
+  /** Faqat {@link serial} ichida: yozish paytidagi holat (oraliqda qoʻshilgan yozuv ham) faylga tushadi. */
+  private async writeLoaded(): Promise<void> {
     if (this.mine === null) return;
     await this.io.write(this.file, [...this.mine, ...this.foreign]);
   }
@@ -144,29 +158,50 @@ export class OwnedList<T> {
    * oʻqilgan/tozalangan boʻlsa ham (masalan, serverga yetgan yozuvni olib tashlash yoki yaratilgan chiqim id’sini eslab qolish).
    * Yuklanmagan boʻlsa — fayl toʻgʻridan-toʻgʻri oʻzgaradi va keyingi {@link load} uni qayta oʻqiydi.
    */
-  async rewrite(fn: (items: T[]) => T[]): Promise<void> {
-    if (this.mine !== null) {
-      this.mine.splice(0, this.mine.length, ...fn(this.mine));
-      this.foreign = fn(this.foreign);
-      await this.save();
-      return;
-    }
-    const raw = await this.io.read<T[]>(this.file, []);
-    await this.io.write(this.file, fn(raw));
-    this.reset(); // shu orada boshlangan oʻqish eski holatni olmasin
+  rewrite(fn: (items: T[]) => T[]): Promise<void> {
+    // Oʻqish-oʻzgartirish-yozish bitta navbatda (koʻchirish va save bilan) — parallel load()+add() yozuvi yoʻqolmaydi
+    return serial(this.io, async () => {
+      if (this.mine !== null) {
+        this.mine.splice(0, this.mine.length, ...fn(this.mine));
+        this.foreign = fn(this.foreign);
+        await this.writeLoaded();
+        return;
+      }
+      const raw = await this.io.read<T[]>(this.file, []);
+      await this.io.write(this.file, fn(raw));
+      const loaded = this.mine as T[] | null; // await davomida yuklangan boʻlishi mumkin
+      if (loaded !== null) {
+        // Shu orada navbat (oʻzgartirishdan oldingi fayldan) yuklandi va unga qoʻshilgan boʻlishi mumkin —
+        // tashlab yubormaymiz: oʻzgartirish xotiradagiga ham qoʻllanadi va qayta yoziladi.
+        loaded.splice(0, loaded.length, ...fn(loaded));
+        this.foreign = fn(this.foreign);
+        await this.writeLoaded();
+        return;
+      }
+      this.reset(); // shu orada boshlangan oʻqish eski holatni olmasin
+    });
   }
 
   /**
    * Egasiz yozuvlarni joriy xodim oʻz zimmasiga oladi («Men yaratganman»): ular unga bogʻlanib navbatga qoʻshiladi.
-   * {@code key} boʻyicha allaqachon bor yozuv takrorlanmaydi. Sessiya yoʻq — {@link SessionGoneError}.
+   * {@code key} boʻyicha allaqachon bor (yoki roʻyxatda ikki marta kelgan) yozuv takrorlanmaydi.
+   * Qaytaradi: haqiqatan qoʻshilganlar soni. Sessiya yoʻq — {@link SessionGoneError}.
    */
-  async adopt(items: readonly T[], key: (item: T) => string): Promise<void> {
+  async adopt(items: readonly T[], key: (item: T) => string): Promise<number> {
     const list = await this.load();
     const me = await this.me();
     if (this.mine !== list || me === null || me !== this.owner) throw new SessionGoneError();
     const have = new Set([...list, ...this.foreign].map(key));
-    for (const it of items) if (!have.has(key(it))) list.push(this.access.assign(it, me));
+    let added = 0;
+    for (const it of items) {
+      const k = key(it);
+      if (have.has(k)) continue;
+      have.add(k);
+      list.push(this.access.assign(it, me));
+      added++;
+    }
     await this.save();
+    return added;
   }
 
   /** Telefondagi jami (joriy + boshqa xodimlarniki), sessiyasiz ham. */
@@ -178,7 +213,10 @@ export class OwnedList<T> {
   /** Aniq chiqishda: hammasi (boshqa xodimlarniki ham) oʻchiriladi. */
   async wipe(): Promise<void> {
     this.reset();
-    await this.io.write(this.file, []);
+    await serial(this.io, async () => {
+      this.reset();
+      await this.io.write(this.file, []);
+    });
   }
 }
 
@@ -189,7 +227,7 @@ export async function orphanCount(io: LocalIo): Promise<number> {
 }
 
 /** Egasizlarni qabul qiladigan navbat (fayl nomi boʻyicha). */
-export type OrphanTarget = { file: string; key: (item: unknown) => string; adopt: (items: unknown[]) => Promise<void> };
+export type OrphanTarget = { file: string; key: (item: unknown) => string; adopt: (items: unknown[]) => Promise<number> };
 
 export function orphanTarget<T>(list: OwnedList<T>, key: (item: T) => string): OrphanTarget {
   return {
@@ -202,7 +240,7 @@ export function orphanTarget<T>(list: OwnedList<T>, key: (item: T) => string): O
 /**
  * Kirgandan keyin «Men yaratganman — yuborish»: egasiz yozuvlar joriy xodimga bogʻlanib oʻz navbatiga qoʻshiladi
  * va egasizlar faylidan chiqariladi (avval navbatga yoziladi, keyin chiqariladi — oraliqda uzilsa ham yoʻqolmaydi,
- * qayta bosilsa takrorlanmaydi). Qaytaradi: qabul qilingan yozuvlar soni. Sessiya yoʻq — {@link SessionGoneError}.
+ * qayta bosilsa takrorlanmaydi). Qaytaradi: navbatga haqiqatan qoʻshilgan yozuvlar soni. Sessiya yoʻq — {@link SessionGoneError}.
  */
 export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]): Promise<number> {
   const all = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
@@ -210,7 +248,7 @@ export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]
   for (const t of targets) {
     const items = all[t.file];
     if (!Array.isArray(items) || items.length === 0) continue;
-    await t.adopt(items);
+    n += await t.adopt(items);
     const done = new Set(items.map(t.key));
     await serial(io, async () => {
       const now = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
@@ -220,7 +258,6 @@ export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]
       else delete next[t.file];
       await io.write(ORPHANS_FILE, next);
     });
-    n += items.length;
   }
   return n;
 }

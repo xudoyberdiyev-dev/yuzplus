@@ -70,7 +70,7 @@ export default function Profile() {
                   confirm: t("profile.unsentConfirm"),
                   cancel: t("profile.unsentCancel"),
                 },
-                () => void logout().then(() => router.replace("/login")),
+                () => void logout({ wipe: true }).then(() => router.replace("/login")),
                 () => setBusy(false),
               );
             }}
