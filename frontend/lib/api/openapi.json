@@ -183,6 +183,9 @@
     "description" : "Kassir paneli",
     "name" : "cash-panel"
   }, {
+    "description" : "Qarz va pul nazorati (AI2)",
+    "name" : "money-alerts"
+  }, {
     "description" : "Savdo zonalari",
     "name" : "sales-zones"
   }, {
@@ -11307,6 +11310,74 @@
         },
         "summary" : "Hisob ko'chirmasi",
         "tags" : [ "cash" ]
+      }
+    },
+    "/api/money-alerts" : {
+      "get" : {
+        "description" : "Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.",
+        "operationId" : "list_43",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DEBT_OVERDUE", "CASH_UNHANDED", "BIG_DISCOUNT", "PRICE_OFF" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "NEW",
+            "enum" : [ "NEW", "ALL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qarz va pul nazorati ogohlantirishlari",
+        "tags" : [ "money-alerts" ]
+      }
+    },
+    "/api/money-alerts/{id}/seen" : {
+      "post" : {
+        "description" : "Faqat belgi — boshqa hech narsa oʻzgarmaydi; qayta bosilsa oʻzgarmaydi.",
+        "operationId" : "seen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Ogohlantirishni «Koʻrildi» deb belgilash",
+        "tags" : [ "money-alerts" ]
       }
     },
     "/api/money-transfers" : {
@@ -30775,6 +30846,87 @@
           }
         },
         "required" : [ "accountId", "amount" ]
+      },
+      "AlertList" : {
+        "type" : "object",
+        "description" : "Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlertView"
+            }
+          },
+          "newByKind" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "newTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "newByKind", "newTotal" ]
+      },
+      "AlertView" : {
+        "type" : "object",
+        "description" : "Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); pct — eng katta chegirma foizi; priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari (toʻlov tarixi)",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detectedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "DEBT_OVERDUE", "CASH_UNHANDED", "BIG_DISCOUNT", "PRICE_OFF" ]
+          },
+          "pct" : {
+            "type" : "string"
+          },
+          "priorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "subjectId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subjectName" : {
+            "type" : "string"
+          },
+          "subjectType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "branchName", "detectedAt", "id", "kind", "priorCount", "subjectId", "subjectType" ]
       },
       "AllBranchesRequest" : {
         "type" : "object",
@@ -56233,7 +56385,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -56243,11 +56395,11 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT", "BOOL", "TIME", "GRACE", "AVGP" ]
+            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT", "BOOL", "TIME", "GRACE", "AVGP", "NPCT" ]
           },
           "max" : {
             "type" : "integer",

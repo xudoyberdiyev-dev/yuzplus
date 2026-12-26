@@ -44,6 +44,12 @@ public enum SettingKey {
     cashCloseTolerance(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
     /** V2-M4-7: haydovchi javobgarligidagi pul + tasdiqlanmagan qarzlar shu summadan oshsa — yangi reys berilmaydi; 0 — oʻchiq (standart). */
     driverLimit(Section.MONEY, Kind.RSUM, Scope.DIRECTOR),
+    /** AI2-1 (egasi 23.12.2026): mijoz qarzining muddati shuncha kundan oshsa — «Toʻlamaslik xavfi» ogohlantirishi (standart 30). */
+    aiDebtOverdueDays(Section.MONEY, Kind.DAY, Scope.DIRECTOR),
+    /** AI2-1: haydovchi qoʻlidagi naqd shuncha kundan beri kassaga topshirilmagan boʻlsa — ogohlantirish (standart 1). */
+    aiCashHoldDays(Section.MONEY, Kind.DAY, Scope.DIRECTOR),
+    /** AI2-1: buyurtma qatorida chegirma shu foizdan kam boʻlmasa — «Katta chegirma» ogohlantirishi (standart 10). */
+    aiDiscountPct(Section.MONEY, Kind.NPCT, Scope.DIRECTOR),
     /** Q12-5: ishga kelish vaqti, kun boshidan daqiqa (08:00 = 480) — xodimlar hisoboti uchun. */
     workStart(Section.STAFF, Kind.TIME, Scope.DIRECTOR),
     /** Q12-5: kechikish ruxsati, daqiqa (standart 10). */
@@ -85,7 +91,9 @@ public enum SettingKey {
         /** Daqiqa, 0 ruxsat (kechikish ruxsati). */
         GRACE(0, 120),
         /** Oʻrtacha sotuv davri, oy: faqat 1 (4 hafta), 3 yoki 6. */
-        AVGP(1, 6);
+        AVGP(1, 6),
+        /** Foiz, butun son, 1–100: 0 qoidani jim oʻchirib qoʻymasin (AI2-1 katta chegirma chegarasi). */
+        NPCT(1, 100);
 
         private final long min;
         private final long max;
