@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.ErrorResponse;
+import tools.jackson.databind.exc.InvalidFormatException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.text.Texts;
 
@@ -66,7 +67,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail unreadable(HttpMessageNotReadableException e) {
-        return problem(HttpStatus.BAD_REQUEST, "error.request");
+        return problem(HttpStatus.BAD_REQUEST, fractionInWholeNumber(e) ? "error.request.wholeNumber" : "error.request");
+    }
+
+    /** Butun son (dona) maydoniga kasr son keldi — {@code spring.jackson.deserialization.accept-float-as-int: false}. */
+    static boolean fractionInWholeNumber(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof InvalidFormatException f && f.getValue() instanceof Number) {
+                Class<?> c = f.getTargetType();
+                if (c == int.class || c == Integer.class || c == long.class || c == Long.class || c == short.class || c == Short.class) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Yo'l yoki so'rov parametri noto'g'ri turda (masalan, mavjud bo'lmagan ma'lumotnoma turi). */

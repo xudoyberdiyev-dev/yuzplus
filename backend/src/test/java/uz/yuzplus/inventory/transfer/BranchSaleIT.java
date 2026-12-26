@@ -166,6 +166,25 @@ class BranchSaleIT {
                 .single();
     }
 
+    /** Dona maydoniga kasr son (1.5 / 2.0) — jimgina kesilmaydi: 400, hujjat yaratilmaydi, qoldiq oʻzgarmaydi. */
+    @Test
+    void fractionalQtyIsRejectedNotTruncated() throws Exception {
+        Place seller = place();
+        Place buyer = place();
+        long b = stocked(seller.main(), "FS kasr", 10);
+        Cookie manager = loginAs("BRANCH_MANAGER", seller.branchId());
+        for (String qty : List.of("1.5", "2.0", "1e0")) {
+            String body = "{\"fromZoneId\":" + seller.main() + ",\"toWarehouseId\":" + buyer.warehouseId() + ",\"lines\":[{\"batchId\":" + b
+                    + ",\"qty\":" + qty + "}]}";
+            send(post("/api/branch-sales"), manager, body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("error.request.wholeNumber"));
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM branch_sale_line WHERE batch_id = :b").param("b", b).query(Long.class).single()).isZero();
+        assertThat(bal(seller.main(), b)).isEqualTo(10);
+        send(post("/api/branch-sales"), manager, doc(seller.main(), buyer.warehouseId(), b, 2)).andExpect(status().isCreated());
+    }
+
     @Test
     void sendAtCostWithInvoiceVatAndDebtThenReceive() throws Exception {
         Place seller = place();
