@@ -1459,5 +1459,33 @@
     "note": "Izoh",
     "noteRequired": "Izoh yozilmagan. «Boshqa» uchun sababni qisqa yozing.",
     "send": "Tasdiqlashga yuborish"
+  },
+  "handover": {
+    "title": "Mijozga topshirish",
+    "meta": "{q} dona",
+    "photos": "Topshirish rasmi",
+    "photosHint": "Kamida 1 ta rasm: dori va olib ketayotgan odam koʻrinsin.",
+    "photoRequired": "Topshirish rasmi yoʻq — kamida 1 ta rasm oling.",
+    "addPhoto": "Rasm olish",
+    "morePhoto": "Yana rasm olish",
+    "removePhoto": "{n}-rasmni olib tashlash",
+    "photoAlt": "Topshirish rasmi {n}",
+    "receiver": "Kim olib ketdi",
+    "receiverRequired": "Olib ketayotgan odamning ismini yozing.",
+    "phone": "Telefoni (ixtiyoriy)",
+    "sign": "Imzo olish (ixtiyoriy)",
+    "signAgain": "Imzoni qayta olish",
+    "signed": "Imzo olindi",
+    "submit": "Topshirish",
+    "proofTitle": "Topshirish isboti",
+    "proofError": "Topshirish isboti yuklanmadi. Qayta urinib koʻring.",
+    "method": "Usul",
+    "methodPickup": "Oʻzi olib ketdi",
+    "handedBy": "Topshirgan xodim",
+    "phoneLabel": "Telefoni",
+    "at": "Vaqti",
+    "sale": "Sotuv",
+    "total": "Summa",
+    "signature": "Mijoz imzosi"
   }
 }

@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Spring Session cookie nomi (backend: SecurityConfig.SESSION_COOKIE). */
 export const SESSION_COOKIE = "YUZPLUS_SESSION";
 
-const PUBLIC_PATHS = ["/login", "/ui-kit", "/app", "/admin/login", "/admin/invite", "/admin/reset"];
+// TVM: televizor ekrani — sessiyasiz, «ekran kaliti» bilan (havolaning # qismida)
+const PUBLIC_PATHS = ["/login", "/ui-kit", "/app", "/tv", "/admin/login", "/admin/invite", "/admin/reset"];
 
 /**
  * Optimistik tekshiruv: sessiya cookie'si boʻlmasa — login sahifasiga.

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.identity.role.Roles;
 import uz.yuzplus.identity.security.AuthService;
+import uz.yuzplus.identity.security.SessionAge;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
 import uz.yuzplus.shared.settings.SettingKey;
 import uz.yuzplus.shared.settings.SystemSettings;
@@ -47,8 +48,12 @@ class AuthController {
 
     private final MeFactory meFactory;
 
+    private final java.time.Clock clock;
+
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
-            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, PlatformDirectory directory, MeFactory meFactory) {
+            SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, PlatformDirectory directory, MeFactory meFactory,
+            java.time.Clock clock) {
+        this.clock = clock;
         this.meFactory = meFactory;
         this.directory = directory;
         this.settings = settings;
@@ -104,15 +109,22 @@ class AuthController {
         String login = principal.login();
         var target = directory.memberships(login).stream().filter(m -> m.tenant().companyId() == body.companyId()).findFirst()
                 .orElseThrow(() -> uz.yuzplus.shared.error.YuzplusException.forbidden("auth.companyDenied"));
+        if (target.tenant().companyId() == TenantContext.effective().companyId()) {
+            // joriy kompaniyaning oʻzi — seans oʻzgarmaydi
+            return meFactory.of(principal);
+        }
         return TenantContext.callAs(target.tenant(), () -> {
             UsernamePasswordAuthenticationToken authentication = auth.reload(target.employeeId());
             var old = request.getSession(false);
+            // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
+            long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {
                 old.invalidate();
             }
             SecurityContextHolder.clearContext();
             establish(authentication, request, response);
             request.getSession().setAttribute(TenantFilter.SESSION_ATTR, target.tenant().companyId());
+            SessionAge.inherit(request.getSession(), age);
             directory.touch(login, target.tenant().companyId());
             return meFactory.of((YuzplusPrincipal) authentication.getPrincipal());
         });
@@ -136,6 +148,10 @@ class AuthController {
             HttpServletResponse response) {
         var existing = request.getSession(false);
         auth.changePassword(principal.id(), body.currentPassword(), body.newPassword(), existing == null ? null : existing.getId());
+        // parol almashgach seans identifikatori yangilanadi (atributlar va yosh saqlanadi)
+        if (existing != null) {
+            request.changeSessionId();
+        }
         var current = SecurityContextHolder.getContext().getAuthentication();
         var updated = UsernamePasswordAuthenticationToken.authenticated(
                 principal.withPasswordChanged(), null, current.getAuthorities());

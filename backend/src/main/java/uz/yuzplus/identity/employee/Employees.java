@@ -330,6 +330,17 @@ public class Employees {
         return n;
     }
 
+    /**
+     * Profil → «Boshqalarini tugatish»: xodimning oʻzi — shu kompaniyadagi mobil tokenlar va Telegram bogʻlanishi ham bekor
+     * qilinadi ({@link #endSessions} dagi kabi). Bekor qilingan tokenlar sonini qaytaradi.
+     */
+    @Transactional
+    public int endOwnDevices(long employeeId) {
+        int n = revokeMobileTokens(employeeId);
+        unlinkTelegram(employeeId);
+        return n;
+    }
+
     /** PIN-kodni bekor qiladi — xodim keyingi kirishda yangisini oʻrnatadi. */
     @Transactional
     public Employee resetPin(Actor actor, long id, Grantor grantor) {

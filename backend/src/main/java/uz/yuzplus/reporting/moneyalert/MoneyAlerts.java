@@ -1,0 +1,360 @@
+package uz.yuzplus.reporting.moneyalert;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.IntSupplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import uz.yuzplus.finance.PartyLedger;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
+import uz.yuzplus.shared.money.Money;
+import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.settings.SettingKey;
+import uz.yuzplus.shared.settings.SystemSettings;
+
+/**
+ * AI2-1 «Qarz va pul nazorati» (egasi 23.12.2026): oddiy qoidalar bilan ogohlantirish — faqat koʻrsatadi, hech narsani toʻxtatmaydi va
+ * oʻzgartirmaydi (mavjud jurnallardan faqat oʻqiydi, oʻzi faqat {@code money_alert} ga yozadi). Bir holat — bir marta: qarz va naqd —
+ * holat davri (mijoz × filial / haydovchi) uzluksiz davom etar ekan bitta ochiq yozuv ({@code money_alert_open_once}); chegirma —
+ * buyurtma ({@code money_alert_once}); qayta va parallel tekshiruvda ham. Qoidalar — docs/v2/AI2-reja.md.
+ */
+@Service
+public class MoneyAlerts {
+
+    static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
+    /** Katta chegirma: faqat shuncha kun ichida yuborilgan buyurtmalar (kalit yoqilganda eski tarix toʻlib ketmasin). */
+    static final int DISCOUNT_LOOKBACK_DAYS = 30;
+    static final int MAX_ROWS = 500;
+
+    enum Kind { DEBT_OVERDUE, CASH_UNHANDED, BIG_DISCOUNT, PRICE_OFF }
+
+    @Schema(description = "Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); "
+            + "pct — eng katta chegirma foizi; priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari (toʻlov tarixi)")
+    record AlertView(long id, long branchId, String branchName, Kind kind, String subjectType, long subjectId,
+            @Schema(nullable = true) String subjectName, @Schema(nullable = true) String docNumber, @Schema(nullable = true) String amount,
+            @Schema(nullable = true) Integer days, @Schema(nullable = true) String pct, int priorCount, OffsetDateTime detectedAt,
+            @Schema(nullable = true) OffsetDateTime seenAt) {}
+
+    @Schema(description = "Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni")
+    record AlertList(List<AlertView> items, Map<String, Integer> newByKind, int newTotal) {}
+
+    private static final Logger log = LoggerFactory.getLogger(MoneyAlerts.class);
+
+    private final JdbcClient jdbc;
+    private final SystemSettings settings;
+    private final PartyLedger ledger;
+    private final Features features;
+    private final TransactionTemplate tx;
+
+    MoneyAlerts(JdbcClient jdbc, SystemSettings settings, PartyLedger ledger, Features features, TransactionTemplate tx) {
+        this.jdbc = jdbc;
+        this.settings = settings;
+        this.ledger = ledger;
+        this.features = features;
+        this.tx = tx;
+    }
+
+    /**
+     * Joriy kompaniyada barcha qoidalarni tekshiradi; yangi yozilgan holatlar soni (davom etayotgani qayta yozilmaydi). «Yangi imkoniyatlar»
+     * kaliti oʻchiq kompaniyada hech narsa qilmaydi. Har qoida — alohida tranzaksiya: biri yiqilsa, qolganlari saqlanadi.
+     */
+    public int scan(Instant now) {
+        if (!features.isOn(Feature.NEW_FEATURES)) {
+            return 0;
+        }
+        return rule(Kind.DEBT_OVERDUE, () -> debtOverdue(now)) + rule(Kind.CASH_UNHANDED, () -> cashUnhanded(now))
+                + rule(Kind.BIG_DISCOUNT, () -> bigDiscount(now));
+    }
+
+    private int rule(Kind kind, IntSupplier body) {
+        try {
+            Integer n = tx.execute(s -> {
+                // Bir qoida bir vaqtda bitta tekshiruvda (parallel ishga tushsa — navbat bilan; takror yozuv yoʻq)
+                jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:k))").param("k", "money_alert:" + kind.name()).query((rs, i) -> 1).list();
+                return body.getAsInt();
+            });
+            return n == null ? 0 : n;
+        } catch (RuntimeException e) {
+            log.warn("Pul nazorati: {} qoidasi bajarilmadi: {}", kind, e.getMessage());
+            return 0;
+        }
+    }
+
+    /** Holatning joriy qiymati: kim (filial, subyekt), summa, kun, hujjat raqami. */
+    record Hit(long branchId, long subjectId, BigDecimal amount, int days, String docNumber) {}
+
+    private record Open(long id, long branchId, long subjectId, BigDecimal amount, Integer days, String docNumber) {}
+
+    /**
+     * Holat davri: davom etayotgan holat (ochiq yozuv) — summa/kun yangilanadi, qayta yozilmaydi; yangi holat — yangi yozuv
+     * (kalit «ep:&lt;boshlangan vaqt&gt;»); {@code keep} ga kirmagan ochiq yozuvlar — yopiladi. Mos kelish: {@code byBranch} — filial × subyekt,
+     * aks holda faqat subyekt (haydovchi).
+     */
+    private int sync(Kind kind, String subjectType, List<Hit> hits, Map<Long, Hit> refresh, Set<Long> keep, boolean byBranch, Instant now) {
+        List<Open> open = jdbc.sql("""
+                SELECT id, branch_id, subject_id, amount, days, doc_number FROM money_alert
+                WHERE kind = :k AND subject_type = :st AND closed_at IS NULL ORDER BY id""")
+                .param("k", kind.name())
+                .param("st", subjectType)
+                .query((rs, i) -> new Open(rs.getLong("id"), rs.getLong("branch_id"), rs.getLong("subject_id"), rs.getBigDecimal("amount"),
+                        rs.getObject("days", Integer.class), rs.getString("doc_number")))
+                .list();
+        Map<String, Open> byKey = new HashMap<>();
+        for (Open o : open) {
+            byKey.putIfAbsent(byBranch ? o.branchId() + ":" + o.subjectId() : String.valueOf(o.subjectId()), o);
+        }
+        Set<Long> touched = new HashSet<>();
+        int created = 0;
+        for (Hit h : hits) {
+            Open o = byKey.get(byBranch ? h.branchId() + ":" + h.subjectId() : String.valueOf(h.subjectId()));
+            if (o != null) {
+                touched.add(o.id());
+                refresh(o, h);
+                continue;
+            }
+            created += jdbc.sql("""
+                    INSERT INTO money_alert (branch_id, kind, subject_type, subject_id, ref_key, amount, days, doc_number, detected_at)
+                    VALUES (:b, :k, :st, :s, :ref, :a, :d, :dn, :now) ON CONFLICT DO NOTHING""")
+                    .param("b", h.branchId())
+                    .param("k", kind.name())
+                    .param("st", subjectType)
+                    .param("s", h.subjectId())
+                    .param("ref", "ep:" + now.toEpochMilli())
+                    .param("a", h.amount())
+                    .param("d", h.days())
+                    .param("dn", h.docNumber())
+                    .param("now", Timestamp.from(now))
+                    .update();
+        }
+        for (Open o : open) {
+            if (touched.contains(o.id())) {
+                continue;
+            }
+            Hit r = refresh.get(o.subjectId());
+            if (r != null && keep.contains(o.subjectId())) {
+                refresh(o, r);
+                continue;
+            }
+            jdbc.sql("UPDATE money_alert SET closed_at = :now WHERE id = :id AND closed_at IS NULL")
+                    .param("now", Timestamp.from(now))
+                    .param("id", o.id())
+                    .update();
+        }
+        return created;
+    }
+
+    private void refresh(Open o, Hit h) {
+        if (Objects.equals(o.days(), h.days()) && Objects.equals(o.docNumber(), h.docNumber()) && o.amount() != null
+                && o.amount().compareTo(h.amount()) == 0) {
+            return;
+        }
+        jdbc.sql("UPDATE money_alert SET amount = :a, days = :d, doc_number = :dn WHERE id = :id AND closed_at IS NULL")
+                .param("a", h.amount())
+                .param("d", h.days())
+                .param("dn", h.docNumber())
+                .param("id", o.id())
+                .update();
+    }
+
+    private record OverdueDoc(long branchId, long customerId, String key, LocalDate due, String number) {}
+
+    /**
+     * Toʻlamaslik xavfi (mijoz × filial): muddati N kundan oshgan qarz — {@link PartyLedger#remainingDebts} bilan (taqsimlanmagan avans
+     * eng eski qarzlardan FIFO ayiriladi, {@link PartyLedger#creditState} bilan bir xil qoida). Nomzodlar — {@code party_doc_balance}
+     * (avans faqat kamaytiradi, shuning uchun nomzodlar toʻplami kengroq); summa — FIFO dan keyin qolgan kechikkan qism, kun — eng eski.
+     */
+    int debtOverdue(Instant now) {
+        LocalDate today = LocalDate.ofInstant(now, TASHKENT);
+        int n = settings.intValue(SettingKey.aiDebtOverdueDays);
+        List<OverdueDoc> docs = jdbc.sql("""
+                SELECT d.branch_id, d.counterparty_id, d.doc_type || ':' || d.doc_id AS k, d.due_date, d.doc_number
+                FROM party_doc_balance d
+                WHERE d.side = 'CUSTOMER' AND d.own_rows > 0 AND d.open_amount > 0 AND d.due_date IS NOT NULL
+                  AND d.due_date < CAST(:today AS DATE) - CAST(:n AS INTEGER)
+                ORDER BY d.branch_id, d.counterparty_id, d.due_date, d.doc_id""")
+                .param("today", Date.valueOf(today))
+                .param("n", n)
+                .query((rs, i) -> new OverdueDoc(rs.getLong("branch_id"), rs.getLong("counterparty_id"), rs.getString("k"),
+                        rs.getDate("due_date").toLocalDate(), rs.getString("doc_number")))
+                .list();
+        Map<String, List<OverdueDoc>> groups = new LinkedHashMap<>();
+        for (OverdueDoc d : docs) {
+            groups.computeIfAbsent(d.branchId() + ":" + d.customerId(), k -> new ArrayList<>()).add(d);
+        }
+        List<Hit> hits = new ArrayList<>();
+        for (List<OverdueDoc> g : groups.values()) {
+            OverdueDoc first = g.getFirst();
+            Map<String, Money> left = ledger.remainingDebts(first.branchId(), first.customerId(), PartyLedger.Side.CUSTOMER);
+            Money sum = Money.ZERO;
+            OverdueDoc oldest = null;
+            for (OverdueDoc d : g) {
+                Money m = left.get(d.key());
+                if (m != null && m.isPositive()) {
+                    sum = sum.plus(m);
+                    if (oldest == null) {
+                        oldest = d;
+                    }
+                }
+            }
+            if (oldest != null) {
+                hits.add(new Hit(first.branchId(), first.customerId(), sum.amount(), (int) ChronoUnit.DAYS.between(oldest.due(), today),
+                        oldest.number()));
+            }
+        }
+        return sync(Kind.DEBT_OVERDUE, "CUSTOMER", hits, Map.of(), Set.of(), true, now);
+    }
+
+    /**
+     * Topshirilmagan naqd (FIFO): avval balansi B = Σ(→DRIVER) − Σ(DRIVER→) &gt; 0 haydovchilar, keyin faqat ularning kirimlari yangidan
+     * eskiga yigʻiladi — yigʻindi B ga yetgan yozuv eng eski topshirilmagan pul. U N kundan eski boʻlsa — holat. Holat davri — haydovchida
+     * pul turgan davr: qisman topshirilsa yozuv yangilanadi (qayta ogohlantirish yoʻq), balans 0 boʻlganda yopiladi.
+     */
+    int cashUnhanded(Instant now) {
+        int n = settings.intValue(SettingKey.aiCashHoldDays);
+        record Oldest(long driver, long branchId, BigDecimal balance, Instant at) {}
+        List<Oldest> rows = jdbc.sql("""
+                WITH bal AS (SELECT driver, sum(s) AS b
+                             FROM (SELECT to_id AS driver, amount AS s FROM custody_entry WHERE to_type = 'DRIVER'
+                                   UNION ALL
+                                   SELECT from_id, -amount FROM custody_entry WHERE from_type = 'DRIVER') t
+                             GROUP BY driver HAVING sum(s) > 0),
+                     inc AS (SELECT c.id, c.branch_id, c.created_at, c.amount, bal.driver, bal.b,
+                                    sum(c.amount) OVER (PARTITION BY bal.driver ORDER BY c.id DESC) AS cum
+                             FROM bal JOIN custody_entry c ON c.to_type = 'DRIVER' AND c.to_id = bal.driver)
+                SELECT driver, branch_id, b, created_at FROM inc WHERE cum >= b AND cum - amount < b""")
+                .query((rs, i) -> new Oldest(rs.getLong("driver"), rs.getLong("branch_id"), rs.getBigDecimal("b"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .list();
+        Instant limit = now.minus(n, ChronoUnit.DAYS);
+        List<Hit> hits = new ArrayList<>();
+        Map<Long, Hit> refresh = new HashMap<>();
+        for (Oldest o : rows) {
+            Hit h = new Hit(o.branchId(), o.driver(), o.balance(), (int) Math.max(0, Duration.between(o.at(), now).toDays()), null);
+            if (o.at().isBefore(limit)) {
+                hits.add(h);
+            } else {
+                refresh.put(o.driver(), h);
+            }
+        }
+        return sync(Kind.CASH_UNHANDED, "DRIVER", hits, refresh, refresh.keySet(), false, now);
+    }
+
+    /** Katta chegirma: yuborilgan (qoralama/bekor/rad emas) buyurtmada qator chegirmasi ≥ chegara; summa — Σ qty × (narx turi − sotuv narxi). */
+    int bigDiscount(Instant now) {
+        BigDecimal pct = settings.value(SettingKey.aiDiscountPct);
+        return jdbc.sql("""
+                INSERT INTO money_alert (branch_id, kind, subject_type, subject_id, ref_key, amount, pct, doc_number, detected_at)
+                SELECT o.branch_id, 'BIG_DISCOUNT', 'ORDER', o.id, 'order',
+                       coalesce(sum(yuzplus_qty_amount(greatest(coalesce(l.list_price, l.price) - l.price, 0), l.qty, l.product_id)), 0),
+                       max(l.discount_pct), o.number, :now
+                FROM sales_order o JOIN sales_order_line l ON l.order_id = o.id
+                WHERE o.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED') AND o.submitted_at IS NOT NULL
+                  AND o.submitted_at >= CAST(:now AS TIMESTAMPTZ) - CAST(:lb AS INTEGER) * INTERVAL '1 day'
+                GROUP BY o.id, o.branch_id, o.number
+                HAVING max(l.discount_pct) >= CAST(:pct AS NUMERIC)
+                ON CONFLICT ON CONSTRAINT money_alert_once DO NOTHING""")
+                .param("pct", pct.max(BigDecimal.ONE))
+                .param("lb", DISCOUNT_LOOKBACK_DAYS)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    /** Doira: barcha filiallar boʻlmasa — faqat oʻz filiali; boshqa filial soʻralsa — 404 (mavjud uslub). */
+    static Long scope(Actor actor, Long branchId) {
+        if (branchId != null) {
+            if (!actor.canAccessBranch(branchId)) {
+                throw YuzplusException.notFound("error.notFound");
+            }
+            return branchId;
+        }
+        if (actor.allBranches()) {
+            return null;
+        }
+        return actor.branchId() == null ? -1L : actor.branchId();
+    }
+
+    @Transactional(readOnly = true)
+    AlertList list(Actor actor, Kind kind, boolean onlyNew, Long branchId) {
+        Long b = scope(actor, branchId);
+        List<AlertView> items = jdbc.sql("""
+                SELECT a.id, a.branch_id, br.name AS branch_name, a.kind, a.subject_type, a.subject_id, a.doc_number, a.amount, a.days, a.pct,
+                       a.detected_at, a.seen_at,
+                       CASE a.subject_type WHEN 'CUSTOMER' THEN (SELECT c.name FROM counterparty c WHERE c.id = a.subject_id)
+                                           WHEN 'DRIVER' THEN (SELECT e.full_name FROM employee e WHERE e.id = a.subject_id)
+                                           ELSE (SELECT c.name FROM sales_order o JOIN counterparty c ON c.id = o.customer_id WHERE o.id = a.subject_id)
+                       END AS subject_name,
+                       CASE WHEN a.kind = 'DEBT_OVERDUE' THEN (SELECT count(*) FROM money_alert p
+                            WHERE p.kind = 'DEBT_OVERDUE' AND p.subject_type = 'CUSTOMER' AND p.subject_id = a.subject_id
+                              AND p.branch_id = a.branch_id AND p.id < a.id) ELSE 0 END AS prior_count
+                FROM money_alert a JOIN branch br ON br.id = a.branch_id
+                WHERE (CAST(:b AS BIGINT) IS NULL OR a.branch_id = :b)
+                  AND (CAST(:k AS VARCHAR) IS NULL OR a.kind = :k)
+                  AND (NOT :onlyNew OR a.seen_at IS NULL)
+                ORDER BY a.detected_at DESC, a.id DESC LIMIT :lim""")
+                .param("b", b)
+                .param("k", kind == null ? null : kind.name())
+                .param("onlyNew", onlyNew)
+                .param("lim", MAX_ROWS)
+                .query((rs, i) -> {
+                    BigDecimal amount = rs.getBigDecimal("amount");
+                    BigDecimal p = rs.getBigDecimal("pct");
+                    return new AlertView(rs.getLong("id"), rs.getLong("branch_id"), rs.getString("branch_name"), Kind.valueOf(rs.getString("kind")),
+                            rs.getString("subject_type"), rs.getLong("subject_id"), rs.getString("subject_name"), rs.getString("doc_number"),
+                            amount == null ? null : new Money(amount).toString(), rs.getObject("days", Integer.class),
+                            p == null ? null : p.stripTrailingZeros().toPlainString(), rs.getInt("prior_count"),
+                            rs.getObject("detected_at", OffsetDateTime.class), rs.getObject("seen_at", OffsetDateTime.class));
+                })
+                .list();
+        Map<String, Integer> byKind = new TreeMap<>();
+        for (Kind k : Kind.values()) {
+            byKind.put(k.name(), 0);
+        }
+        jdbc.sql("""
+                SELECT kind, count(*) AS n FROM money_alert WHERE seen_at IS NULL AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY kind""")
+                .param("b", b)
+                .query((rs, i) -> byKind.put(rs.getString("kind"), rs.getInt("n")))
+                .list();
+        int total = byKind.values().stream().mapToInt(Integer::intValue).sum();
+        return new AlertList(items, byKind, total);
+    }
+
+    /** «Koʻrildi» — faqat belgi (bir marta; qayta bosilsa oʻzgarmaydi). Boshqa filialniki yoki yoʻq — 404. */
+    @Transactional
+    void seen(Actor actor, long id) {
+        Long branch = jdbc.sql("SELECT branch_id FROM money_alert WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        if (!actor.canAccessBranch(branch)) {
+            throw YuzplusException.notFound("error.notFound");
+        }
+        jdbc.sql("UPDATE money_alert SET seen_at = now(), seen_by = :e WHERE id = :id AND seen_at IS NULL")
+                .param("e", actor.employeeId())
+                .param("id", id)
+                .update();
+    }
+}

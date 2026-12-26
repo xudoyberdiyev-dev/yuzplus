@@ -52,9 +52,11 @@ class ProfileSessionsController {
     private final JdbcClient jdbc;
     private final CurrentActor currentActor;
     private final AuditLog audit;
+    private final uz.yuzplus.identity.employee.Employees employees;
 
     ProfileSessionsController(FindByIndexNameSessionRepository<? extends Session> sessions, JdbcClient jdbc, CurrentActor currentActor,
-            AuditLog audit) {
+            AuditLog audit, uz.yuzplus.identity.employee.Employees employees) {
+        this.employees = employees;
         this.sessions = sessions;
         this.jdbc = jdbc;
         this.currentActor = currentActor;
@@ -134,6 +136,8 @@ class ProfileSessionsController {
                 n++;
             }
         }
+        // boshqa qurilmalar — mobil ilova tokenlari va Telegram bogʻlanishi ham
+        n += employees.endOwnDevices(id);
         audit.record(AuditEntry.of("employee.endSessions", "employee", id).change(null, Map.of("sessions", n, "self", true)));
         return new EndSessionsResult(n);
     }

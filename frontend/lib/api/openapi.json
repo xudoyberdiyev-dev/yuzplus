@@ -183,6 +183,9 @@
     "description" : "Kassir paneli",
     "name" : "cash-panel"
   }, {
+    "description" : "Qarz va pul nazorati (AI2)",
+    "name" : "money-alerts"
+  }, {
     "description" : "Savdo zonalari",
     "name" : "sales-zones"
   }, {
@@ -246,8 +249,14 @@
     "description" : "Zaxira markirovka kodlari",
     "name" : "reserve-codes"
   }, {
+    "description" : "Televizor ekranlari",
+    "name" : "screen"
+  }, {
     "description" : "Kutilayotgan kirim (KK, yuk xati)",
     "name" : "expected-receipt"
+  }, {
+    "description" : "Televizor ekrani kalitlari",
+    "name" : "screen-keys"
   }, {
     "description" : "Kassa, Terminal va bank hisoblari",
     "name" : "money-accounts"
@@ -1036,7 +1045,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_48",
+        "operationId" : "list_50",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1148,7 +1157,7 @@
     },
     "/api/audit/export" : {
       "get" : {
-        "operationId" : "export_10",
+        "operationId" : "export_11",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1657,7 +1666,7 @@
     },
     "/api/bank-reconciliations" : {
       "get" : {
-        "operationId" : "list_32",
+        "operationId" : "list_33",
         "parameters" : [ {
           "in" : "query",
           "name" : "accountId",
@@ -1686,7 +1695,7 @@
         "tags" : [ "bank-reconciliations" ]
       },
       "post" : {
-        "operationId" : "create_34",
+        "operationId" : "create_35",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1781,7 +1790,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_47",
+        "operationId" : "list_49",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -1935,7 +1944,7 @@
     "/api/branch-payments" : {
       "get" : {
         "description" : "Filial to'lovchi yoki oluvchi bo'lganlari.",
-        "operationId" : "list_31",
+        "operationId" : "list_32",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -1965,7 +1974,7 @@
       },
       "post" : {
         "description" : "Darhol o'tkaziladi: to'lovchi hisobidan chiqim, oluvchi hisobiga kirim, filiallararo qarz kamayadi. Qarzdan oshmaydi.",
-        "operationId" : "create_33",
+        "operationId" : "create_34",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2074,7 +2083,7 @@
     "/api/branch-sales" : {
       "get" : {
         "description" : "branchId — sotuvchi yoki xaridor filial.",
-        "operationId" : "list_30",
+        "operationId" : "list_31",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -2127,7 +2136,7 @@
       },
       "post" : {
         "description" : "Tovar joʻnatilguncha joyida qoladi.",
-        "operationId" : "create_32",
+        "operationId" : "create_33",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2503,7 +2512,7 @@
     },
     "/api/branches" : {
       "get" : {
-        "operationId" : "list_29",
+        "operationId" : "list_30",
         "responses" : {
           "200" : {
             "content" : {
@@ -2523,7 +2532,7 @@
         "tags" : [ "branches" ]
       },
       "post" : {
-        "operationId" : "create_31",
+        "operationId" : "create_32",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3449,7 +3458,7 @@
     "/api/counterparties" : {
       "get" : {
         "description" : "Qidiruv: nom, STIR, telefon, kontakt (lotin/kirill farqsiz).",
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -3561,7 +3570,7 @@
         "tags" : [ "counterparties" ]
       },
       "post" : {
-        "operationId" : "create_30",
+        "operationId" : "create_31",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3591,7 +3600,7 @@
     "/api/counterparties/export" : {
       "get" : {
         "description" : "Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.",
-        "operationId" : "export_9",
+        "operationId" : "export_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -4822,7 +4831,7 @@
     "/api/customer-returns" : {
       "get" : {
         "description" : "Qidiruv: raqam, mijoz, sotuv raqami.",
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -4898,7 +4907,7 @@
       },
       "post" : {
         "description" : "«Qabul kutilmoqda» holatida yaratiladi; yaratuvchida qm.approve bo'lsa darhol qabul qilinadi.",
-        "operationId" : "create_29",
+        "operationId" : "create_30",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5164,7 +5173,7 @@
     "/api/debt-confirmations" : {
       "get" : {
         "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
-        "operationId" : "list_46",
+        "operationId" : "list_48",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -5871,7 +5880,7 @@
     },
     "/api/dictionaries/{kind}" : {
       "get" : {
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [ {
           "in" : "path",
           "name" : "kind",
@@ -5900,7 +5909,7 @@
         "tags" : [ "dictionaries" ]
       },
       "post" : {
-        "operationId" : "create_28",
+        "operationId" : "create_29",
         "parameters" : [ {
           "in" : "path",
           "name" : "kind",
@@ -6160,7 +6169,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_45",
+        "operationId" : "list_47",
         "responses" : {
           "200" : {
             "content" : {
@@ -6183,7 +6192,7 @@
     "/api/employees" : {
       "get" : {
         "description" : "branchId — faqat shu filial xodimlari (F1).",
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6212,7 +6221,7 @@
         "tags" : [ "employees" ]
       },
       "post" : {
-        "operationId" : "create_27",
+        "operationId" : "create_28",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6594,7 +6603,7 @@
     "/api/expected-receipts" : {
       "get" : {
         "description" : "open — Yo'lda va Qisman; late — kutilgan sana o'tgan. Summa — narx ko'rish huquqi bilan.",
-        "operationId" : "list_24",
+        "operationId" : "list_25",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6686,7 +6695,7 @@
       },
       "post" : {
         "description" : "Qarz hali yozilmaydi — «Tasdiqlash» da.",
-        "operationId" : "create_26",
+        "operationId" : "create_27",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7150,7 +7159,7 @@
     },
     "/api/expense-items" : {
       "get" : {
-        "operationId" : "list_23",
+        "operationId" : "list_24",
         "responses" : {
           "200" : {
             "content" : {
@@ -7170,7 +7179,7 @@
         "tags" : [ "expense-items" ]
       },
       "post" : {
-        "operationId" : "create_25",
+        "operationId" : "create_26",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7607,7 +7616,7 @@
     "/api/integrations" : {
       "get" : {
         "description" : "branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.",
-        "operationId" : "list_44",
+        "operationId" : "list_46",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7840,7 +7849,7 @@
     "/api/inventory-counts" : {
       "get" : {
         "description" : "Kamomad / ortiqcha tannarxi — faqat prices.cost.",
-        "operationId" : "list_22",
+        "operationId" : "list_23",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7901,7 +7910,7 @@
       },
       "post" : {
         "description" : "Qoralama. Bitta omborda bitta faol inventarizatsiya.",
-        "operationId" : "create_24",
+        "operationId" : "create_25",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8374,7 +8383,7 @@
     "/api/invoice-tasks" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.",
-        "operationId" : "list_43",
+        "operationId" : "list_45",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -8788,7 +8797,7 @@
     },
     "/api/kpi/operators/export" : {
       "get" : {
-        "operationId" : "export_8",
+        "operationId" : "export_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -11110,7 +11119,7 @@
     },
     "/api/money-accounts" : {
       "get" : {
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11139,7 +11148,7 @@
         "tags" : [ "money-accounts" ]
       },
       "post" : {
-        "operationId" : "create_23",
+        "operationId" : "create_24",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11303,6 +11312,74 @@
         "tags" : [ "cash" ]
       }
     },
+    "/api/money-alerts" : {
+      "get" : {
+        "description" : "Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.",
+        "operationId" : "list_44",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DEBT_OVERDUE", "CASH_UNHANDED", "BIG_DISCOUNT", "PRICE_OFF" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "NEW",
+            "enum" : [ "NEW", "ALL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Qarz va pul nazorati ogohlantirishlari",
+        "tags" : [ "money-alerts" ]
+      }
+    },
+    "/api/money-alerts/{id}/seen" : {
+      "post" : {
+        "description" : "Faqat belgi — boshqa hech narsa oʻzgarmaydi; qayta bosilsa oʻzgarmaydi.",
+        "operationId" : "seen",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Ogohlantirishni «Koʻrildi» deb belgilash",
+        "tags" : [ "money-alerts" ]
+      }
+    },
     "/api/money-transfers" : {
       "get" : {
         "operationId" : "listTransfers",
@@ -11431,7 +11508,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "responses" : {
           "200" : {
             "content" : {
@@ -11502,7 +11579,7 @@
     },
     "/api/opening-balances" : {
       "get" : {
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11555,7 +11632,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (BQ-TSH-000001). Qoralama qoldiqqa ta'sir qilmaydi.",
-        "operationId" : "create_22",
+        "operationId" : "create_23",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11815,7 +11892,7 @@
     "/api/opening-finance" : {
       "get" : {
         "description" : "Oxirgi 500 ta.",
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11844,7 +11921,7 @@
         "tags" : [ "opening-finance" ]
       },
       "post" : {
-        "operationId" : "create_21",
+        "operationId" : "create_22",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -12171,7 +12248,7 @@
     "/api/orders" : {
       "get" : {
         "description" : "operatorId — kiritgan xodim; soldFrom/soldTo — shu davrda sotilgan yoki qaytarilgan (Savdo hisoboti qatoridan hujjatlarga o'tish, SPEC 8); orderFrom/orderTo — buyurtma sanasi; customerId/operatorId/statuses/deliveryType/paymentType/regionId/salesZoneId — bir nechta qiymat (prototip filtr chiplari); q — raqam, STIR yoki mijoz nomi (lotin/kirill farqsiz); overdue — yetkazish sanasi oʻtgan jarayondagi buyurtmalar; sort/desc — saralash (standart: kiritilgan vaqti, yangisi tepada).",
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -12373,7 +12450,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (BY-TSH-000001). Qoldiq va qarzga ta'sir qilmaydi.",
-        "operationId" : "create_20",
+        "operationId" : "create_21",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -13675,7 +13752,7 @@
     },
     "/api/orders/{id}/client-docs" : {
       "get" : {
-        "operationId" : "info",
+        "operationId" : "info_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -14799,7 +14876,7 @@
     },
     "/api/payments/customer" : {
       "get" : {
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -14844,7 +14921,7 @@
         "tags" : [ "payments" ]
       },
       "post" : {
-        "operationId" : "create_19",
+        "operationId" : "create_20",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -15690,7 +15767,7 @@
     },
     "/api/platform/audit" : {
       "get" : {
-        "description" : "Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi).",
+        "description" : "Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi). SA6-2: results — natijalar (done,denied,failed); accountId — xodim (0 — tizim, avtomatik harakatlar); companyId — kompaniya; total — filtr boʻyicha jami.",
         "operationId" : "audit",
         "parameters" : [ {
           "in" : "query",
@@ -15703,6 +15780,14 @@
         }, {
           "in" : "query",
           "name" : "companyId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "accountId",
           "required" : false,
           "schema" : {
             "type" : "integer",
@@ -15727,6 +15812,13 @@
         }, {
           "in" : "query",
           "name" : "actions",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "results",
           "required" : false,
           "schema" : {
             "type" : "string"
@@ -15764,6 +15856,73 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/audit/export" : {
+      "get" : {
+        "description" : "Roʻyxat filtrlari bilan (q, actions, results, accountId, companyId, from, to). ≤ 10 000 yozuv; oshsa — 400 «platform.auditExportTooMany». Eksport auditga yoziladi (platform.auditExport).",
+        "operationId" : "export_8",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "companyId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "accountId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "actions",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "results",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-2: audit jurnali .xlsx",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/audit/integrity" : {
       "get" : {
         "description" : "Barcha yozuvlar xeshi qayta hisoblanadi (SHA-256) va oldingi yozuvga bogʻlanishi tekshiriladi.",
@@ -15781,6 +15940,35 @@
           }
         },
         "summary" : "SA6-1: audit zanjirini tekshirish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/audit/{id}" : {
+      "get" : {
+        "description" : "Yon panel: kim, IP, qurilma, obyekt, tafsilot kalitlari (oldin → keyin, sabab).",
+        "operationId" : "auditDetail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformAuditDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-2: audit yozuvi tafsiloti",
         "tags" : [ "platform" ]
       }
     },
@@ -15922,7 +16110,7 @@
       },
       "post" : {
         "description" : "Boʻsh «xona», Direktor logini va vaqtinchalik parol (bir marta koʻrsatiladi).",
-        "operationId" : "create_18",
+        "operationId" : "create_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -16897,7 +17085,7 @@
     "/api/platform/staff" : {
       "get" : {
         "description" : "Xodimlar (faol va bloklangan) va ochiq takliflar.",
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "responses" : {
           "200" : {
             "content" : {
@@ -16975,7 +17163,7 @@
     },
     "/api/platform/staff/invites/{id}/revoke" : {
       "post" : {
-        "operationId" : "revoke",
+        "operationId" : "revoke_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -17338,7 +17526,7 @@
     "/api/platform/support/tickets" : {
       "get" : {
         "description" : "Ochiq murojaatlar (birinchi javob muddati boʻyicha) va oxirgi 7 kunda hal qilingan/yopilganlar; segment MINE / UNASSIGNED / ALL, filtr holat, ustuvorlik, kanal, qidiruv (raqam, kompaniya, mavzu). Son belgilari — faqat ochiq murojaatlar.",
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [ {
           "in" : "query",
           "name" : "segment",
@@ -17397,7 +17585,7 @@
       },
       "post" : {
         "description" : "Telefon yoki boshqa kanaldan kelgan soʻrov; tavsif — mijoz xabari sifatida. Birinchi javob muddati ustuvorlikdan hisoblanadi. Masʼul — faqat support.assign bilan.",
-        "operationId" : "create_17",
+        "operationId" : "create_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -17643,7 +17831,7 @@
     },
     "/api/price-changes" : {
       "get" : {
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -17741,7 +17929,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (NO-TSH-000001).",
-        "operationId" : "create_16",
+        "operationId" : "create_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -18069,7 +18257,7 @@
     },
     "/api/price-types" : {
       "get" : {
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "responses" : {
           "200" : {
             "content" : {
@@ -18090,7 +18278,7 @@
       },
       "post" : {
         "description" : "Bazaviy tur bitta: yangisi bazaviy boʻlsa oldingisi oddiy turga oʻtadi. Bazaviy tur partiyaga bogʻliq boʻlmaydi.",
-        "operationId" : "create_15",
+        "operationId" : "create_16",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -18528,7 +18716,7 @@
     "/api/products" : {
       "get" : {
         "description" : "Qidiruv lotin/kirill farqsiz: nom, kod, shtrix-kod, IKPU, Farm ID, ishlab chiqaruvchi. Yorliqlar soni va filtr variantlari (soni bilan) bilan.",
-        "operationId" : "list_13",
+        "operationId" : "list_14",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -18708,7 +18896,7 @@
       },
       "post" : {
         "description" : "8 raqamli kod: berilsa — shu (band bo'lsa 409), aks holda avtomatik.",
-        "operationId" : "create_14",
+        "operationId" : "create_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -19763,7 +19951,7 @@
     "/api/recalls" : {
       "get" : {
         "description" : "TK-4/2: faol (hamma filiallar) va oʻz filialining yopilganlari, yangisi birinchi.",
-        "operationId" : "list_11",
+        "operationId" : "list_12",
         "responses" : {
           "200" : {
             "content" : {
@@ -19784,7 +19972,7 @@
       },
       "post" : {
         "description" : "TK-4/2: seriya sotuvdan bloklanadi, faol zahiralar boʻshatiladi (buyurtmalarga «Muammo»), sotuv zonalaridagi qoldiq Karantinga ZK bilan koʻchiriladi — bitta tranzaksiya.",
-        "operationId" : "create_12",
+        "operationId" : "create_13",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -19918,7 +20106,7 @@
     "/api/recalls/{id}/customer-returns" : {
       "get" : {
         "description" : "TK-4/3: mijozlardan qaytarish hujjatlari va holati (POSTED — qaytdi).",
-        "operationId" : "list_12",
+        "operationId" : "list_13",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19948,7 +20136,7 @@
       },
       "post" : {
         "description" : "TK-4/3: har yetkazilgan sotuv uchun QM loyihasi (sabab RECALL, qolgan miqdor, «Qabul kutilmoqda») — ombor tovarni sanab qabul qiladi. Qayta bosilsa faqat yangi qolganlar uchun.",
-        "operationId" : "create_13",
+        "operationId" : "create_14",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -19977,7 +20165,7 @@
     "/api/receipts" : {
       "get" : {
         "description" : "Yorliqlar soni (holat filtrisiz), filtr variantlari va kartalar bilan.",
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -20091,7 +20279,7 @@
       },
       "post" : {
         "description" : "Raqam darhol beriladi (KR-TSH-000001). Qoralama qoldiq va qarzga ta'sir qilmaydi.",
-        "operationId" : "create_11",
+        "operationId" : "create_12",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -20598,7 +20786,7 @@
     "/api/recon-cases" : {
       "get" : {
         "description" : "status boʻsh — hammasi; ochiqlari va eskisi avval, 500 tagacha.",
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -20677,7 +20865,7 @@
     "/api/reconciliations" : {
       "get" : {
         "description" : "Filial tanlanmasa — xodim koʻradigan barcha filiallar.",
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -20703,7 +20891,7 @@
         "tags" : [ "reconciliations" ]
       },
       "post" : {
-        "operationId" : "create_10",
+        "operationId" : "create_11",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -21820,7 +22008,7 @@
     "/api/reports/marking-codes" : {
       "get" : {
         "description" : "Davr — skanerlangan sana (standart: oy boshidan bugungacha); mijoz, mahsulot, egasi (mijoz / zaxira), holat, qidiruv. Olib tashlangan kodlar — faqat status=REMOVED bilan.",
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -22845,7 +23033,7 @@
     "/api/reserve-codes" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), mahsulot, holat, davr (zaxiraga tushgan sana), qidiruv.",
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -23298,7 +23486,7 @@
     },
     "/api/roles" : {
       "get" : {
-        "operationId" : "list_37",
+        "operationId" : "list_38",
         "responses" : {
           "200" : {
             "content" : {
@@ -23514,7 +23702,7 @@
       },
       "post" : {
         "description" : "Bir operatorda kesishgan faol rejalar boʻlmaydi.",
-        "operationId" : "create_9",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -23621,7 +23809,7 @@
     "/api/sales-zones" : {
       "get" : {
         "description" : "branchId — bitta filial; activeOnly — faqat faollari; q — nom bo'yicha.",
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -23665,7 +23853,7 @@
         "tags" : [ "sales-zones" ]
       },
       "post" : {
-        "operationId" : "create_8",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -24016,6 +24204,140 @@
         "tags" : [ "sales-zones" ]
       }
     },
+    "/api/screen-keys" : {
+      "get" : {
+        "operationId" : "list_8",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ScreenKeyRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ekran kalitlari roʻyxati (tokenning oʻzi qaytarilmaydi)",
+        "tags" : [ "screen-keys" ]
+      },
+      "post" : {
+        "operationId" : "create_8",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScreenKeyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScreenKeyIssued"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Yangi ekran kaliti: token faqat shu javobda bir marta koʻrsatiladi",
+        "tags" : [ "screen-keys" ]
+      }
+    },
+    "/api/screen-keys/{id}/revoke" : {
+      "post" : {
+        "operationId" : "revoke",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScreenKeyRow"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ekran kalitini bekor qilish — darhol ishlamaydi",
+        "tags" : [ "screen-keys" ]
+      }
+    },
+    "/api/screen/info" : {
+      "get" : {
+        "operationId" : "info",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TvInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ekran turi, nomi va filiali",
+        "tags" : [ "screen" ]
+      }
+    },
+    "/api/screen/manager" : {
+      "get" : {
+        "operationId" : "manager",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TvManager"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Rahbar ekrani: bugungi sotuv, kelgan pul, oylik reja, eʼtibor talab qiladigan narsalar",
+        "tags" : [ "screen" ]
+      }
+    },
+    "/api/screen/warehouse" : {
+      "get" : {
+        "operationId" : "warehouse",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TvWarehouse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ombor ekrani: navbat, yigʻilayotgan, kechikkan, keyingi bosqichlar, kun yetakchilari (top 3) — pul va tannarxsiz",
+        "tags" : [ "screen" ]
+      }
+    },
     "/api/search" : {
       "get" : {
         "operationId" : "search",
@@ -24118,7 +24440,7 @@
     "/api/settings/features" : {
       "get" : {
         "description" : "«Yangi imkoniyatlar» va keyingi modul kalitlari; standart — oʻchiq.",
-        "operationId" : "list_36",
+        "operationId" : "list_37",
         "responses" : {
           "200" : {
             "content" : {
@@ -24736,7 +25058,7 @@
     "/api/shortages" : {
       "get" : {
         "description" : "Qoldiqlar (ochiq / hammasi) va jurnal (oxirgi 300 ta).",
-        "operationId" : "list_35",
+        "operationId" : "list_36",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -24834,7 +25156,7 @@
     "/api/stock" : {
       "get" : {
         "description" : "expiringWithinDays — muddat nazorati: shu kun ichida tugaydigan yoki o'tganlar.",
-        "operationId" : "list_34",
+        "operationId" : "list_35",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -25718,7 +26040,7 @@
     },
     "/api/supplier-bonuses" : {
       "get" : {
-        "operationId" : "list_33",
+        "operationId" : "list_34",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -27266,6 +27588,137 @@
           }
         },
         "summary" : "«O'zi olib ketadi» — mijoz olib chiqdi",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/pickup/{orderId}/handover-proof" : {
+      "post" : {
+        "description" : "«Yangi imkoniyatlar» yoqilganda. photos — 1…3 ta rasm (JPEG/PNG/WEBP, ≤ 5 MB), receiverName — majburiy, receiverPhone va signature (imzo rasmi) — ixtiyoriy. Sotuv va hisob-faktura; «Yetkazildi». Takroriy soʻrov — oʻsha sotuv.",
+        "operationId" : "handoverProof",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "receiverName",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "receiverPhone",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "photos" : {
+                    "type" : "array",
+                    "items" : {
+                      "type" : "string",
+                      "format" : "binary"
+                    }
+                  },
+                  "signature" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HandoverResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "OLIB-RASM: mijozga topshirish isbot bilan",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/pickup/{orderId}/proof" : {
+      "get" : {
+        "description" : "Filial doirasida; isbot boʻlmasa proof = null.",
+        "operationId" : "proof",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProofResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "OLIB-RASM: «Topshirish isboti»",
+        "tags" : [ "trips" ]
+      }
+    },
+    "/api/trips/pickup/{orderId}/proof/photos/{photoId}" : {
+      "get" : {
+        "operationId" : "proofPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "photoId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "OLIB-RASM: isbot rasmi",
         "tags" : [ "trips" ]
       }
     },
@@ -30394,6 +30847,87 @@
         },
         "required" : [ "accountId", "amount" ]
       },
+      "AlertList" : {
+        "type" : "object",
+        "description" : "Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlertView"
+            }
+          },
+          "newByKind" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "newTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "newByKind", "newTotal" ]
+      },
+      "AlertView" : {
+        "type" : "object",
+        "description" : "Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); pct — eng katta chegirma foizi; priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari (toʻlov tarixi)",
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detectedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "docNumber" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "DEBT_OVERDUE", "CASH_UNHANDED", "BIG_DISCOUNT", "PRICE_OFF" ]
+          },
+          "pct" : {
+            "type" : "string"
+          },
+          "priorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "subjectId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subjectName" : {
+            "type" : "string"
+          },
+          "subjectType" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "branchId", "branchName", "detectedAt", "id", "kind", "priorCount", "subjectId", "subjectType" ]
+      },
       "AllBranchesRequest" : {
         "type" : "object",
         "properties" : {
@@ -31005,6 +31539,18 @@
           }
         },
         "required" : [ "branches", "categories", "employees", "entityTypes" ]
+      },
+      "AuditField" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "value" ]
       },
       "AuditIntegrity" : {
         "type" : "object",
@@ -49206,6 +49752,39 @@
         },
         "required" : [ "inProgress", "staff", "waiting" ]
       },
+      "PickupProof" : {
+        "type" : "object",
+        "description" : "«Topshirish isboti»: kim olib ketdi, telefoni, topshirgan xodim, vaqti, sotuv raqami va rasmlar",
+        "properties" : {
+          "handedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handedBy" : {
+            "type" : "string"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "photos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProofPhoto"
+            }
+          },
+          "receiverName" : {
+            "type" : "string"
+          },
+          "receiverPhone" : {
+            "type" : "string"
+          },
+          "sale" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "handedAt", "handedBy", "orderId", "photos", "receiverName", "sale" ]
+      },
       "PickupRequest" : {
         "type" : "object",
         "properties" : {
@@ -49422,6 +50001,30 @@
         },
         "required" : [ "by", "days", "elapsed", "factCum", "hasHistory", "month", "prevCum", "prevMonth", "rows", "today", "total" ]
       },
+      "PlatformAuditDetail" : {
+        "type" : "object",
+        "properties" : {
+          "actorRole" : {
+            "type" : "string",
+            "description" : "Xodim roli (tizim yozuvida — null)"
+          },
+          "device" : {
+            "type" : "string",
+            "description" : "Qurilma — shu xodimning shu IP’dan ochiq seansi brauzeri (topilmasa — null)"
+          },
+          "fields" : {
+            "type" : "array",
+            "description" : "Tafsilot kalitlari (alifbo tartibida; natija kaliti kirmaydi)",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditField"
+            }
+          },
+          "row" : {
+            "$ref" : "#/components/schemas/PlatformAuditRow"
+          }
+        },
+        "required" : [ "fields", "row" ]
+      },
       "PlatformAuditPage" : {
         "type" : "object",
         "properties" : {
@@ -49435,9 +50038,14 @@
             "type" : "integer",
             "format" : "int64",
             "description" : "Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "SA6-2: filtr boʻyicha jami yozuvlar soni"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "items", "total" ]
       },
       "PlatformAuditRow" : {
         "type" : "object",
@@ -49473,9 +50081,14 @@
           "occurredAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "result" : {
+            "type" : "string",
+            "description" : "SA6-2: natija — done (Bajarildi), denied (Rad etildi), failed (Muvaffaqiyatsiz — tizim nosozligi)",
+            "enum" : [ "done", "denied", "failed" ]
           }
         },
-        "required" : [ "action", "id", "intact", "occurredAt" ]
+        "required" : [ "action", "id", "intact", "occurredAt", "result" ]
       },
       "PlatformLogin" : {
         "type" : "object",
@@ -51331,6 +51944,30 @@
           }
         },
         "required" : [ "forecast", "insights", "months", "today" ]
+      },
+      "ProofPhoto" : {
+        "type" : "object",
+        "description" : "Topshirish isboti rasmi (id va turi: PHOTO — topshirish rasmi, SIGNATURE — imzo)",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PHOTO", "SIGNATURE" ]
+          }
+        },
+        "required" : [ "id", "kind" ]
+      },
+      "ProofResult" : {
+        "type" : "object",
+        "properties" : {
+          "proof" : {
+            "$ref" : "#/components/schemas/PickupProof",
+            "description" : "Isbot yoʻq (eski topshirish yoki hali topshirilmagan) — null"
+          }
+        }
       },
       "PurchaserHomeView" : {
         "type" : "object",
@@ -55380,6 +56017,81 @@
         },
         "required" : [ "batches", "id", "name", "type" ]
       },
+      "ScreenKeyIssued" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "$ref" : "#/components/schemas/ScreenKeyRow"
+          },
+          "token" : {
+            "type" : "string",
+            "description" : "Ekran kaliti — faqat shu javobda bir marta koʻrsatiladi"
+          }
+        },
+        "required" : [ "key", "token" ]
+      },
+      "ScreenKeyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "null — butun kompaniya"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WAREHOUSE", "MANAGER" ],
+            "minLength" : 1,
+            "pattern" : "WAREHOUSE|MANAGER"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "kind", "name" ]
+      },
+      "ScreenKeyRow" : {
+        "type" : "object",
+        "properties" : {
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "null — butun kompaniya"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WAREHOUSE", "MANAGER" ]
+          },
+          "lastUsedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "revokedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "id", "kind", "name" ]
+      },
       "SearchHit" : {
         "type" : "object",
         "properties" : {
@@ -55673,7 +56385,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -55683,11 +56395,11 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT", "BOOL", "TIME", "GRACE", "AVGP" ]
+            "enum" : [ "DAY", "PCT", "SUM", "LEN", "MIN", "TRIES", "LOCK", "HOUR", "RDAY", "RSUM", "DPCT", "BOOL", "TIME", "GRACE", "AVGP", "NPCT" ]
           },
           "max" : {
             "type" : "integer",
@@ -59840,6 +60552,353 @@
           }
         },
         "required" : [ "driverId", "tripDate", "vehicleId" ]
+      },
+      "TvAttention" : {
+        "type" : "object",
+        "properties" : {
+          "approvals" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Kalit yaratuvchisi tasdigʻini kutayotgan hujjatlar (Direktor bosh sahifasi «Tasdigʻingizni kutmoqda» qoidasi)"
+          },
+          "lateDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Kechikish chegarasi (kun)"
+          },
+          "lateOrders" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "overdueCustomers" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Qarzi muddatidan oʻtgan mijozlar soni"
+          },
+          "overdueDebt" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "approvals", "lateDays", "lateOrders", "overdueCustomers", "overdueDebt" ]
+      },
+      "TvBestBranch" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "sales" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "sales" ]
+      },
+      "TvCollected" : {
+        "type" : "object",
+        "description" : "Bugun kelgan pul hisob turi boʻyicha: naqd (kassa), bank, karta (terminal)",
+        "properties" : {
+          "bank" : {
+            "type" : "string"
+          },
+          "card" : {
+            "type" : "string"
+          },
+          "cash" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bank", "card", "cash" ]
+      },
+      "TvDelivery" : {
+        "type" : "object",
+        "description" : "Bugungi reyslar: yetkazilgan (toʻliq yoki qisman) manzillar / jami manzillar; yoʻldagi haydovchilar",
+        "properties" : {
+          "delivered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "driversOnRoad" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "delivered", "driversOnRoad", "total" ]
+      },
+      "TvInfo" : {
+        "type" : "object",
+        "properties" : {
+          "branchName" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "WAREHOUSE", "MANAGER" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "refreshSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Yangilash oraligʻi (soniya)"
+          }
+        },
+        "required" : [ "kind", "name", "refreshSeconds" ]
+      },
+      "TvLeader" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "orders" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "place" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "name", "orders", "place" ]
+      },
+      "TvManager" : {
+        "type" : "object",
+        "properties" : {
+          "attention" : {
+            "$ref" : "#/components/schemas/TvAttention"
+          },
+          "bestBranch" : {
+            "$ref" : "#/components/schemas/TvBestBranch",
+            "description" : "Faqat butun kompaniya ekranida"
+          },
+          "branchName" : {
+            "type" : "string"
+          },
+          "collectedBy" : {
+            "$ref" : "#/components/schemas/TvCollected"
+          },
+          "collectedToday" : {
+            "type" : "string"
+          },
+          "delivery" : {
+            "$ref" : "#/components/schemas/TvDelivery"
+          },
+          "month" : {
+            "$ref" : "#/components/schemas/TvMonthPlan"
+          },
+          "now" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sales" : {
+            "$ref" : "#/components/schemas/TvSales"
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "attention", "collectedBy", "collectedToday", "delivery", "month", "now", "sales", "today" ]
+      },
+      "TvMonthPlan" : {
+        "type" : "object",
+        "properties" : {
+          "elapsedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "forecast" : {
+            "type" : "string"
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "YYYY-MM"
+          },
+          "monthDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "plan" : {
+            "type" : "string",
+            "description" : "Reja yoʻq — null"
+          },
+          "sales" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "elapsedDays", "forecast", "month", "monthDays", "sales" ]
+      },
+      "TvOnTime" : {
+        "type" : "object",
+        "description" : "Bugun yigʻilgan va berilgan vaqti (pick_minutes) boʻlganlardan oʻz vaqtida tugagani — Ishchilar hisoboti bilan bir qoida",
+        "properties" : {
+          "measured" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "onTime" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pct" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "measured", "onTime", "pct" ]
+      },
+      "TvPickRow" : {
+        "type" : "object",
+        "properties" : {
+          "customer" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Berilgan vaqt (daqiqa)"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "picked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "picker" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "customer", "lines", "number", "picked" ]
+      },
+      "TvQueueRow" : {
+        "type" : "object",
+        "properties" : {
+          "customer" : {
+            "type" : "string"
+          },
+          "late" : {
+            "type" : "boolean"
+          },
+          "lines" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "customer", "late", "lines", "number", "since" ]
+      },
+      "TvSales" : {
+        "type" : "object",
+        "properties" : {
+          "today" : {
+            "type" : "string"
+          },
+          "yesterdaySameTime" : {
+            "type" : "string",
+            "description" : "Kecha shu vaqtgacha"
+          }
+        },
+        "required" : [ "today", "yesterdaySameTime" ]
+      },
+      "TvWarehouse" : {
+        "type" : "object",
+        "properties" : {
+          "branchName" : {
+            "type" : "string"
+          },
+          "checking" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "documenting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "late" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lateDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Kechikish chegarasi (kun) — Sozlamalar → Savdo"
+          },
+          "leaders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TvLeader"
+            }
+          },
+          "loading" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "marking" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "now" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "onTime" : {
+            "$ref" : "#/components/schemas/TvOnTime",
+            "description" : "Bugun vaqti belgilangan yigʻish boʻlmasa — null"
+          },
+          "pickedToday" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pickers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "picking" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pickingNow" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TvPickRow"
+            }
+          },
+          "queue" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TvQueueRow"
+            }
+          },
+          "queued" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "today" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "checking", "documenting", "late", "lateDays", "leaders", "loading", "marking", "now", "pickedToday", "pickers", "picking", "pickingNow", "queue", "queued", "today" ]
       },
       "UiThresholds" : {
         "type" : "object",
