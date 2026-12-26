@@ -11,7 +11,8 @@ import { Select } from "@/components/ui/select";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
-import { ensureCsrf } from "@/features/auth/session";
+import { can, canAny } from "@/features/auth/can";
+import { ensureCsrf, useMe } from "@/features/auth/session";
 import { useBranches } from "@/features/employees/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
@@ -34,6 +35,12 @@ export function ScreenKeysSection() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => unwrap(api.GET("/api/screen-keys")) });
   const branches = useBranches();
+  const me = useMe();
+  // Server bilan bir qoida: butun kompaniya — faqat barcha filiallarni koʻradiganga; rahbar ekrani — pul va qarz koʻrish ruxsati bilan
+  const allBranches = me.data?.allBranches ?? false;
+  const ownBranch = me.data?.branchId ?? null;
+  const canManager = canAny(me.data, ["reports.all", "reports.view"]) && can(me.data, "cdebt.view");
+  const defaultBranch = allBranches || ownBranch === null ? ALL : String(ownBranch);
   const [form, setForm] = useState<{ name: string; kind: Kind; branch: string } | null>(null);
   const [issued, setIssued] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<Row | null>(null);
@@ -69,8 +76,12 @@ export function ScreenKeysSection() {
   });
 
   const branchOptions = [
-    { value: ALL, label: t("company") },
-    ...(branches.data ?? []).map((b) => ({ value: String(b.id), label: b.name })),
+    ...(allBranches ? [{ value: ALL, label: t("company") }] : []),
+    ...(branches.data ?? []).filter((b) => allBranches || b.id === ownBranch).map((b) => ({ value: String(b.id), label: b.name })),
+  ];
+  const kindOptions = [
+    { value: "WAREHOUSE", label: t("kindWarehouse"), sub: t("kindWarehouseHint") },
+    ...(canManager ? [{ value: "MANAGER", label: t("kindManager"), sub: t("kindManagerHint") }] : []),
   ];
 
   return (
@@ -83,7 +94,7 @@ export function ScreenKeysSection() {
           </h3>
           <p className="mt-1 text-[13px] leading-[18px] text-text-secondary">{t("sub")}</p>
         </div>
-        <Button variant="secondary" icon={Plus} onClick={() => setForm({ name: "", kind: "WAREHOUSE", branch: ALL })}>
+        <Button variant="secondary" icon={Plus} onClick={() => setForm({ name: "", kind: "WAREHOUSE", branch: defaultBranch })}>
           {t("create")}
         </Button>
       </div>
@@ -159,16 +170,13 @@ export function ScreenKeysSection() {
             <Select
               label={t("kind")}
               value={form.kind}
-              onChange={(v) => setForm({ ...form, kind: v === "MANAGER" ? "MANAGER" : "WAREHOUSE" })}
-              options={[
-                { value: "WAREHOUSE", label: t("kindWarehouse"), sub: t("kindWarehouseHint") },
-                { value: "MANAGER", label: t("kindManager"), sub: t("kindManagerHint") },
-              ]}
+              onChange={(v) => setForm({ ...form, kind: v === "MANAGER" && canManager ? "MANAGER" : "WAREHOUSE" })}
+              options={kindOptions}
             />
             <Select
               label={t("branch")}
               value={form.branch}
-              onChange={(v) => setForm({ ...form, branch: v ?? ALL })}
+              onChange={(v) => setForm({ ...form, branch: v ?? defaultBranch })}
               options={branchOptions}
               loading={branches.isPending}
             />

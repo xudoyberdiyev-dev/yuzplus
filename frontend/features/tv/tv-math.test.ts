@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedPercent, isPositiveAmount, keyFromHash, percent, percentOf, screenLink, shortMoney, waited } from "./tv-math";
+import { expectedPercent, isPositiveAmount, keyFromHash, moneyIn, percent, percentOf, screenLink, shortMoney, waited } from "./tv-math";
 
 describe("televizor: summalar «mln soʻm»", () => {
   it("bir kasr, HALF_UP, minglar uzilmaydigan boʻsh joy bilan", () => {
@@ -49,5 +49,14 @@ describe("televizor: muddati oʻtgan qarz bormi", () => {
     expect(isPositiveAmount("0")).toBe(false);
     expect(isPositiveAmount("-500.00")).toBe(false);
     expect(isPositiveAmount("")).toBe(false);
+  });
+});
+
+describe("moneyIn", () => {
+  it("boʻlinmani jami birligida koʻrsatadi", () => {
+    expect(moneyIn("38512345.00", "mln")).toBe("38,5");
+    expect(moneyIn("0.00", "mln")).toBe("0,0");
+    expect(moneyIn("96800000.00", "mlrd")).toBe("0,1");
+    expect(moneyIn("1250000000.00", "mln")).toBe("1\u00a0250,0");
   });
 });

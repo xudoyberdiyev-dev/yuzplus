@@ -19,7 +19,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
 /**
  * TVM-1: {@code X-Screen-Key: <ekran kaliti>} — televizor ekrani. Faqat {@code /api/screen/**} da qabul qilinadi; boshqa yoʻlda
  * sarlavha eʼtiborga olinmaydi (kalit boshqa hech bir API'ga kirmaydi). Sessiya yaratilmaydi, kontekst faqat shu soʻrov uchun.
- * Kalit yaroqsiz yoki bekor qilingan — 401 {@code screen.keyInvalid}; «Yangi imkoniyatlar» kaliti oʻchiq — 403 {@code feature.off}.
+ * Kalit yaroqsiz, bekor qilingan yoki yaratuvchisi bloklangan / ruxsati olingan — 401 {@code screen.keyInvalid}; «Yangi imkoniyatlar» kaliti oʻchiq — 403 {@code feature.off}.
  */
 class ScreenKeyFilter extends OncePerRequestFilter {
 
@@ -67,8 +67,8 @@ class ScreenKeyFilter extends OncePerRequestFilter {
     private void authenticated(String token, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         // Avval kalitning oʻzi: notoʻgʻri kalitga sozlama holatidan qatʼi nazar bir xil javob
-        var authentication = keys.authenticate(token);
-        if (authentication.isEmpty()) {
+        var screen = keys.resolve(token);
+        if (screen.isEmpty()) {
             resolver.resolveException(request, response, null, YuzplusException.unauthorized("screen.keyInvalid"));
             return;
         }
@@ -76,8 +76,9 @@ class ScreenKeyFilter extends OncePerRequestFilter {
             resolver.resolveException(request, response, null, YuzplusException.forbidden("feature.off"));
             return;
         }
+        // Ishlatish (last_used_at, audit) — faqat barcha tekshiruvdan keyin: oʻchiq sozlamada kalit «ishlatilgan» boʻlmaydi
         var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication.get());
+        context.setAuthentication(keys.use(screen.get()));
         SecurityContextHolder.setContext(context);
         try {
             chain.doFilter(request, response);

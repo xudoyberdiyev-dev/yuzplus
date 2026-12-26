@@ -26416,6 +26416,10 @@ export interface components {
             /** Format: int32 */
             lateOrders: number;
             overdueDebt: string;
+            /** Format: int32 */
+            overdueCustomers: number;
+            /** Format: int32 */
+            approvals: number;
         };
         TvBestBranch: {
             name: string;
@@ -26451,6 +26455,8 @@ export interface components {
             sales: components["schemas"]["TvSales"];
             /** Format: date */
             today: string;
+            collectedBy: components["schemas"]["TvCollected"];
+            delivery: components["schemas"]["TvDelivery"];
         };
         TvMonthPlan: {
             /** Format: int32 */
@@ -26526,6 +26532,7 @@ export interface components {
             queued: number;
             /** Format: date */
             today: string;
+            onTime?: components["schemas"]["TvOnTime"];
         };
         /** @description Interfeys uchun chegaralar (barcha kirgan xodimlarga) */
         UiThresholds: {
@@ -27347,6 +27354,27 @@ export interface components {
             warehouse: string;
             /** Format: int64 */
             warehouseId: number;
+        };
+        TvOnTime: {
+            /** Format: int32 */
+            measured: number;
+            /** Format: int32 */
+            onTime: number;
+            /** Format: int32 */
+            pct: number;
+        };
+        TvCollected: {
+            bank: string;
+            card: string;
+            cash: string;
+        };
+        TvDelivery: {
+            /** Format: int32 */
+            delivered: number;
+            /** Format: int32 */
+            driversOnRoad: number;
+            /** Format: int32 */
+            total: number;
         };
     };
     responses: never;

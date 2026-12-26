@@ -1,6 +1,7 @@
 package uz.yuzplus.shared.security;
 
 import java.io.Serializable;
+import java.util.Set;
 
 /**
  * TVM: televizor ekrani («ekran kaliti» bilan kirgan) — xodim emas, faqat koʻrish. Faqat {@code /api/screen/**} ga kiradi;
@@ -9,8 +10,14 @@ import java.io.Serializable;
  * @param keyId    ekran kaliti
  * @param kind     {@code WAREHOUSE} (ombor) yoki {@code MANAGER} (rahbar)
  * @param branchId filial; {@code null} — butun kompaniya
+ * @param creatorPermissions kalitni yaratgan xodimning hozirgi ruxsatlari (rahbar ekranidagi «Tasdigʻingizni kutmoqda» shu ruxsatlar
+ *                           boʻyicha sanaladi); ekranning oʻz ruxsati emas
  */
-public record ScreenScope(long keyId, String kind, Long branchId, String name) implements Serializable {
+public record ScreenScope(long keyId, String kind, Long branchId, String name, Set<String> creatorPermissions) implements Serializable {
+
+    public ScreenScope {
+        creatorPermissions = creatorPermissions == null ? Set.of() : Set.copyOf(creatorPermissions);
+    }
 
     /** Ombor ekrani ruxsati (rol ruxsatlari jadvalida yoʻq — xodimga berilmaydi). */
     public static final String WAREHOUSE = "SCREEN_WAREHOUSE";

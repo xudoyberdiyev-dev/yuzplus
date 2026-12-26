@@ -318,7 +318,7 @@ class DirectorHome {
      * DB2-1: foydalanuvchi tasdigʻini kutayotgan hujjatlar — filial va tur boʻyicha (filial filtri bilan). Hisobdan chiqarish: Direktor
      * darajasidagisi (needs_director) faqat hc.director bilan, qolgani hc.approve bilan (BranchHome.approvals bilan bir qoida).
      */
-    private List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
+    List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
         List<String> parts = new ArrayList<>();
         if (canApprove(perms, "CASH_OUT")) {
             parts.add("""

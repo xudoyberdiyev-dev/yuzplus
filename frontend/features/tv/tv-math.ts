@@ -33,6 +33,11 @@ export function shortMoney(amount: string): { value: string; unit: "mln" | "mlrd
   return abs >= MLRD ? { value: oneDecimal(v, MLRD), unit: "mlrd" } : { value: oneDecimal(v, MLN), unit: "mln" };
 }
 
+/** Pul berilgan birlikda (bir kasr): boʻlinmalar jami bilan bir birlikda koʻrsatiladi — «Naqd 38,5 · Bank 96,8». */
+export function moneyIn(amount: string, unit: "mln" | "mlrd"): string {
+  return oneDecimal(tiyin(amount), unit === "mlrd" ? MLRD : MLN);
+}
+
 /** part ÷ whole × 100, butun foiz (HALF_UP); whole ≤ 0 — null. */
 export function percent(part: string, whole: string): number | null {
   const p = tiyin(part);

@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CircleCheck, Plus, Trophy } from "lucide-react";
+import { AlertTriangle, CircleCheck, Plus, Trophy, Truck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDate, formatQuantity, formatTime } from "@/lib/format";
-import { expectedPercent, isPositiveAmount, keyFromHash, percent, percentOf, shortMoney, waited } from "./tv-math";
+import { expectedPercent, isPositiveAmount, keyFromHash, moneyIn, percent, percentOf, shortMoney, waited } from "./tv-math";
 
 // TVM-2: televizor ekranlari (1920×1080, qorongʻi fon, tugmasiz). Kalit havolaning # qismida; ekran har 30 soniyada yangilanadi.
 type Info = components["schemas"]["TvInfo"];
@@ -178,10 +178,21 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
           <p className="mt-2 text-[24px] text-text-secondary">{t("wh.pickedHint")}</p>
         </Card>
         <Card>
-          <p className="text-[26px] text-text-secondary">{t("wh.next")}</p>
-          <Stage label={t("wh.marking")} n={d.marking} />
-          <Stage label={t("wh.checking")} n={d.checking + d.documenting} />
-          <Stage label={t("wh.loading")} n={d.loading} />
+          {d.onTime ? (
+            <>
+              <Kpi
+                label={t("wh.onTime")}
+                value={t("wh.onTimePct", { n: d.onTime.pct })}
+                tone={d.onTime.pct >= 90 ? "success" : "warning"}
+              />
+              <p className="mt-2 text-[24px] text-text-secondary">{t("wh.onTimeHint", { all: d.onTime.measured, ok: d.onTime.onTime })}</p>
+            </>
+          ) : (
+            <>
+              <Kpi label={t("wh.onTime")} value="—" />
+              <p className="mt-2 text-[24px] text-text-secondary">{t("wh.onTimeNone")}</p>
+            </>
+          )}
         </Card>
       </div>
       <div className="mt-6 grid flex-1 grid-cols-[1.25fr_1fr_0.9fr] gap-6">
@@ -257,17 +268,25 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
               <span className="text-[34px] font-semibold tabular-nums">{formatQuantity(l.orders)}</span>
             </div>
           ))}
+          <h2 className="mt-8 mb-2 text-[30px] font-semibold">{t("wh.next")}</h2>
+          <Stage label={t("wh.marking")} n={d.marking} />
+          <Stage label={t("wh.checking")} n={d.checking + d.documenting} />
+          <Stage label={t("wh.loading")} n={d.loading} />
         </Card>
       </div>
     </>
   );
 }
 
-function Kpi({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+const KPI_TONE = { success: "text-success", warning: "text-warning" } as const;
+
+function Kpi({ label, value, accent, tone }: { label: string; value: string; accent?: boolean; tone?: keyof typeof KPI_TONE }) {
   return (
     <>
       <p className="text-[26px] text-text-secondary">{label}</p>
-      <p className={`text-[96px] leading-[104px] font-semibold tabular-nums ${accent ? "text-primary" : ""}`}>{value}</p>
+      <p className={`text-[96px] leading-[104px] font-semibold tabular-nums ${tone ? KPI_TONE[tone] : accent ? "text-primary" : ""}`}>
+        {value}
+      </p>
     </>
   );
 }
@@ -316,6 +335,12 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
   const change = percent(d.sales.today, d.sales.yesterdaySameTime);
   const y = money(d.sales.yesterdaySameTime, t);
   const share = percent(d.collectedToday, d.sales.today);
+  const unit = shortMoney(d.collectedToday).unit;
+  const split = t("mg.split", {
+    cash: moneyIn(d.collectedBy.cash, unit),
+    bank: moneyIn(d.collectedBy.bank, unit),
+    card: moneyIn(d.collectedBy.card, unit),
+  });
   const m = d.month;
   const done = m.plan ? percent(m.sales, m.plan) : null;
   const expected = expectedPercent(m.elapsedDays, m.monthDays);
@@ -323,7 +348,8 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
   const f = money(m.forecast, t);
   const overdue = shortMoney(d.attention.overdueDebt);
   const hasOverdue = isPositiveAmount(d.attention.overdueDebt);
-  const allGood = d.attention.lateOrders === 0 && !hasOverdue;
+  const allGood = d.attention.lateOrders === 0 && !hasOverdue && d.attention.approvals === 0;
+  const del = d.delivery;
 
   return (
     <>
@@ -349,11 +375,16 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
           <p className="text-[30px] text-text-secondary">{t("mg.money")}</p>
           <Money amount={d.collectedToday} big />
           <div className="mt-10">
-            {share === null ? null : share >= 50 ? (
-              <Verdict good>{t("mg.moneyShare", { n: share })}</Verdict>
-            ) : (
-              <Verdict good={false}>{t("mg.moneyLow", { n: share })}</Verdict>
-            )}
+            <p className="text-[32px] font-semibold tabular-nums">{split}</p>
+            <p className={`text-[24px] ${share !== null && share < 50 ? "text-danger" : "text-text-secondary"}`}>
+              {share === null
+                ? isPositiveAmount(d.collectedToday)
+                  ? t("mg.moneyNoSales")
+                  : t("mg.moneyNone")
+                : share >= 50
+                  ? t("mg.moneyShare", { n: share })
+                  : t("mg.moneyLow", { n: share })}
+            </p>
           </div>
         </Card>
         <Card>
@@ -396,11 +427,8 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
             </p>
           ) : (
             <>
-              {d.attention.lateOrders > 0 ? (
-                <AttentionRow
-                  label={t("mg.lateOrders", { days: d.attention.lateDays })}
-                  value={t("mg.count", { n: d.attention.lateOrders })}
-                />
+              {d.attention.approvals > 0 ? (
+                <AttentionRow tone="warning" label={t("mg.approvals")} value={t("mg.count", { n: d.attention.approvals })} />
               ) : null}
               {hasOverdue ? (
                 <AttentionRow
@@ -408,31 +436,50 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
                     value: overdue.value,
                     unit: overdue.unit === "mlrd" ? t("unitMlrd") : t("unitMln"),
                   })}
-                  value=""
+                  value={t("mg.count", { n: d.attention.overdueCustomers })}
+                />
+              ) : null}
+              {d.attention.lateOrders > 0 ? (
+                <AttentionRow
+                  label={t("mg.lateOrders", { days: d.attention.lateDays })}
+                  value={t("mg.count", { n: d.attention.lateOrders })}
                 />
               ) : null}
             </>
           )}
         </Card>
       </div>
-      {d.bestBranch ? (
-        <div className="mt-6 flex items-center gap-4 rounded-2xl bg-surface px-8 py-5 text-[28px]">
-          <Trophy aria-hidden className="size-8 text-warning" strokeWidth={1.5} />
-          {t("mg.bestBranch", { name: d.bestBranch.name, ...money(d.bestBranch.sales, t) })}
+      {del.total > 0 || d.bestBranch ? (
+        <div className="mt-6 flex items-center gap-12 rounded-2xl bg-surface px-8 py-5 text-[28px]">
+          {del.total > 0 ? (
+            <span className="flex items-center gap-4">
+              <Truck aria-hidden className="size-8 text-primary" strokeWidth={1.5} />
+              <span className="tabular-nums">
+                {t("mg.delivered", { done: del.delivered, total: del.total })}
+                {del.driversOnRoad > 0 ? ` · ${t("mg.drivers", { n: del.driversOnRoad })}` : null}
+              </span>
+            </span>
+          ) : null}
+          {d.bestBranch ? (
+            <span className="flex items-center gap-4">
+              <Trophy aria-hidden className="size-8 text-warning" strokeWidth={1.5} />
+              {t("mg.bestBranch", { name: d.bestBranch.name, ...money(d.bestBranch.sales, t) })}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </>
   );
 }
 
-function AttentionRow({ label, value }: { label: string; value: string }) {
+function AttentionRow({ label, value, tone = "danger" }: { label: string; value: string; tone?: "danger" | "warning" }) {
   return (
     <div className="flex items-center justify-between gap-6 border-t border-border py-5 text-[32px]">
       <span className="flex items-center gap-4">
-        <span aria-hidden className="size-4 shrink-0 rounded-full bg-danger" />
+        <span aria-hidden className={`size-4 shrink-0 rounded-full ${tone === "warning" ? "bg-warning" : "bg-danger"}`} />
         {label}
       </span>
-      <span className="text-[40px] font-semibold text-danger">{value}</span>
+      <span className={`text-[40px] font-semibold whitespace-nowrap ${tone === "warning" ? "text-warning" : "text-danger"}`}>{value}</span>
     </div>
   );
 }

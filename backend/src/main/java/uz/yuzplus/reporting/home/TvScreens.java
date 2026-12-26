@@ -50,10 +50,14 @@ public class TvScreens {
     @Schema(name = "TvLeader")
     public record Leader(int place, String name, int orders) {}
 
+    @Schema(name = "TvOnTime", description = "Bugun yigʻilgan va berilgan vaqti (pick_minutes) boʻlganlardan oʻz vaqtida tugagani — Ishchilar hisoboti bilan bir qoida")
+    public record OnTime(int onTime, int measured, int pct) {}
+
     @Schema(name = "TvWarehouse")
     public record Warehouse(LocalDate today, Instant now, @Schema(nullable = true) String branchName, int queued, int late,
             @Schema(description = "Kechikish chegarasi (kun) — Sozlamalar → Savdo") int lateDays, int picking, int pickers, int pickedToday,
-            int marking, int checking, int documenting, int loading, List<QueueRow> queue, List<PickRow> pickingNow, List<Leader> leaders) {}
+            int marking, int checking, int documenting, int loading, List<QueueRow> queue, List<PickRow> pickingNow, List<Leader> leaders,
+            @Schema(nullable = true, description = "Bugun vaqti belgilangan yigʻish boʻlmasa — null") OnTime onTime) {}
 
     @Schema(name = "TvSales")
     public record Sales(String today, @Schema(description = "Kecha shu vaqtgacha") String yesterdaySameTime) {}
@@ -63,14 +67,23 @@ public class TvScreens {
             @Schema(nullable = true, description = "Reja yoʻq — null") String plan, String forecast) {}
 
     @Schema(name = "TvAttention")
-    public record Attention(int lateOrders, @Schema(description = "Kechikish chegarasi (kun)") int lateDays, String overdueDebt) {}
+    public record Attention(int lateOrders, @Schema(description = "Kechikish chegarasi (kun)") int lateDays, String overdueDebt,
+            @Schema(description = "Qarzi muddatidan oʻtgan mijozlar soni") int overdueCustomers,
+            @Schema(description = "Kalit yaratuvchisi tasdigʻini kutayotgan hujjatlar (Direktor bosh sahifasi «Tasdigʻingizni kutmoqda» qoidasi)") int approvals) {}
+
+    @Schema(name = "TvCollected", description = "Bugun kelgan pul hisob turi boʻyicha: naqd (kassa), bank, karta (terminal)")
+    public record Collected(String cash, String bank, String card) {}
+
+    @Schema(name = "TvDelivery", description = "Bugungi reyslar: yetkazilgan (toʻliq yoki qisman) manzillar / jami manzillar; yoʻldagi haydovchilar")
+    public record Delivery(int delivered, int total, int driversOnRoad) {}
 
     @Schema(name = "TvBestBranch")
     public record BestBranch(String name, String sales) {}
 
     @Schema(name = "TvManager")
     public record Manager(LocalDate today, Instant now, @Schema(nullable = true) String branchName, Sales sales, String collectedToday,
-            MonthPlan month, Attention attention, @Schema(nullable = true, description = "Faqat butun kompaniya ekranida") BestBranch bestBranch) {}
+            Collected collectedBy, MonthPlan month, Attention attention,
+            @Schema(nullable = true, description = "Faqat butun kompaniya ekranida") BestBranch bestBranch, Delivery delivery) {}
 
     @Schema(name = "TvInfo")
     public record Info(@Schema(allowableValues = {"WAREHOUSE", "MANAGER"}) String kind, String name, @Schema(nullable = true) String branchName,
@@ -177,9 +190,22 @@ public class TvScreens {
                 .mapToObj(i -> new Leader(i + 1, shortName(top.get(i).name()), top.get(i).cnt()))
                 .toList();
 
+        // Oʻz vaqtida: bugun tugagan, berilgan vaqti bor yigʻishlar (WorkerReport bilan bir qoida)
+        record Pair(int ok, int all) {}
+        Pair pair = jdbc.sql("""
+                SELECT count(*) FILTER (WHERE pick_finished_at - pick_started_at <= make_interval(mins => pick_minutes)) AS on_time,
+                       count(*) AS measured
+                FROM sales_order
+                WHERE pick_finished_at >= :d AND pick_started_at IS NOT NULL AND pick_minutes IS NOT NULL
+                  AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
+                .param("d", dayStart).param("b", b)
+                .query((rs, n) -> new Pair(rs.getInt(1), rs.getInt(2)))
+                .single();
+        OnTime onTime = pair.all() == 0 ? null : new OnTime(pair.ok(), pair.all(), onTimePct(pair.ok(), pair.all()));
+
         return new Warehouse(today, now, branchName(b), by.getOrDefault("QUEUED", 0), late, lateDays, by.getOrDefault("PICKING", 0), pickers,
                 pickedToday, by.getOrDefault("MARKING", 0), by.getOrDefault("CHECKING", 0), by.getOrDefault("DOCUMENTING", 0),
-                by.getOrDefault("LOADING", 0), queue, pickingNow, leaders);
+                by.getOrDefault("LOADING", 0), queue, pickingNow, leaders, onTime);
     }
 
     @Transactional(readOnly = true)
@@ -204,6 +230,12 @@ public class TvScreens {
                 .param("late", Timestamp.from(now.minus(Duration.ofDays(lateDays)))).param("b", b)
                 .query(Integer.class).single();
         String overdue = debts.summary(screen.scope(), Side.CUSTOMER, b, 0).overdue();
+        // Qarzdor mijozlar — «Mijozlar qarzi» bilan bir manba (avans eng eski qarzdan ayrilgan, filiallar alohida)
+        int overdueCustomers = (int) debts.byParty(screen.scope(), Side.CUSTOMER, b).values().stream()
+                .filter(p -> Money.ofStored(p.overdue()).isPositive())
+                .count();
+        // Yaratuvchi tasdiqlay oladigan hujjatlar (uning hozirgi ruxsatlari bilan; tannarx kerak emas — faqat soni)
+        int approvals = home.approvalRaw(screen.creatorPermissions(), b, false).stream().mapToInt(DirectorHome.ApprovalRaw::count).sum();
 
         BestBranch best = null;
         if (b == null) {
@@ -219,9 +251,9 @@ public class TvScreens {
         }
 
         return new Manager(today, now, branchName(b), new Sales(salesToday.toString(), yesterday.toString()), collected(today, b).toString(),
-                new MonthPlan(month.toString(), today.getDayOfMonth(), month.lengthOfMonth(), monthSales.toString(),
+                collectedBy(today, b), new MonthPlan(month.toString(), today.getDayOfMonth(), month.lengthOfMonth(), monthSales.toString(),
                         plan == null ? null : plan.toString(), forecast.toString()),
-                new Attention(lateOrders, lateDays, overdue), best);
+                new Attention(lateOrders, lateDays, overdue, overdueCustomers, approvals), best, delivery(today, b));
     }
 
     /** Sof savdo (Direktor bosh sahifasi manbasi) — kun ichida berilgan paytgacha kiritilgan hujjatlar. */
@@ -250,6 +282,44 @@ public class TvScreens {
                 .param("b", b)
                 .query(BigDecimal.class).single();
         return DirectorHome.m(v);
+    }
+
+    /** Bugun kelgan pul (MT) hisob turi boʻyicha: CASH — naqd, BANK — bank, TERMINAL — karta. */
+    private Collected collectedBy(LocalDate day, Long b) {
+        record Split(BigDecimal cash, BigDecimal bank, BigDecimal card) {}
+        Split s = jdbc.sql("""
+                SELECT coalesce(-sum(l.amount) FILTER (WHERE a.kind = 'CASH'), 0) AS cash,
+                       coalesce(-sum(l.amount) FILTER (WHERE a.kind = 'BANK'), 0) AS bank,
+                       coalesce(-sum(l.amount) FILTER (WHERE a.kind = 'TERMINAL'), 0) AS card
+                FROM party_ledger l
+                JOIN customer_payment p ON p.id = l.doc_id
+                JOIN money_account a ON a.id = p.account_id
+                WHERE l.side = 'CUSTOMER' AND l.doc_type = 'MT' AND l.occurred_at >= :f AND l.occurred_at < :t
+                  AND (CAST(:b AS BIGINT) IS NULL OR l.branch_id = :b)""")
+                .param("f", Timestamp.from(day.atStartOfDay(TASHKENT).toInstant()))
+                .param("t", Timestamp.from(day.plusDays(1).atStartOfDay(TASHKENT).toInstant()))
+                .param("b", b)
+                .query(Split.class).single();
+        return new Collected(DirectorHome.m(s.cash()).toString(), DirectorHome.m(s.bank()).toString(), DirectorHome.m(s.card()).toString());
+    }
+
+    /** Bugungi (bekor qilinmagan) reyslar manzillari: yetkazildi (toʻliq / qisman) / jami; yoʻldagi haydovchilar. */
+    private Delivery delivery(LocalDate day, Long b) {
+        return jdbc.sql("""
+                SELECT count(*) FILTER (WHERE s.outcome IN ('DELIVERED', 'PARTIAL')) AS delivered, count(*) AS total,
+                       (SELECT count(DISTINCT t2.driver_id) FROM trip t2
+                        WHERE t2.status = 'IN_TRANSIT' AND (CAST(:b AS BIGINT) IS NULL OR t2.branch_id = :b)) AS drivers
+                FROM trip t JOIN trip_stop s ON s.trip_id = t.id
+                WHERE t.trip_date = :d AND t.status <> 'CANCELLED' AND (s.active OR s.outcome IS NOT NULL)
+                  AND (CAST(:b AS BIGINT) IS NULL OR t.branch_id = :b)""")
+                .param("d", Date.valueOf(day)).param("b", b)
+                .query((rs, n) -> new Delivery(rs.getInt(1), rs.getInt(2), rs.getInt(3)))
+                .single();
+    }
+
+    /** Oʻz vaqtida foizi — butun songa (HALF_UP); oʻlchangan yoʻq — 0. */
+    static int onTimePct(int onTime, int measured) {
+        return measured == 0 ? 0 : BigDecimal.valueOf(onTime * 100L).divide(BigDecimal.valueOf(measured), 0, java.math.RoundingMode.HALF_UP).intValue();
     }
 
     /** «Sardor Aliyev» → «Sardor A.» (televizorda qisqa). */

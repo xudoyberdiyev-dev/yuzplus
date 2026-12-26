@@ -18,8 +18,17 @@ class TvScreensTest {
     }
 
     @Test
+    void onTimePercentRoundsHalfUp() {
+        assertThat(TvScreens.onTimePct(77, 84)).isEqualTo(92);
+        assertThat(TvScreens.onTimePct(1, 8)).isEqualTo(13); // 12,5 → 13
+        assertThat(TvScreens.onTimePct(0, 0)).isZero();
+        assertThat(TvScreens.onTimePct(3, 3)).isEqualTo(100);
+    }
+
+    @Test
     void warehouseScreenHasNoMoneyFields() {
-        for (Class<?> type : List.of(TvScreens.Warehouse.class, TvScreens.QueueRow.class, TvScreens.PickRow.class, TvScreens.Leader.class)) {
+        for (Class<?> type : List.of(TvScreens.Warehouse.class, TvScreens.QueueRow.class, TvScreens.PickRow.class, TvScreens.Leader.class,
+                TvScreens.OnTime.class)) {
             for (RecordComponent c : type.getRecordComponents()) {
                 String n = c.getName().toLowerCase();
                 assertThat(Arrays.asList("total", "amount", "cost", "price", "sum", "sales", "debt", "money"))

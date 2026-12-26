@@ -35,7 +35,11 @@
     "leaders": "Kun yetakchilari",
     "noLeaders": "Bugun hali yigʻilgan buyurtma yoʻq",
     "empty": "Navbat boʻsh",
-    "nobody": "Hozir hech kim yigʻmayapti"
+    "nobody": "Hozir hech kim yigʻmayapti",
+    "onTime": "Oʻz vaqtida",
+    "onTimePct": "{n}%",
+    "onTimeHint": "{all} tadan {ok} tasi",
+    "onTimeNone": "Bugun vaqt belgilangan yigʻish hali yoʻq"
   },
   "mg": {
     "sales": "Bugun qancha sotdik?",
@@ -59,10 +63,16 @@
     "forecastNoPlan": "Shu surʼatda oy oxiriga ~{value} {unit}",
     "attention": "Nimaga eʼtibor berish kerak?",
     "lateOrders": "{days} kundan beri yigʻilmagan buyurtmalar",
-    "overdue": "Qarzi muddatidan oʻtgan ({value} {unit})",
+    "overdue": "Qarzi muddatidan oʻtgan mijozlar ({value} {unit})",
     "allGood": "Hammasi joyida",
     "bestBranch": "Bugungi eng yaxshi filial: {name} — {value} {unit}",
-    "count": "{n} ta"
+    "count": "{n} ta",
+    "split": "Naqd {cash} · Bank {bank} · Karta {card}",
+    "moneyNoSales": "Bugun hali sotuv yoʻq — pul qarz va avans toʻlovlaridan keldi",
+    "moneyNone": "Bugun hali sotuv ham, toʻlov ham yoʻq",
+    "approvals": "Sizning tasdigʻingizni kutmoqda",
+    "delivered": "Yetkazildi: {done} / {total}",
+    "drivers": "{n} haydovchi yoʻlda"
   },
   "admin": {
     "title": "Televizor ekranlari",

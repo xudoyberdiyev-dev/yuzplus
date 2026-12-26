@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -104,23 +105,48 @@ public class ScreenKeys {
     }
 
     /**
-     * Kalit haqiqiy va bekor qilinmagan boʻlsa — ekran autentifikatsiyasi (xodim emas, faqat {@link ScreenScope#authority()}).
+     * Kalit haqiqiy, bekor qilinmagan va yaratuvchi xodim hali faol boʻlsa — ekran doirasi (bazaga hech narsa yozilmaydi). Rahbar
+     * ekrani kaliti uchun yaratuvchida pul va qarz raqamlarini koʻrish ruxsati ({@code reports.all}/{@code reports.view} va
+     * {@code cdebt.view}) hali ham boʻlishi shart — ruxsat olib tashlansa yoki xodim bloklansa, kalit keyingi soʻrovdayoq ishlamaydi.
      * Kompaniya — chaqiruvchi tokendagi kompaniyaga oʻtgan boʻladi ({@link ScreenKeyFilter}).
      */
-    @Transactional
-    public Optional<UsernamePasswordAuthenticationToken> authenticate(String token) {
+    @Transactional(readOnly = true)
+    public Optional<ScreenScope> resolve(String token) {
         if (token == null || token.length() > 128 || !token.startsWith(PREFIX)) {
             return Optional.empty();
         }
-        var scope = jdbc.sql("SELECT id, kind, branch_id, name FROM screen_key WHERE token_hash = :h AND revoked_at IS NULL")
+        record Key(long id, String kind, Long branchId, String name, long roleId, String status) {}
+        var key = jdbc.sql("""
+                SELECT k.id, k.kind, k.branch_id, k.name, e.role_id, e.status
+                FROM screen_key k JOIN employee e ON e.id = k.created_by
+                WHERE k.token_hash = :h AND k.revoked_at IS NULL""")
                 .param("h", MobileTokens.hash(token))
-                .query((rs, i) -> new ScreenScope(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class), rs.getString(4)))
+                .query((rs, i) -> new Key(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class), rs.getString(4), rs.getLong(5),
+                        rs.getString(6)))
                 .optional();
-        if (scope.isEmpty()) {
+        if (key.isEmpty() || !"ACTIVE".equals(key.get().status())) {
             return Optional.empty();
         }
-        ScreenScope s = scope.get();
-        // Ishlatish — auditga soatiga bir marta (ekran har 30 soniyada soʻraydi)
+        Key k = key.get();
+        Set<String> perms = Set.copyOf(jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r")
+                .param("r", k.roleId()).query(String.class).list());
+        if ("MANAGER".equals(k.kind()) && !managerAllowed(perms)) {
+            return Optional.empty();
+        }
+        return Optional.of(new ScreenScope(k.id(), k.kind(), k.branchId(), k.name(), perms));
+    }
+
+    /** Rahbar ekrani pul va qarz raqamlarini koʻrsatadi — yaratish va har ishlatishda bir xil qoida ({@link ScreenKeyController}). */
+    static boolean managerAllowed(Set<String> perms) {
+        return (perms.contains("reports.all") || perms.contains("reports.view")) && perms.contains("cdebt.view");
+    }
+
+    /**
+     * Tekshiruvlardan (kalit, «Yangi imkoniyatlar» kaliti) oʻtgan ekran — autentifikatsiya. Ishlatish ({@code last_used_at} va
+     * {@code screen.keyUsed} auditi) faqat shu yerda, soatiga bir marta (ekran har 30 soniyada soʻraydi).
+     */
+    @Transactional
+    public UsernamePasswordAuthenticationToken use(ScreenScope s) {
         int used = jdbc.sql("""
                 UPDATE screen_key SET last_used_at = now()
                 WHERE id = :id AND (last_used_at IS NULL OR last_used_at < now() - interval '1 hour')""")
@@ -129,7 +155,7 @@ public class ScreenKeys {
         if (used > 0) {
             audit.record(AuditEntry.of("screen.keyUsed", "screen_key", s.keyId()), null);
         }
-        return Optional.of(new UsernamePasswordAuthenticationToken(s, null, List.of(new SimpleGrantedAuthority(s.authority()))));
+        return new UsernamePasswordAuthenticationToken(s, null, List.of(new SimpleGrantedAuthority(s.authority())));
     }
 
     /** Tokendagi kompaniya ({@code tv1.<id>.<sir>}); notoʻgʻri koʻrinish — boʻsh. */
