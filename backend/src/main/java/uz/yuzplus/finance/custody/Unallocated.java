@@ -5,13 +5,16 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * V2-M4-4: «Taqsimlanmagan pullar» — mijozdan qabul qilingan, lekin hech bir qarz hujjatiga yopilmagan summa (qarz jurnalidagi ochiq qoldigʻi
@@ -31,9 +34,11 @@ class Unallocated {
             @Schema(description = "Mijozning ochiq qarzi (0 — yoʻq); musbat boʻlsa avansni hisobga olish (AH) bilan yopish mumkin") String customerDebt) {}
 
     private final JdbcClient jdbc;
+    private final ClientZoneScope zoneScope;
 
-    Unallocated(JdbcClient jdbc) {
+    Unallocated(JdbcClient jdbc, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
     }
 
     /** Eng eskisi avval; minDays — shu kundan koʻp turganlari (boʻsh — hammasi); 500 tagacha. */
@@ -45,6 +50,10 @@ class Unallocated {
         // Filial filtri SQL’da (LIMIT dan oldin): bitta filialli xodim uchun — oʻz filiali
         Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         LocalDate today = LocalDate.now(TASHKENT);
+        // OK2: operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari (Direktor, Kassir, Buxgalter — oʻzgarishsiz)
+        Optional<Long> zoneOp = zoneScope.restrictedOperator();
+        String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("d.counterparty_id") : "";
+        Map<String, Object> zoneParams = zoneOp.isPresent() ? Map.of(ClientZoneScope.PARAM, zoneOp.get()) : Map.of();
         return jdbc.sql("""
                 WITH own AS (
                     SELECT branch_id, counterparty_id, doc_type, doc_id, min(doc_number) AS doc_number, min(occurred_at) AS at, sum(amount) AS amt
@@ -71,9 +80,10 @@ class Unallocated {
                 LEFT JOIN customer_payment cp ON d.doc_type = 'MT' AND cp.id = d.doc_id
                 LEFT JOIN employee e ON e.id = coalesce(cp.posted_by, cp.created_by)
                 LEFT JOIN money_account a ON a.id = cp.account_id
-                WHERE d.open < 0
+                WHERE d.open < 0 /*ZONE*/
                 ORDER BY d.at, d.doc_id
-                LIMIT 500""")
+                LIMIT 500""".replace("/*ZONE*/", zone))
+                .params(zoneParams)
                 .param("b", scope)
                 .query((rs, n) -> {
                     if (!actor.canAccessBranch(rs.getLong("branch_id"))) {

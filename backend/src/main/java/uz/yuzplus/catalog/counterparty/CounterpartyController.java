@@ -114,7 +114,7 @@ class CounterpartyController {
     }
 
     private CounterpartyDetail detail(long id) {
-        zoneScope.requireVisible(id); // OK2: operator — faqat oʻz zonalari mijozlari
+        zoneScope.requireCounterpartyVisible(id); // OK2: mijoz — oʻz zonasidan, sof taʼminotchi — suppliers.view bilan
         return counterparties.find(id, actor()).orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -183,6 +183,9 @@ class CounterpartyController {
             throw YuzplusException.forbidden("auth.forbidden");
         }
         detail(id);
+        if (customers) {
+            zoneScope.requireVisible(id); // OK2: mijoz paneli (qarz, toʻlov) — faqat oʻz zonasi mijozi
+        }
         return overview.summary(actor(), id, customers);
     }
 
@@ -208,6 +211,9 @@ class CounterpartyController {
         }
         require(auth, need);
         detail(id);
+        if (customers) {
+            zoneScope.requireVisible(id); // OK2: mijoz hujjatlari (MT ham) — faqat oʻz zonasi mijozi
+        }
         return documents.list(actor(), id, customers, section);
     }
 
@@ -235,6 +241,9 @@ class CounterpartyController {
             Authentication auth) {
         require(auth, role != Role.SUPPLIER ? "clients.view" : "suppliers.view");
         detail(id);
+        if (role != Role.SUPPLIER) {
+            zoneScope.requireVisible(id); // OK2: mijoz konteksti — qatʼiy
+        }
         return documents.history(actor(), id);
     }
 
