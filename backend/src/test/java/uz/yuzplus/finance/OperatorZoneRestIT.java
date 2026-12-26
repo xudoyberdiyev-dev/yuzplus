@@ -221,9 +221,13 @@ class OperatorZoneRestIT {
 
         // suppliers.view yoʻq — sof taʼminotchi kartasi ham yoʻq
         Session clientsOnly = loginAs(bareRole("T_ZR_CLIENTS_ONLY", "clients.zoneOnly", "clients.view"), w.branch());
-        own(w.ownZone(), clientsOnly, w.boss());
+        // Alohida zona (zona egasi bitta — oldingi operatorning zonasi oʻzgarmasin)
+        long zone2 = newZone(w.branch(), "Ikkinchi zona");
+        long c2 = counterparty(true, false);
+        zone(c2, w.branch(), zone2);
+        own(zone2, clientsOnly, w.boss());
         mvc.perform(get("/api/counterparties/" + w.supplier()).cookie(clientsOnly.cookie())).andExpect(status().isNotFound());
-        mvc.perform(get("/api/counterparties/" + w.cIn()).cookie(clientsOnly.cookie())).andExpect(status().isOk());
+        mvc.perform(get("/api/counterparties/" + c2).cookie(clientsOnly.cookie())).andExpect(status().isOk());
 
         // Direktor — hammasi
         mvc.perform(get("/api/counterparties/" + w.cOut()).cookie(w.boss().cookie())).andExpect(status().isOk());
