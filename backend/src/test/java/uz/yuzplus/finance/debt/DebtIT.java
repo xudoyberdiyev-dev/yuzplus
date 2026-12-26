@@ -441,4 +441,66 @@ class DebtIT {
                 .andExpect(jsonPath("$.managerId").doesNotExist())
                 .andExpect(jsonPath("$.totals.debt").value("6000.00"));
     }
+
+    /** OK2: {@code clients.zoneOnly} operator — mijozlar qarzi va akt sverka (JSON/PDF/Excel) faqat oʻz zonasidagi mijozlar boʻyicha. */
+    @Test
+    void zoneRestrictedOperatorSeesOnlyOwnZoneDebtsAndActs() throws Exception {
+        long b = branch();
+        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Oʻz zona " + sfx).query(Long.class).single();
+        long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Begona zona " + sfx).query(Long.class).single();
+        long cIn = party(false);
+        long cOut = party(false);
+        long cNone = party(false);
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", cIn).param("b", b).param("z", own).update();
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", cOut).param("b", b).param("z", foreign).update();
+        LocalDate t = today();
+        long doc = 9_490_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        entry(b, cIn, "CUSTOMER", "SV", doc + 1, "1000.00", t.minusDays(10), null, null);
+        entry(b, cOut, "CUSTOMER", "SV", doc + 2, "2000.00", t.minusDays(10), null, null);
+        entry(b, cNone, "CUSTOMER", "SV", doc + 3, "3000.00", t.minusDays(10), null, null);
+
+        Session boss = loginAs("BRANCH_MANAGER", b);
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_DEBT", "OPERATOR", "clients.zoneOnly", "cdebt.view");
+        Session op = loginAs(zoneRole, b);
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :by)""")
+                .param("z", own).param("e", op.id()).param("by", boss.id())
+                .update();
+        Cookie s = op.cookie();
+
+        // Roʻyxat: faqat oʻz zonasidagi mijoz, jamilar ham shundan
+        mvc.perform(get("/api/debts/customers").param("branchId", "" + b).cookie(s))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.rows[0].counterpartyId").value(cIn))
+                .andExpect(jsonPath("$.totals.debt").value("1000.00"))
+                .andExpect(jsonPath("$.groupRows.length()").value(0));
+
+        // Akt sverka: oʻz zonasi — ochiladi; begona / zonasiz — 404
+        mvc.perform(get("/api/debts/customers/" + cIn + "/act").param("branchId", "" + b).cookie(s)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/customers/" + cIn + "/act/pdf").param("branchId", "" + b).cookie(s)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/customers/" + cIn + "/act/xlsx").param("branchId", "" + b).cookie(s)).andExpect(status().isOk());
+        for (long c : new long[] {cOut, cNone}) {
+            mvc.perform(get("/api/debts/customers/" + c + "/act").param("branchId", "" + b).cookie(s)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/debts/customers/" + c + "/act/pdf").param("branchId", "" + b).cookie(s)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/debts/customers/" + c + "/act/xlsx").param("branchId", "" + b).cookie(s)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/debts/customers/" + c + "/docs").param("branchId", "" + b).cookie(s)).andExpect(status().isNotFound());
+        }
+
+        // Zona cheklovi boʻlmagan rol — oʻzgarishsiz: hammasi
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        mvc.perform(get("/api/debts/customers").param("branchId", "" + b).cookie(cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(3))
+                .andExpect(jsonPath("$.totals.debt").value("6000.00"));
+        mvc.perform(get("/api/debts/customers/" + cOut + "/act").param("branchId", "" + b).cookie(cashier)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/customers/" + cOut + "/act/pdf").param("branchId", "" + b).cookie(cashier)).andExpect(status().isOk());
+        mvc.perform(get("/api/debts/customers/" + cNone + "/act/xlsx").param("branchId", "" + b).cookie(cashier)).andExpect(status().isOk());
+    }
 }
