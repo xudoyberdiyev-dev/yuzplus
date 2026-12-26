@@ -369,7 +369,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_48"];
+        get: operations["list_49"];
         put?: never;
         post?: never;
         delete?: never;
@@ -714,7 +714,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_47"];
+        get: operations["list_48"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2253,7 +2253,7 @@ export interface paths {
          * Qarzga berilgan summalar va mijoz tasdigʻi
          * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
          */
-        get: operations["list_46"];
+        get: operations["list_47"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2662,7 +2662,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faol xodimlar (tanlash uchun) */
-        get: operations["list_45"];
+        get: operations["list_46"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3335,7 +3335,7 @@ export interface paths {
          * Integratsiyalar roʻyxati va holati
          * @description branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.
          */
-        get: operations["list_44"];
+        get: operations["list_45"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3702,7 +3702,7 @@ export interface paths {
          * Faktura navbati
          * @description Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.
          */
-        get: operations["list_43"];
+        get: operations["list_44"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5180,6 +5180,46 @@ export interface paths {
         get: operations["statement"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qarz va pul nazorati ogohlantirishlari
+         * @description Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.
+         */
+        get: operations["list_43"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-alerts/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ogohlantirishni «Koʻrildi» deb belgilash
+         * @description Faqat belgi — boshqa hech narsa oʻzgarmaydi; qayta bosilsa oʻzgarmaydi.
+         */
+        post: operations["seen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14009,6 +14049,40 @@ export interface components {
             /** @description Summa, masalan «300000.00» */
             amount: string;
             note?: string;
+        };
+        /** @description Roʻyxat (eng yangi birinchi, koʻpi bilan 500) va tur boʻyicha koʻrilmaganlar soni */
+        AlertList: {
+            items: components["schemas"]["AlertView"][];
+            newByKind: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            newTotal: number;
+        };
+        /** @description Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); pct — eng katta chegirma foizi; priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari (toʻlov tarixi) */
+        AlertView: {
+            amount?: string;
+            /** Format: int64 */
+            branchId: number;
+            branchName: string;
+            /** Format: int32 */
+            days?: number;
+            /** Format: date-time */
+            detectedAt: string;
+            docNumber?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";
+            pct?: string;
+            /** Format: int32 */
+            priorCount: number;
+            /** Format: date-time */
+            seenAt?: string;
+            /** Format: int64 */
+            subjectId: number;
+            subjectName?: string;
+            subjectType: string;
         };
         AllBranchesRequest: {
             enabled: boolean;
@@ -24541,11 +24615,11 @@ export interface components {
             /** Format: int64 */
             count: number;
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "aiDebtOverdueDays" | "aiCashHoldDays" | "aiDiscountPct" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
         };
         SettingValue: {
             /** @enum {string} */
-            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
+            key: "expiryWarnDays" | "invRemindDays" | "markerStrictQueue" | "markingStrictCodes" | "receiptMinShelfDays" | "receiptDupDays" | "avgSalesPeriod" | "avgSalesReserveDays" | "avgSalesLeadDays" | "orderLateDays" | "kpiDefaultPct" | "limitBranchPct" | "overdueDirDays" | "priceWarnPct" | "returnDays" | "refPriceTolPct" | "chatRemindMin" | "cashBranchApprove" | "hcDirApprove" | "ivDirApprove" | "tripExpenseLimit" | "cashCloseTolerance" | "driverLimit" | "aiDebtOverdueDays" | "aiCashHoldDays" | "aiDiscountPct" | "workStart" | "lateGraceMin" | "errorFine" | "telegramReportTime" | "telegramMorningOn" | "telegramMorningTime" | "pwMin" | "sessionMin" | "sessionMaxHours" | "pinTries" | "pinLockMin";
             /** @enum {string} */
             kind: "DAY" | "PCT" | "SUM" | "LEN" | "MIN" | "TRIES" | "LOCK" | "HOUR" | "RDAY" | "RSUM" | "DPCT" | "BOOL" | "TIME" | "GRACE" | "AVGP";
             /** Format: int64 */
@@ -27658,7 +27732,7 @@ export interface operations {
             };
         };
     };
-    list_48: {
+    list_49: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -28117,7 +28191,7 @@ export interface operations {
             };
         };
     };
-    list_47: {
+    list_48: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30329,7 +30403,7 @@ export interface operations {
             };
         };
     };
-    list_46: {
+    list_47: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30921,7 +30995,7 @@ export interface operations {
             };
         };
     };
-    list_45: {
+    list_46: {
         parameters: {
             query?: never;
             header?: never;
@@ -31883,7 +31957,7 @@ export interface operations {
             };
         };
     };
-    list_44: {
+    list_45: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -32408,7 +32482,7 @@ export interface operations {
             };
         };
     };
-    list_43: {
+    list_44: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -34417,6 +34491,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Statement"];
                 };
+            };
+        };
+    };
+    list_43: {
+        parameters: {
+            query?: {
+                kind?: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";
+                status?: "NEW" | "ALL";
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+        };
+    };
+    seen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
