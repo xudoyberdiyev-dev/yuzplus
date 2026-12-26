@@ -292,7 +292,7 @@ class PlatformAnnouncements {
     }
 
     private List<CompanyAnnouncement> announcements(long companyId, long employeeId, Locale locale) {
-        return TenantContext.callPlatform(() -> jdbc.sql(""""""
+        return TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT a.id, a.title_latn, a.body_latn, a.title_ru, a.body_ru, a.tone, a.dismissible
                         """ + VISIBLE + """
 
