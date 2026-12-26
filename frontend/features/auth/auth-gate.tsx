@@ -1,10 +1,13 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
 import { MaintenanceNotice } from "@/features/maintenance/maintenance-notice";
 import { ApiError } from "@/lib/api/client";
+import type { MaintenanceInfo } from "@/lib/api/errors";
+import { MAINTENANCE_KEY } from "@/lib/api/query-client";
 import { useMe } from "./session";
 
 /**
@@ -13,6 +16,16 @@ import { useMe } from "./session";
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const me = useMe();
+  const qc = useQueryClient();
+  // SA6-5: global holat (har qanday soʻrovning 503 `maintenance.active` xatosidan) — keshdagi `me` boʻlsa ham ustun
+  const maintenance = useQuery<MaintenanceInfo | null>({
+    queryKey: MAINTENANCE_KEY,
+    queryFn: () => null,
+    enabled: false,
+    initialData: null,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
   const router = useRouter();
   const pathname = usePathname();
   const unauthorized = me.error instanceof ApiError && me.error.isUnauthorized;
@@ -23,6 +36,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
     else if (me.data?.mustChangePassword) router.replace("/password");
   }, [unauthorized, me.data, pathname, router]);
 
+  if (maintenance.data) {
+    return (
+      <div className="flex h-dvh items-center justify-center bg-background p-6">
+        <MaintenanceNotice
+          info={maintenance.data}
+          onRetry={() => {
+            qc.setQueryData(MAINTENANCE_KEY, null);
+            void me.refetch();
+          }}
+        />
+      </div>
+    );
+  }
   if (me.data && !me.data.mustChangePassword) return <>{children}</>;
   if (me.error && !unauthorized) {
     // SA6-5: texnik ishlar — dizayn J sahifasi (administrator matni va davr), «Yuklab boʻlmadi» emas

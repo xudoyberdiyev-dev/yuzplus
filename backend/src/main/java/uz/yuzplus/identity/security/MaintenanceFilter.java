@@ -27,15 +27,16 @@ import uz.yuzplus.shared.error.YuzplusException;
  * televizor ekraniga va boshqa barcha API ga kira olmaydi — 503 {@code maintenance.active} (foydalanuvchi tilida, tugash vaqti bilan).
  *
  * <p><b>Ruxsat roʻyxati</b> (qolgani yopiq — yangi yoʻl qoʻshilsa ham avtomatik yopiladi): platforma paneli {@code /api/platform/**},
- * CSRF tokeni, chiqish, actuator (holat; qolgani baribir {@code settings.security} ruxsati bilan), Telegram webhook (Telegram 200
- * olmasa qayta yuboradi — rejimda {@code TelegramApprovals.handle} hech qanday amal bajarmaydi, faqat sababini aytadi), xato sahifasi. Filtr autentifikatsiyadan
+ * CSRF tokeni, chiqish, faqat holat tekshiruvi {@code /actuator/health} (qolgan actuator — kompaniya ruxsati bilan, yopiq),
+ * Telegram webhook (Telegram 200 olmasa qayta yuboradi — rejimda {@code TelegramApprovals.handle} hech qanday amal bajarmaydi,
+ * faqat sababini aytadi), xato sahifasi. Filtr autentifikatsiyadan
  * <b>oldin</b> va undan mustaqil — sessiya, mobil token yoki ekran kaliti uni chetlab oʻta olmaydi. Yoʻl Spring Security firewall’idan
  * oʻtgan (normallashtirilgan, {@code ..}/{@code ;} rad etilgan) URI boʻyicha, kontekst yoʻlisiz.
  */
 class MaintenanceFilter extends OncePerRequestFilter {
 
-    private static final List<String> OPEN_PREFIXES = List.of("/api/platform/", "/actuator/");
-    private static final List<String> OPEN_EXACT = List.of("/api/platform", "/api/auth/csrf", "/api/auth/logout", "/actuator",
+    private static final List<String> OPEN_PREFIXES = List.of("/api/platform/", "/actuator/health/");
+    private static final List<String> OPEN_EXACT = List.of("/api/platform", "/api/auth/csrf", "/api/auth/logout", "/actuator/health",
             "/api/telegram/webhook", "/error");
     private static final DateTimeFormatter UNTIL = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").withZone(ZoneId.of("Asia/Tashkent"));
 

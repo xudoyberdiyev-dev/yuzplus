@@ -54,6 +54,12 @@ describe("unwrap", () => {
 });
 
 describe("shouldRetry", () => {
+  it("texnik ishlar (503 maintenance.active) — qayta urinilmaydi", () => {
+    const m = { message: "x", startsAt: "2026-01-01T00:00:00Z", endsAt: "2026-01-01T01:00:00Z" };
+    expect(shouldRetry(0, new ApiError(503, { code: "maintenance.active", maintenance: m }))).toBe(false);
+    expect(shouldRetry(0, new ApiError(503, undefined))).toBe(true);
+  });
+
   it("4xx da qayta urinmaydi, 5xx da 2 martagacha", () => {
     expect(shouldRetry(0, new ApiError(404, undefined))).toBe(false);
     expect(shouldRetry(0, new ApiError(503, undefined))).toBe(true);

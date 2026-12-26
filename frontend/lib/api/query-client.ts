@@ -1,15 +1,25 @@
-import { QueryClient } from "@tanstack/react-query";
-import { ApiError } from "./errors";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { ApiError, type MaintenanceInfo } from "./errors";
 
 const MAX_RETRIES = 2;
 
+/** SA6-5: texnik ishlar holati (har qanday soʻrovdagi 503 `maintenance.active` dan) — AuthGate shuni koʻrib J sahifasini chiqaradi. */
+export const MAINTENANCE_KEY = ["maintenance"] as const;
+
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (error instanceof ApiError && error.isClientError) return false;
+  if (error instanceof ApiError && (error.isClientError || error.maintenance)) return false;
   return failureCount < MAX_RETRIES;
 }
 
+/** Xato texnik ishlarni bildirsa — global holatga yoziladi (kirib turgan foydalanuvchi ham darhol koʻradi). */
+export function rememberMaintenance(client: QueryClient, error: unknown): void {
+  if (error instanceof ApiError && error.maintenance) client.setQueryData<MaintenanceInfo | null>(MAINTENANCE_KEY, error.maintenance);
+}
+
 export function makeQueryClient(): QueryClient {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: (error) => rememberMaintenance(client, error) }),
+    mutationCache: new MutationCache({ onError: (error) => rememberMaintenance(client, error) }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -21,4 +31,5 @@ export function makeQueryClient(): QueryClient {
       },
     },
   });
+  return client;
 }

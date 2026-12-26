@@ -60,13 +60,15 @@ public class TelegramApprovals implements TelegramNotifier {
 
     private final PlatformDirectory directory;
     private final uz.yuzplus.identity.company.MaintenanceGate maintenance;
+    private final uz.yuzplus.shared.text.Texts texts;
 
     TelegramApprovals(JdbcClient jdbc, TelegramBot bot, AuthService auth, AuditLog audit, List<TelegramOrderActions> orders,
             org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramTaskActions> tasks, Clock clock,
             @Value("${yuzplus.telegram.bot-username:}") String botUsername, @Value("${yuzplus.telegram.app-url:}") String appUrl,
             TransactionTemplate tx, org.springframework.beans.factory.ObjectProvider<uz.yuzplus.shared.telegram.TelegramCashCloseActions> cashCloses,
-            PlatformDirectory directory, uz.yuzplus.identity.company.MaintenanceGate maintenance) {
+            PlatformDirectory directory, uz.yuzplus.identity.company.MaintenanceGate maintenance, uz.yuzplus.shared.text.Texts texts) {
         this.directory = directory;
+        this.texts = texts;
         this.maintenance = maintenance;
         this.tx = tx;
         this.cashCloses = cashCloses;
@@ -334,9 +336,10 @@ public class TelegramApprovals implements TelegramNotifier {
         }
     }
 
-    static String maintenanceText(uz.yuzplus.identity.company.MaintenanceGate.Window w) {
-        return "100+: tizimda texnik ishlar olib borilmoqda — " + java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
-                .withZone(java.time.ZoneId.of("Asia/Tashkent")).format(w.endsAt()) + " gacha. Shundan keyin qayta urinib koʻring.";
+    /** Bot xabarlari — oʻzbekcha (lotin), {@code Texts.UZ}. */
+    private String maintenanceText(uz.yuzplus.identity.company.MaintenanceGate.Window w) {
+        return texts.get("maintenance.telegram", java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+                .withZone(java.time.ZoneId.of("Asia/Tashkent")).format(w.endsAt()));
     }
 
     /** SA0-3 (7a-15): kod / tugma maʼlumoti → kompaniya. Prefikssiz — 1-kompaniya (eski xabarlar ham ishlaydi). */
