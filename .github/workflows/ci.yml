@@ -21,11 +21,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (Java 25, Gradle)
+  backend-test:
+    # 26.12: bitta job 25 daqiqa chegarasiga urilardi — testlar 2 ta parallel shard’ga boʻlingan
+    # (build.gradle.kts: -PshardCount/-PshardIndex, klass nomi xeshi). Har shard toʻliq `build` (kompilyatsiya
+    # -Werror, bootJar) va oʻz testlarini bajaradi; OpenAPI tavsifi (OpenApiSpecExportIT) doim 0-shard’da.
+    name: Backend testlar (${{ matrix.shard }}/2)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     defaults:
       run:
         working-directory: backend
@@ -37,9 +44,19 @@ jobs:
           java-version: "25"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Build va testlar (Testcontainers + PostgreSQL 18)
-        run: ./gradlew --no-daemon build
+        run: ./gradlew --no-daemon build -PshardCount=2 -PshardIndex=${{ matrix.shard }}
+      - name: Test soni
+        if: ${{ !cancelled() }}
+        run: python3 ../scripts/ci-test-shards.py summary . ${{ matrix.shard }} build/shard-summary
+      - name: Shard natijasi (artifact)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-shard-${{ matrix.shard }}
+          path: backend/build/shard-summary
+          if-no-files-found: ignore
       - name: OpenAPI tavsifi (artifact)
-        if: always()
+        if: ${{ always() && matrix.shard == 0 }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openapi
@@ -62,8 +79,31 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backend-test-reports
+          name: backend-test-reports-${{ matrix.shard }}
           path: backend/build/reports/tests
+
+  backend:
+    # Agregat: eski check nomi («Backend (Java 25, Gradle)») saqlanadi; ikkala shard yashil boʻlishi va
+    # har test klassi aynan bir marta (oʻz shard’ida) bajarilgani tekshiriladi.
+    name: Backend (Java 25, Gradle)
+    if: ${{ always() && github.event_name != 'schedule' }}
+    needs: backend-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Shard’lar natijasi
+        run: |
+          echo "backend-test: ${{ needs.backend-test.result }}"
+          test "${{ needs.backend-test.result }}" = "success"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: backend-shard-*
+          path: shards
+      - name: Har test aynan bir marta
+        run: python3 scripts/ci-test-shards.py verify shards
 
   frontend:
     name: Frontend (Next.js)
