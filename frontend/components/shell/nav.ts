@@ -120,7 +120,8 @@ export type HubTabKey =
   | "settingsBranches"
   | "settingsWarehouses"
   | "settingsAudit"
-  | "settingsIntegrations";
+  | "settingsIntegrations"
+  | "settingsAssistant";
 
 export interface HubTab {
   key: HubTabKey;
@@ -130,6 +131,8 @@ export interface HubTab {
   exact?: boolean;
   /** Shu yorliqqa tegishli boshqa sahifalar (va ularning ichki sahifalari). */
   also?: string[];
+  /** Kompaniya kaliti(lari) (`/api/auth/me` → `features`): hammasi yoqilgan boʻlsagina yorliq koʻrinadi. */
+  features?: string[];
 }
 
 /** Koʻchirishning istalgan turini koʻrish ruxsatlari. */
@@ -227,6 +230,13 @@ export const HUBS = {
     { key: "settingsAudit", href: "/settings/audit", anyOf: ["audit.view"] },
     // INT-0: faqat «Yangi imkoniyatlar» menyusidagi boʻlim yorligʻi (eski menyuda yoʻq)
     { key: "settingsIntegrations", href: "/settings/integrations", anyOf: ["integrations.manage"] },
+    // YAI 2-qism: «Xodimlar savollari» — faqat «AI yordamchi» kaliti yoqilgan boʻlsa (egasi/Direktor)
+    {
+      key: "settingsAssistant",
+      href: "/settings/assistant",
+      anyOf: ["settings.edit"],
+      features: ["new_features", "ai_assistant"],
+    },
   ],
 } satisfies Record<string, HubTab[]>;
 
@@ -244,9 +254,11 @@ const hubPages = (hub: HubKey): string[] => (HUBS[hub] as HubTab[]).flatMap((t) 
 const hubAny = (hub: HubKey): string[] => [...new Set((HUBS[hub] as HubTab[]).flatMap((t) => t.anyOf))];
 
 /** Ruxsat boʻyicha koʻrinadigan yorliqlar (bittasi qolsa — yorliq qatori koʻrsatilmaydi). */
-export function hubTabsFor(hub: HubKey, permissions: string[] | undefined): HubTab[] {
+export function hubTabsFor(hub: HubKey, permissions: string[] | undefined, features?: string[]): HubTab[] {
   if (!permissions) return [];
-  return (HUBS[hub] as HubTab[]).filter((t) => t.anyOf.some((k) => permissions.includes(k)));
+  return (HUBS[hub] as HubTab[]).filter(
+    (t) => t.anyOf.some((k) => permissions.includes(k)) && (t.features ?? []).every((f) => features?.includes(f) ?? false),
+  );
 }
 
 /** Koʻchirishning uch turi — bitta «Koʻchirish» bandi, sahifalarda yorliqlar. */

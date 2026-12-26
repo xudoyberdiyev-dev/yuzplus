@@ -15,7 +15,7 @@ export function HubTabs({ hub, className }: { hub: HubKey; className?: string })
   const t = useTranslations("shell.hubTabs");
   const pathname = usePathname();
   const me = useMe();
-  const tabs = hubTabsFor(hub, me.data?.permissions);
+  const tabs = hubTabsFor(hub, me.data?.permissions, me.data?.features);
   if (tabs.length < 2) return null;
   return (
     <nav
@@ -48,12 +48,17 @@ export function HubTabs({ hub, className }: { hub: HubKey; className?: string })
 const IN_PAGE_HUBS: readonly HubKey[] = ["transfers", "returns", "supplierDebts"];
 
 /** UI-1: faol band birlashgan boʻlsa (masalan, «Kassa va bank») — ruxsatli yorliqlari (≥ 2 ta boʻlsa). */
-export function sectionTabsFor(pathname: string, permissions: string[] | undefined, home: string): { hub: HubKey; tabs: HubTab[] } | null {
+export function sectionTabsFor(
+  pathname: string,
+  permissions: string[] | undefined,
+  home: string,
+  features?: string[],
+): { hub: HubKey; tabs: HubTab[] } | null {
   const item = navigationFor(permissions, home, true)
     .flatMap((g) => g.items)
     .find((i) => i.hub && !IN_PAGE_HUBS.includes(i.hub) && isNavActive(pathname, i));
   if (!item?.hub) return null;
-  const tabs = hubTabsFor(item.hub, permissions);
+  const tabs = hubTabsFor(item.hub, permissions, features);
   return tabs.length < 2 ? null : { hub: item.hub, tabs };
 }
 
@@ -63,7 +68,7 @@ export function SectionTabs() {
   const pathname = usePathname();
   const me = useMe();
   const on = useFeature("new_features");
-  const section = on ? sectionTabsFor(pathname, me.data?.permissions, me.data?.role.home ?? "") : null;
+  const section = on ? sectionTabsFor(pathname, me.data?.permissions, me.data?.role.home ?? "", me.data?.features) : null;
   if (!section) return null;
   return (
     <nav

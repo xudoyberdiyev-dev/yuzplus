@@ -25,4 +25,16 @@ describe("UI-1 boʻlim yorliqlari", () => {
     expect(sectionTabsFor("/zone-transfers", all, "director")).toBeNull();
     expect(sectionTabsFor("/cash", ["cash.view"], "cashier")).toBeNull();
   });
+
+  it("YAI «Xodimlar savollari» — faqat settings.edit va «AI yordamchi» kaliti yoqilgan boʻlsa", () => {
+    const dir = [...all, "settings.edit"];
+    const keys = (features?: string[]) => sectionTabsFor("/settings", dir, "director", features)?.tabs.map((t) => t.key) ?? [];
+    expect(keys(["new_features", "ai_assistant"])).toContain("settingsAssistant");
+    expect(keys(["new_features"])).not.toContain("settingsAssistant");
+    expect(keys(undefined)).not.toContain("settingsAssistant");
+    expect(sectionTabsFor("/settings", all, "director", ["new_features", "ai_assistant"])?.tabs.map((t) => t.key)).not.toContain(
+      "settingsAssistant",
+    );
+    expect(sectionTabsFor("/settings/assistant", dir, "director", ["new_features", "ai_assistant"])?.hub).toBe("settings");
+  });
 });

@@ -81,5 +81,6 @@
   "assets": "Inventar",
   "markCodeStock": "Qoldiq ↔ markirovka kodlari",
   "help": "Yordam",
-  "moneyAlerts": "Pul nazorati"
+  "moneyAlerts": "Pul nazorati",
+  "settingsAssistant": "Xodimlar savollari"
 }
