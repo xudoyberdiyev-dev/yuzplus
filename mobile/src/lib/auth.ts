@@ -6,8 +6,8 @@ import { clearPin } from "./pin-store";
 import type { components } from "./api-schema";
 import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
 import { unregisterPush } from "./push";
-import { reloadOutbox, unsentChatCount, wipeOutbox } from "./chat";
-import { reloadQueue, unsentQueueCount, wipeQueue } from "./queue";
+import { flushChat, outboxOrphanTarget, reloadOutbox, unsentChatCount, wipeOutbox } from "./chat";
+import { claimOrphanItems, queueOrphanTargets, reloadQueue, unsentQueueCount, wipeQueue } from "./queue";
 
 // Mobil kirish (M2): POST /api/mobile/auth/login → qurilma tokeni (faqat haydovchi). Keyin ilovada PIN.
 export type { LoginErrorKind };
@@ -31,6 +31,16 @@ function deviceName(): string {
 export async function wipeLocal(): Promise<void> {
   await wipeQueue();
   await wipeOutbox();
+}
+
+/**
+ * Kirgandan keyin banner «Men yaratganman — yuborish»: sessiyasiz koʻchirishda egasi aniqlanmagan yozuvlar
+ * (navbat, xatolar, chat) joriy xodimga bogʻlanadi va yuboriladi.
+ */
+export async function claimOrphans(): Promise<number> {
+  const n = await claimOrphanItems([...queueOrphanTargets, outboxOrphanTarget]);
+  void flushChat();
+  return n;
 }
 
 /**

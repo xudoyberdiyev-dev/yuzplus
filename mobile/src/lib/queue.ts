@@ -1,8 +1,8 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
-import { drain, OwnedList, orphanCount, SessionGoneError, type LocalIo } from "./owned-list";
+import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, type LocalIo, type OrphanTarget } from "./owned-list";
 import { isQueueFile, type OwnerAccess } from "./owner-core";
-import { hasPendingFor, type Queued, type QueuedAction } from "./queue-core";
+import { hasPendingFor, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
 import { getMe } from "./session";
 import { addDriverExpense, addExpense, deliver, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
 
@@ -166,28 +166,54 @@ export async function enqueue(action: QueuedAction): Promise<void> {
   notify();
 }
 
-/** Uzoq yuborish paytida navbat tozalangan/qayta oʻqilgan — toʻxtash (yozilmaydi). */
-class Stale extends Error {}
+/** Sessiyasiz koʻchirishda egasi aniqlanmagan yozuvlar soni (kirgandan keyin banner). */
+export function orphansCount(): Promise<number> {
+  return orphanCount(localIo).catch(() => 0);
+}
+
+/** Egasizlarni qabul qiladigan navbatlar (chat chiqish qutisi — chat.ts da). */
+export const queueOrphanTargets: readonly OrphanTarget[] = [orphanTarget(queue, (q) => q.id), orphanTarget(failed, (f) => f.action.id)];
+
+/** «Men yaratganman — yuborish»: egasiz yozuvlar joriy xodimga bogʻlanadi va yuboriladi. Sessiya yoʻq — {@link SessionGoneError}. */
+export async function claimOrphanItems(targets: readonly OrphanTarget[]): Promise<number> {
+  if ((await currentEmployee()) === null) throw new SessionGoneError();
+  const n = await claimOrphans(localIo, targets);
+  notify();
+  void flush();
+  return n;
+}
+
+/** «Oʻchirish»: egasiz yozuvlar va ularning rasmlari telefondan oʻchiriladi. */
+export async function discardOrphanItems(): Promise<void> {
+  const removed = await discardOrphans(localIo);
+  for (const [file, items] of Object.entries(removed)) {
+    if (!Array.isArray(items)) continue;
+    for (const it of items) {
+      if (file === QUEUE) removeFiles(it as Queued);
+      if (file === FAILED) removeFiles((it as Failed).action);
+    }
+  }
+  notify();
+}
 
 async function send(a: Queued, alive: () => boolean): Promise<void> {
   if (a.kind === "photo") await uploadPhoto(a.tripId, a.stopId, a.uri, a.signature, a.receipt ?? false);
   if (a.kind === "deliver") await deliver(a.tripId, a.stopId, { cash: a.cash, online: a.online ?? null, onlineMethod: a.onlineMethod ?? null });
   if (a.kind === "undeliver") await undeliver(a.tripId, a.stopId, a.reason);
   if (a.kind === "partial") await partial(a.tripId, a.stopId, a.reason, a.lines, { cash: a.cash, online: a.online ?? null, onlineMethod: a.onlineMethod ?? null });
-  if (a.kind === "expense") {
-    const { id } = await addExpense(a.tripId, a.expense);
-    if (a.uri) await uploadReceipt(a.tripId, id, a.uri);
-  }
-  if (a.kind === "driverExpense") {
-    const id = a.expenseId ?? (await addDriverExpense(a.tripId, a.expense)).id;
-    for (let i = a.sent ?? 0; i < a.uris.length; i++) {
-      if (!alive()) throw new Stale();
-      await uploadDriverPhoto(id, a.uris[i]);
-      if (!alive()) throw new Stale();
-      // Qisman yuborilgan boʻlsa, qayta urinishda yuklangan rasmlar takrorlanmasin
-      queue.replace((xs) => xs.map((q) => (q.id === a.id && q.kind === "driverExpense" ? { ...q, expenseId: id, sent: i + 1 } : q)));
-      await save();
-    }
+  if (a.kind === "expense" || a.kind === "driverExpense") {
+    await sendExpense(a, {
+      addExpense,
+      uploadReceipt,
+      addDriverExpense,
+      uploadDriverPhoto,
+      alive,
+      progress: async (patch) => {
+        Object.assign(a, patch); // rad etilsa xatolar roʻyxatiga ham id bilan tushsin
+        await queue.rewrite((xs) => xs.map((q) => (q.id === a.id && (q.kind === "expense" || q.kind === "driverExpense") ? { ...q, ...patch } : q)));
+        notify();
+      },
+    });
   }
   if (a.kind === "point")
     await postPoint(a.tripId, { stopId: a.stopId, kind: a.point, lat: a.lat, lng: a.lng, accuracy: a.accuracy, recordedAt: a.recordedAt });
@@ -218,7 +244,8 @@ export async function flush(): Promise<void> {
   if (busy) notify();
   let changed = false;
   try {
-    await drain(queue, currentEmployee, (q) => q.id, async (next, alive) => {
+    await drain(queue, currentEmployee, (q) => q.id, async (item, alive) => {
+      const next = { ...item }; // yuborish bosqichlari (chiqim id’si) shu nusxaga ham yoziladi
       try {
         await send(next, alive);
         setFlags({ offline: false });
@@ -235,7 +262,8 @@ export async function flush(): Promise<void> {
           { action: next, detail: e instanceof ApiError ? (e.problem.detail ?? e.problem.code ?? String(e.problem.status)) : String(e), employeeId: next.employeeId },
         ]);
       }
-      if (alive()) removeFiles(next);
+      // Serverga yetgan yozuv navbatdan id boʻyicha chiqadi (navbat qayta oʻqilgan boʻlsa ham) — rasmlari ham
+      removeFiles(next);
       changed = true;
       return "done";
     });

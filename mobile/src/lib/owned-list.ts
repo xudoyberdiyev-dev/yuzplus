@@ -18,6 +18,21 @@ export class SessionGoneError extends Error {
 
 type Loaded<T> = { mine: T[]; foreign: T[]; owner: number };
 
+// Umumiy fayllar (koʻchirish belgisi, egasizlar) bir nechta navbat tomonidan yoziladi: oʻqish-oʻzgartirish-yozish
+// bitta-bitta (promise zanjiri) — sessiyasiz bir vaqtda ikki navbat koʻchirilsa ham biri ikkinchisini ustidan yozmaydi.
+const chains = new WeakMap<LocalIo, Promise<unknown>>();
+
+/** {@code io} boʻyicha ketma-ket bajarish (oldingi xato boʻlsa ham navbat davom etadi). */
+export function serial<R>(io: LocalIo, fn: () => Promise<R>): Promise<R> {
+  const prev = chains.get(io) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  chains.set(
+    io,
+    run.catch(() => undefined),
+  );
+  return run;
+}
+
 export class OwnedList<T> {
   private mine: T[] | null = null;
   private foreign: T[] = [];
@@ -81,23 +96,24 @@ export class OwnedList<T> {
 
   private async read(): Promise<Loaded<T> | null> {
     const me = await this.me();
-    const items = await this.migrate(await this.io.read<T[]>(this.file, []), me);
+    const items = await serial(this.io, () => this.migrate(me));
     if (me === null) return null;
     const { mine, foreign } = splitByOwner(items, me, this.access);
     return { mine, foreign, owner: me };
   }
 
   /** Bir martalik: eski formatdagi (egasiz) yozuvlar xodimga bogʻlanadi yoki alohida saqlanadi. */
-  private async migrate(raw: T[], me: number | null): Promise<T[]> {
+  private async migrate(me: number | null): Promise<T[]> {
+    const raw = await this.io.read<T[]>(this.file, []);
     const marker = await this.io.read<Record<string, number>>(FORMAT_MARKER, {});
     if (marker[this.file]) return raw;
     const { items, orphans } = migrateLegacy(raw, me, this.access);
     if (orphans.length > 0) {
       const all = await this.io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
-      await this.io.write(ORPHANS_FILE, { ...all, [this.file]: orphans });
+      await this.io.write(ORPHANS_FILE, { ...all, [this.file]: [...(all[this.file] ?? []), ...orphans] });
     }
     if (raw.length > 0) await this.io.write(this.file, items);
-    await this.io.write(FORMAT_MARKER, { ...(await this.io.read<Record<string, number>>(FORMAT_MARKER, {})), [this.file]: 1 });
+    await this.io.write(FORMAT_MARKER, { ...marker, [this.file]: 1 });
     return items;
   }
 
@@ -118,9 +134,39 @@ export class OwnedList<T> {
     return owned;
   }
 
-  /** Joriy xodimning yozuvlarini almashtirish (yuklanmagan — hech narsa). */
+  /** Joriy xodimning yozuvlarini almashtirish (yuklanmagan — hech narsa). Roʻyxat oʻrnida oʻzgaradi. */
   replace(fn: (items: T[]) => T[]): void {
-    if (this.mine !== null) this.mine = fn(this.mine);
+    if (this.mine !== null) this.mine.splice(0, this.mine.length, ...fn(this.mine));
+  }
+
+  /**
+   * Barcha yozuvlarni (joriy va boshqa xodimlarniki) oʻzgartirib darhol faylga yozadi — navbat shu orada qayta
+   * oʻqilgan/tozalangan boʻlsa ham (masalan, serverga yetgan yozuvni olib tashlash yoki yaratilgan chiqim id’sini eslab qolish).
+   * Yuklanmagan boʻlsa — fayl toʻgʻridan-toʻgʻri oʻzgaradi va keyingi {@link load} uni qayta oʻqiydi.
+   */
+  async rewrite(fn: (items: T[]) => T[]): Promise<void> {
+    if (this.mine !== null) {
+      this.mine.splice(0, this.mine.length, ...fn(this.mine));
+      this.foreign = fn(this.foreign);
+      await this.save();
+      return;
+    }
+    const raw = await this.io.read<T[]>(this.file, []);
+    await this.io.write(this.file, fn(raw));
+    this.reset(); // shu orada boshlangan oʻqish eski holatni olmasin
+  }
+
+  /**
+   * Egasiz yozuvlarni joriy xodim oʻz zimmasiga oladi («Men yaratganman»): ular unga bogʻlanib navbatga qoʻshiladi.
+   * {@code key} boʻyicha allaqachon bor yozuv takrorlanmaydi. Sessiya yoʻq — {@link SessionGoneError}.
+   */
+  async adopt(items: readonly T[], key: (item: T) => string): Promise<void> {
+    const list = await this.load();
+    const me = await this.me();
+    if (this.mine !== list || me === null || me !== this.owner) throw new SessionGoneError();
+    const have = new Set([...list, ...this.foreign].map(key));
+    for (const it of items) if (!have.has(key(it))) list.push(this.access.assign(it, me));
+    await this.save();
   }
 
   /** Telefondagi jami (joriy + boshqa xodimlarniki), sessiyasiz ham. */
@@ -142,10 +188,57 @@ export async function orphanCount(io: LocalIo): Promise<number> {
   return Object.values(all).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
 }
 
+/** Egasizlarni qabul qiladigan navbat (fayl nomi boʻyicha). */
+export type OrphanTarget = { file: string; key: (item: unknown) => string; adopt: (items: unknown[]) => Promise<void> };
+
+export function orphanTarget<T>(list: OwnedList<T>, key: (item: T) => string): OrphanTarget {
+  return {
+    file: list.file,
+    key: (item) => key(item as T),
+    adopt: (items) => list.adopt(items as T[], key),
+  };
+}
+
+/**
+ * Kirgandan keyin «Men yaratganman — yuborish»: egasiz yozuvlar joriy xodimga bogʻlanib oʻz navbatiga qoʻshiladi
+ * va egasizlar faylidan chiqariladi (avval navbatga yoziladi, keyin chiqariladi — oraliqda uzilsa ham yoʻqolmaydi,
+ * qayta bosilsa takrorlanmaydi). Qaytaradi: qabul qilingan yozuvlar soni. Sessiya yoʻq — {@link SessionGoneError}.
+ */
+export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]): Promise<number> {
+  const all = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+  let n = 0;
+  for (const t of targets) {
+    const items = all[t.file];
+    if (!Array.isArray(items) || items.length === 0) continue;
+    await t.adopt(items);
+    const done = new Set(items.map(t.key));
+    await serial(io, async () => {
+      const now = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+      const left = (now[t.file] ?? []).filter((x) => !done.has(t.key(x)));
+      const next = { ...now };
+      if (left.length > 0) next[t.file] = left;
+      else delete next[t.file];
+      await io.write(ORPHANS_FILE, next);
+    });
+    n += items.length;
+  }
+  return n;
+}
+
+/** «Oʻchirish»: egasiz yozuvlar telefondan oʻchiriladi. Qaytaradi: oʻchirilganlar (fayl nomi → yozuvlar; rasmlarni tozalash uchun). */
+export function discardOrphans(io: LocalIo): Promise<Record<string, unknown[]>> {
+  return serial(io, async () => {
+    const all = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+    await io.write(ORPHANS_FILE, {});
+    return all;
+  });
+}
+
 /**
  * Navbatni boshidan tartib bilan yuboradi. {@code step}: "done" — yozuv navbatdan chiqadi, "stop" — toʻxtash (yozuv qoladi).
  * Faqat yuklangan xodim sessiyasida yuboriladi; sessiya almashgan, tugagan yoki navbat qayta oʻqilgan/tozalangan boʻlsa —
- * hech narsa yozmasdan chiqadi (eski holat ustidan yozilmaydi).
+ * keyingisiga oʻtmaydi. Serverga yetgan ("done") yozuv esa shu holatda ham id boʻyicha fayldan olib tashlanadi
+ * (aks holda qayta oʻqilgan navbat uni ikkinchi marta yuboradi).
  */
 export async function drain<T>(
   list: OwnedList<T>,
@@ -166,9 +259,9 @@ export async function drain<T>(
       return;
     }
     const r = await step(next, () => list.generation === gen);
-    if (list.generation !== gen || r === "stop") return;
+    if (r === "stop") return;
     const k = key(next);
-    list.replace((xs) => xs.filter((x) => key(x) !== k));
-    await list.save();
+    await list.rewrite((xs) => xs.filter((x) => key(x) !== k));
+    if (list.generation !== gen) return;
   }
 }

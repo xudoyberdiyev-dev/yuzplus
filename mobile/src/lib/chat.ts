@@ -2,7 +2,7 @@ import * as Crypto from "expo-crypto";
 import { ApiError, api } from "./api";
 import type { components } from "./api-schema";
 import { keepOnError, type Outgoing } from "./chat-core";
-import { drain, OwnedList, SessionGoneError } from "./owned-list";
+import { drain, OwnedList, orphanTarget, SessionGoneError } from "./owned-list";
 import { currentEmployee, localIo } from "./queue";
 
 // CHT-6 (egasi 11.12.2026): haydovchi chati — suhbatlar, xabar, rasm, ovozli xabar, oflayn navbat.
@@ -61,6 +61,8 @@ export const fileUrl = (base: string, id: number) => `${base}/api/messages/files
 const OUTBOX = "chat-navbat.json";
 // Har xabar uni yozgan xodimga bogʻlangan: boshqa xodimniki yashiriladi (faylda qoladi) va uning nomidan yuborilmaydi
 const outbox = new OwnedList<Outgoing>(localIo, OUTBOX, currentEmployee);
+/** Egasiz xabarlarni qabul qiladigan navbat («Men yaratganman — yuborish»). */
+export const outboxOrphanTarget = orphanTarget(outbox, (m) => m.id);
 let flushing = false;
 const listeners = new Set<() => void>();
 
@@ -124,10 +126,11 @@ export async function flushChat(): Promise<ApiError | null> {
       try {
         if (item.file && item.fileId == null) {
           const fileId = (await upload(item.file)).id;
-          if (!alive()) return "stop";
-          outbox.replace((xs) => xs.map((x) => (x.id === item.id ? { ...x, fileId } : x)));
+          // Yuklangan fayl id’si darhol saqlanadi (navbat qayta oʻqilgan boʻlsa ham) — qayta yuklanmasin
           item.fileId = fileId;
-          await save();
+          await outbox.rewrite((xs) => xs.map((x) => (x.id === item.id ? { ...x, fileId } : x)));
+          notify();
+          if (!alive()) return "stop";
         }
         await send(item.threadId, { kind: "MESSAGE", body: item.body ?? undefined, fileIds: item.fileId != null ? [item.fileId] : [] });
       } catch (e) {

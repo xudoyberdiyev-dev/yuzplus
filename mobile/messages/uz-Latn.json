@@ -551,5 +551,15 @@
       "title": "{customer} yonidasiz — yetkazdingizmi?",
       "body": "Bu yerda 5 daqiqadan koʻp turibsiz, manzil hali belgilanmagan. Bosing — manzil ochiladi."
     }
+  },
+  "orphans": {
+    "title": "Telefonda egasi aniqlanmagan {count} ta yuborilmagan amal bor",
+    "hint": "Ular ilova yangilanishidan oldin, sessiyasiz saqlangan. Siz yaratgan boʻlsangiz — yuboring, aks holda oʻchiring.",
+    "claim": "Men yaratganman — yuborish",
+    "discard": "Oʻchirish",
+    "confirmTitle": "Amallar oʻchirilsinmi?",
+    "confirmBody": "{count} ta yuborilmagan amal telefondan butunlay oʻchiriladi. Buni qaytarib boʻlmaydi.",
+    "cancel": "Bekor qilish",
+    "error": "Amal bajarilmadi. Qayta urinib koʻring; takrorlansa — qayta kiring."
   }
 }
