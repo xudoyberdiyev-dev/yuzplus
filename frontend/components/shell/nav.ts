@@ -108,6 +108,7 @@ export type HubTabKey =
   | "debtsSuppliers"
   | "debtsRecon"
   | "debtsCustody"
+  | "debtsMoneyAlerts"
   | "pricesList"
   | "pricesReference"
   | "pricesZones"
@@ -200,6 +201,8 @@ export const HUBS = {
     { key: "debtsRecon", href: "/reconciliations", anyOf: ["recon.view"] },
     // V2-M4-5: pul va qaytgan tovar kimning qoʻlida (Javobgarlik paneli; hub faqat «Yangi imkoniyatlar» menyusida)
     { key: "debtsCustody", href: "/custody", anyOf: ["shortage.view", "approvals.director"] },
+    // AI2-2: qarz va pul ogohlantirishlari — faqat Direktor va Bosh administrator («Yangi imkoniyatlar» menyusida)
+    { key: "debtsMoneyAlerts", href: "/money-alerts", anyOf: ["alerts.money"] },
   ],
   prices: [
     { key: "pricesList", href: "/prices", anyOf: ["prices.view"] },

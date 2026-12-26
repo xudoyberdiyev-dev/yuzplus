@@ -57,7 +57,8 @@
     "settingsWarehouses": "Омборлар ва зоналар",
     "settingsAudit": "Аудит журнали",
     "settingsIntegrations": "Интеграциялар",
-    "debtsCustody": "Жавобгарлик"
+    "debtsCustody": "Жавобгарлик",
+    "debtsMoneyAlerts": "Пул назорати"
   },
   "searchPlaceholder": "Маҳсулот, мижоз ёки ҳужжат рақами…",
   "themeToDark": "Қоронғи режимга ўтиш",

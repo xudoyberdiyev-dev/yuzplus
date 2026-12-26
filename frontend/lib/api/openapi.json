@@ -11389,6 +11389,16 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "description" : "true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov)",
+          "in" : "query",
+          "name" : "countOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false,
+            "description" : "true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov)"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -31035,7 +31045,7 @@
       },
       "AlertView" : {
         "type" : "object",
-        "description" : "Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); pct — eng katta chegirma foizi; priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari (toʻlov tarixi)",
+        "description" : "Ogohlantirish. Summa — soʻm (satr); days — necha kun (qarz muddati oʻtgani / naqd topshirilmagani); pct — eng katta chegirma foizi (BIG_DISCOUNT) yoki narx farqi foizi (PRICE_OFF); priorCount — shu mijoz boʻyicha oldingi «toʻlamaslik xavfi» holatlari; reason — PRICE_OFF sababi; productName — PRICE_OFF qatoridagi mahsulot; closedTotal/lateClosed — DEBT_OVERDUE: oxirgi 180 kunda yopilgan hujjatlar soni va ulardan muddatidan kech yopilganlari (toʻlov tarixi)",
         "properties" : {
           "amount" : {
             "type" : "string"
@@ -31046,6 +31056,10 @@
           },
           "branchName" : {
             "type" : "string"
+          },
+          "closedTotal" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "days" : {
             "type" : "integer",
@@ -31066,12 +31080,23 @@
             "type" : "string",
             "enum" : [ "DEBT_OVERDUE", "CASH_UNHANDED", "BIG_DISCOUNT", "PRICE_OFF" ]
           },
+          "lateClosed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "pct" : {
             "type" : "string"
           },
           "priorCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "TYPE", "PRICE", "TYPE_PRICE" ]
           },
           "seenAt" : {
             "type" : "string",
@@ -56742,7 +56767,7 @@
           },
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "aiPriceOffPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           }
         },
         "required" : [ "count", "key" ]
@@ -56752,7 +56777,7 @@
         "properties" : {
           "key" : {
             "type" : "string",
-            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
+            "enum" : [ "expiryWarnDays", "invRemindDays", "markerStrictQueue", "markingStrictCodes", "receiptMinShelfDays", "receiptDupDays", "avgSalesPeriod", "avgSalesReserveDays", "avgSalesLeadDays", "orderLateDays", "kpiDefaultPct", "limitBranchPct", "overdueDirDays", "priceWarnPct", "returnDays", "refPriceTolPct", "chatRemindMin", "cashBranchApprove", "hcDirApprove", "ivDirApprove", "tripExpenseLimit", "cashCloseTolerance", "driverLimit", "aiDebtOverdueDays", "aiCashHoldDays", "aiDiscountPct", "aiPriceOffPct", "workStart", "lateGraceMin", "errorFine", "telegramReportTime", "telegramMorningOn", "telegramMorningTime", "pwMin", "sessionMin", "sessionMaxHours", "pinTries", "pinLockMin" ]
           },
           "kind" : {
             "type" : "string",

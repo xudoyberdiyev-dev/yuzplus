@@ -281,6 +281,10 @@ describe("UI-1 soddalashtirilgan menyu («Yangi imkoniyatlar» kaliti)", () => {
     expect(hubTabsFor("debts", ["cdebt.view", "approvals.director"]).map((t) => t.href)).toEqual(["/debts/customers", "/custody"]);
     const debts = navigationV2.flatMap((g) => g.items).find((i) => i.key === "debts");
     expect(debts && isNavActive("/custody", debts)).toBe(true);
+    // AI2-2: «Pul nazorati» — faqat alerts.money (Direktor, Bosh administrator)
+    expect(hubTabsFor("debts", ["alerts.money"]).map((t) => t.href)).toEqual(["/money-alerts"]);
+    expect(hubTabsFor("debts", ["approvals.director"]).map((t) => t.href)).toEqual(["/custody"]);
+    expect(debts && isNavActive("/money-alerts", debts)).toBe(true);
     const cashier = navigationFor(["cash.view", "payments.view"], "cashier", true).flatMap((g) => g.items);
     expect(cashier.map((i) => i.key)).toEqual(["home", "cashBank"]);
     expect(hubTabsFor("cashBank", ["cash.view", "payments.view"]).map((t) => t.key)).toEqual(["cashBankCash", "cashBankPayments"]);

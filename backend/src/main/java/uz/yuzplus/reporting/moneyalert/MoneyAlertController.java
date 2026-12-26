@@ -38,12 +38,14 @@ class MoneyAlertController {
             description = "Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.")
     MoneyAlerts.AlertList list(@RequestParam(required = false) MoneyAlerts.Kind kind,
             @RequestParam(required = false, defaultValue = "NEW") @Schema(allowableValues = {"NEW", "ALL"}) String status,
-            @RequestParam(required = false) Long branchId) {
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false, defaultValue = "false")
+            @Schema(description = "true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov)") boolean countOnly) {
         features.require(Feature.NEW_FEATURES);
         if (!"NEW".equals(status) && !"ALL".equals(status)) {
             throw YuzplusException.badRequest("error.request");
         }
-        return alerts.list(actor(), kind, "NEW".equals(status), branchId);
+        return alerts.list(actor(), kind, "NEW".equals(status), branchId, countOnly);
     }
 
     @PostMapping("/api/money-alerts/{id}/seen")

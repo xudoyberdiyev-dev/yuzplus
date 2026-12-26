@@ -57,7 +57,8 @@
     "settingsWarehouses": "Склады и зоны",
     "settingsAudit": "Журнал аудита",
     "settingsIntegrations": "Интеграции",
-    "debtsCustody": "Ответственность"
+    "debtsCustody": "Ответственность",
+    "debtsMoneyAlerts": "Контроль денег"
   },
   "searchPlaceholder": "Товар, клиент или номер документа…",
   "themeToDark": "Включить тёмную тему",

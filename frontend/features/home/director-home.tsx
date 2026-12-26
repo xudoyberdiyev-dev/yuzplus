@@ -38,6 +38,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode, useState } from "react";
+import { MoneyAlertsBadge } from "@/features/money-alerts/money-alerts-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
@@ -319,6 +320,8 @@ function DirectorBody({ home: h }: { home: Home }) {
       <SetupChecklistCard />
       {/* DB2-1: direktorning oʻz ishi — eng tepada */}
       <ApprovalsCard rows={h.approvals} />
+      {/* AI2-2: yangi pul nazorati ogohlantirishlari (faqat alerts.money, «Yangi imkoniyatlar») */}
+      <MoneyAlertsBadge branchId={h.branchId ?? null} />
       {/* DB2-2 / DB2-6: telefonda 2×2 — Savdo, Kassada hozir, Mijozlar qarzi, Taʼminotchiga qarz; xarajat — keyin */}
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-5">
         <KpiTile className="order-1" label={t("sales")} value={h.sales.total} href="/shipping">
