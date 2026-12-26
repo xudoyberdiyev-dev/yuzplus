@@ -552,7 +552,8 @@ class ScreenKeyIT {
         // Bugun vaqti belgilangan yigʻish yoʻq — null (ekranda karta koʻrinmaydi)
         String empty = mvc.perform(get("/api/screen/warehouse").header(ScreenKeys.HEADER, key)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat((Object) JsonPath.read(empty, "$.onTime")).isNull();
+        Object onTime = JsonPath.read(empty, "$.onTime");
+        assertThat(onTime).isNull();
 
         // 10 daqiqa berilgan: 8 da — oʻz vaqtida, 10 da — oʻz vaqtida, 15 da — kechikdi; vaqti berilmagani hisobga kirmaydi
         int[][] picks = {{10, 8}, {10, 10}, {10, 15}, {-1, 5}};
