@@ -57,8 +57,8 @@ class AssistantController {
     @PostMapping("/ask")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "AI yordamchiga savol",
-            description = "Savol (≤ 500) va joriy sahifa yoʻli. Javob faqat qoʻllanmadan, faqat matn. STIR, telefon, karta, summa va hujjat "
-                    + "raqamlari yuborishdan oldin yashiriladi. Kalit oʻchiq — 403; cheklov — 429; AI javob bermasa — 503 (ikkalasida ham "
+            description = "Savol (≤ 500) va joriy sahifa yoʻli. Javob faqat qoʻllanmadan, faqat matn. STIR, telefon, karta, summa, pasport, "
+                    + "e-pochta va hujjat raqamlari yuborishdan oldin yashiriladi; ism, manzil va mijoz nomi yashirilmaydi. Kalit oʻchiq — 403; cheklov — 429; AI javob bermasa — 503 (ikkalasida ham "
                     + "«Muammo yuborish»).")
     AskResult ask(@Valid @RequestBody AskRequest body) {
         var a = assistant.ask(actor(), body.question(), body.page());

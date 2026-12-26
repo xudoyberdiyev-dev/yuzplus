@@ -19,7 +19,8 @@ Manba: PLAN.md → «YAI — AI yordamchi» (egasi 23.12.2026 14:19 tasdiqladi).
 
 ## Maʼlumot oqimi
 1. Server sessiyadan xodim, rol kodi, kompaniyani oladi (klientdan emas). Kalitlar → cheklovlar (bitta tranzaksiya, kompaniya boʻyicha advisory qulf).
-2. Savol **yashiriladi** (`AssistantPii`): karta (13–19 raqam), JShShIR (14), telefon (+998 …, 9 raqam guruhlab), STIR (9), e-pochta, hujjat raqami (`BY-TSH-000355`), ≥ 5 xonali boshqa sonlar (summa). Bazaga va AI’ga faqat yashirilgan matn boradi.
+2. Savol **yashiriladi** (`AssistantPii`): karta (13–19 raqam), JShShIR (14), telefon (+998 …, 9 raqam guruhlab), STIR (9), e-pochta (`ali @ mail.ru`, `ali(at)mail.ru` ham), hujjat raqami (`BY-TSH-000355`), pasport (harflari bilan), ≥ 5 xonali boshqa sonlar (summa); raqam oʻrnidagi O/o → 0, l/I → 1; yakuniy himoya — harf bilan uzilmagan boʻlakda jami ≥ 9 raqam boʻlsa butun boʻlak teg bilan almashtiriladi (toʻliq sana/vaqt boʻlagi bundan mustasno). Bazaga va AI’ga faqat yashirilgan matn boradi.
+   **Yashirilmaydi:** ism-familiya, manzil va mijoz (dorixona) nomi — savol mazmuni uchun kerak, AI’ga shu holicha boradi.
 3. Yozuv `assistant_question` ga **AI chaqiruvidan oldin** (urinish ham hisoblanadi), natija keyin yangilanadi.
 4. Qoʻllanma indeksi (`backend/src/main/resources/assistant/manual.json`, `scripts/build-assistant-manual.py` bilan `docs/oqitish/manba/*.json` dan yasaladi): **faqat xodim roli** boʻlimlari, kalit soʻz boʻyicha 3 ta eng mos parcha (joriy sahifa ustun).
 5. Provayder: `YUZPLUS_AI_API_KEY` boʻsh → **soxta** (eng mos parcha matni yoki «Bilmayman — muammo yuboring»); bor → **Anthropic Messages API** (`YUZPLUS_AI_MODEL`, standart `claude-haiku-5-5` — PLAN: «avval Haiku 5.5»; `YUZPLUS_AI_BASE_URL`).

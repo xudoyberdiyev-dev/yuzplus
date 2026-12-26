@@ -132,4 +132,62 @@ class AssistantPiiTest {
         assertThat(AssistantPii.mask(null)).isEmpty();
         assertThat(AssistantPii.mask("")).isEmpty();
     }
+
+    /** Yakuniy himoya: istalgan ajratgich bilan boʻlib yozilgan karta/telefon/STIR — natijada birorta raqam qolmaydi. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "karta 8600, 1234, 5678, 9012",
+        "8600;1234;5678;9012",
+        "tel 90; 123; 45; 67",
+        "tel 90, 123, 45, 67",
+        "8600 = 1234 = 5678 = 9012",
+        "8600#1234#5678#9012",
+        "8600!1234!5678!9012",
+        "8600 --- 1234 --- 5678 --- 9012",
+        "90 12.03.45 67",
+        "STIR 301 ; 234 ; 567",
+        "+998 90; 123; 45; 67",
+        "1 250 000; 12; 34",
+    })
+    void noDigitLeftWhateverSeparator(String in) {
+        assertThat(AssistantPii.mask(in)).doesNotContainPattern("\\d").contains("[");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "karta 8600, 1234, 5678, 9012 | karta [karta]",
+        "tel 90; 123; 45; 67 ga | tel [telefon] ga",
+        "+998 90; 123; 45; 67 ga | [son] ga",
+        "summa 125000, 3 ta | summa [son], 3 ta",
+    })
+    void guardUsesMatchingTag(String in, String out) {
+        assertThat(AssistantPii.mask(in)).isEqualTo(out);
+    }
+
+    /** E-pochta yozilish turlari, pasport harflari bilan, raqam oʻrnidagi O/o va l/I. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "ali @ mail.ru ga | [email] ga",
+        "ali(at)mail.ru ga | [email] ga",
+        "ali[AT]mail.ru | [email]",
+        "yozing ali@mail | yozing [email]",
+        "pasport AA-1234567 | pasport [hujjat]",
+        "pasport aa1234567 | pasport [hujjat]",
+        "паспорт аа 1234567 | паспорт [hujjat]",
+        "STIR 3O1234567 | STIR [STIR]",
+        "STIR 3\u041E1234567 | STIR [STIR]",
+        "9O 123 45 67 ga | [telefon] ga",
+        "karta 86OO 1234 5678 9Ol2 | karta [karta]",
+    })
+    void masksEmailVariantsPassportLettersAndLookalikes(String in, String out) {
+        assertThat(AssistantPii.mask(in)).isEqualTo(out);
+    }
+
+    /** Oddiy soʻzlardagi O/o va l harflari oʻzgarmaydi; ism, manzil, mijoz nomi ataylab yashirilmaydi. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"5l suv, No 5, lot 10, Oqtepa 3", "Ali Valiyev, Chilonzor 5-uy, Shifo MChJ", "04.10.2026 14:00",
+        "1, 2, 3 va 4", "12,5 dona"})
+    void keepsWordsNamesAndAddresses(String s) {
+        assertThat(AssistantPii.mask(s)).isEqualTo(s);
+    }
 }
