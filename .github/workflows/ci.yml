@@ -142,7 +142,7 @@ jobs:
     # XH-7: E2E faqat PR, qoʻlda va kechasi (develop) — har push’da emas
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ matrix.group == 'pul' && 30 || 25 }}
     strategy:
       fail-fast: false
       matrix:

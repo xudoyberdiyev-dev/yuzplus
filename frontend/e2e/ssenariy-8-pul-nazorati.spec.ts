@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
-import { RUN_DAY } from "./run-day";
+import { RUN_DAY, tashkentDay } from "./run-day";
 
 /**
  * Sinovchi xodim — 8-ssenariy: «Pul nazorati» (AI2, `/money-alerts`) haqiqiy zanjir orqali, «Yangi imkoniyatlar» kaliti YOQILGAN.
@@ -317,7 +317,8 @@ async function snapshot(c: Api, i: Ids): Promise<string> {
   ] as const) {
     const d = await c.get<{ rows: DebtRow[] }>(`/api/debts/customers?branchId=${b}`);
     const r = d.rows.find((x) => x.counterpartyId === cp);
-    out.push(`qarz:${b}:${r?.buckets.debt}/${r?.buckets.advance}/${r?.buckets.overdue}/${r?.maxOverdueDays}`);
+    // Kun (maxOverdueDays, ogohlantirish days) yozilmaydi — u bugungi sanadan hisoblanadi va tun yarmida oʻzgaradi
+    out.push(`qarz:${b}:${r?.buckets.debt}/${r?.buckets.advance}/${r?.buckets.overdue}`);
     const acc = await c.get<{ id: number; balance: string }[]>(`/api/money-accounts?branchId=${b}`);
     for (const x of acc) out.push(`hisob:${x.id}:${x.balance}`);
   }
@@ -327,7 +328,7 @@ async function snapshot(c: Api, i: Ids): Promise<string> {
     const x = await c.get<Order>(`/api/orders/${o!.id}`);
     out.push(`buyurtma:${x.number}:${x.status}:${x.total}`);
   }
-  for (const a of (await alerts(c)).items) out.push(`ogoh:${a.id}:${a.kind}:${a.amount}:${a.days}:${a.pct}:${a.docNumber}`);
+  for (const a of (await alerts(c)).items) out.push(`ogoh:${a.id}:${a.kind}:${a.amount}:${a.pct}:${a.docNumber}`);
   return out.join("\n");
 }
 
@@ -338,6 +339,10 @@ const st: {
   o2?: Order;
   o3?: Order;
   bq?: string;
+  /** BQ qatori muddati (`YYYY-MM-DD`, Toshkent) — kutilgan kun shundan va aniqlash kunidan */
+  due?: string;
+  /** BQ yuborilishidan oldingi vaqt (ms) — aniqlash vaqti undan oldin boʻlmaydi */
+  t0?: number;
   dataReadyAt?: number;
   disc1?: Alert;
   disc2?: Alert;
@@ -519,12 +524,14 @@ test("Qarz (API, Samarqand): avans «250 000,25», keyin boshlangʻich qarz 1 25
   await c.post(`/api/payments/customer/${pay.id}/post`, {});
 
   // Avval toʻlov, keyin BQ: oraliqda fon tekshiruvi ishlasa ham qarz hali yoʻq — summa birinchi aniqlashdayoq yakuniy
+  st.t0 = Date.now();
+  st.due = shiftDay(today(), -OVERDUE_DAYS);
   const bq = await c.post<{ id: number; number: string }>("/api/opening-finance", {
     kind: "CUSTOMER_DEBT",
     branchId: i.b,
     cutoffDate: today(),
     note: "Ssenariy-8: eski qarz",
-    lines: [{ counterpartyId: i.customerB, amount: plain(BQ_B), dueDate: shiftDay(today(), -OVERDUE_DAYS), docRef: "SSN8-ESKI-1" }],
+    lines: [{ counterpartyId: i.customerB, amount: plain(BQ_B), dueDate: st.due, docRef: "SSN8-ESKI-1" }],
   });
   await c.post(`/api/opening-finance/${bq.id}/post`, {});
   st.bq = bq.number;
@@ -579,17 +586,19 @@ test("Aniqlash: keyingi fon tekshiruvidan keyin (≤ 16 daqiqa) — 12 % va 15 %
   ).toEqual([]);
   // Toʻlamaslik xavfi: FIFO dan keyin qolgan kechikkan qism, kun — eng eski hujjat
   expect(
-    [
-      m.debt!.subjectType,
-      m.debt!.subjectName,
-      m.debt!.branchName,
-      m.debt!.docNumber,
-      cents(m.debt!.amount),
-      m.debt!.days,
-      m.debt!.priorCount,
-    ],
+    [m.debt!.subjectType, m.debt!.subjectName, m.debt!.branchName, m.debt!.docNumber, cents(m.debt!.amount), m.debt!.priorCount],
     "Samarqand qarzi",
-  ).toEqual(["CUSTOMER", CUSTOMER_B, B_NAME, st.bq, DEBT_B, daysBetween(shiftDay(today(), -OVERDUE_DAYS), today()), 0]);
+  ).toEqual(["CUSTOMER", CUSTOMER_B, B_NAME, st.bq, DEBT_B, 0]);
+  // Kun — fon tekshiruvi oʻz Toshkent kunidan hisoblaydi: aniqlash kuni boʻyicha. Tun yarmidan keyingi tekshiruv uni yangilagan
+  // boʻlishi mumkin — unda bugungi kun ham toʻgʻri (va annotatsiya)
+  const detectedDay = tashkentDay(new Date(m.debt!.detectedAt));
+  const daysAtDetect = daysBetween(st.due!, detectedDay);
+  if (detectedDay === today()) {
+    expect(m.debt!.days, "qarz kuni = muddat → aniqlash kuni").toBe(daysAtDetect);
+  } else {
+    expect([daysAtDetect, daysBetween(st.due!, today())], "qarz kuni (tun yarmidan oʻtdi)").toContain(m.debt!.days);
+    test.info().annotations.push({ type: "tun-yarmi", description: `aniqlash ${detectedDay}, bugun ${today()} — kun ${m.debt!.days}` });
+  }
   // Toshkentdagi bugungi sotuv qarzi muddati oʻtmagan; toza zanjirda notoʻgʻri narx yoʻq; holat — bir marta
   expect(
     list.items.filter((a) => a.kind === "DEBT_OVERDUE" && a.subjectId === i.customerA),
@@ -605,7 +614,8 @@ test("Aniqlash: keyingi fon tekshiruvidan keyin (≤ 16 daqiqa) — 12 % va 15 %
       `${a.kind}/${a.subjectId}: bir holat — bir yozuv`,
     ).toHaveLength(1);
     expect(a.seenAt, "yangi").toBeNull();
-    expect(Date.parse(a.detectedAt), "aniqlangan vaqt — maʼlumotdan keyin emas, oldin ham emas").toBeLessThanOrEqual(Date.now());
+    expect(Date.parse(a.detectedAt), "aniqlangan vaqt — hozirdan keyin emas").toBeLessThanOrEqual(Date.now());
+    if (a === m.debt) expect(Date.parse(a.detectedAt), "aniqlangan vaqt — BQ yuborilishidan oldin emas").toBeGreaterThanOrEqual(st.t0!);
   }
   // Tur boʻyicha yangi soni = roʻyxatdagi koʻrilmaganlar
   const fresh = list.items.filter((a) => a.seenAt === null);
@@ -731,7 +741,9 @@ test("UI (CEO): nishon soni = yangi ogohlantirishlar = sahifadagi qatorlar; tur,
   await expect(rd).toContainText(CUSTOMER_B);
   await expect(rd).toContainText(B_NAME);
   await expect(rd).toContainText(money(DEBT_B));
-  await expect(rd).toContainText(`Qarz muddati ${st.debt!.days} kun oʻtgan`);
+  // Kun — sahifa ochilishidan oldingi roʻyxatdan (tun yarmida fon tekshiruvi uni yangilashi mumkin, saqlangani eskirgan boʻlardi)
+  const debtNow = list.items.find((a) => a.id === st.debt!.id) ?? st.debt!;
+  await expect(rd).toContainText(`Qarz muddati ${debtNow.days} kun oʻtgan`);
 
   // Filial tanlangan (Samarqand) — faqat shu filial qatorlari, nishon ham shu filial soni
   const samNew = await alerts(c, `status=NEW&branchId=${i.b}`);
@@ -815,6 +827,8 @@ test("«Koʻrildi» (UI, ikki tab): ikkalasida bosiladi — bitta belgi, xato yo
     await stale.click();
     await expect(p2.getByText(/Koʻrildi deb belgilandi|Belgilab boʻlmadi/).first()).toBeVisible();
     await expect(p2.getByText(/Belgilab boʻlmadi/), "ikkinchi tab — xato emas (belgi allaqachon bor)").toHaveCount(0);
+  } else {
+    test.info().annotations.push({ type: "ikki-tab", description: "ikkinchi tab roʻyxati oʻzi yangilandi — eski tugma bosilmadi" });
   }
   await expect(row(p2), "ikkinchi tab ham yangilandi").toHaveCount(0);
   expect((await alerts(c)).items.find((a) => a.id === st.debt!.id)!.seenAt, "ikkinchi tab vaqtni oʻzgartirmadi").toBe(t1);
@@ -920,10 +934,17 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = /api/stock; qarz = hujj
     [cents(rowB.buckets.debt) - cents(rowB.buckets.advance), cents(rowB.buckets.overdue), cents(rowB.buckets.d31to60)],
     "qarz hisoboti B: sof qarz = muddati oʻtgan = 31–60 kun",
   ).toEqual([DEBT_B, DEBT_B, DEBT_B]);
-  expect([cents(alertB.amount), alertB.days], "ogohlantirish = qarz hisoboti (summa va kun)").toEqual([
-    cents(rowB.buckets.overdue),
-    rowB.maxOverdueDays,
-  ]);
+  expect(cents(alertB.amount), "ogohlantirish = qarz hisoboti (summa)").toBe(cents(rowB.buckets.overdue));
+  // Kun: hisobot bugungi sanadan, ogohlantirish — oxirgi fon tekshiruvi kunidan. Teng boʻlishi faqat bugun = aniqlash kuni boʻlsa
+  const alertDay = tashkentDay(new Date(alertB.detectedAt));
+  if (alertDay === d) {
+    expect(alertB.days, "ogohlantirish kuni = qarz hisoboti kuni").toBe(rowB.maxOverdueDays);
+  } else {
+    test.info().annotations.push({
+      type: "tun-yarmi",
+      description: `aniqlash ${alertDay}, bugun ${d}: ogohlantirish ${alertB.days} kun, hisobot ${rowB.maxOverdueDays} kun — tenglik tekshirilmadi`,
+    });
+  }
 
   // 4) Kassa = tushum − chiqim (ikkala filial)
   type Statement = { opening: string; income: string; expense: string; closing: string; moves: { amount: string }[] };
