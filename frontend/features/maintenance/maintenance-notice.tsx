@@ -32,7 +32,7 @@ export function MaintenanceNotice({ info, onRetry }: { info: MaintenanceInfo; on
     >
       <span className="text-page-title text-brand-900">100+</span>
       <span className="flex size-12 items-center justify-center rounded-card bg-warning-bg text-warning">
-        <Icon icon={Wrench} size={24} />
+        <Icon icon={Wrench} size={20} />
       </span>
       <div className="flex flex-col gap-2">
         <h1 className="text-section-title">{t("maintenanceTitle")}</h1>
