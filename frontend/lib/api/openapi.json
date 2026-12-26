@@ -9032,6 +9032,36 @@
         "tags" : [ "legal" ]
       }
     },
+    "/api/legal/{id}/pdf" : {
+      "get" : {
+        "description" : "Eʼlon qilingan versiya toʻliq matni foydalanuvchi tilida (ommaviy hujjat). Qoralama — yoʻq (404).",
+        "operationId" : "legalPdf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: versiya PDF",
+        "tags" : [ "legal" ]
+      }
+    },
     "/api/marking/code-balance" : {
       "get" : {
         "description" : "Reyestrdagi kodlar soni holatlar boʻyicha (Omborda, Zaxirada, markirovkada — sotilmagan, Mijozga chiqdi, Zaxira kodlarga chiqdi, Qaytdi), tizimdagi qoldiq va farq: withoutCodes — «kodsiz qoldiq» (qoldiq − Omborda − Zaxirada − sotilmagan buyurtmalardagi faol dona kodlari, reyestrda yoʻqlari ham; manfiy emas), excess — kodlar qoldiqdan koʻp. Kodi kiritilmagan, qoldigʻi bor «Markirovka majburiy» dorilar ham (butun qoldiq kodsiz). q — dori nomi. totals — filtr boʻyicha jami. Filial filtri serverda.",
@@ -16981,6 +17011,176 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/legal/current" : {
+      "get" : {
+        "description" : "Har tur uchun kuchga kirgan versiya; ustada belgilanadi va kompaniya yaratilganda uning nomidan qabul qilinadi.",
+        "operationId" : "legalCurrent",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CurrentLegal"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: amaldagi versiyalar (yangi kompaniya ustasi)",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal/drafts" : {
+      "post" : {
+        "description" : "Tur majburiy, qolgani ixtiyoriy; shu turda ochiq qoralama boʻlsa — 409. Qoralama hech kimga koʻrinmaydi va hech kimni bloklamaydi.",
+        "operationId" : "legalDraftCreate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalDraftInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalDraftCreated"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: qoralama yaratish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal/drafts/{id}" : {
+      "delete" : {
+        "description" : "Eʼlon qilingani — 409.",
+        "operationId" : "legalDraftDelete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: qoralamani oʻchirish",
+        "tags" : [ "platform" ]
+      },
+      "get" : {
+        "description" : "Eʼlon qilingani — 404.",
+        "operationId" : "legalDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalDraftText"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: qoralama matni",
+        "tags" : [ "platform" ]
+      },
+      "put" : {
+        "description" : "Eʼlon qilingani — 409 (oʻzgarmaydi); rowVersion mos kelmasa — 409.",
+        "operationId" : "legalDraftUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalDraftInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: qoralamani saqlash",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal/drafts/{id}/publish" : {
+      "post" : {
+        "description" : "Eʼlon qoidalari toʻliq tekshiriladi (≥ 30 kun — 400, tartib — 409); versiya yoziladi va qoralama qotadi. Auditga yoziladi.",
+        "operationId" : "legalDraftPublish",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalDraftPublish"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalPublished"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: qoralamani eʼlon qilish",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/legal/{id}" : {
       "get" : {
         "operationId" : "text",
@@ -17038,6 +17238,43 @@
           }
         },
         "summary" : "SA6-6: qabul qilmagan kompaniyalar",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal/{id}/pdf" : {
+      "get" : {
+        "description" : "lang=ru — ruscha matn (boʻlmasa — oʻzbekcha); standart — oʻzbekcha (lotin).",
+        "operationId" : "platformLegalPdf",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lang",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6b: versiya PDF",
         "tags" : [ "platform" ]
       }
     },
@@ -38043,6 +38280,27 @@
         },
         "required" : [ "headerName", "token" ]
       },
+      "CurrentLegal" : {
+        "type" : "object",
+        "properties" : {
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "effectiveOn", "id", "kind", "version" ]
+      },
       "CustodyBalance" : {
         "type" : "object",
         "properties" : {
@@ -44122,6 +44380,134 @@
         },
         "required" : [ "bodyLatn", "effectiveOn", "id", "kind", "summaryLatn", "version" ]
       },
+      "LegalDraft" : {
+        "type" : "object",
+        "properties" : {
+          "author" : {
+            "type" : "string"
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "summaryLatn" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "author", "id", "updatedAt" ]
+      },
+      "LegalDraftCreated" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "LegalDraftInput" : {
+        "type" : "object",
+        "properties" : {
+          "bodyLatn" : {
+            "type" : "string",
+            "maxLength" : 200000
+          },
+          "bodyRu" : {
+            "type" : "string",
+            "maxLength" : 200000
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "kind" : {
+            "type" : "string",
+            "description" : "Faqat yaratishda",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "rowVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Tahrirlashda — oʻqilgan rowVersion (boshqa oynada oʻzgargan boʻlsa — 409)"
+          },
+          "summaryLatn" : {
+            "type" : "string",
+            "maxLength" : 2000
+          },
+          "summaryRu" : {
+            "type" : "string",
+            "maxLength" : 2000
+          },
+          "version" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "pattern" : "^[0-9]{1,4}(\\.[0-9]{1,4}){0,2}$"
+          }
+        }
+      },
+      "LegalDraftPublish" : {
+        "type" : "object",
+        "properties" : {
+          "rowVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Oʻqilgan rowVersion (mos kelmasa — 409)"
+          }
+        }
+      },
+      "LegalDraftText" : {
+        "type" : "object",
+        "properties" : {
+          "bodyLatn" : {
+            "type" : "string"
+          },
+          "bodyRu" : {
+            "type" : "string"
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "rowVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "summaryLatn" : {
+            "type" : "string"
+          },
+          "summaryRu" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "kind", "rowVersion", "updatedAt" ]
+      },
       "LegalKind" : {
         "type" : "object",
         "properties" : {
@@ -44132,6 +44518,10 @@
           },
           "current" : {
             "type" : "string"
+          },
+          "draft" : {
+            "$ref" : "#/components/schemas/LegalDraft",
+            "description" : "SA6-6b: ochiq qoralama (eʼlon qilinmagan; hech kimga koʻrinmaydi)"
           },
           "kind" : {
             "type" : "string",
@@ -47114,6 +47504,14 @@
             "type" : "string",
             "enum" : [ "PHARMA", "FMCG", "HOUSEHOLD", "BUILDING", "OTHER" ]
           },
+          "legalAccepted" : {
+            "type" : "array",
+            "description" : "SA6-6b: ustada mijoz tanishtirilgan amaldagi hujjat versiyalari (GET /api/platform/legal/current) — kompaniya nomidan qabul qilinadi. Amaldagi versiya boʻlsa majburiy (yoʻq — 400, eskirgan — 409)",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
           "name" : {
             "type" : "string",
             "minLength" : 1
@@ -47325,6 +47723,15 @@
       "NotAccepted" : {
         "type" : "object",
         "properties" : {
+          "adminLastLoginAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "SA6-6b: administratorning oxirgi kirishi; null — hali kirmagan yoki oʻqib boʻlmadi"
+          },
+          "adminName" : {
+            "type" : "string",
+            "description" : "SA6-6b: kompaniya administratori (Direktor / Bosh administrator; oxirgi kirgani)"
+          },
           "companyId" : {
             "type" : "integer",
             "format" : "int64"

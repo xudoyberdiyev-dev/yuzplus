@@ -14,5 +14,6 @@
   "accept": "Qabul qilaman",
   "later": "Keyinroq",
   "accepted": "Shartlar qabul qilindi",
-  "acceptError": "Qabul qilib boʻlmadi. Qayta urinib koʻring."
+  "acceptError": "Qabul qilib boʻlmadi. Qayta urinib koʻring.",
+  "pdf": "PDF yuklab olish"
 }

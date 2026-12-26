@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -62,6 +64,15 @@ class CompanyLegalController {
         String name = jdbc.sql("SELECT full_name FROM employee WHERE id = :id").param("id", a.employeeId()).query(String.class)
                 .optional().orElse("—");
         legal.accept(company(), a.employeeId(), name, id, request.getRemoteAddr(), request.getHeader("User-Agent"));
+    }
+
+    @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "SA6-6b: versiya PDF", description = "Eʼlon qilingan versiya toʻliq matni foydalanuvchi tilida (ommaviy hujjat). "
+            + "Qoralama — yoʻq (404).")
+    ResponseEntity<byte[]> legalPdf(@PathVariable long id) {
+        actor();
+        return legal.pdf(id, Texts.requestLocale()).response();
     }
 
     private static boolean isAdmin() {
