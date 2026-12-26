@@ -106,5 +106,51 @@
     "failed": "Muammo yuborilmadi",
     "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshirib, qayta yuboring."
   },
-  "announcementClose": "Eʼlonni yopish"
+  "announcementClose": "Eʼlonni yopish",
+  "help": {
+    "button": "Yordam",
+    "close": "Yopish",
+    "title": "Yordam",
+    "subtitle": "AI yordamchi · dastur boʻyicha",
+    "subtitleOff": "Dastur boʻyicha yordam",
+    "greeting": "Salom, {name}! Dastur boʻyicha nima tushunarsiz?",
+    "greetingNoName": "Salom! Dastur boʻyicha nima tushunarsiz?",
+    "suggest": {
+      "orders": {
+        "1": "Yangi buyurtma qanday yaratiladi?",
+        "2": "«Vaqt kutilmoqda» nima degani?",
+        "3": "Buyurtma nega tasdiq kutadi?"
+      },
+      "cash": {
+        "1": "Kassa kunini qanday yopaman?",
+        "2": "Mijozdan pul qanday qabul qilinadi?",
+        "3": "Kam chiqqan pul qanday yoziladi?"
+      },
+      "stock": {
+        "1": "Qoldiqni qayerdan koʻraman?",
+        "2": "Kirim qanday oʻtkaziladi?",
+        "3": "Muddati yaqin tovarlarni qanday topaman?"
+      },
+      "default": {
+        "1": "Bu sahifada nima qilinadi?",
+        "2": "Xato chiqsa nima qilaman?",
+        "3": "Kerakli sahifani qanday topaman?"
+      }
+    },
+    "placeholder": "Savolingizni yozing…",
+    "send": "Savolni yuborish",
+    "reminder": "Mijoz nomi yoki summa yozmang",
+    "tooLong": "Savol juda uzun: koʻpi bilan {max} belgi. Qisqartiring.",
+    "thinking": "Javob tayyorlanmoqda…",
+    "helpful": "Yordam berdi",
+    "thanks": "Rahmat! Javob foydali deb belgilandi.",
+    "problem": "Muammo yuborish",
+    "capturing": "Ekran rasmi olinmoqda…",
+    "captureFailed": "Ekran rasmini olib boʻlmadi. Sahifani yangilab, qayta urinib koʻring.",
+    "unknown": "Bu savolga qoʻllanmada javob topilmadi. «Muammo yuborish» orqali yozing — dastur egasi javob beradi.",
+    "off": "AI yordamchi hozir yoqilmagan. Muammoni «Muammo yuborish» orqali yozing — ekran rasmi bilan dastur egasiga boradi.",
+    "limitTitle": "Hozir savol berib boʻlmaydi",
+    "failed": "Javob olinmadi",
+    "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshiring yoki «Muammo yuborish» orqali yozing."
+  }
 }
