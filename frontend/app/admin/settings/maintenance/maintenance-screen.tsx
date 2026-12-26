@@ -114,9 +114,11 @@ export function MaintenanceScreen() {
             <StatusCard data={list.data} onNow={() => setNow(true)} />
             <MaintenanceTable data={list.data} rows={list.data.planned} title={t("mtPlanned")} empty={t("mtPlannedEmpty")} />
             {list.data.planned.length > 0 ? (
-              <Alert tone="info" icon={Info}>
-                {t("mtBannerNote", { n: list.data.companies, at: dateTime(bannerAt(list.data.planned[0].startsAt)) })}
-              </Alert>
+              <Alert
+                tone="info"
+                icon={Info}
+                title={t("mtBannerNote", { n: list.data.companies, at: dateTime(bannerAt(list.data.planned[0].startsAt)) })}
+              />
             ) : null}
             {list.data.recent.length > 0 ? <MaintenanceTable data={list.data} rows={list.data.recent} title={t("mtRecent")} /> : null}
           </>
@@ -456,9 +458,11 @@ function PlanPanel({ companies, onClose }: { companies: number; onClose: () => v
           </span>
         </div>
         {valid ? (
-          <Alert tone="warning" icon={TriangleAlert}>
-            {t("mtPlanWarn", { n: companies, period: maintenancePeriod(body.startsAt, body.endsAt) })}
-          </Alert>
+          <Alert
+            tone="warning"
+            icon={TriangleAlert}
+            title={t("mtPlanWarn", { n: companies, period: maintenancePeriod(body.startsAt, body.endsAt) })}
+          />
         ) : null}
       </div>
     </Drawer>
