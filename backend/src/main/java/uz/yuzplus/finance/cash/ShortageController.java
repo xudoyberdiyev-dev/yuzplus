@@ -7,6 +7,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.time.YearMonth;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,8 +17,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * Xodim kamomadlari (KT1): ro'yxat — shortage.view; «Qaytardi» (kassa kirimi) — cash.io; «Hisobdan chiqarish» — shortage.writeOff (Direktor).
@@ -35,12 +41,21 @@ class ShortageController {
 
     record ShortageRepayResult(String cashOp) {}
 
+    static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
     private final Shortages shortages;
     private final CurrentActor currentActor;
+    private final CashShortages cashShortages;
+    private final CashShortagesExcel cashShortagesExcel;
+    private final Features features;
 
-    ShortageController(Shortages shortages, CurrentActor currentActor) {
+    ShortageController(Shortages shortages, CurrentActor currentActor, CashShortages cashShortages, CashShortagesExcel cashShortagesExcel,
+            Features features) {
         this.shortages = shortages;
         this.currentActor = currentActor;
+        this.cashShortages = cashShortages;
+        this.cashShortagesExcel = cashShortagesExcel;
+        this.features = features;
     }
 
     private Actor actor() {
@@ -68,5 +83,29 @@ class ShortageController {
     @Operation(summary = "Kamomadni hisobdan chiqarish", description = "Sabab majburiy; kassa harakati yo'q.")
     void writeOff(@Valid @RequestBody ShortageWriteOffRequest r) {
         shortages.writeOff(actor(), r.branchId(), r.employeeId(), CashOps.parseAmount(r.amount(), "payment.amountInvalid"), r.reason());
+    }
+
+    @GetMapping("/api/shortages/cash")
+    @PreAuthorize("hasAuthority('shortage.view')")
+    @Operation(summary = "Kassa kamomadlari (oy)", description = "KASSA-KAM: kunni yopishdagi farqlar — kamomad va ortiqcha alohida; jamiga faqat "
+            + "tasdiqlangan kunlar. month — yyyy-MM (boʻsh — joriy oy, Toshkent). Kassir — faqat oʻzi yopgan kunlar. «Yangi imkoniyatlar» kaliti.")
+    CashShortages.Report cashReport(@RequestParam(required = false) String month, @RequestParam(required = false) Long branchId) {
+        features.require(Feature.NEW_FEATURES);
+        Actor a = actor();
+        return cashShortages.report(a, cashShortages.month(month), branchId);
+    }
+
+    @GetMapping("/api/shortages/cash/export")
+    @PreAuthorize("hasAuthority('shortage.view')")
+    @Operation(summary = "Kassa kamomadlari .xlsx", description = "KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.")
+    void cashReportExport(@RequestParam(required = false) String month, @RequestParam(required = false) Long branchId,
+            HttpServletResponse response) throws IOException {
+        features.require(Feature.NEW_FEATURES);
+        Actor a = actor();
+        YearMonth m = cashShortages.month(month);
+        CashShortages.Report report = cashShortages.report(a, m, branchId);
+        response.setContentType(XLSX);
+        response.setHeader("Content-Disposition", "attachment; filename=\"kassa-kamomad-" + m + ".xlsx\"");
+        cashShortagesExcel.write(report, Texts.requestLocale(), response.getOutputStream());
     }
 }

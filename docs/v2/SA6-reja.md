@@ -42,6 +42,18 @@ qoidalar `Qoidalar.dc.html` («Audit jurnali», «Eʼlonlar va texnik ishlar», 
 - Harakat turlari (filtr) — dizayndagi guruhlar; murojaatlar «Kompaniyalar» guruhida (dizayn shunday), «Nomidan kirish» — SA5-2 dan keyin.
 - Ruxsat — mavjud `audit.view` (faqat Egasi; Qoidalar «Audit jurnali … — faqat Egasi»). Buxgalterga ochilmadi.
 
+## SA6-6b (keyin)
+SA6-6 da qilinmagan, keyingi qismga qoldirilgan:
+- Eslatmalar: qabul qilmagan kompaniya administratoriga har 3 kunda, ≤ 5 marta; super admin panelida «Eslatma yuborish» tugmasi.
+- Yangi kompaniya ustasida (onboarding) amaldagi versiyalarni qabul qilish.
+- G panel («Qabul qilmaganlar»): kompaniya administratorining ismi va oxirgi kirish vaqti.
+- Hujjatni PDF sifatida yuklab olish.
+- «Qoralama» holati (eʼlon qilinmagan, tahrirlanadigan versiya).
+- Bloklash hozir faqat ERP veb-oynasida (qabul oynasi); serverdagi soʻrov filtri yoʻq — egasi qarori. `/api/legal/pending` xato bersa oyna
+  chiqmaydi (fail-open) — ataylab, shu qarorga koʻra.
+- Qabul kutilayotganlar: har turda amaldagi (bittasi, kuchga kirgan → bloklaydi) + qabul qilinmagan barcha rejalashtirilganlar kuchga kirish
+  sanasi tartibida; ERP ularni birma-bir koʻrsatadi (tekshiruv tuzatishi, 26.12).
+
 ## Ochiq savollar (egasiga)
 1. **Zanjir langari.** Baza maʼmuri trigger’ni oʻchirib, butun zanjirni qaytadan hisoblab qoʻyishi mumkin — buni faqat tashqi langar aniqlaydi
    (masalan, har kuni oxirgi xeshni Telegram kanaliga yoki boshqa joyga yozish). Kerakmi va qayerga?

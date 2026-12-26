@@ -114,15 +114,16 @@ class CounterpartyOverview {
         this.features = features;
     }
 
-    @Transactional(readOnly = true)
-    CounterpartyOverviewPage overview(Actor actor, boolean customers, Long branchId, boolean contacts) {
-        return overview(actor, customers, branchId, contacts, null);
-    }
-
-    /** OK2: {@code zoneOperator} ≠ null ({@code clients.zoneOnly}, faqat mijozlar) — faqat shu operatorning bugungi zonalaridagi mijozlar. */
+    /**
+     * OK2: {@code zoneOperator} ≠ null ({@code clients.zoneOnly}) — mijozlar faqat shu operatorning bugungi zonalaridagilari.
+     * Yetkazib beruvchilar roʻyxatida ham mijoz-kontragent (mijoz ham boʻlgan yetkazib beruvchi) shu qoidaga boʻysunadi —
+     * global qidiruvdagidek {@code NOT c.is_customer OR zona}.
+     */
     @Transactional(readOnly = true)
     CounterpartyOverviewPage overview(Actor actor, boolean customers, Long branchId, boolean contacts, Long zoneOperator) {
-        Long zoneOp = customers ? zoneOperator : null;
+        String zoneClause = zoneOperator == null ? ""
+                : customers ? " AND " + ClientZoneScope.predicate("c.id")
+                : " AND (NOT c.is_customer OR " + ClientZoneScope.predicate("c.id") + ")";
         Long scope = actor.allBranches() ? branchId : actor.branchId();
         if (scope != null && !actor.canAccessBranch(scope)) {
             throw YuzplusException.notFound("error.notFound");
@@ -172,13 +173,13 @@ class CounterpartyOverview {
                                      AND (CAST(:b AS BIGINT) IS NULL OR x.branch_id = :b)
                                    ORDER BY x.receipt_date DESC, x.id DESC LIMIT 1) lr ON true
                 WHERE CASE WHEN :customers THEN c.is_customer ELSE c.is_supplier END%2$s
-                ORDER BY c.name, c.id""".formatted(terms, zoneOp == null ? "" : " AND " + ClientZoneScope.predicate("c.id")))
+                ORDER BY c.name, c.id""".formatted(terms, zoneClause))
                 .param("b", scope)
                 .param("today", Date.valueOf(today))
                 .param("customers", customers)
                 .param("side", side.name())
                 .param("pd", customers ? "MT" : "YT")
-                .param(ClientZoneScope.PARAM, zoneOp)
+                .param(ClientZoneScope.PARAM, zoneOperator)
                 .query((rs, n) -> row(rs, debt.get(rs.getLong("id")), contacts, withManager))
                 .list();
         List<OverviewBranch> branches = jdbc.sql("SELECT code, name FROM branch WHERE active ORDER BY code")

@@ -263,6 +263,23 @@ class PlatformSupportIT {
         assertThat(PlatformSupport.telegramSnippet("qisqa")).isEqualTo("qisqa");
     }
 
+    /** Daqiqalik chegara kompaniya boʻyicha: ikki kompaniyada bir xil xodim id — biri chegaraga yetsa, ikkinchisi yarata oladi. */
+    @Test
+    void rateLimitSameEmployeeIdOtherCompany() throws Exception {
+        Tenant a = company(true);
+        Tenant b = company(true);
+        long employeeId = 7_700_000 + ThreadLocalRandom.current().nextInt(99_999);
+        Cookie ca = director(a, employeeId);
+        Cookie cb = director(b, employeeId);
+        untilLimited(() -> mvc.perform(post("/api/support/tickets").with(csrf()).cookie(ca)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"subject\":\"Savol\",\"body\":\"Matn\"}")).andReturn(),
+                CompanySupportController.CREATE_PER_MINUTE);
+        mvc.perform(post("/api/support/tickets").with(csrf()).cookie(cb).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"subject\":\"Boshqa kompaniya\",\"body\":\"Matn\"}")).andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.support_ticket WHERE company_id = :c AND requester_employee_id = :e")
+                .param("c", b.companyId()).param("e", employeeId).query(Long.class).single()).isEqualTo(1);
+    }
+
     interface Call {
         MvcResult run() throws Exception;
     }
@@ -374,6 +391,16 @@ class PlatformSupportIT {
                 INSERT INTO employee (login, full_name, role_id, password_hash, must_change_password)
                 SELECT :l, 'Rustam Xolmatov', id, :h, false FROM role WHERE code = 'DIRECTOR'""")
                 .param("l", login).param("h", encoder.encode(PASSWORD)).update());
+        return erpLogin(login);
+    }
+
+    /** Belgilangan id li direktor — kompaniyalar orasida bir xil xodim id ni sinash uchun. */
+    private Cookie director(Tenant t, long employeeId) throws Exception {
+        String login = "sp-i" + UUID.randomUUID().toString().substring(0, 8);
+        TenantContext.runAs(t, () -> jdbc.sql("""
+                INSERT INTO employee (id, login, full_name, role_id, password_hash, must_change_password) OVERRIDING SYSTEM VALUE
+                SELECT :i, :l, 'Rustam Xolmatov', id, :h, false FROM role WHERE code = 'DIRECTOR'""")
+                .param("i", employeeId).param("l", login).param("h", encoder.encode(PASSWORD)).update());
         return erpLogin(login);
     }
 

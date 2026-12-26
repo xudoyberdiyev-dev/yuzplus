@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { ErrorState, Skeleton } from "@/components/ui/system-states";
+import { LEGAL_ADMIN_PERMISSION, LegalGate } from "@/features/legal/legal-gate";
 import { MaintenanceNotice } from "@/features/maintenance/maintenance-notice";
 import { ApiError } from "@/lib/api/client";
 import type { MaintenanceInfo } from "@/lib/api/errors";
@@ -49,7 +50,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (me.data && !me.data.mustChangePassword) return <>{children}</>;
+  if (me.data && !me.data.mustChangePassword) {
+    // SA6-6: yangi hujjat versiyasi — administratorga qabul oynasi (versiya boʻlmasa hech narsa chiqmaydi)
+    return (
+      <LegalGate admin={me.data.permissions.includes(LEGAL_ADMIN_PERMISSION)} fullName={me.data.fullName}>
+        {children}
+      </LegalGate>
+    );
+  }
   if (me.error && !unauthorized) {
     // SA6-5: texnik ishlar — dizayn J sahifasi (administrator matni va davr), «Yuklab boʻlmadi» emas
     const info = me.error instanceof ApiError ? me.error.maintenance : undefined;

@@ -219,6 +219,23 @@ class OperatorZoneDocsIT {
         mvc.perform(get("/api/customer-returns").cookie(boss.cookie()).param("size", "200"))
                 .andExpect(jsonPath("$.items[*].id", hasItem((int) rOut)));
 
+        // Global qidiruv: begona zona QM raqami va mijozi chiqmaydi; oʻz zonasidagisi — chiqadi; rahbar — ikkalasini koʻradi
+        String nIn = jdbc.sql("SELECT number FROM customer_return WHERE id = :id").param("id", rIn).query(String.class).single();
+        String nOut = jdbc.sql("SELECT number FROM customer_return WHERE id = :id").param("id", rOut).query(String.class).single();
+        mvc.perform(get("/api/search").cookie(s).param("q", nOut))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hits[?(@.kind == 'CUSTOMER_RETURN')].title", not(hasItem(nOut))));
+        mvc.perform(get("/api/search").cookie(s).param("q", nIn))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hits[?(@.kind == 'CUSTOMER_RETURN')].title", hasItem(nIn)));
+        mvc.perform(get("/api/search").cookie(boss.cookie()).param("q", nOut))
+                .andExpect(jsonPath("$.hits[?(@.kind == 'CUSTOMER_RETURN')].title", hasItem(nOut)));
+        // Oʻzi yaratgan begona zona QM — roʻyxatdagidek qidiruvda ham koʻrinadi
+        long rOwn = customerReturn(b, warehouse, cOut, sOut, op.id());
+        String nOwn = jdbc.sql("SELECT number FROM customer_return WHERE id = :id").param("id", rOwn).query(String.class).single();
+        mvc.perform(get("/api/search").cookie(s).param("q", nOwn))
+                .andExpect(jsonPath("$.hits[?(@.kind == 'CUSTOMER_RETURN')].title", hasItem(nOwn)));
+
         // QM amallari: begona zona qaytarishi — 404 (holatidan qatʼi nazar)
         mvc.perform(post("/api/customer-returns/" + rOut + "/approve").with(csrf()).cookie(s)).andExpect(status().isNotFound());
         mvc.perform(post("/api/customer-returns/" + rOut + "/reject").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)

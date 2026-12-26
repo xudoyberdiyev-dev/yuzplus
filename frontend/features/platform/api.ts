@@ -79,6 +79,8 @@ const AUDIT_ACTION_KEYS = {
   "platform.maintenancePlan": "auditMaintenancePlan",
   "platform.maintenanceNow": "auditMaintenanceNow",
   "platform.maintenanceEnd": "auditMaintenanceEnd",
+  "platform.legalPublish": "auditLegalPublish",
+  "platform.legalAccept": "auditLegalAccept",
   "platform.auditExport": "auditAuditExport",
 } as const;
 
@@ -318,6 +320,8 @@ export const AUDIT_GROUPS = {
     "platform.maintenancePlan",
     "platform.maintenanceNow",
     "platform.maintenanceEnd",
+    "platform.legalPublish",
+    "platform.legalAccept",
     "platform.auditExport",
   ],
   login: [
