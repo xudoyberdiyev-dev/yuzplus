@@ -4,8 +4,23 @@ import { defineConfig, devices } from "@playwright/test";
  * E2E (1.8): haqiqiy backend (PostgreSQL bilan) + `next start`. CI'da `e2e` ishi ishga tushiradi;
  * mahalliy: backend :8080 da, `BACKEND_URL=http://localhost:8080 pnpm build && pnpm start`, keyin `pnpm e2e`.
  */
+/**
+ * CI e2e ikki parallel guruhga boʻlingan (26.12: bitta job 25 daqiqa chegarasiga yaqinlashdi). Har guruh oʻz toza bazasida
+ * `first-run` va `roles-chain` dan boshlaydi (kompaniya, CEO paroli, rol xodimlari), keyin:
+ *  - `zanjir` — sinovchi ssenariylari (`ssenariy-*`, bir-biriga bogʻliq, alifbo tartibida) va `zv-role-sweep` (vaqt muvozanati uchun);
+ *  - `boshqa` — qolgan hamma fayllar (ssenariylar maʼlumotiga bogʻliq emas).
+ * `E2E_GROUP` berilmasa (mahalliy) — hamma fayl, avvalgidek.
+ */
+const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
+const CHAIN_FILES = /\/(ssenariy-[^/]*|zv-role-sweep)\.spec\.ts$/;
+const group = process.env.E2E_GROUP;
+const groupMatch: RegExp[] | undefined = group === "zanjir" ? [BASE_FILES, CHAIN_FILES] : undefined;
+const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES] : undefined;
+
 export default defineConfig({
   testDir: "./e2e",
+  ...(groupMatch ? { testMatch: groupMatch } : {}),
+  ...(groupIgnore ? { testIgnore: groupIgnore } : {}),
   fullyParallel: false,
   workers: 1,
   retries: 0,
