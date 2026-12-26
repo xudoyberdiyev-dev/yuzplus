@@ -21,6 +21,7 @@
     "locked": "Juda koʻp notoʻgʻri urinish. Birozdan keyin qayta urining yoki Ombor mudiriga murojaat qiling.",
     "passwordChange": "Vaqtinchalik parol bilan kirdingiz. Yangi parol oʻrnating — keyingi safar shu parol bilan kirasiz.",
     "blocked": "Hisobingiz bloklangan. ombor mudiri yoki filial rahbariga murojaat qiling.",
+    "maintenance": "Texnik ishlar olib borilmoqda. Birozdan keyin qayta kirib koʻring.",
     "newPassword": "Yangi parol",
     "repeatPassword": "Yangi parolni takrorlang",
     "passwordRules": "Kamida 8 belgi, kamida bitta harf va bitta raqam.",

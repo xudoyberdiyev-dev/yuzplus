@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import { syncBrowserCompanyScope } from "@/lib/company-scope";
 import { fromShell, resetShell } from "@/lib/api/shell";
+import { clearMaintenance } from "@/lib/api/query-client";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CSRF_COOKIE, CSRF_HEADER, readCookie } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
@@ -53,6 +54,7 @@ export function useLogin() {
     onSuccess: (me) => {
       syncBrowserCompanyScope(me.company?.id);
       resetShell();
+      clearMaintenance(qc);
       qc.setQueryData(ME_QUERY_KEY, me);
     },
   });

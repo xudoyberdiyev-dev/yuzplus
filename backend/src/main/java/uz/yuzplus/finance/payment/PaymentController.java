@@ -31,6 +31,7 @@ import uz.yuzplus.finance.payment.PaymentModels.PaymentSummary;
 import uz.yuzplus.finance.payment.PaymentModels.PaymentPostRequest;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 import uz.yuzplus.shared.security.CurrentActor;
 
 /** Mijozdan to'lov (MT). Ruxsatlar (T12): ko'rish — payments.view, yaratish/o'tkazish — payments.mt, bekor qilish — payments.cancel. */
@@ -42,11 +43,13 @@ class PaymentController {
     private final Payments payments;
     private final PaymentReceipts receipts;
     private final CurrentActor currentActor;
+    private final ClientZoneScope zoneScope;
 
-    PaymentController(Payments payments, PaymentReceipts receipts, CurrentActor currentActor) {
+    PaymentController(Payments payments, PaymentReceipts receipts, CurrentActor currentActor, ClientZoneScope zoneScope) {
         this.payments = payments;
         this.receipts = receipts;
         this.currentActor = currentActor;
+        this.zoneScope = zoneScope;
     }
 
     private Actor actor() {
@@ -87,6 +90,7 @@ class PaymentController {
     @PreAuthorize("hasAuthority('payments.view')")
     @Operation(summary = "Mijozning ochiq qarzlari (eng eskisi birinchi) va avansi")
     OpenDocs openDocs(@RequestParam long branchId, @RequestParam long customerId) {
+        zoneScope.requireVisible(customerId); // OK2
         return payments.openDocs(actor(), branchId, customerId);
     }
 

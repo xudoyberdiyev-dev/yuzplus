@@ -152,5 +152,8 @@
     "limitTitle": "Hozir savol berib boʻlmaydi",
     "failed": "Javob olinmadi",
     "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshiring yoki «Muammo yuborish» orqali yozing."
-  }
+  },
+  "maintenanceTitle": "Tizimda texnik ishlar olib borilmoqda",
+  "maintenanceTitleRu": "В системе ведутся технические работы",
+  "maintenanceRetry": "Qayta urinish"
 }

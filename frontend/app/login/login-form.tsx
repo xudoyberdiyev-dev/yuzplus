@@ -13,6 +13,7 @@ import { greetingKey, longDate } from "@/features/auth/login-greeting";
 import { afterLoginPath } from "@/features/auth/companies";
 import { safeNext, useLogin } from "@/features/auth/session";
 import { rememberTempPassword } from "@/features/auth/temp-password";
+import { MaintenanceNotice } from "@/features/maintenance/maintenance-notice";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 
@@ -167,6 +168,10 @@ export function LoginForm() {
   } else if (error) alert = { kind: "offline", text: t("offline") };
   else if (reason === "session") alert = { kind: "info", text: t("session") };
   else if (loggedOut) alert = { kind: "success", text: t("loggedOut") };
+
+  // SA6-5: texnik ishlar — kirish formasi oʻrnida dizayn J sahifasi («Qayta urinish» — formaga qaytadi)
+  const maintenance = !busy && error instanceof ApiError ? error.maintenance : undefined;
+  if (maintenance) return <MaintenanceNotice info={maintenance} onRetry={() => login.reset()} />;
 
   return (
     <>
