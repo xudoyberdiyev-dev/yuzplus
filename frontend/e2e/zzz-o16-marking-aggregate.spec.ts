@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 import { assignToPicker } from "./queue";
 import { saplaynFinish } from "./saplayn";
 
@@ -33,12 +34,8 @@ function field(page: Page, label: string) {
 }
 
 async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // Eslab qolingan login va gidratsiya poygasi — e2e/login.ts izohida
+  await loginAs(page, login, password);
 }
 
 async function choose(page: Page, label: string, option: RegExp, search?: string) {

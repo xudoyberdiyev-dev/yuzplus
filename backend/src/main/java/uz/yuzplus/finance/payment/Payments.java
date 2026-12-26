@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -38,6 +39,7 @@ import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * Mijozdan to'lov — MT (SPEC 5.5): Qoralama → O'tkazilgan → Bekor qilingan. O'tkazish bitta tranzaksiyada: taqsimot (eng eski
@@ -48,6 +50,7 @@ import uz.yuzplus.shared.security.Actor;
 class Payments implements CustomerPayments {
 
     static final String DOC_TYPE = "MT";
+    private static final String SALE_DOC = "SV";
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
@@ -58,9 +61,11 @@ class Payments implements CustomerPayments {
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
     private final Clock clock;
+    private final ClientZoneScope zoneScope;
 
     Payments(JdbcClient jdbc, PartyLedger parties, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit,
-            Clock clock) {
+            Clock clock, ClientZoneScope zoneScope) {
+        this.zoneScope = zoneScope;
         this.jdbc = jdbc;
         this.parties = parties;
         this.money = money;
@@ -80,16 +85,17 @@ class Payments implements CustomerPayments {
     /** Mijoz hujjati (masalan, SV) bo'yicha to'lov holati: summa, yopilgan, ochiq qism, muddat va taqsimlangan MT lar. */
     @Transactional(readOnly = true)
     DocPayment docPayment(Actor actor, String docType, long docId) {
-        record Own(long branchId, java.math.BigDecimal total, LocalDate due) {}
+        record Own(long branchId, long customerId, java.math.BigDecimal total, LocalDate due) {}
         Own own = jdbc.sql("""
-                SELECT min(branch_id) AS branch_id, coalesce(sum(amount), 0) AS total, min(due_date) AS due FROM party_ledger
+                SELECT min(branch_id) AS branch_id, min(counterparty_id) AS customer_id, coalesce(sum(amount), 0) AS total, min(due_date) AS due
+                FROM party_ledger
                 WHERE doc_type = :t AND doc_id = :d AND applies_doc_type IS NULL AND side = 'CUSTOMER'""")
                 .param("t", docType)
                 .param("d", docId)
-                .query((rs, n) -> new Own(rs.getLong("branch_id"), rs.getBigDecimal("total"),
+                .query((rs, n) -> new Own(rs.getLong("branch_id"), rs.getLong("customer_id"), rs.getBigDecimal("total"),
                         rs.getDate("due") == null ? null : rs.getDate("due").toLocalDate()))
                 .single();
-        if (own.branchId() == 0 || !actor.canAccessBranch(own.branchId())) {
+        if (own.branchId() == 0 || !actor.canAccessBranch(own.branchId()) || !docVisible(docType, docId, own.customerId())) {
             throw YuzplusException.notFound("error.notFound");
         }
         Money total = new Money(own.total());
@@ -108,6 +114,21 @@ class Payments implements CustomerPayments {
                         rs.getString("account"), new Money(rs.getBigDecimal("amount")).toString()))
                 .list();
         return new DocPayment(total.toString(), total.minus(open).toString(), open.toString(), own.due(), overdue, lines);
+    }
+
+    /**
+     * OK2: hujjat joriy xodimga koʻrinadimi — mijozi operator zonasida; sotuv (SV) uchun buyurtmani operatorning oʻzi yaratgan boʻlsa ham.
+     */
+    private boolean docVisible(String docType, long docId, long customerId) {
+        if (zoneScope.restrictedOperator().isEmpty()) {
+            return true;
+        }
+        if (SALE_DOC.equals(docType)) {
+            long createdBy = jdbc.sql("SELECT o.created_by FROM sale s JOIN sales_order o ON o.id = s.order_id WHERE s.id = :d")
+                    .param("d", docId).query(Long.class).optional().orElse(-1L);
+            return zoneScope.orderVisible(customerId, createdBy);
+        }
+        return zoneScope.visible(customerId);
     }
 
     /** Hujjat tarixi — audit jurnalidan (eng eskisi birinchi). Kirish huquqi — controllerda {@code find} bilan tekshiriladi. */
@@ -163,6 +184,7 @@ class Payments implements CustomerPayments {
         if (!actor.canAccessBranch(r.branchId())) {
             throw YuzplusException.notFound("error.notFound");
         }
+        zoneScope.requireVisible(r.customerId()); // OK2: yozuvdan oldin
         boolean customer = jdbc.sql("SELECT EXISTS (SELECT 1 FROM counterparty WHERE id = :c AND is_customer)")
                 .param("c", r.customerId()).query(Boolean.class).single();
         if (!customer) {
@@ -236,9 +258,16 @@ class Payments implements CustomerPayments {
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
+    /** OK2: qulflab, mijoz operator zonasida boʻlmasa — 404 (hech narsa yozilmaydi). */
+    private Head lockVisible(Actor actor, long id) {
+        Head h = lock(actor, id);
+        zoneScope.requireVisible(h.customerId());
+        return h;
+    }
+
     @Transactional
     void update(Actor actor, long id, PaymentRequest r) {
-        Head h = lock(actor, id);
+        Head h = lockVisible(actor, id);
         if (h.status() != PaymentStatus.DRAFT) {
             throw YuzplusException.conflict("payment.notDraft");
         }
@@ -267,7 +296,7 @@ class Payments implements CustomerPayments {
 
     @Transactional
     void post(Actor actor, long id, List<PaymentAllocationRequest> manual) {
-        Head h = lock(actor, id);
+        Head h = lockVisible(actor, id);
         if (h.status() != PaymentStatus.DRAFT) {
             throw YuzplusException.conflict("payment.notDraft");
         }
@@ -332,7 +361,7 @@ class Payments implements CustomerPayments {
 
     @Transactional
     void cancel(Actor actor, long id, String reason) {
-        Head h = lock(actor, id);
+        Head h = lockVisible(actor, id);
         String why = reason.strip();
         if (h.status() == PaymentStatus.CANCELLED) {
             throw YuzplusException.conflict("payment.alreadyCancelled");
@@ -421,10 +450,16 @@ class Payments implements CustomerPayments {
 
     @Transactional(readOnly = true)
     List<PaymentSummary> list(Actor actor, Long branchId, PaymentStatus status, Long customerId) {
-        return jdbc.sql(SUMMARY + """
+        Optional<Long> zoneOp = zoneScope.restrictedOperator(); // OK2
+        String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("p.customer_id") : "";
+        var q = jdbc.sql(SUMMARY + """
                  WHERE (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b) AND (CAST(:s AS VARCHAR) IS NULL OR p.status = :s)
-                   AND (CAST(:c AS BIGINT) IS NULL OR p.customer_id = :c)
-                ORDER BY p.payment_date DESC, p.id DESC LIMIT 300""")
+                   AND (CAST(:c AS BIGINT) IS NULL OR p.customer_id = :c) %s
+                ORDER BY p.payment_date DESC, p.id DESC LIMIT 300""".formatted(zone));
+        if (zoneOp.isPresent()) {
+            q = q.param(ClientZoneScope.PARAM, zoneOp.get());
+        }
+        return q
                 .param("b", branchId)
                 .param("s", status == null ? null : status.name())
                 .param("c", customerId)
@@ -465,6 +500,7 @@ class Payments implements CustomerPayments {
                 .list()
                 .stream()
                 .filter(Objects::nonNull)
+                .filter(d -> zoneScope.visible(d.customerId())) // OK2
                 .findFirst()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
