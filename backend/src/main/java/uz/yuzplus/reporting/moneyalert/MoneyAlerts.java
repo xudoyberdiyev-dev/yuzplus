@@ -48,6 +48,8 @@ public class MoneyAlerts {
     /** Katta chegirma: faqat shuncha kun ichida yuborilgan buyurtmalar (kalit yoqilganda eski tarix toʻlib ketmasin). */
     static final int DISCOUNT_LOOKBACK_DAYS = 30;
     static final int MAX_ROWS = 500;
+    /** Notoʻgʻri narx: shuncha kun ichida yuborilgan qatorlar (har qator bir marta; 15 daqiqalik tekshiruv uzilsa ham ulguradi). */
+    static final int PRICE_LOOKBACK_DAYS = 2;
     /** Toʻlov tarixi: shuncha kun ichida yopilgan hujjatlardan kechikib yopilganlar ulushi (AI2-2). */
     static final int HISTORY_DAYS = 180;
 
@@ -302,11 +304,19 @@ public class MoneyAlerts {
     }
 
     /**
-     * Notoʻgʻri narx (AI2-2): yuborilgan buyurtma qatorida (oxirgi 30 kun) (1) narx turi mijozga shu filialda biriktirilgan narx turidan
-     * boshqa — tizim oʻzi tanlaydigan tur bilan solishtiriladi: mijoz turida shu mahsulotga (yoki partiyasiga) narx boʻlmasa bazaviy tur
-     * ({@code PriceBook.quotes} qoidasi); (2) {@code list_price} yuborilgan kundagi amaldagi narxdan chegaradan KOʻP farq qiladi. Partiya narxi
-     * boʻlsa qator narxi partiyalar oʻrtachasi — shuning uchun solishtirish oraligʻi: mahsulot narxi (qator turida, boʻlmasa bazaviy) va shu
-     * mahsulot partiyalarining narxlari (qator va bazaviy turda) — oraliqdan tashqari qism foizi. Faqat koʻrsatadi; har qator — bir marta.
+     * Notoʻgʻri narx (AI2-2): yuborilgan buyurtma qatori (oxirgi {@link #PRICE_LOOKBACK_DAYS} kun — har qator bir marta tekshiriladi, tekshiruv
+     * har 15 daqiqada; uzilish boʻlsa ham ulguradi). Tizim narxni yuborish paytidagi maʼlumotdan tanlaydi — shuning uchun barcha narx yozuvlari
+     * {@code effective_from <= yuborilgan kun} VA {@code created_at <= submitted_at} bilan olinadi (keyin kiritilgan narx soxta holat bermaydi).
+     * Qator partiyalari — zahira ({@code stock_reservation}, «BY» qatori), zahira boʻlmasa (tasdiqda) — omborda qoldigʻi bor partiyalar;
+     * boshqa (eski, qoldiqsiz) partiyalar hisobga kirmaydi.
+     * <ol>
+     * <li>TYPE — {@code PriceBook.quotes} qoidasi: partiyalarda narx (mijoz yoki bazaviy turda) boʻlsa ulush mijoz turida yoki bazaviy turda
+     * narxlanishi mumkin — {@code line_type ∈ {mijoz turi, bazaviy}} toʻgʻri, faqat uchinchi tur — holat; aks holda kutilgan tur — mijoz turi
+     * (shu mahsulotga mijoz turida narx boʻlsa), boʻlmasa bazaviy.</li>
+     * <li>PRICE — {@code list_price} oraliqdan (mahsulot narxi qator turida, boʻlmasa bazaviy; qator partiyalarining narxi qator va bazaviy
+     * turda) chegaradan KOʻP tashqarida; foiz — eng yaqin chetiga nisbatan.</li>
+     * </ol>
+     * Faqat koʻrsatadi; har qator — bir marta ({@code line:<id>}).
      */
     int priceOff(Instant now) {
         BigDecimal pct = settings.value(SettingKey.aiPriceOffPct);
@@ -318,9 +328,13 @@ public class MoneyAlerts {
                        CASE WHEN f.price_off THEN least(round(f.dev, 2), 100) END,
                        f.number, :now,
                        CASE WHEN f.type_off AND f.price_off THEN 'TYPE_PRICE' WHEN f.type_off THEN 'TYPE' ELSE 'PRICE' END
-                FROM (SELECT r.*, r.line_type <> r.exp_type AS type_off, r.dev > CAST(:pct AS NUMERIC) AS price_off,
+                FROM (SELECT r.*,
+                             CASE WHEN r.batch_mode THEN r.line_type NOT IN (coalesce(r.cust_type, r.base_type), r.base_type)
+                                  ELSE r.line_type <> r.exp_type END AS type_off,
+                             r.dev > CAST(:pct AS NUMERIC) AS price_off,
                              (SELECT pr.amount FROM price pr
-                              WHERE pr.product_id = r.product_id AND pr.price_type_id = r.exp_type AND pr.branch_id = r.branch_id AND pr.effective_from <= r.d
+                              WHERE pr.product_id = r.product_id AND pr.price_type_id = r.exp_type AND pr.branch_id = r.branch_id
+                                AND pr.effective_from <= r.d AND pr.created_at <= r.sat
                               ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1) AS exp_price
                       FROM (SELECT x.*,
                                    CASE WHEN rng.lo IS NULL THEN 0
@@ -329,41 +343,50 @@ public class MoneyAlerts {
                                    CASE WHEN rng.lo IS NULL THEN 0
                                         WHEN x.list_price < rng.lo THEN rng.lo - x.list_price
                                         WHEN x.list_price > rng.hi THEN x.list_price - rng.hi ELSE 0 END AS gap,
-                                   CASE WHEN x.cust_type IS NOT NULL AND (
-                                            EXISTS (SELECT 1 FROM price pr WHERE pr.product_id = x.product_id AND pr.price_type_id = x.cust_type
-                                                      AND pr.branch_id = x.branch_id AND pr.effective_from <= x.d)
-                                            OR EXISTS (SELECT 1 FROM batch_price bp JOIN batch bt ON bt.id = bp.batch_id
-                                                       WHERE bt.product_id = x.product_id AND bp.price_type_id = x.cust_type
-                                                         AND bp.branch_id = x.branch_id AND bp.effective_from <= x.d))
+                                   EXISTS (SELECT 1 FROM batch_price bp
+                                           WHERE bp.batch_id = ANY (x.bids) AND bp.price_type_id IN (x.cust_type, x.base_type)
+                                             AND bp.branch_id = x.branch_id AND bp.effective_from <= x.d AND bp.created_at <= x.sat) AS batch_mode,
+                                   CASE WHEN x.cust_type IS NOT NULL AND EXISTS (
+                                            SELECT 1 FROM price pr WHERE pr.product_id = x.product_id AND pr.price_type_id = x.cust_type
+                                              AND pr.branch_id = x.branch_id AND pr.effective_from <= x.d AND pr.created_at <= x.sat)
                                         THEN x.cust_type ELSE x.base_type END AS exp_type
-                            FROM (SELECT o.id AS order_id, o.branch_id, o.number, l.id AS line_id, l.product_id, l.qty, l.list_price,
-                                         l.price_type_id AS line_type, CAST(timezone('Asia/Tashkent', o.submitted_at) AS DATE) AS d,
-                                         bt.id AS base_type, t.price_type_id AS cust_type
-                                  FROM sales_order o JOIN sales_order_line l ON l.order_id = o.id
-                                  CROSS JOIN (SELECT id FROM price_type WHERE base) bt
-                                  LEFT JOIN counterparty_branch_terms t ON t.counterparty_id = o.customer_id AND t.branch_id = o.branch_id
-                                  WHERE o.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED') AND o.submitted_at IS NOT NULL
-                                    AND o.submitted_at >= CAST(:now AS TIMESTAMPTZ) - CAST(:lb AS INTEGER) * INTERVAL '1 day'
-                                    AND l.list_price IS NOT NULL AND l.price_type_id IS NOT NULL) x
+                            FROM (SELECT q.*, coalesce(
+                                         (SELECT array_agg(DISTINCT sr.batch_id) FROM stock_reservation sr
+                                          WHERE sr.doc_type = 'BY' AND sr.doc_id = q.order_id AND sr.doc_line_id = q.line_id),
+                                         (SELECT array_agg(DISTINCT sb.batch_id) FROM stock_balance sb
+                                          WHERE sb.product_id = q.product_id AND sb.warehouse_id = q.warehouse_id AND sb.qty > 0),
+                                         CAST('{}' AS BIGINT[])) AS bids
+                                  FROM (SELECT o.id AS order_id, o.branch_id, o.warehouse_id, o.number, l.id AS line_id, l.product_id, l.qty,
+                                               l.list_price, l.price_type_id AS line_type, o.submitted_at AS sat,
+                                               CAST(timezone('Asia/Tashkent', o.submitted_at) AS DATE) AS d,
+                                               bt.id AS base_type, t.price_type_id AS cust_type
+                                        FROM sales_order o JOIN sales_order_line l ON l.order_id = o.id
+                                        CROSS JOIN (SELECT id FROM price_type WHERE base) bt
+                                        LEFT JOIN counterparty_branch_terms t ON t.counterparty_id = o.customer_id AND t.branch_id = o.branch_id
+                                        WHERE o.status NOT IN ('DRAFT', 'CANCELLED', 'REJECTED') AND o.submitted_at IS NOT NULL
+                                          AND o.submitted_at >= CAST(:now AS TIMESTAMPTZ) - CAST(:lb AS INTEGER) * INTERVAL '1 day'
+                                          AND l.list_price IS NOT NULL AND l.price_type_id IS NOT NULL) q) x
                             LEFT JOIN LATERAL (
                                 SELECT min(c.v) AS lo, max(c.v) AS hi
                                 FROM ((SELECT coalesce(
                                            (SELECT pr.amount FROM price pr
                                             WHERE pr.product_id = x.product_id AND pr.price_type_id = x.line_type AND pr.branch_id = x.branch_id
-                                              AND pr.effective_from <= x.d ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1),
+                                              AND pr.effective_from <= x.d AND pr.created_at <= x.sat
+                                            ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1),
                                            (SELECT pr.amount FROM price pr
                                             WHERE pr.product_id = x.product_id AND pr.price_type_id = x.base_type AND pr.branch_id = x.branch_id
-                                              AND pr.effective_from <= x.d ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1)) AS v)
+                                              AND pr.effective_from <= x.d AND pr.created_at <= x.sat
+                                            ORDER BY pr.effective_from DESC, pr.id DESC LIMIT 1)) AS v)
                                       UNION ALL
                                       (SELECT DISTINCT ON (bp.batch_id, bp.price_type_id) bp.amount
-                                       FROM batch_price bp JOIN batch bt ON bt.id = bp.batch_id
-                                       WHERE bt.product_id = x.product_id AND bp.branch_id = x.branch_id
-                                         AND bp.price_type_id IN (x.line_type, x.base_type) AND bp.effective_from <= x.d
+                                       FROM batch_price bp
+                                       WHERE bp.batch_id = ANY (x.bids) AND bp.branch_id = x.branch_id
+                                         AND bp.price_type_id IN (x.line_type, x.base_type) AND bp.effective_from <= x.d AND bp.created_at <= x.sat
                                        ORDER BY bp.batch_id, bp.price_type_id, bp.effective_from DESC, bp.id DESC)) c(v)) rng ON true) r) f
                 WHERE f.type_off OR f.price_off
                 ON CONFLICT ON CONSTRAINT money_alert_once DO NOTHING""")
                 .param("pct", pct.max(BigDecimal.ZERO))
-                .param("lb", DISCOUNT_LOOKBACK_DAYS)
+                .param("lb", PRICE_LOOKBACK_DAYS)
                 .param("now", Timestamp.from(now))
                 .update();
     }
@@ -383,9 +406,9 @@ public class MoneyAlerts {
     }
 
     @Transactional(readOnly = true)
-    AlertList list(Actor actor, Kind kind, boolean onlyNew, Long branchId) {
+    AlertList list(Actor actor, Kind kind, boolean onlyNew, Long branchId, boolean countOnly) {
         Long b = scope(actor, branchId);
-        List<AlertView> items = jdbc.sql("""
+        List<AlertView> items = countOnly ? List.of() : jdbc.sql("""
                 SELECT a.id, a.branch_id, br.name AS branch_name, a.kind, a.subject_type, a.subject_id, a.doc_number, a.amount, a.days, a.pct,
                        a.detected_at, a.seen_at,
                        CASE a.subject_type WHEN 'CUSTOMER' THEN (SELECT c.name FROM counterparty c WHERE c.id = a.subject_id)

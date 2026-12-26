@@ -35,13 +35,13 @@ describe("Pul nazorati (AI2-2)", () => {
   it("sabab: notoʻgʻri narx — tur, farq yoki ikkalasi", () => {
     expect(reasonParts({ kind: "PRICE_OFF", reason: "TYPE", priorCount: 0 }).map((p) => p.key)).toEqual(["priceType"]);
     expect(reasonParts({ kind: "PRICE_OFF", reason: "PRICE", pct: "5.11", priorCount: 0 })).toEqual([
-      { key: "priceGap", values: { pct: "5.11" } },
+      { key: "priceGap", values: { pct: "5,11" } },
     ]);
     expect(reasonParts({ kind: "PRICE_OFF", reason: "TYPE_PRICE", pct: "20", priorCount: 0 }).map((p) => p.key)).toEqual([
       "priceType",
       "priceGap",
     ]);
-    expect(reasonParts({ kind: "BIG_DISCOUNT", pct: "15", priorCount: 0 })).toEqual([{ key: "discount", values: { pct: "15" } }]);
+    expect(reasonParts({ kind: "BIG_DISCOUNT", pct: "12.50", priorCount: 0 })).toEqual([{ key: "discount", values: { pct: "12,5" } }]);
     expect(reasonParts({ kind: "CASH_UNHANDED", days: 3, priorCount: 0 })).toEqual([{ key: "cash", values: { days: 3 } }]);
   });
 

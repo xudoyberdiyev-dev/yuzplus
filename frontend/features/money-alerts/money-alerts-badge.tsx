@@ -9,8 +9,7 @@ import { can } from "@/features/auth/can";
 import { useMe } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { api, unwrap } from "@/lib/api/client";
-import { MONEY_ALERTS_PERM, showBadge } from "./money-alerts-model";
-import { MONEY_ALERTS_KEY } from "./money-alerts-page";
+import { MONEY_ALERTS_KEY, MONEY_ALERTS_PERM, showBadge } from "./money-alerts-model";
 
 /** AI2-2: Direktor bosh sahifasida «Pul nazorati» nishoni — yangi (koʻrilmagan) ogohlantirishlar soni; boʻlmasa — chiqmaydi. */
 export function MoneyAlertsBadge({ branchId }: { branchId: number | null }) {
@@ -19,8 +18,9 @@ export function MoneyAlertsBadge({ branchId }: { branchId: number | null }) {
   const v2 = useFeature("new_features");
   const allowed = !!me.data && v2 && can(me.data, MONEY_ALERTS_PERM);
   const q = useQuery({
-    queryKey: [...MONEY_ALERTS_KEY, branchId, "ALL", "NEW"],
-    queryFn: () => unwrap(api.GET("/api/money-alerts", { params: { query: { status: "NEW", branchId: branchId ?? undefined } } })),
+    queryKey: [...MONEY_ALERTS_KEY, "count", branchId],
+    queryFn: () =>
+      unwrap(api.GET("/api/money-alerts", { params: { query: { status: "NEW", countOnly: true, branchId: branchId ?? undefined } } })),
     enabled: allowed,
     refetchInterval: 120_000,
   });

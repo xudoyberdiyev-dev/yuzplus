@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleCheck, Eye } from "lucide-react";
+import { Check, CircleCheck, Eye, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -18,13 +18,18 @@ import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
-import { KIND_FILTERS, KIND_ICON, KIND_TONE, type KindFilter, MONEY_ALERTS_PERM, parseKindFilter, reasonParts } from "./money-alerts-model";
+import {
+  KIND_FILTERS,
+  KIND_ICON,
+  KIND_TONE,
+  MONEY_ALERTS_KEY,
+  MONEY_ALERTS_PERM,
+  parseKindFilter,
+  reasonParts,
+} from "./money-alerts-model";
 
 type Alert = components["schemas"]["AlertView"];
 type Status = "NEW" | "ALL";
-
-/** Roʻyxat soʻrovi kaliti (nishon bilan umumiy — «Koʻrildi» dan keyin ikkalasi yangilanadi). */
-export const MONEY_ALERTS_KEY = ["money-alerts"] as const;
 
 /**
  * AI2-2 «Pul nazorati»: qarz va pul ogohlantirishlari (toʻlamaslik xavfi, topshirilmagan naqd, katta chegirma, notoʻgʻri narx). Faqat
@@ -134,7 +139,9 @@ export function MoneyAlertsPage() {
             {t("statusSeen")}
           </Badge>
         ) : (
-          <Badge tone="info">{t("statusNew")}</Badge>
+          <Badge tone="info" icon={Sparkles}>
+            {t("statusNew")}
+          </Badge>
         ),
     },
   ];
@@ -190,9 +197,4 @@ export function MoneyAlertsPage() {
       )}
     </div>
   );
-}
-
-/** Kerak boʻlsa tashqarida: tur filtri (masalan, bosh sahifa nishonidan). */
-export function moneyAlertsHref(kind?: KindFilter): string {
-  return kind && kind !== "ALL" ? `/money-alerts?kind=${kind}` : "/money-alerts";
 }

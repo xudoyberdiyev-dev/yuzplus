@@ -1,4 +1,5 @@
 import { Banknote, BadgePercent, HandCoins, Tag, type LucideIcon } from "lucide-react";
+import { formatPct } from "@/features/orders/discount";
 
 /** AI2: ogohlantirish turlari (backend `MoneyAlerts.Kind` bilan bir xil tartib). */
 export const ALERT_KINDS = ["DEBT_OVERDUE", "CASH_UNHANDED", "BIG_DISCOUNT", "PRICE_OFF"] as const;
@@ -7,6 +8,9 @@ export type AlertKind = (typeof ALERT_KINDS)[number];
 /** Filtr: barcha turlar yoki bitta tur. */
 export type KindFilter = "ALL" | AlertKind;
 export const KIND_FILTERS: readonly KindFilter[] = ["ALL", ...ALERT_KINDS];
+
+/** Roʻyxat va nishon soʻrovlari kaliti (umumiy — «Koʻrildi» dan keyin ikkalasi yangilanadi). */
+export const MONEY_ALERTS_KEY = ["money-alerts"] as const;
 
 /** Koʻrish huquqi — backend bilan bir xil (faqat Direktor va Bosh administrator, `alerts.money`). */
 export const MONEY_ALERTS_PERM = "alerts.money";
@@ -71,11 +75,11 @@ export function reasonParts(a: ReasonInput): ReasonPart[] {
     case "CASH_UNHANDED":
       return [{ key: "cash", values: { days: a.days ?? 0 } }];
     case "BIG_DISCOUNT":
-      return [{ key: "discount", values: { pct: a.pct ?? "0" } }];
+      return [{ key: "discount", values: { pct: formatPct(a.pct) } }];
     case "PRICE_OFF": {
       const out: ReasonPart[] = [];
       if (a.reason === "TYPE" || a.reason === "TYPE_PRICE") out.push({ key: "priceType" });
-      if (a.reason === "PRICE" || a.reason === "TYPE_PRICE") out.push({ key: "priceGap", values: { pct: a.pct ?? "0" } });
+      if (a.reason === "PRICE" || a.reason === "TYPE_PRICE") out.push({ key: "priceGap", values: { pct: formatPct(a.pct) } });
       return out.length ? out : [{ key: "priceType" }];
     }
   }

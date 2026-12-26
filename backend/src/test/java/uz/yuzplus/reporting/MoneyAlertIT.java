@@ -636,4 +636,154 @@ class MoneyAlertIT {
                     .andExpect(jsonPath("$.items[0].reason").value(Matchers.nullValue()));
         });
     }
+
+    /** Partiya (1 kun oldindan amaldagi narx) — omborda qoldiq bilan yoki qoldiqsiz; partiya id. */
+    private long batch(long branch, long product, long warehouse, int stock, long by, long type, String amount) {
+        long bt = jdbc.sql("""
+                INSERT INTO batch (product_id, number, expiry_date, cost, source_type) VALUES (:p, :n, CURRENT_DATE + 300, 100, 'RECEIPT') RETURNING id""")
+                .param("p", product).param("n", "PT-" + rnd())
+                .query(Long.class).single();
+        long pc = jdbc.sql("""
+                INSERT INTO price_change (number, branch_id, effective_from, created_by) VALUES (:n, :b, CURRENT_DATE - 5, :e) RETURNING id""")
+                .param("n", "NO-" + rnd()).param("b", branch).param("e", by)
+                .query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO batch_price (batch_id, price_type_id, branch_id, effective_from, amount, price_change_id)
+                VALUES (:bt, :t, :b, CURRENT_DATE - 5, CAST(:a AS NUMERIC), :pc)""")
+                .param("bt", bt).param("t", type).param("b", branch).param("a", amount).param("pc", pc)
+                .update();
+        if (stock > 0) {
+            long z = zone(warehouse);
+            jdbc.sql("""
+                    INSERT INTO stock_balance (zone_id, batch_id, product_id, warehouse_id, branch_id, qty) VALUES (:z, :bt, :p, :w, :b, :q)""")
+                    .param("z", z).param("bt", bt).param("p", product).param("w", warehouse).param("b", branch).param("q", stock)
+                    .update();
+        }
+        return bt;
+    }
+
+    private long zone(long warehouse) {
+        return jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'MAIN' ORDER BY id LIMIT 1").param("w", warehouse)
+                .query(Long.class).optional()
+                .orElseGet(() -> jdbc.sql("INSERT INTO zone (warehouse_id, type, name, sellable) VALUES (:w, 'MAIN', 'Asosiy', true) RETURNING id")
+                        .param("w", warehouse).query(Long.class).single());
+    }
+
+    private long warehouse(long branch) {
+        return jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", branch).param("n", "Partiya " + rnd())
+                .query(Long.class).single();
+    }
+
+    /** Yuborilgan buyurtma qatori shu omborda; {@code reserved} — qatorga zahiralangan partiya (null — zahirasiz). */
+    private long pricedLineAt(long branch, long warehouse, long customer, long by, long product, long type, String listPrice, Long reserved) {
+        long o = jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
+                VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', 'DRAFT', 0, :e) RETURNING id""")
+                .param("n", "BY-PRT-" + rnd()).param("b", branch).param("w", warehouse).param("c", customer).param("e", by)
+                .query(Long.class).single();
+        long line = jdbc.sql("""
+                INSERT INTO sales_order_line (order_id, line_no, product_id, qty, price, discount_pct, list_price, price_type_id)
+                VALUES (:o, 1, :p, 2, CAST(:lp AS NUMERIC), 0, CAST(:lp AS NUMERIC), :t) RETURNING id""")
+                .param("o", o).param("p", product).param("lp", listPrice).param("t", type)
+                .query(Long.class).single();
+        if (reserved != null) {
+            jdbc.sql("""
+                    INSERT INTO stock_reservation (doc_type, doc_id, doc_line_id, doc_number, zone_id, batch_id, product_id, warehouse_id, qty)
+                    SELECT 'BY', :o, :l, number, :z, :bt, :p, :w, 2 FROM sales_order WHERE id = :o""")
+                    .param("o", o).param("l", line).param("z", zone(warehouse)).param("bt", reserved).param("p", product).param("w", warehouse)
+                    .update();
+        }
+        jdbc.sql("UPDATE sales_order SET status = 'QUEUED', submitted_at = now() WHERE id = :o").param("o", o).update();
+        return line;
+    }
+
+    /**
+     * Partiya narxi (PriceBook: partiyaning mijoz turidagi narxi → bazaviy narxi → mahsulot narxi): mahsulotda mijoz turida narx bor,
+     * partiyada faqat bazaviy — qator BASE bilan qonuniy (holat yoʻq); uchinchi tur — holat. Oraliqqa faqat qatorning (zahira) yoki
+     * qoldigʻi bor partiyalari kiradi: eski, qoldiqsiz partiyaning narxi oraliqni kengaytirmaydi.
+     */
+    @Test
+    void priceOffBatchPrices() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            long who = employee("OPERATOR", b, "Operator partiya");
+            long base = typeId("BASE");
+            long sale = typeId("SALE");
+            long promo = typeId("PROMO");
+            long cust = customer("Dorixona Partiya " + rnd());
+            terms(cust, b, sale);
+            long w = warehouse(b);
+            long p = product("Omeprazol " + rnd());
+            price(b, p, base, "1000.00", who);
+            price(b, p, sale, "900.00", who);
+            long reservedBatch = batch(b, p, w, 10, who, base, "1100.00");
+            // Eski partiya: qoldiqsiz, juda yuqori narx — oraliqqa kirmasligi kerak
+            batch(b, p, w, 0, who, sale, "2000.00");
+
+            long baseByBatch = pricedLineAt(b, w, cust, who, p, base, "1100.00", reservedBatch);
+            long thirdType = pricedLineAt(b, w, cust, who, p, promo, "1100.00", reservedBatch);
+            long tooHigh = pricedLineAt(b, w, cust, who, p, sale, "1500.00", reservedBatch);
+            // Zahirasiz (tasdiqda) — omborda qoldigʻi bor partiya hisobga olinadi
+            long stocked = pricedLineAt(b, w, cust, who, p, base, "1100.00", null);
+            alerts.scan(Instant.now());
+
+            assertThat(priceRow(b, baseByBatch)).isNull();
+            assertThat(priceRow(b, stocked)).isNull();
+            assertThat(priceRow(b, thirdType)).isNotNull().extracting(PriceRow::reason).isEqualTo("TYPE");
+            // Oraliq [900; 1100] (mahsulot SALE + zahiradagi partiya BASE); 2000 lik eski partiya kirmaydi: 1500 / 1100 = 36,36 %
+            assertThat(priceRow(b, tooHigh)).isEqualTo(new PriceRow("PRICE", "800.00", "36.36"));
+        });
+    }
+
+    /** Yuborilgandan keyin (oʻsha kuni) kiritilgan narx soxta holat bermaydi: tekshiruv yuborish paytidagi narx bilan. */
+    @Test
+    void priceOffIgnoresLaterPrice() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            long who = employee("OPERATOR", b, "Operator kech");
+            long base = typeId("BASE");
+            long sale = typeId("SALE");
+            long cust = customer("Dorixona Kech " + rnd());
+            long p = product("Loratadin " + rnd());
+            price(b, p, base, "1000.00", who);
+            long line = pricedLine(b, cust, who, p, base, "1000.00");
+            // Yuborilgandan keyin: bugungi sana bilan yangi bazaviy narx va mijozga yangi tur
+            long pc = jdbc.sql("""
+                    INSERT INTO price_change (number, branch_id, effective_from, created_by) VALUES (:n, :b, CURRENT_DATE, :e) RETURNING id""")
+                    .param("n", "NO-" + rnd()).param("b", b).param("e", who)
+                    .query(Long.class).single();
+            jdbc.sql("""
+                    INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id, created_at)
+                    VALUES (:p, :t, :b, CURRENT_DATE, 2000, :pc, now() + INTERVAL '1 second'), (:p, :s, :b, CURRENT_DATE, 1800, :pc, now() + INTERVAL '1 second')""")
+                    .param("p", p).param("t", base).param("s", sale).param("b", b).param("pc", pc)
+                    .update();
+            alerts.scan(Instant.now());
+            assertThat(priceRow(b, line)).isNull();
+        });
+    }
+
+    /** Toʻlov tarixi: aynan muddat kuni yopilgan hujjat — kech emas; nishon soʻrovi (countOnly) — faqat sonlar. */
+    @Test
+    void paymentOnDueDayNotLate() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            long cust = customer("Dorixona Muddat " + rnd());
+            debt(b, cust, "1000.00", today.minusDays(45), "SV-D1-" + rnd());
+            long onDue = debt(b, cust, "300.00", today, "SV-D2-" + rnd());
+            pay(b, cust, "300.00", onDue);
+            alerts.scan(Instant.now());
+
+            Session director = loginAs("DIRECTOR", b);
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + b).param("kind", "DEBT_OVERDUE").cookie(director.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].closedTotal").value(1))
+                    .andExpect(jsonPath("$.items[0].lateClosed").value(0));
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + b).param("countOnly", "true").cookie(director.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(0))
+                    .andExpect(jsonPath("$.newTotal").value(1))
+                    .andExpect(jsonPath("$.newByKind.DEBT_OVERDUE").value(1));
+        });
+    }
 }
