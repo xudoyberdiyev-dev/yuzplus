@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { saplaynFinish } from "./saplayn";
+import { RUN_DAY } from "./run-day";
 
 /**
  * Sinovchi xodim — 1-ssenariy: toʻliq savdo zanjiri, har qadam oʻz roli bilan va UI orqali.
@@ -426,7 +427,7 @@ test("Kassir (cashier.s1): haydovchi pulini qabul qiladi — «Pulni qabul qilis
 
   const a = await ceoApi(page);
   const { kassa } = await ids(a);
-  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${today()}&to=${today()}`);
+  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${today()}`);
   expect(st.moves, "haydovchi puli kassaga bir marta kirgan").toHaveLength(1);
   expect(cents(st.closing)).toBe(DRIVER_CASH);
 });
@@ -560,7 +561,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
 
   // 2) Mijoz qarzi = hujjatlar − toʻlovlar (akt sverka)
   type Act = { opening: string; closing: string; debitTotal: string; creditTotal: string; lines: { debit: string; credit: string }[] };
-  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${d}&to=${d}`);
+  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${RUN_DAY}&to=${d}`);
   const debit = act.lines.reduce((s, l) => s + cents(l.debit), 0n);
   const credit = act.lines.reduce((s, l) => s + cents(l.credit), 0n);
   expect(cents(act.opening)).toBe(0n);
@@ -580,7 +581,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
   expect(cents(drow!.buckets.advance)).toBe(0n);
 
   // 4) Kassa = tushum − chiqim
-  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${d}&to=${d}`);
+  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${d}`);
   const movesSum = st.moves.reduce((s, m) => s + cents(m.amount), 0n);
   expect(cents(st.opening)).toBe(0n);
   expect(cents(st.income), "kassa tushumi").toBe(CASH);
@@ -591,7 +592,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
   expect(cents(accounts.find((x) => x.id === kassa)?.balance), "kassa qoldigʻi = koʻchirma").toBe(cents(st.closing));
   type Close = { accountId: number; closeDate: string; status: string; counted: string; expected: string; diff: string };
   const closes = await a.get<Close[]>(`/api/cash-close?branchId=${branch}&accountId=${kassa}`);
-  const close = closes.find((c) => c.closeDate === d);
+  const close = closes.find((c) => c.closeDate >= RUN_DAY && c.closeDate <= d);
   expect(close, "kassa kuni yopilgan").toBeTruthy();
   expect(cents(close!.expected)).toBe(CASH);
   expect(cents(close!.counted)).toBe(CASH);
@@ -599,7 +600,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq, qarz, kassa, savdo va qarz hisobo
 
   // 5) Savdo hisoboti — mijoz qatori
   type Row = { name: string; sales: string; returns: string; net: string; orders: number };
-  const sales = await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${d}&to=${d}&groupBy=CUSTOMER`);
+  const sales = await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`);
   const srow = sales.rows.find((r) => r.name === CUSTOMER);
   expect(srow, "savdo hisobotida mijoz bor").toBeTruthy();
   expect(cents(srow!.sales), "savdo").toBe(ORDER_SUM);
