@@ -57,8 +57,12 @@ class PlatformAnnouncements {
     record AnnouncementList(@Schema(description = "Barcha ishlayotgan kompaniyalar soni") int recipients, int active, int trial,
             List<AnnouncementRow> announcements) {}
 
-    record NewAnnouncement(String titleLatn, String bodyLatn, String titleRu, String bodyRu, Tone tone, boolean dismissible,
-            Audience audience, List<Long> companyIds, Instant startsAt, Instant endsAt, boolean draft) {}
+    record NewAnnouncement(@Schema(maxLength = TITLE_MAX) String titleLatn, @Schema(maxLength = BODY_MAX) String bodyLatn,
+            @Schema(nullable = true, maxLength = TITLE_MAX) String titleRu, @Schema(nullable = true, maxLength = BODY_MAX) String bodyRu,
+            Tone tone, boolean dismissible, Audience audience,
+            @Schema(nullable = true, description = "Faqat «Tanlangan kompaniyalar»") List<Long> companyIds,
+            @Schema(nullable = true, description = "Boʻsh — «Darhol»") Instant startsAt, Instant endsAt,
+            @Schema(description = "true — qoralama (ERP’da koʻrinmaydi)") boolean draft) {}
 
     @Schema(description = "ERP banneri — foydalanuvchi tilida (ruscha matn boʻlmasa — oʻzbekcha)")
     record CompanyAnnouncement(long id, String title, String body, Tone tone, boolean dismissible) {}

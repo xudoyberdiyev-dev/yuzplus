@@ -69,6 +69,10 @@ const AUDIT_ACTION_KEYS = {
   "platform.billingExport": "auditBillingExport",
   "platform.templateUpdate": "auditTemplateUpdate",
   "platform.templateReset": "auditTemplateReset",
+  "platform.announcementCreate": "auditAnnouncementCreate",
+  "platform.announcementPublish": "auditAnnouncementPublish",
+  "platform.announcementEnd": "auditAnnouncementEnd",
+  "platform.announcementDelete": "auditAnnouncementDelete",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -276,7 +280,15 @@ export const AUDIT_GROUPS = {
     "platform.staffSessionEnd",
     "platform.staffSessionEndAll",
   ],
-  settings: ["platform.templateUpdate", "platform.templateReset", "platform.messageTest"],
+  settings: [
+    "platform.templateUpdate",
+    "platform.templateReset",
+    "platform.messageTest",
+    "platform.announcementCreate",
+    "platform.announcementPublish",
+    "platform.announcementEnd",
+    "platform.announcementDelete",
+  ],
   login: [
     "platform.login",
     "platform.loginWrong",

@@ -1,5 +1,6 @@
 "use client";
 
+import { AnnouncementBanner } from "@/features/announcements/announcement-banner";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import type pages from "@/messages/uz-Latn/pages.json";
@@ -70,6 +71,7 @@ export function TopBar(props: TitleProps) {
       </header>
       {v2 ? <SectionTabs /> : null}
       <TestModeBanner />
+      <AnnouncementBanner />
     </>
   );
 }
