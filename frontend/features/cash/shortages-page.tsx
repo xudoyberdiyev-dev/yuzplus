@@ -17,6 +17,7 @@ import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
 import { can } from "@/features/auth/can";
 import { ensureCsrf, useMe } from "@/features/auth/session";
+import { useFeature } from "@/features/auth/use-feature";
 import { useAccounts } from "@/features/payments/api";
 import { describeError } from "@/features/setup/form-error";
 import { api, unwrap } from "@/lib/api/client";
@@ -24,6 +25,7 @@ import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useBranchStore } from "@/lib/stores/branch";
 import { CASH_IO, toCents, usableAccount } from "./api";
+import { CashShortagesTab } from "./cash-shortages-tab";
 
 type Balance = components["schemas"]["ShortageBalance"];
 type Entry = components["schemas"]["ShortageEntry"];
@@ -54,13 +56,16 @@ export function ShortagesPage() {
   const canRepay = can(me.data, CASH_IO);
   const canWriteOff = can(me.data, SHORTAGE_WRITE_OFF);
   const branchId = me.data?.allBranches ? (selectedBranch ?? null) : (me.data?.branchId ?? null);
-  const [tab, setTab] = useState<"open" | "all">("open");
+  // KASSA-KAM: «Kassalar» yorligʻi — faqat «Yangi imkoniyatlar» kaliti yoqilganda
+  const kassaOn = useFeature("new_features");
+  const [tab, setTab] = useState<"open" | "all" | "kassa">("open");
+  const kassaTab = kassaOn && tab === "kassa";
   const [repay, setRepay] = useState<Balance | null>(null);
   const [writeOff, setWriteOff] = useState<Balance | null>(null);
   const q = useQuery({
     queryKey: ["shortages", branchId, tab],
     queryFn: () => unwrap(api.GET("/api/shortages", { params: { query: { branchId: branchId ?? undefined, openOnly: tab === "open" } } })),
-    enabled: allowed,
+    enabled: allowed && !kassaTab,
   });
 
   if (me.data && !allowed) return <ForbiddenState />;
@@ -104,14 +109,17 @@ export function ShortagesPage() {
       </div>
       <Tabs
         aria-label={t("title")}
-        value={tab}
-        onChange={(v) => setTab(v as "open" | "all")}
+        value={kassaTab ? "kassa" : tab === "kassa" ? "open" : tab}
+        onChange={(v) => setTab(v as "open" | "all" | "kassa")}
         items={[
           { key: "open", label: t("tabOpen") },
           { key: "all", label: t("tabAll") },
+          ...(kassaOn ? [{ key: "kassa", label: t("tabKassa") }] : []),
         ]}
       />
-      {q.isError ? (
+      {kassaTab ? (
+        <CashShortagesTab branchId={branchId} />
+      ) : q.isError ? (
         <Card>
           <ErrorState onRetry={() => void q.refetch()} />
         </Card>

@@ -11891,6 +11891,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shortages/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kassa kamomadlari (oy)
+         * @description KASSA-KAM: kunni yopishdagi farqlar — kamomad va ortiqcha alohida; jamiga faqat tasdiqlangan kunlar. month — yyyy-MM (boʻsh — joriy oy, Toshkent). Kassir — faqat oʻzi yopgan kunlar. «Yangi imkoniyatlar» kaliti.
+         */
+        get: operations["cashReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shortages/cash/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kassa kamomadlari .xlsx
+         * @description KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.
+         */
+        get: operations["cashReportExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shortages/repay": {
         parameters: {
             query?: never;
@@ -16217,6 +16257,75 @@ export interface components {
              */
             today: string;
             total: string;
+        };
+        CashShortageCashier: {
+            cashier: string;
+            /** Format: int64 */
+            cashierId: number;
+            /** Format: int32 */
+            pending: number;
+            shortage: string;
+            surplus: string;
+            /** Format: int32 */
+            times: number;
+        };
+        CashShortageDay: {
+            account: string;
+            /** Format: int64 */
+            accountId: number;
+            branch: string;
+            /** Format: int64 */
+            branchId: number;
+            cashier: string;
+            /** Format: int64 */
+            cashierId: number;
+            /** @description Sanalgan */
+            counted: string;
+            /** Format: date */
+            date: string;
+            /** @description Boʻlishi kerak */
+            expected: string;
+            /** Format: int64 */
+            id: number;
+            note?: string;
+            /** @description Kam chiqdi (≥ 0) */
+            shortage: string;
+            /** @enum {string} */
+            status: "CLOSED" | "PENDING";
+            /** @description Ortiqcha (≥ 0) */
+            surplus: string;
+        };
+        CashShortageReport: {
+            cashiers: components["schemas"]["CashShortageCashier"][];
+            days: components["schemas"]["CashShortageDay"][];
+            /** @description yyyy-MM */
+            month: string;
+            /** @description Faqat oʻz kunlari (kassir) */
+            ownOnly: boolean;
+            /**
+             * Format: int32
+             * @description Tasdiq kutilayotgan kunlar soni
+             */
+            pending: number;
+            /** @description Tasdiq kutilayotgan kamomadlar (jamiga kirmaydi) */
+            pendingShortage: string;
+            /** @description Oldingi oy tasdiqlangan kamomadlar jami */
+            previousShortage: string;
+            /**
+             * Format: int32
+             * @description Oldingi oy kamomadli kunlar soni
+             */
+            previousTimes: number;
+            /** @description Tasdiqlangan kamomadlar jami */
+            shortage: string;
+            /** @description Tasdiqlangan ortiqchalar jami (kamomaddan ayirilmaydi) */
+            surplus: string;
+            /**
+             * Format: int32
+             * @description Tasdiqlangan kamomadli kunlar soni
+             */
+            times: number;
+            truncated: boolean;
         };
         CashierOption: {
             cashName?: string;
@@ -44703,6 +44812,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShortageOverview"];
                 };
+            };
+        };
+    };
+    cashReport: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShortageReport"];
+                };
+            };
+        };
+    };
+    cashReportExport: {
+        parameters: {
+            query?: {
+                month?: string;
+                branchId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
