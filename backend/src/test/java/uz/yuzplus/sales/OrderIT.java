@@ -3666,10 +3666,15 @@ class OrderIT {
             mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(foreign)).andExpect(status().isNotFound());
             mvc.perform(get("/api/trips/pickup/" + (o + 100000) + "/proof/photos/" + photo).cookie(operator)).andExpect(status().isNotFound());
             // shu filialdagi boshqa operator (mijoz uning zonasida emas, buyurtmani u yaratmagan) — isbot va rasm koʻrinmaydi
-            Cookie otherOperator = loginAs("OPERATOR", p.branchId());
+            // (testlarda tizim OPERATOR idan clients.zoneOnly olib tashlangan — afterMigrate.sql; zona cheklovi nusxa rol bilan)
+            String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_PICKUP_PROOF", "OPERATOR", "clients.zoneOnly", "orders.view",
+                    "shipments.ship");
+            Cookie otherOperator = loginAs(zoneRole, p.branchId());
             mvc.perform(get("/api/trips/pickup/" + o + "/proof").cookie(otherOperator)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.proof").doesNotExist());
             mvc.perform(get("/api/trips/pickup/" + o + "/proof/photos/" + photo).cookie(otherOperator)).andExpect(status().isNotFound());
+            // yozish yoʻli ham zona doirasida: zonadan tashqari xodim — topilmaydi (mavjud sotuv raqami ham oshkor qilinmaydi)
+            mvc.perform(proofRequest(o, otherOperator, "Dilshod", null, 1, false)).andExpect(status().isNotFound());
 
             // isbot va rasm — faqat qoʻshiladi
             assertThatThrownBy(() -> jdbc.sql("UPDATE pickup_handover SET receiver_name = 'Boshqa' WHERE order_id = :o").param("o", o).update())

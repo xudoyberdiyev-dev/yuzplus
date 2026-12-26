@@ -283,6 +283,7 @@ class TripController {
             @RequestParam(value = "signature", required = false) org.springframework.web.multipart.MultipartFile signature,
             @RequestParam(value = "receiverName", required = false) String receiverName,
             @RequestParam(value = "receiverPhone", required = false) String receiverPhone) throws java.io.IOException {
+        pickups.requireProofEnabled();
         if (photos != null && photos.size() > PickupHandovers.MAX_PHOTOS) {
             throw YuzplusException.badRequest("pickup.tooManyPhotos", PickupHandovers.MAX_PHOTOS);
         }

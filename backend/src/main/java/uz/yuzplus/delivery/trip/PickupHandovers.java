@@ -68,6 +68,11 @@ class PickupHandovers {
         return features.isOn(Feature.NEW_FEATURES);
     }
 
+    /** Isbotli yoʻl faqat «Yangi imkoniyatlar» yoqilganda (fayllarni oʻqishdan oldin tekshiriladi). */
+    void requireProofEnabled() {
+        features.require(Feature.NEW_FEATURES);
+    }
+
     /** Mijozga topshirish isbot bilan: tekshiruv → buyurtma qulfi → (mavjud boʻlsa — oʻsha sotuv) → sotuv + «Yetkazildi» → isbot. */
     @Transactional
     String handover(Actor actor, long orderId, List<Upload> photos, Upload signature, String receiverName, String receiverPhone) {
@@ -95,11 +100,14 @@ class PickupHandovers {
         String signType = sign == null ? null : Trips.imageType(sign.contentType(), sign.data());
 
         // buyurtma qatori qulfi: parallel ikkinchi soʻrov shu yerda kutadi va keyin mavjud isbotni koʻradi
-        long branch = jdbc.sql("SELECT branch_id FROM sales_order WHERE id = :id FOR UPDATE")
+        record Locked(long branch, long customerId, long createdBy) {}
+        long branch = jdbc.sql("SELECT branch_id, customer_id, created_by FROM sales_order WHERE id = :id FOR UPDATE")
                 .param("id", orderId)
-                .query(Long.class)
+                .query((rs, n) -> new Locked(rs.getLong(1), rs.getLong(2), rs.getLong(3)))
                 .optional()
-                .filter(actor::canAccessBranch)
+                .filter(o -> actor.canAccessBranch(o.branch()))
+                .filter(o -> zoneScope.orderVisible(o.customerId(), o.createdBy()))
+                .map(Locked::branch)
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         Optional<String> existing = jdbc.sql("""
                 SELECT s.number FROM pickup_handover h JOIN sale s ON s.id = h.sale_id WHERE h.order_id = :o""")
