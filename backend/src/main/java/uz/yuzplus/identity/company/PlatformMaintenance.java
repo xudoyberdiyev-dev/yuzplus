@@ -172,6 +172,14 @@ class PlatformMaintenance {
             }
             Instant now = now();
             Instant ends = now.plus(Duration.ofMinutes(in.minutes()));
+            // Rejalashtirilgan davr bilan kesishsa — avval uni bekor qilish yoki qisqaroq davr tanlash kerak
+            boolean overlaps = jdbc.sql("""
+                            SELECT EXISTS (SELECT 1 FROM platform.maintenance
+                                           WHERE ended_at IS NULL AND ends_at > :now AND starts_at < :e)""")
+                    .param("now", Timestamp.from(now)).param("e", Timestamp.from(ends)).query(Boolean.class).single();
+            if (overlaps) {
+                throw YuzplusException.conflict("maintenance.overlap");
+            }
             long id = insert(now, ends, t, true, me);
             admins.audit(me, "platform.maintenanceNow", null, details(id, t, now, ends), ip);
             return id;
@@ -202,6 +210,8 @@ class PlatformMaintenance {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("maintenance", id);
             details.put("state", planned ? "CANCELLED" : "ENDED");
+            details.put("startsAt", m.starts().toString());
+            details.put("endsAt", (planned ? m.ends() : now).toString());
             details.put("message", m.message());
             admins.audit(me, "platform.maintenanceEnd", null, details, ip);
             afterCommit();

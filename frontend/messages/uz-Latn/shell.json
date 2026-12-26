@@ -106,5 +106,7 @@
     "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshirib, qayta yuboring."
   },
   "announcementClose": "Eʼlonni yopish",
-  "maintenanceTitle": "Texnik ishlar olib borilmoqda"
+  "maintenanceTitle": "Tizimda texnik ishlar olib borilmoqda",
+  "maintenanceTitleRu": "В системе ведутся технические работы",
+  "maintenanceRetry": "Qayta urinish"
 }

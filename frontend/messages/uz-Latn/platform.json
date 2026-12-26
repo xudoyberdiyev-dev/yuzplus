@@ -1120,7 +1120,6 @@
   "mtNowCons2": "Haydovchi ilovasi toʻxtaydi",
   "mtNowCons3": "Ochiq seanslar rejim tugaguncha ishlamaydi",
   "mtNowMessage": "Kompaniyalarga matn · majburiy",
-  "mtNowDefaultText": "Tizimda shoshilinch texnik ishlar olib borilmoqda. Taxminan 30 daqiqada qayta ishga tushadi.",
   "mtNowMinutes": "Taxminiy davomiylik, daqiqa",
   "mtErrMinutes": "Davomiylik {min} daqiqadan {max} daqiqagacha boʻlsin.",
   "mtConfirmWord": "Texnik ishlar",

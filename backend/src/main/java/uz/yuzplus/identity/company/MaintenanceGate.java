@@ -17,10 +17,10 @@ import uz.yuzplus.shared.tenant.TenantContext;
  * boshqa nusxalarda — koʻpi bilan {@link #TTL} ichida. Bazadan oʻqib boʻlmasa — oxirgi maʼlum holat (baza ishlamasa ERP baribir ishlamaydi).
  */
 @Component
-public class MaintenanceGate {
+public class MaintenanceGate implements uz.yuzplus.shared.maintenance.MaintenanceStatus {
 
     /** Yoqilgan davr: kompaniyalarga xato matnida tugash vaqti. */
-    public record Window(long id, Instant startsAt, Instant endsAt) {
+    public record Window(long id, Instant startsAt, Instant endsAt, String messageLatn, String messageRu) {
         boolean covers(Instant now) {
             return !now.isBefore(startsAt) && now.isBefore(endsAt);
         }
@@ -53,6 +53,11 @@ public class MaintenanceGate {
         return Optional.empty();
     }
 
+    @Override
+    public boolean maintenanceActive() {
+        return active().isPresent();
+    }
+
     /** Keyingi soʻrov bazadan qayta oʻqiydi. */
     public synchronized void invalidate() {
         generation.incrementAndGet();
@@ -67,9 +72,10 @@ public class MaintenanceGate {
         long gen = generation.get();
         try {
             List<Window> fresh = TenantContext.callPlatform(() -> jdbc.sql("""
-                            SELECT id, starts_at, ends_at FROM platform.maintenance
+                            SELECT id, starts_at, ends_at, message_latn, message_ru FROM platform.maintenance
                             WHERE ended_at IS NULL AND ends_at > now() ORDER BY starts_at LIMIT 20""")
-                    .query((rs, n) -> new Window(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant()))
+                    .query((rs, n) -> new Window(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant(),
+                            rs.getString(4), rs.getString(5)))
                     .list());
             synchronized (this) {
                 if (generation.get() == gen) {
@@ -79,7 +85,14 @@ public class MaintenanceGate {
             return fresh;
         } catch (RuntimeException e) {
             log.warn("Texnik ishlar holatini oʻqib boʻlmadi: {}", e.toString());
-            return s == null ? List.of() : s.windows();
+            List<Window> last = s == null ? List.of() : s.windows();
+            // Har soʻrovda bazaga urinmaslik uchun oxirgi maʼlum holat yana TTL ga saqlanadi
+            synchronized (this) {
+                if (generation.get() == gen) {
+                    snapshot = new Snapshot(last, now);
+                }
+            }
+            return last;
         }
     }
 }

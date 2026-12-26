@@ -83,6 +83,14 @@ export function confirmWordOk(input: string, word: string): boolean {
   return norm(input) !== "" && norm(input) === norm(word);
 }
 
+/**
+ * «Hozir yoqish» standart matni — kompaniyalarga matn oʻzbekcha (lotin) maydoni boʻlgani uchun interfeys tilidan qatʼi nazar
+ * doim uz-Latn (ruscha / kirill — server tomonida).
+ */
+export function defaultNowText(minutes: number): string {
+  return `Tizimda shoshilinch texnik ishlar olib borilmoqda. Taxminan ${minutes} daqiqada qayta ishga tushadi.`;
+}
+
 /** Davomiylik: «2 soat», «1 soat 30 daq», «45 daq» — tarjima funksiyasi bilan. */
 export function durationParts(startsAt: string, endsAt: string): { hours: number; minutes: number } {
   const total = Math.max(0, Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60_000));

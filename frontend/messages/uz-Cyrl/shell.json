@@ -106,5 +106,7 @@
     "networkFailed": "Сервер билан алоқа йўқ. Интернетни текшириб, қайта юборинг."
   },
   "announcementClose": "Эълонни ёпиш",
-  "maintenanceTitle": "Техник ишлар олиб борилмоқда"
+  "maintenanceTitle": "Тизимда техник ишлар олиб борилмоқда",
+  "maintenanceTitleRu": "В системе ведутся технические работы",
+  "maintenanceRetry": "Қайта уриниш"
 }

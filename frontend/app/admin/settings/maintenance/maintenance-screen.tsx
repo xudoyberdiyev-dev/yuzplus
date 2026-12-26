@@ -40,6 +40,7 @@ import {
   REASON_MAX,
   bannerAt,
   confirmWordOk,
+  defaultNowText,
   durationParts,
   maintenancePeriod,
   toNewMaintenance,
@@ -472,7 +473,7 @@ function PlanPanel({ companies, onClose }: { companies: number; onClose: () => v
 function NowModal({ companies, onClose }: { companies: number; onClose: () => void }) {
   const t = useTranslations("platform");
   const start = useMaintenanceNow();
-  const [message, setMessage] = useState(() => t("mtNowDefaultText"));
+  const [message, setMessage] = useState(() => defaultNowText(30));
   const [minutes, setMinutes] = useState("30");
   const [word, setWord] = useState("");
   const confirmWord = t("mtConfirmWord");
@@ -533,7 +534,12 @@ function NowModal({ companies, onClose }: { companies: number; onClose: () => vo
           <input
             inputMode="numeric"
             value={minutes}
-            onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => {
+              const next = e.target.value.replace(/\D/g, "");
+              // Standart matn tahrirlanmagan boʻlsa — daqiqasi ham yangilanadi
+              if (message === defaultNowText(Number(minutes))) setMessage(defaultNowText(Number(next)));
+              setMinutes(next);
+            }}
             className={cn(controlClass({ error: !minutesOk }), "w-[120px] font-mono tabular-nums")}
           />
           {!minutesOk ? <span className="text-table text-danger">{t("mtErrMinutes", { min: MINUTES_MIN, max: MINUTES_MAX })}</span> : null}

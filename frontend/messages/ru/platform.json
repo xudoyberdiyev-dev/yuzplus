@@ -1120,7 +1120,6 @@
   "mtNowCons2": "Приложение водителя остановится",
   "mtNowCons3": "Открытые сеансы не будут работать до конца режима",
   "mtNowMessage": "Текст для компаний · обязательно",
-  "mtNowDefaultText": "Tizimda shoshilinch texnik ishlar olib borilmoqda. Taxminan 30 daqiqada qayta ishga tushadi.",
   "mtNowMinutes": "Примерная длительность, минут",
   "mtErrMinutes": "Длительность — от {min} до {max} минут.",
   "mtConfirmWord": "Технические работы",
