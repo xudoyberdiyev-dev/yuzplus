@@ -1,4 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 6-ssenariy: «Yangi imkoniyatlar» kaliti (SA0-1, `company_feature.new_features`; Sozlamalar → «Yangi
@@ -38,20 +39,6 @@ function cents(s: string | null | undefined): bigint {
   const [i, f = ""] = (neg ? t.slice(1) : t).split(".");
   const v = BigInt(i || "0") * 100n + BigInt((f + "00").slice(0, 2));
   return neg ? -v : v;
-}
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 type Raw = { status: number; body: string };
@@ -278,7 +265,7 @@ test("Kalit oʻchiq: kalit ortidagi API — 403 «feature.off», eski API ishlay
   expect(`${cents(dr.totals.debt)}`, "filtr eʼtiborsiz — jami oʻzgarmaydi").toBe(st.before["customers:jami"]!.split("/")[0]);
   await c.dispose();
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page.locator('a[href="/stock"]').first(), "menyu yuklandi").toBeAttached();
   for (const href of ["/temperature", "/assets", "/lapsed-customers", "/accounting"]) {
     await expect(page.locator(`a[href="${href}"]`), `${href}: eski menyuda yoʻq`).toHaveCount(0);
@@ -329,7 +316,7 @@ async function openFeatures(page: Page) {
 }
 
 test("Yoqish (UI): «Yoqish» ikki marta — bitta audit; ikkinchi tab eski holatda, yangilangach yangi menyu va sahifa", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const tab2 = await page.context().newPage();
   await tab2.goto("/temperature");
   await expect(tab2.getByText("Ruxsat yoʻq")).toBeVisible();
@@ -425,7 +412,7 @@ test("Kalit yoqiq: harorat, inventar, masʼul menejer, qoʻngʻiroq roʻyxati, b
 test("Yarim yoʻlda oʻchirish (UI, ikki tab): ikkinchi tab eski holatdan yana oʻchiradi — bitta audit; API aniq xabar bilan yopiladi", async ({
   page,
 }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const tab2 = await page.context().newPage();
   await openFeatures(tab2);
   await expect(tab2.getByText("Yoqilgan", { exact: true }).first()).toBeVisible();

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * O12 (egasi 17.11.2026): Direktor → Yigʻuvchiga topshiriq + rasm → Yigʻuvchi panelida (telefon oʻlchamida) koʻradi →
@@ -16,17 +17,8 @@ function field(page: Page | Locator, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("O12: Direktor → Yigʻuvchiga topshiriq + rasm → Bajarildi → Direktorga xabar", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.getByRole("link", { name: "Xabarlar" }).first().click();
   await expect(page).toHaveURL(/\/messages/);
   await page.getByRole("button", { name: "Yangi xabar" }).first().click();
@@ -54,7 +46,7 @@ test("O12: Direktor → Yigʻuvchiga topshiriq + rasm → Bajarildi → Direktor
 
   // Yigʻuvchi — telefon oʻlchamida
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page, "picker.1", PICKER_PASSWORD);
+  await loginAs(page, "picker.1", PICKER_PASSWORD);
   await expect(page.getByRole("link", { name: /Xabarlar/ }).first()).toBeVisible();
   await page.goto("/messages?view=tasks");
   const item = page.getByRole("button", { name: new RegExp(TITLE) });
@@ -69,7 +61,7 @@ test("O12: Direktor → Yigʻuvchiga topshiriq + rasm → Bajarildi → Direktor
 
   // Direktor: bildirishnoma va «Men bergan»
   await page.setViewportSize({ width: 1440, height: 900 });
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.getByRole("button", { name: /^Bildirishnomalar/ }).click();
   await expect(page.getByText(`Topshiriq bajarildi: ${TITLE}`)).toBeVisible();
   await page.keyboard.press("Escape");

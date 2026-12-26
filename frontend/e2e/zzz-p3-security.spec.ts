@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * P1 + P3 — xavfsizlik: sahifalarda xavfsizlik sarlavhalari (CSP, HSTS, nosniff, frame-ancestors),
@@ -29,11 +30,7 @@ test("ilova sahifalarida CSP buzilishi va P1 403 yoʻq (Ombor mudiri)", async ({
   page.on("response", (r) => {
     if (r.status() === 403 && P1_API.test(r.url())) forbidden.push(r.url());
   });
-  await page.goto("/login");
-  await page.getByLabel(/^Login\s*\*?$/).fill("keeper.1");
-  await page.getByLabel(/^Parol\s*\*?$/).fill("Rol-parol-2026");
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, "keeper.1", "Rol-parol-2026");
   for (const path of ["/", "/stock", "/receipts", "/products", "/customers", "/suppliers", "/prices", "/orders"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

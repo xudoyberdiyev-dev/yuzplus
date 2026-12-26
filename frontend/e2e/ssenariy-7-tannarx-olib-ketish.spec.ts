@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { RUN_DAY } from "./run-day";
+import { loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 7-ssenariy: «Yangi imkoniyatlar» kaliti YOQILGAN holdagi yangi ishlar.
@@ -83,15 +84,6 @@ function plusYears(n: number): string {
 function field(page: Page | Locator, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 async function choose(page: Page, label: string, option: RegExp) {
@@ -467,7 +459,7 @@ test("OLIB-RASM (UI, CEO): «Mijozga topshirish» — rasmsiz va ismsiz xato; ra
 }) => {
   test.setTimeout(150_000);
   await toLoading(st.ok!.id);
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/shipments");
   const card = page.locator("li").filter({ hasText: CUSTOMER }).filter({ hasText: st.ok!.number });
   await card.getByRole("button", { name: "Mijozga topshirish" }).click();
@@ -633,7 +625,7 @@ test("Ataylab (UI): yangi buyurtmada «Qoralamani saqlash» ikki marta bosiladi 
     (await c.get<{ items: { id: number }[] }>(`/api/orders?customerId=${i.customer}&status=DRAFT&size=50`)).items.map((x) => x.id);
   const before = await drafts();
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
   await searchPick(page, "Mijoz", "Ssenariy-7", new RegExp(CUSTOMER));

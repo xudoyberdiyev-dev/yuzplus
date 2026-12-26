@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { RUN_DAY } from "./run-day";
+import { loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 4-ssenariy: tadqiqot (`docs/v2/soha/xodim-qulayligi-kelishuvlar-tadqiqot.md`, 6-boʻlim) raqamlari —
@@ -97,15 +98,6 @@ function today(): string {
 function field(page: Page | Locator, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 async function choose(page: Page, label: string, option: RegExp) {
@@ -429,7 +421,7 @@ const st: { a?: Order; b?: Order; i1?: Order; i2?: Order; d9?: Order; t9?: Order
 
 test("Tayyorlov (CEO): 2 mahsulot, narx «100 000,00» va «112000», 3 mijoz, 2 kirim; API — kassa", async ({ page }) => {
   test.setTimeout(240_000);
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await newProduct(page, P1, "Цефалексин капсулы 500 мг", "Sefaleksin", "03004001001000012", "FRM-SSN-0004", "4780000000052");
   await newProduct(page, P2, "Амоксициллин капсулы 250 мг", "Amoksitsillin", "03004001001000013", "FRM-SSN-0005", "4780000000069");
 
@@ -527,7 +519,7 @@ test("2-misol «B uchun» (UI, qoʻlda taqsimot): «3 000 000,01» — rad; B 3 
   const { od } = await openByNumber(c, c2);
   const [numA, numB] = od.docs.map((d) => d.docNumber);
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await mtForm(page, C2, "6 000 000", money(PAY2));
   const rowA = page.getByLabel(`Shu toʻlovdan · ${numA}`, { exact: true });
   const rowB = page.getByLabel(`Shu toʻlovdan · ${numB}`, { exact: true });
@@ -693,7 +685,7 @@ test("9-misol: yangi 3 400 000 — limitdan 1 600 000 oshadi (16 %) → Filial r
   expect(adv.reasons.join(" | ")).toContain(`Limitdan ${money(over)} soʻm oshadi — Filial rahbari tasdigʻi kerak`);
 
   // UI: operator qoralamada sababni koʻradi
-  await loginHome(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto(`/orders/${draft.id}`);
   await expect(page.getByText(`Limitdan ${money(over)} soʻm oshadi`).first()).toBeVisible();
 
@@ -719,7 +711,7 @@ test("9-misol: mijoz «2000000,00» toʻlaydi (UI) → eng eski qarz kamayadi; 3
   const { c9, p1, warehouse } = await ids(c);
   const nD = (await openDocs(c, c9)).docs.map((d) => d.docNumber);
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await mtForm(page, C9, "2000000,00", money(PAY9));
   await confirmMt(page);
   const pays = await posted(c, c9);
@@ -870,7 +862,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal; har mijoz qarzi = hujjat
   await a.dispose();
 
   // 4) UI: qarz hisobotida shu raqamlar
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/debts/customers");
   for (const x of cases) {
     await expect(page.getByRole("row").filter({ hasText: x.name }).first()).toContainText(money(x.sales - x.pay - x.ret));

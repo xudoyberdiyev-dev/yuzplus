@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * Qurilmalar (SPEC 3): Yigʻuvchi, Markirovkachi va Haydovchi panellari telefonda (360 px), Ombor mudiri planshetda (1024 px).
@@ -8,19 +9,6 @@ import { expect, test, type Page } from "@playwright/test";
 test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string) {
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 /** Hujjat ham, asosiy qism (`main`) ham ekran kengligidan oshmaydi (ichki aylanuvchi yorliqlar/jadvallar hisobga olinmaydi). */
 async function expectNoHorizontalOverflow(page: Page, where = "") {
@@ -44,7 +32,7 @@ const PHONE_PANELS = [
 for (const panel of PHONE_PANELS) {
   test(`Telefon (360 px): ${panel.login} — panel sigʻadi, menyu, profil va chiqish`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await login(page, panel.login);
+    await loginAs(page, panel.login, PASSWORD);
     await expect(page.getByRole("navigation", { name: "Asosiy menyu" })).toBeHidden();
 
     await page.goto(panel.path);
@@ -69,7 +57,7 @@ for (const panel of PHONE_PANELS) {
 
 test("Planshet (1024 px): Ombor mudiri — ixcham menyu, panel sigʻadi", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await login(page, "keeper.1");
+  await loginAs(page, "keeper.1", PASSWORD);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" });
   await expect(nav).toBeVisible();
   await expect(page.getByRole("button", { name: "Menyuni ochish" })).toBeHidden();
