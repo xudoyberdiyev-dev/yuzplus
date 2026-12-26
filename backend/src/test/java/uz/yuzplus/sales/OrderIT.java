@@ -558,9 +558,9 @@ class OrderIT {
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 20\u00A0000,00 soʻm oshadi")));
         // Bekor qilingan buyurtma hisobga olinmaydi
-        send(post("/api/orders/" + first + "/cancel"), operator, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
+        send(post("/api/orders/" + second + "/cancel"), operator, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
         long third = draft(operator, order(p, c, new long[][] {{a, 30}}));
-        // ikkinchisi (60, tasdiqda) + 30 = 90 — limit ichida
+        // birinchisi (60, navbatda) + 30 = 90 — limit ichida
         send(post("/api/orders/" + third + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
 
         // Parallel: ikkita 60 lik — bittasi navbatga, ikkinchisi tasdiqqa

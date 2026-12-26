@@ -5318,9 +5318,26 @@ export interface paths {
         put?: never;
         /**
          * O'tkazma (IO)
-         * @description Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim.
+         * @description Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. Kassadan kassa bo'lmagan hisobga chegaradan katta o'tkazma — «Tasdiqlashda».
          */
         post: operations["createTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-transfers/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Katta o'tkazmani tasdiqlash (o'tkaziladi) */
+        post: operations["approveTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5338,6 +5355,23 @@ export interface paths {
         put?: never;
         /** O'tkazmani bekor qilish */
         post: operations["cancelTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-transfers/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Katta o'tkazmani rad etish */
+        post: operations["rejectTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15802,7 +15836,7 @@ export interface components {
             /** Format: date */
             paymentDate: string;
             /** @enum {string} */
-            status: "POSTED" | "CANCELLED";
+            status: "PENDING" | "POSTED" | "REJECTED" | "CANCELLED";
             toAccount: string;
             /** Format: int64 */
             toAccountId: number;
@@ -26884,7 +26918,7 @@ export interface components {
             note?: string;
             number: string;
             /** @enum {string} */
-            status: "POSTED" | "CANCELLED";
+            status: "PENDING" | "POSTED" | "REJECTED" | "CANCELLED";
             toAccount: string;
             /** Format: int64 */
             toAccountId: number;
@@ -35729,7 +35763,55 @@ export interface operations {
             };
         };
     };
+    approveTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+        };
+    };
     cancelTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+        };
+    };
+    rejectTransfer: {
         parameters: {
             query?: never;
             header?: never;

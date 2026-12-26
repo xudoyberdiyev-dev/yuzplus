@@ -11517,7 +11517,7 @@
         "tags" : [ "cash" ]
       },
       "post" : {
-        "description" : "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim.",
+        "description" : "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. Kassadan kassa bo'lmagan hisobga chegaradan katta o'tkazma — «Tasdiqlashda».",
         "operationId" : "createTransfer",
         "requestBody" : {
           "content" : {
@@ -11542,6 +11542,34 @@
           }
         },
         "summary" : "O'tkazma (IO)",
+        "tags" : [ "cash" ]
+      }
+    },
+    "/api/money-transfers/{id}/approve" : {
+      "post" : {
+        "operationId" : "approveTransfer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Katta o'tkazmani tasdiqlash (o'tkaziladi)",
         "tags" : [ "cash" ]
       }
     },
@@ -11580,6 +11608,44 @@
           }
         },
         "summary" : "O'tkazmani bekor qilish",
+        "tags" : [ "cash" ]
+      }
+    },
+    "/api/money-transfers/{id}/reject" : {
+      "post" : {
+        "operationId" : "rejectTransfer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Katta o'tkazmani rad etish",
         "tags" : [ "cash" ]
       }
     },
@@ -34270,7 +34336,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "POSTED", "CANCELLED" ]
+            "enum" : [ "PENDING", "POSTED", "REJECTED", "CANCELLED" ]
           },
           "toAccount" : {
             "type" : "string"
@@ -60868,7 +60934,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "POSTED", "CANCELLED" ]
+            "enum" : [ "PENDING", "POSTED", "REJECTED", "CANCELLED" ]
           },
           "toAccount" : {
             "type" : "string"
