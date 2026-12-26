@@ -16,3 +16,9 @@ export function shortageTrend(current: string, previous: string): ShortageTrend 
 export function cashShortagesFileName(month: string): string {
   return `kassa-kamomad-${month}.xlsx`;
 }
+
+/** Ish kuni (ISO «2026-12-31», vaqt zonasisiz) → «31.12.2026»; brauzer vaqt zonasi kunni surmaydi. */
+export function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}.${y}`;
+}

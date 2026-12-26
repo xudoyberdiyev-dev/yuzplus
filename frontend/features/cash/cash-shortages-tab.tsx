@@ -15,9 +15,9 @@ import { toast } from "@/components/ui/toast";
 import { currentMonth, monthParts, shiftMonth } from "@/features/accounting/accounting-model";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 import { toCents } from "./api";
-import { cashShortagesFileName, shortageTrend } from "./cash-shortages-model";
+import { cashShortagesFileName, dayLabel, shortageTrend } from "./cash-shortages-model";
 
 type Report = components["schemas"]["CashShortageReport"];
 type Day = components["schemas"]["CashShortageDay"];
@@ -101,7 +101,7 @@ function Body({ report, loading, label }: { report: Report | undefined; loading:
   const t = useTranslations("cash.shortages.byKassa");
   const days = report?.days ?? [];
   const dayCols: TableColumn<Day>[] = [
-    { key: "date", title: t("cDate"), render: (r) => formatDate(new Date(`${r.date}T00:00:00`)) },
+    { key: "date", title: t("cDate"), render: (r) => dayLabel(r.date) },
     { key: "account", title: t("cAccount"), wrap: true },
     { key: "cashier", title: t("cCashier"), wrap: true },
     { key: "expected", title: t("cExpected"), align: "right", hideBelow: "xl", render: (r) => formatMoney(r.expected) },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashShortagesFileName, shortageTrend } from "./cash-shortages-model";
+import { cashShortagesFileName, dayLabel, shortageTrend } from "./cash-shortages-model";
 
 describe("KASSA-KAM: oy jami oldingi oyga nisbatan", () => {
   it("tiyinigacha solishtiradi (float yoʻq)", () => {
@@ -9,6 +9,11 @@ describe("KASSA-KAM: oy jami oldingi oyga nisbatan", () => {
     expect(shortageTrend("0.00", "0.00")).toEqual({ kind: "none" });
     expect(shortageTrend("0.01", "0.00")).toEqual({ kind: "up", diff: "0.01" });
     expect(shortageTrend("9999999999999999.99", "0.01")).toEqual({ kind: "up", diff: "9999999999999999.98" });
+  });
+
+  it("ish kuni — vaqt zonasisiz (oy chegarasi surilmaydi)", () => {
+    expect(dayLabel("2026-12-31")).toBe("31.12.2026");
+    expect(dayLabel("2027-01-01")).toBe("01.01.2027");
   });
 
   it("Excel fayl nomi server bilan bir xil", () => {

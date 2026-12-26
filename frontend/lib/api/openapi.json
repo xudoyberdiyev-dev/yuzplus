@@ -25272,6 +25272,71 @@
         "tags" : [ "shortages" ]
       }
     },
+    "/api/shortages/cash" : {
+      "get" : {
+        "description" : "KASSA-KAM: kunni yopishdagi farqlar — kamomad va ortiqcha alohida; jamiga faqat tasdiqlangan kunlar. month — yyyy-MM (boʻsh — joriy oy, Toshkent). Kassir — faqat oʻzi yopgan kunlar. «Yangi imkoniyatlar» kaliti.",
+        "operationId" : "cashReport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashShortageReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kassa kamomadlari (oy)",
+        "tags" : [ "shortages" ]
+      }
+    },
+    "/api/shortages/cash/export" : {
+      "get" : {
+        "description" : "KASSA-KAM: sahifa bilan bir xil filtrlar va doira; kunlar va kassirlar varaqlari.",
+        "operationId" : "cashReportExport",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "branchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Kassa kamomadlari .xlsx",
+        "tags" : [ "shortages" ]
+      }
+    },
     "/api/shortages/repay" : {
       "post" : {
         "description" : "Kassa kirimi (KO, «Haydovchi kamomadini qaytardi»), kamomad qoldig'i kamayadi.",
@@ -35096,6 +35161,151 @@
           }
         },
         "required" : [ "cards", "today", "total" ]
+      },
+      "CashShortageCashier" : {
+        "type" : "object",
+        "properties" : {
+          "cashier" : {
+            "type" : "string"
+          },
+          "cashierId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shortage" : {
+            "type" : "string"
+          },
+          "surplus" : {
+            "type" : "string"
+          },
+          "times" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cashier", "cashierId", "pending", "shortage", "surplus", "times" ]
+      },
+      "CashShortageDay" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "branchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cashier" : {
+            "type" : "string"
+          },
+          "cashierId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "counted" : {
+            "type" : "string",
+            "description" : "Sanalgan"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "expected" : {
+            "type" : "string",
+            "description" : "Boʻlishi kerak"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "shortage" : {
+            "type" : "string",
+            "description" : "Kam chiqdi (≥ 0)"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CLOSED", "PENDING" ]
+          },
+          "surplus" : {
+            "type" : "string",
+            "description" : "Ortiqcha (≥ 0)"
+          }
+        },
+        "required" : [ "account", "accountId", "branch", "branchId", "cashier", "cashierId", "counted", "date", "expected", "id", "shortage", "status", "surplus" ]
+      },
+      "CashShortageReport" : {
+        "type" : "object",
+        "properties" : {
+          "cashiers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashShortageCashier"
+            }
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashShortageDay"
+            }
+          },
+          "month" : {
+            "type" : "string",
+            "description" : "yyyy-MM"
+          },
+          "ownOnly" : {
+            "type" : "boolean",
+            "description" : "Faqat oʻz kunlari (kassir)"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tasdiq kutilayotgan kunlar soni"
+          },
+          "pendingShortage" : {
+            "type" : "string",
+            "description" : "Tasdiq kutilayotgan kamomadlar (jamiga kirmaydi)"
+          },
+          "previousShortage" : {
+            "type" : "string",
+            "description" : "Oldingi oy tasdiqlangan kamomadlar jami"
+          },
+          "previousTimes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Oldingi oy kamomadli kunlar soni"
+          },
+          "shortage" : {
+            "type" : "string",
+            "description" : "Tasdiqlangan kamomadlar jami"
+          },
+          "surplus" : {
+            "type" : "string",
+            "description" : "Tasdiqlangan ortiqchalar jami (kamomaddan ayirilmaydi)"
+          },
+          "times" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tasdiqlangan kamomadli kunlar soni"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "cashiers", "days", "month", "ownOnly", "pending", "pendingShortage", "previousShortage", "previousTimes", "shortage", "surplus", "times", "truncated" ]
       },
       "CashierOption" : {
         "type" : "object",
