@@ -355,6 +355,7 @@
     "temp_manage": "Harorat jurnali: nuqtalar va meʼyorlarni sozlash",
     "integrations_manage": "Integratsiyalar: Asl Belgisi / Didox kalitini ulash, tekshirish, uzish",
     "assets_view": "Inventar: korxona mol-mulki roʻyxati, kartasi va tarixi",
-    "assets_manage": "Inventar: qoʻshish, tahrirlash, xodimga topshirish va qaytarish, hisobdan chiqarish"
+    "assets_manage": "Inventar: qoʻshish, tahrirlash, xodimga topshirish va qaytarish, hisobdan chiqarish",
+    "alerts_money": "Pul nazorati: qarz va pul ogohlantirishlari (Direktor va Bosh admin)"
   }
 }

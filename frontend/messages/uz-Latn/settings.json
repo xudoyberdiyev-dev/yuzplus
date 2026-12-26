@@ -162,6 +162,18 @@
     "telegramMorningTime": {
       "name": "Ertalabki xulosa vaqti",
       "desc": "Ertalabki xulosa shu vaqtda yuboriladi (yoqilgan boʻlsa, kuniga bir marta). Standart — 08:00."
+    },
+    "aiDebtOverdueDays": {
+      "name": "Pul nazorati — qarz muddati",
+      "desc": "Mijoz qarzining toʻlov muddati shuncha kundan oshsa, Direktor va Bosh administratorga «Toʻlamaslik xavfi» ogohlantirishi chiqadi (hech narsani toʻxtatmaydi)."
+    },
+    "aiCashHoldDays": {
+      "name": "Pul nazorati — topshirilmagan naqd",
+      "desc": "Haydovchi yiqqan naqdning bir qismi shuncha kundan beri kassaga topshirilmagan boʻlsa — ogohlantirish (hech narsani toʻxtatmaydi)."
+    },
+    "aiDiscountPct": {
+      "name": "Pul nazorati — katta chegirma",
+      "desc": "Buyurtma qatoridagi chegirma shu foizdan kam boʻlmasa — ogohlantirish (hech narsani toʻxtatmaydi)."
     }
   },
   "unit": {
