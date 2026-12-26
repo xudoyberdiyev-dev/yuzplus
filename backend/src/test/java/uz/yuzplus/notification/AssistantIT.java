@@ -3,6 +3,8 @@ package uz.yuzplus.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -273,7 +275,7 @@ class AssistantIT {
         Session a = login("OPERATOR");
         when(provider.ask(any())).thenReturn(AssistantProvider.Reply.error());
         mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders").cookie(a.cookie())).andExpect(status().isServiceUnavailable());
-        when(provider.ask(any())).thenThrow(new IllegalStateException("sinov"));
+        doThrow(new IllegalStateException("sinov")).when(provider).ask(any());
         mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders").cookie(a.cookie())).andExpect(status().isServiceUnavailable());
         assertThat(jdbc.sql("SELECT count(*) FROM assistant_question WHERE employee_id = :e AND source = 'error'").param("e", a.id())
                 .query(Long.class).single()).isEqualTo(2L);
@@ -281,7 +283,7 @@ class AssistantIT {
         mvc.perform(ask("Kassani qanday yopaman va pulni topshiraman", "/").cookie(b.cookie())).andExpect(status().isOk());
         assertThat(assistant.globalUsed()).isEqualTo(before);
 
-        when(provider.ask(any())).thenReturn(new AssistantProvider.Reply(AssistantProvider.Kind.ANSWER, "1. Bosing.", 10, 2));
+        doReturn(new AssistantProvider.Reply(AssistantProvider.Kind.ANSWER, "1. Bosing.", 10, 2)).when(provider).ask(any());
         Session c = login("OPERATOR");
         mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders").cookie(c.cookie())).andExpect(status().isOk());
         assertThat(assistant.globalUsed()).isEqualTo(before + 1);

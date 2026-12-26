@@ -35,7 +35,6 @@ class AssistantPiiTest {
         "1.250.000,00 soʻm | [son] soʻm",
         "90/123/45/67 ga | [telefon] ga",
         "90_123_45_67 ga | [telefon] ga",
-        "90|123|45|67 ga | [telefon] ga",
         // Unicode raqamlar (toʻliq kenglik, arab-hind)
         "STIR ３０１２３４５６７ | STIR [STIR]",
         "STIR ٣٠١٢٣٤٥٦٧ | STIR [STIR]",
@@ -53,6 +52,11 @@ class AssistantPiiTest {
     void keepsSmallNumbersAndDates() {
         String s = "2-qator 50 dona, 2026 yil 17.12.2026 dagi 5 000 soʻm";
         assertThat(AssistantPii.mask(s)).isEqualTo(s);
+    }
+
+    @Test
+    void masksPipeSeparatedNumbers() {
+        assertThat(AssistantPii.mask("90|123|45|67 ga")).isEqualTo("[telefon] ga");
     }
 
     /** Probelli chiziqcha va nuqtali guruhlar — qaysi belgi qoʻyilishidan qatʼi nazar, raqamning oʻzi qolmasin. */
