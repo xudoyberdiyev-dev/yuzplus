@@ -450,12 +450,11 @@ class Payments implements CustomerPayments {
     @Transactional(readOnly = true)
     List<PaymentSummary> list(Actor actor, Long branchId, PaymentStatus status, Long customerId) {
         java.util.Optional<Long> zoneOp = zoneScope.restrictedOperator(); // OK2
+        String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("p.customer_id") : "";
         var q = jdbc.sql(SUMMARY + """
                  WHERE (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b) AND (CAST(:s AS VARCHAR) IS NULL OR p.status = :s)
-                   AND (CAST(:c AS BIGINT) IS NULL OR p.customer_id = :c)"""
-                + (zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("p.customer_id") : "") + """
-
-                ORDER BY p.payment_date DESC, p.id DESC LIMIT 300""");
+                   AND (CAST(:c AS BIGINT) IS NULL OR p.customer_id = :c) %s
+                ORDER BY p.payment_date DESC, p.id DESC LIMIT 300""".formatted(zone));
         if (zoneOp.isPresent()) {
             q = q.param(ClientZoneScope.PARAM, zoneOp.get());
         }
