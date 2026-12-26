@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -227,11 +228,17 @@ class TemperatureLog {
         }
         String name = req.name().strip();
         requireFreeName(w.id(), name, null);
-        long id = jdbc.sql("""
-                INSERT INTO temp_point (warehouse_id, name, min_c, max_c, active) VALUES (:w, :n, :min, :max, :a) RETURNING id""")
-                .param("w", w.id()).param("n", name).param("min", min).param("max", max)
-                .param("a", req.active() == null || req.active())
-                .query(Long.class).single();
+        long id;
+        try {
+            id = jdbc.sql("""
+                    INSERT INTO temp_point (warehouse_id, name, min_c, max_c, active) VALUES (:w, :n, :min, :max, :a) RETURNING id""")
+                    .param("w", w.id()).param("n", name).param("min", min).param("max", max)
+                    .param("a", req.active() == null || req.active())
+                    .query(Long.class).single();
+        } catch (DuplicateKeyException e) {
+            // Parallel soʻrov tekshiruvdan oʻtib ketgan — unique indeks (temp_point_name_uq) ushlaydi
+            throw YuzplusException.conflict("temp.nameTaken", name);
+        }
         audit.record(AuditEntry.of("temp.point", "temp_point", id).change(null, pointMap(w.id(), name, min, max,
                 req.active() == null || req.active())), actor);
         return single(actor, id);
@@ -251,8 +258,12 @@ class TemperatureLog {
         String name = req.name().strip();
         requireFreeName(p.warehouseId(), name, id);
         boolean active = req.active() == null ? p.active() : req.active();
-        jdbc.sql("UPDATE temp_point SET name = :n, min_c = :min, max_c = :max, active = :a, updated_at = now() WHERE id = :id")
-                .param("n", name).param("min", min).param("max", max).param("a", active).param("id", id).update();
+        try {
+            jdbc.sql("UPDATE temp_point SET name = :n, min_c = :min, max_c = :max, active = :a, updated_at = now() WHERE id = :id")
+                    .param("n", name).param("min", min).param("max", max).param("a", active).param("id", id).update();
+        } catch (DuplicateKeyException e) {
+            throw YuzplusException.conflict("temp.nameTaken", name);
+        }
         audit.record(AuditEntry.of("temp.point", "temp_point", id)
                 .change(pointMap(p.warehouseId(), p.name(), p.min(), p.max(), p.active()), pointMap(p.warehouseId(), name, min, max, active)),
                 actor);
