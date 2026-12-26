@@ -196,6 +196,11 @@ class ApprovalsQueue {
                 .filter(x -> actor.canAccessBranch(x.branchId()))
                 .filter(x -> zoneScope.orderVisible(x.customerId(), x.createdBy())) // OK2: qarz va toʻlovlar — faqat koʻrinadigan buyurtmada
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+        // OK2: oʻzi yaratgan buyurtma, lekin mijoz begona zonada — mijozning qarz yoshi, toʻlovlari va intizomi qaytarilmaydi
+        if (!zoneScope.visible(h.customerId())) {
+            String zero = Money.ZERO.toString();
+            return new CreditDetail(zero, zero, zero, zero, List.of(), 0, List.of());
+        }
         LocalDate today = today();
         // Qarz yoshi: har bir qarz hujjatining ochiq qoldig'i (o'zi + unga qo'llangan yozuvlar) hujjat sanasidan beri o'tgan kun bo'yicha
         Map<String, BigDecimal> aging = new LinkedHashMap<>();

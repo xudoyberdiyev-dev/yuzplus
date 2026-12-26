@@ -183,6 +183,9 @@ class CounterpartyController {
             throw YuzplusException.forbidden("auth.forbidden");
         }
         detail(id);
+        if (customers) {
+            zoneScope.requireVisible(id); // OK2: mijoz paneli (qarz, toʻlov) — faqat oʻz zonasi mijozi
+        }
         return overview.summary(actor(), id, customers);
     }
 
@@ -238,6 +241,9 @@ class CounterpartyController {
             Authentication auth) {
         require(auth, role != Role.SUPPLIER ? "clients.view" : "suppliers.view");
         detail(id);
+        if (role != Role.SUPPLIER) {
+            zoneScope.requireVisible(id); // OK2: mijoz konteksti — qatʼiy
+        }
         return documents.history(actor(), id);
     }
 

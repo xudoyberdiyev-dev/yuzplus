@@ -135,6 +135,25 @@ class OperatorZoneRestIT {
                 .update();
     }
 
+    private String nameOf(long id) {
+        return jdbc.sql("SELECT name FROM counterparty WHERE id = :id").param("id", id).query(String.class).single();
+    }
+
+    /** Excel faylidagi barcha matnli kataklar. */
+    private static java.util.List<String> cells(byte[] xlsx) throws Exception {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            for (var row : wb.getSheetAt(0)) {
+                for (var cell : row) {
+                    if (cell.getCellType() == org.apache.poi.ss.usermodel.CellType.STRING) {
+                        out.add(cell.getStringCellValue());
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     private String tinOf(long id) {
         return jdbc.sql("SELECT tin FROM counterparty WHERE id = :id").param("id", id).query(String.class).single();
     }
@@ -227,6 +246,36 @@ class OperatorZoneRestIT {
                         .param("section", "PAYMENTS"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1));
+        // Oʻng panel (qarz, oxirgi toʻlov) va tarix ham mijoz kontekstida qatʼiy
+        mvc.perform(get("/api/counterparties/" + w.supplier() + "/summary").cookie(s).param("role", "CUSTOMER"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/counterparties/" + w.supplier() + "/summary").cookie(s).param("role", "SUPPLIER"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/counterparties/" + w.supplier() + "/history").cookie(s).param("role", "CUSTOMER"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/counterparties/" + w.supplier() + "/history").cookie(s).param("role", "SUPPLIER"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/counterparties/" + w.cIn() + "/summary").cookie(s).param("role", "CUSTOMER"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/counterparties/" + w.supplier() + "/summary").cookie(w.boss().cookie()).param("role", "CUSTOMER"))
+                .andExpect(status().isOk());
+
+        // Zonasiz mijoz — operatorga koʻrinmaydi, Direktorga — koʻrinadi
+        long noZone = counterparty(true, false);
+        mvc.perform(get("/api/counterparties/" + noZone).cookie(s)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/counterparties/" + noZone).cookie(w.boss().cookie())).andExpect(status().isOk());
+
+        // Excel eksport — roʻyxatdagidek: begona zona mijozi yoʻq, oʻziniki bor
+        String inName = nameOf(w.cIn());
+        String outName = nameOf(w.cOut());
+        byte[] mine = mvc.perform(get("/api/counterparties/export").cookie(s).param("role", "CUSTOMER")
+                        .param("ids", String.valueOf(w.cIn()), String.valueOf(w.cOut())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        org.assertj.core.api.Assertions.assertThat(cells(mine)).contains(inName).doesNotContain(outName);
+        byte[] all = mvc.perform(get("/api/counterparties/export").cookie(w.boss().cookie()).param("role", "CUSTOMER")
+                        .param("ids", String.valueOf(w.cIn()), String.valueOf(w.cOut())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        org.assertj.core.api.Assertions.assertThat(cells(all)).contains(inName, outName);
     }
 
     @Test
@@ -257,6 +306,16 @@ class OperatorZoneRestIT {
         mvc.perform(get("/api/custody/waybills").cookie(w.boss().cookie()).param("branchId", b))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.customerId == " + w.cOut() + ")]").isNotEmpty());
+
+        // Kassir va Buxgalter (zoneOnly yoʻq) — oʻzgarishsiz, begona zona mijozi ham koʻrinadi
+        for (String role : new String[] {"CASHIER", "ACCOUNTANT"}) {
+            Session other = loginAs(role, w.branch());
+            mvc.perform(get("/api/custody/unallocated").cookie(other.cookie()).param("branchId", b))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.customerId == " + w.cOut() + ")]").isNotEmpty());
+            mvc.perform(get("/api/payments/customer").cookie(other.cookie()).param("branchId", b))
+                    .andExpect(status().isOk());
+        }
     }
 
     @Test
@@ -271,6 +330,16 @@ class OperatorZoneRestIT {
         // Operatorning oʻzi yaratgan buyurtma — mijozi begona zonada boʻlsa ham koʻrinadi (roʻyxatdagidek)
         long oMine = pendingOrder(w.branch(), wh, w.cOut(), op.id());
         String b = String.valueOf(w.branch());
+        // Begona zona mijozining oʻtkazilgan toʻlovi va qarzi
+        long acct = jdbc.sql("INSERT INTO money_account (branch_id, kind, code, name) VALUES (:b, 'CASH', :c, 'Kassa') RETURNING id")
+                .param("b", w.branch()).param("c", "ZA" + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO customer_payment (number, branch_id, customer_id, account_id, payment_date, amount, status, created_by, posted_by, posted_at)
+                VALUES (:n, :b, :c, :a, CURRENT_DATE, 300.00, 'POSTED', :e, :e, now())""")
+                .param("n", "MT-ZA-" + UUID.randomUUID().toString().substring(0, 8)).param("b", w.branch()).param("c", w.cOut())
+                .param("a", acct).param("e", w.boss().id())
+                .update();
+        ledger(w.branch(), w.cOut(), "SV", "900.00");
 
         mvc.perform(get("/api/approvals").cookie(op.cookie()).param("branchId", b))
                 .andExpect(status().isOk())
@@ -278,13 +347,21 @@ class OperatorZoneRestIT {
                 .andExpect(jsonPath("$.orders[?(@.id == " + oMine + ")]").isNotEmpty())
                 .andExpect(jsonPath("$.orders[?(@.id == " + oOut + ")]").isEmpty());
         mvc.perform(get("/api/approvals/orders/" + oIn + "/credit").cookie(op.cookie())).andExpect(status().isOk());
-        mvc.perform(get("/api/approvals/orders/" + oMine + "/credit").cookie(op.cookie())).andExpect(status().isOk());
+        // Oʻzi yaratgan buyurtma koʻrinadi, lekin begona zona mijozining qarz yoshi va toʻlovlari qaytarilmaydi
+        mvc.perform(get("/api/approvals/orders/" + oMine + "/credit").cookie(op.cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payments.length()").value(0))
+                .andExpect(jsonPath("$.months.length()").value(0))
+                .andExpect(jsonPath("$.d0to30").value("0.00"));
         mvc.perform(get("/api/approvals/orders/" + oOut + "/credit").cookie(op.cookie())).andExpect(status().isNotFound());
 
         mvc.perform(get("/api/approvals").cookie(w.boss().cookie()).param("branchId", b))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orders[?(@.id == " + oOut + ")]").isNotEmpty());
-        mvc.perform(get("/api/approvals/orders/" + oOut + "/credit").cookie(w.boss().cookie())).andExpect(status().isOk());
+        mvc.perform(get("/api/approvals/orders/" + oOut + "/credit").cookie(w.boss().cookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payments.length()").value(1))
+                .andExpect(jsonPath("$.d0to30").value("900.00"));
     }
 
     private long pendingOrder(long branch, long warehouse, long customer, long by) {
