@@ -138,42 +138,38 @@ class CashShortages {
         if (truncated) {
             days = days.subList(0, MAX_ROWS);
         }
-        // Jami — kunlar yigʻindisi (BigDecimal, tiyinigacha); faqat tasdiqlangan kunlar
-        BigDecimal shortage = BigDecimal.ZERO;
-        BigDecimal surplus = BigDecimal.ZERO;
-        BigDecimal pendingShortage = BigDecimal.ZERO;
-        int times = 0;
-        int pending = 0;
-        Map<Long, BigDecimal[]> byCashierMoney = new LinkedHashMap<>();
-        Map<Long, int[]> byCashierCount = new LinkedHashMap<>();
-        Map<Long, String> names = new LinkedHashMap<>();
-        for (Day d : days) {
-            BigDecimal sh = new BigDecimal(d.shortage());
-            BigDecimal su = new BigDecimal(d.surplus());
-            names.putIfAbsent(d.cashierId(), d.cashier());
-            BigDecimal[] m = byCashierMoney.computeIfAbsent(d.cashierId(), k -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
-            int[] c = byCashierCount.computeIfAbsent(d.cashierId(), k -> new int[2]);
-            if (d.status() == DayStatus.PENDING) {
-                pending++;
-                pendingShortage = pendingShortage.add(sh);
-                c[1]++;
-                continue;
-            }
-            shortage = shortage.add(sh);
-            surplus = surplus.add(su);
-            m[0] = m[0].add(sh);
-            m[1] = m[1].add(su);
-            if (sh.signum() > 0) {
-                times++;
-                c[0]++;
-            }
-        }
-        List<CashierTotal> cashiers = new ArrayList<>();
-        for (Map.Entry<Long, String> e : names.entrySet()) {
-            BigDecimal[] m = byCashierMoney.get(e.getKey());
-            int[] c = byCashierCount.get(e.getKey());
-            cashiers.add(new CashierTotal(e.getKey(), e.getValue(), new Money(m[0]).toString(), c[0], new Money(m[1]).toString(), c[1]));
-        }
+        // Jami va kassirlar — alohida SUM/COUNT (MAX_ROWS chegarasi faqat kunlar roʻyxatiga); faqat tasdiqlangan kunlar jamiga kiradi
+        java.sql.Date from = java.sql.Date.valueOf(month.atDay(1));
+        java.sql.Date to = java.sql.Date.valueOf(month.plusMonths(1).atDay(1));
+        record Totals(BigDecimal shortage, int times, BigDecimal surplus, int pending, BigDecimal pendingShortage) {}
+        Totals tot = jdbc.sql("""
+                SELECT coalesce(sum(-d.diff) FILTER (WHERE d.status = 'CLOSED' AND d.diff < 0), 0) AS sh,
+                       count(*) FILTER (WHERE d.status = 'CLOSED' AND d.diff < 0) AS times,
+                       coalesce(sum(d.diff) FILTER (WHERE d.status = 'CLOSED' AND d.diff > 0), 0) AS su,
+                       count(*) FILTER (WHERE d.status = 'PENDING') AS pending,
+                       coalesce(sum(-d.diff) FILTER (WHERE d.status = 'PENDING' AND d.diff < 0), 0) AS psh
+                FROM cash_day_close d JOIN money_account a ON a.id = d.account_id
+                WHERE d.close_date >= :from AND d.close_date < :to""" + s.where())
+                .params(s.params())
+                .param("from", from)
+                .param("to", to)
+                .query((rs, n) -> new Totals(rs.getBigDecimal("sh"), rs.getInt("times"), rs.getBigDecimal("su"), rs.getInt("pending"),
+                        rs.getBigDecimal("psh")))
+                .single();
+        List<CashierTotal> cashiers = new ArrayList<>(jdbc.sql("""
+                SELECT d.closed_by, e.full_name AS cashier,
+                       coalesce(sum(-d.diff) FILTER (WHERE d.status = 'CLOSED' AND d.diff < 0), 0) AS sh,
+                       count(*) FILTER (WHERE d.status = 'CLOSED' AND d.diff < 0) AS times,
+                       coalesce(sum(d.diff) FILTER (WHERE d.status = 'CLOSED' AND d.diff > 0), 0) AS su,
+                       count(*) FILTER (WHERE d.status = 'PENDING') AS pending
+                FROM cash_day_close d JOIN money_account a ON a.id = d.account_id JOIN employee e ON e.id = d.closed_by
+                WHERE d.close_date >= :from AND d.close_date < :to""" + s.where() + " GROUP BY d.closed_by, e.full_name")
+                .params(s.params())
+                .param("from", from)
+                .param("to", to)
+                .query((rs, n) -> new CashierTotal(rs.getLong("closed_by"), rs.getString("cashier"), new Money(rs.getBigDecimal("sh")).toString(),
+                        rs.getInt("times"), new Money(rs.getBigDecimal("su")).toString(), rs.getInt("pending")))
+                .list());
         cashiers.sort((a, b) -> {
             int cmp = new BigDecimal(b.shortage()).compareTo(new BigDecimal(a.shortage()));
             return cmp != 0 ? cmp : a.cashier().compareTo(b.cashier());
@@ -189,7 +185,7 @@ class CashShortages {
                 .param("to", java.sql.Date.valueOf(month.atDay(1)))
                 .query((rs, n) -> new Prev(rs.getBigDecimal("s"), rs.getInt("n")))
                 .single();
-        return new Report(month.toString(), new Money(shortage).toString(), times, new Money(surplus).toString(), pending,
-                new Money(pendingShortage).toString(), new Money(p.sum()).toString(), p.times(), own, days, cashiers, truncated);
+        return new Report(month.toString(), new Money(tot.shortage()).toString(), tot.times(), new Money(tot.surplus()).toString(),
+                tot.pending(), new Money(tot.pendingShortage()).toString(), new Money(p.sum()).toString(), p.times(), own, days, cashiers, truncated);
     }
 }

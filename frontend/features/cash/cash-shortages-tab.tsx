@@ -91,17 +91,28 @@ export function CashShortagesTab({ branchId }: { branchId: number | null }) {
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         </Card>
       ) : (
-        <Body report={q.data} loading={q.isLoading} label={label} />
+        <Body report={q.data} loading={q.isLoading} label={label} showBranch={branchId === null} />
       )}
     </div>
   );
 }
 
-function Body({ report, loading, label }: { report: Report | undefined; loading: boolean; label: string }) {
+function Body({
+  report,
+  loading,
+  label,
+  showBranch,
+}: {
+  report: Report | undefined;
+  loading: boolean;
+  label: string;
+  showBranch: boolean;
+}) {
   const t = useTranslations("cash.shortages.byKassa");
   const days = report?.days ?? [];
   const dayCols: TableColumn<Day>[] = [
     { key: "date", title: t("cDate"), render: (r) => dayLabel(r.date) },
+    ...(showBranch ? [{ key: "branch", title: t("cBranch"), wrap: true } satisfies TableColumn<Day>] : []),
     { key: "account", title: t("cAccount"), wrap: true },
     { key: "cashier", title: t("cCashier"), wrap: true },
     { key: "expected", title: t("cExpected"), align: "right", hideBelow: "xl", render: (r) => formatMoney(r.expected) },
@@ -146,7 +157,7 @@ function Body({ report, loading, label }: { report: Report | undefined; loading:
     <div className="flex flex-col gap-6">
       {report ? <Summary report={report} /> : null}
       {report?.ownOnly ? <p className="text-caption text-text-secondary">{t("ownOnly")}</p> : null}
-      {report?.truncated ? <Alert tone="warning" title={t("truncated")} /> : null}
+      {report?.truncated ? <Alert tone="warning" title={t("truncated", { n: formatQuantity(days.length) })} /> : null}
       <section className="flex flex-col gap-2">
         <h2 className="text-subtitle">{t("days")}</h2>
         <Table
