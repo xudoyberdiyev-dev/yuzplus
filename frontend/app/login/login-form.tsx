@@ -87,6 +87,8 @@ export function LoginForm() {
   const caps = useCapsLock();
   const loginRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
+  /** Login maydoniga foydalanuvchi yozganmi (oʻchirib tashlagan boʻlsa ham) — eslab qolingan login faqat yozilmagan boʻlsa qoʻyiladi. */
+  const loginTouched = useRef(false);
   const reason = params.get("reason");
   const locale = useLocale();
   const info = useLoginInfo();
@@ -114,7 +116,14 @@ export function LoginForm() {
       setValues((v) => ({ login: v.login || typedLogin, password: v.password || typedPassword }));
     }
     const id = window.setTimeout(() => {
-      if (typedLogin) return;
+      // Foydalanuvchi (yoki brauzer) shu orada login yozgan boʻlsa — eslab qolingan login uni almashtirmaydi va fokus koʻchmaydi
+      if (typedLogin || loginTouched.current) return;
+      const domLogin = loginRef.current?.value ?? "";
+      if (domLogin) {
+        // Hodisasiz tushgan qiymat (avtotoʻldirish) — holatga olinadi, eslab qolingan bilan almashtirilmaydi
+        setValues((v) => (v.login ? v : { ...v, login: domLogin }));
+        return;
+      }
       const saved = readRemembered();
       if (saved) {
         setValues((v) => (v.login ? v : { ...v, login: saved }));
@@ -190,6 +199,7 @@ export function LoginForm() {
           inputRef={loginRef}
           value={values.login}
           onChange={(v) => {
+            loginTouched.current = true;
             setValues((s) => ({ ...s, login: v }));
             if (errors.login) setErrors((e) => ({ ...e, login: undefined }));
           }}
