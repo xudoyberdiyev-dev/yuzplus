@@ -369,7 +369,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_49"];
+        get: operations["list_50"];
         put?: never;
         post?: never;
         delete?: never;
@@ -714,7 +714,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_48"];
+        get: operations["list_49"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2253,7 +2253,7 @@ export interface paths {
          * Qarzga berilgan summalar va mijoz tasdigʻi
          * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
          */
-        get: operations["list_47"];
+        get: operations["list_48"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2662,7 +2662,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faol xodimlar (tanlash uchun) */
-        get: operations["list_46"];
+        get: operations["list_47"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3335,7 +3335,7 @@ export interface paths {
          * Integratsiyalar roʻyxati va holati
          * @description branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.
          */
-        get: operations["list_45"];
+        get: operations["list_46"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3702,7 +3702,7 @@ export interface paths {
          * Faktura navbati
          * @description Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.
          */
-        get: operations["list_44"];
+        get: operations["list_45"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5197,7 +5197,7 @@ export interface paths {
          * Qarz va pul nazorati ogohlantirishlari
          * @description Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.
          */
-        get: operations["list_43"];
+        get: operations["list_44"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28154,7 +28154,7 @@ export interface operations {
             };
         };
     };
-    list_49: {
+    list_50: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -28613,7 +28613,7 @@ export interface operations {
             };
         };
     };
-    list_48: {
+    list_49: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -30825,7 +30825,7 @@ export interface operations {
             };
         };
     };
-    list_47: {
+    list_48: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -31417,7 +31417,7 @@ export interface operations {
             };
         };
     };
-    list_46: {
+    list_47: {
         parameters: {
             query?: never;
             header?: never;
@@ -32379,7 +32379,7 @@ export interface operations {
             };
         };
     };
-    list_45: {
+    list_46: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -32904,7 +32904,7 @@ export interface operations {
             };
         };
     };
-    list_44: {
+    list_45: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -34916,7 +34916,7 @@ export interface operations {
             };
         };
     };
-    list_43: {
+    list_44: {
         parameters: {
             query?: {
                 kind?: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";

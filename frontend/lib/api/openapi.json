@@ -1045,7 +1045,7 @@
     },
     "/api/audit" : {
       "get" : {
-        "operationId" : "list_49",
+        "operationId" : "list_50",
         "parameters" : [ {
           "in" : "query",
           "name" : "view",
@@ -1790,7 +1790,7 @@
     "/api/box-labels" : {
       "get" : {
         "description" : "Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.",
-        "operationId" : "list_48",
+        "operationId" : "list_49",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -5173,7 +5173,7 @@
     "/api/debt-confirmations" : {
       "get" : {
         "description" : "status boʻsh — hammasi; 500 tagacha, yangilari avval.",
-        "operationId" : "list_47",
+        "operationId" : "list_48",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -6169,7 +6169,7 @@
     },
     "/api/employee-lookup" : {
       "get" : {
-        "operationId" : "list_46",
+        "operationId" : "list_47",
         "responses" : {
           "200" : {
             "content" : {
@@ -7616,7 +7616,7 @@
     "/api/integrations" : {
       "get" : {
         "description" : "branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.",
-        "operationId" : "list_45",
+        "operationId" : "list_46",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -8383,7 +8383,7 @@
     "/api/invoice-tasks" : {
       "get" : {
         "description" : "Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.",
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -11315,7 +11315,7 @@
     "/api/money-alerts" : {
       "get" : {
         "description" : "Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.",
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "parameters" : [ {
           "in" : "query",
           "name" : "kind",

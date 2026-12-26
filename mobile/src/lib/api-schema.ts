@@ -369,7 +369,7 @@ export interface paths {
             cookie?: never;
         };
         /** Audit yozuvlari (yangilari birinchi), yorliqlar soni bilan */
-        get: operations["list_49"];
+        get: operations["list_50"];
         put?: never;
         post?: never;
         delete?: never;
@@ -386,7 +386,7 @@ export interface paths {
             cookie?: never;
         };
         /** Excel eksport uchun yozuvlar (filtr boʻyicha, koʻpi bilan 5000 ta) */
-        get: operations["export_10"];
+        get: operations["export_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -714,7 +714,7 @@ export interface paths {
          * Etiketka uchun buyurtmalar
          * @description Joriy (Hujjatlashtirilmoqda / Yuklanmoqda) va berilgan sanada tekshirilganlar.
          */
-        get: operations["list_48"];
+        get: operations["list_49"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1559,7 +1559,7 @@ export interface paths {
          * Excel'ga eksport (.xlsx)
          * @description Jadvaldagi filtrlar va saralash bilan; ko'pi bilan 50 000 qator. Mijozlar — clients.view, YB — suppliers.view; telefon va kontakt — clients.contact / suppliers.contact bilan.
          */
-        get: operations["export_9"];
+        get: operations["export_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2253,7 +2253,7 @@ export interface paths {
          * Qarzga berilgan summalar va mijoz tasdigʻi
          * @description status boʻsh — hammasi; 500 tagacha, yangilari avval.
          */
-        get: operations["list_47"];
+        get: operations["list_48"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2662,7 +2662,7 @@ export interface paths {
             cookie?: never;
         };
         /** Faol xodimlar (tanlash uchun) */
-        get: operations["list_46"];
+        get: operations["list_47"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3335,7 +3335,7 @@ export interface paths {
          * Integratsiyalar roʻyxati va holati
          * @description branchId boʻsh: barcha filiallarni koʻradigan xodimga — barcha faol filiallar, qolganlarga — oʻz filiali.
          */
-        get: operations["list_45"];
+        get: operations["list_46"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3702,7 +3702,7 @@ export interface paths {
          * Faktura navbati
          * @description Filtrlar: filial (barcha filiallar doirasida), holat, davr (navbatga tushgan sana), qidiruv (buyurtma, mijoz, STIR, HF, e-faktura №). Kutilayotganlar — eng uzoq kutayotgani birinchi.
          */
-        get: operations["list_44"];
+        get: operations["list_45"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3927,7 +3927,7 @@ export interface paths {
             cookie?: never;
         };
         /** Operatorlar KPI .xlsx */
-        get: operations["export_8"];
+        get: operations["export_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5197,7 +5197,7 @@ export interface paths {
          * Qarz va pul nazorati ogohlantirishlari
          * @description Faqat koʻrsatadi. branchId boʻlmasa — barcha filiallar (ruxsati borlarga) yoki oʻz filiali; boshqa filial — 404.
          */
-        get: operations["list_43"];
+        get: operations["list_44"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7210,9 +7210,29 @@ export interface paths {
         };
         /**
          * Platforma auditi
-         * @description Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi).
+         * @description Super admin amallari, yangidan eskiga; beforeId — sahifalash. SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi). SA6-2: results — natijalar (done,denied,failed); accountId — xodim (0 — tizim, avtomatik harakatlar); companyId — kompaniya; total — filtr boʻyicha jami.
          */
         get: operations["audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-2: audit jurnali .xlsx
+         * @description Roʻyxat filtrlari bilan (q, actions, results, accountId, companyId, from, to). ≤ 10 000 yozuv; oshsa — 400 «platform.auditExportTooMany». Eksport auditga yoziladi (platform.auditExport).
+         */
+        get: operations["export_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7233,6 +7253,26 @@ export interface paths {
          * @description Barcha yozuvlar xeshi qayta hisoblanadi (SHA-256) va oldingi yozuvga bogʻlanishi tekshiriladi.
          */
         get: operations["auditIntegrity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/audit/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-2: audit yozuvi tafsiloti
+         * @description Yon panel: kim, IP, qurilma, obyekt, tafsilot kalitlari (oldin → keyin, sabab).
+         */
+        get: operations["auditDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12696,6 +12736,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/pickup/{orderId}/handover-proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OLIB-RASM: mijozga topshirish isbot bilan
+         * @description «Yangi imkoniyatlar» yoqilganda. photos — 1…3 ta rasm (JPEG/PNG/WEBP, ≤ 5 MB), receiverName — majburiy, receiverPhone va signature (imzo rasmi) — ixtiyoriy. Sotuv va hisob-faktura; «Yetkazildi». Takroriy soʻrov — oʻsha sotuv.
+         */
+        post: operations["handoverProof"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OLIB-RASM: «Topshirish isboti»
+         * @description Filial doirasida; isbot boʻlmasa proof = null.
+         */
+        get: operations["proof"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/pickup/{orderId}/proof/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OLIB-RASM: isbot rasmi */
+        get: operations["proofPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/ready": {
         parameters: {
             query?: never;
@@ -14407,6 +14504,10 @@ export interface components {
             categories: components["schemas"]["AuditFacet"][];
             employees: components["schemas"]["AuditFacet"][];
             entityTypes: components["schemas"]["AuditFacet"][];
+        };
+        AuditField: {
+            key: string;
+            value: string;
         };
         AuditIntegrity: {
             /**
@@ -22000,6 +22101,18 @@ export interface components {
             /** @description Navbatda (vaqt berilgan) — eng uzoq kutayotgani birinchi */
             waiting: components["schemas"]["PickQueueItem"][];
         };
+        /** @description «Topshirish isboti»: kim olib ketdi, telefoni, topshirgan xodim, vaqti, sotuv raqami va rasmlar */
+        PickupProof: {
+            /** Format: date-time */
+            handedAt: string;
+            handedBy: string;
+            /** Format: int64 */
+            orderId: number;
+            photos: components["schemas"]["ProofPhoto"][];
+            receiverName: string;
+            receiverPhone?: string;
+            sale: string;
+        };
         PickupRequest: {
             /** Format: int64 */
             orderId: number;
@@ -22090,6 +22203,15 @@ export interface components {
             today: string;
             total: components["schemas"]["PlanFactTotal"];
         };
+        PlatformAuditDetail: {
+            /** @description Xodim roli (tizim yozuvida — null) */
+            actorRole?: string;
+            /** @description Qurilma — shu xodimning shu IP’dan ochiq seansi brauzeri (topilmasa — null) */
+            device?: string;
+            /** @description Tafsilot kalitlari (alifbo tartibida; natija kaliti kirmaydi) */
+            fields: components["schemas"]["AuditField"][];
+            row: components["schemas"]["PlatformAuditRow"];
+        };
         PlatformAuditPage: {
             items: components["schemas"]["PlatformAuditRow"][];
             /**
@@ -22097,6 +22219,11 @@ export interface components {
              * @description Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)
              */
             nextBeforeId?: number;
+            /**
+             * Format: int64
+             * @description SA6-2: filtr boʻyicha jami yozuvlar soni
+             */
+            total: number;
         };
         PlatformAuditRow: {
             action: string;
@@ -22113,6 +22240,11 @@ export interface components {
             ip?: string;
             /** Format: date-time */
             occurredAt: string;
+            /**
+             * @description SA6-2: natija — done (Bajarildi), denied (Rad etildi), failed (Muvaffaqiyatsiz — tizim nosozligi)
+             * @enum {string}
+             */
+            result: "done" | "denied" | "failed";
         };
         PlatformLogin: {
             code?: string;
@@ -22847,6 +22979,17 @@ export interface components {
             months: components["schemas"]["PnlMonth"][];
             /** Format: date */
             today: string;
+        };
+        /** @description Topshirish isboti rasmi (id va turi: PHOTO — topshirish rasmi, SIGNATURE — imzo) */
+        ProofPhoto: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "PHOTO" | "SIGNATURE";
+        };
+        ProofResult: {
+            /** @description Isbot yoʻq (eski topshirish yoki hali topshirilmagan) — null */
+            proof?: components["schemas"]["PickupProof"];
         };
         PurchaserHomeView: {
             bonus: components["schemas"]["BonusInfo"];
@@ -28011,7 +28154,7 @@ export interface operations {
             };
         };
     };
-    list_49: {
+    list_50: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -28042,7 +28185,7 @@ export interface operations {
             };
         };
     };
-    export_10: {
+    export_11: {
         parameters: {
             query?: {
                 view?: "ALL" | "CANCEL" | "FAIL" | "PERM" | "CTRL";
@@ -28470,7 +28613,7 @@ export interface operations {
             };
         };
     };
-    list_48: {
+    list_49: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -29700,7 +29843,7 @@ export interface operations {
             };
         };
     };
-    export_9: {
+    export_10: {
         parameters: {
             query?: {
                 q?: string;
@@ -30682,7 +30825,7 @@ export interface operations {
             };
         };
     };
-    list_47: {
+    list_48: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -31274,7 +31417,7 @@ export interface operations {
             };
         };
     };
-    list_46: {
+    list_47: {
         parameters: {
             query?: never;
             header?: never;
@@ -32236,7 +32379,7 @@ export interface operations {
             };
         };
     };
-    list_45: {
+    list_46: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -32761,7 +32904,7 @@ export interface operations {
             };
         };
     };
-    list_44: {
+    list_45: {
         parameters: {
             query?: {
                 branchId?: number;
@@ -33039,7 +33182,7 @@ export interface operations {
             };
         };
     };
-    export_8: {
+    export_9: {
         parameters: {
             query?: {
                 from?: string;
@@ -34773,7 +34916,7 @@ export interface operations {
             };
         };
     };
-    list_43: {
+    list_44: {
         parameters: {
             query?: {
                 kind?: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";
@@ -37656,9 +37799,11 @@ export interface operations {
             query?: {
                 beforeId?: number;
                 companyId?: number;
+                accountId?: number;
                 limit?: number;
                 q?: string;
                 actions?: string;
+                results?: string;
                 from?: string;
                 to?: string;
             };
@@ -37679,6 +37824,32 @@ export interface operations {
             };
         };
     };
+    export_8: {
+        parameters: {
+            query?: {
+                companyId?: number;
+                accountId?: number;
+                q?: string;
+                actions?: string;
+                results?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     auditIntegrity: {
         parameters: {
             query?: never;
@@ -37695,6 +37866,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+        };
+    };
+    auditDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformAuditDetail"];
                 };
             };
         };
@@ -45098,6 +45291,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+        };
+    };
+    handoverProof: {
+        parameters: {
+            query?: {
+                receiverName?: string;
+                receiverPhone?: string;
+            };
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    photos?: string[];
+                    /** Format: binary */
+                    signature?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+        };
+    };
+    proof: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProofResult"];
+                };
+            };
+        };
+    };
+    proofPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+                photoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
