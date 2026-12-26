@@ -166,12 +166,12 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
         <Card tone={d.late > 0 ? "danger" : undefined} className={d.late > 0 ? "motion-safe:animate-pulse" : ""}>
           <Kpi label={t("wh.queued")} value={formatQuantity(d.queued)} />
           <p className={`mt-2 text-[24px] ${d.late > 0 ? "text-danger" : "text-text-secondary"}`}>
-            {d.late > 0 ? t("wh.lateHint", { n: d.late, days: d.lateDays }) : t("wh.noLate")}
+            {d.late > 0 ? t("wh.lateHint", { n: formatQuantity(d.late), days: d.lateDays }) : t("wh.noLate")}
           </p>
         </Card>
         <Card>
           <Kpi label={t("wh.picking")} value={formatQuantity(d.picking)} accent />
-          <p className="mt-2 text-[24px] text-text-secondary">{t("wh.pickers", { n: d.pickers })}</p>
+          <p className="mt-2 text-[24px] text-text-secondary">{t("wh.pickers", { n: formatQuantity(d.pickers) })}</p>
         </Card>
         <Card>
           <Kpi label={t("wh.picked")} value={formatQuantity(d.pickedToday)} />
@@ -185,7 +185,9 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
                 value={t("wh.onTimePct", { n: d.onTime.pct })}
                 tone={d.onTime.pct >= 90 ? "success" : "warning"}
               />
-              <p className="mt-2 text-[24px] text-text-secondary">{t("wh.onTimeHint", { all: d.onTime.measured, ok: d.onTime.onTime })}</p>
+              <p className="mt-2 text-[24px] text-text-secondary">
+                {t("wh.onTimeHint", { all: formatQuantity(d.onTime.measured), ok: formatQuantity(d.onTime.onTime) })}
+              </p>
             </>
           ) : (
             <>
@@ -241,7 +243,7 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
               <div>
                 <div className="text-[28px] font-semibold">{o.number}</div>
                 <div className="text-[20px] text-text-secondary">
-                  «{o.customer}» · {t("wh.lines", { n: o.lines })}
+                  «{o.customer}» · {t("wh.lines", { n: formatQuantity(o.lines) })}
                 </div>
               </div>
               <span
@@ -251,7 +253,7 @@ function WarehouseScreen({ screenKey, info }: { screenKey: string; info: Info })
               </span>
             </div>
           ))}
-          {more > 0 ? <p className="pt-4 text-[24px] text-text-secondary">{t("wh.more", { n: more })}</p> : null}
+          {more > 0 ? <p className="pt-4 text-[24px] text-text-secondary">{t("wh.more", { n: formatQuantity(more) })}</p> : null}
         </Card>
         <Card>
           <h2 className="mb-4 flex items-center gap-3 text-[30px] font-semibold">
@@ -428,7 +430,11 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
           ) : (
             <>
               {d.attention.approvals > 0 ? (
-                <AttentionRow tone="warning" label={t("mg.approvals")} value={t("mg.count", { n: d.attention.approvals })} />
+                <AttentionRow
+                  tone="warning"
+                  label={t("mg.approvals")}
+                  value={t("mg.count", { n: formatQuantity(d.attention.approvals) })}
+                />
               ) : null}
               {hasOverdue ? (
                 <AttentionRow
@@ -436,13 +442,13 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
                     value: overdue.value,
                     unit: overdue.unit === "mlrd" ? t("unitMlrd") : t("unitMln"),
                   })}
-                  value={t("mg.count", { n: d.attention.overdueCustomers })}
+                  value={t("mg.count", { n: formatQuantity(d.attention.overdueCustomers) })}
                 />
               ) : null}
               {d.attention.lateOrders > 0 ? (
                 <AttentionRow
                   label={t("mg.lateOrders", { days: d.attention.lateDays })}
-                  value={t("mg.count", { n: d.attention.lateOrders })}
+                  value={t("mg.count", { n: formatQuantity(d.attention.lateOrders) })}
                 />
               ) : null}
             </>
@@ -455,8 +461,8 @@ function ManagerScreen({ screenKey, info }: { screenKey: string; info: Info }) {
             <span className="flex items-center gap-4">
               <Truck aria-hidden className="size-8 text-primary" strokeWidth={1.5} />
               <span className="tabular-nums">
-                {t("mg.delivered", { done: del.delivered, total: del.total })}
-                {del.driversOnRoad > 0 ? ` · ${t("mg.drivers", { n: del.driversOnRoad })}` : null}
+                {t("mg.delivered", { done: formatQuantity(del.delivered), total: formatQuantity(del.total) })}
+                {del.driversOnRoad > 0 ? ` · ${t("mg.drivers", { n: formatQuantity(del.driversOnRoad) })}` : null}
               </span>
             </span>
           ) : null}

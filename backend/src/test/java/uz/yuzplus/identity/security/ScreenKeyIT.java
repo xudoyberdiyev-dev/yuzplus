@@ -331,6 +331,43 @@ class ScreenKeyIT {
         mvc.perform(get("/api/screen/warehouse").header(ScreenKeys.HEADER, wh)).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void keyFollowsCreatorBranchScopeAndSecurityRight() throws Exception {
+        long b = branch();
+        long c = branch();
+        String code = "SKB_" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(java.util.Locale.ROOT);
+        long roleId = jdbc.sql("INSERT INTO role (code, name, system, scope) VALUES (:c, :n, false, 'all') RETURNING id")
+                .param("c", code).param("n", "SKB " + code).query(Long.class).single();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) VALUES (:r, 'settings.security')").param("r", roleId).update();
+        Cookie admin = loginAs(code, b);
+        String all = createKey(admin, "WAREHOUSE", null);
+        String own = createKey(admin, "WAREHOUSE", b);
+        long creator = jdbc.sql("SELECT created_by FROM screen_key WHERE id = :id").param("id", keyId(own)).query(Long.class).single();
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, all)).andExpect(status().isOk());
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, own)).andExpect(status().isOk());
+
+        // «Barcha filiallar» olib tashlandi — butun kompaniya kaliti ishlamaydi, oʻz filiali kaliti ishlayveradi
+        jdbc.sql("UPDATE role SET scope = 'own' WHERE id = :r").param("r", roleId).update();
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, all))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("screen.keyInvalid"));
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, own)).andExpect(status().isOk());
+
+        // Yaratuvchi boshqa filialga oʻtkazildi — eski filial kaliti ishlamaydi; qaytarildi — yana ishlaydi
+        jdbc.sql("UPDATE employee SET branch_id = :c WHERE id = :e").param("c", c).param("e", creator).update();
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, own))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("screen.keyInvalid"));
+        jdbc.sql("UPDATE employee SET branch_id = :b WHERE id = :e").param("b", b).param("e", creator).update();
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, own)).andExpect(status().isOk());
+
+        // Tizim xavfsizligi ruxsati olindi — kalit ishlamaydi
+        jdbc.sql("DELETE FROM role_permission WHERE role_id = :r AND permission_key = 'settings.security'").param("r", roleId).update();
+        mvc.perform(get("/api/screen/info").header(ScreenKeys.HEADER, own))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("screen.keyInvalid"));
+    }
+
     // --- Rahbar ekrani raqamlari ---
 
     /** Oʻtkazilgan MT: hisob turi (CASH / BANK / TERMINAL) va qarz jurnali yozuvi. */

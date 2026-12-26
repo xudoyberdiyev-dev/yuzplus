@@ -108,6 +108,7 @@ public class ScreenKeys {
      * Kalit haqiqiy, bekor qilinmagan va yaratuvchi xodim hali faol boʻlsa — ekran doirasi (bazaga hech narsa yozilmaydi). Rahbar
      * ekrani kaliti uchun yaratuvchida pul va qarz raqamlarini koʻrish ruxsati ({@code reports.all}/{@code reports.view} va
      * {@code cdebt.view}) hali ham boʻlishi shart — ruxsat olib tashlansa yoki xodim bloklansa, kalit keyingi soʻrovdayoq ishlamaydi.
+     * Yaratuvchining hozirgi filial doirasi va {@code settings.security} ruxsati ham har soʻrovda tekshiriladi.
      * Kompaniya — chaqiruvchi tokendagi kompaniyaga oʻtgan boʻladi ({@link ScreenKeyFilter}).
      */
     @Transactional(readOnly = true)
@@ -115,22 +116,28 @@ public class ScreenKeys {
         if (token == null || token.length() > 128 || !token.startsWith(PREFIX)) {
             return Optional.empty();
         }
-        record Key(long id, String kind, Long branchId, String name, long roleId, String status) {}
+        record Key(long id, String kind, Long branchId, String name, long roleId, String status, String roleCode, boolean grant,
+                Long creatorBranch) {}
         var key = jdbc.sql("""
-                SELECT k.id, k.kind, k.branch_id, k.name, e.role_id, e.status
-                FROM screen_key k JOIN employee e ON e.id = k.created_by
+                SELECT k.id, k.kind, k.branch_id, k.name, e.role_id, e.status, r.code, (e.all_branches OR r.scope = 'all'), e.branch_id
+                FROM screen_key k JOIN employee e ON e.id = k.created_by JOIN role r ON r.id = e.role_id
                 WHERE k.token_hash = :h AND k.revoked_at IS NULL""")
                 .param("h", MobileTokens.hash(token))
                 .query((rs, i) -> new Key(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class), rs.getString(4), rs.getLong(5),
-                        rs.getString(6)))
+                        rs.getString(6), rs.getString(7), rs.getBoolean(8), rs.getObject(9, Long.class)))
                 .optional();
         if (key.isEmpty() || !"ACTIVE".equals(key.get().status())) {
             return Optional.empty();
         }
         Key k = key.get();
+        // Yaratuvchining HOZIRGI filial doirasi — yaratishdagi qoida (checkScope) bilan bir xil.
+        Actor creator = new Actor(0L, k.creatorBranch(), YuzplusPrincipal.allBranches(k.roleCode(), k.grant()));
+        if (k.branchId() == null ? !creator.allBranches() : !creator.canAccessBranch(k.branchId())) {
+            return Optional.empty();
+        }
         Set<String> perms = Set.copyOf(jdbc.sql("SELECT permission_key FROM role_permission WHERE role_id = :r")
                 .param("r", k.roleId()).query(String.class).list());
-        if ("MANAGER".equals(k.kind()) && !managerAllowed(perms)) {
+        if (!perms.contains("settings.security") || ("MANAGER".equals(k.kind()) && !managerAllowed(perms))) {
             return Optional.empty();
         }
         return Optional.of(new ScreenScope(k.id(), k.kind(), k.branchId(), k.name(), perms));

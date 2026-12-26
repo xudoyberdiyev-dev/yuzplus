@@ -196,7 +196,7 @@ public class TvScreens {
                 SELECT count(*) FILTER (WHERE pick_finished_at - pick_started_at <= make_interval(mins => pick_minutes)) AS on_time,
                        count(*) AS measured
                 FROM sales_order
-                WHERE pick_finished_at >= :d AND pick_started_at IS NOT NULL AND pick_minutes IS NOT NULL
+                WHERE pick_finished_at >= :d AND pick_started_at IS NOT NULL AND pick_minutes IS NOT NULL AND picker_id IS NOT NULL
                   AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
                 .param("d", dayStart).param("b", b)
                 .query((rs, n) -> new Pair(rs.getInt(1), rs.getInt(2)))
@@ -229,11 +229,17 @@ public class TvScreens {
                 WHERE status = 'QUEUED' AND status_changed_at < :late AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
                 .param("late", Timestamp.from(now.minus(Duration.ofDays(lateDays)))).param("b", b)
                 .query(Integer.class).single();
-        String overdue = debts.summary(screen.scope(), Side.CUSTOMER, b, 0).overdue();
-        // Qarzdor mijozlar — «Mijozlar qarzi» bilan bir manba (avans eng eski qarzdan ayrilgan, filiallar alohida)
-        int overdueCustomers = (int) debts.byParty(screen.scope(), Side.CUSTOMER, b).values().stream()
-                .filter(p -> Money.ofStored(p.overdue()).isPositive())
-                .count();
+        // Muddati oʻtgan qarz va qarzdor mijozlar — «Mijozlar qarzi» bilan bir manba, bitta hisob (avans eng eski qarzdan ayrilgan)
+        Money overdueSum = Money.ZERO;
+        int overdueCustomers = 0;
+        for (var p : debts.byParty(screen.scope(), Side.CUSTOMER, b).values()) {
+            Money o = Money.ofStored(p.overdue());
+            if (o.isPositive()) {
+                overdueSum = overdueSum.plus(o);
+                overdueCustomers++;
+            }
+        }
+        String overdue = overdueSum.toString();
         // Yaratuvchi tasdiqlay oladigan hujjatlar (uning hozirgi ruxsatlari bilan; tannarx kerak emas — faqat soni)
         int approvals = home.approvalRaw(screen.creatorPermissions(), b, false).stream().mapToInt(DirectorHome.ApprovalRaw::count).sum();
 
@@ -250,8 +256,10 @@ public class TvScreens {
             }
         }
 
-        return new Manager(today, now, branchName(b), new Sales(salesToday.toString(), yesterday.toString()), collected(today, b).toString(),
-                collectedBy(today, b), new MonthPlan(month.toString(), today.getDayOfMonth(), month.lengthOfMonth(), monthSales.toString(),
+        Split in = collectedBy(today, b);
+        return new Manager(today, now, branchName(b), new Sales(salesToday.toString(), yesterday.toString()), in.total().toString(),
+                new Collected(in.cash().toString(), in.bank().toString(), in.card().toString()),
+                new MonthPlan(month.toString(), today.getDayOfMonth(), month.lengthOfMonth(), monthSales.toString(),
                         plan == null ? null : plan.toString(), forecast.toString()),
                 new Attention(lateOrders, lateDays, overdue, overdueCustomers, approvals), best, delivery(today, b));
     }
@@ -271,23 +279,15 @@ public class TvScreens {
         return DirectorHome.m(v);
     }
 
-    /** Bugun mijozlardan tushgan pul (mijoz toʻlovi MT) — Direktor analitikasi bilan bir manba. */
-    private Money collected(LocalDate day, Long b) {
-        BigDecimal v = jdbc.sql("""
-                SELECT coalesce(-sum(amount), 0) FROM party_ledger
-                WHERE side = 'CUSTOMER' AND doc_type = 'MT' AND occurred_at >= :f AND occurred_at < :t
-                  AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b)""")
-                .param("f", Timestamp.from(day.atStartOfDay(TASHKENT).toInstant()))
-                .param("t", Timestamp.from(day.plusDays(1).atStartOfDay(TASHKENT).toInstant()))
-                .param("b", b)
-                .query(BigDecimal.class).single();
-        return DirectorHome.m(v);
+    /** Bugun kelgan pul (MT) hisob turi boʻyicha: CASH — naqd, BANK — bank, TERMINAL — karta; jami — shu uchalasining yigʻindisi. */
+    private record Split(Money cash, Money bank, Money card) {
+        Money total() {
+            return cash.plus(bank).plus(card);
+        }
     }
 
-    /** Bugun kelgan pul (MT) hisob turi boʻyicha: CASH — naqd, BANK — bank, TERMINAL — karta. */
-    private Collected collectedBy(LocalDate day, Long b) {
-        record Split(BigDecimal cash, BigDecimal bank, BigDecimal card) {}
-        Split s = jdbc.sql("""
+    private Split collectedBy(LocalDate day, Long b) {
+        return jdbc.sql("""
                 SELECT coalesce(-sum(l.amount) FILTER (WHERE a.kind = 'CASH'), 0) AS cash,
                        coalesce(-sum(l.amount) FILTER (WHERE a.kind = 'BANK'), 0) AS bank,
                        coalesce(-sum(l.amount) FILTER (WHERE a.kind = 'TERMINAL'), 0) AS card
@@ -299,8 +299,9 @@ public class TvScreens {
                 .param("f", Timestamp.from(day.atStartOfDay(TASHKENT).toInstant()))
                 .param("t", Timestamp.from(day.plusDays(1).atStartOfDay(TASHKENT).toInstant()))
                 .param("b", b)
-                .query(Split.class).single();
-        return new Collected(DirectorHome.m(s.cash()).toString(), DirectorHome.m(s.bank()).toString(), DirectorHome.m(s.card()).toString());
+                .query((rs, n) -> new Split(DirectorHome.m(rs.getBigDecimal(1)), DirectorHome.m(rs.getBigDecimal(2)),
+                        DirectorHome.m(rs.getBigDecimal(3))))
+                .single();
     }
 
     /** Bugungi (bekor qilinmagan) reyslar manzillari: yetkazildi (toʻliq / qisman) / jami; yoʻldagi haydovchilar. */
