@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { Send, Trash2, TriangleAlert } from "lucide-react-native";
 import { useT } from "../i18n";
-import { claimOrphans } from "../lib/auth";
-import { discardOrphanItems, orphansCount, subscribe } from "../lib/queue";
+import { claimOrphans, discardOrphans } from "../lib/auth";
+import { orphansCount, subscribe } from "../lib/queue";
 import { useTheme } from "./theme-context";
 import { Btn, v2text } from "./v2";
 
@@ -45,7 +45,7 @@ export function OrphansBanner() {
   const discard = () =>
     Alert.alert(t("orphans.confirmTitle"), t("orphans.confirmBody", { count }), [
       { text: t("orphans.cancel"), style: "cancel" },
-      { text: t("orphans.discard"), style: "destructive", onPress: () => void run("discard", discardOrphanItems) },
+      { text: t("orphans.discard"), style: "destructive", onPress: () => void run("discard", discardOrphans) },
     ]);
 
   return (

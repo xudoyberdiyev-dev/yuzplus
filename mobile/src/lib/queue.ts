@@ -2,7 +2,8 @@ import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
 import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, wipeLocal, type LocalIo, type OrphanTarget } from "./owned-list";
-import { isQueueFile, type OwnerAccess } from "./owner-core";
+import { atomicIo, type RawFs } from "./local-io";
+import { isQueueFile, TMP_SUFFIX, type OwnerAccess } from "./owner-core";
 import { hasPendingFor, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
 import { getMe } from "./session";
 import { addDriverExpense, addExpense, deliver, partial, postPoint, undeliver, uploadDriverPhoto, uploadPhoto, uploadReceipt } from "./trips";
@@ -26,20 +27,30 @@ export async function currentEmployee(): Promise<number | null> {
   }
 }
 
-export async function readJson<T>(name: string, fallback: T): Promise<T> {
-  try {
+const documentFs: RawFs = {
+  async readText(name) {
     const f = new File(Paths.document, name);
-    return f.exists ? (JSON.parse(await f.text()) as T) : fallback;
-  } catch {
-    return fallback;
-  }
+    return f.exists ? await f.text() : null;
+  },
+  async writeText(name, text) {
+    await new File(Paths.document, name).write(text);
+  },
+  async moveOver(from, to) {
+    await new File(Paths.document, from).move(new File(Paths.document, to), { overwrite: true });
+  },
+};
+
+/** Hujjatlar papkasidagi JSON fayllar: atomik yozish, oʻqishda «yoʻq / buzilgan / qiymat» ajratiladi. */
+export const localIo: LocalIo = atomicIo(documentFs);
+
+/** Yoʻq yoki buzilgan — {@code fallback}. */
+export function readJson<T>(name: string, fallback: T): Promise<T> {
+  return localIo.read(name, fallback).catch(() => fallback);
 }
 
-export async function writeJson(name: string, value: unknown): Promise<void> {
-  await new File(Paths.document, name).write(JSON.stringify(value));
+export function writeJson(name: string, value: unknown): Promise<void> {
+  return localIo.write(name, value);
 }
-
-export const localIo: LocalIo = { read: readJson, write: writeJson };
 
 /** Xatolar roʻyxatida ega yozuvning oʻzida yoki (oldingi versiyada) amal ichida. */
 const failedOwner: OwnerAccess<Failed> = {
@@ -92,9 +103,11 @@ export function reloadQueue(): void {
 export async function wipeQueue(): Promise<void> {
   // Yozish navbatida (serial): oldin boshlangan save/rewrite tugaydi va oʻchirilgan faylni qayta tiklamaydi
   await wipeLocal(localIo, [queue, failed], () => {
-    for (const entry of new Directory(Paths.document).list()) {
-      if (entry instanceof File && isQueueFile(entry.name) && entry.name !== "chat-navbat.json") entry.delete();
-    }
+    const files = new Directory(Paths.document)
+      .list()
+      .filter((e): e is File => e instanceof File && isQueueFile(e.name) && !e.name.startsWith("chat-navbat.json"));
+    // Avval oraliq nusxalar: oraliqda uzilsa ham asosiy fayl yoʻq boʻlganda eski holat ulardan tiklanmasin
+    for (const f of [...files.filter((f) => f.name.endsWith(TMP_SUFFIX)), ...files.filter((f) => !f.name.endsWith(TMP_SUFFIX))]) f.delete();
   }).catch(() => undefined); // papka oʻqilmadi
   notify();
 }
@@ -180,9 +193,12 @@ export async function claimOrphanItems(targets: readonly OrphanTarget[]): Promis
   return n;
 }
 
-/** «Oʻchirish»: egasiz yozuvlar va ularning rasmlari telefondan oʻchiriladi. */
-export async function discardOrphanItems(): Promise<void> {
-  const removed = await discardOrphans(localIo);
+/**
+ * «Oʻchirish»: egasiz yozuvlar va ularning rasmlari telefondan oʻchiriladi. {@code targets} roʻyxatlarida bor
+ * (allaqachon navbatga olingan) yozuvlarning rasmlariga tegilmaydi.
+ */
+export async function discardOrphanItems(targets: readonly OrphanTarget[]): Promise<void> {
+  const removed = await discardOrphans(localIo, targets);
   for (const [file, items] of Object.entries(removed)) {
     if (!Array.isArray(items)) continue;
     for (const it of items) {
@@ -255,14 +271,19 @@ export async function flush(): Promise<void> {
         if (e instanceof ApiError && e.problem.status === 401) return "stop"; // sessiya tugagan — egasi qayta kirguncha qoladi
         if (!alive()) return "stop";
         // Rad etilgan yozuv avval xatolar fayliga yoziladi, keyin navbatdan chiqadi (oraliqda ilova yopilsa yoʻqolmaydi)
-        await failed.append(
+        const kept = await failed.append(
           { action: next, detail: e instanceof ApiError ? (e.problem.detail ?? e.problem.code ?? String(e.problem.status)) : String(e), employeeId: next.employeeId },
           (f) => f.action.id,
+          alive, // shu orada chiqishda tozalangan boʻlsa — xatolar fayli qayta yaratilmaydi, yozuv navbatdan ham chiqmaydi
         );
+        if (!kept) return "stop";
       }
       changed = true;
       return "done";
-    }, removeFiles); // serverga yetgan yozuv navbatdan id boʻyicha chiqadi (qayta oʻqilgan boʻlsa ham), rasmlari — shundan KEYIN
+    }, {
+      removed: removeFiles, // serverga yetgan yozuv navbatdan id boʻyicha chiqadi (qayta oʻqilgan boʻlsa ham), rasmlari — shundan KEYIN
+      switched: reloadQueue, // boshqa xodim kirgan — xatolar roʻyxati ham qayta saralanadi
+    });
     await failed.save();
   } catch {
     // fayl yozilmadi — keyingi urinishda

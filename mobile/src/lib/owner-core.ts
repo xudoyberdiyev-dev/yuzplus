@@ -64,7 +64,11 @@ export const ORPHANS_TEMP = "navbat-egasiz-yangi.json";
 /** Mahalliy navbat fayllari (aniq chiqishda tasdiq bilan oʻchiriladi). */
 export const LOCAL_QUEUE_FILES = ["oflayn-navbat.json", "oflayn-xatolar.json", "chat-navbat.json", ORPHANS_FILE, ORPHANS_TEMP] as const;
 
-/** Hujjatlar papkasidagi fayl navbat fayllaridan birimi (JSON yoki navbatdagi rasm). */
+/** Atomik yozishda yangi holat avval shu qoʻshimchali faylga yoziladi, keyin asosiy fayl oʻrniga koʻchiriladi. */
+export const TMP_SUFFIX = ".yangi";
+
+/** Hujjatlar papkasidagi fayl navbat fayllaridan birimi (JSON, uning oraliq nusxasi yoki navbatdagi rasm). */
 export function isQueueFile(name: string): boolean {
-  return (LOCAL_QUEUE_FILES as readonly string[]).includes(name) || /^navbat-.*\.jpg$/.test(name);
+  const base = name.endsWith(TMP_SUFFIX) ? name.slice(0, -TMP_SUFFIX.length) : name;
+  return (LOCAL_QUEUE_FILES as readonly string[]).includes(base) || /^navbat-.*\.jpg$/.test(name);
 }

@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, serial, SessionGoneError, wipeLocal, type LocalIo } from "./owned-list.ts";
+import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, serial, SessionGoneError, wipeLocal, type LocalIo, type ReadResult } from "./owned-list.ts";
 import { FORMAT_MARKER, ORPHANS_FILE, ORPHANS_TEMP, type OwnerAccess } from "./owner-core.ts";
+import { atomicIo } from "./local-io.ts";
+import { textFs } from "./text-fs.testing.ts";
 
 type Item = { id: string; kind: string; employeeId?: number };
 
@@ -10,6 +12,9 @@ function memoryIo(files: Record<string, unknown> = {}): LocalIo & { files: Recor
     files,
     async read<T>(name: string, fallback: T): Promise<T> {
       return name in files ? (structuredClone(files[name]) as T) : fallback;
+    },
+    async inspect<T>(name: string): Promise<ReadResult<T>> {
+      return name in files ? { state: "ok", value: structuredClone(files[name]) as T } : { state: "missing" };
     },
     async write(name: string, value: unknown): Promise<void> {
       files[name] = structuredClone(value);
@@ -215,6 +220,11 @@ function slowIo(files: Record<string, unknown> = {}): LocalIo & { files: Record<
       await tick();
       return v;
     },
+    async inspect<T>(name: string): Promise<ReadResult<T>> {
+      const v = await io.inspect<T>(name);
+      await tick();
+      return v;
+    },
     async write(name: string, value: unknown): Promise<void> {
       await tick();
       await io.write(name, value);
@@ -328,6 +338,10 @@ function yieldingIo(files: Record<string, unknown> = {}): LocalIo & { files: Rec
     async read<T>(name: string, fallback: T): Promise<T> {
       await new Promise((r) => setTimeout(r, 1));
       return name in files ? (structuredClone(files[name]) as T) : fallback;
+    },
+    async inspect<T>(name: string): Promise<ReadResult<T>> {
+      await new Promise((r) => setTimeout(r, 1));
+      return name in files ? { state: "ok", value: structuredClone(files[name]) as T } : { state: "missing" };
     },
     async write(name: string, value: unknown): Promise<void> {
       await new Promise((r) => setTimeout(r, 1));
@@ -472,7 +486,7 @@ describe("navbatdagi rasmlar navbat fayli qayta yozilgandan KEYIN oʻchiriladi",
     p.state.me = 1;
     await p.list.add({ id: "a", kind: "photo" });
     const seen: { id: string; file: unknown }[] = [];
-    await drain(p.list, p.me, (x) => x.id, async () => "done", (x) => seen.push({ id: x.id, file: structuredClone(io.files[QF]) }));
+    await drain(p.list, p.me, (x) => x.id, async () => "done", { removed: (x) => seen.push({ id: x.id, file: structuredClone(io.files[QF]) }) });
     assert.deepEqual(seen, [{ id: "a", file: [] }]);
   });
 
@@ -483,7 +497,7 @@ describe("navbatdagi rasmlar navbat fayli qayta yozilgandan KEYIN oʻchiriladi",
     await p.list.add({ id: "a", kind: "photo" });
     io.failWrite = (name) => name === QF;
     const removed: string[] = [];
-    await assert.rejects(drain(p.list, p.me, (x) => x.id, async () => "done", (x) => removed.push(x.id)));
+    await assert.rejects(drain(p.list, p.me, (x) => x.id, async () => "done", { removed: (x) => removed.push(x.id) }));
     assert.deepEqual(removed, []);
   });
 });
@@ -564,5 +578,115 @@ describe("egasizlar fayli: yangi holat avval xavfsiz yoziladi", () => {
   it("asosiy fayl yoʻq (chiqishda oʻchirilgan) — qolib ketgan oraliq fayl egasizlarni tiklamaydi", async () => {
     const io = memoryIo({ [ORPHANS_TEMP]: { [QF]: [{ id: "a" }] } });
     assert.equal(await orphanCount(io), 0);
+  });
+});
+
+// 4-tekshiruv
+describe("egasizlar asosiy fayli buzilgan (real oʻqish kabi: JSON xato)", () => {
+  it("«yoʻq» deb hisoblanmaydi — oraliq fayldan tiklanadi va keyingi yozish eskilarini oʻchirmaydi", async () => {
+    const fs = textFs({
+      [FORMAT_MARKER]: JSON.stringify({ [QF]: 1 }),
+      [ORPHANS_FILE]: '{"oflayn-navbat.json":[{"id":"a"', // buzilgan, oraliq nusxasi yoʻq
+      [ORPHANS_TEMP]: JSON.stringify({ [QF]: [{ id: "a", kind: "deliver" }] }),
+      "chat-navbat.json": JSON.stringify([{ id: "c", kind: "chat" }]),
+    });
+    const io = atomicIo(fs);
+    assert.equal(await orphanCount(io), 1);
+    const chat = phone(io, "chat-navbat.json");
+    await chat.list.load(); // sessiyasiz koʻchirish — egasizlar faylini qayta yozadi
+    assert.deepEqual(JSON.parse(fs.files[ORPHANS_FILE]), { [QF]: [{ id: "a", kind: "deliver" }], "chat-navbat.json": [{ id: "c", kind: "chat" }] });
+  });
+
+  it("haqiqatan yoʻq — boʻsh (qolib ketgan oraliq fayl tiklanmaydi)", async () => {
+    const io = atomicIo(textFs({ [ORPHANS_TEMP]: JSON.stringify({ [QF]: [{ id: "a" }] }) }));
+    assert.equal(await orphanCount(io), 0);
+  });
+});
+
+describe("«Oʻchirish»: navbatga allaqachon olingan yozuvlarning fayllari saqlanadi", () => {
+  it("qabul qilish egasizlardan chiqarishdan oldin uzilgan boʻlsa — yozuv navbatda qoladi, fayllari qaytarilmaydi", async () => {
+    const io = yieldingIo({
+      [FORMAT_MARKER]: { [QF]: 1 },
+      [ORPHANS_FILE]: { [QF]: [{ id: "a", kind: "photo" }], "chat-navbat.json": [{ id: "c", kind: "chat" }] },
+    });
+    const p = phone(io);
+    p.state.me = 7;
+    const target = orphanTarget(p.list, (x) => x.id);
+    io.failWrite = (name) => name === ORPHANS_TEMP || name === ORPHANS_FILE;
+    await assert.rejects(claimOrphans(io, [target])); // navbatga yozildi, egasizlardan chiqarilmadi — ilova yopildi
+    io.failWrite = undefined;
+    const removed = await discardOrphans(io, [target]);
+    assert.deepEqual(removed, { [QF]: [], "chat-navbat.json": [{ id: "c", kind: "chat" }] }, "navbatdagi yozuvning fayllari oʻchirilmaydi");
+    assert.equal(await orphanCount(io), 0);
+    assert.deepEqual((io.files[QF] as Item[]).map((x) => x.id), ["a"]);
+  });
+
+  it("boshqa xodim navbatidagi (begona) yozuv ham himoyalanadi", async () => {
+    const io = memoryIo({
+      [FORMAT_MARKER]: { [QF]: 1 },
+      [QF]: [{ id: "a", kind: "photo", employeeId: 8 }],
+      [ORPHANS_FILE]: { [QF]: [{ id: "a", kind: "photo" }] },
+    });
+    const p = phone(io);
+    assert.deepEqual(await discardOrphans(io, [orphanTarget(p.list, (x) => x.id)]), { [QF]: [] });
+  });
+
+  it("koʻchirish uzilib, keyin sessiya bilan navbatga bogʻlangan yozuvlar egasizlar faylidan chiqariladi", async () => {
+    const io = yieldingIo({ [QF]: [{ id: "a", kind: "photo" }] });
+    io.failWrite = (name) => name === QF; // sessiyasiz: egasizlar yozildi, navbat va belgi — yoʻq
+    const first = phone(io);
+    await assert.rejects(first.list.load());
+    assert.equal(await orphanCount(io), 1);
+    io.failWrite = undefined;
+    const second = phone(io);
+    second.state.me = 7;
+    assert.deepEqual((await second.list.load()).map((x) => x.id), ["a"]);
+    assert.equal(await orphanCount(io), 0, "endi egasiz emas");
+    assert.deepEqual(await discardOrphans(io, [orphanTarget(second.list, (x) => x.id)]), {});
+  });
+});
+
+describe("chiqishda tozalangandan keyin xatolar fayli qayta yaratilmaydi", () => {
+  it("append «tirik» emas boʻlsa yozmaydi (yozish navbatida qayta tekshiriladi)", async () => {
+    const io = yieldingIo({ [FORMAT_MARKER]: { [QF]: 1, [FF]: 1 } });
+    const p = phone(io);
+    p.state.me = 7;
+    const failed = new OwnedList<Rejected>(io, FF, p.me, rejectedOwner);
+    await failed.load();
+    await p.list.add({ id: "a", kind: "deliver" });
+    let appended: boolean | undefined;
+    await drain(p.list, p.me, (x) => x.id, async (x, alive) => {
+      const wiped = wipeLocal(io, [p.list, failed], async () => {
+        delete io.files[QF];
+        delete io.files[FF];
+      }); // chiqish (tasdiq bilan) rad javobi kelgan paytda
+      appended = await failed.append({ action: x, detail: "409", employeeId: x.employeeId }, (f) => f.action.id, alive);
+      await wiped;
+      return appended ? "done" : "stop";
+    });
+    assert.equal(appended, false);
+    assert.equal(FF in io.files, false, "xatolar fayli qayta yaratilmadi");
+  });
+});
+
+describe("drain boshqa xodimni koʻrsa", () => {
+  it("bogʻliq roʻyxatlar ham qayta saralanadi (switched)", async () => {
+    const io = memoryIo({ [FORMAT_MARKER]: { [QF]: 1, [FF]: 1 } });
+    const p = phone(io);
+    p.state.me = 7;
+    const failed = new OwnedList<Rejected>(io, FF, p.me, rejectedOwner);
+    await failed.load();
+    await p.list.add({ id: "a", kind: "deliver" });
+    p.state.me = 8; // reload'siz B kirdi
+    let switched = 0;
+    await drain(p.list, p.me, (x) => x.id, async () => "done", {
+      switched: () => {
+        switched++;
+        failed.reset();
+      },
+    });
+    assert.equal(switched, 1);
+    assert.equal(failed.loadedFor, null);
+    assert.deepEqual((io.files[QF] as Item[]).map((x) => x.id), ["a"], "A yozuvi B nomidan yuborilmadi");
   });
 });

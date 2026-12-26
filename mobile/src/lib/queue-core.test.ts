@@ -128,6 +128,7 @@ describe("navbat + sendExpense: chek yiqildi → kirish (reload) → qayta yubor
     const files: Record<string, unknown> = { [FORMAT_MARKER]: { "oflayn-navbat.json": 1 } };
     const io: LocalIo = {
       read: async <T,>(n: string, f: T) => (n in files ? (structuredClone(files[n]) as T) : f),
+      inspect: async <T,>(n: string) => (n in files ? { state: "ok" as const, value: structuredClone(files[n]) as T } : { state: "missing" as const }),
       write: async (n: string, v: unknown) => void (files[n] = structuredClone(v)),
     };
     const me = async () => 7;

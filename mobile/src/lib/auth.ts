@@ -8,7 +8,7 @@ import type { components } from "./api-schema";
 import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
 import { unregisterPush } from "./push";
 import { flushChat, outboxOrphanTarget, reloadOutbox, unsentChatCount, wipeOutbox } from "./chat";
-import { claimOrphanItems, queueOrphanTargets, reloadQueue, unsentQueueCount, wipeQueue } from "./queue";
+import { claimOrphanItems, discardOrphanItems, queueOrphanTargets, reloadQueue, unsentQueueCount, wipeQueue } from "./queue";
 
 // Mobil kirish (M2): POST /api/mobile/auth/login → qurilma tokeni (faqat haydovchi). Keyin ilovada PIN.
 export type { LoginErrorKind };
@@ -42,6 +42,11 @@ export async function claimOrphans(): Promise<number> {
   const n = await claimOrphanItems([...queueOrphanTargets, outboxOrphanTarget]);
   void flushChat();
   return n;
+}
+
+/** Banner «Oʻchirish»: egasizlar oʻchiriladi; navbatga allaqachon olinganlarining (har qanday xodim) rasmlari saqlanadi. */
+export function discardOrphans(): Promise<void> {
+  return discardOrphanItems([...queueOrphanTargets, outboxOrphanTarget]);
 }
 
 /**
