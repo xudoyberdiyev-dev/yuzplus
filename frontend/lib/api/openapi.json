@@ -45691,13 +45691,16 @@
             "enum" : [ "ALL", "SELECTED" ]
           },
           "bodyLatn" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 1000
           },
           "bodyRu" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 1000
           },
           "companyIds" : {
             "type" : "array",
+            "description" : "Faqat «Tanlangan kompaniyalar»",
             "items" : {
               "type" : "integer",
               "format" : "int64"
@@ -45707,7 +45710,8 @@
             "type" : "boolean"
           },
           "draft" : {
-            "type" : "boolean"
+            "type" : "boolean",
+            "description" : "true — qoralama (ERP’da koʻrinmaydi)"
           },
           "endsAt" : {
             "type" : "string",
@@ -45715,20 +45719,23 @@
           },
           "startsAt" : {
             "type" : "string",
-            "format" : "date-time"
+            "format" : "date-time",
+            "description" : "Boʻsh — «Darhol»"
           },
           "titleLatn" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 120
           },
           "titleRu" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 120
           },
           "tone" : {
             "type" : "string",
             "enum" : [ "INFO", "WARNING", "DANGER" ]
           }
         },
-        "required" : [ "audience", "bodyLatn", "bodyRu", "companyIds", "dismissible", "draft", "endsAt", "startsAt", "titleLatn", "titleRu", "tone" ]
+        "required" : [ "audience", "bodyLatn", "dismissible", "draft", "endsAt", "titleLatn", "tone" ]
       },
       "NewBillingInvoice" : {
         "type" : "object",

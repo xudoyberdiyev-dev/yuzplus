@@ -20396,16 +20396,21 @@ export interface components {
             /** @enum {string} */
             audience: "ALL" | "SELECTED";
             bodyLatn: string;
-            bodyRu: string;
-            companyIds: number[];
+            bodyRu?: string;
+            /** @description Faqat «Tanlangan kompaniyalar» */
+            companyIds?: number[];
             dismissible: boolean;
+            /** @description true — qoralama (ERP’da koʻrinmaydi) */
             draft: boolean;
             /** Format: date-time */
             endsAt: string;
-            /** Format: date-time */
-            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Boʻsh — «Darhol»
+             */
+            startsAt?: string;
             titleLatn: string;
-            titleRu: string;
+            titleRu?: string;
             /** @enum {string} */
             tone: "INFO" | "WARNING" | "DANGER";
         };
