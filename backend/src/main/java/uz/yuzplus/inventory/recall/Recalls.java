@@ -42,6 +42,9 @@ import uz.yuzplus.shared.security.Actor;
 @Service
 class Recalls {
 
+    /** Bir mahsulotga rekolkatsiyalar navbati; kalit kompaniya sxemasi bilan (V162) — boshqa kompaniya kutmaydi. */
+    static final String RECALL_LOCK_KEY = "hashtextextended('batch_recall:' || :p, 0) # yuzplus_lock_salt()";
+
     private final JdbcClient jdbc;
     private final ZoneTransfers zoneTransfers;
     private final DocumentSequenceService numbers;
@@ -157,7 +160,7 @@ class Recalls {
         String product = jdbc.sql("SELECT name FROM product WHERE id = :p").param("p", productId).query(String.class).optional()
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         // Bir mahsulotga parallel ikki rekolkatsiya — navbat bilan (takror 409 boʻlsin, unique xatosi emas)
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('batch_recall'), hashtext(:p))").param("p", String.valueOf(productId))
+        jdbc.sql("SELECT pg_advisory_xact_lock(" + RECALL_LOCK_KEY + ")").param("p", productId)
                 .query((rs, n) -> 1).list();
         String typed = input.toUpperCase(Locale.ROOT);
         record Found(long id, String number) {}
