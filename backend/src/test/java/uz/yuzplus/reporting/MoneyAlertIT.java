@@ -452,4 +452,188 @@ class MoneyAlertIT {
         assertThat(alerts.scan(Instant.now())).isZero();
         assertThat(count(b)).isZero();
     }
+
+    // ===== AI2-2: notoʻgʻri narx (PRICE_OFF) va toʻlov tarixi =====
+
+    private long typeId(String code) {
+        return jdbc.sql("SELECT id FROM price_type WHERE code = :c").param("c", code).query(Long.class).single();
+    }
+
+    private long product(String name) {
+        return jdbc.sql("INSERT INTO product (unit_id, code, name) SELECT id, :c, :n FROM unit ORDER BY id LIMIT 1 RETURNING id")
+                .param("c", String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999)))
+                .param("n", name)
+                .query(Long.class).single();
+    }
+
+    /** Amaldagi narx (5 kun oldindan): mahsulot × tur × filial. */
+    private void price(long branch, long product, long type, String amount, long by) {
+        long pc = jdbc.sql("""
+                INSERT INTO price_change (number, branch_id, effective_from, created_by) VALUES (:n, :b, CURRENT_DATE - 5, :e) RETURNING id""")
+                .param("n", "NO-" + rnd()).param("b", branch).param("e", by)
+                .query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO price (product_id, price_type_id, branch_id, effective_from, amount, price_change_id)
+                VALUES (:p, :t, :b, CURRENT_DATE - 5, CAST(:a AS NUMERIC), :pc)""")
+                .param("p", product).param("t", type).param("b", branch).param("a", amount).param("pc", pc)
+                .update();
+    }
+
+    private void terms(long customer, long branch, long type) {
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, price_type_id) VALUES (:c, :b, :t)")
+                .param("c", customer).param("b", branch).param("t", type)
+                .update();
+    }
+
+    /** Yuborilgan buyurtma, bitta qator (narx turi va roʻyxat narxi bilan, chegirmasiz); qator id. */
+    private long pricedLine(long branch, long customer, long by, long product, long type, String listPrice) {
+        long w = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", branch).param("n", "Narx " + rnd())
+                .query(Long.class).single();
+        long o = jdbc.sql("""
+                INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total, created_by)
+                VALUES (:n, :b, :w, :c, CURRENT_DATE, 'DELIVERY', 'TRANSFER', 'DRAFT', 0, :e) RETURNING id""")
+                .param("n", "BY-NRX-" + rnd()).param("b", branch).param("w", w).param("c", customer).param("e", by)
+                .query(Long.class).single();
+        long line = jdbc.sql("""
+                INSERT INTO sales_order_line (order_id, line_no, product_id, qty, price, discount_pct, list_price, price_type_id)
+                VALUES (:o, 1, :p, 2, CAST(:lp AS NUMERIC), 0, CAST(:lp AS NUMERIC), :t) RETURNING id""")
+                .param("o", o).param("p", product).param("lp", listPrice).param("t", type)
+                .query(Long.class).single();
+        jdbc.sql("UPDATE sales_order SET status = 'QUEUED', submitted_at = now() WHERE id = :o").param("o", o).update();
+        return line;
+    }
+
+    private record PriceRow(String reason, String amount, String pct) {}
+
+    private PriceRow priceRow(long branch, long line) {
+        return jdbc.sql("SELECT reason, amount, pct FROM money_alert WHERE branch_id = :b AND kind = 'PRICE_OFF' AND ref_key = :k")
+                .param("b", branch).param("k", "line:" + line)
+                .query((rs, i) -> new PriceRow(rs.getString("reason"), rs.getBigDecimal("amount") == null ? null : rs.getBigDecimal("amount").toPlainString(),
+                        rs.getBigDecimal("pct") == null ? null : rs.getBigDecimal("pct").stripTrailingZeros().toPlainString()))
+                .optional().orElse(null);
+    }
+
+    /**
+     * Notoʻgʻri narx: (1) narx turi mijozga biriktirilganidan boshqa; (2) narx amaldagidan 5 % dan KOʻP farq qiladi (aynan 5 % — yoʻq);
+     * mijoz turida narx boʻlmasa bazaviy tur — toʻgʻri; bir qator — bir marta; filial devori; ruxsatsiz — 403; chegirma/narx holati yopilmaydi.
+     */
+    @Test
+    void priceOffRule() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            long other = branch();
+            long who = employee("OPERATOR", b, "Operator narx");
+            long base = typeId("BASE");
+            long sale = typeId("SALE");
+            long cust = customer("Dorixona Narx " + rnd());
+            terms(cust, b, sale);
+            long p = product("Ibuprofen " + rnd());
+            price(b, p, base, "1000.00", who);
+            price(b, p, sale, "900.00", who);
+            // Mijoz turida narxi yoʻq mahsulot — tizim bazaviy narxni oladi (toʻgʻri, holat emas)
+            long onlyBase = product("Analgin " + rnd());
+            price(b, onlyBase, base, "500.00", who);
+
+            long ok = pricedLine(b, cust, who, p, sale, "900.00");
+            long wrongType = pricedLine(b, cust, who, p, base, "1000.00");
+            long atLimit = pricedLine(b, cust, who, p, sale, "945.00");
+            long over = pricedLine(b, cust, who, p, sale, "946.00");
+            long both = pricedLine(b, cust, who, p, base, "800.00");
+            long fallback = pricedLine(b, cust, who, onlyBase, base, "500.00");
+            // Mijozga tur biriktirilmagan — bazaviy kutiladi: boshqa tur — holat
+            long plain = customer("Dorixona Oddiy " + rnd());
+            long plainLine = pricedLine(b, plain, who, p, sale, "900.00");
+
+            // Boshqa filial: oʻz holati
+            long whoOther = employee("OPERATOR", other, "Operator boshqa");
+            long otherCust = customer("Dorixona Sergeli " + rnd());
+            terms(otherCust, other, sale);
+            long po = product("Sitramon " + rnd());
+            price(other, po, base, "300.00", whoOther);
+            price(other, po, sale, "280.00", whoOther);
+            long otherLine = pricedLine(other, otherCust, whoOther, po, base, "300.00");
+
+            Instant now = Instant.now();
+            alerts.scan(now);
+            alerts.scan(now.plusSeconds(60));
+
+            assertThat(priceRow(b, ok)).isNull();
+            assertThat(priceRow(b, atLimit)).isNull();
+            assertThat(priceRow(b, fallback)).isNull();
+            // Tur boshqa: summa — kutilgan tur narxidan farq × miqdor (2 × 100)
+            assertThat(priceRow(b, wrongType)).isEqualTo(new PriceRow("TYPE", "200.00", null));
+            // 946 / 900: 5,11 % > 5 %; summa 2 × 46
+            assertThat(priceRow(b, over)).isEqualTo(new PriceRow("PRICE", "92.00", "5.11"));
+            // Bazaviy tur (1000) dan 20 % past va tur ham boshqa
+            assertThat(priceRow(b, both)).isEqualTo(new PriceRow("TYPE_PRICE", "200.00", "20"));
+            assertThat(priceRow(b, plainLine)).isEqualTo(new PriceRow("TYPE", "200.00", null));
+            assertThat(priceRow(other, otherLine)).isEqualTo(new PriceRow("TYPE", "40.00", null));
+            // Bir qator — bir marta (qayta tekshiruvda ham)
+            assertThat(jdbc.sql("SELECT count(*) FROM money_alert WHERE branch_id = :b AND kind = 'PRICE_OFF'").param("b", b)
+                    .query(Integer.class).single()).isEqualTo(4);
+
+            // Chegirma va narx holatlari yopilmaydi (V203 qoʻriqchisi)
+            long priceId = jdbc.sql("SELECT id FROM money_alert WHERE ref_key = :k").param("k", "line:" + over).query(Long.class).single();
+            assertThatThrownBy(() -> jdbc.sql("UPDATE money_alert SET closed_at = now() WHERE id = :id").param("id", priceId).update())
+                    .hasMessageContaining("money_alert");
+            assertThatThrownBy(() -> jdbc.sql("UPDATE money_alert SET reason = 'TYPE' WHERE id = :id").param("id", priceId).update())
+                    .hasMessageContaining("money_alert");
+
+            Session director = loginAs("DIRECTOR", b);
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + b).param("kind", "PRICE_OFF").cookie(director.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(4))
+                    .andExpect(jsonPath("$.newByKind.PRICE_OFF").value(4))
+                    .andExpect(jsonPath("$.items[?(@.reason == 'PRICE')].pct").value(Matchers.contains("5.11")))
+                    .andExpect(jsonPath("$.items[?(@.reason == 'PRICE')].productName").value(Matchers.contains(Matchers.startsWith("Ibuprofen"))))
+                    .andExpect(jsonPath("$.items[?(@.reason == 'PRICE')].subjectName").value(Matchers.contains(Matchers.startsWith("Dorixona Narx"))));
+
+            // Filial devori: oʻz filiali xodimi boshqa filialning narx holatini koʻrmaydi
+            Session branchOnly = loginAs(TestRoles.copy(jdbc, "T_OPERATOR_ALERTS2", "OPERATOR", "alerts.money"), b);
+            mvc.perform(get("/api/money-alerts").param("kind", "PRICE_OFF").param("status", "ALL").cookie(branchOnly.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(4))
+                    .andExpect(jsonPath("$.items[?(@.branchId == " + other + ")]").isEmpty());
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + other).param("kind", "PRICE_OFF").cookie(branchOnly.cookie()))
+                    .andExpect(status().isNotFound());
+
+            // Ruxsatsiz — 403
+            Session manager = loginAs("BRANCH_MANAGER", b);
+            mvc.perform(get("/api/money-alerts").param("kind", "PRICE_OFF").cookie(manager.cookie())).andExpect(status().isForbidden());
+        });
+    }
+
+    /** Toʻlov tarixi: oxirgi 180 kunda yopilgan hujjatlardan kechikib yopilganlari; 180 kundan eski va ochiqlari hisobga kirmaydi. */
+    @Test
+    void paymentHistoryShare() throws Exception {
+        withFeatures(() -> {
+            long b = branch();
+            LocalDate today = LocalDate.now(TASHKENT);
+            long cust = customer("Dorixona Tarix " + rnd());
+            debt(b, cust, "1000.00", today.minusDays(45), "SV-H1-" + rnd());
+            // Kech yopilgan (muddat 50 kun oldin, toʻlov bugun)
+            long late = debt(b, cust, "300.00", today.minusDays(50), "SV-H2-" + rnd());
+            pay(b, cust, "300.00", late);
+            // Oʻz vaqtida yopilgan (muddat 10 kundan keyin)
+            long onTime = debt(b, cust, "200.00", today.plusDays(10), "SV-H3-" + rnd());
+            pay(b, cust, "200.00", onTime);
+            // 180 kundan oldin yopilgan — hisobga kirmaydi
+            long old = debt(b, cust, "100.00", today.minusDays(300), "SV-H4-" + rnd());
+            jdbc.sql("""
+                    INSERT INTO party_ledger (occurred_at, branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number, applies_doc_type, applies_doc_id)
+                    VALUES (now() - INTERVAL '200 days', :b, :c, 'CUSTOMER', -100, 'MT', :id, :n, 'SALE', :ai)""")
+                    .param("b", b).param("c", cust).param("id", ThreadLocalRandom.current().nextLong(1_000_000, 900_000_000))
+                    .param("n", "MT-" + rnd()).param("ai", old)
+                    .update();
+            alerts.scan(Instant.now());
+
+            Session director = loginAs("DIRECTOR", b);
+            mvc.perform(get("/api/money-alerts").param("branchId", "" + b).param("kind", "DEBT_OVERDUE").cookie(director.cookie()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].closedTotal").value(2))
+                    .andExpect(jsonPath("$.items[0].lateClosed").value(1))
+                    .andExpect(jsonPath("$.items[0].reason").value(Matchers.nullValue()));
+        });
+    }
 }

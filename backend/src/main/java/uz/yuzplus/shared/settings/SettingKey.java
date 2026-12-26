@@ -50,6 +50,8 @@ public enum SettingKey {
     aiCashHoldDays(Section.MONEY, Kind.DAY, Scope.DIRECTOR),
     /** AI2-1: buyurtma qatorida chegirma shu foizdan kam boʻlmasa — «Katta chegirma» ogohlantirishi (standart 10). */
     aiDiscountPct(Section.MONEY, Kind.NPCT, Scope.DIRECTOR),
+    /** AI2-2: buyurtma qatori narxi amaldagi narxdan shu foizdan koʻp farq qilsa — «Notoʻgʻri narx» ogohlantirishi (standart 5). */
+    aiPriceOffPct(Section.MONEY, Kind.NPCT, Scope.DIRECTOR),
     /** Q12-5: ishga kelish vaqti, kun boshidan daqiqa (08:00 = 480) — xodimlar hisoboti uchun. */
     workStart(Section.STAFF, Kind.TIME, Scope.DIRECTOR),
     /** Q12-5: kechikish ruxsati, daqiqa (standart 10). */
