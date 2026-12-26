@@ -119,8 +119,7 @@ class CashShortages {
                        e.full_name AS cashier, d.expected, d.counted, d.diff, d.note, d.status
                 FROM cash_day_close d JOIN money_account a ON a.id = d.account_id JOIN branch br ON br.id = a.branch_id
                 JOIN employee e ON e.id = d.closed_by
-                WHERE d.close_date >= :from AND d.close_date < :to""" + s.where() + """
-                 ORDER BY d.close_date, br.name, a.name, d.id LIMIT :lim""")
+                WHERE d.close_date >= :from AND d.close_date < :to""" + s.where() + " ORDER BY d.close_date, br.name, a.name, d.id LIMIT :lim")
                 .params(s.params())
                 .param("from", java.sql.Date.valueOf(month.atDay(1)))
                 .param("to", java.sql.Date.valueOf(month.plusMonths(1).atDay(1)))
