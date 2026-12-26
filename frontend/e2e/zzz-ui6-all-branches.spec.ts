@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * UI-1 / UI-2 / UI-6 (egasi 16.12, «boshla» 19.12.2026):
@@ -8,19 +9,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  */
 const CEO_LOGIN = process.env.E2E_CEO_LOGIN ?? "ceo";
 const CEO_PASSWORD = "Yangi-CEO-parol-2026";
-
-function field(page: Page | Locator, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page) {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 /** Kalitni faqat shu brauzerda yoqadi (server javobini oʻzgartirib). */
 async function enableNewFeatures(page: Page) {
@@ -91,7 +79,7 @@ const ALL_PAGES = [
 
 test("UI-6: «Barcha filiallar» rejimida hamma sahifa ochiladi (400/500 va yuklanmadi xatosi yoʻq)", async ({ page }) => {
   test.setTimeout(240_000);
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.evaluate(() => localStorage.setItem("yuzplus-branch", JSON.stringify({ state: { branchId: null }, version: 0 })));
   const failures: string[] = [];
   let current = "";
@@ -111,7 +99,7 @@ test("UI-6: «Barcha filiallar» rejimida hamma sahifa ochiladi (400/500 va yukl
 
 test("UI-1/UI-2: kalit yoqilganda — soddalashtirilgan menyu, boʻlim yorliqlari, ishga tushirish roʻyxati", async ({ page }) => {
   await enableNewFeatures(page);
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" }).first();
   // Eski URL — oʻsha sahifa, «Kassa va bank» bandi faol (Pul guruhi ochiq), tepada yorliqlar
   await page.goto("/bank");
@@ -139,7 +127,7 @@ test("UI-1/UI-2: kalit yoqilganda — soddalashtirilgan menyu, boʻlim yorliqlar
 });
 
 test("UI-1: kalit oʻchiq — eski menyu toʻliq ishlaydi", async ({ page }) => {
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" }).first();
   await page.goto("/bank");
   await expect(nav.getByRole("link", { name: "Bank", exact: true })).toBeVisible();

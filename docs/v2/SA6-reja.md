@@ -45,14 +45,34 @@ qoidalar `Qoidalar.dc.html` («Audit jurnali», «Eʼlonlar va texnik ishlar», 
 ## SA6-6b (keyin)
 SA6-6 da qilinmagan, keyingi qismga qoldirilgan:
 - Eslatmalar: qabul qilmagan kompaniya administratoriga har 3 kunda, ≤ 5 marta; super admin panelida «Eslatma yuborish» tugmasi.
-- Yangi kompaniya ustasida (onboarding) amaldagi versiyalarni qabul qilish.
-- G panel («Qabul qilmaganlar»): kompaniya administratorining ismi va oxirgi kirish vaqti.
-- Hujjatni PDF sifatida yuklab olish.
-- «Qoralama» holati (eʼlon qilinmagan, tahrirlanadigan versiya).
+  **Qilinmadi — egasi qarorini kutadi** (27.12).
+- ✅ Yangi kompaniya ustasida (onboarding) amaldagi versiyalarni qabul qilish (27.12, `ish/a-sa6-6b`).
+- ✅ G panel («Qabul qilmaganlar»): kompaniya administratorining ismi va oxirgi kirish vaqti (27.12).
+- ✅ Hujjatni PDF sifatida yuklab olish (27.12).
+- ✅ «Qoralama» holati (eʼlon qilinmagan, tahrirlanadigan versiya) (27.12).
 - Bloklash hozir faqat ERP veb-oynasida (qabul oynasi); serverdagi soʻrov filtri yoʻq — egasi qarori. `/api/legal/pending` xato bersa oyna
-  chiqmaydi (fail-open) — ataylab, shu qarorga koʻra.
+  chiqmaydi (fail-open) — ataylab, shu qarorga koʻra. **Server tomon bloklash qilinmadi — egasi qarorini kutadi** (27.12).
 - Qabul kutilayotganlar: har turda amaldagi (bittasi, kuchga kirgan → bloklaydi) + qabul qilinmagan barcha rejalashtirilganlar kuchga kirish
   sanasi tartibida; ERP ularni birma-bir koʻrsatadi (tekshiruv tuzatishi, 26.12).
+
+## SA6-6b qarorlari (27.12, kichik — hisobotda)
+- **Qoralama — alohida jadval** `platform.legal_draft` (**P25**), `legal_document` ga tushmaydi: ERP qabul oynasi, «Qabul qilmaganlar» va
+  sanoqlar uni umuman koʻrmaydi (hech kimni bloklamaydi). Har turda bittagina ochiq qoralama (qisman UNIQUE indeks); maydonlar ixtiyoriy,
+  toʻliq tekshiruv (≥ 30 kun, tartib, matn) — eʼlonda. Eʼlon — bitta tranzaksiyada `legal_document` ga yozuv + qoralama shu versiyaga
+  bogʻlanadi; bogʻlangan qoralamani trigger oʻzgartirishga ham, oʻchirishga ham qoʻymaydi (TRUNCATE ham taqiq). Optimistik qulf `row_version`
+  (saqlash va eʼlon — eskirgan boʻlsa 409). Audit: `platform.legalDraftSave`, `platform.legalDraftDelete`, eʼlon — `platform.legalPublish`
+  (`draft` bilan). API: `POST/GET/PUT/DELETE /api/platform/legal/drafts[/{id}]`, `POST …/drafts/{id}/publish` (`settings.manage`).
+- **«Qabul qilmaganlar» administratori** — kompaniya «xonasi»dagi faol xodim, roli `settings.security` ruxsatli (Direktor / Bosh
+  administrator, ERP qabul oynasi bilan bir xil mezon); bir nechta boʻlsa — oxirgi kirgani. Oʻqib boʻlmasa — boʻsh (roʻyxat baribir chiqadi).
+  Vaqt — `formatDateTime` (Asia/Tashkent, dizayndagidek «16.11.2026, 09:30»).
+- **Ustada qabul** — `POST /api/platform/companies` ga `legalAccepted` (ustada koʻrsatilgan amaldagi versiyalar id’lari,
+  `GET /api/platform/legal/current`, `companies.create`). Amaldagi versiya boʻlsa majburiy: berilmasa — 400 `legal.onboardingRequired`, aynan
+  amaldagilar boʻlmasa (oraliqda yangi versiya kuchga kirgan) — 409 `legal.onboardingStale`; tekshiruv kompaniya yaratilishidan OLDIN.
+  Qabul yozuvi — mavjud `legal_acceptance` (xodim — yangi Direktor), audit `platform.legalAccept` (`onboarding: true`, kim — super admin).
+  Rejalashtirilgan versiyalar ustada qabul qilinmaydi — ERP’da odatdagidek soʻraladi.
+- **PDF** — mavjud server vositasi (OpenHTMLtoPDF, `pdf/legal-document.html`): super admin `GET /api/platform/legal/{id}/pdf?lang=uz|ru`
+  (`settings.manage` yoki `companies.create` — ustada mijozni tanishtirish uchun), ERP `GET /api/legal/{id}/pdf` (har qanday kirgan
+  foydalanuvchi, oʻz tilida; ommaviy hujjat). Qoralamaning PDF’i yoʻq.
 
 ## Ochiq savollar (egasiga)
 1. **Zanjir langari.** Baza maʼmuri trigger’ni oʻchirib, butun zanjirni qaytadan hisoblab qoʻyishi mumkin — buni faqat tashqi langar aniqlaydi

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * V1Y-5 K6: hisobotlar «Sevimlilar» (yulduzcha, serverda foydalanuvchi boʻyicha) va saqlangan filtrlar.
@@ -16,17 +17,8 @@ function field(page: Page | Locator, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("V1Y-5 K6: sevimli hisobot katalog tepasida", async ({ page }) => {
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/reports");
   const favs = page.getByRole("region", { name: "Sevimlilar" });
   await expect(page.getByRole("heading", { name: "Hisobotlar", level: 1 })).toBeVisible();
@@ -45,7 +37,7 @@ test("V1Y-5 K6: sevimli hisobot katalog tepasida", async ({ page }) => {
 });
 
 test("V1Y-5 K6: saqlangan filtr — saqlash, qoʻllash, oʻchirish", async ({ page }) => {
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/reports/sales?groupBy=CUSTOMER");
   await expect(page.getByRole("heading", { name: "Savdo", level: 1 })).toBeVisible();
   await page.getByRole("radio", { name: "Shu hafta" }).click();

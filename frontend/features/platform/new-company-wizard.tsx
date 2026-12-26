@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Apple, BrickWall, CircleCheck, type LucideIcon, Pill, Shapes, SprayCan, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Apple, BrickWall, CircleCheck, FileText, type LucideIcon, Pill, Shapes, SprayCan, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,6 +46,7 @@ import {
   type WizardStep,
 } from "./company-wizard";
 import { industryLabel, industryTemplate } from "./industry";
+import { platformLegalPdfUrl, sortCurrent, useLegalCurrent } from "./legal";
 import { PlatformPage } from "./platform-shell";
 import { Secret } from "./secret";
 
@@ -88,6 +89,9 @@ export function NewCompanyWizard() {
   const tariffs = useTariffs(me.isSuccess && allowed);
   const companies = useCompanies(me.isSuccess && allowed);
   const create = useCreateCompany();
+  // SA6-6b: amaldagi hujjat versiyalari — mijoz tanishtiriladi, kompaniya yaratilganda uning nomidan qabul qilinadi
+  const legal = useLegalCurrent(me.isSuccess && allowed);
+  const legalDocs = sortCurrent(legal.data ?? []);
 
   const [step, setStep] = useState<WizardStep>(0);
   const [form, setForm] = useState<WizardForm>(EMPTY_WIZARD);
@@ -145,8 +149,13 @@ export function NewCompanyWizard() {
       setStep((s) => (s + 1) as WizardStep);
       return;
     }
+    if (!legal.data) {
+      setErrors({ offer: "wzLegalLoadError" });
+      if (legal.isError) void legal.refetch();
+      return;
+    }
     setServerError(null);
-    const request = toRequest(form);
+    const request = { ...toRequest(form), legalAccepted: legalDocs.map((d) => d.id) };
     create.mutate(request, {
       onSuccess: (r) => {
         setCreatedName(request.name);
@@ -157,6 +166,12 @@ export function NewCompanyWizard() {
         if (err instanceof ApiError && err.code === "company.tinTaken") {
           setErrors({ tin: msg });
           setStep(0);
+          return;
+        }
+        if (err instanceof ApiError && (err.code === "legal.onboardingStale" || err.code === "legal.onboardingRequired")) {
+          setForm((f) => ({ ...f, offer: false }));
+          setErrors({ offer: msg });
+          void legal.refetch();
           return;
         }
         if (err instanceof ApiError && err.code === "company.trialDays") {
@@ -427,7 +442,46 @@ export function NewCompanyWizard() {
                       </dl>
                       {pharmaWithoutMarking(form.industry, plan) ? <Alert tone="warning" title={t("pharmaNoMarking")} /> : null}
                       <div className="flex flex-col gap-[4px]">
-                        <Checkbox label={t("wzOffer")} checked={form.offer} onChange={(v) => set("offer", v)} error={!!errors.offer} />
+                        <Checkbox
+                          label={
+                            legalDocs.length > 0
+                              ? t("wzOfferVersions", {
+                                  docs: legalDocs.map((d) => t("wzOfferDoc", { doc: t(`lgKind_${d.kind}`), v: d.version })).join(", "),
+                                })
+                              : t("wzOffer")
+                          }
+                          checked={form.offer}
+                          onChange={(v) => set("offer", v)}
+                          error={!!errors.offer}
+                        />
+                        {legalDocs.length > 0 ? (
+                          <ul className="flex flex-wrap gap-x-[16px] gap-y-[4px] pl-[24px]" data-testid="wizard-legal-docs">
+                            {legalDocs.map((d) => (
+                              <li key={d.id}>
+                                <a
+                                  href={platformLegalPdfUrl(d.id)}
+                                  target="_blank"
+                                  rel="noopener"
+                                  className="inline-flex min-h-[32px] items-center gap-[4px] text-table text-link underline-offset-2 hover:underline"
+                                >
+                                  <Icon icon={FileText} size={16} />
+                                  {t("wzOfferPdf", { doc: t(`lgKind_${d.kind}`), v: d.version })}
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        {legal.isError ? (
+                          <Alert
+                            tone="danger"
+                            title={t("wzLegalLoadError")}
+                            action={
+                              <Button variant="tertiary" size="sm" onClick={() => void legal.refetch()}>
+                                {t("wzLegalRetry")}
+                              </Button>
+                            }
+                          />
+                        ) : null}
                         {err("offer") ? <p className="text-caption text-danger">{err("offer")}</p> : null}
                       </div>
                     </>

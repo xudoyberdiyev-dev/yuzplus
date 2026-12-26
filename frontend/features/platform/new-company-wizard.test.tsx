@@ -27,7 +27,23 @@ const tariffs: TariffRow[] = [
 ];
 
 type MutateOpts = { onSuccess?: (r: unknown) => void; onError?: (e: unknown) => void };
-const state: { permissions: string[]; mutate: (body: unknown, o: MutateOpts) => void } = { permissions: [], mutate: () => {} };
+type Current = { id: number; kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA"; version: string; effectiveOn: string };
+const state: {
+  permissions: string[];
+  mutate: (body: unknown, o: MutateOpts) => void;
+  legal: Current[] | undefined;
+  legalError: boolean;
+  refetch: () => void;
+} = { permissions: [], mutate: () => {}, legal: [], legalError: false, refetch: () => {} };
+
+// SA6-6b: amaldagi hujjat versiyalari
+vi.mock("./legal", async (orig) => {
+  const real = await orig<typeof import("./legal")>();
+  return {
+    ...real,
+    useLegalCurrent: () => ({ data: state.legal, isError: state.legalError, refetch: () => state.refetch() }),
+  };
+});
 
 vi.mock("./api", async (orig) => {
   const real = await orig<typeof import("./api")>();
@@ -62,6 +78,9 @@ describe("NewCompanyWizard (SA2-5)", () => {
   beforeEach(() => {
     state.permissions = ["companies.create"];
     state.mutate = () => {};
+    state.legal = [];
+    state.legalError = false;
+    state.refetch = () => {};
     push.mockReset();
   });
 
@@ -91,5 +110,47 @@ describe("NewCompanyWizard (SA2-5)", () => {
     expect(screen.getByText("Tmp-12345")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Kompaniya kartasini ochish" }));
     expect(push).toHaveBeenCalledWith("/admin/companies/42");
+  });
+
+  it("SA6-6b: amaldagi versiyalar belgilash matnida, PDF havolasi bor va soʻrovda yuboriladi", async () => {
+    state.legal = [
+      { id: 7, kind: "PRIVACY", version: "1.3", effectiveOn: "2026-11-20" },
+      { id: 5, kind: "OFFER", version: "2.1", effectiveOn: "2026-09-01" },
+    ];
+    let body: unknown = null;
+    state.mutate = (b) => {
+      body = b;
+    };
+    render(<NewCompanyWizard />);
+    await fillToSummary();
+    expect(
+      screen.getByText("Mijoz amaldagi hujjatlar bilan tanishtirildi: Ommaviy oferta (2.1-versiya), Maxfiylik siyosati (1.3-versiya)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ommaviy oferta 2.1 · PDF" })).toHaveAttribute("href", "/api/platform/legal/5/pdf");
+    expect(body).toMatchObject({ name: "Shifo Farm", legalAccepted: [5, 7] });
+  });
+
+  it("SA6-6b: versiyalar yuklanmasa — kompaniya yaratilmaydi, xato va qayta yuklash", async () => {
+    state.legal = undefined;
+    state.legalError = true;
+    const mutate = vi.fn();
+    state.mutate = mutate;
+    render(<NewCompanyWizard />);
+    await fillToSummary();
+    expect(mutate).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/Amaldagi hujjat versiyalari yuklanmadi/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Qayta yuklash" })).toBeInTheDocument();
+  });
+
+  it("SA6-6b: 409 legal.onboardingStale — belgi olinadi, roʻyxat yangilanadi", async () => {
+    state.legal = [{ id: 5, kind: "OFFER", version: "2.1", effectiveOn: "2026-09-01" }];
+    const refetch = vi.fn();
+    state.refetch = refetch;
+    state.mutate = (_b, o) => o.onError?.(new ApiError(409, { code: "legal.onboardingStale", detail: "Hujjat versiyalari yangilandi." }));
+    render(<NewCompanyWizard />);
+    await fillToSummary();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByText("Hujjat versiyalari yangilandi.")).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalled();
   });
 });

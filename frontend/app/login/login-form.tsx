@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, Clock, Info, Lock, Phone, RotateCcw, User, Wi
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Icon, type LucideIcon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
@@ -124,11 +125,16 @@ export function LoginForm() {
         setValues((v) => (v.login ? v : { ...v, login: domLogin }));
         return;
       }
+      // Foydalanuvchi Login maydoniga oʻzi kirgan (hali harf yozmagan) — eslab qolingan login qoʻyilmaydi va fokus
+      // Parolga koʻchirilmaydi: aks holda u yozayotgan login Parol maydoniga tushib ketadi (login — oldingi xodimniki)
+      const focused = document.activeElement;
+      if (focused === loginRef.current) return;
       const saved = readRemembered();
       if (saved) {
-        setValues((v) => (v.login ? v : { ...v, login: saved }));
-        passRef.current?.focus();
-      } else loginRef.current?.focus();
+        // Qiymat va fokus bitta vazifada (flushSync) — oraliqda yozilgan harf eslab qolingan login bilan aralashmaydi
+        flushSync(() => setValues((v) => (v.login ? v : { ...v, login: saved })));
+        if (focused !== passRef.current) passRef.current?.focus();
+      } else if (focused !== passRef.current) loginRef.current?.focus();
     }, 0);
     return () => window.clearTimeout(id);
   }, []);

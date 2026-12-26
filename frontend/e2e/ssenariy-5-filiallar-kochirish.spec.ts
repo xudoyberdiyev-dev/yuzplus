@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { RUN_DAY } from "./run-day";
+import { loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 5-ssenariy: filiallar orasida koʻchirish (FS — filiallararo savdo, SPEC 2 va 5: tannarxda, QQS ustiga,
@@ -66,15 +67,6 @@ function today(): string {
 function field(page: Page | Locator, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 async function choose(page: Page, label: string, option: RegExp) {
@@ -270,7 +262,7 @@ const detail = (r: Raw) => {
 
 test("Tayyorlov (CEO): mahsulot, kirim 100 dona «4 567,89» (UI); API — B narxi, B mijozi, B xodimlari", async ({ page }) => {
   test.setTimeout(180_000);
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   await page.goto("/products");
   await page.getByRole("button", { name: "Mahsulot qoʻshish" }).first().click();
@@ -369,7 +361,7 @@ test("Ataylab (API): FS 0, manfiy, qoldiqdan koʻp (101), oʻz filialiga — rad
 // ===== FS-1 (UI) =====
 
 test("FS-1 (UI, CEO): 40 dona → «Joʻnatish» ikki marta — bitta chiqim; A 60, yoʻlda 40, B 0; summa = tannarx + QQS", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/branch-sales/new");
   await expect(page.getByRole("heading", { name: "Yangi filiallararo savdo" })).toBeVisible();
   await choose(page, "Qaysi ombordan", /Markaziy ombor/);
