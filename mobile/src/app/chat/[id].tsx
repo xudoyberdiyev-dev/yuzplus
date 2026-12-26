@@ -25,6 +25,7 @@ import {
   thread,
   type MessageItem,
 } from "../../lib/chat";
+import { SessionGoneError } from "../../lib/owned-list";
 import { MAX_VOICE_MS, formatDuration, pendingFor, voiceFile, type Outgoing } from "../../lib/chat-core";
 import { formatDate, formatTime } from "../../lib/format";
 import { getMe, getToken } from "../../lib/session";
@@ -92,8 +93,12 @@ function ChatThreadV1() {
 
   async function send(text: string | null, file: Outgoing["file"]) {
     setError(null);
-    const rejected = await enqueue(threadId, text, file);
-    if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    try {
+      const rejected = await enqueue(threadId, text, file);
+      if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    } catch (e) {
+      setError(e instanceof SessionGoneError ? t("common.sessionGone") : t("chat.sendFailed"));
+    }
     void reload();
   }
 

@@ -20,6 +20,7 @@ import {
   type ExpenseSource,
 } from "../lib/expense-core";
 import { enqueue, flush, isNetworkError } from "../lib/queue";
+import { SessionGoneError } from "../lib/owned-list";
 import { cashDigits, digitsToTiyin, groupDigits, tiyinToApi } from "../lib/stop-view";
 import { myTrip } from "../lib/trips";
 import { useAsync } from "../lib/use-async";
@@ -127,7 +128,7 @@ function NewExpenseV1() {
       router.back();
     } catch (e) {
       if (isNetworkError(e)) router.back();
-      else setError(e instanceof ApiError ? (e.problem.detail ?? t("common.loadError")) : t("common.loadError"));
+      else setError(e instanceof SessionGoneError ? t("common.sessionGone") : e instanceof ApiError ? (e.problem.detail ?? t("common.loadError")) : t("common.loadError"));
     } finally {
       setBusy(false);
     }

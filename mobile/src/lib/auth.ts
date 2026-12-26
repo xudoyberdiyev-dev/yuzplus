@@ -2,10 +2,13 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { api, ApiError } from "./api";
 import { loginErrorKind, type LoginErrorKind } from "./api-errors";
+import { runLogout, type LogoutOptions } from "./logout-core";
 import { clearPin } from "./pin-store";
 import type { components } from "./api-schema";
 import { clearSession, getToken, saveMe, saveSession, type Me } from "./session";
 import { unregisterPush } from "./push";
+import { flushChat, outboxOrphanTarget, reloadOutbox, unsentChatCount, wipeOutbox } from "./chat";
+import { claimOrphanItems, discardOrphanItems, queueOrphanTargets, reloadQueue, unsentQueueCount, wipeQueue } from "./queue";
 
 // Mobil kirish (M2): POST /api/mobile/auth/login → qurilma tokeni (faqat haydovchi). Keyin ilovada PIN.
 export type { LoginErrorKind };
@@ -25,6 +28,49 @@ function deviceName(): string {
   return `${name} · ${Platform.OS === "android" ? "Android" : Platform.OS} ${String(Platform.Version)}`.slice(0, 160);
 }
 
+/** Aniq chiqishda (tasdiq bilan): oflayn navbat va chat chiqish qutisi telefondan oʻchiriladi (hammaniki). */
+export async function wipeLocal(): Promise<void> {
+  await wipeQueue();
+  await wipeOutbox();
+}
+
+/**
+ * Kirgandan keyin banner «Men yaratganman — yuborish»: sessiyasiz koʻchirishda egasi aniqlanmagan yozuvlar
+ * (navbat, xatolar, chat) joriy xodimga bogʻlanadi va yuboriladi.
+ */
+export async function claimOrphans(): Promise<number> {
+  const n = await claimOrphanItems([...queueOrphanTargets, outboxOrphanTarget]);
+  void flushChat();
+  return n;
+}
+
+/** Banner «Oʻchirish»: egasizlar oʻchiriladi; navbatga allaqachon olinganlarining (har qanday xodim) rasmlari saqlanadi. */
+export function discardOrphans(): Promise<void> {
+  return discardOrphanItems([...queueOrphanTargets, outboxOrphanTarget]);
+}
+
+/**
+ * Chiqishdan oldin: telefondagi yuborilmagan amallar, rad etilganlar, egasi aniqlanmagan yozuvlar va xabarlar soni
+ * (har qanday xodimniki — chiqishda hammasi oʻchadi; boʻlsa — tasdiq soʻraladi). Oʻqib boʻlmasa — 1 (baribir soʻraladi).
+ */
+export async function unsentCount(): Promise<number> {
+  try {
+    return (await unsentQueueCount()) + (await unsentChatCount());
+  } catch {
+    return 1;
+  }
+}
+
+/**
+ * Yangi sessiya: navbat fayldan qayta oʻqiladi — faqat kirgan xodimniki koʻrinadi va yuboriladi.
+ * Boshqa xodimniki (masalan, sessiyasi tugagan A) oʻchirilmaydi: A qayta kirsa, uning nomidan yuboriladi.
+ */
+async function startSession(token: string, me: Me): Promise<void> {
+  await saveSession(token, me);
+  reloadQueue();
+  reloadOutbox();
+}
+
 export async function login(user: string, password: string): Promise<void> {
   try {
     const r = await api<components["schemas"]["MobileLoginResponse"]>("/api/mobile/auth/login", {
@@ -32,7 +78,7 @@ export async function login(user: string, password: string): Promise<void> {
       auth: false,
       body: { login: user, password, device: deviceName() },
     });
-    await saveSession(r.token, r.me);
+    await startSession(r.token, r.me);
   } catch (e) {
     if (e instanceof ApiError) {
       const kind = e.problem.status === 0 ? "network" : loginErrorKind(e.problem.status, e.problem.code);
@@ -47,7 +93,7 @@ export async function loginWithNewPassword(user: string, currentPassword: string
   try {
     const body: components["schemas"]["MobilePasswordRequest"] = { login: user, currentPassword, newPassword, device: deviceName() };
     const r = await api<components["schemas"]["MobileLoginResponse"]>("/api/mobile/auth/password", { method: "POST", auth: false, body });
-    await saveSession(r.token, r.me);
+    await startSession(r.token, r.me);
   } catch (e) {
     if (e instanceof ApiError) {
       const kind = e.problem.status === 0 ? "network" : loginErrorKind(e.problem.status, e.problem.code);
@@ -73,14 +119,13 @@ export async function hasSession(): Promise<boolean> {
   return (await getToken()) !== null;
 }
 
-/** Chiqish: server tokenni bekor qiladi (internet boʻlmasa ham telefondagi maʼlumot oʻchiriladi). */
-export async function logout(): Promise<void> {
-  await unregisterPush();
-  try {
-    await api("/api/mobile/auth/logout", { method: "POST" });
-  } catch {
-    // tarmoq yoʻq yoki token allaqachon yaroqsiz — baribir mahalliy tozalaymiz
-  }
-  await clearSession();
-  await clearPin();
+/**
+ * Chiqish: server tokenni bekor qiladi (internet boʻlmasa ham mahalliy sessiya tozalanadi).
+ * Oflayn navbat faqat {@code wipe: true} da (aniq «Chiqish», tasdiq bilan) oʻchiriladi; PIN yoʻlida saqlanadi.
+ */
+export function logout(opts: LogoutOptions = {}): Promise<void> {
+  return runLogout(
+    { unregisterPush, revoke: () => api("/api/mobile/auth/logout", { method: "POST" }), clearSession, clearPin, wipeLocal },
+    opts,
+  );
 }
