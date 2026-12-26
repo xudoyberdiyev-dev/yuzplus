@@ -16,10 +16,21 @@ export function rememberMaintenance(client: QueryClient, error: unknown): void {
   if (error instanceof ApiError && error.maintenance) client.setQueryData<MaintenanceInfo | null>(MAINTENANCE_KEY, error.maintenance);
 }
 
+/** Muvaffaqiyatli soʻrov — server ishlayapti: eski texnik ishlar holati tozalanadi (aks holda J sahifasi qolib ketadi). */
+export function clearMaintenance(client: QueryClient): void {
+  if (client.getQueryData(MAINTENANCE_KEY)) client.setQueryData<MaintenanceInfo | null>(MAINTENANCE_KEY, null);
+}
+
 export function makeQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
-    queryCache: new QueryCache({ onError: (error) => rememberMaintenance(client, error) }),
-    mutationCache: new MutationCache({ onError: (error) => rememberMaintenance(client, error) }),
+    queryCache: new QueryCache({
+      onError: (error) => rememberMaintenance(client, error),
+      onSuccess: () => clearMaintenance(client),
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => rememberMaintenance(client, error),
+      onSuccess: () => clearMaintenance(client),
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
