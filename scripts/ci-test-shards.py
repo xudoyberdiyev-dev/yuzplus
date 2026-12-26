@@ -13,7 +13,8 @@ import glob
 import json
 import os
 import sys
-import xml.etree.ElementTree as ET
+# Faqat CI’ning oʻz Gradle JUnit hisobotlari oʻqiladi (tashqi XML emas); Python 3 expat XXE’ni standart rad etadi.
+import xml.etree.ElementTree as ET  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 
 
 def summary(backend_dir: str, shard: str, out_dir: str) -> None:
