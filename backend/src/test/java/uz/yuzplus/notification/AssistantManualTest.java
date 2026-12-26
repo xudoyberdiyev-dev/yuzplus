@@ -144,7 +144,7 @@ class AssistantManualTest {
 
     @Test
     void globalQuotaCanBeReleased() {
-        var a = new Assistant(null, null, null, MANUAL, null, 20, 1000, 2, 300);
+        var a = new Assistant(null, null, null, new AssistantManuals(MANUAL, MANUAL), null, 20, 1000, 2, 300);
         var today = java.time.LocalDate.of(2026, 12, 26);
         assertThat(a.globalAcquire(today)).isTrue();
         assertThat(a.globalAcquire(today)).isTrue();
