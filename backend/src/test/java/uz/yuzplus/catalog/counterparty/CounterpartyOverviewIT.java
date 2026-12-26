@@ -172,7 +172,8 @@ class CounterpartyOverviewIT {
                 .andExpect(jsonPath(row + ".inScope").value(contains(false)))
                 .andExpect(jsonPath(row + ".debt").value(contains("0.00")));
 
-        // Filial xodimi boshqa filialni so'rasa ham — faqat o'z filiali (OK2: zona cheklovisiz filial roli; OPERATOR da clients.zoneOnly)
+        // Filial rahbari (barcha filiallarni koʻrmaydi, zona cheklovi yoʻq) boshqa filialni soʻrasa ham — faqat oʻz filiali.
+        // Zona cheklovi (clients.zoneOnly) — alohida: zoneRestrictedOperator* testlari.
         Cookie operator = loginAs("BRANCH_MANAGER", b2);
         mvc.perform(get("/api/counterparties/overview").param("role", "CUSTOMER").param("branchId", String.valueOf(b1)).cookie(operator))
                 .andExpect(status().isOk())
@@ -487,5 +488,56 @@ class CounterpartyOverviewIT {
                 .andExpect(jsonPath(in + ".debt").value(contains("1000.00")))
                 .andExpect(jsonPath(out + ".debt").value(contains("1000.00")))
                 .andExpect(jsonPath(none + ".debt").value(contains("1000.00")));
+    }
+
+    /** OK2: zonaga cheklangan operator yetkazib beruvchilar roʻyxatida ham begona zona mijoz-kontragentini koʻrmaydi. */
+    @Test
+    void zoneRestrictedOperatorSupplierListHidesForeignCustomerCounterparties() throws Exception {
+        long b = branch();
+        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Oʻz zona S " + sfx).query(Long.class).single();
+        long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Begona zona S " + sfx).query(Long.class).single();
+        // 0 — mijoz+yetkazib beruvchi, oʻz zona; 1 — mijoz+yetkazib beruvchi, begona zona; 2 — faqat yetkazib beruvchi (zonasiz)
+        long[] ids = new long[3];
+        Long[] zones = {own, foreign, null};
+        boolean[] customer = {true, true, false};
+        for (int k = 0; k < 3; k++) {
+            String t = tin();
+            ids[k] = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, :c, true) RETURNING id")
+                    .param("t", t).param("n", "Zona Taminot " + t).param("c", customer[k]).query(Long.class).single();
+            jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                    .param("c", ids[k]).param("b", b).param("z", zones[k]).update();
+        }
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_SUPPLIERS", "OPERATOR", "clients.zoneOnly", "clients.view",
+                "suppliers.view");
+        Cookie op = loginAs(zoneRole, b);
+        long opId = jdbc.sql("""
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = :r AND e.branch_id = :b ORDER BY e.id DESC LIMIT 1""")
+                .param("r", zoneRole).param("b", b).query(Long.class).single();
+        long boss = jdbc.sql("SELECT max(id) FROM employee").query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :by)""")
+                .param("z", own).param("e", opId).param("by", boss)
+                .update();
+
+        String ownRow = "$.items[?(@.id == " + ids[0] + ")]";
+        String foreignRow = "$.items[?(@.id == " + ids[1] + ")]";
+        String supplierRow = "$.items[?(@.id == " + ids[2] + ")]";
+        mvc.perform(get("/api/counterparties/overview").param("role", "SUPPLIER").cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(ownRow).isNotEmpty())
+                .andExpect(jsonPath(foreignRow).isEmpty())
+                .andExpect(jsonPath(supplierRow).isNotEmpty());
+
+        // Zona cheklovisiz rol — yetkazib beruvchilarning hammasi
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        mvc.perform(get("/api/counterparties/overview").param("role", "SUPPLIER").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(ownRow).isNotEmpty())
+                .andExpect(jsonPath(foreignRow).isNotEmpty())
+                .andExpect(jsonPath(supplierRow).isNotEmpty());
     }
 }
