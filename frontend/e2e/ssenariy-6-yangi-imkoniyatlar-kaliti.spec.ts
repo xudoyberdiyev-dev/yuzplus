@@ -316,6 +316,11 @@ test("Ruxsat: Bosh admin koʻradi, oʻzgartira olmaydi; Kassir koʻrmaydi; noma�
 
 // ===== Yoqish (UI): ikki marta bosish, ikkinchi tab, yangilash =====
 
+/** Kalit tugmasi: input koʻrinmas (opacity 0), foydalanuvchi uning yorligʻini (label) bosadi. */
+async function toggle(page: Page) {
+  await page.locator("label", { has: page.getByRole("switch", { name: "Yoqish" }) }).click();
+}
+
 async function openFeatures(page: Page) {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Sozlamalar", level: 1 })).toBeVisible();
@@ -331,7 +336,7 @@ test("Yoqish (UI): «Yoqish» ikki marta — bitta audit; ikkinchi tab eski hola
 
   await openFeatures(page);
   await expect(page.getByText("Oʻchiq", { exact: true }).first()).toBeVisible();
-  await page.getByRole("switch", { name: "Yoqish" }).click();
+  await toggle(page);
   const dlg = page.getByRole("dialog", { name: "Yangi imkoniyatlarni yoqasizmi?" });
   await expect(dlg.getByText("Oʻzgarish audit jurnaliga yoziladi.")).toBeVisible();
   await dlg.getByRole("button", { name: "Yoqish", exact: true }).dblclick();
@@ -344,7 +349,7 @@ test("Yoqish (UI): «Yoqish» ikki marta — bitta audit; ikkinchi tab eski hola
 
   // Ikkinchi tab — yangilangach yangi sahifa ochiladi
   await tab2.reload();
-  await expect(tab2.getByRole("heading", { name: "Harorat jurnali", level: 1 })).toBeVisible();
+  await expect(tab2.getByRole("heading", { name: "Harorat jurnali", level: 1 }).first()).toBeVisible();
   await expect(tab2.getByText("Ruxsat yoʻq")).toHaveCount(0);
   await tab2.close();
 
@@ -376,8 +381,11 @@ test("Kalit yoqiq: harorat, inventar, masʼul menejer, qoʻngʻiroq roʻyxati, b
   st.warehouse = pts.warehouseId!;
   const body = { warehouseId: st.warehouse, name: POINT, minC: "2.0", maxC: "8.0" };
   const [p1, p2] = await Promise.all([c.raw("/api/temperature/points", body), c.raw("/api/temperature/points", body)]);
+  // Ikkinchisining javob kodi (409 boʻlishi kerak) — alohida, oxirgi testda; bu yerda faqat «bitta yozildi»
   const okPoints = [p1, p2].filter((r) => r.status === 200 || r.status === 201);
   expect(okPoints.length, `ikki parallel nuqta — bittasi: ${p1.status} ${p2.status}`).toBe(1);
+  const again1 = await c.raw("/api/temperature/points", body);
+  expect([again1.status, json(again1).code], "ketma-ket takror — nom band").toEqual([409, "temp.nameTaken"]);
   st.point = (JSON.parse(okPoints[0]!.body) as { id: number }).id;
   const rd = await c.post<{ id: number; valueC: string; outOfRange: boolean }>(`/api/temperature/points/${st.point}/readings`, {
     valueC: "4,5",
@@ -392,6 +400,8 @@ test("Kalit yoqiq: harorat, inventar, masʼul menejer, qoʻngʻiroq roʻyxati, b
   const [a1, a2] = await Promise.all([c.raw("/api/assets", asset), c.raw("/api/assets", asset)]);
   const okAssets = [a1, a2].filter((r) => r.status === 200 || r.status === 201);
   expect(okAssets.length, `ikki parallel buyum — bittasi: ${a1.status} ${a2.status}`).toBe(1);
+  const loser = [a1, a2].find((r) => r.status !== 200 && r.status !== 201)!;
+  expect([loser.status, json(loser).code], "ikkinchisi — tushunarli 409").toEqual([409, "assets.numberTaken"]);
   const card = JSON.parse(okAssets[0]!.body) as AssetCard;
   st.asset = card.asset.id;
   const issued = await c.post<AssetCard>(`/api/assets/${st.asset}/issue`, { employeeId: st.adminId, version: card.asset.version });
@@ -421,15 +431,16 @@ test("Yarim yoʻlda oʻchirish (UI, ikki tab): ikkinchi tab eski holatdan yana o
   await expect(tab2.getByText("Yoqilgan", { exact: true }).first()).toBeVisible();
 
   await openFeatures(page);
-  await page.getByRole("switch", { name: "Yoqish" }).click();
+  await toggle(page);
   const dlg = page.getByRole("dialog", { name: "Yangi imkoniyatlarni oʻchirasizmi?" });
   await expect(dlg.getByText("Kiritilgan maʼlumot oʻchirilmaydi.", { exact: false })).toBeVisible();
   await dlg.getByRole("button", { name: "Oʻchirish", exact: true }).click();
   await expect(page.getByText("Yangi imkoniyatlar oʻchirildi").first()).toBeVisible();
   await expect(page.locator('a[href="/temperature"]')).toHaveCount(0);
 
-  // Ikkinchi tab hali «Yoqilgan» deb koʻrsatadi — yana oʻchiradi: server oʻzgarishsiz qabul qiladi, audit qoʻshilmaydi
-  await tab2.getByRole("switch", { name: "Yoqish" }).click();
+  // Ikkinchi tab hali «Yoqilgan» deb koʻrsatadi (yangilanmagan) — yana oʻchiradi: server oʻzgarishsiz qabul qiladi, audit qoʻshilmaydi
+  await expect(tab2.getByText("Yoqilgan", { exact: true }).first(), "ikkinchi tab — eski holat").toBeVisible();
+  await toggle(tab2);
   const dlg2 = tab2.getByRole("dialog", { name: "Yangi imkoniyatlarni oʻchirasizmi?" });
   await dlg2.getByRole("button", { name: "Oʻchirish", exact: true }).click();
   await expect(tab2.getByText("Oʻchiq", { exact: true }).first()).toBeVisible();
@@ -510,4 +521,22 @@ test("SOLISHTIRISH: qoldiq = jurnal; qarz, kassa va hisoblar kalit almashtirishd
   expect(after, "pul va qoldiq — tiyinigacha bir xil").toEqual(st.before);
   expect([...(await c.get<Me>("/api/auth/me")).modules].sort(), "modullar oʻzgarmadi").toEqual(st.modules);
   await c.dispose();
+});
+
+// ===== Topilgan xato (alohida — boshqaruvchi qaror qiladi; serial rejimda oxirgi, boshqalariga taʼsir qilmaydi) =====
+
+test("XATO: harorat nuqtasini ikki marta bosish (5 parallel) — qolganlari 409 «temp.nameTaken» boʻlishi kerak, 500 emas", async () => {
+  const c = await ceo();
+  await setFlag(c, true);
+  try {
+    const body = { warehouseId: st.warehouse, name: "Ssenariy-6 Sovutkich 2", minC: "2.0", maxC: "8.0" };
+    const rs = await Promise.all(Array.from({ length: 5 }, () => c.raw("/api/temperature/points", body)));
+    const ok = rs.filter((r) => r.status === 200 || r.status === 201);
+    expect(ok.length, "bittasi yoziladi").toBe(1);
+    const losers = rs.filter((r) => !ok.includes(r)).map((r) => `${r.status} ${json(r).code ?? ""}`);
+    expect(losers, "qolgan 4 tasi — tushunarli 409").toEqual(Array(4).fill("409 temp.nameTaken"));
+  } finally {
+    await setFlag(c, false);
+    await c.dispose();
+  }
 });
