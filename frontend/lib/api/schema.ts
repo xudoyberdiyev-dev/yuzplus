@@ -4073,6 +4073,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legal/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: versiya PDF
+         * @description Eʼlon qilingan versiya toʻliq matni foydalanuvchi tilida (ommaviy hujjat). Qoralama — yoʻq (404).
+         */
+        get: operations["legalPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marking/code-balance": {
         parameters: {
             query?: never;
@@ -7877,6 +7897,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/legal/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: amaldagi versiyalar (yangi kompaniya ustasi)
+         * @description Har tur uchun kuchga kirgan versiya; ustada belgilanadi va kompaniya yaratilganda uning nomidan qabul qilinadi.
+         */
+        get: operations["legalCurrent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-6b: qoralama yaratish
+         * @description Tur majburiy, qolgani ixtiyoriy; shu turda ochiq qoralama boʻlsa — 409. Qoralama hech kimga koʻrinmaydi va hech kimni bloklamaydi.
+         */
+        post: operations["legalDraftCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: qoralama matni
+         * @description Eʼlon qilingani — 404.
+         */
+        get: operations["legalDraft"];
+        /**
+         * SA6-6b: qoralamani saqlash
+         * @description Eʼlon qilingani — 409 (oʻzgarmaydi); rowVersion mos kelmasa — 409.
+         */
+        put: operations["legalDraftUpdate"];
+        post?: never;
+        /**
+         * SA6-6b: qoralamani oʻchirish
+         * @description Eʼlon qilingani — 409.
+         */
+        delete: operations["legalDraftDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/drafts/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA6-6b: qoralamani eʼlon qilish
+         * @description Eʼlon qoidalari toʻliq tekshiriladi (≥ 30 kun — 400, tartib — 409); versiya yoziladi va qoralama qotadi. Auditga yoziladi.
+         */
+        post: operations["legalDraftPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/legal/{id}": {
         parameters: {
             query?: never;
@@ -7906,6 +8014,26 @@ export interface paths {
          * @description Ishlayotgan (Faol + Sinov) kompaniyalar, ≤ 1000.
          */
         get: operations["notAccepted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/legal/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA6-6b: versiya PDF
+         * @description lang=ru — ruscha matn (boʻlmasa — oʻzbekcha); standart — oʻzbekcha (lotin).
+         */
+        get: operations["platformLegalPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17326,6 +17454,15 @@ export interface components {
             headerName: string;
             token: string;
         };
+        CurrentLegal: {
+            /** Format: date */
+            effectiveOn: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            version: string;
+        };
         CustodyBalance: {
             balance: string;
             /** Format: int64 */
@@ -19775,6 +19912,64 @@ export interface components {
             summaryRu?: string;
             version: string;
         };
+        LegalDraft: {
+            author: string;
+            /** Format: date */
+            effectiveOn?: string;
+            /** Format: int64 */
+            id: number;
+            summaryLatn?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version?: string;
+        };
+        LegalDraftCreated: {
+            /** Format: int64 */
+            id: number;
+        };
+        LegalDraftInput: {
+            bodyLatn?: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn?: string;
+            /**
+             * @description Faqat yaratishda
+             * @enum {string}
+             */
+            kind?: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /**
+             * Format: int64
+             * @description Tahrirlashda — oʻqilgan rowVersion (boshqa oynada oʻzgargan boʻlsa — 409)
+             */
+            rowVersion?: number;
+            summaryLatn?: string;
+            summaryRu?: string;
+            version?: string;
+        };
+        LegalDraftPublish: {
+            /**
+             * Format: int64
+             * @description Oʻqilgan rowVersion (mos kelmasa — 409)
+             */
+            rowVersion?: number;
+        };
+        LegalDraftText: {
+            bodyLatn?: string;
+            bodyRu?: string;
+            /** Format: date */
+            effectiveOn?: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
+            /** Format: int64 */
+            rowVersion: number;
+            summaryLatn?: string;
+            summaryRu?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version?: string;
+        };
         LegalKind: {
             /**
              * Format: int32
@@ -19782,6 +19977,8 @@ export interface components {
              */
             acceptedCurrent: number;
             current?: string;
+            /** @description SA6-6b: ochiq qoralama (eʼlon qilinmagan; hech kimga koʻrinmaydi) */
+            draft?: components["schemas"]["LegalDraft"];
             /** @enum {string} */
             kind: "OFFER" | "PRIVACY" | "PERSONAL_DATA";
             versions: components["schemas"]["LegalVersion"][];
@@ -21110,6 +21307,8 @@ export interface components {
             directorName: string;
             /** @enum {string} */
             industry: "PHARMA" | "FMCG" | "HOUSEHOLD" | "BUILDING" | "OTHER";
+            /** @description SA6-6b: ustada mijoz tanishtirilgan amaldagi hujjat versiyalari (GET /api/platform/legal/current) — kompaniya nomidan qabul qilinadi. Amaldagi versiya boʻlsa majburiy (yoʻq — 400, eskirgan — 409) */
+            legalAccepted?: number[];
             name: string;
             /** @description SA2: tarif kodi; null — Korporativ */
             tariff?: string;
@@ -21191,6 +21390,13 @@ export interface components {
             roleCode?: string;
         };
         NotAccepted: {
+            /**
+             * Format: date-time
+             * @description SA6-6b: administratorning oxirgi kirishi; null — hali kirmagan yoki oʻqib boʻlmadi
+             */
+            adminLastLoginAt?: string;
+            /** @description SA6-6b: kompaniya administratori (Direktor / Bosh administrator; oxirgi kirgani) */
+            adminName?: string;
             /** Format: int64 */
             companyId: number;
             name: string;
@@ -33997,6 +34203,28 @@ export interface operations {
             };
         };
     };
+    legalPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     markingCodeBalance: {
         parameters: {
             query?: {
@@ -39285,6 +39513,142 @@ export interface operations {
             };
         };
     };
+    legalCurrent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentLegal"][];
+                };
+            };
+        };
+    };
+    legalDraftCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalDraftInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDraftCreated"];
+                };
+            };
+        };
+    };
+    legalDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDraftText"];
+                };
+            };
+        };
+    };
+    legalDraftUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalDraftInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    legalDraftDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    legalDraftPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LegalDraftPublish"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPublished"];
+                };
+            };
+        };
+    };
     text: {
         parameters: {
             query?: never;
@@ -39325,6 +39689,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotAccepted"][];
+                };
+            };
+        };
+    };
+    platformLegalPdf: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
