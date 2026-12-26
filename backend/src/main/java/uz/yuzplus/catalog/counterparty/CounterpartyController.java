@@ -169,7 +169,8 @@ class CounterpartyController {
         if (!has(auth, customers ? "clients.view" : "suppliers.view")) {
             throw YuzplusException.forbidden("auth.forbidden");
         }
-        return overview.overview(actor(), customers, branchId, has(auth, customers ? "clients.contact" : "suppliers.contact"));
+        return overview.overview(actor(), customers, branchId, has(auth, customers ? "clients.contact" : "suppliers.contact"),
+                zoneScope.restrictedOperator().orElse(null)); // OK2
     }
 
     @GetMapping("/{id}/summary")
