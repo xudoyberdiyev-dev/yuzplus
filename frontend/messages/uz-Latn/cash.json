@@ -90,6 +90,7 @@
     "itemChip": "Modda: {name} {period}"
   },
   "io": {
+    "sentForApproval": "Oʻtkazma tasdiqqa yuborildi — pul tasdiqlangach oʻtadi",
     "caption": "Hisoblar orasida oʻtkazmalar",
     "empty": {
       "title": "Hali oʻtkazma yoʻq",

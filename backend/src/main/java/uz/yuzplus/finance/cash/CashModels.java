@@ -20,7 +20,7 @@ final class CashModels {
 
     enum OpSource { MANUAL, CLOSE, SHORTAGE, ADVANCE, TRIP_EXPENSE }
 
-    enum TransferStatus { POSTED, CANCELLED }
+    enum TransferStatus { PENDING, POSTED, REJECTED, CANCELLED }
 
     // ===== KO / BO =====
 

@@ -159,7 +159,7 @@ function MoneyOpForm({ onDone }: { onDone: () => void }) {
         );
         toast({
           tone: "success",
-          title: tc("io.saved"),
+          title: r.status === "PENDING" ? tc("io.sentForApproval") : tc("io.saved"),
           description: tc("io.savedDescription", { number: r.number, from: r.fromAccount, to: r.toAccount, amount: formatMoney(r.amount) }),
         });
       } else if (acct && item && dateIso) {

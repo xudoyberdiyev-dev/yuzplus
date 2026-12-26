@@ -142,10 +142,29 @@ class CashController {
     @PostMapping("/api/money-transfers")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('cash.io')")
-    @Operation(summary = "O'tkazma (IO)", description = "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim.")
+    @Operation(summary = "O'tkazma (IO)", description = "Darhol o'tkaziladi: bir hisobdan chiqim, ikkinchisiga kirim. Kassadan kassa bo'lmagan hisobga "
+            + "chegaradan katta o'tkazma — «Tasdiqlashda».")
     Transfer createTransfer(@Valid @RequestBody TransferRequest r) {
         Actor a = actor();
         return transfers.find(a, transfers.create(a, r));
+    }
+
+    @PostMapping("/api/money-transfers/{id}/approve")
+    @PreAuthorize("hasAuthority('cash.approve')")
+    @Operation(summary = "Katta o'tkazmani tasdiqlash (o'tkaziladi)")
+    Transfer approveTransfer(@PathVariable long id) {
+        Actor a = actor();
+        transfers.approve(a, id);
+        return transfers.find(a, id);
+    }
+
+    @PostMapping("/api/money-transfers/{id}/reject")
+    @PreAuthorize("hasAuthority('cash.approve')")
+    @Operation(summary = "Katta o'tkazmani rad etish")
+    Transfer rejectTransfer(@PathVariable long id, @Valid @RequestBody ReasonRequest r) {
+        Actor a = actor();
+        transfers.reject(a, id, r.reason());
+        return transfers.find(a, id);
     }
 
     @PostMapping("/api/money-transfers/{id}/cancel")
