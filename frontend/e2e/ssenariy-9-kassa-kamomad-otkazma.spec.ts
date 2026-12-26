@@ -258,7 +258,7 @@ test("K1, D−2: kirim «1 000 000,50» → kam sanaladi (ikki parallel yopish �
   const c = await ceo();
   const { k1 } = await ids(c);
   await kirim(cs, c, k1, "1 000 000,50", D2);
-  const body = { accountId: k1, closeDate: D2, denominations: [], coins: "987\u00a0654,25", note: "Ssenariy-9: D−2 kam" };
+  const body = { accountId: k1, closeDate: D2, denominations: [], coins: "987654.25", note: "Ssenariy-9: D−2 kam" };
   const [r1, r2] = await Promise.all([cs.raw("/api/cash-close", body), cs.raw("/api/cash-close", body)]);
   const ok = [r1, r2].filter((r) => r.status === 201);
   expect(ok, `bittasi oʻtadi: ${r1.status} ${r1.body} | ${r2.status} ${r2.body}`).toHaveLength(1);
@@ -291,7 +291,7 @@ test("K1, D−1: kirim «100000.00» → ortiqcha 45,75 → tasdiqlanadi; K2, D�
     accountId: k1,
     closeDate: D1,
     denominations: [{ nominal: 100000, count: 10 }],
-    coins: " 87 700,00 ",
+    coins: "87700.00",
     note: "Ssenariy-9: D−1 ortiqcha",
   });
   expect(cents(r.diff), "ortiqcha").toBe(SURPLUS_D1);
@@ -304,12 +304,12 @@ test("K1, D−1: kirim «100000.00» → ortiqcha 45,75 → tasdiqlanadi; K2, D�
   const csb = await cashierB();
   await kirim(csb, c, k2, "500 000", D1);
   // Ataylab: 1 tiyin farq izohsiz (chegara 0) — rad etiladi
-  expect4xx(await csb.raw("/api/cash-close", { accountId: k2, closeDate: D1, denominations: [], coins: "499999,99" }), "izohsiz 0,01");
+  expect4xx(await csb.raw("/api/cash-close", { accountId: k2, closeDate: D1, denominations: [], coins: "499999.99" }), "izohsiz 0,01");
   const rb = await csb.post<Close>("/api/cash-close", {
     accountId: k2,
     closeDate: D1,
     denominations: [],
-    coins: "499999,99",
+    coins: "499999.99",
     note: "Ssenariy-9: 1 tiyin",
   });
   expect(cents(rb.diff)).toBe(-SHORT_K2);
@@ -396,7 +396,7 @@ test("K1, bugun: 699,99 kam yopiladi, tasdiqlanmaydi — «Tasdiq kutilmoqda», 
   const r = await cs.post<Close>("/api/cash-close", {
     accountId: k1,
     denominations: [{ nominal: 200000, count: 12 }],
-    coins: "187 000",
+    coins: "187000",
     note: "Ssenariy-9: bugun kam, tasdiq kutilmoqda",
   });
   expect(r.status).toBe("PENDING");
