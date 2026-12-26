@@ -31,6 +31,7 @@ import m_lapsed from "@/messages/uz-Cyrl/lapsed.json";
 import m_login from "@/messages/uz-Cyrl/login.json";
 import m_migration from "@/messages/uz-Cyrl/migration.json";
 import m_mobileApp from "@/messages/uz-Cyrl/mobileApp.json";
+import m_moneyAlerts from "@/messages/uz-Cyrl/moneyAlerts.json";
 import m_nav from "@/messages/uz-Cyrl/nav.json";
 import m_navGroups from "@/messages/uz-Cyrl/navGroups.json";
 import m_notifications from "@/messages/uz-Cyrl/notifications.json";
@@ -102,6 +103,7 @@ export const uzCyrl = {
   "login": m_login,
   "migration": m_migration,
   "mobileApp": m_mobileApp,
+  "moneyAlerts": m_moneyAlerts,
   "nav": m_nav,
   "navGroups": m_navGroups,
   "notifications": m_notifications,

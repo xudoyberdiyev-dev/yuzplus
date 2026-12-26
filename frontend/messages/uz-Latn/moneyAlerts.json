@@ -1,0 +1,41 @@
+{
+  "title": "Pul nazorati",
+  "subtitle": "Qarz va pul boʻyicha gʻayrioddiy holatlar. Faqat koʻrsatadi — hech narsani toʻxtatmaydi va oʻzgartirmaydi. Chegaralar: Sozlamalar → Pul.",
+  "forbidden": "Pul nazorati faqat Direktor va Bosh administratorga ochiq.",
+  "filter": "Ogohlantirish turi",
+  "statusFilter": "Koʻrilganlik",
+  "statusOnlyNew": "Yangilari",
+  "statusAll": "Hammasi",
+  "kind": {
+    "ALL": "Hammasi",
+    "DEBT_OVERDUE": "Toʻlamaslik xavfi",
+    "CASH_UNHANDED": "Topshirilmagan naqd",
+    "BIG_DISCOUNT": "Katta chegirma",
+    "PRICE_OFF": "Notoʻgʻri narx"
+  },
+  "cKind": "Turi",
+  "cSubject": "Kim / hujjat",
+  "cAmount": "Summa",
+  "cReason": "Sabab",
+  "cDetected": "Aniqlangan",
+  "cStatus": "Holat",
+  "statusNew": "Yangi",
+  "statusSeen": "Koʻrildi",
+  "markSeen": "Koʻrildi deb belgilash",
+  "seenDone": "Koʻrildi deb belgilandi",
+  "seenFailed": "Belgilab boʻlmadi. Sahifani yangilab, qayta urinib koʻring.",
+  "reason": {
+    "debt": "Qarz muddati {days} kun oʻtgan",
+    "prior": "avval ham {n} marta kechiktirgan",
+    "history": "180 kunda yopilgan {total} hujjatdan {late} tasi kechikib ({pct} %)",
+    "cash": "Haydovchi qoʻlida {days} kundan beri",
+    "discount": "Chegirma {pct} %",
+    "priceType": "Narx turi mijozga biriktirilganidan boshqa",
+    "priceGap": "Narx amaldagidan {pct} % farq qiladi"
+  },
+  "empty": "Ogohlantirish yoʻq",
+  "emptyHint": "Tanlangan filtr boʻyicha hech qanday holat aniqlanmagan.",
+  "emptyNew": "Yangi ogohlantirish yoʻq",
+  "emptyNewHint": "Hammasi koʻrib chiqilgan. Avvalgilarini «Hammasi» filtrida koʻring.",
+  "badge": "Pul nazorati: {n} ta yangi ogohlantirish"
+}

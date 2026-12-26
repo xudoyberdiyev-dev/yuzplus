@@ -31,6 +31,7 @@ import m_lapsed from "@/messages/uz-Latn/lapsed.json";
 import m_login from "@/messages/uz-Latn/login.json";
 import m_migration from "@/messages/uz-Latn/migration.json";
 import m_mobileApp from "@/messages/uz-Latn/mobileApp.json";
+import m_moneyAlerts from "@/messages/uz-Latn/moneyAlerts.json";
 import m_nav from "@/messages/uz-Latn/nav.json";
 import m_navGroups from "@/messages/uz-Latn/navGroups.json";
 import m_notifications from "@/messages/uz-Latn/notifications.json";
@@ -102,6 +103,7 @@ export const uzLatn = {
   "login": m_login,
   "migration": m_migration,
   "mobileApp": m_mobileApp,
+  "moneyAlerts": m_moneyAlerts,
   "nav": m_nav,
   "navGroups": m_navGroups,
   "notifications": m_notifications,

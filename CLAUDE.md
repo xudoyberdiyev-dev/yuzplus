@@ -19,6 +19,8 @@ Farmatsevtika ulgurji distribyutsiyasi uchun ERP. Bitta egasi (loyiha egasi) + C
 | Kunduz | 14:00–19:00 | har kuni (egasi qarori 21.12.2026: kuniga 20 soat) |
 | Kechki | 19:00–23:55 | har kuni (egasi qarori 21.12.2026); 23:55 gacha hisobot commit qilinadi — 00:00 oynasi bilan toʻqnashmasin |
 
+> **⏱ VAQTINCHA, 27.12.2026 – 02.01.2027 (egasi 26.12.2026 18:38: «3-yanvargacha hammasi toʻliq boʻlishi kerak, kerak boʻlsa ish soatini, agentlarni oshir»):** 11:00–13:55 ham ish oynasi (hisobot 13:55 gacha), quruvchilar **4 ta** — A, B, C + **D (reliz oqimi)**: `ish/d-<nom>`. Sifat qoidalari oʻzgarmaydi: har ishga yangi tekshiruvchi, CI yashil; muhitda 2 yadro — ogʻir buyruqlar navbat bilan. 03.01.2027 dan odatdagi 20 soat va 3 quruvchi, 11:00–14:00 tanaffus qaytadi.
+
 **11:00–14:00 — tanaffus, QAT'IY ishlamaslik** (egasi limitni o'zi ishlatadi). Oynadan tashqarida yangi ish boshlanmaydi.
 
 **Qoidalar:**

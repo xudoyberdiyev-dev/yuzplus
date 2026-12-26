@@ -9,6 +9,8 @@ export type Outgoing = {
   at: string;
   /** Fayl yuklangan, lekin xabar hali yuborilmagan boʻlsa — qayta yuklamaslik uchun. */
   fileId?: number;
+  /** Xabarni yozgan xodim (eski formatda yoʻq — yuborilmaydi). */
+  employeeId?: number;
 };
 
 export const MAX_VOICE_MS = 2 * 60_000;

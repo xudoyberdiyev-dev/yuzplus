@@ -8,6 +8,7 @@ import { useT } from "../i18n";
 import { ApiError } from "../lib/api";
 import { formatTiyinAuto, toTiyin } from "../lib/format";
 import { enqueue, isNetworkError, sendOutcome } from "../lib/queue";
+import { SessionGoneError } from "../lib/owned-list";
 import { recordPoint } from "../lib/location";
 import { loadTrip } from "../lib/trip-source";
 import { formatQty } from "../lib/qty";
@@ -84,6 +85,7 @@ export function StopV2() {
   const total = stops(data).length;
 
   function failure(e: unknown) {
+    if (e instanceof SessionGoneError) return setError(t("common.sessionGone"));
     setError(e instanceof ApiError && e.problem.status > 0 && e.problem.detail ? e.problem.detail : t("common.saveError"));
   }
 
@@ -102,9 +104,13 @@ export function StopV2() {
     } catch (e) {
       if (isNetworkError(e)) {
         // Internet yoʻq — rasm navbatga, keyin oʻzi yuboriladi
-        await enqueue({ kind: "photo", tripId, stopId: stop!.id, uri: asset.uri, signature: false, receipt: isReceipt });
-        if (isReceipt) setReceipt(true);
-        await trip.reload();
+        try {
+          await enqueue({ kind: "photo", tripId, stopId: stop!.id, uri: asset.uri, signature: false, receipt: isReceipt });
+          if (isReceipt) setReceipt(true);
+          await trip.reload();
+        } catch (e2) {
+          failure(e2);
+        }
       } else failure(e);
     } finally {
       setBusy(null);
@@ -298,8 +304,12 @@ export function StopV2() {
             } catch (e) {
               setSigning(false);
               if (isNetworkError(e)) {
-                await enqueue({ kind: "photo", tripId, stopId: stop.id, uri, signature: true });
-                await trip.reload();
+                try {
+                  await enqueue({ kind: "photo", tripId, stopId: stop.id, uri, signature: true });
+                  await trip.reload();
+                } catch (e2) {
+                  failure(e2);
+                }
               } else failure(e);
             }
           }}

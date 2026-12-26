@@ -30,7 +30,7 @@ Chegirma — `UNIQUE (…, ref_key='order')`. Barcha yozish `ON CONFLICT DO NOTH
 | `aiDebtOverdueDays` | **30** kun | mavjud `overdueDirDays` = 30 (shundan keyin buyurtmani faqat Direktor tasdiqlaydi) — bir xil chegarada koʻrsatish |
 | `aiCashHoldDays` | **1** kun | naqd reys yopilganda (HD2) shu kuni topshiriladi; ertasiga ham haydovchida — gʻayrioddiy |
 | `aiDiscountPct` | **10** % (oraliq 1–100, `NPCT`: 0 qoidani jim oʻchirmasin) | operator oʻzi 5 % gacha beradi (`Orders.DISCOUNT_SELF_PCT`), undan ortigʻi Filial rahbari tasdigʻida; 10 % — oʻz chegarasidan 2 baravar |
-| `aiPriceOffPct` (AI2-2) | 5 % | `refPriceTolPct`/`priceWarnPct` dan qatʼiy |
+| `aiPriceOffPct` (AI2-2, V203) | 5 % (`NPCT` 1–100; farq chegaradan **koʻp** boʻlsa) | `refPriceTolPct`/`priceWarnPct` dan qatʼiy |
 
 Haqiqiy production maʼlumotiga kirish yoʻq — standartlar mavjud sozlamalar va qoidalardan olindi; egasi Sozlamalarda oʻzgartiradi.
 
@@ -56,6 +56,18 @@ yoʻq holatlari; Direktor bosh sahifasida yangi ogohlantirishlar soni nishoni. U
 ## Qismlar
 - **AI2-1** (shu ish): V202, aniqlash (3 qoida), API, IT (filial devori, «bir marta», ruxsat, kalit), Sozlamalar kalitlari.
 - **AI2-2**: frontend «Pul nazorati» sahifasi + bosh sahifa nishoni; `PRICE_OFF`; toʻlov tarixi ulushi.
+  Bajarildi (26.12, `ish/b-ai2-2`, **V203**): `/money-alerts` (Qarzlar hub’i varagʻi, `alerts.money`), Direktor bosh sahifasida nishon;
+  `PRICE_OFF` — oxirgi **2 kunda** yuborilgan buyurtma qatorlari (har qator bir marta; 15 daqiqalik tekshiruv uzilsa ham ulguradi), kalit
+  `line:<qator id>`, sabab `reason` ustunida (`TYPE`/`PRICE`/`TYPE_PRICE`). Narx yozuvlari — yuborish paytidagi holat
+  (`effective_from <= yuborilgan kun` va `created_at <= submitted_at`). Qator partiyalari — zahira (`stock_reservation`, BY), zahirasiz boʻlsa
+  omborda qoldigʻi bor partiyalar (eski/qoldiqsiz partiya hisobga kirmaydi).
+  Kutilgan tur — `PriceBook.quotes` qoidasi: partiyalarda narx boʻlsa `mijoz turi` yoki `bazaviy` toʻgʻri (faqat uchinchi tur — holat);
+  aks holda mijoz turida mahsulot narxi boʻlmasa bazaviy. Narx farqi — oraliq (mahsulot narxi + qator partiyalari narxi) dan tashqari qism;
+  chegarada (aynan 5 %) — yoʻq.
+  Summa: tur boshqa — |qator narxi − kutilgan tur narxi| × miqdor, aks holda oraliqdan tashqari qism × miqdor. Toʻlov tarixi — roʻyxatda
+  hisoblanadi (`closedTotal`/`lateClosed`): yopilgan vaqt — hujjatga qoʻllangan oxirgi yozuv, Toshkent kuni > muddat — kech.
+  Qoʻshimcha: qulf kaliti `# yuzplus_lock_salt()`, naqd FIFO `created_at` boʻyicha, chegirma/narx holatini yopish V203 qoʻriqchisida taqiqlandi.
+  Maʼlum cheklov: mijoz shartlari (`counterparty_branch_terms`) tarixsiz — 2 kunlik oyna ichida mijoz narx turi oʻzgarsa, oldingi buyurtmalar «tur boshqa» chiqishi mumkin.
 - **AI2-3**: Telegram (ertalabki xulosaga «yangi ogohlantirishlar» qatori, faqat Direktor/Bosh admin) — egasi tasdiqlasa.
 
 ## Egasiga savollar (javobgacha — eng ehtiyotkor variant)

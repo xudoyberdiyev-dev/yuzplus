@@ -57,7 +57,8 @@
     "settingsWarehouses": "Omborlar va zonalar",
     "settingsAudit": "Audit jurnali",
     "settingsIntegrations": "Integratsiyalar",
-    "debtsCustody": "Javobgarlik"
+    "debtsCustody": "Javobgarlik",
+    "debtsMoneyAlerts": "Pul nazorati"
   },
   "searchPlaceholder": "Mahsulot, mijoz yoki hujjat raqami…",
   "themeToDark": "Qorongʻi rejimga oʻtish",

@@ -15,6 +15,7 @@ import { Camera, Check, CheckCheck, CircleCheck, ClipboardList, Clock, ImageIcon
 import { useT } from "../i18n";
 import { API_BASE } from "../lib/api";
 import { enqueue, fileUrl, flushChat, markRead, outboxItems, subscribeOutbox, taskDone, thread, type MessageItem } from "../lib/chat";
+import { SessionGoneError } from "../lib/owned-list";
 import { MAX_VOICE_MS, formatDuration, pendingFor, voiceFile, type Outgoing } from "../lib/chat-core";
 import { readMark, threadName } from "../lib/chat-view";
 import { formatDate, formatTime } from "../lib/format";
@@ -79,8 +80,12 @@ export function ChatThreadV2() {
 
   async function send(text: string | null, file: Outgoing["file"]) {
     setError(null);
-    const rejected = await enqueue(threadId, text, file);
-    if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    try {
+      const rejected = await enqueue(threadId, text, file);
+      if (rejected) setError(rejected.problem.detail ?? t("chat.sendFailed"));
+    } catch (e) {
+      setError(e instanceof SessionGoneError ? t("common.sessionGone") : t("chat.sendFailed"));
+    }
     void reload();
   }
 

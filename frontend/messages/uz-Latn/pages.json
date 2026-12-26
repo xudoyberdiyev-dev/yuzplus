@@ -80,5 +80,6 @@
   "accounting": "Buxgalteriya",
   "assets": "Inventar",
   "markCodeStock": "Qoldiq ↔ markirovka kodlari",
-  "help": "Yordam"
+  "help": "Yordam",
+  "moneyAlerts": "Pul nazorati"
 }

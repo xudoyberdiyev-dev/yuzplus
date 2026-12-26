@@ -1,4 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { RUN_DAY } from "./run-day";
 
 /**
  * Sinovchi xodim — 2-ssenariy: qisman toʻlov, avans, qaytarish.
@@ -557,7 +558,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
     creditTotal: string;
     lines: { docType: string; debit: string; credit: string }[];
   };
-  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${d}&to=${d}`);
+  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${branch}&from=${RUN_DAY}&to=${d}`);
   const sum = (types: string[], k: "debit" | "credit") =>
     act.lines.filter((l) => types.includes(l.docType)).reduce((s, l) => s + cents(l[k]), 0n);
   const debit = act.lines.reduce((s, l) => s + cents(l.debit), 0n);
@@ -581,7 +582,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
 
   // 5) Kassa = tushum − chiqim
   type Statement = { opening: string; income: string; expense: string; closing: string; moves: { amount: string }[] };
-  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${d}&to=${d}`);
+  const st = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${d}`);
   expect(cents(st.income), "kassa tushumi = MT-1 + MT-2").toBe(MT1 + MT2);
   expect(cents(st.expense)).toBe(0n);
   expect(
@@ -592,7 +593,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal, qarz, avans, akt sverka,
 
   // 6) Savdo hisoboti
   type Row = { name: string; sales: string; returns: string; net: string };
-  const srow = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${d}&to=${d}&groupBy=CUSTOMER`)).rows.find(
+  const srow = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`)).rows.find(
     (r) => r.name === CUSTOMER,
   );
   expect(srow, "savdo hisobotida mijoz bor").toBeTruthy();

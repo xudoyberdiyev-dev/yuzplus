@@ -1,4 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { RUN_DAY } from "./run-day";
 
 /**
  * Sinovchi xodim — 7-ssenariy: «Yangi imkoniyatlar» kaliti YOQILGAN holdagi yangi ishlar.
@@ -246,13 +247,21 @@ async function salesOf(a: Api, customer: number): Promise<{ id: number; number: 
   return a.get<{ id: number; number: string }[]>(`/api/customer-returns/sales?customerId=${customer}`);
 }
 
-const st: { low?: Order; ok?: Order; lowSale?: string; okSale?: string } = {};
+const st: { low?: Order; ok?: Order; lowSale?: string; okSale?: string; flagBefore?: boolean } = {};
 
 test.afterAll(async () => {
-  // Yiqilsa ham: kalit oʻchiq qolsin (keyingi e2e fayllari eski koʻrinishni kutadi)
-  const c = await ceo();
-  await setFlag(c, false);
-  await c.dispose();
+  // Yiqilsa ham: kalit ssenariydan oldingi holatiga qaytadi (nomaʼlum boʻlsa — standart, oʻchiq). Bu yerdagi xato (masalan,
+  // kirish yiqilsa) asl test xatosini koʻmmasligi uchun faqat logga yoziladi.
+  try {
+    const c = await ceo();
+    try {
+      await setFlag(c, st.flagBefore ?? false);
+    } finally {
+      await c.dispose();
+    }
+  } catch (e) {
+    console.warn(`ssenariy-7 afterAll: «${KEY}» kaliti tiklanmadi —`, e);
+  }
 });
 
 // ===== Tayyorlov =====
@@ -260,6 +269,7 @@ test.afterAll(async () => {
 test("Tayyorlov (CEO, API): kalit yoqiladi; mahsulot, kirim 20 dona × 8 000,00, narx 10 000,00, mijoz, kassa", async () => {
   test.setTimeout(120_000);
   const c = await ceo();
+  st.flagBefore = (await c.get<FeatureRow[]>("/api/settings/features")).find((r) => r.key === KEY)?.enabled ?? false;
   await setFlag(c, true);
   expect((await c.get<{ features: string[] }>("/api/auth/me")).features, "kalit yoqildi").toContain(KEY);
 
@@ -572,7 +582,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = /api/stock; qarz = sotu
 
   // 2) Mijoz qarzi = sotuvlar − toʻlov (akt sverka)
   type Act = { opening: string; closing: string; debitTotal: string; creditTotal: string; lines: { debit: string; credit: string }[] };
-  const act = await c.get<Act>(`/api/debts/customers/${i.customer}/act?branchId=${i.branch}&from=${d}&to=${d}`);
+  const act = await c.get<Act>(`/api/debts/customers/${i.customer}/act?branchId=${i.branch}&from=${RUN_DAY}&to=${d}`);
   const debit = act.lines.reduce((s, l) => s + cents(l.debit), 0n);
   const credit = act.lines.reduce((s, l) => s + cents(l.credit), 0n);
   expect(cents(act.opening)).toBe(0n);
@@ -591,7 +601,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = /api/stock; qarz = sotu
 
   // 4) Kassa = tushum − chiqim
   type Statement = { opening: string; income: string; expense: string; closing: string; moves: { amount: string }[] };
-  const stm = await c.get<Statement>(`/api/money-accounts/${i.kassa}/statement?from=${d}&to=${d}`);
+  const stm = await c.get<Statement>(`/api/money-accounts/${i.kassa}/statement?from=${RUN_DAY}&to=${d}`);
   expect([cents(stm.opening), cents(stm.income), cents(stm.expense)], "kassa: 0 + 7 500,50 − 0").toEqual([0n, PAY, 0n]);
   expect(
     stm.moves.reduce((s, m) => s + cents(m.amount), 0n),
@@ -603,7 +613,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = /api/stock; qarz = sotu
 
   // 5) Savdo hisoboti
   type Row = { name: string; sales: string; returns: string; net: string };
-  const sales = await c.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${i.branch}&from=${d}&to=${d}&groupBy=CUSTOMER`);
+  const sales = await c.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${i.branch}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`);
   const srow = sales.rows.find((r) => r.name === CUSTOMER);
   expect(srow, "savdo hisobotida mijoz bor").toBeTruthy();
   expect([cents(srow!.sales), cents(srow!.returns), cents(srow!.net)], "savdo = 45 000,00").toEqual([
