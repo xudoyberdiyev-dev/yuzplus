@@ -1,1 +1,1 @@
-▶️ 100+: 00:08 sessiya boshlandi — reja: mobil tuzatishlar (B, C) → develop; B — OLIB-RASM, C — TVM, A — SA6-2; sinovchi 5-ssenariy; xavfsizlik sohasi — bogʻliqliklar va CI; tezlik agenti (shanba)
+▶️ 100+: 06:06 sessiya boshlandi — reja: develop CI barqarorligi (tezlik testi, security), 3 tayyor branch qayta tekshiruvi → develop, mobil navbat, keyin AI2 / SA6-3 / YAI, 6-ssenariy
