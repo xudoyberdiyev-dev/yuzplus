@@ -156,6 +156,33 @@ class TemperatureIT {
         send(keeper, "POST", URL + "/points", "{\"warehouseId\":" + w + ",\"name\":\"Xona\",\"minC\":\"iliq\",\"maxC\":\"25\"}")
                 .andExpect(status().isBadRequest());
 
+        // Bir xil nom bilan parallel — bittasi yoziladi, qolganlari 409 temp.nameTaken (500 emas)
+        long wp = warehouse(b);
+        java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(5);
+        try {
+            String same = "{\"warehouseId\":" + wp + ",\"name\":\"Parallel nuqta\",\"minC\":\"2\",\"maxC\":\"8\"}";
+            java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+            java.util.List<java.util.concurrent.Future<String>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                fs.add(pool.submit(() -> {
+                    start.await();
+                    var res = send(keeper, "POST", URL + "/points", same).andReturn().getResponse();
+                    return res.getStatus() == 200 ? "200" : res.getStatus() + ":" + JsonPath.read(res.getContentAsString(), "$.code");
+                }));
+            }
+            start.countDown();
+            java.util.List<String> codes = new java.util.ArrayList<>();
+            for (var f : fs) {
+                codes.add(f.get());
+            }
+            Assertions.assertThat(codes).containsOnly("200", "409:temp.nameTaken");
+            Assertions.assertThat(codes.stream().filter("200"::equals).count()).isEqualTo(1);
+        } finally {
+            pool.shutdown();
+        }
+        Assertions.assertThat(jdbc.sql("SELECT count(*) FROM temp_point WHERE warehouse_id = :w AND name = 'Parallel nuqta'")
+                .param("w", wp).query(Long.class).single()).isEqualTo(1);
+
         // Meʼyorda — vergul bilan ham; sabab kerak emas (yuborilsa ham saqlanmaydi)
         reading(keeper, fridge, "{\"valueC\":\"4,5\",\"reason\":\"keraksiz\"}")
                 .andExpect(status().isOk())

@@ -523,9 +523,9 @@ test("SOLISHTIRISH: qoldiq = jurnal; qarz, kassa va hisoblar kalit almashtirishd
   await c.dispose();
 });
 
-// ===== Topilgan xato (alohida — boshqaruvchi qaror qiladi; serial rejimda oxirgi, boshqalariga taʼsir qilmaydi) =====
+// ===== Parallel soʻrov (serial rejimda oxirgi, boshqalariga taʼsir qilmaydi) =====
 
-test("XATO: harorat nuqtasini ikki marta bosish (5 parallel) — qolganlari 409 «temp.nameTaken» boʻlishi kerak, 500 emas", async () => {
+test("harorat nuqtasini ikki marta bosish (5 parallel) — bittasi yoziladi, qolganlari 409 «temp.nameTaken»", async () => {
   const c = await ceo();
   await setFlag(c, true);
   try {
