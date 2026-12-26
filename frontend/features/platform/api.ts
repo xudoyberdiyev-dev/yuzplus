@@ -1,8 +1,9 @@
 "use client";
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf } from "@/features/auth/session";
 import { ApiError, api, unwrap } from "@/lib/api/client";
+import { toApiError } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import type { ModuleKey } from "@/features/auth/use-feature";
 
@@ -17,6 +18,8 @@ export type CompanyCard = components["schemas"]["CompanyCard"];
 export type AuditRow = components["schemas"]["PlatformAuditRow"];
 export type AuditPage = components["schemas"]["PlatformAuditPage"];
 export type AuditIntegrity = components["schemas"]["AuditIntegrity"];
+export type AuditDetail = components["schemas"]["PlatformAuditDetail"];
+export type AuditField = components["schemas"]["AuditField"];
 export type CompanyModuleRow = components["schemas"]["CompanyModuleRow"];
 export type TariffRow = components["schemas"]["TariffRow"];
 
@@ -73,6 +76,7 @@ const AUDIT_ACTION_KEYS = {
   "platform.announcementPublish": "auditAnnouncementPublish",
   "platform.announcementEnd": "auditAnnouncementEnd",
   "platform.announcementDelete": "auditAnnouncementDelete",
+  "platform.auditExport": "auditAuditExport",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -82,10 +86,30 @@ export function auditActionKey(action: string): AuditActionKey | null {
   return Object.hasOwn(AUDIT_ACTION_KEYS, action) ? AUDIT_ACTION_KEYS[action as keyof typeof AUDIT_ACTION_KEYS] : null;
 }
 
-/** Xavfli (diqqat talab qiladigan) amal — notoʻgʻri kod / zaxira kod bilan kirishga urinish. */
+/** Xavfli (diqqat talab qiladigan) amallar — notoʻgʻri kod / zaxira kod bilan kirishga urinish. */
+export const AUDIT_WARNING_ACTIONS = ["platform.loginCodeWrong", "platform.loginBackupWrong"] as const;
+
 export function isAuditWarning(action: string): boolean {
-  return action === "platform.loginCodeWrong" || action === "platform.loginBackupWrong";
+  return (AUDIT_WARNING_ACTIONS as readonly string[]).includes(action);
 }
+
+/**
+ * «Xavfli harakatlar» tezkor filtri (dizayn `flag: 'danger'`): kompaniyani toʻxtatish (holat oʻzgarishi) va avto-toʻxtatish,
+ * xodimni bloklash hamda kirishdagi xavfsizlik hodisalari (notoʻgʻri parol/kod/zaxira kod, koʻp urinish, bloklanish).
+ * Nomlar backend `PlatformAdmins.audit(…)` chaqiruvlaridagi amallar bilan bir xil.
+ */
+export const AUDIT_DANGER_ACTIONS = [
+  "platform.companyStatus",
+  "platform.autoSuspend",
+  "platform.staffBlock",
+  "platform.loginPasswordWrong",
+  "platform.loginManyFailures",
+  "platform.loginLocked",
+  "platform.loginCodeWrong",
+  "platform.loginCodeLocked",
+  "platform.loginBackupWrong",
+  "platform.totpSetupDenied",
+] as const;
 
 /** 6 xonali kod: joylashtirilgan matndan faqat raqamlar olinadi. */
 export function normalizeCode(input: string): string {
@@ -288,6 +312,7 @@ export const AUDIT_GROUPS = {
     "platform.announcementPublish",
     "platform.announcementEnd",
     "platform.announcementDelete",
+    "platform.auditExport",
   ],
   login: [
     "platform.login",
@@ -312,40 +337,193 @@ export const AUDIT_GROUPS = {
 export type AuditGroup = keyof typeof AUDIT_GROUPS;
 export const AUDIT_GROUP_KEYS = Object.keys(AUDIT_GROUPS) as AuditGroup[];
 
+/** SA6-2: natija (Qoidalar «Audit jurnali»: Bajarildi · Rad etildi · Muvaffaqiyatsiz — tizim nosozligi). */
+export const AUDIT_RESULTS = ["done", "denied", "failed"] as const;
+export type AuditResult = (typeof AUDIT_RESULTS)[number];
+
+export function isAuditResult(v: string): v is AuditResult {
+  return (AUDIT_RESULTS as readonly string[]).includes(v);
+}
+
+/** Xodim filtri: `0` — tizim (avtomatik harakatlar). */
+export const AUDIT_SYSTEM_ACTOR = 0;
+
+/**
+ * «Kompaniya nomidan kirish» amallari (SA5-2 shu nomlar bilan yozadi; hozircha jurnalda yoʻq — tezkor filtr boʻsh natija beradi).
+ */
+export const AUDIT_IMPERSONATION_ACTIONS = ["platform.impersonateStart", "platform.impersonateEnd"] as const;
+
+/** Tezkor filtrlar (dizayn «Audit jurnali» → QUICK): Barchasi · Nomidan kirishlar · Xavfli harakatlar · Rad etilganlar. */
+export const AUDIT_QUICK_FILTERS = ["all", "imp", "danger", "rej"] as const;
+export type AuditQuickFilter = (typeof AUDIT_QUICK_FILTERS)[number];
+
 export interface AuditFilter {
   q: string;
+  /** tezkor filtr amallar toʻplami («Nomidan kirishlar» / «Xavfli harakatlar»); berilsa «Harakat turi» oʻrniga ishlaydi */
+  quick: "imp" | "danger" | null;
   group: AuditGroup | null;
   from: string | null;
   to: string | null;
+  results: AuditResult[];
+  accountId: number | null;
+  companyId: number | null;
 }
 
-export const EMPTY_AUDIT_FILTER: AuditFilter = { q: "", group: null, from: null, to: null };
+export const EMPTY_AUDIT_FILTER: AuditFilter = {
+  q: "",
+  quick: null,
+  group: null,
+  from: null,
+  to: null,
+  results: [],
+  accountId: null,
+  companyId: null,
+};
 
 export function isAuditFilterEmpty(f: AuditFilter): boolean {
-  return f.q.trim() === "" && f.group === null && f.from === null && f.to === null;
+  return (
+    f.q.trim() === "" &&
+    f.quick === null &&
+    f.group === null &&
+    f.from === null &&
+    f.to === null &&
+    f.results.length === 0 &&
+    f.accountId === null &&
+    f.companyId === null
+  );
 }
 
-/** Filtr → API soʻrov parametrlari (boʻsh qiymatlar yuborilmaydi). */
-export function auditQuery(f: AuditFilter): { q?: string; actions?: string; from?: string; to?: string } {
+export interface AuditQuery {
+  q?: string;
+  actions?: string;
+  results?: string;
+  accountId?: number;
+  companyId?: number;
+  from?: string;
+  to?: string;
+}
+
+/** Filtr → API soʻrov parametrlari (boʻsh qiymatlar yuborilmaydi; roʻyxat va eksport uchun bir xil). */
+export function auditQuery(f: AuditFilter): AuditQuery {
   const q = f.q.trim();
   return {
     ...(q ? { q } : {}),
-    ...(f.group ? { actions: AUDIT_GROUPS[f.group].join(",") } : {}),
+    ...(f.quick === "imp"
+      ? { actions: AUDIT_IMPERSONATION_ACTIONS.join(",") }
+      : f.quick === "danger"
+        ? { actions: AUDIT_DANGER_ACTIONS.join(",") }
+        : f.group
+          ? { actions: AUDIT_GROUPS[f.group].join(",") }
+          : {}),
+    ...(f.results.length > 0 ? { results: [...f.results].sort().join(",") } : {}),
+    ...(f.accountId !== null ? { accountId: f.accountId } : {}),
+    ...(f.companyId !== null ? { companyId: f.companyId } : {}),
     ...(f.from ? { from: f.from } : {}),
     ...(f.to ? { to: f.to } : {}),
   };
 }
 
-export function usePlatformAudit(enabled: boolean, pageSize = 50, filter: AuditFilter = EMPTY_AUDIT_FILTER) {
+/** Qaysi tezkor filtr yoqilgan («Harakat turi» yoki boshqa natija qoʻlda tanlangan boʻlsa — hech biri). */
+export function auditQuickFilterOf(f: AuditFilter): AuditQuickFilter | null {
+  if (f.quick !== null) return f.quick;
+  if (f.group !== null) return null;
+  if (f.results.length === 0) return "all";
+  return f.results.length === 1 && f.results[0] === "denied" ? "rej" : null;
+}
+
+/** Tezkor filtrni qoʻllash: harakat turi va natija almashtiriladi; qidiruv, xodim, kompaniya, sana saqlanadi. */
+export function applyAuditQuickFilter(f: AuditFilter, k: AuditQuickFilter): AuditFilter {
+  const base: AuditFilter = { ...f, quick: null, group: null, results: [] };
+  if (k === "imp" || k === "danger") return { ...base, quick: k };
+  if (k === "rej") return { ...base, results: ["denied"] };
+  return base;
+}
+
+export type AuditQuick = "today" | "d7" | "d30";
+
+/** Tezkor davr (Toshkent sanasi, ikkala chegara ham kiradi): bugun, oxirgi 7 kun, oxirgi 30 kun. */
+export function auditQuickRange(kind: AuditQuick, now: number): [string, string] {
+  const day = (back: number) => new Date(now + 5 * 3600000 - back * 86400000).toISOString().slice(0, 10);
+  const back = kind === "today" ? 0 : kind === "d7" ? 6 : 29;
+  return [day(back), day(0)];
+}
+
+/** SA6-2: bir eksportda koʻpi bilan (backend `PlatformAuditExport.MAX_ROWS` bilan bir xil). */
+export const AUDIT_EXPORT_MAX = 10_000;
+
+export interface AuditDiff {
+  field: string;
+  before: string;
+  after: string;
+}
+
+/**
+ * Tafsilot kalitlari → yon panel boʻlimlari: «Oldin → Keyin» (`from`/`to` yoki `<x>From`/`<x>To` juftlari), «Sabab» (`reason`),
+ * qolganlari — oddiy roʻyxat.
+ */
+export function splitAuditFields(fields: AuditField[]): { diffs: AuditDiff[]; reason: string | null; rest: AuditField[] } {
+  const map = new Map(fields.map((f) => [f.key, f.value]));
+  const used = new Set<string>();
+  const diffs: AuditDiff[] = [];
+  for (const f of fields) {
+    const m = /^(.*)From$/.exec(f.key) ?? (f.key === "from" ? ["from", ""] : null);
+    if (!m) continue;
+    const base = m[1] ?? "";
+    const toKey = base === "" ? "to" : `${base}To`;
+    const after = map.get(toKey);
+    if (after === undefined) continue;
+    diffs.push({ field: base, before: f.value, after });
+    used.add(f.key);
+    used.add(toKey);
+  }
+  const reason = map.get("reason") ?? null;
+  if (reason !== null) used.add("reason");
+  return { diffs, reason, rest: fields.filter((f) => !used.has(f.key)) };
+}
+
+/** SA6-2: bitta sahifa (cursor — `beforeId`; sahifalar orasida oldingi maʼlumot koʻrinib turadi). */
+export function usePlatformAuditPage(enabled: boolean, pageSize: number, filter: AuditFilter, beforeId: number | undefined) {
   const query = auditQuery(filter);
-  return useInfiniteQuery({
-    queryKey: [...PLATFORM_AUDIT_KEY, pageSize, query],
-    queryFn: ({ pageParam }: { pageParam: number | undefined }) =>
-      unwrap(api.GET("/api/platform/audit", { params: { query: { limit: pageSize, beforeId: pageParam, ...query } } })),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (last: AuditPage) => last.nextBeforeId ?? undefined,
+  return useQuery({
+    queryKey: [...PLATFORM_AUDIT_KEY, "page", pageSize, query, beforeId ?? null],
+    queryFn: () => unwrap(api.GET("/api/platform/audit", { params: { query: { limit: pageSize, beforeId, ...query } } })),
+    placeholderData: keepPreviousData,
     enabled,
   });
+}
+
+/** SA6-2: yon panel — bitta yozuv tafsiloti. */
+export function useAuditDetail(id: number | null) {
+  return useQuery({
+    queryKey: [...PLATFORM_AUDIT_KEY, "detail", id],
+    queryFn: () => unwrap(api.GET("/api/platform/audit/{id}", { params: { path: { id: id ?? 0 } } })),
+    enabled: id !== null,
+    retry: (count, e) => !(e instanceof ApiError && e.isClientError) && count < 2,
+  });
+}
+
+/** Fayl nomi: «audit-jurnali-2026-12-26.xlsx» (Toshkent sanasi). */
+export function auditExportFileName(now: Date = new Date()): string {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(now);
+  return `audit-jurnali-${day}.xlsx`;
+}
+
+/** SA6-2: audit jurnali Excel (joriy filtr bilan). Xato — `ApiError` (masalan, `platform.auditExportTooMany`). */
+export async function downloadAuditExcel(f: AuditFilter): Promise<void> {
+  const res = await api.GET("/api/platform/audit/export", {
+    params: { query: auditQuery(f) },
+    parseAs: "blob",
+  });
+  // xato javobi (openapi-fetch) — JSON obyekt sifatida keladi (masalan, 400 «platform.auditExportTooMany»)
+  // OpenAPI’da xato javobi tavsiflanmagan — `error` turi `never`, shuning uchun javob holati boʻyicha
+  const { response } = res;
+  if (!response.ok || !res.data) throw toApiError(response.status, (res as { error?: unknown }).error);
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = auditExportFileName();
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** SA6-1: audit zanjiri butunligi (barcha yozuvlar xeshi qayta hisoblanadi). */
