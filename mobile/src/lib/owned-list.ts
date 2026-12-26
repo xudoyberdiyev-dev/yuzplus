@@ -41,12 +41,13 @@ function isOrphans(v: unknown): v is Orphans {
 }
 
 /**
- * Egasizlar fayli (fayl nomi → yozuvlar). Asosiy fayl buzilgan/yoʻq boʻlsa — oraliq fayldagi oxirgi toʻliq holat
+ * Egasizlar fayli (fayl nomi → yozuvlar). Asosiy fayl buzilgan boʻlsa — oraliq fayldagi oxirgi toʻliq holat
  * (asosiy fayl yozilayotganda ilova yopilgan).
  */
 export async function readOrphans(io: LocalIo): Promise<Orphans> {
   const main = await io.read<unknown>(ORPHANS_FILE, MISSING);
   if (isOrphans(main)) return main;
+  if (main === MISSING) return {}; // yoʻq (chiqishda oʻchirilgan) — eskirgan oraliq fayl tiklanmaydi
   const temp = await io.read<unknown>(ORPHANS_TEMP, MISSING);
   return isOrphans(temp) ? temp : {};
 }

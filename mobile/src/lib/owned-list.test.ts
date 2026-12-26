@@ -560,4 +560,9 @@ describe("egasizlar fayli: yangi holat avval xavfsiz yoziladi", () => {
     const io = memoryIo({ [ORPHANS_FILE]: { [QF]: [{ id: "a" }] }, [ORPHANS_TEMP]: { [QF]: [{ id: "a" }, { id: "b" }] } });
     assert.equal(await orphanCount(io), 1);
   });
+
+  it("asosiy fayl yoʻq (chiqishda oʻchirilgan) — qolib ketgan oraliq fayl egasizlarni tiklamaydi", async () => {
+    const io = memoryIo({ [ORPHANS_TEMP]: { [QF]: [{ id: "a" }] } });
+    assert.equal(await orphanCount(io), 0);
+  });
 });
