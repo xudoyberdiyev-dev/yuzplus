@@ -24,6 +24,7 @@ import { pickPhase, pickRows } from "./order-pick";
 import { day } from "./orders-page";
 import { OrderInvoiceDocs } from "@/features/invoices/order-docs";
 import { useExpiryShown } from "@/features/auth/use-feature";
+import { PickupProofCard } from "./pickup-handover";
 
 type Status = OrderDetail["status"];
 
@@ -476,6 +477,7 @@ export function OrderCardBody({ doc, shipping }: { doc: OrderDetail; shipping?: 
               ]}
             />
           </div>
+          {doc.deliveryType === "PICKUP" && doc.status === "DELIVERED" ? <PickupProofCard orderId={doc.id} total={doc.total} /> : null}
           <section aria-label={t("entry.lines")} className="overflow-hidden rounded-card border border-border bg-surface shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-[13px] leading-[18px]">
