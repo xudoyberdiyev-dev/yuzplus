@@ -717,4 +717,111 @@ class PaymentIT {
         mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + b).param("customerId", "" + cOut).cookie(dir))
                 .andExpect(status().isOk());
     }
+
+    /**
+     * OK2: {@code clients.zoneOnly} operator — mijoz toʻlovlari (MT): roʻyxat, ochish, tarix, cheklar, tuzish, tahrirlash, oʻtkazish, bekor
+     * qilish va hujjat boʻyicha toʻlov holati faqat oʻz zonasidagi mijozlar boʻyicha; begona zona — 404 va bazaga hech narsa yozilmaydi;
+     * zonasi yoʻq operator — hech narsa; Direktor — hammasi.
+     */
+    @Test
+    void zoneRestrictedOperatorSeesOnlyOwnZoneCustomerPayments() throws Exception {
+        long b = branch();
+        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Oʻz zona " + sfx).query(Long.class).single();
+        long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Begona zona " + sfx).query(Long.class).single();
+        long cIn = customer();
+        long cOut = customer();
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", cIn).param("b", b).param("z", own).update();
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", cOut).param("b", b).param("z", foreign).update();
+        long doc = 9_800_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        debt(b, cIn, doc + 1, "1000.00", today().minusDays(3));
+        debt(b, cOut, doc + 2, "1000.00", today().minusDays(3));
+        Cookie dir = loginAs("DIRECTOR", b);
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_MT", "OPERATOR", "clients.zoneOnly", "payments.view", "payments.mt",
+                "payments.cancel");
+        Cookie op = loginAs(zoneRole, b);
+        long opId = employeeOf(zoneRole, b);
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :e)""")
+                .param("z", own).param("e", opId)
+                .update();
+        Cookie noZone = loginAs(zoneRole, b);
+        long k = kassa(dir, b);
+
+        // Direktor — begona zona mijoziga qoralama (chek bilan) va oʻtkazilgan MT
+        long outDraft = id(send(post("/api/payments/customer"), dir, draft(b, cOut, k, "100")).andExpect(status().isCreated()).andReturn());
+        long outReceipt = id(upload(outDraft, dir, "chek.png", "image/png", PNG).andExpect(status().isCreated()).andReturn());
+        long outPosted = id(send(post("/api/payments/customer"), dir, draft(b, cOut, k, "300")).andExpect(status().isCreated()).andReturn());
+        send(post("/api/payments/customer/" + outPosted + "/post"), dir, "{}").andExpect(status().isOk());
+        String kassaBefore = balance(k);
+        String outDebt = debtOf(b, cOut);
+
+        // Begona zona — 404 va bazaga hech narsa yozilmaydi
+        send(post("/api/payments/customer"), op, draft(b, cOut, k, "50")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_payment WHERE customer_id = :c").param("c", cOut).query(Long.class).single()).isEqualTo(2);
+        mvc.perform(get("/api/payments/customer/" + outDraft).cookie(op)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/" + outPosted + "/history").cookie(op)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/" + outDraft + "/receipts").cookie(op)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/" + outDraft + "/receipts/" + outReceipt).cookie(op)).andExpect(status().isNotFound());
+        upload(outDraft, op, "x.png", "image/png", PNG).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/payments/customer/" + outDraft + "/receipts/" + outReceipt).with(csrf()).cookie(op))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT count(*) FROM customer_payment_receipt WHERE payment_id = :p").param("p", outDraft).query(Long.class).single())
+                .isEqualTo(1);
+        send(put("/api/payments/customer/" + outDraft), op, draft(b, cOut, k, "999")).andExpect(status().isNotFound());
+        send(put("/api/payments/customer/" + outDraft), op, draft(b, cIn, k, "999")).andExpect(status().isNotFound());
+        send(post("/api/payments/customer/" + outDraft + "/post"), op, "{}").andExpect(status().isNotFound());
+        send(post("/api/payments/customer/" + outPosted + "/cancel"), op, "{\"reason\":\"Xato\"}").andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT status || ':' || amount::text || ':' || customer_id FROM customer_payment WHERE id = :p").param("p", outDraft)
+                .query(String.class).single()).isEqualTo("DRAFT:100.00:" + cOut);
+        assertThat(jdbc.sql("SELECT status FROM customer_payment WHERE id = :p").param("p", outPosted).query(String.class).single())
+                .isEqualTo("POSTED");
+        assertThat(balance(k)).isEqualTo(kassaBefore);
+        assertThat(debtOf(b, cOut)).isEqualTo(outDebt);
+        mvc.perform(get("/api/payments/customer/doc").param("docType", "SV").param("docId", "" + (doc + 2)).cookie(op))
+                .andExpect(status().isNotFound());
+
+        // Oʻz zonasi — ishlaydi
+        long inDraft = id(send(post("/api/payments/customer"), op, draft(b, cIn, k, "400")).andExpect(status().isCreated()).andReturn());
+        send(put("/api/payments/customer/" + inDraft), op, draft(b, cIn, k, "450")).andExpect(status().isOk());
+        send(put("/api/payments/customer/" + inDraft), op, draft(b, cOut, k, "450")).andExpect(status().isNotFound());
+        upload(inDraft, op, "chek.png", "image/png", PNG).andExpect(status().isCreated());
+        mvc.perform(get("/api/payments/customer/" + inDraft + "/receipts").cookie(op)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        send(post("/api/payments/customer/" + inDraft + "/post"), op, "{}").andExpect(status().isOk());
+        mvc.perform(get("/api/payments/customer/" + inDraft).cookie(op)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+        mvc.perform(get("/api/payments/customer/" + inDraft + "/history").cookie(op)).andExpect(status().isOk());
+        mvc.perform(get("/api/payments/customer/doc").param("docType", "SV").param("docId", "" + (doc + 1)).cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.settled").value("450.00"));
+        mvc.perform(get("/api/payments/customer").param("branchId", "" + b).cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(inDraft));
+        mvc.perform(get("/api/payments/customer").param("branchId", "" + b).param("customerId", "" + cOut).cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        send(post("/api/payments/customer/" + inDraft + "/cancel"), op, "{\"reason\":\"Xato\"}").andExpect(status().isOk());
+
+        // Zonasi yoʻq operator — hech narsa
+        mvc.perform(get("/api/payments/customer").param("branchId", "" + b).cookie(noZone)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/payments/customer/" + inDraft).cookie(noZone)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/doc").param("docType", "SV").param("docId", "" + (doc + 1)).cookie(noZone))
+                .andExpect(status().isNotFound());
+        send(post("/api/payments/customer"), noZone, draft(b, cIn, k, "50")).andExpect(status().isNotFound());
+
+        // Direktor — hammasi
+        mvc.perform(get("/api/payments/customer").param("branchId", "" + b).cookie(dir)).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/payments/customer/" + outDraft).cookie(dir)).andExpect(status().isOk());
+        mvc.perform(get("/api/payments/customer/" + outDraft + "/receipts/" + outReceipt).cookie(dir)).andExpect(status().isOk());
+        mvc.perform(get("/api/payments/customer/doc").param("docType", "SV").param("docId", "" + (doc + 2)).cookie(dir))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.settled").value("300.00"));
+    }
 }
