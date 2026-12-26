@@ -69,6 +69,9 @@
     "description" : "Inventar — korxona mol-mulki",
     "name" : "assets"
   }, {
+    "description" : "AI yordamchi (YAI)",
+    "name" : "assistant"
+  }, {
     "description" : "Mijozlar va yetkazib beruvchilar qarzi (muddat guruhlari)",
     "name" : "debts"
   }, {
@@ -1092,6 +1095,101 @@
         },
         "summary" : "Hisobdan chiqarish",
         "tags" : [ "assets" ]
+      }
+    },
+    "/api/assistant/ask" : {
+      "post" : {
+        "description" : "Savol (≤ 500) va joriy sahifa yoʻli. Javob faqat qoʻllanmadan, faqat matn. STIR, telefon, karta, summa, pasport, e-pochta va hujjat raqamlari yuborishdan oldin yashiriladi; ism, manzil va mijoz nomi yashirilmaydi. Kalit oʻchiq — 403; cheklov — 429; AI javob bermasa — 503 (ikkalasida ham «Muammo yuborish»).",
+        "operationId" : "ask",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssistantAnswer"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "AI yordamchiga savol",
+        "tags" : [ "assistant" ]
+      }
+    },
+    "/api/assistant/questions" : {
+      "get" : {
+        "description" : "Egasi/Direktor uchun; savol matni yashirilgan holda.",
+        "operationId" : "questions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssistantQuestionStat"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Koʻp soʻralgan va javobsiz savollar",
+        "tags" : [ "assistant" ]
+      }
+    },
+    "/api/assistant/{id}/helpful" : {
+      "post" : {
+        "description" : "Faqat oʻz savoli.",
+        "operationId" : "helpful",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HelpfulRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "«Yordam berdi» belgisi",
+        "tags" : [ "assistant" ]
       }
     },
     "/api/audit" : {
@@ -31887,6 +31985,22 @@
         },
         "required" : [ "orders", "prices", "resolvedToday" ]
       },
+      "AskRequest" : {
+        "type" : "object",
+        "properties" : {
+          "page" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "question" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "page", "question" ]
+      },
       "AssetBranch" : {
         "type" : "object",
         "properties" : {
@@ -32264,6 +32378,60 @@
           }
         },
         "required" : [ "employeeId", "fullName", "status", "updatedAt" ]
+      },
+      "AssistantAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "answer" : {
+            "type" : "string",
+            "description" : "Javob matni (oddiy matn, qatorlar \\n bilan)"
+          },
+          "answered" : {
+            "type" : "boolean",
+            "description" : "false — qoʻllanmada javob topilmadi: «Muammo yuborish» taklif qilinadi"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Savol yozuvi — «Yordam berdi» belgisi uchun"
+          },
+          "remainingToday" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bugun yana nechta savol berish mumkin"
+          },
+          "source" : {
+            "type" : "string",
+            "description" : "ai | manual | none"
+          }
+        },
+        "required" : [ "answered", "id", "remainingToday", "source" ]
+      },
+      "AssistantQuestionStat" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastAsked" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "notHelpful" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "question" : {
+            "type" : "string",
+            "description" : "Yashirilgan savol matni"
+          },
+          "unanswered" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "count", "lastAsked", "notHelpful", "question", "unanswered" ]
       },
       "Attention" : {
         "type" : "object",
@@ -41817,6 +41985,15 @@
           }
         },
         "required" : [ "sale" ]
+      },
+      "HelpfulRequest" : {
+        "type" : "object",
+        "properties" : {
+          "helpful" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "helpful" ]
       },
       "HistoryRow" : {
         "type" : "object",

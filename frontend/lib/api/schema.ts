@@ -401,6 +401,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI yordamchiga savol
+         * @description Savol (≤ 500) va joriy sahifa yoʻli. Javob faqat qoʻllanmadan, faqat matn. STIR, telefon, karta, summa, pasport, e-pochta va hujjat raqamlari yuborishdan oldin yashiriladi; ism, manzil va mijoz nomi yashirilmaydi. Kalit oʻchiq — 403; cheklov — 429; AI javob bermasa — 503 (ikkalasida ham «Muammo yuborish»).
+         */
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Koʻp soʻralgan va javobsiz savollar
+         * @description Egasi/Direktor uchun; savol matni yashirilgan holda.
+         */
+        get: operations["questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/{id}/helpful": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Yordam berdi» belgisi
+         * @description Faqat oʻz savoli.
+         */
+        post: operations["helpful"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -14818,6 +14878,10 @@ export interface components {
             prices: components["schemas"]["PriceApproval"][];
             resolvedToday: components["schemas"]["ResolvedApproval"][];
         };
+        AskRequest: {
+            page: string;
+            question: string;
+        };
         AssetBranch: {
             /** Format: int64 */
             id: number;
@@ -14970,6 +15034,36 @@ export interface components {
             status: "NEW" | "IN_PROGRESS" | "DONE" | "CANCELLED";
             /** Format: date-time */
             updatedAt: string;
+        };
+        AssistantAnswer: {
+            /** @description Javob matni (oddiy matn, qatorlar \n bilan) */
+            answer?: string;
+            /** @description false — qoʻllanmada javob topilmadi: «Muammo yuborish» taklif qilinadi */
+            answered: boolean;
+            /**
+             * Format: int64
+             * @description Savol yozuvi — «Yordam berdi» belgisi uchun
+             */
+            id: number;
+            /**
+             * Format: int32
+             * @description Bugun yana nechta savol berish mumkin
+             */
+            remainingToday: number;
+            /** @description ai | manual | none */
+            source: string;
+        };
+        AssistantQuestionStat: {
+            /** Format: int64 */
+            count: number;
+            /** Format: date-time */
+            lastAsked: string;
+            /** Format: int64 */
+            notHelpful: number;
+            /** @description Yashirilgan savol matni */
+            question: string;
+            /** Format: int64 */
+            unanswered: number;
         };
         Attention: {
             /** Format: int32 */
@@ -18892,6 +18986,9 @@ export interface components {
         };
         HandoverResult: {
             sale: string;
+        };
+        HelpfulRequest: {
+            helpful: boolean;
         };
         HistoryRow: {
             action: string;
@@ -29038,6 +29135,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetCard"];
                 };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+        };
+    };
+    questions: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantQuestionStat"][];
+                };
+            };
+        };
+    };
+    helpful: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpfulRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

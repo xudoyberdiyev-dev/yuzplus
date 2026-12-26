@@ -15,6 +15,7 @@ import { MessagesButton } from "./messages-button";
 import { MobileNav } from "./mobile-nav";
 import { useFeature } from "@/features/auth/use-feature";
 import { ProblemButton } from "@/features/feedback/problem-button";
+import { HelpTopbarButton } from "@/features/assistant/help-widget";
 import { SectionTabs } from "./hub-tabs";
 import { isNavActive, navigation, navigationV2 } from "./nav";
 import { NotificationBell } from "./notification-bell";
@@ -65,6 +66,7 @@ export function TopBar(props: TitleProps) {
           <LiveSync />
           <MessagesButton />
           <NotificationBell />
+          <HelpTopbarButton />
           <ProblemButton />
           <ThemeButton />
           <LanguageChip />
