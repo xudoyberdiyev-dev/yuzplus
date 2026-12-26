@@ -20,8 +20,8 @@ describe("SA6-6: hujjat versiyalari", () => {
     expect(toNewLegal("PRIVACY", { ...form, version: " 1.3 " })).toMatchObject({
       kind: "PRIVACY",
       version: "1.3",
-      summaryRu: null,
-      bodyRu: null,
+      summaryRu: undefined,
+      bodyRu: undefined,
     });
     expect(isoDate("2027-01-01")).toBe("01.01.2027");
     expect(acceptedPct(46, 49)).toBe(94);

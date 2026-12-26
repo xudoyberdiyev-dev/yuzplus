@@ -81,9 +81,9 @@ export function toNewLegal(kind: LegalDocKind, f: LegalForm): NewLegalVersion {
     version: f.version.trim(),
     effectiveOn: f.effectiveOn,
     summaryLatn: f.summary.trim(),
-    summaryRu: f.summaryRu.trim() || null,
+    summaryRu: f.summaryRu.trim() || undefined,
     bodyLatn: f.body.trim(),
-    bodyRu: f.bodyRu.trim() || null,
+    bodyRu: f.bodyRu.trim() || undefined,
   };
 }
 

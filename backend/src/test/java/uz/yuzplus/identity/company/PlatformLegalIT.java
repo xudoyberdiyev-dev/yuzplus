@@ -141,9 +141,9 @@ class PlatformLegalIT {
 
         // eʼlon qilingan versiya oʻzgarmaydi va oʻchirilmaydi
         assertThatThrownBy(() -> jdbc.sql("UPDATE platform.legal_document SET body_latn = 'boshqa' WHERE id = :id").param("id", id).update())
-                .hasMessageContaining("faqat qoʻshiladi");
+                .hasStackTraceContaining("faqat qoʻshiladi");
         assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.legal_document WHERE id = :id").param("id", id).update())
-                .hasMessageContaining("faqat qoʻshiladi");
+                .hasStackTraceContaining("faqat qoʻshiladi");
 
         // auditda
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalPublish' AND details ->> 'document' = :d")
@@ -209,8 +209,8 @@ class PlatformLegalIT {
 
         // qabul yozuvi faqat qoʻshiladi
         assertThatThrownBy(() -> jdbc.sql("UPDATE platform.legal_acceptance SET company_id = :b").param("b", b.companyId()).update())
-                .hasMessageContaining("faqat qoʻshiladi");
-        assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.legal_acceptance").update()).hasMessageContaining("faqat qoʻshiladi");
+                .hasStackTraceContaining("faqat qoʻshiladi");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.legal_acceptance").update()).hasStackTraceContaining("faqat qoʻshiladi");
 
         assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalAccept' AND company_id = :c")
                 .param("c", a.companyId()).query(Long.class).single()).isOne();

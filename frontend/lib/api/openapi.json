@@ -219,6 +219,9 @@
     "description" : "Filiallar",
     "name" : "branches"
   }, {
+    "description" : "Hujjat versiyalari (oferta, maxfiylik siyosati)",
+    "name" : "legal"
+  }, {
     "description" : "Universal qidiruv (Ctrl+K)",
     "name" : "search"
   }, {
@@ -3359,7 +3362,7 @@
     "/api/cash/overview" : {
       "get" : {
         "description" : "Qoldiq, masʼul, bugungi kirim/chiqim, oxirgi yopilgan kun.",
-        "operationId" : "overview_8",
+        "operationId" : "overview_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -3894,7 +3897,7 @@
     "/api/counterparties/overview" : {
       "get" : {
         "description" : "To'liq ro'yxat: filial shartlari, litsenziya, qarz, oxirgi sotuv/kirim. branchId — faqat barcha filiallarni ko'radiganlar uchun.",
-        "operationId" : "overview_7",
+        "operationId" : "overview_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "role",
@@ -5897,7 +5900,7 @@
     "/api/dictionaries-overview" : {
       "get" : {
         "description" : "branchId — mashina/haydovchi soni shu filial bo'yicha (F1).",
-        "operationId" : "overview_6",
+        "operationId" : "overview_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -7987,7 +7990,7 @@
     },
     "/api/inventory-counts/overview" : {
       "get" : {
-        "operationId" : "overview_5",
+        "operationId" : "overview_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -8982,6 +8985,51 @@
         },
         "summary" : "Qoʻngʻiroq qildim",
         "tags" : [ "lapsed-customers" ]
+      }
+    },
+    "/api/legal/pending" : {
+      "get" : {
+        "description" : "Administrator uchun: amaldagi (kuchga kirgan — blocking) va rejalashtirilgan, kompaniya hali qabul qilmagan versiyalar; foydalanuvchi tilida. Boshqa xodimlarga — boʻsh.",
+        "operationId" : "pending",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PendingLegal"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6: qabul kutilayotgan versiyalar",
+        "tags" : [ "legal" ]
+      }
+    },
+    "/api/legal/{id}/accept" : {
+      "post" : {
+        "description" : "Joriy kompaniya nomidan (sessiyadan). Arxiv versiya — 409, yoʻq — 404, takror — jim. Qabul yozuvi oʻzgarmaydi. Auditga yoziladi.",
+        "operationId" : "accept_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6: versiyani qabul qilish",
+        "tags" : [ "legal" ]
       }
     },
     "/api/marking/code-balance" : {
@@ -15393,7 +15441,7 @@
     },
     "/api/payments/overview" : {
       "get" : {
-        "operationId" : "overview_4",
+        "operationId" : "overview_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -15918,7 +15966,7 @@
     "/api/platform/announcements/{id}/publish" : {
       "post" : {
         "description" : "Qoralama emas — 409. Auditga yoziladi.",
-        "operationId" : "publish",
+        "operationId" : "publish_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -16227,7 +16275,7 @@
     "/api/platform/billing/overview" : {
       "get" : {
         "description" : "KPI: davrda tushgan, kutilayotgan, qarz, avans; davr boshi oraliqdagi hisob-fakturalar va toʻlov sanasi oraliqdagi toʻlovlar (har biri ≤ 500, eng yangisi birinchi). Oraliq koʻpi bilan 366 kun; berilmasa — joriy oy (Toshkent). Asosiy kompaniya kirmaydi.",
-        "operationId" : "overview_3",
+        "operationId" : "overview_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -16882,6 +16930,114 @@
           }
         },
         "summary" : "SA3: hisob-fakturani bekor qilish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal" : {
+      "get" : {
+        "description" : "Har tur: amaldagi, rejalashtirilgan, arxiv versiyalar va qabul qilganlar soni.",
+        "operationId" : "overview",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6: hujjat versiyalari",
+        "tags" : [ "platform" ]
+      },
+      "post" : {
+        "description" : "Kuchga kirish ≥ bugun + 30 kun (400); versiya va sana shu turdagi oxirgisidan katta (409). Eʼlon qilingan versiya oʻzgarmaydi. Auditga yoziladi.",
+        "operationId" : "publish",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewLegalVersion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalPublished"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6: yangi versiyani eʼlon qilish",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal/{id}" : {
+      "get" : {
+        "operationId" : "text",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalDocumentText"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6: versiya matni",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/legal/{id}/not-accepted" : {
+      "get" : {
+        "description" : "Ishlayotgan (Faol + Sinov) kompaniyalar, ≤ 1000.",
+        "operationId" : "notAccepted",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/NotAccepted"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA6-6: qabul qilmagan kompaniyalar",
         "tags" : [ "platform" ]
       }
     },
@@ -18588,7 +18744,7 @@
     },
     "/api/price-types/overview" : {
       "get" : {
-        "operationId" : "overview_2",
+        "operationId" : "overview_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -27021,7 +27177,7 @@
     "/api/transfers/overview" : {
       "get" : {
         "description" : "Har turdan oxirgi 200 ta; branchId — filial.",
-        "operationId" : "overview_1",
+        "operationId" : "overview_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -29540,7 +29696,7 @@
     },
     "/api/warehouses/overview" : {
       "get" : {
-        "operationId" : "overview",
+        "operationId" : "overview_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "branchId",
@@ -43723,6 +43879,138 @@
         },
         "required" : [ "count", "done", "extra", "link", "optional", "step" ]
       },
+      "LegalDocumentText" : {
+        "type" : "object",
+        "properties" : {
+          "bodyLatn" : {
+            "type" : "string"
+          },
+          "bodyRu" : {
+            "type" : "string"
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "summaryLatn" : {
+            "type" : "string"
+          },
+          "summaryRu" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bodyLatn", "effectiveOn", "id", "kind", "summaryLatn", "version" ]
+      },
+      "LegalKind" : {
+        "type" : "object",
+        "properties" : {
+          "acceptedCurrent" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Amaldagi versiyani qabul qilganlar"
+          },
+          "current" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "versions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LegalVersion"
+            }
+          }
+        },
+        "required" : [ "acceptedCurrent", "kind", "versions" ]
+      },
+      "LegalOverview" : {
+        "type" : "object",
+        "properties" : {
+          "companies" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Ishlayotgan kompaniyalar soni (Faol + Sinov)"
+          },
+          "earliestEffective" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Eng erta kuchga kirish sanasi (bugun + 30 kun)"
+          },
+          "kinds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LegalKind"
+            }
+          }
+        },
+        "required" : [ "companies", "earliestEffective", "kinds" ]
+      },
+      "LegalPublished" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "LegalVersion" : {
+        "type" : "object",
+        "properties" : {
+          "accepted" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Qabul qilgan ishlayotgan kompaniyalar soni"
+          },
+          "author" : {
+            "type" : "string"
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "CURRENT", "PLANNED", "ARCHIVED" ]
+          },
+          "summaryLatn" : {
+            "type" : "string"
+          },
+          "summaryRu" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accepted", "author", "effectiveOn", "id", "kind", "publishedAt", "status", "summaryLatn", "version" ]
+      },
       "License" : {
         "type" : "object",
         "properties" : {
@@ -46677,6 +46965,42 @@
         },
         "required" : [ "email", "fullName", "role" ]
       },
+      "NewLegalVersion" : {
+        "type" : "object",
+        "properties" : {
+          "bodyLatn" : {
+            "type" : "string",
+            "maxLength" : 200000
+          },
+          "bodyRu" : {
+            "type" : "string",
+            "maxLength" : 200000
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "summaryLatn" : {
+            "type" : "string",
+            "description" : "Oʻzgarishlar qisqacha (har qator — bitta band)",
+            "maxLength" : 2000
+          },
+          "summaryRu" : {
+            "type" : "string",
+            "maxLength" : 2000
+          },
+          "version" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "pattern" : "^[0-9]{1,4}(\\.[0-9]{1,4}){0,2}$"
+          }
+        },
+        "required" : [ "bodyLatn", "effectiveOn", "kind", "summaryLatn", "version" ]
+      },
       "NewMaintenance" : {
         "type" : "object",
         "properties" : {
@@ -46787,6 +47111,22 @@
           }
         },
         "required" : [ "audience", "message" ]
+      },
+      "NotAccepted" : {
+        "type" : "object",
+        "properties" : {
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "companyId", "name", "status" ]
       },
       "NotificationItem" : {
         "type" : "object",
@@ -50007,6 +50347,39 @@
           }
         },
         "required" : [ "amount", "overdue", "receiptDate", "receiptId", "receiptNumber" ]
+      },
+      "PendingLegal" : {
+        "type" : "object",
+        "properties" : {
+          "blocking" : {
+            "type" : "boolean"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "effectiveOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "OFFER", "PRIVACY", "PERSONAL_DATA" ]
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "blocking", "body", "changes", "effectiveOn", "id", "kind", "version" ]
       },
       "PendingReturn" : {
         "type" : "object",

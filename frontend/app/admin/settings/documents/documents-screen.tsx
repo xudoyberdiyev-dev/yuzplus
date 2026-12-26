@@ -151,7 +151,7 @@ function VersionsTable({ data, item, onNotAccepted }: { data: LegalOverview; ite
     <section className="overflow-x-auto rounded-card border border-border bg-surface">
       {item.versions.length === 0 ? (
         <div className="flex flex-col items-center gap-[8px] px-[16px] py-[32px] text-center">
-          <Icon icon={FileText} size={24} className="text-text-secondary" />
+          <Icon icon={FileText} size={20} className="text-text-secondary" />
           <p className="text-body font-semibold">{t("lgEmptyTitle")}</p>
           <p className="max-w-[520px] text-table text-text-secondary">{t("lgEmptyBody")}</p>
         </div>

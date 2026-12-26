@@ -16,12 +16,12 @@ const ITEMS: [SettingsSection, string, LucideIcon][] = [
   ["documents", "/admin/settings/documents", Files],
 ];
 
-const LABEL: Record<SettingsSection, string> = {
+const LABEL = {
   announcements: "annNav",
   maintenance: "mtNav",
   templates: "tplTitle",
   documents: "lgTitle",
-};
+} as const satisfies Record<SettingsSection, string>;
 
 /**
  * «Sozlamalar» ichki menyusi (dizayn «Sozlamalar»: chapda boʻlimlar, 1440 px da 220 px ustun; telefonda — gorizontal).
