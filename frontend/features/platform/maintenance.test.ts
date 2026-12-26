@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bannerAt,
   confirmWordOk,
+  defaultNowText,
   durationParts,
   maintenancePeriod,
   toNewMaintenance,
@@ -57,5 +58,8 @@ describe("SA6-5: texnik ishlar formasi", () => {
     expect(maintenancePeriod("2026-11-28T18:00:00Z", "2026-11-28T20:30:00Z")).toBe("28.11.2026, 23:00 – 29.11.2026, 01:30");
     expect(durationParts("2026-11-28T21:00:00Z", "2026-11-28T23:30:00Z")).toEqual({ hours: 2, minutes: 30 });
     expect(bannerAt("2026-11-28T21:00:00Z").toISOString()).toBe("2026-11-27T21:00:00.000Z");
+  });
+  it("«Hozir yoqish» standart matni — doim uz-Latn, daqiqa bilan", () => {
+    expect(defaultNowText(45)).toBe("Tizimda shoshilinch texnik ishlar olib borilmoqda. Taxminan 45 daqiqada qayta ishga tushadi.");
   });
 });

@@ -13,6 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,6 +69,9 @@ class PlatformMaintenanceIT {
 
     @Autowired
     MaintenanceGate gate;
+
+    @Autowired
+    PlatformMaintenance maintenance;
 
     private Tenant tenant;
 
@@ -159,7 +163,10 @@ class PlatformMaintenanceIT {
         long id = id(now(owner, "Texnik ishlar", 30));
         // Ochiq sessiya, yangi kirish, haydovchi ilovasi (kirish va token), televizor — 503; xato matni tilda
         mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("maintenance.active")).andExpect(header().exists("Retry-After"));
+                .andExpect(jsonPath("$.code").value("maintenance.active")).andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.maintenance.message").value("Shoshilinch ishlar"))
+                .andExpect(jsonPath("$.maintenance.startsAt").exists())
+                .andExpect(jsonPath("$.maintenance.endsAt").exists());
         login(login).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("maintenance.active"));
         mvc.perform(post("/api/auth/login").with(csrf()).cookie(new Cookie("YUZPLUS_LOCALE", "ru")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
@@ -169,7 +176,8 @@ class PlatformMaintenanceIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.detail").value(containsString("техник ишлар")));
+                .andExpect(jsonPath("$.detail").value(containsString("техник ишлар")))
+                .andExpect(jsonPath("$.maintenance.message").value("Шошилинч ишлар"));
         mvc.perform(post("/api/mobile/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"" + login + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("maintenance.active"));
@@ -208,6 +216,58 @@ class PlatformMaintenanceIT {
                           AND (details ->> 'maintenance')::bigint = :id ORDER BY seq""")
                 .param("id", id).query(String.class).list())
                 .containsExactly("platform.maintenanceNow", "platform.maintenanceEnd");
+    }
+
+    @Test
+    void startNowRespectsPlannedAndParallelWritersConflict() throws Exception {
+        Cookie owner = staff("sa-mt-egasi", "OWNER");
+        long me = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-mt-egasi'").query(Long.class).single();
+        Instant soon = Instant.now().plus(Duration.ofMinutes(10));
+        id(plan(owner, soon, soon.plus(Duration.ofHours(1)), "Reja"));
+        // «Hozir yoqish» rejalashtirilgan davrga tushsa — 409; undan oldin tugasa — mumkin
+        now(owner, "Texnik ishlar", 30).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("maintenance.overlap"));
+        assertThat(count()).isEqualTo(1);
+        jdbc.sql("DELETE FROM platform.maintenance").update();
+        gate.invalidate();
+
+        // Ikki parallel kesishgan reja va ikki parallel «Hozir yoqish» — bittadan muvaffaqiyat, bazada bitta yozuv
+        Instant from = Instant.now().plus(Duration.ofHours(5));
+        assertThat(parallel(() -> maintenance.plan(new PlatformMaintenance.NewMaintenance(from, from.plus(Duration.ofHours(2)), "Parallel",
+                null, null), me, "127.0.0.1"))).isEqualTo(1);
+        assertThat(count()).isEqualTo(1);
+        jdbc.sql("DELETE FROM platform.maintenance").update();
+        gate.invalidate();
+        assertThat(parallel(() -> maintenance.startNow(new PlatformMaintenance.MaintenanceNow(30, "Parallel", null, null, "Texnik ishlar"),
+                me, "127.0.0.1"))).isEqualTo(1);
+        assertThat(count()).isEqualTo(1);
+    }
+
+    /** Ikki oqim bir vaqtda; muvaffaqiyatlar soni (qolgani — 409 conflict boʻlishi shart). */
+    private static int parallel(java.util.function.LongSupplier call) throws Exception {
+        java.util.concurrent.CyclicBarrier barrier = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Future<Boolean>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                results.add(pool.submit(() -> {
+                    barrier.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                    try {
+                        call.getAsLong();
+                        return true;
+                    } catch (uz.yuzplus.shared.error.YuzplusException e) {
+                        assertThat(e.status()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+                        return false;
+                    }
+                }));
+            }
+            int ok = 0;
+            for (var f : results) {
+                ok += f.get(30, java.util.concurrent.TimeUnit.SECONDS) ? 1 : 0;
+            }
+            return ok;
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private long count() {
