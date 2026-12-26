@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * DB2 (egasi 12.12.2026): direktor bosh sahifasi — eng tepada «Tasdigʻingizni kutmoqda», «Kassada hozir» kartasi, filiallar bitta
@@ -9,20 +10,6 @@ test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("DB2-1: Direktor — tasdiqlar eng tepada, «Koʻrish» tegishli roʻyxatga olib boradi", async ({ page }) => {
   await page.route("**/api/home/director**", async (route) => {
     const res = await route.fetch();
@@ -32,7 +19,7 @@ test("DB2-1: Direktor — tasdiqlar eng tepada, «Koʻrish» tegishli roʻyxatga
     );
     await route.fulfill({ response: res, json: body });
   });
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   const block = page.getByTestId("director-approvals");
   await expect(block).toBeVisible();
   await expect(block.getByRole("heading", { name: /Tasdigʻingizni kutmoqda/ })).toBeVisible();
@@ -48,7 +35,7 @@ test("DB2-1: Direktor — tasdiqlar eng tepada, «Koʻrish» tegishli roʻyxatga
 });
 
 test("DB2-5: yopiq boʻlim ochiladi va holati eslab qolinadi", async ({ page }) => {
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   const fold = page.getByTestId("fold-orders");
   const btn = fold.getByRole("button", { name: /Buyurtma holatlari/ });
   await expect(btn).toHaveAttribute("aria-expanded", "false");
@@ -68,7 +55,7 @@ test("DB2-5: yopiq boʻlim ochiladi va holati eslab qolinadi", async ({ page }) 
 });
 
 test("DB2: Filial rahbari bosh sahifasi oʻzgarmaydi (direktor tasdiq bloki yoʻq)", async ({ page }) => {
-  await login(page, "manager.1");
+  await loginAs(page, "manager.1", PASSWORD);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByTestId("director-approvals")).toHaveCount(0);
   await expect(page.getByTestId("fold-orders")).toHaveCount(0);

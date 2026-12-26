@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { saplaynFinish } from "./saplayn";
+import { firstLoginAs, submitLogin } from "./login";
 
 /**
  * Rollar boʻyicha toʻliq buyurtma zanjiri (egasi ustuvorligi 06.11 — №2): har qadamni oʻz roli bajaradi.
@@ -44,26 +45,6 @@ function field(page: Page | Locator, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page, login: string, password: string) {
-  // Oldingi foydalanuvchi sessiyasi qolsa /login «/» ga oʻtib ketadi va kirish yoʻqoladi (beqaror test sababi).
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-}
-
-/** Birinchi kirish: vaqtinchalik parol → doimiy parol → bosh sahifa. */
-async function firstLogin(page: Page, user: string) {
-  await login(page, user, TEMP[user] ?? "");
-  await expect(page).toHaveURL(/\/password/);
-  await field(page, "Yangi parol").fill(PASSWORD);
-  await field(page, "Yangi parolni takrorlang").fill(PASSWORD);
-  await page.getByRole("button", { name: "Parolni saqlash" }).click();
-  await page.getByRole("button", { name: "Davom etish" }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 async function choose(page: Page, label: string, option: RegExp) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name: option }).first().click();
@@ -94,7 +75,7 @@ async function addStaff(page: Page, s: { name: string; login: string; role: RegE
 }
 
 test("CEO: ombor, yigʻuvchi, haydovchi va kassir xodimlari, mashina, mijoz", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/settings/employees");
@@ -270,7 +251,7 @@ test("CEO: ombor, yigʻuvchi, haydovchi va kassir xodimlari, mashina, mijoz", as
 });
 
 test("CEO: Import ustasi — CSV dan mahsulotlar (xato qator oʻtkazib yuboriladi)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/products");
   await page.getByRole("button", { name: "Import" }).first().click();
@@ -301,7 +282,7 @@ test("CEO: Import ustasi — CSV dan mahsulotlar (xato qator oʻtkazib yuborilad
 });
 
 test("Operator: naqd toʻlovli buyurtma kiritadi va navbatga yuboradi", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await submitLogin(page, "operator.1", OPERATOR_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/orders");
@@ -333,7 +314,7 @@ test("Operator: naqd toʻlovli buyurtma kiritadi va navbatga yuboradi", async ({
 });
 
 test("Ombor mudiri: birinchi kirish, yigʻish vaqtini beradi", async ({ page }) => {
-  await firstLogin(page, "keeper.1");
+  await firstLoginAs(page, "keeper.1", TEMP["keeper.1"] ?? "", PASSWORD);
   await page.goto("/warehouse");
   await expect(page.getByRole("heading", { name: "Ombor mudiri paneli" })).toBeVisible();
   await page.getByRole("tab", { name: /^Vaqt berish/ }).click();
@@ -345,7 +326,7 @@ test("Ombor mudiri: birinchi kirish, yigʻish vaqtini beradi", async ({ page }) 
 });
 
 test("Yigʻuvchi: birinchi kirish, buyurtmani yigʻadi", async ({ page }) => {
-  await firstLogin(page, "picker.1");
+  await firstLoginAs(page, "picker.1", TEMP["picker.1"] ?? "", PASSWORD);
   await page.goto("/picking");
   await page.getByRole("button", { name: "Keyingisini olish" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
@@ -357,7 +338,7 @@ test("Yigʻuvchi: birinchi kirish, buyurtmani yigʻadi", async ({ page }) => {
 });
 
 test("Markirovkachi: birinchi kirish, kodlarni skanerlaydi (xato kod rad etiladi)", async ({ page }) => {
-  await firstLogin(page, "marker.1");
+  await firstLoginAs(page, "marker.1", TEMP["marker.1"] ?? "", PASSWORD);
   await page.goto("/marking");
   await page.getByRole("tab", { name: /Navbat/ }).click();
   await page
@@ -401,7 +382,7 @@ test("Markirovkachi: birinchi kirish, kodlarni skanerlaydi (xato kod rad etiladi
 });
 
 test("Ombor mudiri: kodlar egasini oʻzgartiradi va qaytaradi (O10b)", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/orders");
   const tabs = page.getByRole("tablist", { name: "Buyurtma holatlari" });
@@ -419,7 +400,7 @@ test("Ombor mudiri: kodlar egasini oʻzgartiradi va qaytaradi (O10b)", async ({ 
 });
 
 test("Ombor mudiri: hisobdan oʻtkazadi va reys tuzadi", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/warehouse");
   await page.getByRole("region", { name: "Hisobdan oʻtkazilmoqda" }).getByText(CUSTOMER).click();
@@ -457,7 +438,7 @@ test("Ombor mudiri: hisobdan oʻtkazadi va reys tuzadi", async ({ page }) => {
 });
 
 test("Haydovchi: qabul qiladi, yetkazadi (rasm + naqd), reysni yakunlaydi", async ({ page }) => {
-  await firstLogin(page, "driver.1");
+  await firstLoginAs(page, "driver.1", TEMP["driver.1"] ?? "", PASSWORD);
   await page.goto("/driver");
   // HD1: joylar soni hujjatdagidek — ✓ («Toʻgʻri»)
   await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
@@ -477,7 +458,7 @@ test("Haydovchi: qabul qiladi, yetkazadi (rasm + naqd), reysni yakunlaydi", asyn
 });
 
 test("Kassir: haydovchidagi pulni qabul qiladi (MT)", async ({ page }) => {
-  await firstLogin(page, "cashier.1");
+  await firstLoginAs(page, "cashier.1", TEMP["cashier.1"] ?? "", PASSWORD);
   await page.goto("/cash");
   await expect(page.getByRole("heading", { name: "Haydovchilardan kutilayotgan pul" })).toBeVisible();
   await expect(page.getByText(CUSTOMER).first()).toBeVisible();
@@ -493,7 +474,7 @@ test("Kassir: haydovchidagi pulni qabul qiladi (MT)", async ({ page }) => {
 });
 
 test("Haydovchi: pul topshirilgach reys «Yakunlangan reyslar»da", async ({ page }) => {
-  await login(page, "driver.1", PASSWORD);
+  await submitLogin(page, "driver.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/driver");
   // Boshqa spec'lardagi reyslar faol boʻlishi mumkin — faqat tarix yorligʻi tekshiriladi
@@ -503,7 +484,7 @@ test("Haydovchi: pul topshirilgach reys «Yakunlangan reyslar»da", async ({ pag
 });
 
 test("Operator: buyurtma «Yetkazildi» holatida", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await submitLogin(page, "operator.1", OPERATOR_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/orders");
   const tabs = page.getByRole("tablist", { name: "Buyurtma holatlari" });
@@ -514,7 +495,7 @@ test("Operator: buyurtma «Yetkazildi» holatida", async ({ page }) => {
 test("Ombor mudiri: naqd buyurtma kodlari «Zaxira kodlar»da — guruhdan bittasi ishlatildi deb belgilanadi (O10b/c, T8-3)", async ({
   page,
 }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/reserve-codes");
   await expect(page.getByRole("heading", { name: "Zaxira kodlar" }).first()).toBeVisible();
@@ -540,7 +521,7 @@ test("Ombor mudiri: naqd buyurtma kodlari «Zaxira kodlar»da — guruhdan bitta
 });
 
 test("CEO: Paracetamol uchun maksimal miqdor — 5", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/products?q=Paracetamol E2E");
   await page.getByRole("cell", { name: "Paracetamol E2E 500 mg" }).click();
@@ -553,7 +534,7 @@ test("CEO: Paracetamol uchun maksimal miqdor — 5", async ({ page }) => {
 });
 
 test("Operator: maksimaldan koʻp — buyurtma Filial rahbari tasdigʻiga ketadi", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await submitLogin(page, "operator.1", OPERATOR_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
@@ -578,7 +559,7 @@ test("Operator: maksimaldan koʻp — buyurtma Filial rahbari tasdigʻiga ketadi
 });
 
 test("Filial rahbari: birinchi kirish, buyurtmani tasdiqlaydi", async ({ page }) => {
-  await firstLogin(page, "manager.1");
+  await firstLoginAs(page, "manager.1", TEMP["manager.1"] ?? "", PASSWORD);
   await page.goto("/orders");
   const tabs = page.getByRole("tablist", { name: "Buyurtma holatlari" });
   await tabs.getByRole("tab", { name: /^Tasdiqlashda/ }).click();
@@ -589,7 +570,7 @@ test("Filial rahbari: birinchi kirish, buyurtmani tasdiqlaydi", async ({ page })
 });
 
 test("Kassir: oʻz kassasiga kirim va katta chiqim — tasdiqqa", async ({ page }) => {
-  await login(page, "cashier.1", PASSWORD);
+  await submitLogin(page, "cashier.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash");
   await page.getByRole("button", { name: "Kassa operatsiyasi" }).click();
@@ -614,12 +595,12 @@ test("Kassir: oʻz kassasiga kirim va katta chiqim — tasdiqqa", async ({ page 
 });
 
 test("Q12-4: kassirning katta chiqimini Filial rahbari tasdiqlay olmaydi, Direktor tasdiqlaydi", async ({ page }) => {
-  await login(page, "manager.1", PASSWORD);
+  await submitLogin(page, "manager.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash");
   await expect(page.getByRole("button", { name: /Kassa 2/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Tasdiqlash", exact: true })).toHaveCount(0);
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash");
   await expect(page.getByRole("heading", { name: /Tasdiqlashni kutmoqda/ })).toBeVisible();
@@ -630,7 +611,7 @@ test("Q12-4: kassirning katta chiqimini Filial rahbari tasdiqlay olmaydi, Direkt
 });
 
 test("Xarid: birinchi kirish, kirim qoralamasini kiritadi (qabul qila olmaydi)", async ({ page }) => {
-  await firstLogin(page, "buyer.1");
+  await firstLoginAs(page, "buyer.1", TEMP["buyer.1"] ?? "", PASSWORD);
   await page.goto("/receipts");
   await page.getByRole("button", { name: "Yangi kirim" }).click();
   await choose(page, "Ombor", /Markaziy ombor/);
@@ -653,7 +634,7 @@ test("Xarid: birinchi kirish, kirim qoralamasini kiritadi (qabul qila olmaydi)",
 });
 
 test("Ombor mudiri: kirimni qabul qiladi (narxni koʻrmaydi)", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Kirim qabuli/ }).click();
@@ -667,7 +648,7 @@ test("Ombor mudiri: kirimni qabul qiladi (narxni koʻrmaydi)", async ({ page }) 
 });
 
 test("Buxgalter: birinchi kirish, kirimni oʻtkazadi (YB qarzi)", async ({ page }) => {
-  await firstLogin(page, "accountant.1");
+  await firstLoginAs(page, "accountant.1", TEMP["accountant.1"] ?? "", PASSWORD);
   await page.goto("/receipts");
   await page.getByRole("cell", { name: "YX-777" }).click();
   await page.getByRole("button", { name: "Toʻliq ochish" }).click();
@@ -676,7 +657,7 @@ test("Buxgalter: birinchi kirish, kirimni oʻtkazadi (YB qarzi)", async ({ page 
 });
 
 test("Kassir: YB ga toʻlov (YT) — tasdiqqa", async ({ page }) => {
-  await login(page, "cashier.1", PASSWORD);
+  await submitLogin(page, "cashier.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/payments");
   await page.getByRole("button", { name: "Yetkazib beruvchiga toʻlov" }).first().click();
@@ -694,7 +675,7 @@ test("Kassir: YB ga toʻlov (YT) — tasdiqqa", async ({ page }) => {
 });
 
 test("Q12-4: YT ni Direktor (CEO) tasdiqlaydi va oʻtkazadi", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/payments");
   await page.getByRole("tab", { name: /Yetkazib beruvchilarga/ }).click();
@@ -729,7 +710,7 @@ async function confirmUnmarked(page: Page, customer: string) {
 
 /** Ombor zanjiri: Ombor mudiri vaqt beradi → Yigʻuvchi yigʻadi → Ombor mudiri hisobdan oʻtkazadi va reys tuzadi. */
 async function warehouseChain(page: Page) {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Vaqt berish/ }).click();
@@ -756,7 +737,7 @@ async function warehouseChain(page: Page) {
     .context()
     .browser()!
     .newPage({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000" });
-  await login(picker, "picker.1", PASSWORD);
+  await submitLogin(picker, "picker.1", PASSWORD);
   await expect(picker).toHaveURL(/\/$/);
   await picker.goto("/picking");
   await expect(picker.getByText("Sizga navbatsiz berilgan: 1 ta")).toBeVisible();
@@ -766,7 +747,7 @@ async function warehouseChain(page: Page) {
   await picker.getByRole("button", { name: "Yigʻishni yakunlash" }).click();
   await expect(picker.getByText("Yigʻish yakunlandi")).toBeVisible();
   // E1: markirovkasiz buyurtma ham Markirovkachidan «Tasdiqlash» bilan oʻtadi
-  await login(picker, "marker.1", PASSWORD);
+  await submitLogin(picker, "marker.1", PASSWORD);
   await expect(picker).toHaveURL(/\/$/);
   await confirmUnmarked(picker, CUSTOMER);
   await picker.close();
@@ -798,7 +779,7 @@ test("Ombor zanjiri: tasdiqlangan buyurtma — vaqt, yigʻish, hisobdan oʻtkazi
 });
 
 test("Haydovchi: qisman yetkazadi (3 ta qaytdi)", async ({ page }) => {
-  await login(page, "driver.1", PASSWORD);
+  await submitLogin(page, "driver.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/driver");
   await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
@@ -823,7 +804,7 @@ test("Haydovchi: qisman yetkazadi (3 ta qaytdi)", async ({ page }) => {
 });
 
 test("Ombor mudiri: qaytgan tovarni Karantinga qabul qiladi", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Qaytgan tovar/ }).click();
@@ -834,7 +815,7 @@ test("Ombor mudiri: qaytgan tovarni Karantinga qabul qiladi", async ({ page }) =
 });
 
 test("CEO: Direktor xodimi va mijozga kichik kredit limiti", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/settings/employees");
   await addStaff(page, { name: "Dilshod Direktorov", login: "director.1", role: /^Direktor$/, phone: "918009900" });
@@ -854,7 +835,7 @@ test("CEO: Direktor xodimi va mijozga kichik kredit limiti", async ({ page }) =>
 });
 
 test("Operator: limitdan 20% dan koʻp oshgan buyurtma — Direktor tasdigʻiga", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await submitLogin(page, "operator.1", OPERATOR_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
@@ -880,7 +861,7 @@ test("Operator: limitdan 20% dan koʻp oshgan buyurtma — Direktor tasdigʻiga"
 });
 
 test("Filial rahbari: Direktor darajasidagi buyurtmani tasdiqlay olmaydi", async ({ page }) => {
-  await login(page, "manager.1", PASSWORD);
+  await submitLogin(page, "manager.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/orders");
   const tabs = page.getByRole("tablist", { name: "Buyurtma holatlari" });
@@ -892,7 +873,7 @@ test("Filial rahbari: Direktor darajasidagi buyurtmani tasdiqlay olmaydi", async
 });
 
 test("Direktor: birinchi kirish, buyurtmani tasdiqlaydi", async ({ page }) => {
-  await firstLogin(page, "director.1");
+  await firstLoginAs(page, "director.1", TEMP["director.1"] ?? "", PASSWORD);
   await page.goto("/orders");
   const tabs = page.getByRole("tablist", { name: "Buyurtma holatlari" });
   await tabs.getByRole("tab", { name: /^Tasdiqlashda/ }).click();
@@ -906,7 +887,7 @@ test("Direktor: birinchi kirish, buyurtmani tasdiqlaydi", async ({ page }) => {
 test("Kassir: qisman reysdagi naqd pulni kam qabul qiladi (KT1 — haydovchi kamomadi) — haydovchi yangi reysga boʻshaydi", async ({
   page,
 }) => {
-  await login(page, "cashier.1", PASSWORD);
+  await submitLogin(page, "cashier.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash");
   await expect(page.getByRole("heading", { name: "Haydovchilardan kutilayotgan pul" })).toBeVisible();
@@ -937,7 +918,7 @@ test("Ombor zanjiri: Direktor tasdiqlagan buyurtma reysga chiqadi", async ({ pag
 });
 
 test("Haydovchi: «Yetkazilmadi» (sabab bilan), reysni yakunlaydi", async ({ page }) => {
-  await login(page, "driver.1", PASSWORD);
+  await submitLogin(page, "driver.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/driver");
   await page.getByRole("button", { name: `${CUSTOMER}: 1 joy — toʻgʻri` }).click();
@@ -953,7 +934,7 @@ test("Haydovchi: «Yetkazilmadi» (sabab bilan), reysni yakunlaydi", async ({ pa
 });
 
 test("Ombor mudiri: yetkazilmagan tovarni Karantinga qabul qiladi", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Qaytgan tovar/ }).click();
@@ -964,7 +945,7 @@ test("Ombor mudiri: yetkazilmagan tovarni Karantinga qabul qiladi", async ({ pag
 });
 
 test("Buxgalter: Savdo hisoboti va mijozlar qarzi", async ({ page }) => {
-  await login(page, "accountant.1", PASSWORD);
+  await submitLogin(page, "accountant.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/reports");
   await page
@@ -1033,7 +1014,7 @@ test("Buxgalter: Savdo hisoboti va mijozlar qarzi", async ({ page }) => {
 });
 
 test("Buxgalter: «Fakturalar» navbati va hisobotlari (O10d, f, g)", async ({ page }) => {
-  await login(page, "accountant.1", PASSWORD);
+  await submitLogin(page, "accountant.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/invoices");
   await expect(page.getByRole("heading", { name: "Fakturalar" }).first()).toBeVisible();
@@ -1051,7 +1032,7 @@ test("Buxgalter: «Fakturalar» navbati va hisobotlari (O10d, f, g)", async ({ p
 });
 
 test("Operator: mijozdan qaytarish (QM) — sotuv asosida, Ombor mudiriga yuboradi", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await submitLogin(page, "operator.1", OPERATOR_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/customer-returns");
   await expect(page.getByRole("heading", { name: /^Qaytarishlar/, level: 1 })).toBeVisible();
@@ -1089,7 +1070,7 @@ test("Operator: mijozdan qaytarish (QM) — sotuv asosida, Ombor mudiriga yubora
 });
 
 test("Ombor mudiri: QM ni qabul qiladi — tovar Karantinga, mijoz qarzi kamayadi", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await submitLogin(page, "keeper.1", PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/customer-returns");
   const row = page.getByRole("row", { name: /QM-/ }).filter({ hasText: "Qabul kutilmoqda" }).first();
@@ -1108,7 +1089,7 @@ test("Ombor mudiri: QM ni qabul qiladi — tovar Karantinga, mijoz qarzi kamayad
 });
 
 test("CEO: Mijozlar — Excelʼdan yuklash (faylda takror STIR oʻtkazib yuboriladi)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/customers");
   await page.getByRole("button", { name: "Excelʼdan yuklash" }).click();

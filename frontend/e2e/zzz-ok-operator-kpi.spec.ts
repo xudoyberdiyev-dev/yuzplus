@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * OK (egasi 01.12.2026): operator savdo zonalari, reja va KPI — ikki rol: Direktor (ceo) va Operator (operator.1).
@@ -9,19 +10,6 @@ test.describe.configure({ mode: "serial" });
 const CEO = { login: process.env.E2E_CEO_LOGIN ?? "ceo", password: "Yangi-CEO-parol-2026" };
 const OPERATOR = { login: "operator.1", password: "Operator-parol-2026" };
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, user: { login: string; password: string }) {
-  await page.goto("/login");
-  await field(page, "Login").fill(user.login);
-  await field(page, "Parol").fill(user.password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 async function csrf(page: Page) {
   await page.request.get("/api/auth/csrf");
   return decodeURIComponent((await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")?.value ?? "");
@@ -30,7 +18,7 @@ async function csrf(page: Page) {
 type Page50 = { items: { id: number; name: string }[]; total: number };
 
 test("OK: Direktor — reja kiritadi, «Operatorlar KPI» va zona operatori koʻrinadi", async ({ page }) => {
-  await login(page, CEO);
+  await loginAs(page, CEO.login, CEO.password);
   const emps = (await (await page.request.get("/api/employees")).json()) as { id: number; login: string }[];
   const op = emps.find((e) => e.login === OPERATOR.login)!;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tashkent" }).format(new Date());
@@ -69,7 +57,7 @@ test("OK: Direktor — reja kiritadi, «Operatorlar KPI» va zona operatori koʻ
 });
 
 test("OK: Operator — faqat oʻz zonasi mijozlari, bosh sahifada reja va KPI", async ({ page }) => {
-  await login(page, CEO);
+  await loginAs(page, CEO.login, CEO.password);
   const zones = (await (await page.request.get("/api/sales-zones")).json()) as { id: number; name: string }[];
   const zone = zones.find((z) => z.name === "Markaz E2E")!;
   const zoneCustomers = (await (await page.request.get(`/api/sales-zones/${zone.id}/customers`)).json()) as { id: number }[];
@@ -77,7 +65,7 @@ test("OK: Operator — faqat oʻz zonasi mijozlari, bosh sahifada reja va KPI", 
   const outside = all.items.find((c) => !zoneCustomers.some((z) => z.id === c.id));
 
   await page.context().clearCookies();
-  await login(page, OPERATOR);
+  await loginAs(page, OPERATOR.login, OPERATOR.password);
   const mine = (await (await page.request.get("/api/counterparties?role=CUSTOMER&size=200&status=ALL")).json()) as Page50;
   expect(mine.items.length).toBeGreaterThan(0);
   for (const c of mine.items)

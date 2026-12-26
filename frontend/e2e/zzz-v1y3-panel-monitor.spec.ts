@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * V1Y-3 (K3, egasi 15.12.2026): rahbar uchun Markirovka / Yigʻish / Haydovchi panellari kuzatuvi — faqat koʻrish.
@@ -10,24 +11,10 @@ test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "Rol-parol-2026";
 
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string, password = PASSWORD) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 const ACTIONS = /^(Boshlash|Keyingisini olish|Yakunlash|Yigʻishni boshlash|Markirovkani boshlash|Reysni boshlash)/;
 
 test("Filial rahbari: panellar kuzatuvi — uch yorliq, faqat koʻrish", async ({ page }) => {
-  await login(page, "manager.1");
+  await loginAs(page, "manager.1", PASSWORD);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" });
   await nav.getByRole("link", { name: "Panellar kuzatuvi" }).click();
   await expect(page).toHaveURL(/\/panel-monitor/);
@@ -60,7 +47,7 @@ test("Filial rahbari: panellar kuzatuvi — uch yorliq, faqat koʻrish", async (
 });
 
 test("Markirovkachi: kuzatuv menyusi yoʻq, sahifa — ruxsat yoʻq", async ({ page }) => {
-  await login(page, "marker.1");
+  await loginAs(page, "marker.1", PASSWORD);
   const nav = page.getByRole("navigation", { name: "Asosiy menyu" });
   await expect(nav.getByRole("link").first()).toBeVisible();
   await expect(nav.getByRole("link", { name: "Panellar kuzatuvi" })).toHaveCount(0);

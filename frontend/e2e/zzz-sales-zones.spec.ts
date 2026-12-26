@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * O6 (egasi 13.11.2026): savdo zonasi yaratiladi → yangi mijozga biriktiriladi (filialda zona boʻlsa — majburiy) →
@@ -23,11 +24,7 @@ async function pickIfEnabled(page: Page, scope: Page | Locator, label: string, o
 }
 
 test("O6: savdo zonasi → yangi mijozga majburiy biriktirish → roʻyxatda koʻrinadi", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   await page.goto("/sales-zones");
   await expect(page.getByRole("main").getByRole("heading", { name: "Savdo zonalari", exact: true })).toBeVisible();

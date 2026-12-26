@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * HD2 (egasi 23.11.2026): kassir naqd qabulida yoʻl xarajatlarini tasdiqlaydi / rad etadi, avans hisobga olinadi.
@@ -12,15 +13,6 @@ const PASSWORD = "Rol-parol-2026";
 function field(page: Page, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 const expense = (id: number, kind: string, amount: string, source: string, photos: number, note: string | null) => ({
@@ -91,7 +83,7 @@ test("Kassir: yoʻl xarajatlarini tasdiqlaydi / rad etadi — topshiriladigan su
       },
     });
   });
-  await login(page, "cashier.1", PASSWORD);
+  await loginAs(page, "cashier.1", PASSWORD);
   await page.goto("/cash");
   const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Haydovchilardan kutilayotgan pul" }) });
   await expect(section).toContainText("RS-TSH-990001");
@@ -153,7 +145,7 @@ test("Kassir: «Yoʻl xarajatlari» sahifasi — roʻyxat va hisobot", async ({ 
       },
     }),
   );
-  await login(page, "cashier.1", PASSWORD);
+  await loginAs(page, "cashier.1", PASSWORD);
   await page.goto("/cash");
   await page.getByRole("button", { name: "Yoʻl xarajatlari" }).click();
   await expect(page).toHaveURL(/\/cash\/trip-expenses/);

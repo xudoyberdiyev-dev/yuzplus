@@ -22,11 +22,6 @@ function field(page: Page, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page, login: string, password: string) {
-  // Eslab qolingan login va gidratsiya poygasi — e2e/login.ts izohida
-  await loginAs(page, login, password);
-}
-
 async function choose(page: Page, label: string, option: RegExp, search?: string) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   if (search) await page.getByPlaceholder("Qidirish").fill(search);
@@ -34,7 +29,7 @@ async function choose(page: Page, label: string, option: RegExp, search?: string
 }
 
 async function pick(page: Page) {
-  await login(page, "picker.1", PASSWORD);
+  await loginAs(page, "picker.1", PASSWORD);
   // NQ: qatʼiy navbat — aniq buyurtma Ombor mudiri orqali navbatsiz beriladi
   await assignToPicker(number);
   await page.goto("/picking");
@@ -43,7 +38,7 @@ async function pick(page: Page) {
 }
 
 test("Operator: oddiy va markirovkali qatorli buyurtma", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
   await choose(page, "Mijoz", new RegExp(CUSTOMER), "Shifo");
@@ -66,7 +61,7 @@ test("Operator: oddiy va markirovkali qatorli buyurtma", async ({ page }) => {
 });
 
 test("Ombor zanjiri: vaqt, yigʻish, markirovka", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/warehouse");
   await page.getByRole("tab", { name: /^Vaqt berish/ }).click();
   await page.getByRole("list", { name: "Vaqt berilmagan buyurtmalar" }).getByText(number).click();
@@ -80,7 +75,7 @@ test("Ombor zanjiri: vaqt, yigʻish, markirovka", async ({ page }) => {
   await page.getByRole("button", { name: "Yigʻishni yakunlash" }).click();
   await expect(page.getByText("Yigʻish yakunlandi")).toBeVisible();
 
-  await login(page, "marker.1", PASSWORD);
+  await loginAs(page, "marker.1", PASSWORD);
   await page.goto("/marking");
   await page.getByRole("tab", { name: /Navbat/ }).click();
   await page
@@ -101,7 +96,7 @@ test("Ombor zanjiri: vaqt, yigʻish, markirovka", async ({ page }) => {
 });
 
 test("Ombor mudiri: faqat oddiy qatorni yigʻishga qaytaradi; qayta yigʻishda faqat shu qator", async ({ page }) => {
-  await login(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/warehouse");
   await page.getByRole("region", { name: "Hisobdan oʻtkazilmoqda" }).getByText(number).click();
   await expect(page.getByRole("heading", { name: "Hisobdan oʻtkazish" })).toBeVisible();
@@ -120,7 +115,7 @@ test("Ombor mudiri: faqat oddiy qatorni yigʻishga qaytaradi; qayta yigʻishda f
   await expect(page.getByText("Yigʻish yakunlandi")).toBeVisible();
 
   // E1: qayta yigʻilgan markirovkasiz qator Markirovkachida qayta tasdiqlanadi; markirovkali qator kodi saqlangan
-  await login(page, "marker.1", PASSWORD);
+  await loginAs(page, "marker.1", PASSWORD);
   await page.goto("/marking");
   await page.getByRole("tab", { name: /Navbat/ }).click();
   await page
@@ -133,7 +128,7 @@ test("Ombor mudiri: faqat oddiy qatorni yigʻishga qaytaradi; qayta yigʻishda f
   await unmarked.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await saplaynFinish(page);
   await expect(page.getByText("Markirovka yakunlandi").first()).toBeVisible();
-  await login(page, "keeper.1", PASSWORD);
+  await loginAs(page, "keeper.1", PASSWORD);
   await page.goto("/warehouse");
   await page.getByRole("region", { name: "Hisobdan oʻtkazilmoqda" }).getByText(number).click();
   await expect(page.getByText("Tekshirildi", { exact: true })).toHaveCount(2);

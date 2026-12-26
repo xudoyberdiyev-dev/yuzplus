@@ -1,12 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /** O24 — qorongʻi rejim: topbar tugmasi, qayta yuklanganda saqlanadi, Profil → Mavzu (Yorugʻ / Qorongʻi / Tizim boʻyicha). */
 test("mavzu almashadi va saqlanadi (O24)", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByLabel(/^Login\s*\*?$/).fill("keeper.1");
-  await page.getByLabel(/^Parol\s*\*?$/).fill("Rol-parol-2026");
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, "keeper.1", "Rol-parol-2026");
   const html = page.locator("html");
 
   await page.getByRole("banner").getByRole("button", { name: "Qorongʻi rejimga oʻtish" }).click();

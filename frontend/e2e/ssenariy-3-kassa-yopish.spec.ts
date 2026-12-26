@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { RUN_DAY } from "./run-day";
+import { loginAs, submitLogin } from "./login";
 
 /**
  * Sinovchi xodim — 3-ssenariy: kassa kunini yopish va kam pul.
@@ -95,19 +96,6 @@ function dmy(iso: string): string {
 function field(page: Page | Locator, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await login(page, user, password);
-  await expect(page).toHaveURL(/\/$/);
 }
 
 async function choose(page: Page, label: string, option: RegExp) {
@@ -319,7 +307,7 @@ let STOP_B = 0;
 // =====================================================================================================================
 
 test("Tayyorlov (CEO): mahsulot, narx «33 333,33», mijoz, kirim 10 dona; API — kassa, bank hisobi, kassir", async ({ page }) => {
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   await page.goto("/products");
   await page.getByRole("button", { name: "Mahsulot qoʻshish" }).first().click();
@@ -411,7 +399,7 @@ test("Tayyorlov (CEO): mahsulot, narx «33 333,33», mijoz, kirim 10 dona; API �
   await a.dispose();
 
   // Kassirning birinchi kirishi: vaqtinchalik parol → doimiy
-  await login(page, CASHIER.login, TEMP_PASSWORD);
+  await submitLogin(page, CASHIER.login, TEMP_PASSWORD);
   await expect(page).toHaveURL(/\/password/);
   await field(page, "Yangi parol").fill(PASSWORD);
   await field(page, "Yangi parolni takrorlang").fill(PASSWORD);
@@ -563,7 +551,7 @@ test("Kamomad masʼulga tushadi: haydovchi kamomadi qoldigʻi 6 666,50 va KO «H
 });
 
 test("Kassir: mijozdan toʻlov MT «7500,5» (UI, «Tasdiqlash» ikki marta) — qarz 2 499,50", async ({ page }) => {
-  await loginHome(page, CASHIER.login, PASSWORD);
+  await loginAs(page, CASHIER.login, PASSWORD);
   await page.goto("/payments/mt/new");
   await searchPick(page, "Mijoz", "Ssenariy-3", new RegExp(CUSTOMER));
   await choose(page, "Kassa", new RegExp(KASSA));
@@ -766,7 +754,7 @@ test("Kassir UI: «Jami summa» — vergul/nuqta/boʻsh joy; 1 250,50 kam; izohs
 }) => {
   const c = await ceo();
   const { kassa } = await ids(c);
-  await loginHome(page, CASHIER.login, PASSWORD);
+  await loginAs(page, CASHIER.login, PASSWORD);
   await page.goto(`/cash/close?acct=${kassa}`);
   await expect(page.getByRole("heading", { name: "Kassa kunini yopish" })).toBeVisible();
   await expect(page.getByText(/Oldingi sanoq rad etildi/).first()).toBeVisible();
@@ -806,7 +794,7 @@ test("Kassir UI: «Jami summa» — vergul/nuqta/boʻsh joy; 1 250,50 kam; izohs
 test("CEO UI tasdiqlaydi — kamomad tuzatuvchi KO (chiqim 1 250,50); kun «Yopilgan»", async ({ page }) => {
   const c = await ceo();
   const { kassa } = await ids(c);
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto(`/cash/close?acct=${kassa}`);
   await page.getByRole("button", { name: "Tasdiqlash", exact: true }).click();
   await expect(page.getByText(/kassa kuni yopildi/).first()).toBeVisible();
@@ -857,7 +845,7 @@ test("Yopilgan kun: ikkinchi yopish, MT (kassir va CEO), KO, haydovchi puli — 
   expect4xx(await cs.raw(`/api/trips/${TRIP}/cash/accept`, { accountId: kassa, received: "1" }), "reys puli qayta");
 
   // UI: MT sahifasida yopilgan kassaga toʻlov — xato koʻrinadi, hujjat yoʻq
-  await loginHome(page, CASHIER.login, PASSWORD);
+  await loginAs(page, CASHIER.login, PASSWORD);
   await page.goto("/payments/mt/new");
   await searchPick(page, "Mijoz", "Ssenariy-3", new RegExp(CUSTOMER));
   await choose(page, "Kassa", new RegExp(KASSA));
@@ -976,7 +964,7 @@ test("SOLISHTIRISH (API, tiyinigacha): kassa = tushum − chiqim, kamomad = kuti
   await a.dispose();
 
   // 7) UI: qarz hisobotida shu raqam
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/debts/customers");
   await expect(page.getByRole("row").filter({ hasText: CUSTOMER }).first()).toContainText(money(DEBT));
 });

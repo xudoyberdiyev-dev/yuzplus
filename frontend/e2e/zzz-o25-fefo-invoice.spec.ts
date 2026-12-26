@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * O25 (egasi 19.11.2026): yigʻilmagan buyurtmaning ombor fakturasi — «Seriya va muddat FEFO boʻyicha koʻrsatilsinmi?»
@@ -15,15 +16,6 @@ function field(page: Page, label: string) {
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
 }
 
-async function login(page: Page, login: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 async function choose(page: Page, label: string, option: RegExp, search?: string) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   if (search) await page.getByPlaceholder("Qidirish").fill(search);
@@ -31,7 +23,7 @@ async function choose(page: Page, label: string, option: RegExp, search?: string
 }
 
 test("Operator: yigʻilmagan buyurtma fakturasi — FEFO soʻrovi Ha/Yoʻq", async ({ page }) => {
-  await login(page, "operator.1", OPERATOR_PASSWORD);
+  await loginAs(page, "operator.1", OPERATOR_PASSWORD);
   await page.goto("/orders");
   await page.getByRole("button", { name: "Yangi buyurtma" }).first().click();
   await choose(page, "Mijoz", new RegExp(CUSTOMER), "Shifo");
