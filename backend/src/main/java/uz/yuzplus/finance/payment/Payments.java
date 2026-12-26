@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -449,7 +450,7 @@ class Payments implements CustomerPayments {
 
     @Transactional(readOnly = true)
     List<PaymentSummary> list(Actor actor, Long branchId, PaymentStatus status, Long customerId) {
-        java.util.Optional<Long> zoneOp = zoneScope.restrictedOperator(); // OK2
+        Optional<Long> zoneOp = zoneScope.restrictedOperator(); // OK2
         String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("p.customer_id") : "";
         var q = jdbc.sql(SUMMARY + """
                  WHERE (CAST(:b AS BIGINT) IS NULL OR p.branch_id = :b) AND (CAST(:s AS VARCHAR) IS NULL OR p.status = :s)

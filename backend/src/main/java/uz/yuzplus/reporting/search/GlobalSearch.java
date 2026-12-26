@@ -55,6 +55,15 @@ public class GlobalSearch {
                 .replace(":" + uz.yuzplus.shared.security.ClientZoneScope.PARAM, Long.toString(actor.employeeId()));
     }
 
+    /** Mijoz toʻlovi (MT) koʻrinishi — roʻyxat va kartadagidek: faqat mijoz operator zonasida. */
+    private static String customerZone(Actor actor, String customerExpr) {
+        if (!uz.yuzplus.shared.security.Authorities.has(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
+            return "";
+        }
+        return " AND " + uz.yuzplus.shared.security.ClientZoneScope.predicate(customerExpr)
+                .replace(":" + uz.yuzplus.shared.security.ClientZoneScope.PARAM, Long.toString(actor.employeeId()));
+    }
+
     @Transactional(readOnly = true)
     public Result search(Actor actor, Set<String> permissions, String query) {
         String q = query == null ? "" : query.strip();
@@ -118,7 +127,8 @@ public class GlobalSearch {
         if (permissions.contains("payments.view")) {
             hits.addAll(documents(actor, Kind.CUSTOMER_PAYMENT, """
                     SELECT d.id, d.number, c.name AS sub FROM customer_payment d JOIN counterparty c ON c.id = d.customer_id
-                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""", "d", raw, id -> "/payments/mt/" + id));
+                    WHERE lower(d.number) LIKE :q ESCAPE '\\'""" + customerZone(actor, "d.customer_id"), "d", raw,
+                    id -> "/payments/mt/" + id));
             hits.addAll(documents(actor, Kind.SUPPLIER_PAYMENT, """
                     SELECT d.id, d.number, c.name AS sub FROM supplier_payment d JOIN counterparty c ON c.id = d.supplier_id
                     WHERE lower(d.number) LIKE :q ESCAPE '\\'""", "d", raw, id -> "/payments/yt/" + id));
