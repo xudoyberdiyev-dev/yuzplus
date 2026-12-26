@@ -38,8 +38,10 @@ public class MobileTokens {
     private final JdbcClient jdbc;
     private final AuditLog audit;
     private final PasswordPolicy passwords;
+    private final uz.yuzplus.shared.feature.Features features;
 
-    MobileTokens(AuthService auth, JdbcClient jdbc, AuditLog audit, PasswordPolicy passwords) {
+    MobileTokens(AuthService auth, JdbcClient jdbc, AuditLog audit, PasswordPolicy passwords, uz.yuzplus.shared.feature.Features features) {
+        this.features = features;
         this.passwords = passwords;
         this.auth = auth;
         this.jdbc = jdbc;
@@ -58,6 +60,8 @@ public class MobileTokens {
             audit.record(AuditEntry.of("mobile.loginDenied", "employee", p.id()).change(null, Map.of("role", p.roleCode())), p.toActor());
             throw YuzplusException.forbidden("mobile.driverOnly");
         }
+        // KS1-2: «Haydovchi ilovasi» moduli — faqat parol tekshiruvidan keyin (javoblar parolsiz bir xil boʻlsin)
+        features.require(uz.yuzplus.shared.feature.CompanyModule.DRIVER_APP);
         if (p.mustChangePassword()) {
             throw YuzplusException.forbidden("mobile.passwordChangeRequired");
         }
@@ -76,6 +80,7 @@ public class MobileTokens {
             audit.record(AuditEntry.of("mobile.loginDenied", "employee", p.id()).change(null, Map.of("role", p.roleCode())), p.toActor());
             throw YuzplusException.forbidden("mobile.driverOnly");
         }
+        features.require(uz.yuzplus.shared.feature.CompanyModule.DRIVER_APP);
         // Yangi parol xatolari shu yerda — {@link AuthService#changePassword} ichidagi xato umumiy tranzaksiyani «rollback-only» qilmasin
         if (currentPassword.equals(newPassword)) {
             throw YuzplusException.badRequest("auth.passwordSame");

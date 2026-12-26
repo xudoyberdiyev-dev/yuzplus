@@ -130,10 +130,11 @@ class CompanySessionsRolesIT {
             String tokenA = TenantContext.callAs(Tenant.DEFAULT, () -> mobileToken(employeeA));
             String tokenB = TenantContext.callAs(b, () -> mobileToken(employeeB));
 
-            mvc.perform(post("/api/auth/password").with(csrf()).cookie(a1).contentType(MediaType.APPLICATION_JSON)
+            Cookie a1renewed = cookie(mvc.perform(post("/api/auth/password").with(csrf()).cookie(a1).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Yangi-parol-2026-x\"}"))
-                    .andExpect(status().is2xxSuccessful());
-            mvc.perform(get("/api/auth/me").cookie(a1)).andExpect(status().isOk());
+                    .andExpect(status().is2xxSuccessful())
+                    .andReturn());
+            mvc.perform(get("/api/auth/me").cookie(a1renewed)).andExpect(status().isOk());
             mvc.perform(get("/api/auth/me").cookie(a2)).andExpect(status().isUnauthorized());
             mvc.perform(get("/api/auth/me").cookie(bs)).andExpect(status().isUnauthorized());
             assertThat(TenantContext.callAs(Tenant.DEFAULT, () -> revoked(tokenA))).isTrue();
