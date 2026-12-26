@@ -157,7 +157,8 @@ class TemperatureIT {
                 .andExpect(status().isBadRequest());
 
         // Bir xil nom bilan parallel — bittasi yoziladi, qolganlari 409 temp.nameTaken (500 emas)
-        long wp = warehouse(b);
+        long wp = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Parallel') RETURNING id").param("b", b)
+                .query(Long.class).single();
         java.util.concurrent.ExecutorService pool = uz.yuzplus.TestTenants.pool(5);
         try {
             String same = "{\"warehouseId\":" + wp + ",\"name\":\"Parallel nuqta\",\"minC\":\"2\",\"maxC\":\"8\"}";
