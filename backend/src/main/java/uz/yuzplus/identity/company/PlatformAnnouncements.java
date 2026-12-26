@@ -7,12 +7,14 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -86,7 +88,7 @@ class PlatformAnnouncements {
             List<Head> heads = jdbc.sql("""
                             SELECT a.id, a.title_latn, a.body_latn, a.title_ru, a.body_ru, a.tone, a.dismissible, a.audience, a.starts_at,
                                    a.ends_at, a.published_at,
-                                   CASE WHEN a.published_at IS NULL THEN 'DRAFT' WHEN a.ends_at <= now() THEN 'ENDED'
+                                   CASE WHEN a.published_at IS NULL THEN 'DRAFT' WHEN a.ended_at IS NOT NULL OR a.ends_at <= now() THEN 'ENDED'
                                         WHEN a.starts_at > now() THEN 'PLANNED' ELSE 'ACTIVE' END AS st,
                                    a.created_at, COALESCE(pa.full_name, ac.login),
                                    (SELECT count(*) FROM platform.announcement_company x JOIN platform.company c ON c.id = x.company_id
@@ -95,7 +97,7 @@ class PlatformAnnouncements {
                             JOIN platform.account ac ON ac.id = a.created_by
                             LEFT JOIN platform.platform_admin pa ON pa.account_id = a.created_by
                             WHERE a.removed_at IS NULL
-                            ORDER BY CASE WHEN a.published_at IS NULL THEN 2 WHEN a.ends_at <= now() THEN 3
+                            ORDER BY CASE WHEN a.published_at IS NULL THEN 2 WHEN a.ended_at IS NOT NULL OR a.ends_at <= now() THEN 3
                                           WHEN a.starts_at > now() THEN 1 ELSE 0 END, a.created_at DESC, a.id DESC
                             LIMIT :lim""".formatted(WORKING))
                     .param("lim", LIST_LIMIT)
@@ -108,9 +110,11 @@ class PlatformAnnouncements {
                             SELECT count(*) FILTER (WHERE status = 'ACTIVE'), count(*) FILTER (WHERE status = 'TRIAL') FROM platform.company""")
                     .query((rs, n) -> new Counts(rs.getInt(1), rs.getInt(2))).single();
             int all = counts.active() + counts.trial();
+            Map<Long, List<AnnouncementCompany>> selected = companies(heads.stream()
+                    .filter(h -> h.aud() == Audience.SELECTED).map(Head::id).toList());
             List<AnnouncementRow> rows = new ArrayList<>();
             for (Head h : heads) {
-                List<AnnouncementCompany> companies = h.aud() == Audience.SELECTED ? companies(h.id()) : List.of();
+                List<AnnouncementCompany> companies = selected.getOrDefault(h.id(), List.of());
                 rows.add(new AnnouncementRow(h.id(), h.tl(), h.bl(), h.tr(), h.br(), h.tone(), h.dis(), h.aud(), companies,
                         h.aud() == Audience.ALL ? all : h.selected(), h.s(), h.e(), h.p(), h.st(), h.c(), h.author()));
             }
@@ -118,14 +122,28 @@ class PlatformAnnouncements {
         });
     }
 
-    private List<AnnouncementCompany> companies(long id) {
-        return jdbc.sql("""
-                        SELECT c.id, c.name FROM platform.announcement_company x JOIN platform.company c ON c.id = x.company_id
-                        WHERE x.announcement_id = :a ORDER BY c.name, c.id""")
-                .param("a", id).query((rs, n) -> new AnnouncementCompany(rs.getLong(1), rs.getString(2))).list();
+    /** «Tanlangan kompaniyalar» — barcha eʼlonlar uchun bitta soʻrov (N+1 emas). */
+    private Map<Long, List<AnnouncementCompany>> companies(List<Long> ids) {
+        Map<Long, List<AnnouncementCompany>> out = new HashMap<>();
+        if (ids.isEmpty()) {
+            return out;
+        }
+        jdbc.sql("""
+                        SELECT x.announcement_id, c.id, c.name FROM platform.announcement_company x
+                        JOIN platform.company c ON c.id = x.company_id
+                        WHERE x.announcement_id IN (:a) ORDER BY x.announcement_id, c.name, c.id""")
+                .param("a", ids)
+                .query((RowCallbackHandler) rs -> {
+                    out.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(new AnnouncementCompany(rs.getLong(2), rs.getString(3)));
+                });
+        return out;
     }
 
     long create(NewAnnouncement in, long me, String ip) {
+        // Avval oʻlcham (katta roʻyxat bilan boshqa tekshiruvlarga resurs sarflanmasin)
+        if (in.companyIds() != null && in.companyIds().size() > COMPANIES_MAX) {
+            throw YuzplusException.badRequest("announcement.companies", COMPANIES_MAX);
+        }
         String titleLatn = clean(in.titleLatn());
         String bodyLatn = clean(in.bodyLatn());
         String titleRu = clean(in.titleRu());
@@ -212,18 +230,23 @@ class PlatformAnnouncements {
         }));
     }
 
-    /** Faol yoki rejalashtirilgan eʼlonni hozir yakunlash (rejalashtirilgani — bekor). Boshqa holat — 409. */
+    /**
+     * Faol yoki rejalashtirilgan eʼlonni hozir yakunlash: {@code ended_at} belgilanadi. Faolida tugash vaqti — hozir; rejalashtirilganida
+     * davr (boshlanish va tugash) oʻzgarmaydi — «hozir–hozir» boʻlib qolmaydi, holat {@code ended_at} boʻyicha. Boshqa holat — 409.
+     */
     void end(long id, long me, String ip) {
         TenantContext.runPlatform(() -> tx.executeWithoutResult(st -> {
             Locked a = lock(id);
             Instant now = jdbc.sql("SELECT now()").query(Timestamp.class).single().toInstant();
-            if (!a.published() || !a.endsAt().isAfter(now)) {
+            if (!a.published() || a.ended() || !a.endsAt().isAfter(now)) {
                 throw YuzplusException.conflict("announcement.state");
             }
+            boolean planned = a.startsAt().isAfter(now);
             jdbc.sql("""
-                            UPDATE platform.announcement SET starts_at = LEAST(starts_at, :before), ends_at = :now, version = version + 1
+                            UPDATE platform.announcement SET ended_at = :now, ends_at = CASE WHEN :planned THEN ends_at ELSE :now END,
+                                   version = version + 1
                             WHERE id = :id""")
-                    .param("before", Timestamp.from(now.minusMillis(1))).param("now", Timestamp.from(now)).param("id", id).update();
+                    .param("now", Timestamp.from(now)).param("planned", planned).param("id", id).update();
             admins.audit(me, "platform.announcementEnd", null, Map.of("announcement", id, "title", a.title()), ip);
         }));
     }
@@ -238,14 +261,14 @@ class PlatformAnnouncements {
         }));
     }
 
-    private record Locked(boolean published, Instant startsAt, Instant endsAt, String title) {}
+    private record Locked(boolean published, boolean ended, Instant startsAt, Instant endsAt, String title) {}
 
     private Locked lock(long id) {
         return jdbc.sql("""
-                        SELECT published_at IS NOT NULL, starts_at, ends_at, title_latn FROM platform.announcement
+                        SELECT published_at IS NOT NULL, ended_at IS NOT NULL, starts_at, ends_at, title_latn FROM platform.announcement
                         WHERE id = :id AND removed_at IS NULL FOR UPDATE""")
                 .param("id", id)
-                .query((rs, n) -> new Locked(rs.getBoolean(1), instant(rs, 2), instant(rs, 3), rs.getString(4)))
+                .query((rs, n) -> new Locked(rs.getBoolean(1), rs.getBoolean(2), instant(rs, 3), instant(rs, 4), rs.getString(5)))
                 .optional().orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
@@ -253,7 +276,7 @@ class PlatformAnnouncements {
 
     private static final String VISIBLE = """
             FROM platform.announcement a JOIN platform.company c ON c.id = :c
-            WHERE a.published_at IS NOT NULL AND a.removed_at IS NULL AND a.starts_at <= now() AND a.ends_at > now()
+            WHERE a.published_at IS NOT NULL AND a.removed_at IS NULL AND a.ended_at IS NULL AND a.starts_at <= now() AND a.ends_at > now()
               AND c.status IN %s
               AND (a.audience = 'ALL' OR EXISTS (SELECT 1 FROM platform.announcement_company x
                                                  WHERE x.announcement_id = a.id AND x.company_id = :c))""".formatted(WORKING);
@@ -300,12 +323,15 @@ class PlatformAnnouncements {
         return new CompanyAnnouncement(rs.getLong(1), title, body, Tone.valueOf(rs.getString(6)), rs.getBoolean(7));
     }
 
-    /** Boʻsh joylar qirqiladi; boʻsh — null. Boshqaruv belgilari (yangi qatordan tashqari) olib tashlanadi. */
+    /**
+     * Boʻsh joylar qirqiladi; boʻsh — null. Boshqaruv belgilari (yangi qatordan tashqari) va koʻrinmas format belgilari ({@code \p{Cf}}:
+     * U+202E yoʻnalish almashtirish, U+200B nol kenglikdagi boʻsh joy va h.k.) olib tashlanadi.
+     */
     static String clean(String s) {
         if (s == null) {
             return null;
         }
-        String t = s.replaceAll("[\\p{Cntrl}&&[^\\n]]", "").strip();
+        String t = s.replaceAll("[\\p{Cntrl}\\p{Cf}&&[^\\n]]", "").strip();
         return t.isEmpty() ? null : t;
     }
 

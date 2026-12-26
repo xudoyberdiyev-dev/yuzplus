@@ -3,7 +3,7 @@
 -- Qabul qiluvchi — ishlayotgan kompaniyalar (Faol, Toʻlov kutilmoqda — ACTIVE; Sinov — TRIAL); toʻxtatilgan (SUSPENDED) koʻrmaydi.
 -- Matn oʻzbekcha (lotin) majburiy, ruscha ixtiyoriy (sarlavha va matn birga); uz-Cyrl — lotinchadan avtomatik.
 -- Matn oddiy matn sifatida saqlanadi va koʻrsatiladi (HTML talqin qilinmaydi — frontend matn tugunlari).
--- Holat: draft (published_at NULL) → rejalashtirilgan (starts_at > now) → faol → yakunlangan (ends_at <= now); oʻchirish — removed_at
+-- Holat: draft (published_at NULL) → rejalashtirilgan (starts_at > now) → faol → yakunlangan (ends_at <= now yoki ended_at); oʻchirish — removed_at
 -- (yozuv qoladi, tarix va audit uchun). Yaratish, eʼlon qilish, yakunlash, oʻchirish — platform_audit ga (SA6-1 zanjiri).
 -- Yangi jadvallar — eski kod ularga tegmaydi (orqaga mos).
 
@@ -20,6 +20,8 @@ CREATE TABLE platform.announcement (
     starts_at    TIMESTAMPTZ,
     ends_at      TIMESTAMPTZ   NOT NULL,
     published_at TIMESTAMPTZ,
+    -- «Yakunlash» bosilgan payt (rejalashtirilganda davr oʻzgarmaydi — holat shu ustun boʻyicha)
+    ended_at     TIMESTAMPTZ,
     created_by   BIGINT        NOT NULL REFERENCES platform.account (id),
     created_at   TIMESTAMPTZ   NOT NULL DEFAULT now(),
     removed_at   TIMESTAMPTZ,
@@ -29,6 +31,7 @@ CREATE TABLE platform.announcement (
     CHECK (starts_at IS NULL OR ends_at > starts_at),
     -- eʼlon qilinganda boshlanish vaqti doim aniq
     CHECK (published_at IS NULL OR starts_at IS NOT NULL),
+    CHECK (ended_at IS NULL OR published_at IS NOT NULL),
     CHECK ((removed_at IS NULL) = (removed_by IS NULL))
 );
 CREATE INDEX announcement_live_idx ON platform.announcement (ends_at) WHERE published_at IS NOT NULL AND removed_at IS NULL;

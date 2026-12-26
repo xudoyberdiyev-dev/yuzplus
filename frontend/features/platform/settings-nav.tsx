@@ -15,7 +15,7 @@ const ITEMS: [SettingsSection, string, LucideIcon][] = [
 ];
 
 /**
- * «Sozlamalar» ichki menyusi (dizayn «Sozlamalar»: chapda boʻlimlar, 1440 px da 240 px ustun; telefonda — gorizontal).
+ * «Sozlamalar» ichki menyusi (dizayn «Sozlamalar»: chapda boʻlimlar, 1440 px da 220 px ustun; telefonda — gorizontal).
  * Texnik ishlar rejimi va Hujjat versiyalari — keyingi qismlarda (SA6-5, SA6-6) qoʻshiladi.
  */
 export function SettingsLayout({ active, children }: { active: SettingsSection; children: ReactNode }) {
@@ -29,13 +29,11 @@ export function SettingsLayout({ active, children }: { active: SettingsSection; 
             href={href}
             aria-current={key === active ? "page" : undefined}
             className={cn(
-              "flex min-h-[36px] shrink-0 items-center gap-[8px] rounded-control px-[12px] py-[8px] text-body hover:bg-surface hover:no-underline",
-              key === active
-                ? "bg-surface font-semibold text-text-primary shadow-[inset_0_0_0_1px_var(--color-border)]"
-                : "text-text-primary",
+              "flex min-h-[36px] shrink-0 items-center gap-[8px] rounded-control px-[12px] py-[8px] text-body hover:no-underline",
+              key === active ? "bg-primary-soft font-semibold text-primary-button" : "text-text-primary hover:bg-surface",
             )}
           >
-            <Icon icon={icon} size={16} className={key === active ? "text-primary" : "text-text-secondary"} />
+            <Icon icon={icon} size={16} className={key === active ? "text-primary-button" : "text-text-secondary"} />
             {t(key === "announcements" ? "annNav" : "tplTitle")}
           </Link>
         ))}

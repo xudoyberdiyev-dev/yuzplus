@@ -293,7 +293,19 @@ function FormBody({ counts }: { counts: { all: number; active: number; trial: nu
                     className="min-w-[160px] flex-1 bg-transparent text-body outline-none"
                   />
                 </div>
-                {options.length > 0 ? (
+                {companies.isPending ? (
+                  <div aria-busy="true" aria-label={t("annCompaniesLoading")} className="flex flex-col gap-[8px] py-[4px]">
+                    <Skeleton className="h-[16px] w-3/5" />
+                    <Skeleton className="h-[16px] w-2/5" />
+                  </div>
+                ) : companies.isError ? (
+                  <ErrorState
+                    error={companies.error}
+                    title={t("annCompaniesErrorTitle")}
+                    description={t("annCompaniesErrorBody")}
+                    onRetry={() => void companies.refetch()}
+                  />
+                ) : options.length > 0 ? (
                   <div role="listbox" className="flex flex-col rounded-control border border-border bg-surface py-[4px] shadow-sm">
                     {options.map((c) => (
                       <button

@@ -41,6 +41,8 @@ export function TopBar(props: TitleProps) {
   const group = navGroupFor(pathname, v2);
   return (
     <>
+      {/* Platforma eʼloni — prototipda («Koʻrinish namunasi», ERP · banner) topbar USTIDA. */}
+      <AnnouncementBanner />
       <header className="flex h-topbar shrink-0 items-center gap-2 border-b border-border bg-surface px-4 md:gap-4 md:px-6 print:hidden">
         <MobileNav />
         <div className="flex min-w-0 items-center gap-2 text-body">
@@ -71,7 +73,6 @@ export function TopBar(props: TitleProps) {
       </header>
       {v2 ? <SectionTabs /> : null}
       <TestModeBanner />
-      <AnnouncementBanner />
     </>
   );
 }

@@ -121,8 +121,65 @@ class PlatformAnnouncementIT {
         String past = "{\"titleLatn\":\"S\",\"bodyLatn\":\"M\",\"tone\":\"INFO\",\"dismissible\":true,\"audience\":\"ALL\",\"draft\":false,"
                 + "\"endsAt\":\"" + Instant.now().minus(Duration.ofHours(1)) + "\"}";
         create(owner, past).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("announcement.period"));
-        assertThat(jdbc.sql("SELECT count(*) FROM platform.announcement WHERE title_latn IN ('Sarlavha', 'S', ' ')").query(Long.class).single())
-                .isZero();
+        // juda uzun matn
+        create(owner, body("S".repeat(PlatformAnnouncements.TITLE_MAX + 1), "Matn", null, null, "ALL", List.of(), false, false))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("announcement.tooLong"));
+        create(owner, body("Sarlavha", "M".repeat(PlatformAnnouncements.BODY_MAX + 1), null, null, "ALL", List.of(), false, false))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("announcement.tooLong"));
+        // 366 kundan uzun davr
+        Instant from = Instant.now().plus(Duration.ofHours(1));
+        create(owner, timed("S", from, from.plus(Duration.ofDays(367)))).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("announcement.period"));
+        // 501 kompaniya — oʻlcham birinchi tekshiriladi (sarlavha boʻsh boʻlsa ham «companies»)
+        List<Long> many = new ArrayList<>();
+        for (long i = 1; i <= PlatformAnnouncements.COMPANIES_MAX + 1; i++) {
+            many.add(i);
+        }
+        create(owner, body(" ", "Matn", null, null, "SELECTED", many, false, false)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("announcement.companies"));
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.announcement WHERE title_latn IN ('Sarlavha', 'S', ' ') OR title_latn LIKE 'SSSS%'")
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void cleanRemovesInvisibleFormatCharacters() {
+        // U+202E (yoʻnalish almashtirish), U+200B (nol kenglik), U+0007 (boshqaruv) — olib tashlanadi; yangi qator qoladi
+        assertThat(PlatformAnnouncements.clean("  Ser\u202Evis\u200B ishi\nertaga\u0007 ")).isEqualTo("Servis ishi\nertaga");
+        assertThat(PlatformAnnouncements.clean("\u200B\u202E ")).isNull();
+        assertThat(PlatformAnnouncements.clean(null)).isNull();
+    }
+
+    @Test
+    void plannedAnnouncementHiddenUntilStartAndEndKeepsPeriod() throws Exception {
+        Tenant a = company("ACTIVE");
+        Cookie ca = director(a);
+        Cookie owner = staff("sa-an-egasi", "OWNER");
+        Instant starts = Instant.now().plus(Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Instant ends = starts.plus(Duration.ofDays(1));
+        long planned = id(create(owner, timed("Rejali eʼlon", starts, ends)));
+
+        // kelajakdagi boshlanish — ERP’da koʻrinmaydi, roʻyxatda PLANNED
+        mvc.perform(get("/api/announcements").cookie(ca)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id").value(not(hasItem((int) planned))));
+        mvc.perform(get("/api/platform/announcements").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.announcements[?(@.id == " + planned + ")].status").value(hasItem("PLANNED")));
+        // yopib ham boʻlmaydi (hali koʻrinmaydi)
+        mvc.perform(post("/api/announcements/" + planned + "/dismiss").with(csrf()).cookie(ca)).andExpect(status().isNotFound());
+
+        // PLANNED → yakunlash: davr oʻzgarmaydi, holat ENDED, ERP’da yoʻq; takror — 409
+        mvc.perform(post("/api/platform/announcements/" + planned + "/end").with(csrf()).cookie(owner)).andExpect(status().isOk());
+        record Period(Instant s, Instant e, boolean ended) {}
+        Period p = jdbc.sql("SELECT starts_at, ends_at, ended_at IS NOT NULL FROM platform.announcement WHERE id = :a").param("a", planned)
+                .query((rs, n) -> new Period(rs.getTimestamp(1).toInstant(), rs.getTimestamp(2).toInstant(), rs.getBoolean(3))).single();
+        assertThat(p.s()).isEqualTo(starts);
+        assertThat(p.e()).isEqualTo(ends);
+        assertThat(p.ended()).isTrue();
+        mvc.perform(get("/api/platform/announcements").cookie(owner))
+                .andExpect(jsonPath("$.announcements[?(@.id == " + planned + ")].status").value(hasItem("ENDED")));
+        mvc.perform(post("/api/platform/announcements/" + planned + "/end").with(csrf()).cookie(owner)).andExpect(status().isConflict());
+        // boshlanish vaqti kelgandek boʻlsa ham (vaqtni oʻtmishga surish) — yakunlangan eʼlon ERP’da koʻrinmaydi
+        jdbc.sql("UPDATE platform.announcement SET starts_at = now() - interval '1 hour' WHERE id = :a").param("a", planned).update();
+        mvc.perform(get("/api/announcements").cookie(ca)).andExpect(jsonPath("$[*].id").value(not(hasItem((int) planned))));
     }
 
     @Test
@@ -220,6 +277,11 @@ class PlatformAnnouncementIT {
                 .append("\",\"companyIds\":").append(companies).append(",\"draft\":").append(draft)
                 .append(",\"endsAt\":\"").append(Instant.now().plus(Duration.ofDays(3))).append("\"}");
         return sb.toString();
+    }
+
+    private static String timed(String title, Instant starts, Instant ends) {
+        return "{\"titleLatn\":" + q(title) + ",\"bodyLatn\":\"Matn\",\"tone\":\"INFO\",\"dismissible\":true,\"audience\":\"ALL\","
+                + "\"draft\":false,\"startsAt\":\"" + starts + "\",\"endsAt\":\"" + ends + "\"}";
     }
 
     private static String q(String s) {

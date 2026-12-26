@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ensureCsrf } from "@/features/auth/session";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { formatDate, formatTime } from "@/lib/format";
 import { PLATFORM_AUDIT_KEY } from "./api";
 
 /** SA6-4: «Sozlamalar → Eʼlonlar» (dizayn «Sozlamalar» A–D, J–M). Kanal — faqat ERP banneri. */
@@ -73,23 +74,24 @@ export function announcementActions(status: AnnouncementStatus): AnnouncementAct
   return ["delete"];
 }
 
-/** Toshkent vaqti (UTC+5, yozgi vaqt yoʻq): `datetime-local` qiymati → ISO (UTC). Notoʻgʻri — `null`. */
+/** Toshkent vaqti (UTC+5, yozgi vaqt yoʻq): `datetime-local` qiymati → ISO (UTC); `+05:00` faqat shu parse uchun. Notoʻgʻri — `null`. */
 export function tashkentLocalToIso(value: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
   const d = new Date(`${value}:00+05:00`);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-/** ISO → Toshkent `datetime-local` qiymati («2026-12-01T09:00»). */
+/** ISO → Toshkent `datetime-local` qiymati («2026-12-01T09:00»); vaqt mintaqasi — `lib/format.ts` (Asia/Tashkent). */
 export function isoToTashkentLocal(iso: string): string {
-  const d = new Date(new Date(iso).getTime() + 5 * 3600_000);
-  return d.toISOString().slice(0, 16);
+  const d = new Date(iso);
+  const [day, month, year] = formatDate(d).split(".");
+  return `${year}-${month}-${day}T${formatTime(d)}`;
 }
 
-/** Roʻyxatdagi qisqa vaqt: «28.11 02:00» (Toshkent). */
+/** Roʻyxatdagi qisqa vaqt: «28.11 02:00» (Asia/Tashkent, `lib/format.ts`). */
 export function shortDateTime(iso: string): string {
-  const local = isoToTashkentLocal(iso);
-  return `${local.slice(8, 10)}.${local.slice(5, 7)} ${local.slice(11, 16)}`;
+  const d = new Date(iso);
+  return `${formatDate(d).slice(0, 5)} ${formatTime(d)}`;
 }
 
 /** Koʻrinish davri: «28.11 02:00 – 29.11 04:00»; qoralama — «—». */
