@@ -420,6 +420,9 @@ class Orders {
     /** TK-9: tannarxni koʻrmaydigan xodim — bir mahsulotga bir kunda nechta turli (standartdan farqli) chegirma bilan yubora oladi. */
     static final int BELOW_COST_VALUES_PER_DAY = 5;
 
+    /** Bir xodimning tannarxdan past chegirma sinovlari navbati; kalit kompaniya sxemasi bilan (V162) — boshqa kompaniya kutmaydi. */
+    static final String BELOW_COST_LOCK_KEY = "hashtextextended('below_cost_probe:' || :e, 0) # yuzplus_lock_salt()";
+
     /**
      * TK-9: yuborishdan OLDIN (natija hisoblanmasdan) — {@code prices.cost} ruxsatisiz xodim uchun standartdan farqli chegirma
      * qiymatlari xodim va mahsulot boʻyicha kunlik roʻyxatga yoziladi. Yangi qiymat chegaradan oshsa — natijadan qatʼi nazar rad etiladi.
@@ -454,7 +457,7 @@ class Orders {
             return;
         }
         // Bir xodimning parallel soʻrovlari ketma-ket
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('below_cost_probe'), CAST(:e AS INT))")
+        jdbc.sql("SELECT pg_advisory_xact_lock(" + BELOW_COST_LOCK_KEY + ")")
                 .param("e", actor.employeeId())
                 .query((rs, n) -> 1)
                 .list();
