@@ -1,7 +1,7 @@
 // Xodimga bogʻlangan mahalliy navbat (sof qism, testlanadi): fayl oʻqish/yozish tashqaridan beriladi.
 // Joriy xodimniki koʻrinadi va yuboriladi; boshqa xodimniki xotirada yashiriladi, lekin faylda saqlanadi
 // (oʻchirilmaydi — faqat aniq chiqishda tasdiq bilan yoki egasi qayta kirganda yuborilib tozalanadi).
-import { FORMAT_MARKER, ORPHANS_FILE, migrateLegacy, splitByOwner, topLevelOwner, type OwnerAccess } from "./owner-core.ts";
+import { FORMAT_MARKER, ORPHANS_FILE, ORPHANS_TEMP, migrateLegacy, splitByOwner, topLevelOwner, type OwnerAccess } from "./owner-core.ts";
 
 export type LocalIo = {
   read<T>(name: string, fallback: T): Promise<T>;
@@ -31,6 +31,33 @@ export function serial<R>(io: LocalIo, fn: () => Promise<R>): Promise<R> {
     run.catch(() => undefined),
   );
   return run;
+}
+
+type Orphans = Record<string, unknown[]>;
+const MISSING: unique symbol = Symbol("missing");
+
+function isOrphans(v: unknown): v is Orphans {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Egasizlar fayli (fayl nomi → yozuvlar). Asosiy fayl buzilgan/yoʻq boʻlsa — oraliq fayldagi oxirgi toʻliq holat
+ * (asosiy fayl yozilayotganda ilova yopilgan).
+ */
+export async function readOrphans(io: LocalIo): Promise<Orphans> {
+  const main = await io.read<unknown>(ORPHANS_FILE, MISSING);
+  if (isOrphans(main)) return main;
+  const temp = await io.read<unknown>(ORPHANS_TEMP, MISSING);
+  return isOrphans(temp) ? temp : {};
+}
+
+/**
+ * Egasizlar faylini xavfsiz yozish: yangi holat avval oraliq faylga toʻliq yoziladi, keyin asosiy faylga.
+ * Istalgan paytda uzilsa ham ikkalasidan biri butun: eski holat (oraliq yozilmay qolgan) yoki yangi (asosiy buzilgan).
+ */
+async function writeOrphans(io: LocalIo, value: Orphans): Promise<void> {
+  await io.write(ORPHANS_TEMP, value);
+  await io.write(ORPHANS_FILE, value);
 }
 
 export class OwnedList<T> {
@@ -110,7 +137,7 @@ export class OwnedList<T> {
     const { items, orphans } = migrateLegacy(raw, me, this.access);
     if (orphans.length > 0) {
       // Oldingi koʻchirish belgi yozilmay uzilgan boʻlsa, xuddi shu egasizlar allaqachon qoʻshilgan — takrorlanmaydi
-      const all = await this.io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+      const all = await readOrphans(this.io);
       const prev = all[this.file] ?? [];
       const seen = new Set(prev.map((x) => JSON.stringify(x)));
       const fresh = orphans.filter((x) => {
@@ -119,7 +146,8 @@ export class OwnedList<T> {
         seen.add(k);
         return true;
       });
-      if (fresh.length > 0) await this.io.write(ORPHANS_FILE, { ...all, [this.file]: [...prev, ...fresh] });
+      // Avval egasizlar (xavfsiz) yoziladi, keyin navbatdan olib tashlanadi — oraliqda uzilsa yozuv ikkalasida qoladi
+      if (fresh.length > 0) await writeOrphans(this.io, { ...all, [this.file]: [...prev, ...fresh] });
     }
     if (raw.length > 0) await this.io.write(this.file, items);
     await this.io.write(FORMAT_MARKER, { ...marker, [this.file]: 1 });
@@ -183,6 +211,32 @@ export class OwnedList<T> {
   }
 
   /**
+   * Yozuvni (egasi kim boʻlsa ham) roʻyxatga qoʻshib darhol faylga yozadi — roʻyxat shu orada qayta oʻqilgan/tozalangan
+   * boʻlsa ham (masalan, server rad etgan amal xatolar roʻyxatiga navbatdan chiqishdan OLDIN tushishi kerak).
+   * {@code key} boʻyicha allaqachon bor yozuv takrorlanmaydi (oraliqda uzilib qayta yuborilgan amal).
+   */
+  append(item: T, key: (item: T) => string): Promise<void> {
+    return serial(this.io, async () => {
+      const k = key(item);
+      const has = (xs: readonly T[]) => xs.some((x) => key(x) === k);
+      if (this.mine === null) {
+        const raw = await this.io.read<T[]>(this.file, []);
+        if (!has(raw)) await this.io.write(this.file, [...raw, item]);
+        if ((this.mine as T[] | null) === null) {
+          this.reset(); // shu orada boshlangan oʻqish eski holatni olmasin
+          return;
+        }
+        // await davomida (yozishdan oldingi fayldan) yuklandi — xotiraga ham qoʻshiladi
+      }
+      const mine = this.mine as T[];
+      if (has(mine) || has(this.foreign)) return;
+      if (this.access.ownerOf(item) === this.owner) mine.push(item);
+      else this.foreign.push(item);
+      await this.writeLoaded();
+    });
+  }
+
+  /**
    * Egasiz yozuvlarni joriy xodim oʻz zimmasiga oladi («Men yaratganman»): ular unga bogʻlanib navbatga qoʻshiladi.
    * {@code key} boʻyicha allaqachon bor (yoki roʻyxatda ikki marta kelgan) yozuv takrorlanmaydi.
    * Qaytaradi: haqiqatan qoʻshilganlar soni. Sessiya yoʻq — {@link SessionGoneError}.
@@ -222,7 +276,7 @@ export class OwnedList<T> {
 
 /** Sessiyasiz koʻchirishda egasi aniqlanmagan yozuvlar soni. */
 export async function orphanCount(io: LocalIo): Promise<number> {
-  const all = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+  const all = await readOrphans(io);
   return Object.values(all).reduce((n, list) => n + (Array.isArray(list) ? list.length : 0), 0);
 }
 
@@ -243,7 +297,7 @@ export function orphanTarget<T>(list: OwnedList<T>, key: (item: T) => string): O
  * qayta bosilsa takrorlanmaydi). Qaytaradi: navbatga haqiqatan qoʻshilgan yozuvlar soni. Sessiya yoʻq — {@link SessionGoneError}.
  */
 export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]): Promise<number> {
-  const all = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+  const all = await readOrphans(io);
   let n = 0;
   for (const t of targets) {
     const items = all[t.file];
@@ -251,12 +305,12 @@ export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]
     n += await t.adopt(items);
     const done = new Set(items.map(t.key));
     await serial(io, async () => {
-      const now = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
+      const now = await readOrphans(io);
       const left = (now[t.file] ?? []).filter((x) => !done.has(t.key(x)));
       const next = { ...now };
       if (left.length > 0) next[t.file] = left;
       else delete next[t.file];
-      await io.write(ORPHANS_FILE, next);
+      await writeOrphans(io, next);
     });
   }
   return n;
@@ -265,8 +319,8 @@ export async function claimOrphans(io: LocalIo, targets: readonly OrphanTarget[]
 /** «Oʻchirish»: egasiz yozuvlar telefondan oʻchiriladi. Qaytaradi: oʻchirilganlar (fayl nomi → yozuvlar; rasmlarni tozalash uchun). */
 export function discardOrphans(io: LocalIo): Promise<Record<string, unknown[]>> {
   return serial(io, async () => {
-    const all = await io.read<Record<string, unknown[]>>(ORPHANS_FILE, {});
-    await io.write(ORPHANS_FILE, {});
+    const all = await readOrphans(io);
+    await writeOrphans(io, {});
     return all;
   });
 }
@@ -276,12 +330,15 @@ export function discardOrphans(io: LocalIo): Promise<Record<string, unknown[]>> 
  * Faqat yuklangan xodim sessiyasida yuboriladi; sessiya almashgan, tugagan yoki navbat qayta oʻqilgan/tozalangan boʻlsa —
  * keyingisiga oʻtmaydi. Serverga yetgan ("done") yozuv esa shu holatda ham id boʻyicha fayldan olib tashlanadi
  * (aks holda qayta oʻqilgan navbat uni ikkinchi marta yuboradi).
+ * {@code removed} — yozuv navbat faylidan haqiqatan chiqqandan KEYIN (masalan, uning rasmlarini oʻchirish:
+ * oldinroq oʻchirilsa va fayl yozilmay ilova yopilsa, qayta yuboriladigan yozuv rasmsiz qoladi).
  */
 export async function drain<T>(
   list: OwnedList<T>,
   me: () => Promise<number | null>,
   key: (item: T) => string,
   step: (item: T, alive: () => boolean) => Promise<"done" | "stop">,
+  removed?: (item: T) => void,
 ): Promise<void> {
   for (;;) {
     const items = await list.load();
@@ -299,6 +356,19 @@ export async function drain<T>(
     if (r === "stop") return;
     const k = key(next);
     await list.rewrite((xs) => xs.filter((x) => key(x) !== k));
+    removed?.(next);
     if (list.generation !== gen) return;
   }
+}
+
+/**
+ * Aniq chiqishda: roʻyxatlar xotirada tashlanadi va fayllar {@code removeFiles} bilan oʻchiriladi — {@link serial} ichida,
+ * yaʼni navbatda turgan save/rewrite oʻchirishdan oldin tugaydi va keyin tozalangan faylni qayta tiklamaydi.
+ */
+export function wipeLocal(io: LocalIo, lists: readonly { reset(): void }[], removeFiles: () => void | Promise<void>): Promise<void> {
+  lists.forEach((l) => l.reset()); // davom etayotgan yuborish keyingisiga oʻtmasin
+  return serial(io, async () => {
+    lists.forEach((l) => l.reset());
+    await removeFiles();
+  });
 }

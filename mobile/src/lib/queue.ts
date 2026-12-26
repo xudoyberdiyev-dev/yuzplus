@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import { ApiError } from "./api";
-import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, type LocalIo, type OrphanTarget } from "./owned-list";
+import { claimOrphans, discardOrphans, drain, OwnedList, orphanCount, orphanTarget, SessionGoneError, wipeLocal, type LocalIo, type OrphanTarget } from "./owned-list";
 import { isQueueFile, type OwnerAccess } from "./owner-core";
 import { hasPendingFor, sendExpense, Stale, type Queued, type QueuedAction } from "./queue-core";
 import { getMe } from "./session";
@@ -90,15 +90,12 @@ export function reloadQueue(): void {
  * (boshqa xodimlarniki ham). Hech qachon xato tashlamaydi.
  */
 export async function wipeQueue(): Promise<void> {
-  queue.reset();
-  failed.reset();
-  try {
+  // Yozish navbatida (serial): oldin boshlangan save/rewrite tugaydi va oʻchirilgan faylni qayta tiklamaydi
+  await wipeLocal(localIo, [queue, failed], () => {
     for (const entry of new Directory(Paths.document).list()) {
       if (entry instanceof File && isQueueFile(entry.name) && entry.name !== "chat-navbat.json") entry.delete();
     }
-  } catch {
-    // papka oʻqilmadi
-  }
+  }).catch(() => undefined); // papka oʻqilmadi
   notify();
 }
 
@@ -257,16 +254,15 @@ export async function flush(): Promise<void> {
         }
         if (e instanceof ApiError && e.problem.status === 401) return "stop"; // sessiya tugagan — egasi qayta kirguncha qoladi
         if (!alive()) return "stop";
-        failed.replace((xs) => [
-          ...xs,
+        // Rad etilgan yozuv avval xatolar fayliga yoziladi, keyin navbatdan chiqadi (oraliqda ilova yopilsa yoʻqolmaydi)
+        await failed.append(
           { action: next, detail: e instanceof ApiError ? (e.problem.detail ?? e.problem.code ?? String(e.problem.status)) : String(e), employeeId: next.employeeId },
-        ]);
+          (f) => f.action.id,
+        );
       }
-      // Serverga yetgan yozuv navbatdan id boʻyicha chiqadi (navbat qayta oʻqilgan boʻlsa ham) — rasmlari ham
-      removeFiles(next);
       changed = true;
       return "done";
-    });
+    }, removeFiles); // serverga yetgan yozuv navbatdan id boʻyicha chiqadi (qayta oʻqilgan boʻlsa ham), rasmlari — shundan KEYIN
     await failed.save();
   } catch {
     // fayl yozilmadi — keyingi urinishda

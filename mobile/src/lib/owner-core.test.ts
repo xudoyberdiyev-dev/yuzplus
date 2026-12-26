@@ -21,7 +21,7 @@ describe("mahalliy navbat xodimga bogʻlangan", () => {
   });
 
   it("chiqishda oʻchiriladigan fayllar", () => {
-    for (const n of ["oflayn-navbat.json", "oflayn-xatolar.json", "chat-navbat.json", "navbat-egasiz.json", "navbat-1700000000-12.jpg"])
+    for (const n of ["oflayn-navbat.json", "oflayn-xatolar.json", "chat-navbat.json", "navbat-egasiz.json", "navbat-egasiz-yangi.json", "navbat-1700000000-12.jpg"])
       assert.equal(isQueueFile(n), true, n);
     for (const n of ["push-token.json", "navbat.jpg.bak", "boshqa.json", "navbat-format.json"]) assert.equal(isQueueFile(n), false, n);
   });

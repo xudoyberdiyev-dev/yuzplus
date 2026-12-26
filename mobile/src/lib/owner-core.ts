@@ -58,9 +58,11 @@ export function migrateLegacy<T>(
 export const FORMAT_MARKER = "navbat-format.json";
 /** Sessiyasiz koʻchirishda egasi aniqlanmagan yozuvlar (fayl nomi → yozuvlar). */
 export const ORPHANS_FILE = "navbat-egasiz.json";
+/** Egasizlar faylining yangi holati avval shu yerga yoziladi (asosiy fayl yozilayotganda ilova yopilsa — shundan tiklanadi). */
+export const ORPHANS_TEMP = "navbat-egasiz-yangi.json";
 
 /** Mahalliy navbat fayllari (aniq chiqishda tasdiq bilan oʻchiriladi). */
-export const LOCAL_QUEUE_FILES = ["oflayn-navbat.json", "oflayn-xatolar.json", "chat-navbat.json", ORPHANS_FILE] as const;
+export const LOCAL_QUEUE_FILES = ["oflayn-navbat.json", "oflayn-xatolar.json", "chat-navbat.json", ORPHANS_FILE, ORPHANS_TEMP] as const;
 
 /** Hujjatlar papkasidagi fayl navbat fayllaridan birimi (JSON yoki navbatdagi rasm). */
 export function isQueueFile(name: string): boolean {
