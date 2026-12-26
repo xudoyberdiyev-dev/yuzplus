@@ -420,12 +420,13 @@ class PlatformLegalIT {
                 .andExpect(jsonPath("$[?(@.companyId == " + company + ")]").exists());
     }
 
-    /** SA6-6b: PDF — super admin (oʻzbekcha / ruscha), ERP foydalanuvchisi (oʻz tilida); ruxsatsiz — 403, yoʻq versiya — 404. */
+    /** SA6-6b: PDF — Egasi (oʻzbekcha / ruscha), Sotuv (ustada), ERP foydalanuvchisi (oʻz tilida); ruxsatsiz — 403, yoʻq versiya — 404. */
     @Test
     void pdfDownload() throws Exception {
         Tenant a = company();
         Cookie accountant = cookie(login(employee(a, "ACCOUNTANT")).andExpect(status().isOk()).andReturn());
         Cookie sales = staff("sa-lg-sotuv", "SALES");
+        Cookie support = staff("sa-lg-yordam", "SUPPORT");
         Cookie owner = staff("sa-lg-egasi", "OWNER");
         long id = id(publish(owner, "OFFER", "2.2", today().plusDays(30)));
 
@@ -434,7 +435,10 @@ class PlatformLegalIT {
                 .andExpect(header().string("Content-Disposition", containsString("oferta-2.2.pdf"))).andReturn();
         assertThat(new String(r.getResponse().getContentAsByteArray(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
         mvc.perform(get("/api/platform/legal/" + id + "/pdf").param("lang", "ru").cookie(owner)).andExpect(status().isOk());
-        mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(sales)).andExpect(status().isForbidden());
+        // Sotuv — ustada mijozni tanishtirish uchun ochadi; Qoʻllab-quvvatlash — yopiq
+        mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(sales)).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/legal/current").cookie(support)).andExpect(status().isForbidden());
         mvc.perform(get("/api/platform/legal/999999999/pdf").cookie(owner)).andExpect(status().isNotFound());
         mvc.perform(get("/api/legal/" + id + "/pdf").cookie(accountant)).andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF));

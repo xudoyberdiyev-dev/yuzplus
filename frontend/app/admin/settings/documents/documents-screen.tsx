@@ -1,6 +1,20 @@
 "use client";
 
-import { Archive, CalendarClock, CircleCheck, FilePlus, FileText, Info, Megaphone, Users, type LucideIcon } from "lucide-react";
+import {
+  Archive,
+  CalendarClock,
+  CircleCheck,
+  FileDown,
+  FilePlus,
+  FileText,
+  Info,
+  Megaphone,
+  Pencil,
+  Save,
+  Trash2,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -19,13 +33,21 @@ import {
   LEGAL_KINDS,
   SUMMARY_MAX,
   acceptedPct,
+  draftToForm,
   isoDate,
+  platformLegalPdfUrl,
+  toDraftInput,
   toNewLegal,
+  useDeleteLegalDraft,
   useLegal,
+  useLegalDraft,
   useLegalNotAccepted,
   usePublishLegal,
+  usePublishLegalDraft,
+  useSaveLegalDraft,
   validateLegal,
   type LegalDocKind,
+  type LegalDraft,
   type LegalField,
   type LegalForm,
   type LegalKind,
@@ -37,7 +59,7 @@ import { PlatformPage } from "@/features/platform/platform-shell";
 import { SettingsLayout } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 const STATUS_META: Record<LegalStatus, { tone: Tone; icon: LucideIcon }> = {
   CURRENT: { tone: "success", icon: CircleCheck },
@@ -49,6 +71,11 @@ function errorText(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
 }
 
+const openPdf = (id: number, lang: "uz" | "ru" = "uz") => window.open(platformLegalPdfUrl(id, lang), "_blank", "noopener");
+
+/** Panel: yangi versiya (`draftId` yoʻq) yoki qoralamani tahrirlash. */
+type PanelState = { kind: LegalDocKind; draftId: number | null };
+
 /** SA6-6: «Sozlamalar → Hujjatlar versiyalari» (dizayn «Sozlamalar 12b» F–I). Faqat Egasi (`settings.manage`). */
 export function DocumentsScreen() {
   const t = useTranslations("platform");
@@ -58,8 +85,9 @@ export function DocumentsScreen() {
   const allowed = me.data ? hasPlatformPermission(me.data, "settings.manage") : false;
   const legal = useLegal(allowed);
   const [kind, setKind] = useState<LegalDocKind>("OFFER");
-  const [publish, setPublish] = useState(false);
+  const [panel, setPanel] = useState<PanelState | null>(null);
   const [notAccepted, setNotAccepted] = useState<LegalVersion | null>(null);
+  const [removing, setRemoving] = useState<{ kind: LegalDocKind; draft: LegalDraft } | null>(null);
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
@@ -76,7 +104,7 @@ export function DocumentsScreen() {
             <p className="text-table text-text-secondary">{t("lgSub", { n: 30 })}</p>
           </div>
           {allowed && legal.data ? (
-            <Button icon={FilePlus} onClick={() => setPublish(true)}>
+            <Button icon={FilePlus} onClick={() => setPanel({ kind, draftId: current?.draft?.id ?? null })}>
               {t("lgPublish")}
             </Button>
           ) : null}
@@ -94,13 +122,28 @@ export function DocumentsScreen() {
         ) : (
           <>
             <KindTabs data={legal.data} kind={kind} onSelect={setKind} />
-            <VersionsTable data={legal.data} item={current} onNotAccepted={setNotAccepted} />
+            <VersionsTable
+              data={legal.data}
+              item={current}
+              onNotAccepted={setNotAccepted}
+              onEditDraft={(d) => setPanel({ kind: current.kind, draftId: d.id })}
+              onDeleteDraft={(d) => setRemoving({ kind: current.kind, draft: d })}
+            />
             <Alert tone="info" icon={Info} title={t("lgRule")} />
           </>
         )}
       </SettingsLayout>
-      {publish && legal.data ? <PublishPanel data={legal.data} kind={kind} onClose={() => setPublish(false)} /> : null}
+      {panel && legal.data ? (
+        <PublishPanel
+          key={panel.draftId ?? `new-${panel.kind}`}
+          data={legal.data}
+          kind={panel.kind}
+          draftId={panel.draftId}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
       {notAccepted ? <NotAcceptedPanel version={notAccepted} onClose={() => setNotAccepted(null)} /> : null}
+      {removing ? <DeleteDraftModal kind={removing.kind} draft={removing.draft} onClose={() => setRemoving(null)} /> : null}
     </PlatformPage>
   );
 }
@@ -144,12 +187,25 @@ function KindTabs({ data, kind, onSelect }: { data: LegalOverview; kind: LegalDo
   );
 }
 
-function VersionsTable({ data, item, onNotAccepted }: { data: LegalOverview; item: LegalKind; onNotAccepted: (v: LegalVersion) => void }) {
+function VersionsTable({
+  data,
+  item,
+  onNotAccepted,
+  onEditDraft,
+  onDeleteDraft,
+}: {
+  data: LegalOverview;
+  item: LegalKind;
+  onNotAccepted: (v: LegalVersion) => void;
+  onEditDraft: (d: LegalDraft) => void;
+  onDeleteDraft: (d: LegalDraft) => void;
+}) {
   const t = useTranslations("platform");
+  const draft = item.draft ?? null;
   const heads = ["lgColVersion", "lgColStatus", "lgColEffective", "lgColPublished", "lgColAccepted", "lgColChanges"] as const;
   return (
     <section className="overflow-x-auto rounded-card border border-border bg-surface">
-      {item.versions.length === 0 ? (
+      {item.versions.length === 0 && !draft ? (
         <div className="flex flex-col items-center gap-[8px] px-[16px] py-[32px] text-center">
           <Icon icon={FileText} size={20} className="text-text-secondary" />
           <p className="text-body font-semibold">{t("lgEmptyTitle")}</p>
@@ -164,7 +220,7 @@ function VersionsTable({ data, item, onNotAccepted }: { data: LegalOverview; ite
             <col className="w-[128px]" />
             <col className="w-[200px]" />
             <col />
-            <col className="w-[56px]" />
+            <col className="w-[104px]" />
           </colgroup>
           <thead>
             <tr>
@@ -182,6 +238,30 @@ function VersionsTable({ data, item, onNotAccepted }: { data: LegalOverview; ite
             </tr>
           </thead>
           <tbody>
+            {draft ? (
+              <tr data-testid="legal-draft-row">
+                <td className="h-[40px] border-b border-border px-[12px] font-mono font-semibold">{draft.version ?? "—"}</td>
+                <td className="border-b border-border px-[12px]">
+                  <Badge tone="neutral" icon={Pencil}>
+                    {t("lgSt_DRAFT")}
+                  </Badge>
+                </td>
+                <td className="border-b border-border px-[12px] font-mono tabular-nums">
+                  {draft.effectiveOn ? isoDate(draft.effectiveOn) : "—"}
+                </td>
+                <td className="border-b border-border px-[12px] text-text-secondary">—</td>
+                <td className="border-b border-border px-[12px] text-text-secondary">—</td>
+                <td className="truncate border-b border-border px-[12px] text-text-secondary" title={draft.summaryLatn ?? undefined}>
+                  {draft.summaryLatn ? draft.summaryLatn.split("\n")[0] : t("lgDraftNote", { name: draft.author })}
+                </td>
+                <td className="border-b border-border px-[4px]">
+                  <span className="flex items-center gap-[4px]">
+                    <Button variant="icon" size="sm" icon={Pencil} aria-label={t("lgDraftEdit")} onClick={() => onEditDraft(draft)} />
+                    <Button variant="icon" size="sm" icon={Trash2} aria-label={t("lgDraftDelete")} onClick={() => onDeleteDraft(draft)} />
+                  </span>
+                </td>
+              </tr>
+            ) : null}
             {item.versions.map((v) => {
               const st = STATUS_META[v.status];
               const archived = v.status === "ARCHIVED";
@@ -207,9 +287,18 @@ function VersionsTable({ data, item, onNotAccepted }: { data: LegalOverview; ite
                     {v.summaryLatn.split("\n")[0]}
                   </td>
                   <td className="border-b border-border px-[4px]">
-                    {!archived && v.accepted < data.companies ? (
-                      <Button variant="icon" size="sm" icon={Users} aria-label={t("lgNotAccepted")} onClick={() => onNotAccepted(v)} />
-                    ) : null}
+                    <span className="flex items-center gap-[4px]">
+                      <Button
+                        variant="icon"
+                        size="sm"
+                        icon={FileDown}
+                        aria-label={t("lgPdf", { v: v.version })}
+                        onClick={() => openPdf(v.id)}
+                      />
+                      {!archived && v.accepted < data.companies ? (
+                        <Button variant="icon" size="sm" icon={Users} aria-label={t("lgNotAccepted")} onClick={() => onNotAccepted(v)} />
+                      ) : null}
+                    </span>
                   </td>
                 </tr>
               );
@@ -247,8 +336,20 @@ function NotAcceptedPanel({ version, onClose }: { version: LegalVersion; onClose
         ) : (
           <ul className="flex flex-col divide-y divide-border rounded-card border border-border">
             {list.data.map((c) => (
-              <li key={c.companyId} className="flex items-center justify-between gap-[8px] px-[12px] py-[8px]">
-                <span className="truncate text-body font-medium">{c.name}</span>
+              <li key={c.companyId} className="flex items-start justify-between gap-[8px] px-[12px] py-[8px]">
+                <span className="flex min-w-0 flex-col gap-[2px]">
+                  <span className="truncate text-body font-medium">{c.name}</span>
+                  <span className="truncate text-table">{c.adminName ? t("lgAdmin", { name: c.adminName }) : t("lgNoAdmin")}</span>
+                  <span className="text-caption text-text-secondary">
+                    {c.adminLastLoginAt ? (
+                      <>
+                        {t("lgLastLogin")} <span className="font-mono tabular-nums">{formatDateTime(new Date(c.adminLastLoginAt))}</span>
+                      </>
+                    ) : (
+                      t("lgNeverLoggedIn")
+                    )}
+                  </span>
+                </span>
                 <span className="text-caption text-text-secondary">{c.status === "TRIAL" ? t("lgTrial") : t("lgActive")}</span>
               </li>
             ))}
@@ -259,18 +360,77 @@ function NotAcceptedPanel({ version, onClose }: { version: LegalVersion; onClose
   );
 }
 
-function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; kind: LegalDocKind; onClose: () => void }) {
+/** Qoralamani tahrirlash — avval matn yuklanadi (yuklanish / xato holatlari panel ichida). */
+function PublishPanel({
+  data,
+  kind,
+  draftId,
+  onClose,
+}: {
+  data: LegalOverview;
+  kind: LegalDocKind;
+  draftId: number | null;
+  onClose: () => void;
+}) {
+  const t = useTranslations("platform");
+  const draft = useLegalDraft(draftId);
+  if (draftId == null) return <PublishForm data={data} kind={kind} draftId={null} onClose={onClose} />;
+  if (draft.data) {
+    return (
+      <PublishForm
+        data={data}
+        kind={draft.data.kind}
+        draftId={draftId}
+        rowVersion={draft.data.rowVersion}
+        initial={draftToForm(draft.data, data.earliestEffective)}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      size="lg"
+      title={t("lgPublish")}
+      actions={
+        <Button variant="secondary" onClick={onClose}>
+          {t("mtBack")}
+        </Button>
+      }
+    >
+      {draft.isError ? (
+        <ErrorState title={t("lgDraftLoadError")} onRetry={() => void draft.refetch()} />
+      ) : (
+        <div className="h-[320px] animate-pulse rounded-card bg-background" aria-busy />
+      )}
+    </Drawer>
+  );
+}
+
+function PublishForm({
+  data,
+  kind: initialKind,
+  draftId,
+  rowVersion,
+  initial,
+  onClose,
+}: {
+  data: LegalOverview;
+  kind: LegalDocKind;
+  draftId: number | null;
+  rowVersion?: number;
+  initial?: LegalForm;
+  onClose: () => void;
+}) {
   const t = useTranslations("platform");
   const publish = usePublishLegal();
-  const [kind, setKind] = useState<LegalDocKind>(initial);
-  const [form, setForm] = useState<LegalForm>({
-    version: "",
-    effectiveOn: data.earliestEffective,
-    summary: "",
-    summaryRu: "",
-    body: "",
-    bodyRu: "",
-  });
+  const saveDraft = useSaveLegalDraft();
+  const publishDraft = usePublishLegalDraft();
+  const [kind, setKind] = useState<LegalDocKind>(initialKind);
+  const [form, setForm] = useState<LegalForm>(
+    initial ?? { version: "", effectiveOn: data.earliestEffective, summary: "", summaryRu: "", body: "", bodyRu: "" },
+  );
   const [lang, setLang] = useState<"uz" | "ru">("uz");
   const [tried, setTried] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -278,17 +438,45 @@ function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; k
   const shown: LegalField[] = tried ? errors : form.effectiveOn && form.effectiveOn < data.earliestEffective ? ["effectiveOn"] : [];
   const set = (k: keyof LegalForm, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+  const failed = (e: unknown) => {
+    setConfirm(false);
+    toast({ tone: "danger", title: errorText(e, t("mtActionError")) });
+  };
+  const published = () => {
+    toast({ tone: "success", title: t("lgPublished") });
+    onClose();
+  };
+
   const submit = () => {
-    publish.mutate(toNewLegal(kind, form), {
-      onSuccess: () => {
-        toast({ tone: "success", title: t("lgPublished") });
-        onClose();
+    if (draftId == null) {
+      publish.mutate(toNewLegal(kind, form), { onSuccess: published, onError: failed });
+      return;
+    }
+    // Qoralamadan: avval oxirgi tahrir saqlanadi (rowVersion +1), keyin aynan shu holat eʼlon qilinadi
+    saveDraft.mutate(
+      { id: draftId, body: toDraftInput(null, form, rowVersion) },
+      {
+        onSuccess: () =>
+          publishDraft.mutate(
+            { id: draftId, rowVersion: rowVersion == null ? undefined : rowVersion + 1 },
+            { onSuccess: published, onError: failed },
+          ),
+        onError: failed,
       },
-      onError: (e) => {
-        setConfirm(false);
-        toast({ tone: "danger", title: errorText(e, t("mtActionError")) });
+    );
+  };
+
+  const save = () => {
+    saveDraft.mutate(
+      { id: draftId, body: toDraftInput(draftId == null ? kind : null, form, rowVersion) },
+      {
+        onSuccess: () => {
+          toast({ tone: "success", title: t("lgDraftSaved") });
+          onClose();
+        },
+        onError: (e) => toast({ tone: "danger", title: errorText(e, t("mtActionError")) }),
       },
-    });
+    );
   };
 
   const label = (k: string) => <span className="text-table font-medium text-text-secondary">{k}</span>;
@@ -300,10 +488,14 @@ function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; k
         onClose={onClose}
         size="lg"
         title={t("lgPublish")}
+        subtitle={draftId != null ? t("lgFromDraft", { doc: t(`lgKind_${kind}`), v: form.version.trim() || "—" }) : undefined}
         actions={
           <>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="tertiary" onClick={onClose}>
               {t("mtBack")}
+            </Button>
+            <Button variant="secondary" icon={Save} onClick={save} loading={saveDraft.isPending && !confirm}>
+              {t("lgDraftSave")}
             </Button>
             <Button
               icon={Megaphone}
@@ -320,7 +512,12 @@ function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; k
         <div className="flex flex-col gap-[16px]">
           <label className="flex flex-col gap-[4px]">
             {label(t("lgKindLabel"))}
-            <select value={kind} onChange={(e) => setKind(e.target.value as LegalDocKind)} className={controlClass({})}>
+            <select
+              value={kind}
+              disabled={draftId != null}
+              onChange={(e) => setKind(e.target.value as LegalDocKind)}
+              className={controlClass({})}
+            >
               {LEGAL_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {t(`lgKind_${k}`)}
@@ -398,6 +595,7 @@ function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; k
           </label>
           {shown.includes("summary") || shown.includes("body") ? <span className="text-table text-danger">{t("lgErrText")}</span> : null}
           <span className="text-caption text-text-secondary">{t("lgCompaniesNote", { n: data.companies })}</span>
+          <span className="text-caption text-text-secondary">{t("lgDraftHint")}</span>
         </div>
       </Drawer>
       {confirm ? (
@@ -406,7 +604,11 @@ function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; k
           onClose={() => setConfirm(false)}
           size="sm"
           title={t("lgConfirmTitle", { doc: t(`lgKind_${kind}`), v: form.version.trim() })}
-          primaryAction={{ label: t("lgPublishSubmit"), onClick: submit, loading: publish.isPending }}
+          primaryAction={{
+            label: t("lgPublishSubmit"),
+            onClick: submit,
+            loading: publish.isPending || saveDraft.isPending || publishDraft.isPending,
+          }}
           secondaryAction={{ label: t("mtBack"), onClick: () => setConfirm(false) }}
         >
           <ul className="flex list-disc flex-col gap-[4px] pl-[20px] text-body">
@@ -419,5 +621,34 @@ function PublishPanel({ data, kind: initial, onClose }: { data: LegalOverview; k
         </Modal>
       ) : null}
     </>
+  );
+}
+
+function DeleteDraftModal({ kind, draft, onClose }: { kind: LegalDocKind; draft: LegalDraft; onClose: () => void }) {
+  const t = useTranslations("platform");
+  const remove = useDeleteLegalDraft();
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      tone="danger"
+      title={t("lgDraftDeleteTitle", { doc: t(`lgKind_${kind}`), v: draft.version ?? "—" })}
+      primaryAction={{
+        label: t("lgDraftDeleteSubmit"),
+        loading: remove.isPending,
+        onClick: () =>
+          remove.mutate(draft.id, {
+            onSuccess: () => {
+              toast({ tone: "success", title: t("lgDraftDeleted") });
+              onClose();
+            },
+            onError: (e) => toast({ tone: "danger", title: errorText(e, t("mtActionError")) }),
+          }),
+      }}
+      secondaryAction={{ label: t("mtBack"), onClick: onClose }}
+    >
+      <p className="text-body">{t("lgDraftDeleteBody")}</p>
+    </Modal>
   );
 }

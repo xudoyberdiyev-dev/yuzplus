@@ -1,12 +1,22 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
+import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
-import { LEGAL_PENDING_KEY, isoDate, laterIds, nextPending, rememberLater, type PendingLegal } from "@/features/platform/legal";
+import {
+  LEGAL_PENDING_KEY,
+  isoDate,
+  laterIds,
+  legalPdfUrl,
+  nextPending,
+  rememberLater,
+  type PendingLegal,
+} from "@/features/platform/legal";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 
 /** Qabul oynasini koʻradigan administrator — Direktor va Bosh administrator (`settings.security`, server ham shuni tekshiradi). */
@@ -90,14 +100,26 @@ function LegalModal({ doc, fullName, onLater }: { doc: PendingLegal; fullName: s
             </ul>
           </div>
         ) : null}
-        <button
-          type="button"
-          className="w-fit text-body text-link underline-offset-2 hover:underline"
-          onClick={() => setFull((f) => !f)}
-          aria-expanded={full}
-        >
-          {t(full ? "hideText" : "openText")}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[4px]">
+          <button
+            type="button"
+            className="w-fit text-body text-link underline-offset-2 hover:underline"
+            onClick={() => setFull((f) => !f)}
+            aria-expanded={full}
+          >
+            {t(full ? "hideText" : "openText")}
+          </button>
+          {/* SA6-6b: toʻliq matn PDF (foydalanuvchi tilida) */}
+          <a
+            href={legalPdfUrl(doc.id)}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex items-center gap-[4px] text-body text-link underline-offset-2 hover:underline"
+          >
+            <Icon icon={FileDown} size={16} />
+            {t("pdf")}
+          </a>
+        </div>
         {full ? (
           <div className="max-h-[320px] overflow-y-auto rounded-control border border-border bg-background p-[12px] text-table whitespace-pre-wrap">
             {doc.body}

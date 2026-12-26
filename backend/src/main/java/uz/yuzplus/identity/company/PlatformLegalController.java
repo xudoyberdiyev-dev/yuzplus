@@ -73,8 +73,9 @@ class PlatformLegalController {
     }
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("@platformAdmins.can('settings.manage')")
-    @Operation(summary = "SA6-6b: versiya PDF", description = "lang=ru — ruscha matn (boʻlmasa — oʻzbekcha); standart — oʻzbekcha (lotin).")
+    @PreAuthorize("@platformAdmins.can('settings.manage') or @platformAdmins.can('companies.create')")
+    @Operation(summary = "SA6-6b: versiya PDF", description = "Eʼlon qilingan versiya (ommaviy hujjat): Sozlamalar va yangi kompaniya ustasi "
+            + "(mijozni tanishtirish uchun). lang=ru — ruscha matn (boʻlmasa — oʻzbekcha); standart — oʻzbekcha (lotin).")
     ResponseEntity<byte[]> platformLegalPdf(@PathVariable long id, @RequestParam(required = false) String lang) {
         return legal.pdf(id, "ru".equals(lang) ? Locale.forLanguageTag("ru") : Texts.UZ).response();
     }
