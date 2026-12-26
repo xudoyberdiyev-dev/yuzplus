@@ -1,0 +1,18 @@
+{
+  "title": "{doc} yangilandi ({v}-versiya)",
+  "kind_OFFER": "Ommaviy oferta",
+  "kind_PRIVACY": "Maxfiylik siyosati",
+  "kind_PERSONAL_DATA": "Shaxsiy maʼlumotlarga ishlov berish shartlari",
+  "effectiveFrom": "Kuchga kiradi:",
+  "effectiveSince": "Kuchga kirgan:",
+  "admin": "{name}, administrator",
+  "changes": "Nima oʻzgardi",
+  "openText": "Toʻliq matnni ochish",
+  "hideText": "Toʻliq matnni yopish",
+  "note": "Ishni davom ettirish uchun yangi shartlarni qabul qiling.",
+  "blockingNote": "Yangi shartlar kuchga kirgan. Ishni davom ettirish uchun ularni qabul qiling.",
+  "accept": "Qabul qilaman",
+  "later": "Keyinroq",
+  "accepted": "Shartlar qabul qilindi",
+  "acceptError": "Qabul qilib boʻlmadi. Qayta urinib koʻring."
+}
