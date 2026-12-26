@@ -96,7 +96,16 @@ class PlatformController {
     record PlatformAuditRow(long id, Instant occurredAt, @Schema(nullable = true) String actor, String action,
             @Schema(nullable = true) Long companyId, @Schema(nullable = true) String companyName,
             @Schema(nullable = true, description = "Tafsilot: «kalit=qiymat, …»") String details, @Schema(nullable = true) String ip,
-            @Schema(description = "SA6-1: yaxlitlik belgisi — xesh qayta hisoblanganda mos va oldingi yozuvga bogʻlangan") boolean intact) {}
+            @Schema(description = "SA6-1: yaxlitlik belgisi — xesh qayta hisoblanganda mos va oldingi yozuvga bogʻlangan") boolean intact,
+            @Schema(description = "SA6-2: natija — done (Bajarildi), denied (Rad etildi), failed (Muvaffaqiyatsiz — tizim nosozligi)",
+                    allowableValues = {"done", "denied", "failed"}) String result) {}
+
+    record AuditField(String key, String value) {}
+
+    record PlatformAuditDetail(PlatformAuditRow row,
+            @Schema(description = "Tafsilot kalitlari (alifbo tartibida; natija kaliti kirmaydi)") List<AuditField> fields,
+            @Schema(nullable = true, description = "Qurilma — shu xodimning shu IP’dan ochiq seansi brauzeri (topilmasa — null)") String device,
+            @Schema(nullable = true, description = "Xodim roli (tizim yozuvida — null)") String actorRole) {}
 
     record AuditIntegrity(@Schema(description = "Zanjirda uzilish topilmadi (xesh, bogʻlanish, seq va zanjir boshi mos)") boolean intact,
             @Schema(description = "Tekshirilgan yozuvlar soni") long checked,
@@ -105,7 +114,8 @@ class PlatformController {
             Instant checkedAt) {}
 
     record PlatformAuditPage(List<PlatformAuditRow> items,
-            @Schema(nullable = true, description = "Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)") Long nextBeforeId) {}
+            @Schema(nullable = true, description = "Keyingi sahifa uchun beforeId (yoʻq boʻlsa — oxiri)") Long nextBeforeId,
+            @Schema(description = "SA6-2: filtr boʻyicha jami yozuvlar soni") long total) {}
 
     record CompanyCard(CompanyRow company, String schema, @Schema(nullable = true) String createdBy,
             @Schema(nullable = true, description = "Filiallar soni (kompaniya «xonasi»dan; oʻqib boʻlmasa — null)") Long branches,
@@ -425,23 +435,57 @@ class PlatformController {
     @PreAuthorize("@platformAdmins.can('audit.view')")
     @Operation(summary = "Platforma auditi", description = "Super admin amallari, yangidan eskiga; beforeId — sahifalash. "
             + "SA6-1 filtrlari: q — amal, xodim logini, kompaniya nomi yoki tafsilot boʻyicha qidiruv; actions — amallar (vergul bilan); "
-            + "from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi).")
+            + "from/to — sana oraligʻi (Toshkent, ikkalasi ham kiradi). SA6-2: results — natijalar (done,denied,failed); "
+            + "accountId — xodim (0 — tizim, avtomatik harakatlar); companyId — kompaniya; total — filtr boʻyicha jami.")
     PlatformAuditPage audit(@RequestParam(required = false) Long beforeId,
             @RequestParam(required = false) Long companyId,
+            @RequestParam(required = false) Long accountId,
             @RequestParam(defaultValue = "50") int limit,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String actions,
+            @RequestParam(required = false) String results,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         int size = Math.clamp(limit, 1, 200);
-        AuditFilter f = new AuditFilter(companyId, blankToNull(q), blankToNull(actions), from, to);
-        List<PlatformAuditRow> rows = auditRows(f, beforeId, size + 1, admins.can(BILLING_VIEW));
+        AuditFilter f = new AuditFilter(null, companyId, accountId, blankToNull(q), blankToNull(actions), blankToNull(results), from, to);
+        boolean billing = admins.can(BILLING_VIEW);
+        List<PlatformAuditRow> rows = auditRows(f, beforeId, size + 1, billing);
         Long next = null;
         if (rows.size() > size) {
             rows = rows.subList(0, size);
             next = rows.get(size - 1).id();
         }
-        return new PlatformAuditPage(List.copyOf(rows), next);
+        return new PlatformAuditPage(List.copyOf(rows), next, auditCount(f, billing));
+    }
+
+    @GetMapping("/audit/{id}")
+    @PreAuthorize("@platformAdmins.can('audit.view')")
+    @Operation(summary = "SA6-2: audit yozuvi tafsiloti", description = "Yon panel: kim, IP, qurilma, obyekt, tafsilot kalitlari (oldin → keyin, sabab).")
+    PlatformAuditDetail auditDetail(@PathVariable long id) {
+        boolean billing = admins.can(BILLING_VIEW);
+        List<PlatformAuditRow> rows = auditRows(new AuditFilter(id, null, null, null, null, null, null, null), null, 1, billing);
+        if (rows.isEmpty()) {
+            throw YuzplusException.notFound("platform.auditNotFound");
+        }
+        PlatformAuditRow row = rows.getFirst();
+        boolean hidden = !billing && "platform.autoSuspend".equals(row.action());
+        return TenantContext.callPlatform(() -> {
+            List<AuditField> fields = hidden ? List.of() : jdbc.sql("""
+                            SELECT e.key, e.value FROM platform.platform_audit p, jsonb_each_text(p.details) e
+                            WHERE p.id = :i AND e.key <> 'result' ORDER BY e.key""").param("i", id)
+                    .query((rs, n) -> new AuditField(rs.getString(1), rs.getString(2))).list();
+            // qurilma — shu xodimning shu IP’dan yozuv vaqtida ochiq boʻlgan (yoki oʻsha zahoti ochilgan) seansi brauzeri
+            Map<String, Object> who = jdbc.sql("""
+                            SELECT (SELECT s.user_agent FROM platform.platform_admin_session s
+                                    WHERE s.account_id = p.account_id AND s.ip IS NOT DISTINCT FROM p.ip
+                                      AND s.created_at <= p.occurred_at + INTERVAL '5 seconds'
+                                      AND (s.ended_at IS NULL OR s.ended_at >= p.occurred_at)
+                                    ORDER BY s.created_at DESC LIMIT 1) AS device,
+                                   (SELECT r.role FROM platform.platform_admin r WHERE r.account_id = p.account_id) AS role
+                            FROM platform.platform_audit p WHERE p.id = :i""").param("i", id)
+                    .query().singleRow();
+            return new PlatformAuditDetail(row, fields, (String) who.get("device"), (String) who.get("role"));
+        });
     }
 
     @GetMapping("/audit/integrity")
@@ -458,9 +502,10 @@ class PlatformController {
                 .single());
     }
 
-    record AuditFilter(Long companyId, String q, String actions, LocalDate from, LocalDate to) {
+    /** id — bitta yozuv; accountId = 0 — tizim (xodimsiz) yozuvlari; actions/results — vergul bilan. */
+    record AuditFilter(Long id, Long companyId, Long accountId, String q, String actions, String results, LocalDate from, LocalDate to) {
         static AuditFilter company(Long companyId) {
-            return new AuditFilter(companyId, null, null, null, null);
+            return new AuditFilter(null, companyId, null, null, null, null, null, null);
         }
     }
 
@@ -473,45 +518,67 @@ class PlatformController {
             (p.hash = platform.audit_hash(p.seq, p.occurred_at, p.account_id, p.action, p.company_id, p.details, p.ip, p.prev_hash)
              AND p.prev_hash = coalesce((SELECT x.hash FROM platform.platform_audit x WHERE x.seq = p.seq - 1), repeat('0', 64)))""";
 
+    /** Roʻyxatdagi tafsilot satri «kalit=qiymat, …» (natija kaliti — alohida ustunda). */
+    static final String DETAILS_SQL =
+            "(SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e WHERE e.key <> 'result')";
+
     /** Hisob-kitob amallari (summalar bilan) — faqat {@code billing.view} egalariga. */
     static final List<String> BILLING_ACTIONS = List.of("platform.invoiceCreate", "platform.invoiceAuto", "platform.invoiceCancel",
             "platform.paymentManual", "platform.paymentRefund", "platform.billingExport");
 
     private static final String BILLING_VIEW = "billing.view";
 
-    /** billing=false — hisob-kitob amallari chiqarilmaydi, avto-toʻxtatish tafsiloti (qarz summasi) — yashiriladi. */
-    private List<PlatformAuditRow> auditRows(AuditFilter f, Long beforeId, int limit, boolean billing) {
+    private static final String AUDIT_FROM = """
+
+            FROM platform.platform_audit p
+            LEFT JOIN platform.account a ON a.id = p.account_id
+            LEFT JOIN platform.company c ON c.id = p.company_id
+            WHERE (CAST(:id AS BIGINT) IS NULL OR p.id = :id)
+              AND (CAST(:c AS BIGINT) IS NULL OR p.company_id = :c)
+              AND (CAST(:acc AS BIGINT) IS NULL OR (CAST(:acc AS BIGINT) = 0 AND p.account_id IS NULL) OR p.account_id = :acc)
+              AND (CAST(:b AS BIGINT) IS NULL OR p.id < :b)
+              AND (:billing OR p.action NOT IN (:billingActions))
+              AND (CAST(:actions AS TEXT) IS NULL OR p.action = ANY (string_to_array(CAST(:actions AS TEXT), ',')))
+              AND (CAST(:results AS TEXT) IS NULL OR p.result = ANY (string_to_array(CAST(:results AS TEXT), ',')))
+              AND (CAST(:fromAt AS TIMESTAMPTZ) IS NULL OR p.occurred_at >= CAST(:fromAt AS TIMESTAMPTZ))
+              AND (CAST(:toAt AS TIMESTAMPTZ) IS NULL OR p.occurred_at < CAST(:toAt AS TIMESTAMPTZ))
+              AND (CAST(:like AS TEXT) IS NULL OR p.action ILIKE CAST(:like AS TEXT) OR a.login ILIKE CAST(:like AS TEXT)
+                   OR c.name ILIKE CAST(:like AS TEXT)
+                   OR ((:billing OR p.action <> 'platform.autoSuspend') AND p.details::text ILIKE CAST(:like AS TEXT)))""";
+
+    /** Filtr parametrlari — roʻyxat, son va eksport uchun bitta qoida. */
+    private static JdbcClient.StatementSpec bind(JdbcClient.StatementSpec spec, AuditFilter f, Long beforeId, boolean billing) {
         ZoneId tz = ZoneId.of("Asia/Tashkent");
         Instant fromAt = f.from() == null ? null : f.from().atStartOfDay(tz).toInstant();
         Instant toAt = f.to() == null ? null : f.to().plusDays(1).atStartOfDay(tz).toInstant();
         String like = f.q() == null ? null : "%" + f.q().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        return TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
-                               CASE WHEN :billing OR p.action <> 'platform.autoSuspend' THEN
-                                   (SELECT string_agg(e.key || '=' || e.value, ', ' ORDER BY e.key) FROM jsonb_each_text(p.details) e) END,
-                               p.ip,""" + INTACT_SQL + """
-
-                        FROM platform.platform_audit p
-                        LEFT JOIN platform.account a ON a.id = p.account_id
-                        LEFT JOIN platform.company c ON c.id = p.company_id
-                        WHERE (CAST(:c AS BIGINT) IS NULL OR p.company_id = :c)
-                          AND (CAST(:b AS BIGINT) IS NULL OR p.id < :b)
-                          AND (:billing OR p.action NOT IN (:billingActions))
-                          AND (CAST(:actions AS TEXT) IS NULL OR p.action = ANY (string_to_array(CAST(:actions AS TEXT), ',')))
-                          AND (CAST(:fromAt AS TIMESTAMPTZ) IS NULL OR p.occurred_at >= CAST(:fromAt AS TIMESTAMPTZ))
-                          AND (CAST(:toAt AS TIMESTAMPTZ) IS NULL OR p.occurred_at < CAST(:toAt AS TIMESTAMPTZ))
-                          AND (CAST(:like AS TEXT) IS NULL OR p.action ILIKE CAST(:like AS TEXT) OR a.login ILIKE CAST(:like AS TEXT)
-                               OR c.name ILIKE CAST(:like AS TEXT)
-                               OR ((:billing OR p.action <> 'platform.autoSuspend') AND p.details::text ILIKE CAST(:like AS TEXT)))
-                        ORDER BY p.id DESC LIMIT :l""")
-                .param("c", f.companyId()).param("b", beforeId).param("l", limit)
+        return spec.param("id", f.id()).param("c", f.companyId()).param("acc", f.accountId()).param("b", beforeId)
                 .param("billing", billing).param("billingActions", BILLING_ACTIONS)
                 .param("actions", f.actions())
+                .param("results", f.results())
                 .param("fromAt", fromAt == null ? null : java.sql.Timestamp.from(fromAt))
                 .param("toAt", toAt == null ? null : java.sql.Timestamp.from(toAt))
-                .param("like", like)
+                .param("like", like);
+    }
+
+    /** SA6-2: filtr boʻyicha jami (sahifa «1–50 / N» va eksport chegarasi). */
+    public long auditCount(AuditFilter f, boolean billing) {
+        return TenantContext.callPlatform(() -> bind(jdbc.sql("SELECT count(*)" + AUDIT_FROM), f, null, billing).query(Long.class).single());
+    }
+
+    /** billing=false — hisob-kitob amallari chiqarilmaydi, avto-toʻxtatish tafsiloti (qarz summasi) — yashiriladi. */
+    public List<PlatformAuditRow> auditRows(AuditFilter f, Long beforeId, int limit, boolean billing) {
+        return TenantContext.callPlatform(() -> bind(jdbc.sql("""
+                        SELECT p.id, p.occurred_at, a.login, p.action, p.company_id, c.name,
+                               CASE WHEN :billing OR p.action <> 'platform.autoSuspend' THEN""" + " " + DETAILS_SQL + """
+                         END,
+                               p.ip,""" + INTACT_SQL + """
+                        , p.result""" + AUDIT_FROM + """
+
+                        ORDER BY p.id DESC LIMIT :l"""), f, beforeId, billing).param("l", limit)
                 .query((rs, n) -> new PlatformAuditRow(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3), rs.getString(4),
-                        rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getBoolean(9)))
+                        rs.getObject(5) == null ? null : rs.getLong(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getBoolean(9),
+                        rs.getString(10)))
                 .list());
     }
 
