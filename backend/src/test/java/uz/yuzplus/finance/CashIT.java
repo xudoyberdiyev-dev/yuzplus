@@ -504,6 +504,42 @@ class CashIT {
         mvc.perform(get("/api/money-accounts/all").cookie(loginAs("PICKER", b1).cookie())).andExpect(status().isForbidden());
     }
 
+    /** Kassadan kassa bo'lmagan hisobga chegaradan katta o'tkazma — katta chiqim kabi tasdiqqa tushadi. */
+    @Test
+    void largeTransferFromCashToNonCashNeedsApproval() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        long k = account(cashier, b, 0);
+        long t = account(cashier, b, 1);
+        java.math.BigDecimal limit = jdbc.sql("SELECT value FROM app_setting WHERE key = 'cashBranchApprove'").query(java.math.BigDecimal.class).single();
+        String big = limit.add(java.math.BigDecimal.valueOf(3_000_000)).setScale(2).toPlainString();
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "20000000", null)).andExpect(status().isCreated());
+
+        long io = id(send(post("/api/money-transfers"), cashier, transfer(b, k, t, big))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn());
+        assertThat(balance(k)).isEqualTo("20000000.00");
+        assertThat(balance(t)).isEqualTo("0.00");
+        send(post("/api/money-transfers/" + io + "/cancel"), director, "{\"reason\":\"x\"}").andExpect(jsonPath("$.code").value("cash.pendingUseReject"));
+        send(post("/api/money-transfers/" + io + "/approve"), cashier, "").andExpect(status().isForbidden());
+        send(post("/api/money-transfers/" + io + "/approve"), director, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(balance(t)).isEqualTo(big);
+        send(post("/api/money-transfers/" + io + "/approve"), director, "").andExpect(jsonPath("$.code").value("cash.notPending"));
+
+        long rejected = id(send(post("/api/money-transfers"), cashier, transfer(b, k, t, big)).andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        send(post("/api/money-transfers/" + rejected + "/reject"), director, "{\"reason\":\"Asos yoʻq\"}")
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.cancelReason").value("Asos yoʻq"));
+        assertThat(balance(t)).isEqualTo(big);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE money_transfer SET status = 'POSTED' WHERE id = :i").param("i", rejected).update()).isNotNull();
+
+        // Chegaradan kichik — darhol; kassa bo'lmagan hisobdan — darhol
+        send(post("/api/money-transfers"), cashier, transfer(b, k, t, limit.setScale(2).toPlainString())).andExpect(jsonPath("$.status").value("POSTED"));
+        send(post("/api/money-transfers"), cashier, transfer(b, t, k, big)).andExpect(jsonPath("$.status").value("POSTED"));
+    }
+
     @Test
     void parallelTransfersNeverOverdrawAccount() throws Exception {
         long b = branch();

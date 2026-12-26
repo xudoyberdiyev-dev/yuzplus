@@ -542,6 +542,77 @@ class OrderIT {
         send(post("/api/orders/" + od2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
     }
 
+    /** Kredit limiti: hali sotuvga aylanmagan ochiq buyurtmalar ham hisobga olinadi (ketma-ket va parallel yuborish). */
+    @Test
+    void openOrdersCountTowardCreditLimit() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Ochiq limit", "1000", 1000, null, null);
+
+        long c = customer(p.branchId(), "100000");
+        long first = draft(operator, order(p, c, new long[][] {{a, 60}}));
+        long second = draft(operator, order(p, c, new long[][] {{a, 60}}));
+        send(post("/api/orders/" + first + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/orders/" + second + "/advice").cookie(operator)).andExpect(jsonPath("$.outcome").value("APPROVAL"));
+        send(post("/api/orders/" + second + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 20\u00A0000,00 soʻm oshadi")));
+        // Bekor qilingan buyurtma hisobga olinmaydi
+        send(post("/api/orders/" + first + "/cancel"), operator, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
+        long third = draft(operator, order(p, c, new long[][] {{a, 30}}));
+        // ikkinchisi (60, tasdiqda) + 30 = 90 — limit ichida
+        send(post("/api/orders/" + third + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+
+        // Parallel: ikkita 60 lik — bittasi navbatga, ikkinchisi tasdiqqa
+        long c2 = customer(p.branchId(), "100000");
+        long x = draft(operator, order(p, c2, new long[][] {{a, 60}}));
+        long y = draft(operator, order(p, c2, new long[][] {{a, 60}}));
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (long doc : new long[] {x, y}) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/orders/" + doc + "/submit"), operator, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id IN (:x, :y) ORDER BY status").param("x", x).param("y", y)
+                        .query(String.class).list())
+                .containsExactly("PENDING_APPROVAL", "QUEUED");
+    }
+
+    /** Tasdiqlashda daraja oshgan bo'lsa (masalan, muddati o'tgan qarz paydo bo'ldi) — tasdiqlovchining huquqi qayta tekshiriladi. */
+    @Test
+    void approvalLevelRaisedSinceSubmitNeedsHigherApprover() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", null);
+        long a = product(p, "BY Daraja", "1000", 50, null, 4);
+        long doc = draft(operator, order(p, c, new long[][] {{a, 5}}));
+        send(post("/api/orders/" + doc + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', 5000, :d, 'SV', 1, 'SV-TST-000002')""")
+                .param("b", p.branchId())
+                .param("c", c)
+                .param("d", java.sql.Date.valueOf(today().minusDays(40)))
+                .update();
+        send(post("/api/orders/" + doc + "/approve"), manager, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("order.levelChanged"));
+        mvc.perform(get("/api/orders/" + doc).cookie(manager)).andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        send(post("/api/orders/" + doc + "/approve"), director, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
     @Test
     void errorsBlockSubmitAndCancelRules() throws Exception {
         Place p = place();
