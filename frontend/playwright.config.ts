@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { tashkentDay } from "./e2e/run-day";
+
+// Butun e2e uchun bitta «ishga tushgan kun» (e2e/run-day.ts) — worker’lar env’ni meros oladi
+process.env.E2E_RUN_DAY ??= tashkentDay();
 
 /**
  * E2E (1.8): haqiqiy backend (PostgreSQL bilan) + `next start`. CI'da `e2e` ishi ishga tushiradi;
@@ -14,6 +18,9 @@ import { defineConfig, devices } from "@playwright/test";
 const BASE_FILES = /\/(first-run|roles-chain)\.spec\.ts$/;
 const CHAIN_FILES = /\/(ssenariy-[^/]*|zv-role-sweep)\.spec\.ts$/;
 const group = process.env.E2E_GROUP;
+if (group !== undefined && group !== "" && group !== "zanjir" && group !== "boshqa") {
+  throw new Error(`E2E_GROUP notoʻgʻri: «${group}». Ruxsat etilgan: zanjir, boshqa (yoki boʻsh — hamma fayl).`);
+}
 const groupMatch: RegExp[] | undefined = group === "zanjir" ? [BASE_FILES, CHAIN_FILES] : undefined;
 const groupIgnore: RegExp[] | undefined = group === "boshqa" ? [CHAIN_FILES] : undefined;
 

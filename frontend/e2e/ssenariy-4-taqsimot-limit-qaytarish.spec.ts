@@ -1,4 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { RUN_DAY } from "./run-day";
 
 /**
  * Sinovchi xodim — 4-ssenariy: tadqiqot (`docs/v2/soha/xodim-qulayligi-kelishuvlar-tadqiqot.md`, 6-boʻlim) raqamlari —
@@ -809,7 +810,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal; har mijoz qarzi = hujjat
   type Debt = { rows: { counterpartyId: number; buckets: { debt: string; advance: string } }[] };
   type Row = { name: string; sales: string; returns: string; net: string };
   const debtRows = (await a.get<Debt>(`/api/debts/customers?branchId=${branch}`)).rows;
-  const salesRows = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${d}&to=${d}&groupBy=CUSTOMER`)).rows;
+  const salesRows = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${branch}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`)).rows;
   const cases = [
     { id: c2, name: C2, sales: A + B, pay: PAY2, ret: 0n },
     { id: c9, name: C9, sales: DEBT9 + TRANSIT9, pay: PAY9, ret: 0n },
@@ -830,7 +831,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal; har mijoz qarzi = hujjat
       `${x.name}: ochiq hujjatlar yigʻindisi = qarz`,
     ).toBe(debt);
 
-    const act = await a.get<Act>(`/api/debts/customers/${x.id}/act?branchId=${branch}&from=${d}&to=${d}`);
+    const act = await a.get<Act>(`/api/debts/customers/${x.id}/act?branchId=${branch}&from=${RUN_DAY}&to=${d}`);
     const sum = (types: string[], k: "debit" | "credit") =>
       act.lines.filter((l) => types.includes(l.docType)).reduce((s, l) => s + cents(l[k]), 0n);
     const debit = act.lines.reduce((s, l) => s + cents(l.debit), 0n);
@@ -858,7 +859,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal; har mijoz qarzi = hujjat
 
   // 3) Kassa = tushum − chiqim = oʻtkazilgan MT lar (bekor qilingan MT nolga chiqadi)
   type Statement = { opening: string; income: string; expense: string; closing: string; moves: { amount: string }[] };
-  const stmt = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${d}&to=${d}`);
+  const stmt = await a.get<Statement>(`/api/money-accounts/${kassa}/statement?from=${RUN_DAY}&to=${d}`);
   expect(cents(stmt.income) - cents(stmt.expense), "kassa: tushum − chiqim = MT lar").toBe(paidTotal);
   expect(paidTotal).toBe(PAY2 + PAY9 + PAY10);
   expect(

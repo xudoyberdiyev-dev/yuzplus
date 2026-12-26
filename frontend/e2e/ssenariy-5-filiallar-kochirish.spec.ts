@@ -1,4 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { RUN_DAY } from "./run-day";
 
 /**
  * Sinovchi xodim — 5-ssenariy: filiallar orasida koʻchirish (FS — filiallararo savdo, SPEC 2 va 5: tannarxda, QQS ustiga,
@@ -721,7 +722,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal har filialda; A + B = kir
   expect(cents(aOpen.debt), "A filialda bu mijozning qarzi yoʻq").toBe(0n);
 
   type Act = { opening: string; closing: string; lines: { docType: string; debit: string; credit: string }[] };
-  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${i.b}&from=${d}&to=${d}`);
+  const act = await a.get<Act>(`/api/debts/customers/${customer}/act?branchId=${i.b}&from=${RUN_DAY}&to=${d}`);
   const sum = (t: string, k: "debit" | "credit") => act.lines.filter((l) => l.docType === t).reduce((s, l) => s + cents(l[k]), 0n);
   expect(sum("SV", "debit"), "akt: sotuv").toBe(sale);
   expect(sum("QM", "credit"), "akt: qaytarish").toBe(ret);
@@ -732,7 +733,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal har filialda; A + B = kir
   expect(cents(debtRows.find((r) => r.counterpartyId === customer)?.buckets.debt), "qarz hisoboti (B)").toBe(sale - ret);
 
   type Row = { name: string; sales: string; returns: string; net: string; cost: string | null };
-  const salesRows = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${i.b}&from=${d}&to=${d}&groupBy=CUSTOMER`)).rows;
+  const salesRows = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${i.b}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`)).rows;
   const row = salesRows.find((r) => r.name === CUSTOMER);
   expect(row, "savdo hisobotida (B)").toBeTruthy();
   expect(cents(row!.sales)).toBe(sale);
@@ -741,7 +742,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal har filialda; A + B = kir
   // Sotuv tannarxi = A dan kelgan partiya tannarxi (QQS toʻlovchi filialda — QQSsiz, qator boʻyicha yaxlitlanadi)
   const costOf = (q: number) => (i.bVatPayer ? divHalfUp(COST * BigInt(q) * 100n, 100n + st.vatRate) : COST * BigInt(q));
   expect(cents(row!.cost), "savdo hisoboti — tannarx = 12 − 5 dona × A tannarxi").toBe(costOf(SOLD) - costOf(RET));
-  const aRows = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${i.a}&from=${d}&to=${d}&groupBy=CUSTOMER`)).rows;
+  const aRows = (await a.get<{ rows: Row[] }>(`/api/reports/sales?branchId=${i.a}&from=${RUN_DAY}&to=${d}&groupBy=CUSTOMER`)).rows;
   expect(
     aRows.find((r) => r.name === CUSTOMER),
     "FS savdo hisobotiga (A) mijoz sotuvi boʻlib tushmaydi",
