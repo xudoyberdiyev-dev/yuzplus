@@ -11389,6 +11389,16 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "description" : "true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov)",
+          "in" : "query",
+          "name" : "countOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false,
+            "description" : "true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov)"
+          }
         } ],
         "responses" : {
           "200" : {

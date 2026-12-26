@@ -35180,6 +35180,8 @@ export interface operations {
                 kind?: "DEBT_OVERDUE" | "CASH_UNHANDED" | "BIG_DISCOUNT" | "PRICE_OFF";
                 status?: "NEW" | "ALL";
                 branchId?: number;
+                /** @description true — faqat sonlar (items boʻsh; bosh sahifa nishoni uchun yengil soʻrov) */
+                countOnly?: boolean;
             };
             header?: never;
             path?: never;
