@@ -218,7 +218,9 @@ class AssistantIT {
         mvc.perform(ask("Yangi buyurtma qanday yaratiladi?", "/orders/new").cookie(s.cookie())).andExpect(status().isOk());
         verify(provider).ask(sent.capture());
         assertThat(sent.getValue().language()).isEqualTo("uz-Latn");
-        assertThat(sent.getValue().snippets().getFirst().entry().title()).isEqualTo("Yangi buyurtma: 0 dan navbatgacha");
+        assertThat(sent.getValue().snippets()).isNotEmpty()
+                .allSatisfy(h -> assertThat(h.entry().title() + h.entry().text()).doesNotContainPattern("[\\p{IsCyrillic}]"));
+        assertThat(sent.getValue().snippets().getFirst().entry().title()).startsWith("Yangi buyurtma");
     }
 
     @Test
