@@ -504,6 +504,130 @@ class CashIT {
         mvc.perform(get("/api/money-accounts/all").cookie(loginAs("PICKER", b1).cookie())).andExpect(status().isForbidden());
     }
 
+    private void feature(boolean on) {
+        jdbc.sql("INSERT INTO company_feature (key, enabled) VALUES ('new_features', :on) ON CONFLICT (key) DO UPDATE SET enabled = :on")
+                .param("on", on)
+                .update();
+    }
+
+    private String bigAmount() {
+        return jdbc.sql("SELECT value FROM app_setting WHERE key = 'cashBranchApprove'").query(java.math.BigDecimal.class).single()
+                .add(java.math.BigDecimal.valueOf(3_000_000)).setScale(2).toPlainString();
+    }
+
+    /** «Yangi imkoniyatlar» oʻchiq — katta oʻtkazma hozirgidek darhol oʻtadi. */
+    @Test
+    void largeTransferPostsImmediatelyWhenFeatureOff() throws Exception {
+        feature(false);
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        long k = account(cashier, b, 0);
+        long t = account(cashier, b, 1);
+        String big = bigAmount();
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "20000000", null)).andExpect(status().isCreated());
+        send(post("/api/money-transfers"), cashier, transfer(b, k, t, big)).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(balance(t)).isEqualTo(big);
+    }
+
+    /** Tasdiq kutayotgan oʻtkazma kunni yopishni toʻxtatadi; ikki parallel tasdiq — bir marta; yopilayotgan kunga yozilmaydi. */
+    @Test
+    void pendingTransferBlocksDayCloseAndApprovesOnce() throws Exception {
+        feature(true);
+        try {
+            long b = branch();
+            Cookie cashier = loginAs("CASHIER", b).cookie();
+            Cookie director = loginAs("DIRECTOR", b).cookie();
+            Cookie admin = loginAs("ADMIN", b).cookie();
+            long k = account(cashier, b, 0);
+            long t = account(cashier, b, 1);
+            LocalDate yesterday = today().minusDays(1);
+            String big = bigAmount();
+            send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "20000000", yesterday)).andExpect(status().isCreated());
+            String dated = transfer(b, k, t, big).replace("}", ",\"transferDate\":\"" + yesterday + "\"}");
+            long io = id(send(post("/api/money-transfers"), cashier, dated).andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+            String close = "{\"accountId\":" + k + ",\"closeDate\":\"" + yesterday + "\",\"denominations\":[{\"nominal\":200000,\"count\":%d}],\"coins\":\"0.00\"}";
+            send(post("/api/cash-close"), cashier, close.formatted(100)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("cashClose.pending"));
+            mvc.perform(get("/api/cash-panel").param("branchId", "" + b).cookie(cashier)).andExpect(jsonPath("$.pendingOps").value(1));
+
+            ExecutorService pool = uz.yuzplus.TestTenants.pool(2);
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<Integer>> results = new ArrayList<>();
+            for (Cookie who : List.of(director, admin)) {
+                Callable<Integer> task = () -> {
+                    go.await();
+                    return send(post("/api/money-transfers/" + io + "/approve"), who, "").andReturn().getResponse().getStatus();
+                };
+                results.add(pool.submit(task));
+            }
+            go.countDown();
+            List<Integer> codes = new ArrayList<>();
+            for (Future<Integer> f : results) {
+                codes.add(f.get());
+            }
+            pool.shutdown();
+            assertThat(codes).containsExactlyInAnyOrder(200, 409);
+            assertThat(balance(t)).isEqualTo(big);
+            assertThat(jdbc.sql("SELECT count(*) FROM money_move WHERE doc_type = 'IO' AND doc_id = :i").param("i", io).query(Integer.class).single())
+                    .isEqualTo(2);
+
+            // Kun yopilmoqda — shu sanadagi oʻtkazma tasdiqlansa ham u kunga yozilmaydi
+            int notes = new java.math.BigDecimal(balance(k)).divide(java.math.BigDecimal.valueOf(200000)).intValueExact();
+            send(post("/api/cash-close"), cashier, close.formatted(notes)).andExpect(status().isCreated());
+            long late = id(send(post("/api/money-transfers"), cashier, dated).andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+            String before = balance(k);
+            send(post("/api/money-transfers/" + late + "/approve"), director, "").andExpect(status().isConflict());
+            assertThat(balance(k)).isEqualTo(before);
+            assertThat(jdbc.sql("SELECT status FROM money_transfer WHERE id = :i").param("i", late).query(String.class).single()).isEqualTo("PENDING");
+        } finally {
+            feature(false);
+        }
+    }
+
+    /** Kassadan kassa bo'lmagan hisobga chegaradan katta o'tkazma — katta chiqim kabi tasdiqqa tushadi. */
+    @Test
+    void largeTransferFromCashToNonCashNeedsApproval() throws Exception {
+        feature(true);
+        try {
+            largeTransferNeedsApproval();
+        } finally {
+            feature(false);
+        }
+    }
+
+    private void largeTransferNeedsApproval() throws Exception {
+        long b = branch();
+        Cookie cashier = loginAs("CASHIER", b).cookie();
+        Cookie director = loginAs("DIRECTOR", b).cookie();
+        long k = account(cashier, b, 0);
+        long t = account(cashier, b, 1);
+        java.math.BigDecimal limit = jdbc.sql("SELECT value FROM app_setting WHERE key = 'cashBranchApprove'").query(java.math.BigDecimal.class).single();
+        String big = limit.add(java.math.BigDecimal.valueOf(3_000_000)).setScale(2).toPlainString();
+        send(post("/api/cash-ops"), cashier, op(b, k, "IN", "Boshqa kirim", "20000000", null)).andExpect(status().isCreated());
+
+        long io = id(send(post("/api/money-transfers"), cashier, transfer(b, k, t, big))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn());
+        assertThat(balance(k)).isEqualTo("20000000.00");
+        assertThat(balance(t)).isEqualTo("0.00");
+        send(post("/api/money-transfers/" + io + "/cancel"), director, "{\"reason\":\"x\"}").andExpect(jsonPath("$.code").value("cash.pendingUseReject"));
+        send(post("/api/money-transfers/" + io + "/approve"), cashier, "").andExpect(status().isForbidden());
+        send(post("/api/money-transfers/" + io + "/approve"), director, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(balance(t)).isEqualTo(big);
+        send(post("/api/money-transfers/" + io + "/approve"), director, "").andExpect(jsonPath("$.code").value("cash.notPending"));
+
+        long rejected = id(send(post("/api/money-transfers"), cashier, transfer(b, k, t, big)).andExpect(jsonPath("$.status").value("PENDING")).andReturn());
+        send(post("/api/money-transfers/" + rejected + "/reject"), director, "{\"reason\":\"Asos yoʻq\"}")
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.cancelReason").value("Asos yoʻq"));
+        assertThat(balance(t)).isEqualTo(big);
+        assertThatThrownBy(() -> jdbc.sql("UPDATE money_transfer SET status = 'POSTED' WHERE id = :i").param("i", rejected).update()).isNotNull();
+
+        // Chegaradan kichik — darhol; kassa bo'lmagan hisobdan — darhol
+        send(post("/api/money-transfers"), cashier, transfer(b, k, t, limit.setScale(2).toPlainString())).andExpect(jsonPath("$.status").value("POSTED"));
+        send(post("/api/money-transfers"), cashier, transfer(b, t, k, big)).andExpect(jsonPath("$.status").value("POSTED"));
+    }
+
     @Test
     void parallelTransfersNeverOverdrawAccount() throws Exception {
         long b = branch();

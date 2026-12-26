@@ -542,6 +542,77 @@ class OrderIT {
         send(post("/api/orders/" + od2 + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
     }
 
+    /** Kredit limiti: hali sotuvga aylanmagan ochiq buyurtmalar ham hisobga olinadi (ketma-ket va parallel yuborish). */
+    @Test
+    void openOrdersCountTowardCreditLimit() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        long a = product(p, "BY Ochiq limit", "1000", 1000, null, null);
+
+        long c = customer(p.branchId(), "100000");
+        long first = draft(operator, order(p, c, new long[][] {{a, 60}}));
+        long second = draft(operator, order(p, c, new long[][] {{a, 60}}));
+        send(post("/api/orders/" + first + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/orders/" + second + "/advice").cookie(operator)).andExpect(jsonPath("$.outcome").value("APPROVAL"));
+        send(post("/api/orders/" + second + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 20\u00A0000,00 soʻm oshadi")));
+        // Bekor qilingan buyurtma hisobga olinmaydi
+        send(post("/api/orders/" + second + "/cancel"), operator, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
+        long third = draft(operator, order(p, c, new long[][] {{a, 30}}));
+        // birinchisi (60, navbatda) + 30 = 90 — limit ichida
+        send(post("/api/orders/" + third + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+
+        // Parallel: ikkita 60 lik — bittasi navbatga, ikkinchisi tasdiqqa
+        long c2 = customer(p.branchId(), "100000");
+        long x = draft(operator, order(p, c2, new long[][] {{a, 60}}));
+        long y = draft(operator, order(p, c2, new long[][] {{a, 60}}));
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (long doc : new long[] {x, y}) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/orders/" + doc + "/submit"), operator, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id IN (:x, :y) ORDER BY status").param("x", x).param("y", y)
+                        .query(String.class).list())
+                .containsExactly("PENDING_APPROVAL", "QUEUED");
+    }
+
+    /** Tasdiqlashda daraja oshgan bo'lsa (masalan, muddati o'tgan qarz paydo bo'ldi) — tasdiqlovchining huquqi qayta tekshiriladi. */
+    @Test
+    void approvalLevelRaisedSinceSubmitNeedsHigherApprover() throws Exception {
+        Place p = place();
+        long c = customer(p.branchId(), null);
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", null);
+        long a = product(p, "BY Daraja", "1000", 50, null, 4);
+        long doc = draft(operator, order(p, c, new long[][] {{a, 5}}));
+        send(post("/api/orders/" + doc + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', 5000, :d, 'SV', 1, 'SV-TST-000002')""")
+                .param("b", p.branchId())
+                .param("c", c)
+                .param("d", java.sql.Date.valueOf(today().minusDays(40)))
+                .update();
+        send(post("/api/orders/" + doc + "/approve"), manager, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("order.levelChanged"));
+        mvc.perform(get("/api/orders/" + doc).cookie(manager)).andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        send(post("/api/orders/" + doc + "/approve"), director, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
     @Test
     void errorsBlockSubmitAndCancelRules() throws Exception {
         Place p = place();
@@ -3991,6 +4062,53 @@ class OrderIT {
         }
         send(post("/api/trips/" + trip + "/finish"), driverSession, "").andExpect(jsonPath("$.status").value("RETURN_WAIT"));
         return new CashTrip(trip, driver, driverSession, stops, customers);
+    }
+
+    /** Ikki reys bir xil mijozlarni teskari tartibda olib ketadi — parallel boshlash bir-birini kutib qolmaydi. */
+    @Test
+    void parallelTripStartsWithSharedCustomersDoNotDeadlock() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie keeper = loginAs("WAREHOUSE_MANAGER", p.branchId());
+        Cookie picker = loginAs("PICKER", p.branchId());
+        long prod = product(p, "BY Reys parallel", "1000", 50, null, null);
+        long ca = customer(p.branchId(), "1000000");
+        long cb = customer(p.branchId(), "1000000");
+        long[][] plan = {{ca, cb}, {cb, ca}};
+        long[] trips = new long[2];
+        Cookie[] drivers = new Cookie[2];
+        for (int i = 0; i < 2; i++) {
+            drivers[i] = loginAs("DRIVER", p.branchId());
+            long driver = jdbc.sql("SELECT max(id) FROM employee WHERE full_name = 'Sinov DRIVER' AND branch_id = :b").param("b", p.branchId())
+                    .query(Long.class).single();
+            long o1 = documenting(p, plan[i][0], prod, 1, 1, "DELIVERY", operator, keeper, picker);
+            long o2 = documenting(p, plan[i][1], prod, 1, 1, "DELIVERY", operator, keeper, picker);
+            long vehicle = jdbc.sql("INSERT INTO vehicle (branch_id, plate_number, model) VALUES (:b, :p, 'Labo') RETURNING id")
+                    .param("b", p.branchId()).param("p", "50" + ThreadLocalRandom.current().nextInt(100_000, 999_999)).query(Long.class).single();
+            trips[i] = id(send(post("/api/trips"), keeper, "{\"vehicleId\":" + vehicle + ",\"driverId\":" + driver + ",\"tripDate\":\"" + today()
+                    + "\",\"orderIds\":[" + o1 + "," + o2 + "]}").andExpect(status().isCreated()).andReturn());
+            for (long stop : jdbc.sql("SELECT id FROM trip_stop WHERE trip_id = :t").param("t", trips[i]).query(Long.class).list()) {
+                send(post("/api/trips/" + trips[i] + "/stops/" + stop + "/load"), drivers[i], "{\"places\":1}").andExpect(status().isOk());
+            }
+        }
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            long trip = trips[i];
+            Cookie who = drivers[i];
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/trips/" + trip + "/start"), who, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        for (var f : futures) {
+            assertThat(f.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        pool.shutdown();
+        assertThat(debt(ca)).isEqualTo("2000.00");
+        assertThat(debt(cb)).isEqualTo("2000.00");
     }
 
     private long kassa(long branchId) {

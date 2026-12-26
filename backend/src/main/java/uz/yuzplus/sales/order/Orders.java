@@ -255,14 +255,22 @@ class Orders {
      * min/max, kredit limiti va muddati o'tgan qarz.
      */
     Evaluation evaluate(long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines) {
-        return evaluate(branchId, warehouseId, customerId, lines, true);
+        return evaluate(null, branchId, warehouseId, customerId, lines, true);
+    }
+
+    Evaluation evaluate(Long orderId, long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines) {
+        return evaluate(orderId, branchId, warehouseId, customerId, lines, true);
+    }
+
+    Evaluation evaluate(long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines, boolean checkCost) {
+        return evaluate(null, branchId, warehouseId, customerId, lines, checkCost);
     }
 
     /**
      * {@code checkCost} — TK-9 tannarxdan past tekshiruvi. Koʻrish javoblarida (qoralama detali, maslahat) {@code prices.cost} ruxsati
      * yoʻq xodimga oʻchiriladi — chegirmani oʻzgartirib tannarxni qidirib topa olmasin; yuborish va tasdiqda doim yoqiq.
      */
-    Evaluation evaluate(long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines, boolean checkCost) {
+    Evaluation evaluate(Long orderId, long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines, boolean checkCost) {
         LocalDate today = today();
         List<OrderIssue> issues = new ArrayList<>();
         Customer c = customer(customerId);
@@ -347,7 +355,8 @@ class Orders {
         if (t.creditLimit() != null) {
             Money limit = new Money(t.creditLimit());
             limitLeft = limit.minus(cs.debt());
-            Money exposure = cs.debt().plus(total);
+            // Qarz jurnalga jo'natishda yoziladi — hali sotuvga aylanmagan ochiq buyurtmalar ham limitga kiradi
+            Money exposure = cs.debt().plus(openOrdersTotal(orderId, branchId, customerId)).plus(total);
             if (exposure.compareTo(limit) > 0 && !total.isZero()) {
                 Money over = exposure.minus(limit);
                 boolean small = !limit.isZero()
@@ -370,6 +379,38 @@ class Orders {
                 t.creditLimit() == null ? null : new Money(t.creditLimit()).toString(), limitLeft == null ? null : limitLeft.toString(),
                 t.paymentDays(), t.minShelfLifeDays(), c.blocked(), license);
         return new Evaluation(quotes, available, products, total, issues, level, credit, gross, discounts, scales, belowCost, levelOther);
+    }
+
+    /** Ochiq statuslar: yuborilgan, lekin hali sotuv (qarz) yozilmagan. */
+    static final String OPEN_STATUSES = "'PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING'";
+
+    /** Shu filial va mijozning boshqa ochiq (sotuvga aylanmagan) buyurtmalari summasi. */
+    private Money openOrdersTotal(Long orderId, long branchId, long customerId) {
+        java.math.BigDecimal sum = jdbc.sql("""
+                SELECT coalesce(sum(o.total), 0) FROM sales_order o
+                WHERE o.branch_id = :b AND o.customer_id = :c AND o.status IN (""" + OPEN_STATUSES + """
+                ) AND (CAST(:o AS BIGINT) IS NULL OR o.id <> :o)
+                  AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')""")
+                .param("b", branchId)
+                .param("c", customerId)
+                .param("o", orderId)
+                .query(java.math.BigDecimal.class)
+                .single();
+        return new Money(sum);
+    }
+
+    /** Bir mijozning limit tekshiruvi ketma-ket (filial, mijoz) — parallel yuborishda ikkalasi limitdan o'tib ketmasin. */
+    private void lockCredit(long branchId, long customerId) {
+        lockCredit(jdbc, branchId, customerId);
+    }
+
+    /** Tartib: avval buyurtma qatori (FOR UPDATE), keyin shu qulf — jo'natish (sotuv) ham shu tartibda oladi. */
+    static void lockCredit(JdbcClient jdbc, long branchId, long customerId) {
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended('order-credit:' || :b || ':' || :c, 0) # yuzplus_lock_salt())) x")
+                .param("b", branchId)
+                .param("c", customerId)
+                .query((rs, n) -> 1)
+                .list();
     }
 
     /**
@@ -798,7 +839,7 @@ class Orders {
         HeadRow h = head.get();
         OrderStatus status = OrderStatus.valueOf(h.status());
         List<LineRow> rows = lineRows(id);
-        Evaluation ev = evaluate(h.branchId(), h.warehouseId(), h.customerId(),
+        Evaluation ev = evaluate(id, h.branchId(), h.warehouseId(), h.customerId(),
                 rows.stream().map(LineRow::request).toList(), status != OrderStatus.DRAFT || costVisible());
         boolean draft = status == OrderStatus.DRAFT;
         boolean priceChanged = false;
@@ -1325,7 +1366,7 @@ class Orders {
             throw YuzplusException.conflict("order.badStatus", d.status().name());
         }
         List<LineRow> rows = lineRows(id);
-        Evaluation ev = evaluate(d.branchId(), d.warehouseId(), d.customerId(), rows.stream().map(LineRow::request).toList(), costVisible());
+        Evaluation ev = evaluate(id, d.branchId(), d.warehouseId(), d.customerId(), rows.stream().map(LineRow::request).toList(), costVisible());
         List<String> errors = ev.issues().stream().filter(i -> i.level() == IssueLevel.ERROR).map(OrderIssue::message).toList();
         OrderModels.AdviceOutcome outcome = !errors.isEmpty() || rows.isEmpty() ? OrderModels.AdviceOutcome.BLOCKED
                 : ev.level() == null ? OrderModels.AdviceOutcome.READY : OrderModels.AdviceOutcome.APPROVAL;
@@ -1341,8 +1382,9 @@ class Orders {
     OrderStatus submit(Actor actor, long id, OrderModels.BelowCostReason belowCostReason, String belowCostNote) {
         Head h = lock(id, actor);
         requireStatus(h, OrderStatus.DRAFT);
+        lockCredit(h.branchId(), h.customerId());
         List<LineRow> rows = lineRows(id);
-        Evaluation ev = evaluate(h.branchId(), h.warehouseId(), h.customerId(),
+        Evaluation ev = evaluate(id, h.branchId(), h.warehouseId(), h.customerId(),
                 rows.stream().map(LineRow::request).toList());
         if (ev.hasErrors()) {
             OrderIssue first = ev.issues().stream().filter(i -> i.level() == IssueLevel.ERROR).findFirst().orElseThrow();
@@ -1467,11 +1509,18 @@ class Orders {
         if (!canDecide(level, dc.belowCost(), dc.other(), branchRight, directorRight, belowCostRight)) {
             throw YuzplusException.forbidden(level == ApprovalLevel.DIRECTOR ? "order.directorOnly" : "order.approveForbidden");
         }
+        lockCredit(h.branchId(), h.customerId());
         List<LineRow> rows = lineRows(id);
-        Evaluation ev = evaluate(h.branchId(), h.warehouseId(), h.customerId(), rows.stream().map(LineRow::request).toList());
+        Evaluation ev = evaluate(id, h.branchId(), h.warehouseId(), h.customerId(), rows.stream().map(LineRow::request).toList());
         // TK-9: tasdiqda FEFO qayta tanlanadi — yangi rejada tannarxdan past chiqsa (yuborishda boʻlmagan), Direktorsiz oʻtmasin
         if (ev.belowCost() && !dc.belowCost()) {
             throw YuzplusException.conflict("order.costChanged");
+        }
+        // Yuborilgandan keyin daraja oshgan bo'lsa (qarz, muddati o'tgan qarz) — tasdiqlovchi huquqi yangi daraja bo'yicha
+        ApprovalLevel nowOther = max(dc.other(), ev.levelOther());
+        ApprovalLevel nowLevel = dc.belowCost() ? ApprovalLevel.DIRECTOR : max(level, ev.levelOther());
+        if (!canDecide(nowLevel, dc.belowCost(), nowOther, branchRight, directorRight, belowCostRight)) {
+            throw YuzplusException.conflict("order.levelChanged");
         }
         reserve(h, rows, ev);
         jdbc.sql("""
@@ -1637,7 +1686,7 @@ class Orders {
                         rs.getLong("customer_id"), OrderStatus.valueOf(rs.getString("status")), rs.getLong("created_by")))
                 .single();
         List<LineRow> rows = lineRows(orderId).stream().filter(r -> onlyLines == null || onlyLines.contains(r.id())).toList();
-        List<StockReservations.Allocation> got = reserve(h, rows, evaluate(h.branchId(), h.warehouseId(), h.customerId(),
+        List<StockReservations.Allocation> got = reserve(h, rows, evaluate(orderId, h.branchId(), h.warehouseId(), h.customerId(),
                 rows.stream().map(LineRow::request).toList()));
         // TK-9: qayta zahira boshqa (qimmatroq) partiyaga tushsa — muzlatilgan narx tannarxdan past boʻlmasin
         Map<Long, Set<Long>> batches = new HashMap<>();

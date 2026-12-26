@@ -14,17 +14,24 @@ import uz.yuzplus.finance.account.Accounts;
 import uz.yuzplus.finance.cash.CashModels.Transfer;
 import uz.yuzplus.finance.cash.CashModels.TransferRequest;
 import uz.yuzplus.finance.cash.CashModels.TransferStatus;
+import uz.yuzplus.notification.Notifications;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.feature.Feature;
+import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.numbering.DocumentPrefix;
 import uz.yuzplus.shared.numbering.DocumentSequenceService;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.settings.SettingKey;
+import uz.yuzplus.shared.settings.SystemSettings;
 
 /**
  * IO — bir filial hisoblari orasida o'tkazma (SPEC 5.5), jumladan «Terminal → bank» va «kassa → bank». Darhol o'tkaziladi: bitta
- * tranzaksiyada chiqim va kirim. Hisoblar id tartibida qulflanadi (deadlock bo'lmaydi). Bekor qilish — bugungi sana bilan teskari.
+ * tranzaksiyada chiqim va kirim. Kassadan kassa bo'lmagan hisobga chegaradan (cashBranchApprove) katta o'tkazma — katta kassa chiqimi
+ * kabi «Tasdiqlashda» (cash.approve): tasdiqlanganda o'tkaziladi, rad etilsa — pul harakati yo'q. Hisoblar id tartibida qulflanadi
+ * (deadlock bo'lmaydi). Bekor qilish — bugungi sana bilan teskari.
  */
 @Service
 class Transfers {
@@ -36,8 +43,12 @@ class Transfers {
     private final DocumentSequenceService numbers;
     private final AuditLog audit;
     private final CashOps ops;
+    private final SystemSettings settings;
+    private final Notifications notifications;
+    private final Features features;
 
-    Transfers(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, CashOps ops) {
+    Transfers(JdbcClient jdbc, MoneyLedger money, Accounts accounts, CashierGuard cashiers, DocumentSequenceService numbers, AuditLog audit, CashOps ops,
+            SystemSettings settings, Notifications notifications, Features features) {
         this.jdbc = jdbc;
         this.money = money;
         this.accounts = accounts;
@@ -45,6 +56,9 @@ class Transfers {
         this.numbers = numbers;
         this.audit = audit;
         this.ops = ops;
+        this.settings = settings;
+        this.notifications = notifications;
+        this.features = features;
     }
 
     @Transactional
@@ -68,10 +82,13 @@ class Transfers {
             throw YuzplusException.badRequest("payment.dateFuture");
         }
         String branchCode = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
+        // Kassadan naqd pul chiqadi — katta kassa chiqimi bilan bir xil chegara va tasdiq («Yangi imkoniyatlar» yoqilganda)
+        boolean needsApproval = features.isOn(Feature.NEW_FEATURES) && from.kind() == Accounts.Kind.CASH && to.kind() != Accounts.Kind.CASH
+                && amount.compareTo(settings.money(SettingKey.cashBranchApprove)) > 0;
         String number = numbers.next(DocumentPrefix.IO, branchCode).toString();
         long id = jdbc.sql("""
-                INSERT INTO money_transfer (number, branch_id, from_account_id, to_account_id, transfer_date, amount, note, created_by)
-                VALUES (:n, :b, :f, :t, :d, :amt, :note, :by) RETURNING id""")
+                INSERT INTO money_transfer (number, branch_id, from_account_id, to_account_id, transfer_date, amount, note, created_by, status)
+                VALUES (:n, :b, :f, :t, :d, :amt, :note, :by, :s) RETURNING id""")
                 .param("n", number)
                 .param("b", r.branchId())
                 .param("f", from.id())
@@ -80,13 +97,78 @@ class Transfers {
                 .param("amt", amount.amount())
                 .param("note", CashOps.blank(r.note()))
                 .param("by", actor.employeeId())
+                .param("s", needsApproval ? TransferStatus.PENDING.name() : TransferStatus.POSTED.name())
                 .query(Long.class)
                 .single();
-        MoneyLedger.DocRef ref = new MoneyLedger.DocRef("IO", id, number);
-        move(from.id(), to.id(), date, amount, ref, "→ " + to.name(), "← " + from.name());
+        if (needsApproval) {
+            notifications.notify("cash.approve", r.branchId(), List.of(), notifications.message("cash.approval", "transfer.approval", "/cash",
+                    "cash.approval:IO:" + id, number, amount.format(), from.name()));
+        } else {
+            MoneyLedger.DocRef ref = new MoneyLedger.DocRef("IO", id, number);
+            move(from.id(), to.id(), date, amount, ref, "→ " + to.name(), "← " + from.name());
+        }
         audit.record(AuditEntry.of("cash.transfer.create", "money_transfer", id)
-                .change(null, Map.of("number", number, "from", from.code(), "to", to.code(), "amount", amount.toString())));
+                .change(null, Map.of("number", number, "from", from.code(), "to", to.code(), "amount", amount.toString(),
+                        "status", needsApproval ? TransferStatus.PENDING.name() : TransferStatus.POSTED.name())));
         return id;
+    }
+
+    private record Head(String number, long branchId, long from, long to, LocalDate date, Money amount, TransferStatus status, long createdBy) {}
+
+    private Head lock(Actor actor, long id) {
+        return jdbc.sql("""
+                SELECT number, branch_id, from_account_id, to_account_id, transfer_date, amount, status, created_by
+                FROM money_transfer WHERE id = :id FOR UPDATE""")
+                .param("id", id)
+                .query((rs, n) -> new Head(rs.getString("number"), rs.getLong("branch_id"), rs.getLong("from_account_id"), rs.getLong("to_account_id"),
+                        rs.getDate("transfer_date").toLocalDate(), new Money(rs.getBigDecimal("amount")), TransferStatus.valueOf(rs.getString("status")),
+                        rs.getLong("created_by")))
+                .optional()
+                .filter(x -> actor.canAccessBranch(x.branchId()))
+                .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
+    }
+
+    @Transactional
+    void approve(Actor actor, long id) {
+        Head h = lock(actor, id);
+        if (h.status() != TransferStatus.PENDING) {
+            throw YuzplusException.conflict("cash.notPending");
+        }
+        String fromName = accounts.find(h.from()).map(Accounts.Account::name).orElse("");
+        String toName = accounts.find(h.to()).map(Accounts.Account::name).orElse("");
+        move(h.from(), h.to(), h.date(), h.amount(), new MoneyLedger.DocRef("IO", id, h.number()), "→ " + toName, "← " + fromName);
+        jdbc.sql("UPDATE money_transfer SET status = 'POSTED', approved_by = :by, approved_at = now(), version = version + 1 WHERE id = :id")
+                .param("by", actor.employeeId())
+                .param("id", id)
+                .update();
+        audit.record(AuditEntry.of("cash.transfer.approve", "money_transfer", id).change(Map.of("status", "PENDING"), Map.of("status", "POSTED")));
+        notifyAuthor(h, actor, notifications.message("cash.approved", "transfer.approved", "/cash", "cash.approved:IO:" + id,
+                h.number(), h.amount().format()));
+    }
+
+    @Transactional
+    void reject(Actor actor, long id, String reason) {
+        Head h = lock(actor, id);
+        if (h.status() != TransferStatus.PENDING) {
+            throw YuzplusException.conflict("cash.notPending");
+        }
+        String why = reason.strip();
+        jdbc.sql("""
+                UPDATE money_transfer SET status = 'REJECTED', cancelled_by = :by, cancelled_at = now(), cancel_reason = :r, version = version + 1
+                WHERE id = :id""")
+                .param("by", actor.employeeId())
+                .param("r", why)
+                .param("id", id)
+                .update();
+        audit.record(AuditEntry.of("cash.transfer.reject", "money_transfer", id).change(Map.of("status", "PENDING"), Map.of("status", "REJECTED"))
+                .withReason(why));
+        notifyAuthor(h, actor, notifications.message("cash.rejected", "transfer.rejected", "/cash", "cash.rejected:IO:" + id, h.number(), why));
+    }
+
+    private void notifyAuthor(Head h, Actor actor, Notifications.Message m) {
+        if (h.createdBy() != actor.employeeId()) {
+            notifications.notify("-", h.branchId(), List.of(h.createdBy()), m);
+        }
     }
 
     /** Ikki hisob id tartibida qulflanadi. */
@@ -110,8 +192,8 @@ class Transfers {
                 .optional()
                 .filter(x -> actor.canAccessBranch(x.branchId()))
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
-        if (h.status() == TransferStatus.CANCELLED) {
-            throw YuzplusException.conflict("cash.alreadyCancelled");
+        if (h.status() != TransferStatus.POSTED) {
+            throw YuzplusException.conflict(h.status() == TransferStatus.PENDING ? "cash.pendingUseReject" : "cash.alreadyCancelled");
         }
         String why = reason.strip();
         // Teskari: pul qabul qilgan hisobdan chiqadi (yetmasa — bekor qilinmaydi)

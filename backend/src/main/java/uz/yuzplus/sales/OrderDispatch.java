@@ -33,6 +33,12 @@ public interface OrderDispatch {
      */
     String ship(Actor actor, long orderId, Long tripId);
 
+    /**
+     * Bir tranzaksiyada bir nechta buyurtmani jo'natishdan oldin: ularning (filial, mijoz) kredit qulflari saralangan tartibda olinadi —
+     * har qanday buyurtma yoki qoldiq qulfidan oldin chaqiriladi (qulflar tartibi bir xil bo'lsin). Chaqiruvchi tranzaksiyasida.
+     */
+    void lockCredit(java.util.Collection<Long> orderIds);
+
     /** «O'zi olib ketadi» buyurtmasi (yetkazish turi bo'yicha tekshiruv uchun). */
     boolean isPickup(long orderId);
 

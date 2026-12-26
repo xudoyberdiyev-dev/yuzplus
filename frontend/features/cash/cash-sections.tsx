@@ -334,7 +334,28 @@ export function TransfersTab(props: { branchId: number }) {
   const qc = useQueryClient();
   const list = useTransfers(props.branchId);
   const [cancelling, setCancelling] = useState<Transfer | null>(null);
+  const [rejecting, setRejecting] = useState<Transfer | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
   const mayCancel = can(me.data, CASH_CANCEL);
+  const mayApprove = can(me.data, CASH_APPROVE);
+
+  async function approve(t: Transfer) {
+    setBusy(t.id);
+    try {
+      await ensureCsrf();
+      await unwrap(api.POST("/api/money-transfers/{id}/approve", { params: { path: { id: t.id } } }));
+      await refreshMoney(qc);
+      toast({
+        tone: "success",
+        title: tc("io.approved"),
+        description: tc("amountLine", { number: t.number, amount: formatMoney(t.amount) }),
+      });
+    } catch (e) {
+      toast({ tone: "danger", title: tc("pending.approveFailed"), description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setBusy(null);
+    }
+  }
   const columns: TableColumn<Transfer>[] = [
     { key: "number", title: tc("col.number"), mono: true },
     { key: "transferDate", title: tc("col.date"), render: (t) => formatIsoDate(t.transferDate) },
@@ -344,16 +365,7 @@ export function TransfersTab(props: { branchId: number }) {
     {
       key: "status",
       title: tc("col.status"),
-      render: (t) =>
-        t.status === "POSTED" ? (
-          <Badge tone="success" icon={CircleCheck}>
-            {tc("opStatus.POSTED")}
-          </Badge>
-        ) : (
-          <Badge tone="neutral" icon={Ban}>
-            {tc("opStatus.CANCELLED")}
-          </Badge>
-        ),
+      render: (t) => <OpStatusBadge status={t.status} />,
     },
   ];
   return (
@@ -368,7 +380,16 @@ export function TransfersTab(props: { branchId: number }) {
           rowKey={(t) => String(t.id)}
           loading={list.isPending}
           rowActions={(t) =>
-            mayCancel && t.status === "POSTED" ? (
+            mayApprove && t.status === "PENDING" ? (
+              <>
+                <Button variant="tertiary" size="sm" icon={CircleX} onClick={() => setRejecting(t)}>
+                  {tc("pending.reject")}
+                </Button>
+                <Button variant="secondary" size="sm" icon={CircleCheck} loading={busy === t.id} onClick={() => void approve(t)}>
+                  {tc("pending.approve")}
+                </Button>
+              </>
+            ) : mayCancel && t.status === "POSTED" ? (
               <Button variant="tertiary" size="sm" icon={Ban} onClick={() => setCancelling(t)}>
                 {tc("cancel")}
               </Button>
@@ -387,6 +408,19 @@ export function TransfersTab(props: { branchId: number }) {
             await unwrap(api.POST("/api/money-transfers/{id}/cancel", { params: { path: { id: cancelling.id } }, body: { reason } }));
             await refreshMoney(qc);
             toast({ tone: "success", title: tc("io.cancelled"), description: cancelling.number });
+          }}
+        />
+      ) : null}
+      {rejecting ? (
+        <ReasonDialog
+          title={tc("pending.rejectTitle", { number: rejecting.number })}
+          action={tc("pending.reject")}
+          onClose={() => setRejecting(null)}
+          onSubmit={async (reason) => {
+            await ensureCsrf();
+            await unwrap(api.POST("/api/money-transfers/{id}/reject", { params: { path: { id: rejecting.id } }, body: { reason } }));
+            await refreshMoney(qc);
+            toast({ tone: "success", title: tc("io.rejected"), description: rejecting.number });
           }}
         />
       ) : null}

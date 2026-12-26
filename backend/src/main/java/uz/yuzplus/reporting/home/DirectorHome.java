@@ -324,7 +324,9 @@ class DirectorHome {
             parts.add("""
                     SELECT 'CASH_OUT' AS kind, branch_id, count(*) AS cnt, sum(amount) AS amount, CAST(NULL AS NUMERIC) AS diff,
                            CAST(NULL AS BIGINT) AS acct, CAST(NULL AS DATE) AS close_date
-                    FROM cash_op WHERE status = 'PENDING' AND (CAST(:b AS BIGINT) IS NULL OR branch_id = :b) GROUP BY branch_id""");
+                    FROM (SELECT branch_id, amount FROM cash_op WHERE status = 'PENDING'
+                          UNION ALL SELECT branch_id, amount FROM money_transfer WHERE status = 'PENDING') x
+                    WHERE CAST(:b AS BIGINT) IS NULL OR branch_id = :b GROUP BY branch_id""");
         }
         if (canApprove(perms, "YT")) {
             parts.add("""
