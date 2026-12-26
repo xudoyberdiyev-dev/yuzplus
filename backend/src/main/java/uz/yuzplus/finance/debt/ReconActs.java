@@ -151,7 +151,8 @@ class ReconActs {
                 skipped++;
                 continue;
             }
-            long id = create(actor, new ReconCreateRequest(Side.CUSTOMER, c.id(), r.branchId(), from, to));
+            // Nomzodlar yuqorida filial va zona boʻyicha tanlangan — har biriga qayta soʻrov shart emas
+            long id = insertAct(actor, new ReconCreateRequest(Side.CUSTOMER, c.id(), r.branchId(), from, to));
             made.add(jdbc.sql("SELECT number FROM reconciliation_act WHERE id = :i").param("i", id).query(String.class).single());
         }
         return new ReconBatchResult(made.size(), skipped, made);
@@ -172,6 +173,11 @@ class ReconActs {
         if (r.side() == Side.CUSTOMER) {
             zoneScope.requireVisible(r.counterpartyId()); // OK2
         }
+        return insertAct(actor, r);
+    }
+
+    /** Tekshiruvlardan (filial, kontragent, zona) keyin — akt yozuvi. */
+    private long insertAct(Actor actor, ReconCreateRequest r) {
         Debts.Act act = debts.act(actor, r.side(), r.branchId(), r.counterpartyId(), r.from(), r.to());
         String code = jdbc.sql("SELECT code FROM branch WHERE id = :b").param("b", r.branchId()).query(String.class).single();
         String number = numbers.next(DocumentPrefix.AS, code).toString();

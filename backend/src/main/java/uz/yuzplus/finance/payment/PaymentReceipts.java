@@ -13,6 +13,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.file.FileSignatures;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * V2-M4-8: MT ga chek skrinshoti / bank toʻlov hujjati (dalil). Faqat qoʻshiladi; oʻchirish — faqat qoralama MT da.
@@ -30,22 +31,25 @@ class PaymentReceipts {
 
     record ReceiptFile(String contentType, byte[] data) {}
 
-    private record Head(long branchId, String status) {}
+    private record Head(long branchId, long customerId, String status) {}
 
     private final JdbcClient jdbc;
     private final AuditLog audit;
+    private final ClientZoneScope zoneScope;
 
-    PaymentReceipts(JdbcClient jdbc, AuditLog audit) {
+    PaymentReceipts(JdbcClient jdbc, AuditLog audit, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.zoneScope = zoneScope;
     }
 
     private Head head(Actor actor, long paymentId, boolean lock) {
-        return jdbc.sql("SELECT branch_id, status FROM customer_payment WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
+        return jdbc.sql("SELECT branch_id, customer_id, status FROM customer_payment WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
                 .param("id", paymentId)
-                .query((rs, n) -> new Head(rs.getLong("branch_id"), rs.getString("status")))
+                .query((rs, n) -> new Head(rs.getLong("branch_id"), rs.getLong("customer_id"), rs.getString("status")))
                 .optional()
                 .filter(h -> actor.canAccessBranch(h.branchId()))
+                .filter(h -> zoneScope.visible(h.customerId())) // OK2
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
     }
 
