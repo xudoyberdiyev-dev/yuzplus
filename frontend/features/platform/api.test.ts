@@ -15,6 +15,7 @@ import {
   isKnownModule,
   credentialsOutcome,
   isAuditWarning,
+  AUDIT_DANGER_ACTIONS,
   isValidTin,
   normalizeCode,
   AUDIT_GROUPS,
@@ -176,7 +177,20 @@ describe("SA1-4: platforma xodimlari yordamchilari", () => {
     expect(auditQuery(imp)).toEqual({ q: "Shifo", companyId: 7, actions: "platform.impersonateStart,platform.impersonateEnd" });
     expect(auditQuickFilterOf(imp)).toBe("imp");
     const danger = applyAuditQuickFilter(base, "danger");
-    expect(auditQuery(danger)).toEqual({ q: "Shifo", companyId: 7, actions: "platform.loginCodeWrong,platform.loginBackupWrong" });
+    expect(auditQuery(danger)).toEqual({ q: "Shifo", companyId: 7, actions: AUDIT_DANGER_ACTIONS.join(",") });
+    // dizayndagi xavfli yozuvlar: kompaniyani toʻxtatish, avto-toʻxtatish, xodimni bloklash + kirish xavfsizligi
+    for (const a of [
+      "platform.companyStatus",
+      "platform.autoSuspend",
+      "platform.staffBlock",
+      "platform.loginCodeWrong",
+      "platform.loginBackupWrong",
+    ]) {
+      expect(AUDIT_DANGER_ACTIONS).toContain(a);
+    }
+    expect(AUDIT_DANGER_ACTIONS).not.toContain("platform.login");
+    expect(AUDIT_DANGER_ACTIONS).not.toContain("platform.staffUnblock");
+    expect(new Set(AUDIT_DANGER_ACTIONS).size).toBe(AUDIT_DANGER_ACTIONS.length);
     expect(auditQuickFilterOf(danger)).toBe("danger");
     const rej = applyAuditQuickFilter(imp, "rej");
     expect(auditQuery(rej)).toEqual({ q: "Shifo", companyId: 7, results: "denied" });

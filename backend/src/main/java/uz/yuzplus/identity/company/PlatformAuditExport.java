@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelText;
+import uz.yuzplus.shared.text.Texts;
 
 /**
  * SA6-2: audit jurnali Excel’ga — roʻyxatdagi filtrlar bilan bir xil. Qoidalar «Audit jurnali»: koʻradi va eksport qiladi — faqat
@@ -43,16 +45,19 @@ class PlatformAuditExport {
     private static final ZoneId TZ = ZoneId.of("Asia/Tashkent");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(TZ);
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss").withZone(TZ);
-    private static final Map<String, String> RESULT = Map.of("done", "Bajarildi", "denied", "Rad etildi", "failed", "Muvaffaqiyatsiz");
+    private static final List<String> RESULTS = List.of("done", "denied", "failed");
+    private static final List<String> COLUMNS = List.of("id", "time", "actor", "action", "company", "details", "result", "ip", "integrity");
 
     private final PlatformController audit;
     private final PlatformAdmins admins;
     private final Clock clock;
+    private final Texts texts;
 
-    PlatformAuditExport(PlatformController audit, PlatformAdmins admins, Clock clock) {
+    PlatformAuditExport(PlatformController audit, PlatformAdmins admins, Clock clock, Texts texts) {
         this.audit = audit;
         this.admins = admins;
         this.clock = clock;
+        this.texts = texts;
     }
 
     @GetMapping("/audit/export")
@@ -83,19 +88,26 @@ class PlatformAuditExport {
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition",
                 "attachment; filename=\"audit-jurnali-" + DATE.format(clock.instant()).replace('.', '-') + ".xlsx\"");
+        Locale locale = Texts.requestLocale();
+        String system = texts.getIn(locale, "platform.auditExcel.system");
+        String intact = texts.getIn(locale, "platform.auditExcel.intact");
+        String broken = texts.getIn(locale, "platform.auditExcel.broken");
+        Map<String, String> resultText = new LinkedHashMap<>();
+        for (String code : RESULTS) {
+            resultText.put(code, texts.getIn(locale, "platform.auditExcel.result." + code));
+        }
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200)) {
-            Sheet sheet = wb.createSheet("Audit jurnali");
+            Sheet sheet = wb.createSheet(texts.getIn(locale, "platform.auditExcel.sheet"));
             CellStyle bold = wb.createCellStyle();
             Font font = wb.createFont();
             font.setBold(true);
             bold.setFont(font);
             CellStyle quoted = wb.createCellStyle();
             quoted.setQuotePrefixed(true);
-            List<String> titles = List.of("ID", "Vaqt", "Kim", "Harakat", "Kompaniya", "Tafsilot", "Natija", "IP manzil", "Yaxlitlik");
             Row h = sheet.createRow(0);
-            for (int i = 0; i < titles.size(); i++) {
+            for (int i = 0; i < COLUMNS.size(); i++) {
                 Cell c = h.createCell(i);
-                c.setCellValue(titles.get(i));
+                c.setCellValue(texts.getIn(locale, "platform.auditExcel.col." + COLUMNS.get(i)));
                 c.setCellStyle(bold);
             }
             int n = 1;
@@ -103,13 +115,13 @@ class PlatformAuditExport {
                 Row r = sheet.createRow(n++);
                 r.createCell(0).setCellValue(a.id());
                 r.createCell(1).setCellValue(DATE_TIME.format(a.occurredAt()));
-                text(r.createCell(2), a.actor() == null ? "Tizim" : a.actor(), quoted);
+                text(r.createCell(2), a.actor() == null ? system : a.actor(), quoted);
                 text(r.createCell(3), a.action(), quoted);
                 text(r.createCell(4), a.companyName(), quoted);
                 text(r.createCell(5), a.details(), quoted);
-                r.createCell(6).setCellValue(RESULT.getOrDefault(a.result(), a.result()));
+                r.createCell(6).setCellValue(resultText.getOrDefault(a.result(), a.result()));
                 text(r.createCell(7), a.ip(), quoted);
-                r.createCell(8).setCellValue(a.intact() ? "Oʻzgartirilmagan" : "Tekshiruvdan oʻtmadi");
+                r.createCell(8).setCellValue(a.intact() ? intact : broken);
             }
             int[] widths = {10, 20, 22, 28, 32, 60, 16, 16, 20};
             for (int i = 0; i < widths.length; i++) {

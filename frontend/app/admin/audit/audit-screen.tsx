@@ -192,11 +192,11 @@ export function AuditScreen() {
                     aria-pressed={on}
                     onClick={() => setFilter((f) => applyAuditQuickFilter(f, k))}
                     className={cn(
-                      "flex h-[32px] items-center gap-[6px] rounded-control border px-[12px] text-body transition-colors duration-150 ease-out",
+                      "flex h-[32px] items-center gap-[8px] rounded-control border px-[12px] text-table transition-colors duration-150 ease-out",
                       on ? "border-primary bg-primary-soft font-semibold text-link" : "border-border bg-surface hover:bg-background",
                     )}
                   >
-                    <Icon size={16} strokeWidth={1.5} aria-hidden />
+                    <Icon size={16} strokeWidth={1.5} aria-hidden className={on ? undefined : "text-text-secondary"} />
                     {t(`auditQuickFilter_${k}`)}
                   </button>
                 );

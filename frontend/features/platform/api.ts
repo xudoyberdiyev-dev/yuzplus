@@ -89,6 +89,24 @@ export function isAuditWarning(action: string): boolean {
   return (AUDIT_WARNING_ACTIONS as readonly string[]).includes(action);
 }
 
+/**
+ * «Xavfli harakatlar» tezkor filtri (dizayn `flag: 'danger'`): kompaniyani toʻxtatish (holat oʻzgarishi) va avto-toʻxtatish,
+ * xodimni bloklash hamda kirishdagi xavfsizlik hodisalari (notoʻgʻri parol/kod/zaxira kod, koʻp urinish, bloklanish).
+ * Nomlar backend `PlatformAdmins.audit(…)` chaqiruvlaridagi amallar bilan bir xil.
+ */
+export const AUDIT_DANGER_ACTIONS = [
+  "platform.companyStatus",
+  "platform.autoSuspend",
+  "platform.staffBlock",
+  "platform.loginPasswordWrong",
+  "platform.loginManyFailures",
+  "platform.loginLocked",
+  "platform.loginCodeWrong",
+  "platform.loginCodeLocked",
+  "platform.loginBackupWrong",
+  "platform.totpSetupDenied",
+] as const;
+
 /** 6 xonali kod: joylashtirilgan matndan faqat raqamlar olinadi. */
 export function normalizeCode(input: string): string {
   return input.replace(/\D/g, "").slice(0, 6);
@@ -380,7 +398,7 @@ export function auditQuery(f: AuditFilter): AuditQuery {
     ...(f.quick === "imp"
       ? { actions: AUDIT_IMPERSONATION_ACTIONS.join(",") }
       : f.quick === "danger"
-        ? { actions: AUDIT_WARNING_ACTIONS.join(",") }
+        ? { actions: AUDIT_DANGER_ACTIONS.join(",") }
         : f.group
           ? { actions: AUDIT_GROUPS[f.group].join(",") }
           : {}),
