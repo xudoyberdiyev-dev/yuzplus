@@ -158,7 +158,7 @@ async function setFlag(api: Api, enabled: boolean) {
 
 type Zone = { id: number; type: string };
 type Warehouse = { id: number; name: string; zones: Zone[] };
-type Ids = { branch: number; warehouse: number; recv: number; product: number; customer: number; kassa: number };
+type Ids = { branch: number; warehouse: number; main: number; product: number; customer: number; kassa: number };
 
 async function ids(a: Api): Promise<Ids> {
   const branches = await a.get<{ id: number; name: string }[]>("/api/branches");
@@ -174,7 +174,7 @@ async function ids(a: Api): Promise<Ids> {
   const out = {
     branch,
     warehouse: wh?.id,
-    recv: wh?.zones.find((z) => z.type === "RECEIVING")?.id,
+    main: wh?.zones.find((z) => z.type === "MAIN")?.id,
     product: products.items.find((p) => p.name === PRODUCT)?.id,
     customer: cps.items.find((c) => c.name === CUSTOMER)?.id,
     kassa: accounts.find((x) => x.name === KASSA)?.id,
@@ -267,7 +267,7 @@ test("Tayyorlov (CEO, API): kalit yoqiladi; mahsulot, kirim 20 dona × 8 000,00,
   const branch = branches.find((b) => /Toshkent/.test(b.name))!.id;
   const whs = await c.get<Warehouse[]>(`/api/warehouses?branchId=${branch}`);
   const wh = whs.find((w) => /Markaziy ombor/.test(w.name))!;
-  const recv = wh.zones.find((z) => z.type === "RECEIVING")!.id;
+  const main = wh.zones.find((z) => z.type === "MAIN")!.id; // kirim qatori — saqlash zonasiga (qabul zonasi rad etiladi)
 
   // Mahsulot: Paracetamol E2E (first-run) birligi va ishlab chiqaruvchisi bilan
   const tpl = (await c.get<{ items: { id: number }[] }>(`/api/products?q=${encodeURIComponent("Paracetamol E2E")}`)).items[0];
@@ -298,7 +298,7 @@ test("Tayyorlov (CEO, API): kalit yoqiladi; mahsulot, kirim 20 dona × 8 000,00,
     paymentType: "TRANSFER",
     prepaid: false,
     lines: [
-      { productId: product.id, batchNumber: BATCH, expiryDate: plusYears(2), zoneId: recv, qty: IN, bonusQty: 0, price: plain(COST) },
+      { productId: product.id, batchNumber: BATCH, expiryDate: plusYears(2), zoneId: main, qty: IN, bonusQty: 0, price: plain(COST) },
     ],
   });
   await c.post(`/api/receipts/${kr.id}/accept`, { lines: kr.lines.map((l) => ({ lineId: l.id, receivedQty: IN, damagedQty: 0 })) });
