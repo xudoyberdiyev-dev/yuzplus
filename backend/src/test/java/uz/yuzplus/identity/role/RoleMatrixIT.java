@@ -73,7 +73,7 @@ class RoleMatrixIT {
         Cookie admin = login(employee("ADMIN"));
         mvc.perform(get("/api/roles/matrix").cookie(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.permissions", hasSize(183)))
+                .andExpect(jsonPath("$.permissions", hasSize(184)))
                 .andExpect(jsonPath("$.grants.DRIVER", hasSize(2)));
 
         String name = "Katta operator " + UUID.randomUUID().toString().substring(0, 4);
@@ -338,5 +338,27 @@ class RoleMatrixIT {
         mvc.perform(get("/api/auth/me").cookie(c)).andExpect(status().isUnauthorized());
         org.assertj.core.api.Assertions.assertThat(jdbc.sql("SELECT count(*) FROM platform.spring_session WHERE principal_name = :l")
                 .param("l", login).query(Long.class).single()).isZero();
+    }
+
+    /** XV-4: joriy kompaniyaga «almashtirish» seans muddatini yangilamaydi. */
+    @Test
+    void xv4SameCompanySwitchKeepsLifetime() throws Exception {
+        String login = employee("OPERATOR");
+        Cookie c = login(login);
+        jdbc.sql("UPDATE platform.spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+                .param("ms", 11L * 3_600_000L).param("l", login).update();
+        MvcResult r = mvc.perform(post("/api/auth/company").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"companyId\":1}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie after = c;
+        for (String h : r.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("YUZPLUS_SESSION=")) {
+                after = new Cookie("YUZPLUS_SESSION", h.substring("YUZPLUS_SESSION=".length(), h.indexOf(';')));
+            }
+        }
+        jdbc.sql("UPDATE platform.spring_session SET creation_time = creation_time - :ms WHERE principal_name = :l")
+                .param("ms", 2L * 3_600_000L).param("l", login).update();
+        mvc.perform(get("/api/auth/me").cookie(after)).andExpect(status().isUnauthorized());
     }
 }

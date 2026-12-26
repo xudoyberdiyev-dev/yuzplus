@@ -62,6 +62,7 @@ import m_stock from "@/messages/ru/stock.json";
 import m_supplierReturns from "@/messages/ru/supplierReturns.json";
 import m_temperature from "@/messages/ru/temperature.json";
 import m_transfers from "@/messages/ru/transfers.json";
+import m_tv from "@/messages/ru/tv.json";
 import m_ui from "@/messages/ru/ui.json";
 import m_warehousePanel from "@/messages/ru/warehousePanel.json";
 import m_warehouseTransfers from "@/messages/ru/warehouseTransfers.json";
@@ -132,6 +133,7 @@ export const ru = {
   "supplierReturns": m_supplierReturns,
   "temperature": m_temperature,
   "transfers": m_transfers,
+  "tv": m_tv,
   "ui": m_ui,
   "warehousePanel": m_warehousePanel,
   "warehouseTransfers": m_warehouseTransfers,

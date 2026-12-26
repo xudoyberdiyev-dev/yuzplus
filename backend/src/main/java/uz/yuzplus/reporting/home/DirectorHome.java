@@ -318,7 +318,7 @@ class DirectorHome {
      * DB2-1: foydalanuvchi tasdigʻini kutayotgan hujjatlar — filial va tur boʻyicha (filial filtri bilan). Hisobdan chiqarish: Direktor
      * darajasidagisi (needs_director) faqat hc.director bilan, qolgani hc.approve bilan (BranchHome.approvals bilan bir qoida).
      */
-    private List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
+    List<ApprovalRaw> approvalRaw(Set<String> perms, Long branchId, boolean canSeeCost) {
         List<String> parts = new ArrayList<>();
         if (canApprove(perms, "CASH_OUT")) {
             parts.add("""
@@ -421,7 +421,7 @@ class DirectorHome {
     }
 
     /** Sof savdo: o'tkazilgan sotuv (bekor qilingan — yetkazilmagan — kirmaydi) − qaytarishlar, davr sanasi bo'yicha. */
-    private List<Amount> salesByPayment(LocalDate f, LocalDate t, Long branchId) {
+    List<Amount> salesByPayment(LocalDate f, LocalDate t, Long branchId) {
         return jdbc.sql("""
                 SELECT branch_id, kind, sum(amount) AS amount FROM (
                     SELECT s.branch_id, o.payment_type AS kind, s.total AS amount
@@ -686,7 +686,7 @@ class DirectorHome {
         return list.stream().filter(a -> a.branchId() == branchId).toList();
     }
 
-    private static Money byPaymentTotal(List<Amount> list) {
+    static Money byPaymentTotal(List<Amount> list) {
         Money total = Money.ZERO;
         for (Amount a : list) {
             total = total.plus(m(a.amount()));

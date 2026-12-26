@@ -271,6 +271,39 @@ class MobileAuthIT {
         }
     }
 
+    /** KS1-2: modul oʻchiq — notoʻgʻri parol javobi notanish login bilan bir xil (401, urinish hisoblanadi); toʻgʻri parol — 403. */
+    @Test
+    void driverAppModuleCheckedAfterPassword() throws Exception {
+        String login = newEmployee("DRIVER", false);
+        org.springframework.test.web.servlet.request.RequestPostProcessor ip = r -> {
+            r.setRemoteAddr("10.77.3.5");
+            return r;
+        };
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_driver_app'").update();
+        try {
+            String unknown = mvc.perform(post("/api/mobile/auth/login").with(ip).contentType(MediaType.APPLICATION_JSON)
+                            .content(body("yoq" + UUID.randomUUID().toString().substring(0, 8), "Notogri-parol-1")))
+                    .andExpect(status().isUnauthorized())
+                    .andReturn().getResponse().getContentAsString();
+            String wrong = mvc.perform(post("/api/mobile/auth/login").with(ip).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(login, "Notogri-parol-1")))
+                    .andExpect(status().isUnauthorized())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat((String) JsonPath.read(wrong, "$.code")).isEqualTo(JsonPath.read(unknown, "$.code"));
+            assertThat(jdbc.sql("SELECT failed_login_count FROM employee WHERE login = :l").param("l", login).query(Integer.class).single())
+                    .isEqualTo(1);
+            mvc.perform(post("/api/mobile/auth/password").with(ip).contentType(MediaType.APPLICATION_JSON)
+                            .content(passwordBody(login, "Notogri-parol-1", "Yangi-parol-2026")))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(post("/api/mobile/auth/login").with(ip).contentType(MediaType.APPLICATION_JSON).content(body(login, PASSWORD)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            assertThat(tokens(login)).isZero();
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_driver_app'").update();
+        }
+    }
+
     @Test
     void passwordEndpointRespectsDriverAppModule() throws Exception {
         String temp = newEmployee("DRIVER", true);
