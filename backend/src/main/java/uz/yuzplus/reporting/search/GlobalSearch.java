@@ -205,8 +205,9 @@ public class GlobalSearch {
         Map<String, Object> params = new HashMap<>();
         params.put("exact", q);
         String scope = customers && suppliers ? "(c.is_customer OR c.is_supplier)" : customers ? "c.is_customer" : "c.is_supplier";
-        // OK2: operator (clients.zoneOnly) — mijozlardan faqat oʻz zonalaridagilari
-        if (customers && permissions.contains(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
+        // OK2: operator (clients.zoneOnly) — mijozlardan faqat oʻz zonalaridagilari; shart faqat zoneOnly ga bogʻliq
+        // (faqat suppliers.view boʻlsa ham mijoz-taʼminotchi begona zonadan chiqmaydi — sharhdagidek NOT c.is_customer OR zona)
+        if (permissions.contains(uz.yuzplus.shared.security.ClientZoneScope.AUTHORITY)) {
             scope = "(" + scope + ") AND (NOT c.is_customer OR " + uz.yuzplus.shared.security.ClientZoneScope.predicate("c.id") + ")";
             params.put(uz.yuzplus.shared.security.ClientZoneScope.PARAM, zoneOperatorId);
         }

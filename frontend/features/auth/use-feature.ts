@@ -3,7 +3,7 @@
 import { useMe } from "./session";
 
 /** SA0-1 kompaniya kalitlari (`/api/auth/me` → `features`). Masalan «new_features» — V2 ning katta oʻzgarishlari. */
-export type FeatureKey = "new_features";
+export type FeatureKey = "new_features" | "ai_assistant";
 
 export function hasFeature(me: { features?: string[] } | undefined, key: FeatureKey): boolean {
   return Boolean(me?.features?.includes(key));

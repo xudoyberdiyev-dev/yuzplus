@@ -5,13 +5,16 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * V2-M4-5 (2-qism): javobgarlik paneli — ochiq qarzi bor har sotuv (yuk xati) alohida qator: mijoz turi · mijoz · menejer · kassir ·
@@ -40,9 +43,11 @@ class WaybillDebts {
             @Schema(description = "Ochiq qarz (musbat)") String debt) {}
 
     private final JdbcClient jdbc;
+    private final ClientZoneScope zoneScope;
 
-    WaybillDebts(JdbcClient jdbc) {
+    WaybillDebts(JdbcClient jdbc, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
+        this.zoneScope = zoneScope;
     }
 
     /** Muddati eng koʻp oʻtgani avval; overdueOnly — faqat muddati oʻtganlar; 500 tagacha. */
@@ -53,6 +58,10 @@ class WaybillDebts {
         }
         Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
         LocalDate today = LocalDate.now(TASHKENT);
+        // OK2: operator (clients.zoneOnly) — faqat oʻz zonasi mijozlari (Direktor, Kassir, Buxgalter — oʻzgarishsiz)
+        Optional<Long> zoneOp = zoneScope.restrictedOperator();
+        String zone = zoneOp.isPresent() ? " AND " + ClientZoneScope.predicate("d.counterparty_id") : "";
+        Map<String, Object> zoneParams = zoneOp.isPresent() ? Map.of(ClientZoneScope.PARAM, zoneOp.get()) : Map.of();
         return jdbc.sql("""
                 WITH own AS (
                     SELECT branch_id, counterparty_id, doc_id, min(doc_number) AS doc_number, min(occurred_at) AS at,
@@ -86,9 +95,10 @@ class WaybillDebts {
                 LEFT JOIN employee k ON k.id = cp.posted_by
                 LEFT JOIN trip t ON t.id = s.trip_id
                 LEFT JOIN employee dr ON dr.id = t.driver_id
-                WHERE d.open > 0 AND (s.id IS NULL OR s.status = 'POSTED')
+                WHERE d.open > 0 AND (s.id IS NULL OR s.status = 'POSTED') /*ZONE*/
                 ORDER BY coalesce(s.due_date, d.due) NULLS LAST, d.at, d.doc_id
-                LIMIT 500""")
+                LIMIT 500""".replace("/*ZONE*/", zone))
+                .params(zoneParams)
                 .param("b", scope)
                 .query((rs, n) -> {
                     long branch = rs.getLong("branch_id");

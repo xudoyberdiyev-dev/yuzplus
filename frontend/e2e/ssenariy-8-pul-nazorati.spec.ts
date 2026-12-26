@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
 import { RUN_DAY, tashkentDay } from "./run-day";
+import { loginAs } from "./login";
 
 /**
  * Sinovchi xodim — 8-ssenariy: «Pul nazorati» (AI2, `/money-alerts`) haqiqiy zanjir orqali, «Yangi imkoniyatlar» kaliti YOQILGAN.
@@ -105,20 +106,6 @@ function daysBetween(from: string, to: string): number {
     return Date.UTC(y!, m! - 1, d!);
   };
   return Math.round((ms(to) - ms(from)) / 86_400_000);
-}
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function loginHome(page: Page, user: string, password: string) {
-  await page.context().clearCookies();
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
 }
 
 type Raw = { status: number; body: string };
@@ -701,7 +688,7 @@ test("Ruxsat (UI): Operator va Kassir — menyuda «Pul nazorati» yoʻq, sahifa
     ["operator.1", OPERATOR_PASSWORD],
     [CASHIER.login, PASSWORD],
   ] as const) {
-    await loginHome(page, login, pw);
+    await loginAs(page, login, pw);
     await expect(page.locator("nav a").first(), `${login}: menyu yuklandi`).toBeAttached();
     await expect(page.locator('a[href="/money-alerts"]'), `${login}: menyuda yoʻq`).toHaveCount(0);
     await expect(page.getByText(/Pul nazorati: \d+ ta yangi ogohlantirish/), `${login}: nishon yoʻq`).toHaveCount(0);
@@ -720,7 +707,7 @@ test("UI (CEO): nishon soni = yangi ogohlantirishlar = sahifadagi qatorlar; tur,
   const list = await alerts(c, "status=NEW");
   expect(list.items, "NEW roʻyxati = newTotal").toHaveLength(list.newTotal);
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page.getByText(`Pul nazorati: ${list.newTotal} ta yangi ogohlantirish`), "bosh sahifa nishoni").toBeVisible();
   await expect(page.locator('a[href="/money-alerts"]').first(), "menyuda bor (kalit yoqiq)").toBeAttached();
   await page.getByText(`Pul nazorati: ${list.newTotal} ta yangi ogohlantirish`).click();
@@ -769,7 +756,7 @@ test("«Koʻrildi» (UI, ikki marta bosish): faqat belgi — qator yangilardan k
   const before = await snapshot(c, i);
   const n0 = (await alerts(c, "status=NEW&countOnly=true")).newTotal;
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/money-alerts");
   const rows = page.getByRole("table").locator('tbody tr[tabindex="0"]');
   const r1 = rows.filter({ hasText: st.o1!.number });
@@ -810,7 +797,7 @@ test("«Koʻrildi» (UI, ikki tab): ikkalasida bosiladi — bitta belgi, xato yo
   const c = await ceo();
   const ctx = await browser.newContext();
   const p1 = await ctx.newPage();
-  await loginHome(p1, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(p1, CEO_LOGIN, CEO_PASSWORD);
   const p2 = await ctx.newPage();
   for (const p of [p1, p2]) {
     await p.goto("/money-alerts");
@@ -860,7 +847,7 @@ test("Kalit oʻchiq: API — 403 «feature.off» (roʻyxat, soni, «Koʻrildi»)
   expect(problem(await dir.rawGet("/api/money-alerts")).code, "Direktor ham — feature.off").toBe("feature.off");
   await dir.dispose();
 
-  await loginHome(page, CEO_LOGIN, CEO_PASSWORD);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page.locator('a[href="/stock"]').first(), "menyu yuklandi").toBeAttached();
   await expect(page.locator('a[href="/money-alerts"]'), "kalit oʻchiq — menyuda yoʻq").toHaveCount(0);
   await expect(page.getByText(/Pul nazorati: \d+ ta yangi ogohlantirish/), "kalit oʻchiq — nishon yoʻq").toHaveCount(0);

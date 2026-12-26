@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * KOʻCH-6 (docs/v2/KOCH-reja.md): Koʻchish ustasi — manba → fayl → tekshirish → qoʻllash (qoralama) → solishtirish.
@@ -9,11 +10,6 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 const CEO_LOGIN = process.env.E2E_CEO_LOGIN ?? "ceo";
 const CEO_PASSWORD = "Yangi-CEO-parol-2026";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
 
 /** Kalitni faqat shu brauzerda yoqadi (server javobini oʻzgartirib). */
 async function enableNewFeatures(page: Page) {
@@ -159,11 +155,7 @@ async function mockMigration(page: Page, state: { applied: boolean; applyMode?: 
 }
 
 test("KOʻCH-6: koʻchish ustasi — shablon → tekshirish → qoralama → solishtirish", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   // Fayl — BQ1 shabloni (kalitsiz endpoint); varaqlarni haqiqiy server oʻqiydi
   const template = await page.request.get("/api/opening-import/template");
@@ -211,11 +203,7 @@ test("KOʻCH-6: koʻchish ustasi — shablon → tekshirish → qoralama → sol
 });
 
 test("KOʻCH-6: kalit oʻchiq — usta yopiq holati", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   // e2e bazasida «Yangi imkoniyatlar» standart oʻchiq — kalitni majburan olib tashlaymiz
   await page.route(
     (url) => url.pathname === "/api/shell" || url.pathname === "/api/auth/me",

@@ -60,6 +60,30 @@ class MessagesBundleTest {
         }
     }
 
+    /** Bir faylda kalit ikki marta boʻlmasin (Properties oxirgisini oladi — birinchi matn jimgina yoʻqoladi). */
+    @Test
+    void noDuplicateKeys() throws IOException {
+        for (String name : new String[] {"messages.properties", "messages_uz_Cyrl.properties", "messages_ru.properties"}) {
+            try (InputStream in = MessagesBundleTest.class.getResourceAsStream("/" + name)) {
+                assertThat(in).as(name).isNotNull();
+                Set<String> seen = new TreeSet<>();
+                Set<String> dup = new TreeSet<>();
+                for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                    String t = line.strip();
+                    int eq = t.indexOf('=');
+                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("!") || eq <= 0) {
+                        continue;
+                    }
+                    String key = t.substring(0, eq).strip();
+                    if (!seen.add(key)) {
+                        dup.add(key);
+                    }
+                }
+                assertThat(dup).as(name).isEmpty();
+            }
+        }
+    }
+
     @Test
     void russianHasNoApostrophes() throws IOException {
         // MessageFormat'da ' — ekranlash belgisi: matnda bo'lsa o'rinbosar yo'qoladi.

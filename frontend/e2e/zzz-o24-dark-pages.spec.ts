@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { auditContrast } from "./contrast";
+import { loginAs } from "./login";
 
 /**
  * O24 — qorongʻi rejim butun ilovada: haqiqiy maʼlumot bilan asosiy sahifalar, rol panellari (telefon),
@@ -11,19 +12,6 @@ test.describe.configure({ mode: "serial" });
 test.use({ colorScheme: "dark" });
 
 const PASSWORD = "Rol-parol-2026";
-
-function field(page: Page, label: string) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, user: string, password = PASSWORD) {
-  await page.goto("/login");
-  await field(page, "Login").fill(user);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
 
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle").catch(() => undefined);
@@ -79,7 +67,7 @@ const DIRECTOR_PAGES = [
 
 test("direktor: asosiy sahifalar qorongʻi rejimda (O24)", async ({ page }) => {
   test.setTimeout(240_000);
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   for (const path of DIRECTOR_PAGES) {
     await page.goto(path);
     await expect(page.locator("main"), path).toBeVisible();
@@ -89,7 +77,7 @@ test("direktor: asosiy sahifalar qorongʻi rejimda (O24)", async ({ page }) => {
 
 test("hujjat oynalari: buyurtma va hisob-faktura qorongʻi rejimda (O24)", async ({ page }) => {
   test.setTimeout(120_000);
-  await login(page, "director.1");
+  await loginAs(page, "director.1", PASSWORD);
   for (const path of ["/orders", "/invoices"]) {
     await page.goto(path);
     await settle(page);
@@ -118,7 +106,7 @@ const PHONE = [
 for (const p of PHONE) {
   test(`telefon (360 px): ${p.user} paneli qorongʻi rejimda (O24)`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await login(page, p.user);
+    await loginAs(page, p.user, PASSWORD);
     // keeper.1 boshqa testda mavzuni «Yorugʻ» ga qoʻygan boʻlishi mumkin — «Tizim boʻyicha» ga qaytaramiz.
     await page.goto("/profile");
     await page.getByRole("radiogroup", { name: "Mavzu" }).getByRole("radio", { name: "Tizim boʻyicha" }).click();

@@ -9,7 +9,9 @@ package uz.yuzplus.shared.feature;
 public enum Feature {
 
     /** «Yangi imkoniyatlar» — V2 ning katta oʻzgarishlari. */
-    NEW_FEATURES("new_features");
+    NEW_FEATURES("new_features"),
+    /** YAI: «AI yordamchi» — Yordam oynasida dastur boʻyicha savol-javob (faqat «Yangi imkoniyatlar» bilan birga ishlaydi). */
+    AI_ASSISTANT("ai_assistant");
 
     private final String key;
 

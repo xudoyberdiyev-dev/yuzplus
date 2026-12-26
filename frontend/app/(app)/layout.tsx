@@ -2,6 +2,7 @@ import { OfflineBanner } from "@/components/shell/offline-banner";
 import { RouteGuard } from "@/components/shell/route-guard";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Telemetry } from "@/components/shell/telemetry";
+import { HelpWidget } from "@/features/assistant/help-widget";
 import { AuthGate } from "@/features/auth/auth-gate";
 import { ThemeSync } from "@/features/profile/theme-sync";
 import { TermIntl } from "@/features/term/term-intl";
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <OfflineBanner />
             <RouteGuard>{children}</RouteGuard>
           </div>
+          <HelpWidget />
         </div>
       </TermIntl>
     </AuthGate>

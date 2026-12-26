@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * T8-4 (egasi 08.12.2026): «Oʻrtacha sotuv» — sahifa ochiladi (1440 va 390 px), dori bosilsa «Nega shuncha?» oynasi,
@@ -7,16 +8,8 @@ import { expect, test, type Page } from "@playwright/test";
 const CEO_LOGIN = process.env.E2E_CEO_LOGIN ?? "ceo";
 const CEO_PASSWORD = "Yangi-CEO-parol-2026";
 
-async function login(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel(/^Login\s*\*?$/).fill(CEO_LOGIN);
-  await page.getByLabel(/^Parol\s*\*?$/).fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-}
-
 test("T8-4 / T9 / V1Y-8: Oʻrtacha sotuv — kartalar, buyurtma jadvali, yon panel, Excel", async ({ page }) => {
-  await login(page);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
   await page.goto("/avg-sales");
   // V1Y-8 (egasi 15.12): A varianti — sarlavha, Davr/Zaxira, katta qidiruv, «Buyurtma berish kerak»
   await expect(page.getByRole("heading", { level: 1, name: "Oʻrtacha sotuv va buyurtma" })).toBeVisible();

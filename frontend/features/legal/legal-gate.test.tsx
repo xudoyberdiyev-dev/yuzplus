@@ -58,6 +58,11 @@ describe("SA6-6: LegalGate", () => {
     renderGate(true);
     await waitFor(() => expect(screen.getByTestId("legal-modal")).toBeInTheDocument());
     expect(screen.getByText("Narxlar boʻlimi aniqlashtirildi")).toBeInTheDocument();
+    // SA6-6b: toʻliq matn PDF
+    expect(screen.getByRole("link", { name: "PDF yuklab olish" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/api\/legal\/\d+\/pdf$/),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Keyinroq" }));
     await waitFor(() => expect(screen.queryByTestId("legal-modal")).not.toBeInTheDocument());
   });

@@ -2,14 +2,24 @@ package uz.yuzplus.identity.company;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -74,10 +84,13 @@ class PlatformLegalIT {
         jdbc.sql("""
                 ALTER TABLE platform.legal_acceptance DISABLE TRIGGER USER;
                 ALTER TABLE platform.legal_document DISABLE TRIGGER USER;
+                ALTER TABLE platform.legal_draft DISABLE TRIGGER USER;
                 DELETE FROM platform.legal_acceptance;
+                DELETE FROM platform.legal_draft;
                 DELETE FROM platform.legal_document;
                 ALTER TABLE platform.legal_acceptance ENABLE TRIGGER USER;
-                ALTER TABLE platform.legal_document ENABLE TRIGGER USER""").update();
+                ALTER TABLE platform.legal_document ENABLE TRIGGER USER;
+                ALTER TABLE platform.legal_draft ENABLE TRIGGER USER""").update();
         for (Tenant t : created) {
             TenantContext.runPlatform(() -> jdbc.sql("""
                     DELETE FROM platform.device_route WHERE company_id = %1$d;
@@ -258,6 +271,191 @@ class PlatformLegalIT {
         accept(dirA, v2).andExpect(status().isOk());
         mvc.perform(get("/api/legal/pending").cookie(dirA)).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(v3));
+    }
+
+    /** SA6-6b: qoralama — hech kimga koʻrinmaydi/bloklamaydi, tahrirlanadi, eʼlondan keyin qotadi (API va bazada). */
+    @Test
+    void draftIsHiddenEditableAndFrozenAfterPublish() throws Exception {
+        Tenant a = company();
+        Cookie dirA = cookie(login(employee(a, "DIRECTOR")).andExpect(status().isOk()).andReturn());
+        Cookie sales = staff("sa-lg-sotuv", "SALES");
+        Cookie owner = staff("sa-lg-egasi", "OWNER");
+
+        draftCreate(sales, "{\"kind\":\"OFFER\"}").andExpect(status().isForbidden());
+        draftCreate(owner, "{\"version\":\"2.2\"}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("legal.kindRequired"));
+        draftCreate(owner, "{\"kind\":\"OFFER\",\"version\":\"v2\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("legal.version"));
+        long draft = id(draftCreate(owner, "{\"kind\":\"OFFER\",\"version\":\"2.2\",\"summaryLatn\":\"Narxlar\"}"));
+        // bir turda bittagina ochiq qoralama
+        draftCreate(owner, "{\"kind\":\"OFFER\"}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("legal.draftExists"));
+
+        // super adminga «Qoralama» koʻrinadi, versiyalar roʻyxatida yoʻq; ERP’da — hech narsa
+        mvc.perform(get("/api/platform/legal").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kinds[0].kind").value("OFFER"))
+                .andExpect(jsonPath("$.kinds[0].draft.id").value(draft))
+                .andExpect(jsonPath("$.kinds[0].draft.version").value("2.2"))
+                .andExpect(jsonPath("$.kinds[0].versions.length()").value(0))
+                .andExpect(jsonPath("$.kinds[1].draft").doesNotExist());
+        mvc.perform(get("/api/legal/pending").cookie(dirA)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/platform/legal/drafts/" + draft).cookie(sales)).andExpect(status().isForbidden());
+
+        // tahrirlash: optimistik qulf
+        MvcResult read = mvc.perform(get("/api/platform/legal/drafts/" + draft).cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.summaryLatn").value("Narxlar"))
+                .andExpect(jsonPath("$.bodyLatn").doesNotExist()).andReturn();
+        long rv = ((Number) JsonPath.read(read.getResponse().getContentAsString(), "$.rowVersion")).longValue();
+        draftUpdate(owner, draft, "{\"version\":\"2.2\",\"summaryLatn\":\"Narxlar\",\"rowVersion\":" + (rv + 5) + "}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("legal.draftStale"));
+        // matnsiz qoralamani eʼlon qilib boʻlmaydi (eʼlon qoidalari toʻliq)
+        mvc.perform(post("/api/platform/legal/drafts/" + draft + "/publish").with(csrf()).cookie(owner)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("legal.textRequired"));
+        draftUpdate(owner, draft, "{\"version\":\"2.2\",\"effectiveOn\":\"" + today().plusDays(10) + "\",\"summaryLatn\":\"Narxlar\","
+                + "\"bodyLatn\":\"Oferta matni\\nIkkinchi band\",\"rowVersion\":" + rv + "}").andExpect(status().isOk());
+        mvc.perform(post("/api/platform/legal/drafts/" + draft + "/publish").with(csrf()).cookie(owner)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("legal.tooEarly"));
+        draftUpdate(owner, draft, "{\"version\":\"2.2\",\"effectiveOn\":\"" + today().plusDays(30) + "\",\"summaryLatn\":\"Narxlar\","
+                + "\"bodyLatn\":\"Oferta matni\\nIkkinchi band\"}").andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.legal_document").query(Long.class).single()).isZero();
+        mvc.perform(post("/api/platform/legal/drafts/" + draft + "/publish").with(csrf()).cookie(sales)).andExpect(status().isForbidden());
+        // eskirgan rowVersion bilan eʼlon — 409 (koʻrilmagan oʻzgarish eʼlon qilinmaydi)
+        mvc.perform(post("/api/platform/legal/drafts/" + draft + "/publish").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rowVersion\":" + rv + "}")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("legal.draftStale"));
+        long doc = id(mvc.perform(post("/api/platform/legal/drafts/" + draft + "/publish").with(csrf()).cookie(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"rowVersion\":" + (rv + 2) + "}")));
+
+        // eʼlondan keyin: versiya roʻyxatda, qoralama yoʻq; ERP’da rejalashtirilgan sifatida koʻrinadi
+        mvc.perform(get("/api/platform/legal").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kinds[0].draft").doesNotExist())
+                .andExpect(jsonPath("$.kinds[0].versions.length()").value(1))
+                .andExpect(jsonPath("$.kinds[0].versions[0].id").value(doc))
+                .andExpect(jsonPath("$.kinds[0].versions[0].status").value("PLANNED"));
+        mvc.perform(get("/api/legal/pending").cookie(dirA)).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(doc)).andExpect(jsonPath("$[0].blocking").value(false));
+
+        // qotgan qoralama: API — 404/409, bazada — trigger
+        mvc.perform(get("/api/platform/legal/drafts/" + draft).cookie(owner)).andExpect(status().isNotFound());
+        draftUpdate(owner, draft, "{\"version\":\"2.3\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("legal.draftPublished"));
+        mvc.perform(delete("/api/platform/legal/drafts/" + draft).with(csrf()).cookie(owner)).andExpect(status().isConflict());
+        mvc.perform(post("/api/platform/legal/drafts/" + draft + "/publish").with(csrf()).cookie(owner)).andExpect(status().isConflict());
+        assertThatThrownBy(() -> jdbc.sql("UPDATE platform.legal_draft SET version = '9.9' WHERE id = :id").param("id", draft).update())
+                .hasStackTraceContaining("eʼlon qilingan qoralama");
+        assertThatThrownBy(() -> jdbc.sql("DELETE FROM platform.legal_draft WHERE id = :id").param("id", draft).update())
+                .hasStackTraceContaining("eʼlon qilingan qoralama");
+
+        // yangi qoralama — oʻchirsa boʻladi
+        long second = id(draftCreate(owner, "{\"kind\":\"OFFER\",\"version\":\"2.3\"}"));
+        mvc.perform(delete("/api/platform/legal/drafts/" + second).with(csrf()).cookie(owner)).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/legal/drafts/" + second).cookie(owner)).andExpect(status().isNotFound());
+
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalPublish' AND details ->> 'draft' = :d")
+                .param("d", String.valueOf(draft)).query(Long.class).single()).isOne();
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalDraftSave' AND details ->> 'draft' = :d")
+                .param("d", String.valueOf(draft)).query(Long.class).single()).isEqualTo(3L);
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalDraftDelete' AND details ->> 'draft' = :d")
+                .param("d", String.valueOf(second)).query(Long.class).single()).isOne();
+    }
+
+    /** SA6-6b: «Qabul qilmaganlar» — kompaniya administratori ismi va oxirgi kirishi; administrator boʻlmagan xodim hisobga olinmaydi. */
+    @Test
+    void notAcceptedShowsAdminNameAndLastLogin() throws Exception {
+        Tenant a = company();
+        Tenant b = company();
+        login(employee(a, "DIRECTOR")).andExpect(status().isOk());
+        login(employee(a, "ACCOUNTANT")).andExpect(status().isOk());
+        employee(b, "ACCOUNTANT"); // B da administrator yoʻq
+        Cookie owner = staff("sa-lg-egasi", "OWNER");
+        long id = id(publish(owner, "OFFER", "2.2", today().plusDays(30)));
+
+        mvc.perform(get("/api/platform/legal/" + id + "/not-accepted").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.companyId == " + a.companyId() + ")].adminName").value(contains("Jasur Toshmatov")))
+                .andExpect(jsonPath("$[?(@.companyId == " + a.companyId() + ")].adminLastLoginAt").value(everyItem(notNullValue())))
+                .andExpect(jsonPath("$[?(@.companyId == " + b.companyId() + ")].companyId").value(contains((int) b.companyId())))
+                .andExpect(jsonPath("$[?(@.companyId == " + b.companyId() + ")].adminName").value(everyItem(nullValue())));
+    }
+
+    /** SA6-6b: yangi kompaniya ustasi — amaldagi versiyalar majburiy, kompaniya nomidan qabul qilinadi (Direktor), auditda. */
+    @Test
+    void onboardingAcceptsCurrentVersions() throws Exception {
+        Cookie owner = staff("sa-lg-egasi", "OWNER");
+        Cookie sales = staff("sa-lg-sotuv", "SALES");
+        long account = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-lg-egasi'").query(Long.class).single();
+        long archived = doc(account, "1.0", today().minusDays(20));
+        long current = doc(account, "1.1", today().minusDays(5));
+        long planned = id(publish(owner, "OFFER", "2.0", today().plusDays(35)));
+
+        // Sotuv kompaniya yaratadi — amaldagi versiyalarni koʻradi (faqat amaldagi)
+        mvc.perform(get("/api/platform/legal/current").cookie(sales)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(current))
+                .andExpect(jsonPath("$[0].version").value("1.1"));
+
+        String tin = String.valueOf(300000000L + (System.nanoTime() % 99999999L));
+        long before = jdbc.sql("SELECT count(*) FROM platform.company").query(Long.class).single();
+        createCompany(sales, tin, null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("legal.onboardingRequired"));
+        createCompany(sales, tin, List.of(planned)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("legal.onboardingStale"));
+        createCompany(sales, tin, List.of(current, archived)).andExpect(status().isConflict());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.company").query(Long.class).single()).isEqualTo(before);
+
+        long company = id(createCompany(sales, tin, List.of(current)));
+        record Acc(long document, long employee, String name) {}
+        List<Acc> acc = jdbc.sql("SELECT document_id, employee_id, full_name FROM platform.legal_acceptance WHERE company_id = :c")
+                .param("c", company).query((rs, n) -> new Acc(rs.getLong(1), rs.getLong(2), rs.getString(3))).list();
+        assertThat(acc).hasSize(1);
+        assertThat(acc.get(0).document()).isEqualTo(current);
+        assertThat(acc.get(0).name()).isEqualTo("Direktor");
+        Tenant t = new Tenant(company, Tenant.schemaFor(company));
+        long director = TenantContext.callAs(t, () -> jdbc.sql("SELECT id FROM employee WHERE login = :l").param("l", "direktor" + company)
+                .query(Long.class).single());
+        assertThat(acc.get(0).employee()).isEqualTo(director);
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalAccept' AND company_id = :c
+                          AND details ->> 'onboarding' = 'true' AND account_id IS NOT NULL""")
+                .param("c", company).query(Long.class).single()).isOne();
+
+        // amaldagi — qabul qilingan; rejalashtirilgan — hali kutilmoqda (bloklamaydi)
+        mvc.perform(get("/api/platform/legal/" + current + "/not-accepted").cookie(owner))
+                .andExpect(jsonPath("$[?(@.companyId == " + company + ")]").doesNotExist());
+        mvc.perform(get("/api/platform/legal/" + planned + "/not-accepted").cookie(owner))
+                .andExpect(jsonPath("$[?(@.companyId == " + company + ")]").exists());
+    }
+
+    /** SA6-6b: PDF — Egasi (oʻzbekcha / ruscha), Sotuv (ustada), ERP foydalanuvchisi (oʻz tilida); ruxsatsiz — 403, yoʻq versiya — 404. */
+    @Test
+    void pdfDownload() throws Exception {
+        Tenant a = company();
+        Cookie accountant = cookie(login(employee(a, "ACCOUNTANT")).andExpect(status().isOk()).andReturn());
+        Cookie sales = staff("sa-lg-sotuv", "SALES");
+        Cookie support = staff("sa-lg-yordam", "SUPPORT");
+        Cookie owner = staff("sa-lg-egasi", "OWNER");
+        long id = id(publish(owner, "OFFER", "2.2", today().plusDays(30)));
+
+        MvcResult r = mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(owner)).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", containsString("oferta-2.2.pdf"))).andReturn();
+        assertThat(new String(r.getResponse().getContentAsByteArray(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        mvc.perform(get("/api/platform/legal/" + id + "/pdf").param("lang", "ru").cookie(owner)).andExpect(status().isOk());
+        // Sotuv — ustada mijozni tanishtirish uchun ochadi; Qoʻllab-quvvatlash — yopiq
+        mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(sales)).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/legal/current").cookie(support)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/platform/legal/999999999/pdf").cookie(owner)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/legal/" + id + "/pdf").cookie(accountant)).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+    }
+
+    private ResultActions draftCreate(Cookie c, String json) throws Exception {
+        return mvc.perform(post("/api/platform/legal/drafts").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private ResultActions draftUpdate(Cookie c, long id, String json) throws Exception {
+        return mvc.perform(put("/api/platform/legal/drafts/" + id).with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private ResultActions createCompany(Cookie c, String tin, List<Long> legal) throws Exception {
+        return mvc.perform(post("/api/platform/companies").with(csrf()).cookie(c).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Usta " + tin + "\",\"tin\":\"" + tin + "\",\"industry\":\"PHARMA\",\"directorName\":\"Direktor\","
+                        + "\"tariff\":\"START\",\"trialDays\":14" + (legal == null ? "" : ",\"legalAccepted\":" + legal) + "}"));
     }
 
     /** Kuchga kirgan (oʻtmishdagi) OFFER versiyasi — eʼlon qoidasini chetlab, toʻgʻridan-toʻgʻri bazaga. */

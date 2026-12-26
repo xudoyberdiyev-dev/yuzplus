@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { submitLogin } from "./login";
 
 /**
  * Birinchi ishga tushirish (SPEC 2): CEO env hisobi bilan kiradi → parolni almashtiradi → sozlash ustasi
@@ -18,13 +19,6 @@ const OPERATOR_PASSWORD = "Operator-parol-2026";
 function field(page: Page | Locator, label: string) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return page.getByLabel(new RegExp(`^${escaped}\\s*\\*?$`));
-}
-
-async function login(page: Page, login: string, password: string) {
-  await page.goto("/login");
-  await field(page, "Login").fill(login);
-  await field(page, "Parol").fill(password);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
 }
 
 /** Vaqtinchalik parol login sahifasidan xotirada — «Joriy parol» soʻralmaydi (prototip «Yangi parol oʻrnating»). */
@@ -48,10 +42,10 @@ async function choose(page: Page, label: string, option: RegExp) {
 }
 
 test("CEO: birinchi kirish, sozlash ustasi, xodim qoʻshish", async ({ page }) => {
-  await login(page, CEO_LOGIN, "notogri-parol");
+  await submitLogin(page, CEO_LOGIN, "notogri-parol");
   await expect(page.getByText("Login yoki parol notoʻgʻri")).toBeVisible();
 
-  await login(page, CEO_LOGIN, CEO_INITIAL);
+  await submitLogin(page, CEO_LOGIN, CEO_INITIAL);
   await changePassword(page, CEO_INITIAL, CEO_PASSWORD);
   // Kompaniya sozlanmagan — Direktor avtomatik sozlash ustasiga o'tkaziladi (egasi talabi 08.11)
   await expect(page).toHaveURL(/\/setup$/);
@@ -213,7 +207,7 @@ test("CEO: birinchi kirish, sozlash ustasi, xodim qoʻshish", async ({ page }) =
 });
 
 test("Operator: vaqtinchalik parol bilan kirish va almashtirish; Sozlamalar yopiq", async ({ page }) => {
-  await login(page, "operator.1", operatorTemp);
+  await submitLogin(page, "operator.1", operatorTemp);
   await changePassword(page, operatorTemp, OPERATOR_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("link", { name: "Sozlamalar" })).toHaveCount(0);
@@ -222,7 +216,7 @@ test("Operator: vaqtinchalik parol bilan kirish va almashtirish; Sozlamalar yopi
 });
 
 test("CEO: mahsulot qoʻshish va narx oʻrnatish (NO)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   // Mahsulot
@@ -316,7 +310,7 @@ test("CEO: mahsulot qoʻshish va narx oʻrnatish (NO)", async ({ page }) => {
 });
 
 test("CEO: Ctrl+K — mahsulot (kirillda), sahifa va NO hujjati", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.keyboard.press("Control+K");
   const input = page.getByRole("combobox", { name: "Qidirish" });
@@ -348,7 +342,7 @@ test("CEO: Ctrl+K — mahsulot (kirillda), sahifa va NO hujjati", async ({ page 
 });
 
 test("CEO: boshlangʻich qoldiq (BQ) → Qoldiqlar", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/opening");
@@ -386,7 +380,7 @@ test("CEO: boshlangʻich qoldiq (BQ) → Qoldiqlar", async ({ page }) => {
 });
 
 test("CEO: kirim — qoralama → qabul (kam keldi) → oʻtkazish → Qoldiqlar", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   // Yetkazib beruvchi
@@ -458,7 +452,7 @@ test("CEO: kirim — qoralama → qabul (kam keldi) → oʻtkazish → Qoldiqlar
 });
 
 test("CEO: buyurtma — mijoz, mahsulot, muammolar paneli, navbatga yuborish", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/customers");
@@ -527,7 +521,7 @@ test("CEO: buyurtma — mijoz, mahsulot, muammolar paneli, navbatga yuborish", a
     .context()
     .browser()!
     .newPage({ baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000" });
-  await login(marker, "marker.0", OPERATOR_TEMP);
+  await submitLogin(marker, "marker.0", OPERATOR_TEMP);
   await changePassword(marker, OPERATOR_TEMP, OPERATOR_PASSWORD);
   await expect(marker).toHaveURL(/\/$/);
   await marker.goto("/marking");
@@ -578,7 +572,7 @@ test("CEO: buyurtma — mijoz, mahsulot, muammolar paneli, navbatga yuborish", a
 });
 
 test("CEO: Kassa — kirim, katta chiqim tasdiqqa → tasdiqlash, kunni yopish", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/cash");
   await page.getByRole("button", { name: /^Filial:/ }).click();
@@ -628,7 +622,7 @@ test("CEO: Kassa — kirim, katta chiqim tasdiqqa → tasdiqlash, kunni yopish",
 });
 
 test("CEO: ombor koʻchirishi (OK) — qoralama → joʻnatish → qabul (kamomad bilan)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   // Filialda ikkinchi ombor
@@ -714,7 +708,7 @@ test("CEO: ombor koʻchirishi (OK) — qoralama → joʻnatish → qabul (kamoma
 });
 
 test("CEO: hisobdan chiqarish (HC) — shikastlangan tovar darhol oʻtkaziladi, tannarx bilan", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/write-offs");
@@ -744,7 +738,7 @@ test("CEO: hisobdan chiqarish (HC) — shikastlangan tovar darhol oʻtkaziladi, 
 });
 
 test("CEO: OK kamomadini hisobdan chiqarish (HC, qoldiq harakatisiz)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/warehouse-transfers");
@@ -763,7 +757,7 @@ test("CEO: OK kamomadini hisobdan chiqarish (HC, qoldiq harakatisiz)", async ({ 
 });
 
 test("CEO: inventarizatsiya (IN) — hujjat sahifasi: qoralama (avtosaqlash) → komissiya → sanoq ekrani → bekor qilish", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/inventory-counts");
@@ -813,7 +807,7 @@ test("CEO: inventarizatsiya (IN) — hujjat sahifasi: qoralama (avtosaqlash) →
 });
 
 test("CEO: YB ga qaytarish (QY) — kirim partiyasi darhol qaytariladi, qarz kamayadi", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/supplier-returns");
@@ -849,7 +843,7 @@ test("CEO: YB ga qaytarish (QY) — kirim partiyasi darhol qaytariladi, qarz kam
 });
 
 test("CEO: filiallararo savdo (FS) — ikkinchi filial, joʻnatish (HF, tannarx) → xaridor qabul qiladi", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   // Ikkinchi filial va uning ombori
@@ -901,7 +895,7 @@ test("CEO: filiallararo savdo (FS) — ikkinchi filial, joʻnatish (HF, tannarx)
 });
 
 test("CEO: FS kamomadi — topildi, sotuvchiga qaytariladi (qarz kamayadi)", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/branch-sales/new");
@@ -931,7 +925,7 @@ test("CEO: FS kamomadi — topildi, sotuvchiga qaytariladi (qarz kamayadi)", asy
 });
 
 test("CEO: Kompaniya — tizim holati va nomni tahrirlash", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/company");
   await expect(page.getByRole("heading", { name: "Kompaniya", level: 1 })).toBeVisible();
@@ -947,7 +941,7 @@ test("CEO: Kompaniya — tizim holati va nomni tahrirlash", async ({ page }) => 
 });
 
 test("CEO: Sozlamalar — chegarani oʻzgartirish (tasdiq oynasi, audit), QQS tarixi, hujjat raqamlari", async ({ page }) => {
-  await login(page, CEO_LOGIN, CEO_PASSWORD);
+  await submitLogin(page, CEO_LOGIN, CEO_PASSWORD);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "Sozlamalar", level: 1 })).toBeVisible();

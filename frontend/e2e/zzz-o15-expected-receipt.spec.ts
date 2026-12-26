@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { loginAs } from "./login";
 
 /**
  * O15 (egasi 17.11.2026): kutilayotgan kirim (yuk xati) → tasdiqlanganda qarz darhol yoziladi, tovar «Yoʻlda» →
@@ -25,11 +26,7 @@ const today = () => {
 };
 
 test("O15: KK → tasdiq (qarz darhol, Yoʻlda) → qabul qilish — kirim qoralamasi", async ({ page }) => {
-  await page.goto("/login");
-  await field(page, "Login").fill(CEO_LOGIN);
-  await field(page, "Parol").fill(CEO_PASSWORD);
-  await page.getByRole("button", { name: "Kirish", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await loginAs(page, CEO_LOGIN, CEO_PASSWORD);
 
   await page.goto("/expected-receipts");
   await expect(page.getByRole("main").getByRole("heading", { name: /Kutilayotgan kirimlar/ })).toBeVisible();
