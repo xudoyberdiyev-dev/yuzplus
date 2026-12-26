@@ -51,6 +51,8 @@ class SecurityConfig {
             uz.yuzplus.shared.settings.SystemSettings settings,
             java.time.Clock clock,
             uz.yuzplus.shared.feature.Features features,
+            uz.yuzplus.identity.company.MaintenanceGate maintenance,
+            org.springframework.web.servlet.LocaleResolver locales,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
             throws Exception {
         http.securityContext(c -> c.securityContextRepository(contextRepository))
@@ -92,6 +94,8 @@ class SecurityConfig {
                                 ex instanceof CsrfException
                                         ? YuzplusException.forbidden("auth.csrf")
                                         : YuzplusException.forbidden("auth.forbidden"))))
+                // SA6-5: texnik ishlar — CSRF va barcha autentifikatsiya filtrlaridan oldin (sessiya / mobil token / ekran kaliti chetlab oʻtmaydi)
+                .addFilterBefore(new MaintenanceFilter(maintenance, locales, resolver), org.springframework.security.web.csrf.CsrfFilter.class)
                 .addFilterBefore(new MobileTokenFilter(mobileTokens, resolver, platformDirectory, features), BasicAuthenticationFilter.class)
                 // TVM-1: televizor ekrani kaliti — faqat /api/screen/** (CSRF: faqat GET)
                 .addFilterBefore(new ScreenKeyFilter(screenKeys, resolver, platformDirectory, features), BasicAuthenticationFilter.class)

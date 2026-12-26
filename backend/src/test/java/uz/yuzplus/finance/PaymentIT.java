@@ -628,4 +628,93 @@ class PaymentIT {
         upload(p2, cashier, "c.png", "image/png", PNG).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("payment.receiptLocked"));
     }
+
+    private long employeeOf(String role, long branch) {
+        return jdbc.sql("SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = :r AND e.branch_id = :b ORDER BY e.id LIMIT 1")
+                .param("r", role).param("b", branch).query(Long.class).single();
+    }
+
+    private void advance(long branch, long customer, long docId, String amount) {
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', CAST(:a AS NUMERIC), 'MT', :i, :n)""")
+                .param("b", branch).param("c", customer).param("a", amount).param("i", docId).param("n", "MT-TST-" + docId)
+                .update();
+    }
+
+    /**
+     * OK2: {@code clients.zoneOnly} operator — avansni hisobga olish (roʻyxat, ochish, oldindan koʻrish, tuzish, bekor qilish) va mijoz
+     * ochiq qarzlari/avansi faqat oʻz zonasidagi mijozlar boʻyicha; zonasi yoʻq operator — hech narsa; Direktor — hammasi.
+     */
+    @Test
+    void zoneRestrictedOperatorSeesOnlyOwnZoneAdvanceOffsets() throws Exception {
+        long b = branch();
+        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Oʻz zona " + sfx).query(Long.class).single();
+        long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Begona zona " + sfx).query(Long.class).single();
+        long cIn = customer();
+        long cOut = customer();
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", cIn).param("b", b).param("z", own).update();
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", cOut).param("b", b).param("z", foreign).update();
+        long doc = 9_900_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        advance(b, cIn, doc + 1, "-500.00");
+        advance(b, cOut, doc + 2, "-500.00");
+        debt(b, cIn, doc + 3, "1000.00", today().minusDays(3));
+        debt(b, cOut, doc + 4, "1000.00", today().minusDays(3));
+        Cookie dir = loginAs("DIRECTOR", b);
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_AH", "OPERATOR", "clients.zoneOnly", "payments.view", "payments.mt",
+                "payments.cancel");
+        Cookie op = loginAs(zoneRole, b);
+        long opId = employeeOf(zoneRole, b);
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :e)""")
+                .param("z", own).param("e", opId)
+                .update();
+        Cookie noZone = loginAs(zoneRole, b);
+        String body = "{\"branchId\":" + b + ",\"counterpartyId\":%d}";
+
+        // Oʻz zonasi — oldindan koʻrish, ochiq qarzlar, tuzish
+        mvc.perform(get("/api/advance-offsets/customer/preview").param("branchId", "" + b).param("counterpartyId", "" + cIn).cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value("500.00"));
+        mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + b).param("customerId", "" + cIn).cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.advance").value("500.00"));
+        long ahIn = id(send(post("/api/advance-offsets/customer"), op, body.formatted(cIn)).andExpect(status().isCreated()).andReturn());
+        // Begona zona — 404, hech narsa yozilmaydi
+        mvc.perform(get("/api/advance-offsets/customer/preview").param("branchId", "" + b).param("counterpartyId", "" + cOut).cookie(op))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + b).param("customerId", "" + cOut).cookie(op))
+                .andExpect(status().isNotFound());
+        send(post("/api/advance-offsets/customer"), op, body.formatted(cOut)).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT count(*) FROM advance_offset WHERE counterparty_id = :c").param("c", cOut).query(Long.class).single()).isZero();
+        long ahOut = id(send(post("/api/advance-offsets/customer"), dir, body.formatted(cOut)).andExpect(status().isCreated()).andReturn());
+
+        // Roʻyxat va ochish
+        mvc.perform(get("/api/advance-offsets/customer").param("branchId", "" + b).cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(ahIn));
+        mvc.perform(get("/api/advance-offsets/" + ahIn).cookie(op)).andExpect(status().isOk());
+        mvc.perform(get("/api/advance-offsets/" + ahOut).cookie(op)).andExpect(status().isNotFound());
+        send(post("/api/advance-offsets/" + ahOut + "/cancel"), op, "{\"reason\":\"Xato\"}").andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT status FROM advance_offset WHERE id = :i").param("i", ahOut).query(String.class).single()).isNotEqualTo("CANCELLED");
+
+        // Zonasi yoʻq operator
+        mvc.perform(get("/api/advance-offsets/customer").param("branchId", "" + b).cookie(noZone)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/advance-offsets/" + ahIn).cookie(noZone)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + b).param("customerId", "" + cIn).cookie(noZone))
+                .andExpect(status().isNotFound());
+
+        // Direktor — hammasi
+        mvc.perform(get("/api/advance-offsets/customer").param("branchId", "" + b).cookie(dir)).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/advance-offsets/" + ahIn).cookie(dir)).andExpect(status().isOk());
+        mvc.perform(get("/api/payments/customer/open-docs").param("branchId", "" + b).param("customerId", "" + cOut).cookie(dir))
+                .andExpect(status().isOk());
+    }
 }

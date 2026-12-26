@@ -172,8 +172,8 @@ class CounterpartyOverviewIT {
                 .andExpect(jsonPath(row + ".inScope").value(contains(false)))
                 .andExpect(jsonPath(row + ".debt").value(contains("0.00")));
 
-        // Filial xodimi boshqa filialni so'rasa ham — faqat o'z filiali
-        Cookie operator = loginAs("OPERATOR", b2);
+        // Filial xodimi boshqa filialni so'rasa ham — faqat o'z filiali (OK2: zona cheklovisiz filial roli; OPERATOR da clients.zoneOnly)
+        Cookie operator = loginAs("BRANCH_MANAGER", b2);
         mvc.perform(get("/api/counterparties/overview").param("role", "CUSTOMER").param("branchId", String.valueOf(b1)).cookie(operator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(row + ".inScope").value(contains(false)))
@@ -437,5 +437,55 @@ class CounterpartyOverviewIT {
         Cookie operator = loginAs("OPERATOR", b1);
         mvc.perform(get(prods).cookie(operator)).andExpect(status().isForbidden());
         mvc.perform(get(prods).param("days", "0").cookie(director)).andExpect(status().isBadRequest());
+    }
+
+    /** OK2: {@code clients.zoneOnly} operator mijozlar sharhida faqat oʻz zonasidagi mijozlarni (qarzi bilan) koʻradi. */
+    @Test
+    void zoneRestrictedOperatorSeesOnlyOwnZoneCustomers() throws Exception {
+        long b = branch();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Tashkent"));
+        String sfx = UUID.randomUUID().toString().substring(0, 6);
+        long own = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Oʻz zona " + sfx).query(Long.class).single();
+        long foreign = jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", "Begona zona " + sfx).query(Long.class).single();
+        long[] ids = new long[3];
+        Long[] zones = {own, foreign, null};
+        for (int k = 0; k < 3; k++) {
+            String t = tin();
+            ids[k] = jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false) RETURNING id")
+                    .param("t", t).param("n", "Zona Klinika " + t).query(Long.class).single();
+            jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                    .param("c", ids[k]).param("b", b).param("z", zones[k]).update();
+            ledger(b, ids[k], "1000.00", today.minusDays(5), 830_000_000L + ids[k] * 10);
+        }
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_OVERVIEW", "OPERATOR", "clients.zoneOnly", "clients.view");
+        Cookie op = loginAs(zoneRole, b);
+        long opId = jdbc.sql("""
+                SELECT e.id FROM employee e JOIN role r ON r.id = e.role_id WHERE r.code = :r AND e.branch_id = :b ORDER BY e.id DESC LIMIT 1""")
+                .param("r", zoneRole).param("b", b).query(Long.class).single();
+        long boss = jdbc.sql("SELECT max(id) FROM employee").query(Long.class).single();
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :by)""")
+                .param("z", own).param("e", opId).param("by", boss)
+                .update();
+
+        String in = "$.items[?(@.id == " + ids[0] + ")]";
+        String out = "$.items[?(@.id == " + ids[1] + ")]";
+        String none = "$.items[?(@.id == " + ids[2] + ")]";
+        mvc.perform(get("/api/counterparties/overview").param("role", "CUSTOMER").cookie(op))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(in + ".debt").value(contains("1000.00")))
+                .andExpect(jsonPath(out).isEmpty())
+                .andExpect(jsonPath(none).isEmpty());
+
+        // Zona cheklovisiz rol — oʻzgarishsiz: hammasi
+        Cookie manager = loginAs("BRANCH_MANAGER", b);
+        mvc.perform(get("/api/counterparties/overview").param("role", "CUSTOMER").cookie(manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(in + ".debt").value(contains("1000.00")))
+                .andExpect(jsonPath(out + ".debt").value(contains("1000.00")))
+                .andExpect(jsonPath(none + ".debt").value(contains("1000.00")));
     }
 }

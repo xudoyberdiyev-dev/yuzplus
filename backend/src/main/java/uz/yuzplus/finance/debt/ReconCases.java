@@ -15,6 +15,7 @@ import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
+import uz.yuzplus.shared.security.ClientZoneScope;
 
 /**
  * V2-M4-6 (1-qism): akt sverka eʼtirozi → «ochiq ish». Mijoz bilan akt «Farq bor» boʻlganda ish ochiladi (kim, qachon, bizdagi va
@@ -48,10 +49,12 @@ class ReconCases {
 
     private final JdbcClient jdbc;
     private final AuditLog audit;
+    private final ClientZoneScope zoneScope;
 
-    ReconCases(JdbcClient jdbc, AuditLog audit) {
+    ReconCases(JdbcClient jdbc, AuditLog audit, ClientZoneScope zoneScope) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.zoneScope = zoneScope;
     }
 
     /** Akt «Farq bor» boʻldi: ochiq ish boʻlmasa — ochiladi (akt holati bilan bitta tranzaksiyada). */
@@ -90,11 +93,14 @@ class ReconCases {
             throw YuzplusException.notFound("error.notFound");
         }
         Long scope = branchId != null || actor.allBranches() ? branchId : actor.branchId();
+        // OK2: zona cheklovi — faqat oʻz zonasidagi mijozlar eʼtirozlari
+        Long zoneOp = zoneScope.restrictedOperator().orElse(null);
         return jdbc.sql(SELECT + """
-                WHERE (CAST(:b AS BIGINT) IS NULL OR k.branch_id = :b) AND (CAST(:s AS VARCHAR) IS NULL OR k.status = :s)
+                WHERE (CAST(:b AS BIGINT) IS NULL OR k.branch_id = :b) AND (CAST(:s AS VARCHAR) IS NULL OR k.status = :s)%s
                 ORDER BY k.status, k.opened_at, k.id
-                LIMIT 500""")
+                LIMIT 500""".formatted(zoneOp == null ? "" : " AND " + ClientZoneScope.predicate("k.counterparty_id")))
                 .param("b", scope)
+                .param(ClientZoneScope.PARAM, zoneOp)
                 .param("s", status == null ? null : status.name())
                 .query((rs, n) -> row(rs))
                 .list()
@@ -107,7 +113,7 @@ class ReconCases {
     @Transactional
     ReconCase resolve(Actor actor, long id, String resolution) {
         ReconCase k = jdbc.sql(SELECT + " WHERE k.id = :i FOR UPDATE OF k").param("i", id).query((rs, n) -> row(rs)).optional()
-                .filter(x -> actor.canAccessBranch(x.branchId()))
+                .filter(x -> actor.canAccessBranch(x.branchId()) && zoneScope.visible(x.customerId())) // OK2
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
         String text = resolution == null || resolution.isBlank() ? null : resolution.strip();
         if (text == null) {

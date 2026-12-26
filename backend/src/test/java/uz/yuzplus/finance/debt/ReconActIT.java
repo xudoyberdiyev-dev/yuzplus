@@ -300,4 +300,167 @@ class ReconActIT {
             assertThat(letter).isFalse();
         }
     }
+
+    private long zone(long b, String name) {
+        return jdbc.sql("INSERT INTO sales_zone (branch_id, name) VALUES (:b, :n) RETURNING id").param("b", b)
+                .param("n", name + " " + UUID.randomUUID().toString().substring(0, 6)).query(Long.class).single();
+    }
+
+    private void inZone(long c, long b, long z) {
+        jdbc.sql("INSERT INTO counterparty_branch_terms (counterparty_id, branch_id, sales_zone_id) VALUES (:c, :b, :z)")
+                .param("c", c).param("b", b).param("z", z).update();
+    }
+
+    private void assignZone(long z, long employee, long by) {
+        jdbc.sql("""
+                INSERT INTO sales_zone_operator (zone_id, kind, employee_id, valid_from, created_by)
+                VALUES (:z, 'OWNER', :e, CURRENT_DATE - 1, :by)""")
+                .param("z", z).param("e", employee).param("by", by)
+                .update();
+    }
+
+    private long act(Cookie who, long c, long b) throws Exception {
+        LocalDate t = today();
+        MvcResult r = mvc.perform(post("/api/reconciliations").with(csrf()).cookie(who).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"CUSTOMER\",\"counterpartyId\":" + c + ",\"branchId\":" + b + ",\"from\":\"" + t.withDayOfMonth(1)
+                                + "\",\"to\":\"" + t + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.head.id")).longValue();
+    }
+
+    private void diff(Cookie who, long id) throws Exception {
+        mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(who).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SENT\"}")).andExpect(status().isOk());
+        mvc.perform(post("/api/reconciliations/" + id + "/status").with(csrf()).cookie(who).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"DIFF\",\"theirBalance\":\"1.00\",\"note\":\"Farq\"}")).andExpect(status().isOk());
+    }
+
+    /**
+     * OK2: {@code clients.zoneOnly} operator — akt sverka (roʻyxat, ochish, PDF/Excel, tuzish, holat, oylik toʻplam) va eʼtirozlar faqat
+     * oʻz zonasidagi mijozlar boʻyicha; YB akti — oʻzgarishsiz; zonasi yoʻq operator — hech narsa; Direktor — hammasi.
+     */
+    @Test
+    void zoneRestrictedOperatorSeesOnlyOwnZoneActsAndCases() throws Exception {
+        long b = branch();
+        long own = zone(b, "Oʻz zona");
+        long foreign = zone(b, "Begona zona");
+        long cIn = party(false);
+        long cOut = party(false);
+        long cNone = party(false);
+        long sup = party(true);
+        inZone(cIn, b, own);
+        inZone(cOut, b, foreign);
+        LocalDate t = today();
+        long doc = 9_700_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        entry(b, cIn, "CUSTOMER", "SV", doc + 1, "1000.00", t, null, null);
+        entry(b, cOut, "CUSTOMER", "SV", doc + 2, "2000.00", t, null, null);
+        entry(b, cNone, "CUSTOMER", "SV", doc + 3, "3000.00", t, null, null);
+        entry(b, sup, "SUPPLIER", "KR", doc + 4, "-700.00", null, null, null);
+
+        Session director = loginAs("DIRECTOR", b);
+        Cookie dir = director.cookie();
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_RECON", "OPERATOR", "clients.zoneOnly", "recon.view", "recon.create");
+        Session op = loginAs(zoneRole, b);
+        Cookie noZone = loginAs(zoneRole, b).cookie();
+        assignZone(own, op.id(), director.id());
+        Cookie s = op.cookie();
+
+        // Tuzish: oʻz zonasi — mumkin; begona / zonasiz mijozga — 404 (akt tuzilmaydi); YB akti — mumkin
+        long aIn = act(s, cIn, b);
+        for (long c : new long[] {cOut, cNone}) {
+            mvc.perform(post("/api/reconciliations").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"side\":\"CUSTOMER\",\"counterpartyId\":" + c + ",\"branchId\":" + b + ",\"from\":\"" + t.withDayOfMonth(1)
+                            + "\",\"to\":\"" + t + "\"}")).andExpect(status().isNotFound());
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM reconciliation_act WHERE counterparty_id IN (:a, :b)").param("a", cOut).param("b", cNone)
+                .query(Long.class).single()).isZero();
+        mvc.perform(post("/api/reconciliations").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"side\":\"SUPPLIER\",\"counterpartyId\":" + sup + ",\"branchId\":" + b + ",\"from\":\"" + t.withDayOfMonth(1)
+                        + "\",\"to\":\"" + t + "\"}")).andExpect(status().isCreated());
+        long aOut = act(dir, cOut, b);
+        diff(s, aIn);
+        diff(dir, aOut);
+
+        // Roʻyxat: oʻz zonasi mijozi + YB akti; begona — yoʻq
+        mvc.perform(get("/api/reconciliations").param("branchId", "" + b).cookie(s))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(2))
+                .andExpect(jsonPath("$.rows[?(@.counterpartyId == " + cOut + ")]").isEmpty())
+                .andExpect(jsonPath("$.rows[?(@.counterpartyId == " + cIn + ")]").isNotEmpty());
+        // Ochish / PDF / Excel / holat: begona akti — 404
+        mvc.perform(get("/api/reconciliations/" + aIn).cookie(s)).andExpect(status().isOk());
+        mvc.perform(get("/api/reconciliations/" + aIn + "/pdf").cookie(s)).andExpect(status().isOk());
+        mvc.perform(get("/api/reconciliations/" + aOut).cookie(s)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/reconciliations/" + aOut + "/pdf").cookie(s)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/reconciliations/" + aOut + "/xlsx").cookie(s)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/reconciliations/" + aOut + "/status").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SIGNED\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT status FROM reconciliation_act WHERE id = :i").param("i", aOut).query(String.class).single()).isEqualTo("DIFF");
+
+        // Eʼtirozlar: faqat oʻz zonasi; begonasini yopib boʻlmaydi
+        long kIn = jdbc.sql("SELECT id FROM recon_case WHERE act_id = :a").param("a", aIn).query(Long.class).single();
+        long kOut = jdbc.sql("SELECT id FROM recon_case WHERE act_id = :a").param("a", aOut).query(Long.class).single();
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).cookie(s))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(kIn));
+        mvc.perform(post("/api/recon-cases/" + kOut + "/resolve").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolution\":\"Hal qilindi\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT status FROM recon_case WHERE id = :i").param("i", kOut).query(String.class).single()).isEqualTo("OPEN");
+        mvc.perform(post("/api/recon-cases/" + kIn + "/resolve").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"resolution\":\"Hal qilindi\"}")).andExpect(status().isOk());
+
+        // Zonasi yoʻq operator: mijoz aktlari ham, eʼtirozlar ham yoʻq; faqat YB akti
+        mvc.perform(get("/api/reconciliations").param("branchId", "" + b).cookie(noZone))
+                .andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.rows[0].side").value("SUPPLIER"));
+        mvc.perform(get("/api/reconciliations/" + aIn).cookie(noZone)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).cookie(noZone)).andExpect(jsonPath("$.length()").value(0));
+
+        // Direktor — hammasi
+        mvc.perform(get("/api/reconciliations").param("branchId", "" + b).cookie(dir)).andExpect(jsonPath("$.rows.length()").value(3));
+        mvc.perform(get("/api/reconciliations/" + aIn).cookie(dir)).andExpect(status().isOk());
+        mvc.perform(get("/api/recon-cases").param("branchId", "" + b).cookie(dir)).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    /** OK2: oylik toʻplam — zona cheklovli operatorda faqat oʻz zonasidagi mijozlarga akt tuziladi; Direktor — qolganlariga. */
+    @Test
+    void monthlyBatchRespectsOperatorZone() throws Exception {
+        long b = branch();
+        long own = zone(b, "Oʻz zona");
+        long foreign = zone(b, "Begona zona");
+        long cIn = party(false);
+        long cOut = party(false);
+        long cNone = party(false);
+        inZone(cIn, b, own);
+        inZone(cOut, b, foreign);
+        LocalDate t = today();
+        long doc = 9_800_000L + ThreadLocalRandom.current().nextLong(9_000L) * 10;
+        entry(b, cIn, "CUSTOMER", "SV", doc + 1, "1000.00", t, null, null);
+        entry(b, cOut, "CUSTOMER", "SV", doc + 2, "2000.00", t, null, null);
+        entry(b, cNone, "CUSTOMER", "SV", doc + 3, "3000.00", t, null, null);
+        Session director = loginAs("DIRECTOR", b);
+        String zoneRole = uz.yuzplus.TestRoles.copy(jdbc, "T_OPERATOR_ZONE_RECON", "OPERATOR", "clients.zoneOnly", "recon.view", "recon.create");
+        Session op = loginAs(zoneRole, b);
+        Cookie noZone = loginAs(zoneRole, b).cookie();
+        assignZone(own, op.id(), director.id());
+        String body = "{\"branchId\":" + b + ",\"month\":\"" + t.toString().substring(0, 7) + "\"}";
+
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(noZone).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.skipped").value(0));
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(op.cookie()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.skipped").value(0));
+        assertThat(jdbc.sql("SELECT count(*) FROM reconciliation_act WHERE counterparty_id = :c").param("c", cIn).query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM reconciliation_act WHERE counterparty_id IN (:a, :b)").param("a", cOut).param("b", cNone)
+                .query(Long.class).single()).isZero();
+        mvc.perform(post("/api/reconciliations/batch").with(csrf()).cookie(director.cookie()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2))
+                .andExpect(jsonPath("$.skipped").value(1));
+    }
 }

@@ -9,6 +9,7 @@ test("login xatolari turlarga ajraladi", () => {
   assert.equal(loginErrorKind(429, "auth.locked"), "locked");
   assert.equal(loginErrorKind(401, "auth.badCredentialsLeft"), "credentials");
   assert.equal(loginErrorKind(400, "validation"), "credentials");
+  assert.equal(loginErrorKind(503, "maintenance.active"), "maintenance");
   assert.equal(loginErrorKind(502, undefined), "network");
   assert.equal(loginErrorKind(500, "error.unexpected"), "network");
 });

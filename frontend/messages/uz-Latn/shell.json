@@ -106,5 +106,8 @@
     "failed": "Muammo yuborilmadi",
     "networkFailed": "Server bilan aloqa yoʻq. Internetni tekshirib, qayta yuboring."
   },
-  "announcementClose": "Eʼlonni yopish"
+  "announcementClose": "Eʼlonni yopish",
+  "maintenanceTitle": "Tizimda texnik ishlar olib borilmoqda",
+  "maintenanceTitleRu": "В системе ведутся технические работы",
+  "maintenanceRetry": "Qayta urinish"
 }
