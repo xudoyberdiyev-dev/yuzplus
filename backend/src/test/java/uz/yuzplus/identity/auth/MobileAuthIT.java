@@ -7,7 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -197,6 +204,87 @@ class MobileAuthIT {
         mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone1)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + phone1)).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + phone2)).andExpect(status().isOk());
+    }
+
+    private boolean pushActive(String login) {
+        return jdbc.sql("SELECT bool_or(d.active) FROM device_token d JOIN employee e ON e.id = d.employee_id WHERE e.login = :l")
+                .param("l", login).query(Boolean.class).single();
+    }
+
+    @Test
+    void pushDevicesAreDisabledWhenLastAppSessionEnds() throws Exception {
+        String login = newEmployee("DRIVER", false);
+        String phone1 = token(login);
+        String phone2 = token(login);
+        jdbc.sql("INSERT INTO device_token (employee_id, token, platform) SELECT id, :t, 'ANDROID' FROM employee WHERE login = :l")
+                .param("t", "ExponentPushToken[" + UUID.randomUUID() + "]").param("l", login).update();
+        // Boshqa qurilma seansi qolsa — push ishlayveradi; oxirgisi yopilsa — oʻchadi
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone1)).andExpect(status().isNoContent());
+        assertThat(pushActive(login)).isTrue();
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone2)).andExpect(status().isNoContent());
+        assertThat(pushActive(login)).isFalse();
+    }
+
+    /** Eskirgan (30 kun ishlatilmagan, bekor qilinmagan) boshqa token «faol seans» sanalmaydi — push oʻchadi. */
+    @Test
+    void idleOtherTokenDoesNotKeepPushAliveOnLogout() throws Exception {
+        String login = newEmployee("DRIVER", false);
+        token(login); // eski qurilma — keyin eskiradi
+        jdbc.sql("""
+                UPDATE mobile_device_token SET last_used_at = now() - interval '31 days'
+                WHERE employee_id = (SELECT id FROM employee WHERE login = :l)""").param("l", login).update();
+        String phone = token(login);
+        jdbc.sql("INSERT INTO device_token (employee_id, token, platform) SELECT id, :t, 'ANDROID' FROM employee WHERE login = :l")
+                .param("t", "ExponentPushToken[" + UUID.randomUUID() + "]").param("l", login).update();
+        mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone)).andExpect(status().isNoContent());
+        assertThat(pushActive(login)).isFalse();
+    }
+
+    /** Ikki qurilmadan bir vaqtda chiqish: ikkalasi ham boshqasini «faol» deb koʻrib push yoqilgan qolmasin. */
+    @Test
+    void parallelLogoutFromTwoDevicesDisablesPush() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 5; i++) {
+                String login = newEmployee("DRIVER", false);
+                String phone1 = token(login);
+                String phone2 = token(login);
+                jdbc.sql("INSERT INTO device_token (employee_id, token, platform) SELECT id, :t, 'ANDROID' FROM employee WHERE login = :l")
+                        .param("t", "ExponentPushToken[" + UUID.randomUUID() + "]").param("l", login).update();
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<Integer>> done = new ArrayList<>();
+                for (String phone : List.of(phone1, phone2)) {
+                    done.add(pool.submit(() -> {
+                        start.await();
+                        return mvc.perform(post("/api/mobile/auth/logout").header("Authorization", "Bearer " + phone))
+                                .andReturn().getResponse().getStatus();
+                    }));
+                }
+                start.countDown();
+                for (Future<Integer> f : done) {
+                    assertThat(f.get(30, TimeUnit.SECONDS)).isEqualTo(204);
+                }
+                assertThat(pushActive(login)).isFalse();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void passwordEndpointRespectsDriverAppModule() throws Exception {
+        String temp = newEmployee("DRIVER", true);
+        jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'mod_driver_app'").update();
+        try {
+            mvc.perform(post("/api/mobile/auth/password").contentType(MediaType.APPLICATION_JSON)
+                            .content(passwordBody(temp, PASSWORD, "Yangi-parol-2026")))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("module.off"));
+            assertThat(jdbc.sql("SELECT must_change_password FROM employee WHERE login = :l").param("l", temp).query(Boolean.class).single())
+                    .isTrue();
+        } finally {
+            jdbc.sql("UPDATE company_feature SET enabled = true WHERE key = 'mod_driver_app'").update();
+        }
     }
 
     @Test

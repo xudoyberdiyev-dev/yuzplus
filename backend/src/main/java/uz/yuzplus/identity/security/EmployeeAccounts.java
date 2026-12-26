@@ -122,6 +122,7 @@ class EmployeeAccounts {
                 WHERE employee_id = :id AND revoked_at IS NULL""")
                 .param("id", id)
                 .update();
+        jdbc.sql("UPDATE device_token SET active = false WHERE employee_id = :id AND active").param("id", id).update();
         jdbc.sql("DELETE FROM employee_telegram WHERE employee_id = :id").param("id", id).update();
         jdbc.sql("DELETE FROM telegram_link_code WHERE employee_id = :id").param("id", id).update();
         // parol hamma kompaniyada bitta — boshqa kompaniyalardagi tokenlar ham (xodimning oʻzi: platforma darajasida)
