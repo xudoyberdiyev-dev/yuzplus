@@ -11,6 +11,6 @@ describe("platforma 404", () => {
   it("oʻzbekcha «topilmadi» holati va qaytish havolasi", () => {
     render(<AdminNotFound />);
     expect(screen.getByRole("heading", { name: "Sahifa topilmadi" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Kompaniyalarga qaytish" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Kompaniyalarga qaytish" })).toHaveAttribute("href", "/admin/companies");
   });
 });

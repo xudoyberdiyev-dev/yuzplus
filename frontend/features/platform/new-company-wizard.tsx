@@ -201,7 +201,7 @@ export function NewCompanyWizard() {
 
   function exit() {
     if (dirty && !created) setExiting(true);
-    else router.push("/admin");
+    else router.push("/admin/companies");
   }
 
   /** Xato matni: i18n kaliti (mahalliy tekshiruv) yoki server matni. */
@@ -218,11 +218,11 @@ export function NewCompanyWizard() {
   const loading = me.isPending || (allowed && (tariffs.isPending || companies.isPending));
 
   return (
-    <PlatformPage login={me.data?.login} active="companies">
+    <PlatformPage login={me.data?.login} active="companies" title={t("newCompany")}>
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
         <div className="flex flex-wrap items-center gap-[12px]">
           <Link
-            href="/admin"
+            href="/admin/companies"
             onClick={(e) => {
               e.preventDefault();
               exit();
@@ -556,7 +556,7 @@ export function NewCompanyWizard() {
         title={t("wzExitTitle")}
         tone="danger"
         size="sm"
-        primaryAction={{ label: t("wzExit"), onClick: () => router.push("/admin") }}
+        primaryAction={{ label: t("wzExit"), onClick: () => router.push("/admin/companies") }}
         secondaryAction={{ label: t("back"), onClick: () => setExiting(false) }}
       >
         <p className="text-body text-text-secondary">{t("wzExitText")}</p>

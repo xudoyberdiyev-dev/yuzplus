@@ -53,7 +53,7 @@ function UsageCell({ used, limit }: { used: number | null | undefined; limit: nu
  * Super admin: kompaniyalar roʻyxati (design/superadmin «Kompaniyalar», SA0 minimal).
  * Faqat umumiy holat — xodimlar soni va oxirgi faollik; kompaniya ichidagi maʼlumot koʻrinmaydi.
  */
-export function CompaniesScreen() {
+export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string } = {}) {
   const t = useTranslations("platform");
   const router = useRouter();
   const me = usePlatformMe();
@@ -68,7 +68,7 @@ export function CompaniesScreen() {
   const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
-  const [filter, setFilter] = useState<CompanyFilter>(EMPTY_COMPANY_FILTER);
+  const [filter, setFilter] = useState<CompanyFilter>({ ...EMPTY_COMPANY_FILTER, query: initialQuery });
   const shown = useMemo(() => filterCompanies(companies.data?.companies ?? [], filter), [companies.data, filter]);
   const statusOptions = [
     { value: "ACTIVE", label: t("statusActive") },

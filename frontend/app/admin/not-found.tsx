@@ -21,7 +21,7 @@ export default function AdminNotFound() {
             title={t("nfTitle")}
             description={t("nfBody")}
             action={
-              <Link href="/admin" className="inline-flex items-center gap-[6px] text-table font-medium text-link hover:underline">
+              <Link href="/admin/companies" className="inline-flex items-center gap-[6px] text-table font-medium text-link hover:underline">
                 <Icon icon={ArrowLeft} size={16} />
                 {t("nfBack")}
               </Link>
