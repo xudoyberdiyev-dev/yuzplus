@@ -174,7 +174,7 @@ class TelegramApprovalIT {
     }
 
     private void start(long chat, String code) throws Exception {
-        webhook("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + chat + "},\"from\":{\"id\":" + chat
+        webhook("{\"update_id\":1,\"message\":{\"message_id\":1,\"chat\":{\"id\":" + chat + ",\"type\":\"private\"},\"from\":{\"id\":" + chat
                 + ",\"username\":\"u" + chat + "\"},\"text\":\"/start " + code + "\"}}");
     }
 

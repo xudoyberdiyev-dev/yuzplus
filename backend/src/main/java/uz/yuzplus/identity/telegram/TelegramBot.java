@@ -33,8 +33,16 @@ class TelegramBot {
     private final String token;
     private final JsonMapper json;
 
+    /** Bot API token koʻrinishi: {@code <raqamli id>:<maxfiy qism>}. */
+    private static final java.util.regex.Pattern TOKEN_FORMAT = java.util.regex.Pattern.compile("^\\d{5,}:[A-Za-z0-9_-]{30,}$");
+
     TelegramBot(@Value("${yuzplus.telegram.bot-token:}") String token, JsonMapper json) {
-        this.token = token == null ? "" : token.strip();
+        String t = token == null ? "" : token.strip();
+        if (!t.isEmpty() && !TOKEN_FORMAT.matcher(t).matches()) {
+            log.warn("Telegram bot tokeni notoʻgʻri koʻrinishda — bot oʻchiq. YUZPLUS_TELEGRAM_BOT_TOKEN qiymatini tekshiring.");
+            t = "";
+        }
+        this.token = t;
         this.json = json;
     }
 
@@ -88,8 +96,9 @@ class TelegramBot {
                 }
                 return Optional.of(json.readTree(r.body()));
             }
-        } catch (IOException e) {
-            log.warn("Telegram {}: {}", method, e.getMessage());
+        } catch (IOException | IllegalArgumentException e) {
+            // Xato matnida soʻrov manzili (token bilan) boʻlishi mumkin — logga faqat metod va xato turi.
+            log.warn("Telegram {}: {}", method, e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
