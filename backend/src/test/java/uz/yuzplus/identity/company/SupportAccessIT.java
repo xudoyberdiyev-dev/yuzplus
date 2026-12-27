@@ -318,7 +318,7 @@ class SupportAccessIT {
         mvc.perform(get("/api/support/tickets").cookie(imp)).andExpect(status().isOk());
         assertThat(jdbc.sql("SELECT request_count FROM platform.support_session WHERE id = :i").param("i", id).query(Integer.class).single())
                 .isEqualTo(1);
-        assertThat(endReason(id)).isNull();
+        assertThat(openReason(id)).isEqualTo("-");
         // seans ichidagi audit yozuvlarida seans id si
         assertThat(TenantContext.callAs(a, () -> jdbc.sql("""
                 SELECT count(*) FROM audit_log WHERE action = 'supportAccess.view' AND (new_value ->> 'supportSession')::bigint = :i""")

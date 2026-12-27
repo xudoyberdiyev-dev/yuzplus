@@ -27781,7 +27781,7 @@
         "tags" : [ "support" ]
       },
       "post" : {
-        "description" : "Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.",
+        "description" : "«Yangi imkoniyatlar» kaliti oʻchiq — 403. Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.",
         "operationId" : "grant",
         "responses" : {
           "200" : {

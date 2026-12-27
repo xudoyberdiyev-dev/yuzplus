@@ -12819,7 +12819,7 @@ export interface paths {
         put?: never;
         /**
          * SA5-2: ruxsat berish (1 soat)
-         * @description Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.
+         * @description «Yangi imkoniyatlar» kaliti oʻchiq — 403. Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.
          */
         post: operations["grant"];
         delete?: never;
