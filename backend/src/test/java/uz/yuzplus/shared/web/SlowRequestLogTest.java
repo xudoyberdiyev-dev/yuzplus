@@ -27,9 +27,9 @@ class SlowRequestLogTest {
                 .isEqualTo("slow-request POST /api/platform/invite/{token}/accept status=200 ms=1200");
         // qolip nomaʼlum — yoʻl oxiri qisqartiriladi
         assertThat(SlowRequestLog.line("GET", "/api/platform/invite/abc123", null, 404, 1000, null))
-                .isEqualTo("slow-request GET /api/platform/invite/… status=404 ms=1000");
+                .isEqualTo("slow-request GET /api/platform/invite/REDACTED status=404 ms=1000");
         assertThat(SlowRequestLog.line("POST", "/api/platform/password/reset/abc123", null, 404, 1000, null))
-                .isEqualTo("slow-request POST /api/platform/password/reset/… status=404 ms=1000");
+                .isEqualTo("slow-request POST /api/platform/password/reset/REDACTED status=404 ms=1000");
         assertThat(SlowRequestLog.safeUri("/api/orders/15")).isEqualTo("/api/orders/15");
     }
 

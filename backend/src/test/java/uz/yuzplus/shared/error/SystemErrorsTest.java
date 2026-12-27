@@ -35,7 +35,7 @@ class SystemErrorsTest {
         GlobalExceptionHandler handler = new GlobalExceptionHandler(new StaticMessageSource(), errors);
         IllegalStateException e = new IllegalStateException("kutilmagan");
         handler.unexpected(e, new MockHttpServletRequest("POST", "/api/platform/invite/abcSECRET123/accept"));
-        verify(errors).record(eq("POST"), eq("/api/platform/invite/…"), eq(e));
+        verify(errors).record(eq("POST"), eq("/api/platform/invite/REDACTED/accept"), eq(e));
     }
 
     @Test

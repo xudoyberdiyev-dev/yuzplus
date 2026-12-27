@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 import uz.yuzplus.identity.company.MaintenanceGate;
 import uz.yuzplus.shared.text.Texts;
 
-/** /start faqat shaxsiy chatda: guruh/kanaldan — javobsiz; shaxsiy, lekin boshqa yuboruvchi — ogohlantirish. */
+/** /start faqat shaxsiy chatda: guruh/kanaldan — javobsiz; shaxsiy, lekin yuboruvchi chatga mos emas — ham javobsiz. */
 class TelegramStartPrivacyTest {
 
     private final TelegramBot bot = mock(TelegramBot.class);
@@ -41,10 +41,11 @@ class TelegramStartPrivacyTest {
     }
 
     @Test
-    void privateChatWithOtherSenderIsWarned() {
+    void privateChatWithOtherSenderIsIgnoredSilently() {
         when(maintenance.active()).thenReturn(Optional.empty());
         start("private", 42L, 43L);
-        verify(bot).send(eq(42L), any(), any());
+        start("private", 42L, 0L);
+        verify(bot, never()).send(anyLong(), any(), any());
     }
 
     private void maintenanceOn() {

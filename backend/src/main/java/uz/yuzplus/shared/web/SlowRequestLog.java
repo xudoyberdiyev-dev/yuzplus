@@ -68,7 +68,7 @@ public class SlowRequestLog extends OncePerRequestFilter {
     static String line(String method, String uri, String pattern, int status, long ms, String user) {
         StringBuilder sb = new StringBuilder("slow-request ").append(method).append(' ').append(pattern == null ? safeUri(uri) : pattern);
         if (pattern != null && !pattern.equals(uri) && !SECRET_VARIABLE.matcher(pattern).find()) {
-            sb.append(" uri=").append(uri);
+            sb.append(" uri=").append(safeUri(uri));
         }
         sb.append(" status=").append(status).append(" ms=").append(ms);
         if (user != null && !user.isBlank() && !"anonymousUser".equals(user)) {
