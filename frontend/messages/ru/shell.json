@@ -58,7 +58,8 @@
     "settingsAudit": "Журнал аудита",
     "settingsIntegrations": "Интеграции",
     "debtsCustody": "Ответственность",
-    "debtsMoneyAlerts": "Контроль денег"
+    "debtsMoneyAlerts": "Контроль денег",
+    "settingsAssistant": "Вопросы сотрудников"
   },
   "searchPlaceholder": "Товар, клиент или номер документа…",
   "themeToDark": "Включить тёмную тему",

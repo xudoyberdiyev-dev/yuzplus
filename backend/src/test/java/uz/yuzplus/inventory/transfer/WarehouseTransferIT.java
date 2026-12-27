@@ -495,4 +495,20 @@ class WarehouseTransferIT {
                 .single();
         assertThat(journal).isEqualTo(2);
     }
+
+    @Test
+    void quarantineSourceIsRejected() throws Exception {
+        // XH 27.12: karantindagi tovar OK bilan tasdiqsiz boshqa omborning Asosiy zonasiga oʻtmasin
+        Place p = place();
+        long quar = jdbc.sql("SELECT id FROM zone WHERE warehouse_id = :w AND type = 'QUARANTINE'").param("w", p.warehouseId())
+                .query(Long.class).single();
+        long b = stocked(quar, "OK karantindan", 5);
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        send(post("/api/warehouse-transfers"), manager, doc(quar, p.target(), b, 5))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("transfer.ok.fromQuarantine"));
+        assertThat(jdbc.sql("SELECT count(*) FROM warehouse_transfer_line WHERE batch_id = :b").param("b", b).query(Long.class).single())
+                .isZero();
+        assertThat(bal(quar, b)).isEqualTo(5);
+    }
 }
