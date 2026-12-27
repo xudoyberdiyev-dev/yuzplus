@@ -83,6 +83,7 @@
     "pick": "kompyuterdan tanlang",
     "fileHint": "PDF, JPG yoki PNG · 10 MB gacha",
     "removeFile": "Faylni olib tashlash",
+    "hintNone": "Sertifikat tanlangan partiyalarga biriktiriladi va barcha filiallarda koʻrinadi.",
     "hint": "Sertifikat tanlangan {n} ta partiyaga biriktiriladi va barcha filiallarda koʻrinadi.",
     "replaceNote": "Tanlangan partiyada sertifikat bor",
     "replaceNoteText": "Saqlansa, eskisi tarixga oʻtadi: {numbers}.",

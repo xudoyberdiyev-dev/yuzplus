@@ -265,7 +265,9 @@ export function UploadModal({ target, onClose }: { target: UploadTarget; onClose
         ) : null}
       </div>
 
-      <p className="mt-4 text-caption text-text-secondary">{t("form.hint", { n: Math.max(1, form.batchIds.length) })}</p>
+      <p className="mt-4 text-caption text-text-secondary">
+        {form.batchIds.length > 0 ? t("form.hint", { n: form.batchIds.length }) : t("form.hintNone")}
+      </p>
       {replaced.length > 0 ? (
         <Alert tone="info" className="mt-3" title={t("form.replaceNote")}>
           {t("form.replaceNoteText", { numbers: replaced.map((n) => t("number", { number: n ?? "" })).join(", ") })}
