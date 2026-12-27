@@ -76,6 +76,15 @@ describe("SA3-4 kompaniya kartasi: «Obuna va toʻlovlar» varagʻi va belgilar"
     expect(screen.getByTestId("billing-tab")).toHaveTextContent("7:view");
   });
 
+  it("audit.view yoʻq — «Faollik jurnali» varagʻi yoʻq; Egasida — bor", () => {
+    const { unmount } = render(<CompanyCardScreen id={7} />);
+    expect(screen.queryByRole("tab", { name: "Faollik jurnali" })).not.toBeInTheDocument();
+    unmount();
+    state.permissions = ["companies.view", "billing.view", "audit.view"];
+    render(<CompanyCardScreen id={7} />);
+    expect(screen.getByRole("tab", { name: "Faollik jurnali" })).toBeInTheDocument();
+  });
+
   it("billing.view yoʻq (Qoʻllab-quvvatlash) — varaq yoʻq, avto-faktura soʻrovi yuborilmaydi", () => {
     state.permissions = ["companies.view"];
     state.auto = { enabled: true, state: "STALLED", periodStart: "2026-12-13", periodEnd: "2027-01-12" };

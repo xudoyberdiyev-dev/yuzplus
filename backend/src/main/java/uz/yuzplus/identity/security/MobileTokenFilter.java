@@ -44,7 +44,13 @@ class MobileTokenFilter extends OncePerRequestFilter {
             return;
         }
         // SA0-3: token qaysi kompaniyaniki — platforma yoʻnaltirishidan; qolgan soʻrov shu kompaniyada
-        TenantContext.Scope scope = TenantContext.enter(directory.forDeviceToken(MobileTokens.hash(token)));
+        uz.yuzplus.shared.tenant.Tenant tenant = directory.forDeviceToken(MobileTokens.hash(token));
+        if (tenant.equals(uz.yuzplus.shared.tenant.Tenant.NONE)) {
+            // kompaniya toʻxtatilgan — token boshqa kompaniyada tekshirilmaydi
+            resolver.resolveException(request, response, null, YuzplusException.unauthorized("mobile.tokenInvalid"));
+            return;
+        }
+        TenantContext.Scope scope = TenantContext.enter(tenant);
         try {
             authenticated(token, request, response, chain);
         } finally {

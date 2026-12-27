@@ -50,9 +50,12 @@ class AuthController {
 
     private final java.time.Clock clock;
 
+    private final uz.yuzplus.identity.company.PlatformAdmins platformAdmins;
+
     AuthController(AuthService auth, SecurityContextRepository contextRepository, SessionAuthenticationStrategy sessionStrategy, Roles roles,
             SystemSettings settings, uz.yuzplus.identity.security.SessionPermStamp permStamp, PlatformDirectory directory, MeFactory meFactory,
-            java.time.Clock clock) {
+            java.time.Clock clock, uz.yuzplus.identity.company.PlatformAdmins platformAdmins) {
+        this.platformAdmins = platformAdmins;
         this.clock = clock;
         this.meFactory = meFactory;
         this.directory = directory;
@@ -119,6 +122,7 @@ class AuthController {
             // XV-4: mutlaq muddat dastlabki kirishdan — yangi seansga oldingi seans yoshi oʻtadi
             long age = old == null ? 0L : SessionAge.ageMs(old, clock.millis());
             if (old != null) {
+                platformAdmins.detach(old); // platforma seansi qatori ham yopilsin (sessiya bekor qilinishidan oldin)
                 old.invalidate();
             }
             SecurityContextHolder.clearContext();
@@ -173,6 +177,8 @@ class AuthController {
     static final String SESSION_IP = "yuzplus.ip";
 
     private void establish(UsernamePasswordAuthenticationToken authentication, HttpServletRequest request, HttpServletResponse response) {
+        // shu brauzerdagi platforma (super admin) seansi kompaniya kirishi bilan bitta sessiyada qolmaydi
+        platformAdmins.detach(request.getSession(false));
         sessionStrategy.onAuthentication(authentication, request, response);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);

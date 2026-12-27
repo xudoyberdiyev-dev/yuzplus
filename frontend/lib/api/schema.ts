@@ -26379,6 +26379,8 @@ export interface components {
             /** @description Shu roʻyxatni koʻrayotgan xodimning oʻzi */
             me: boolean;
             phone?: string;
+            /** @description 2FA/parolni bu yerdan tiklab boʻlmaydi (Egasi hisobi — hozir yoki ilgari; faqat texnik yordam) */
+            resetLocked: boolean;
             /** @enum {string} */
             role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
             /** @enum {string} */

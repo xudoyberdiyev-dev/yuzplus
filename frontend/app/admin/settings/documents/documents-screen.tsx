@@ -58,7 +58,7 @@ import { PlatformPage } from "@/features/platform/platform-shell";
 import { SettingsLayout, SettingsNote, SETTINGS_LABEL } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 
 const STATUS_META: Record<LegalStatus, { tone: Tone; icon: LucideIcon }> = {
   CURRENT: { tone: "success", icon: CircleCheck },
@@ -193,15 +193,15 @@ function AcceptedCell({ accepted, companies }: { accepted: number; companies: nu
   return (
     <span className="flex flex-col gap-[4px]">
       <span className={cn("font-mono text-caption tabular-nums", accepted < companies ? "text-warning" : "text-text-primary")}>
-        {accepted} / {companies}
+        {formatQuantity(accepted)} / {formatQuantity(companies)}
       </span>
       <span
         role="progressbar"
         aria-label={t("lgColAccepted")}
         aria-valuemin={0}
-        aria-valuemax={companies}
-        aria-valuenow={accepted}
-        aria-valuetext={`${accepted} / ${companies} · ${pct}%`}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={`${formatQuantity(accepted)} / ${formatQuantity(companies)} · ${pct}%`}
         className="h-[4px] overflow-hidden rounded-full bg-border"
       >
         <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
