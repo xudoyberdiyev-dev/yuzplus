@@ -23,5 +23,18 @@ Manba: `PLAN.md` → SA5; dizayn `design/superadmin/Qo'llab-quvvatlash.dc.html` 
 ## Bosqichlar
 - **SA5-1 (shu qism):** P18 (`support_ticket`, `support_message` — faqat qoʻshiladi, 4 shablon, outbox qabul qiluvchisi), `SupportRules`,
   `PlatformSupport`, `PlatformSupportController` (`/api/platform/support/*`), `CompanySupportController` (`/api/support/*`), `/admin/support`, `/help`.
-- **SA5-2 (egasi qarori kerak):** kompaniya nomidan kirish (faqat koʻrish / tahrirlash egasi ruxsati bilan, audit, vaqt chegarasi).
+- **SA5-2 (egasi qarori 27.12.2026 #7 — bajarildi, faqat koʻrish):** kompaniya nomidan kirish — faqat kompaniya ruxsati bilan, 1 soat, oʻzi yopiladi, har harakat auditda.
+  - P27: `platform.support_access_grant` (Direktor / Bosh administrator beradi, 1 soat, erta bekor qilish, bir vaqtda bitta — kompaniya qatori qulfi),
+    `platform.support_session` (bir martalik token, faqat SHA-256 xeshi, 2 daqiqa; sabab majburiy, murojaat ixtiyoriy — shu kompaniyaniki).
+  - API: kompaniya `GET/POST /api/support/access`, `POST /api/support/access/revoke` («Yangi imkoniyatlar»; `/help` sahifasida karta);
+    platforma `GET /api/platform/companies/{id}/support-access`, `POST …/support-access/session` (`impersonate.view`);
+    ERP `POST /api/auth/support-session` (token → seans, permitAll), `GET /api/auth/support-session` (banner).
+  - Seans: alohida sessiya (shu brauzerdagi oldingi sessiya — platforma ham — yopiladi; tavsiya: havolani yashirin oynada ochish). Principal — ruxsat
+    bergan xodimning koʻrish doirasi, ism — platforma xodimi; `SessionFreshnessFilter` qayta oʻqimaydi.
+  - `SupportSessionFilter` (har soʻrov): ruxsat muddati / bekor qilingani / xodim faol va `impersonate.view` / sessiya kompaniyasi = seans kompaniyasi —
+    aks holda seans yopiladi (EXPIRED/REVOKED/STAFF/COMPANY) va 401 `supportAccess.ended`. GET/HEAD/OPTIONS dan boshqasi — 403 `supportAccess.readOnly`
+    (istisno: `POST /api/auth/logout` — LogoutHandler, sabab LOGOUT). Audit: start/end/denied va har API guruhi birinchi marta (`supportAccess.view`) —
+    kompaniya `audit_log` va `platform_audit`; soʻrovlar/rad etilganlar soni seans qatorida, Direktor tarixni koʻradi.
+  - Qolgan: «Tahrirlash» rejimi (Egasi ruxsati bilan), «platforma seansi tugasa nomidan kirish ham tugaydi» (alohida brauzerda bogʻlash yoʻq — hozir
+    xodim bloklansa / ruxsati olinsa tugaydi), murojaat sahifasidan «Ruxsat soʻrash» tugmasi, GET bilan oʻzgartiradigan endpointlar auditi.
 - Keyin: shablon javoblar menyusi, fayl biriktirish, email/Telegram orqali kelgan murojaatlar va «Kompaniyaga biriktirish», murojaat yaratish oynasi (UI — API tayyor).
