@@ -425,4 +425,131 @@ class OpeningImportIT {
         Cookie admin = loginAs("ADMIN", null);
         mvc.perform(get("/api/opening-import/template").cookie(admin)).andExpect(status().isOk());
     }
+
+    // ===== KOʻCH: maʼlumotnomalar faqat fayldagi qiymatlar boʻyicha — natija butun katalog yuklangandagi bilan bir xil =====
+
+    private long productWith(String code, String name, Long maker, boolean active) {
+        return jdbc.sql("""
+                INSERT INTO product (code, name, unit_id, search_text, manufacturer_id, active)
+                SELECT :c, :n, id, lower(:n), :m, :a FROM unit WHERE short_name = 'dona' RETURNING id""")
+                .param("c", code)
+                .param("n", name)
+                .param("m", maker)
+                .param("a", active)
+                .query(Long.class)
+                .single();
+    }
+
+    private static String code8() {
+        return String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
+    }
+
+    private static byte[] refsBook(List<List<String>> goods, List<List<String>> customers) throws Exception {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            sheet(wb, "Tovar", List.of("Филиал", "Склад", "Код", "Штрихкод", "Наименование", "Серия", "Срок годности", "Себестоимость", "Количество"),
+                    goods);
+            sheet(wb, "Mijozlar qarzi", List.of("Filial", "STIR", "Mijoz", "Summa", "Toʻlov muddati", "Asos №"), customers);
+            wb.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private long debt(long party) {
+        return jdbc.sql("SELECT count(*) FROM party_ledger WHERE counterparty_id = :c AND doc_type = 'BQ'").param("c", party).query(Long.class).single();
+    }
+
+    @Test
+    void referencesByFileValuesGiveSameResultAsWholeCatalog() throws Exception {
+        Place p = place();
+        Cookie admin = loginAs("ADMIN", null);
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        // Katalogda fayldagidan boshqa mahsulotlar ham bor — natijaga taʼsir qilmaydi
+        for (int i = 0; i < 30; i++) {
+            product();
+        }
+        Product byCode = product();
+        Product byBarcode = product();
+        Product codeIsBarcode = product();
+        Product byName = product();
+        String barcode = "RB-" + tag;
+        String barcode2 = "RC-" + tag;
+        jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", byBarcode.id()).param("b", barcode).update();
+        jdbc.sql("INSERT INTO product_barcode (product_id, barcode) VALUES (:p, :b)").param("p", codeIsBarcode.id()).param("b", barcode2).update();
+        // Bir xil nomli ikki mahsulot (turli ishlab chiqaruvchi) — nom boʻyicha noaniq
+        String twin = "BQ1 egizak " + tag;
+        for (int i = 0; i < 2; i++) {
+            long maker = jdbc.sql("INSERT INTO manufacturer (name) VALUES (:n) RETURNING id").param("n", "BQ1 zavod " + i + " " + tag)
+                    .query(Long.class).single();
+            productWith(code8(), twin, maker, true);
+        }
+        // Nofaol mahsulot — kodi boʻyicha topilmaydi
+        String inactiveCode = code8();
+        productWith(inactiveCode, "BQ1 nofaol " + tag, null, false);
+        Party byTin = party(false);
+        Party named = party(false);
+        String namedName = jdbc.sql("SELECT name FROM counterparty WHERE id = :i").param("i", named.id()).query(String.class).single();
+        String twinParty = "BQ1 egizak mijoz " + tag;
+        for (int i = 0; i < 2; i++) {
+            jdbc.sql("INSERT INTO counterparty (tin, name, is_customer, is_supplier) VALUES (:t, :n, true, false)")
+                    .param("t", String.valueOf(710_000_000L + ThreadLocalRandom.current().nextLong(89_999_999L)))
+                    .param("n", twinParty)
+                    .update();
+        }
+
+        List<List<String>> okGoods = List.of(
+                List.of(p.code(), p.warehouse(), byCode.code(), "", "", "R-1", "30.09.2028", "100", "1"),
+                List.of(p.code(), p.warehouse(), "", barcode, "", "R-2", "30.09.2028", "100", "2"),
+                List.of(p.code(), p.warehouse(), barcode2, "", "", "R-3", "30.09.2028", "100", "3"),
+                // Nom kaliti: katta-kichik harf va ortiqcha boʻshliqlar
+                List.of(p.code(), p.warehouse(), "", "", "  " + byName.name().toUpperCase(java.util.Locale.ROOT).replace(" ", "   ") + " ", "R-4",
+                        "30.09.2028", "100", "4"));
+        List<List<String>> badGoods = List.of(
+                List.of(p.code(), p.warehouse(), "", "", twin, "R-5", "30.09.2028", "100", "5"),
+                List.of(p.code(), p.warehouse(), inactiveCode, "", "", "R-6", "30.09.2028", "100", "6"));
+        List<List<String>> okDebt = List.of(List.of(p.code(), byTin.tin(), "", "1000", "", ""), List.of(p.code(), "", namedName.toUpperCase(), "2000", "", ""));
+        List<List<String>> badDebt = List.of(List.of(p.code(), "", twinParty, "3000", "", ""));
+
+        List<List<String>> goods = new java.util.ArrayList<>(okGoods);
+        goods.addAll(badGoods);
+        List<List<String>> debt = new java.util.ArrayList<>(okDebt);
+        debt.addAll(badDebt);
+        byte[] bad = refsBook(goods, debt);
+        upload("preview", admin, bad, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canApply").value(false))
+                .andExpect(jsonPath("$.errors", hasSize(3)))
+                .andExpect(jsonPath("$.errors[0].sheet").value("Tovar"))
+                .andExpect(jsonPath("$.errors[0].row").value(6))
+                .andExpect(jsonPath("$.errors[0].message", containsString("bir necha mahsulotga")))
+                .andExpect(jsonPath("$.errors[1].row").value(7))
+                .andExpect(jsonPath("$.errors[1].message", containsString(inactiveCode)))
+                .andExpect(jsonPath("$.errors[2].sheet").value("Mijozlar qarzi"))
+                .andExpect(jsonPath("$.errors[2].row").value(4))
+                .andExpect(jsonPath("$.errors[2].message", containsString(twinParty)));
+        // Tekshirish = qoʻllash: oʻsha xatolar, hech narsa yozilmaydi
+        upload("apply", admin, bad, false)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.issues", hasSize(3)))
+                .andExpect(jsonPath("$.issues[0].row").value(6))
+                .andExpect(jsonPath("$.issues[1].row").value(7))
+                .andExpect(jsonPath("$.issues[2].row").value(4));
+        assertThat(jdbc.sql("SELECT count(*) FROM opening_balance WHERE warehouse_id = :w").param("w", p.warehouseId()).query(Long.class).single())
+                .isZero();
+
+        byte[] ok = refsBook(okGoods, okDebt);
+        upload("preview", admin, ok, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.errors", hasSize(0)))
+                .andExpect(jsonPath("$.canApply").value(true))
+                .andExpect(jsonPath("$.sections[0].rows").value(4))
+                .andExpect(jsonPath("$.sections[0].qty").value(10))
+                .andExpect(jsonPath("$.sections[1].rows").value(2));
+        upload("apply", admin, ok, true).andExpect(status().isOk()).andExpect(jsonPath("$.posted").value(true));
+        assertThat(stock(p.main(), byCode.id())).isEqualTo(1);
+        assertThat(stock(p.main(), byBarcode.id())).isEqualTo(2);
+        assertThat(stock(p.main(), codeIsBarcode.id())).isEqualTo(3);
+        assertThat(stock(p.main(), byName.id())).isEqualTo(4);
+        assertThat(debt(byTin.id())).isEqualTo(1);
+        assertThat(debt(named.id())).isEqualTo(1);
+    }
 }

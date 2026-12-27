@@ -266,6 +266,13 @@ class ProductExcel {
         return newId;
     }
 
+    /** Nofaol yozuvlar nomi kaliti ({@link #key}) — import yangi yozuvni shu nom bilan yarata olmaydi (nom UNIQUE). */
+    java.util.Set<String> inactiveKeys(String table) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        jdbc.sql("SELECT name FROM " + table + " WHERE NOT active").query((rs, n) -> out.add(key(rs.getString("name")))).list();
+        return out;
+    }
+
     /** Faol yozuvlar: nom (va qisqa nom) → id, katta-kichik harf farqsiz. */
     Map<String, Long> lookup(String table, boolean withShortName) {
         Map<String, Long> m = new HashMap<>();
