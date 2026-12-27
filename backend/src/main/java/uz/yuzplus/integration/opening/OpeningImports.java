@@ -12,7 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,14 +52,19 @@ class OpeningImports {
     private static final ZoneId TASHKENT = ZoneId.of("Asia/Tashkent");
 
     private final JdbcClient jdbc;
+    /** Nomlar boʻyicha oqim bilan oʻqish (tranzaksiya ichida kursor, butun natija xotiraga olinmaydi). */
+    private final JdbcTemplate streaming;
     private final OpeningGoodsImport goods;
     private final OpeningFinanceImport finance;
     private final Texts texts;
     private final Clock clock;
     private final QtyScales qtyScales;
 
-    OpeningImports(JdbcClient jdbc, OpeningGoodsImport goods, OpeningFinanceImport finance, Texts texts, Clock clock, QtyScales qtyScales) {
+    OpeningImports(JdbcClient jdbc, JdbcTemplate template, OpeningGoodsImport goods, OpeningFinanceImport finance, Texts texts, Clock clock,
+            QtyScales qtyScales) {
         this.jdbc = jdbc;
+        this.streaming = new JdbcTemplate(Objects.requireNonNull(template.getDataSource()));
+        this.streaming.setFetchSize(1_000);
         this.goods = goods;
         this.finance = finance;
         this.texts = texts;
@@ -150,7 +159,6 @@ class OpeningImports {
         final Map<String, Long> productByName = new HashMap<>();
         final Map<String, PartyRef> partyByTin = new HashMap<>();
         final Map<String, PartyRef> partyByName = new HashMap<>();
-        final Map<Long, PartyRef> parties = new HashMap<>();
         final List<AccountRef> accounts = new ArrayList<>();
 
         Pending pending = Pending.NONE;
@@ -341,28 +349,79 @@ class OpeningImports {
                 .stream()
                 .filter(w -> p.actor.canAccessBranch(w.branchId()))
                 .forEach(p.warehouses::add);
+        // KOʻCH: butun katalog emas — faqat fayldagi kod, shtrix-kod, STIR va nomlar boʻyicha (natija avvalgi toʻliq yuklash bilan aynan bir xil)
+        Set<String> codes = new TreeSet<>();
+        Set<String> barcodes = new TreeSet<>();
+        Set<String> productNames = new HashSet<>();
+        Set<String> tins = new TreeSet<>();
+        Set<String> partyNames = new HashSet<>();
+        for (ParsedSheet sheet : parsed.sheets()) {
+            for (SheetRow r : sheet.rows()) {
+                if (sheet.section() == Section.GOODS) {
+                    String code = r.text(Field.PRODUCT_CODE);
+                    String barcode = r.text(Field.BARCODE);
+                    if (!code.isEmpty()) {
+                        codes.add(code);
+                        barcodes.add(code); // kod topilmasa — shtrix-kod sifatida ham qidiriladi (product())
+                    }
+                    if (!barcode.isEmpty()) {
+                        barcodes.add(barcode);
+                    }
+                    if (code.isEmpty() && barcode.isEmpty() && !r.text(Field.PRODUCT_NAME).isEmpty()) {
+                        productNames.add(OpeningImportSheets.key(r.text(Field.PRODUCT_NAME))); // nom faqat kod va shtrix-kod boʻlmaganda
+                    }
+                } else if (sheet.section() == Section.CUSTOMER_DEBT || sheet.section() == Section.SUPPLIER_DEBT) {
+                    String tin = OpeningImportSheets.tin(r);
+                    if (!tin.isEmpty()) {
+                        tins.add(tin);
+                    }
+                    // Nom — STIR yozilmagan qatorlarda (financeRow); ortiqcha kalit natijaga taʼsir qilmaydi
+                    String name = firstNonEmpty(r.text(Field.PARTY_NAME), r.text(Field.PRODUCT_NAME));
+                    if (!name.isEmpty() && r.text(Field.PARTY_TIN).chars().noneMatch(Character::isDigit)) {
+                        partyNames.add(OpeningImportSheets.key(name));
+                    }
+                }
+            }
+        }
         boolean hasGoods = parsed.sheets().stream().anyMatch(s -> s.section() == Section.GOODS);
-        boolean hasDebt = parsed.sheets().stream().anyMatch(s -> s.section() == Section.CUSTOMER_DEBT || s.section() == Section.SUPPLIER_DEBT);
         if (hasGoods) {
             p.scales = qtyScales.all();
-            jdbc.sql("SELECT id, code, name FROM product WHERE active").query((rs, n) -> {
-                p.productByCode.put(rs.getString("code"), rs.getLong("id"));
-                // Bir xil nomli ikki mahsulot — nom bo'yicha topilmaydi (-1)
-                p.productByName.merge(OpeningImportSheets.key(rs.getString("name")), rs.getLong("id"), (a, b) -> -1L);
-                return null;
-            }).list();
-            jdbc.sql("SELECT b.barcode, b.product_id FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE p.active")
-                    .query((rs, n) -> p.productByBarcode.putIfAbsent(rs.getString("barcode"), rs.getLong("product_id")))
+            for (List<String> part : chunks(codes)) {
+                jdbc.sql("SELECT id, code FROM product WHERE active AND code IN (:c)").param("c", part)
+                        .query((rs, n) -> p.productByCode.put(rs.getString("code"), rs.getLong("id")))
+                        .list();
+            }
+            for (List<String> part : chunks(barcodes)) {
+                jdbc.sql("SELECT b.barcode, b.product_id FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE p.active AND b.barcode IN (:b)")
+                        .param("b", part)
+                        .query((rs, n) -> p.productByBarcode.putIfAbsent(rs.getString("barcode"), rs.getLong("product_id")))
+                        .list();
+            }
+            if (!productNames.isEmpty()) {
+                // Nom kaliti (OpeningImportSheets.key) SQL da aynan takrorlanmaydi — nomlar oqim bilan oʻqiladi, xotirada faqat
+                // fayldagi kalitlarga mos kelganlari qoladi. Bir xil kalitli ikki mahsulot — nom boʻyicha topilmaydi (-1)
+                streaming.query("SELECT id, name FROM product WHERE active", (RowCallbackHandler) rs -> {
+                    String k = OpeningImportSheets.key(rs.getString("name"));
+                    if (productNames.contains(k)) {
+                        p.productByName.merge(k, rs.getLong("id"), (a, b) -> -1L);
+                    }
+                });
+            }
+        }
+        for (List<String> part : chunks(tins)) {
+            jdbc.sql("SELECT id, tin, is_customer, is_supplier FROM counterparty WHERE tin IN (:t)").param("t", part)
+                    .query((rs, n) -> p.partyByTin.put(rs.getString("tin"),
+                            new PartyRef(rs.getLong("id"), rs.getBoolean("is_customer"), rs.getBoolean("is_supplier"))))
                     .list();
         }
-        if (hasDebt) {
-            jdbc.sql("SELECT id, tin, name, is_customer, is_supplier FROM counterparty").query((rs, n) -> {
-                PartyRef ref = new PartyRef(rs.getLong("id"), rs.getBoolean("is_customer"), rs.getBoolean("is_supplier"));
-                p.parties.put(ref.id(), ref);
-                p.partyByTin.put(rs.getString("tin"), ref);
-                p.partyByName.merge(OpeningImportSheets.key(rs.getString("name")), ref, (a, b) -> new PartyRef(-1, false, false));
-                return null;
-            }).list();
+        if (!partyNames.isEmpty()) {
+            streaming.query("SELECT id, name, is_customer, is_supplier FROM counterparty", (RowCallbackHandler) rs -> {
+                String k = OpeningImportSheets.key(rs.getString("name"));
+                if (partyNames.contains(k)) {
+                    PartyRef ref = new PartyRef(rs.getLong("id"), rs.getBoolean("is_customer"), rs.getBoolean("is_supplier"));
+                    p.partyByName.merge(k, ref, (a, b) -> new PartyRef(-1, false, false));
+                }
+            });
         }
         jdbc.sql("SELECT id, branch_id, code, name FROM money_account WHERE active ORDER BY id")
                 .query((rs, n) -> new AccountRef(rs.getLong("id"), rs.getLong("branch_id"), rs.getString("code"), rs.getString("name")))
@@ -688,6 +747,18 @@ class OpeningImports {
         }
         boolean canApply = p.errors.isEmpty() && !groups.isEmpty();
         return new OpeningFilePreview(fileName == null ? "" : fileName, p.cutoff, sections, groups, p.errors, p.warnings, p.truncated, canApply);
+    }
+
+    /** Bitta {@code IN (...)} soʻrovidagi qiymatlar chegarasi (PostgreSQL parametrlar soni 65 535 dan oshmasin). */
+    private static final int IN_CHUNK = 5_000;
+
+    private static List<List<String>> chunks(Set<String> values) {
+        List<String> all = List.copyOf(values);
+        List<List<String>> out = new ArrayList<>();
+        for (int i = 0; i < all.size(); i += IN_CHUNK) {
+            out.add(all.subList(i, Math.min(all.size(), i + IN_CHUNK)));
+        }
+        return out;
     }
 
     private static String firstNonEmpty(String... values) {
