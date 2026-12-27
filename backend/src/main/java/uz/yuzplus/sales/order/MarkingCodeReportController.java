@@ -25,6 +25,7 @@ import uz.yuzplus.sales.order.MarkingCodeReport.ReportCodePage;
 import uz.yuzplus.sales.order.MarkingModels.MarkStatus;
 import uz.yuzplus.sales.order.OrderModels.CodesOwner;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.gs1.Gs1Code;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -130,6 +131,7 @@ class MarkingCodeReportController {
                     case WRITTEN_OFF -> "Hisobdan chiqarildi";
                 });
                 row.createCell(i).setCellValue(TIME.format(z.scannedAt()));
+                ExcelCells.protect(row);
             }
             int[] widths = {70, 16, 20, 40, 14, 12, 5, 16, 30, 16, 16, 16, 18, 18};
             for (int i = 0; i < titles.size(); i++) {

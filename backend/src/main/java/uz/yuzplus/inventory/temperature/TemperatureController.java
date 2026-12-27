@@ -31,6 +31,7 @@ import uz.yuzplus.inventory.temperature.TemperatureLog.TempReading;
 import uz.yuzplus.inventory.temperature.TemperatureLog.TempReadingRequest;
 import uz.yuzplus.inventory.temperature.TemperatureLog.TempReadingsView;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.feature.Feature;
 import uz.yuzplus.shared.feature.Features;
 import uz.yuzplus.shared.security.Actor;
@@ -134,6 +135,7 @@ class TemperatureController {
                 row.createCell(5).setCellValue(x.reason() == null ? "" : x.reason());
                 row.createCell(6).setCellValue(x.action() == null ? "" : x.action());
                 row.createCell(7).setCellValue(x.by());
+                ExcelCells.protect(row);
             }
             int[] widths = {18, 24, 12, 14, 18, 36, 36, 24};
             for (int i = 0; i < widths.length; i++) {

@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
@@ -168,6 +169,7 @@ class OperatorKpiController {
                 row.createCell(5).setCellValue(Money.ofStored(r.cash()).format());
                 row.createCell(6).setCellValue(Money.ofStored(r.debt()).format());
                 row.createCell(7).setCellValue(Money.ofStored(r.kpi()).format());
+                ExcelCells.protect(row);
             }
             Row total = sheet.createRow(n);
             total.createCell(0).setCellValue("Jami");

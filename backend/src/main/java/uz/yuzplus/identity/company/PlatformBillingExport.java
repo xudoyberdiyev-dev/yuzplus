@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.shared.excel.ExcelCells;
 
 /**
  * SA3-3: «Toʻlovlar va hisob-fakturalar» Excel’ga (davr boʻyicha, barcha kompaniyalar; asosiy kompaniya kirmaydi) — ikki varaq: toʻlovlar
@@ -101,6 +102,7 @@ class PlatformBillingExport {
                 r.createCell(10).setCellValue(p.note() == null ? "" : p.note());
                 r.createCell(11).setCellValue(p.createdBy() == null ? "" : p.createdBy());
                 r.createCell(12).setCellValue(DATE_TIME.format(p.createdAt()));
+                ExcelCells.protect(r);
             }
             widths(pays, 8, 12, 36, 16, 16, 16, 16, 16, 18, 24, 30, 16, 18);
 
@@ -123,6 +125,7 @@ class PlatformBillingExport {
                 r.createCell(10).setCellValue(i.cancelReason() == null ? "" : i.cancelReason());
                 r.createCell(11).setCellValue(i.note() == null ? "" : i.note());
                 r.createCell(12).setCellValue(DATE_TIME.format(i.createdAt()));
+                ExcelCells.protect(r);
             }
             widths(invs, 16, 36, 14, 12, 12, 14, 16, 16, 16, 18, 30, 30, 18);
             wb.write(response.getOutputStream());

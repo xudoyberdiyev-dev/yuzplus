@@ -43,6 +43,7 @@ import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.db.Rows;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.security.Actor;
 
 /**
@@ -754,6 +755,7 @@ class OrderInvoiceForms {
                 }
                 sheet(wb, wb.createSheet(name), f, type);
             }
+            ExcelCells.protect(wb);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {
