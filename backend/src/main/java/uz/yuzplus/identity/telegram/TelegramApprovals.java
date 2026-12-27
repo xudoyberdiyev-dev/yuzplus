@@ -273,6 +273,30 @@ public class TelegramApprovals implements TelegramNotifier {
         return bot.send(chat.get(), text, rows.isEmpty() ? null : Map.of("inline_keyboard", rows)).isPresent();
     }
 
+    /**
+     * AI2-3: shaxsiy xabar bir nechta «dasturda ochish» tugmasi bilan (har biri alohida qatorda; {@code app.url} boʻlmasa — tugmasiz).
+     *
+     * @param buttons tugma matni → dastur ichidagi yoʻl (masalan {@code /money-alerts})
+     */
+    boolean personalPaths(long employeeId, String text, List<Map.Entry<String, String>> buttons) {
+        if (!bot.enabled()) {
+            return false;
+        }
+        Optional<Long> chat = jdbc.sql("""
+                SELECT t.chat_id FROM employee_telegram t JOIN employee e ON e.id = t.employee_id
+                WHERE t.employee_id = :e AND e.status = 'ACTIVE'""").param("e", employeeId).query(Long.class).optional();
+        if (chat.isEmpty()) {
+            return false;
+        }
+        List<List<Map<String, Object>>> rows = new java.util.ArrayList<>();
+        if (!appUrl.isEmpty()) {
+            for (Map.Entry<String, String> b : buttons) {
+                rows.add(List.of(Map.of("text", b.getKey(), "url", appUrl + b.getValue())));
+            }
+        }
+        return bot.send(chat.get(), text, rows.isEmpty() ? null : Map.of("inline_keyboard", rows)).isPresent();
+    }
+
     @Override
     public boolean personalLink(long employeeId, String text, String buttonText, String url) {
         if (!bot.enabled()) {
