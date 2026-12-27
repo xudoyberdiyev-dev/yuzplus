@@ -39,8 +39,6 @@ import uz.yuzplus.shared.web.RateLimits;
 @Tag(name = "auth", description = "Tizimga kirish va sessiya")
 class SupportSessionController {
 
-    /** Nomidan kirish seansining faolsizlik muddati (daqiqa). */
-    static final int IDLE_MINUTES = 30;
     static final int REDEEM_PER_MINUTE = 20;
 
     record Redeem(@NotBlank @Size(max = 128) String token) {}
@@ -80,7 +78,7 @@ class SupportSessionController {
         try {
             base = TenantContext.callAs(r.tenant(), () -> auth.reload(r.grantedBy()));
         } catch (YuzplusException e) {
-            access.end(r.sessionId(), "COMPANY", ip); // ruxsat bergan xodim bloklangan / oʻchirilgan
+            access.end(r.sessionId(), "GRANTER", ip); // ruxsat bergan xodim bloklangan / oʻchirilgan
             throw YuzplusException.unauthorized("supportAccess.tokenInvalid");
         }
         YuzplusPrincipal p = (YuzplusPrincipal) base.getPrincipal();
@@ -105,7 +103,7 @@ class SupportSessionController {
         HttpSession session = request.getSession(true);
         session.setAttribute(TenantFilter.SESSION_ATTR, r.tenant().companyId());
         session.setAttribute(SupportAccess.SESSION_ATTR, r.sessionId());
-        session.setMaxInactiveInterval(IDLE_MINUTES * 60);
+        session.setMaxInactiveInterval(SupportAccess.IDLE_MINUTES * 60);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

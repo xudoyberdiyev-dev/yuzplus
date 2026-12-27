@@ -20,6 +20,12 @@ import uz.yuzplus.shared.security.CurrentActor;
 @Service
 public class AuditLog {
 
+    /**
+     * SA5-2: «Kompaniya nomidan kirish» seansi id si (sessiya atributi, {@code identity} moduli yozadi). Seans ichidagi har audit yozuviga
+     * {@code new_value.supportSession} qoʻshiladi — kim nomidan emas, qaysi yordam seansida bajarilgani koʻrinsin.
+     */
+    public static final String SUPPORT_SESSION_ATTR = "yuzplus.supportSession";
+
     private final JdbcClient jdbc;
     private final JsonMapper json;
     private final CurrentActor currentActor;
@@ -50,11 +56,30 @@ public class AuditLog {
                 .param("type", entry.entityType())
                 .param("id", entry.entityId())
                 .param("old", toJson(entry.oldValue()))
-                .param("new", toJson(entry.newValue()))
+                .param("new", toJson(withSupportSession(entry.newValue(), request)))
                 .param("reason", entry.reason())
                 .param("ip", request.map(HttpServletRequest::getRemoteAddr).orElse(null))
                 .param("requestId", request.map(r -> r.getHeader("X-Request-Id")).map(AuditLog::limit).orElse(null))
                 .update();
+    }
+
+    private static Map<String, ?> withSupportSession(Map<String, ?> value, Optional<HttpServletRequest> request) {
+        Object id = request.map(r -> r.getSession(false)).map(s -> {
+            try {
+                return s.getAttribute(SUPPORT_SESSION_ATTR);
+            } catch (IllegalStateException e) {
+                return null; // sessiya bekor qilingan
+            }
+        }).orElse(null);
+        if (!(id instanceof Long) || (value != null && value.containsKey("supportSession"))) {
+            return value;
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        if (value != null) {
+            out.putAll(value);
+        }
+        out.put("supportSession", id);
+        return out;
     }
 
     private String toJson(Map<String, ?> value) {

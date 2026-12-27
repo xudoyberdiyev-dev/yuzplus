@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useLogout } from "@/features/auth/session";
 import { api, unwrap } from "@/lib/api/client";
+import { setLiveDisabled } from "@/lib/live";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
 import { formatQuantity } from "@/lib/format";
@@ -79,11 +80,26 @@ export function SupportSessionBanner() {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const active = session.data?.active === true;
+  const expiresAt = session.data?.expiresAt;
+  const left = active && expiresAt ? minutesLeft(expiresAt, now) : null;
+  const { refetch } = session;
   useEffect(() => {
     if (!active) return;
+    // server oqimni (SSE) bu seansda rad etadi — qayta urinishlar boʻlmasin
+    setLiveDisabled(true);
     const id = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      setLiveDisabled(false);
+    };
   }, [active]);
+  useEffect(() => {
+    // muddat tugadi — server 401 qaytaradi va umumiy ishlovchi kirish sahifasiga oʻtkazadi
+    if (left !== 0) return;
+    void refetch().then((r) => {
+      if (r.isError) router.replace("/login?reason=session");
+    });
+  }, [left, refetch, router]);
   if (!active || !session.data) return null;
   return (
     <SupportSessionBar

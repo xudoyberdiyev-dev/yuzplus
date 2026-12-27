@@ -24,6 +24,8 @@ import uz.yuzplus.shared.tenant.TenantContext;
  *   <li>Faqat koʻrish: GET/HEAD/OPTIONS dan boshqa har qanday soʻrov — 403 {@code supportAccess.readOnly} (audit, rad etilganlar soni).
  *       Yagona istisno — chiqish ({@code POST /api/auth/logout}): u Spring Security LogoutFilter’da (bu filtrdan oldin) bajariladi,
  *       seans {@link SupportLogoutHandler} orqali «LOGOUT» sababi bilan yopiladi.</li>
+ *   <li>Real vaqt oqimi ({@code /api/notifications/stream}) — 403: u ruxsat bergan xodim nomidagi shaxsiy bildirishnomalarni uzatardi va
+ *       30 daqiqa ochiq turardi.</li>
  *   <li>Audit: har API guruhi (masalan {@code sales/orders}) seansda birinchi marta — kompaniya {@code audit_log} va platforma auditiga;
  *       soʻrovlar soni seans qatorida.</li>
  * </ul>
@@ -32,6 +34,8 @@ class SupportSessionFilter extends OncePerRequestFilter {
 
     private static final Set<String> SAFE = Set.of("GET", "HEAD", "OPTIONS");
     private static final int MAX_GROUPS = 200;
+    /** Real vaqt oqimi (SSE) — ruxsat bergan xodimning shaxsiy bildirishnomalari va uzoq ulanish; seansda rad etiladi. */
+    static final String STREAM = "/api/notifications/stream";
 
     private final SupportAccess access;
     private final HandlerExceptionResolver resolver;
@@ -64,6 +68,11 @@ class SupportSessionFilter extends OncePerRequestFilter {
             return;
         }
         String path = request.getRequestURI().substring(request.getContextPath().length());
+        if (path.equals(STREAM) || path.startsWith(STREAM + "/")) {
+            // hisobga olinmaydi (avtomatik soʻrov); frontend seansda oqimga ulanmaydi
+            resolver.resolveException(request, response, null, YuzplusException.forbidden("supportAccess.readOnly"));
+            return;
+        }
         String group = group(path);
         boolean denied = !SAFE.contains(request.getMethod().toUpperCase(java.util.Locale.ROOT));
         boolean newGroup = false;

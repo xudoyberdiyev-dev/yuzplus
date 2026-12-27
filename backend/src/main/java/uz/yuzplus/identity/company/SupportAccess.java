@@ -38,7 +38,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
 public class SupportAccess {
 
     /** Sessiya atributi — {@code support_session.id} (Long). Platforma atributi emas (prefiks {@code YUZPLUS_PLATFORM_} yoʻq). */
-    public static final String SESSION_ATTR = "yuzplus.supportSession";
+    public static final String SESSION_ATTR = AuditLog.SUPPORT_SESSION_ATTR;
     /** Seansda auditga yozilgan API guruhlari (har guruh birinchi marta — bir yozuv). */
     public static final String GROUPS_ATTR = "yuzplus.supportSession.groups";
 
@@ -47,6 +47,11 @@ public class SupportAccess {
     /** Ruxsat beradigan rollar. */
     static final java.util.Set<String> GRANT_ROLES = java.util.Set.of("DIRECTOR", "ADMIN");
     static final String PERMISSION = "impersonate.view";
+    /**
+     * Nomidan kirish seansining faolsizlik muddati (daqiqa) — Spring sessiyasi shu muddatda oʻzi tugaydi (qator yopilmaydi). Tarixda bunday
+     * seans tugagan deb koʻrsatiladi: {@code ended_at ?? least(ruxsat muddati, oxirgi soʻrov + 30 daq)}.
+     */
+    public static final int IDLE_MINUTES = 30;
 
     public record SupportGrant(long id, String grantedByName, Instant grantedAt, Instant expiresAt) {}
 
@@ -63,7 +68,7 @@ public class SupportAccess {
     public record Redeemed(long sessionId, Tenant tenant, long grantedBy, long accountId, String adminName, Instant expiresAt) {}
 
     /** Joriy seans holati (banner uchun). */
-    public record Live(long sessionId, long companyId, String adminName, Instant expiresAt) {}
+    public record Live(long sessionId, long companyId, long accountId, String adminName, Instant expiresAt) {}
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -142,9 +147,16 @@ public class SupportAccess {
 
     public List<SupportSessionRow> sessions(long companyId, int limit) {
         return TenantContext.callPlatform(() -> jdbc.sql("""
-                        SELECT id, admin_name, reason, ticket_id, started_at, last_seen_at, ended_at, end_reason, request_count, denied_count
-                        FROM platform.support_session WHERE company_id = :c AND started_at IS NOT NULL ORDER BY id DESC LIMIT :l""")
-                .param("c", companyId).param("l", limit)
+                        SELECT s.id, s.admin_name, s.reason, s.ticket_id, s.started_at, s.last_seen_at,
+                               COALESCE(s.ended_at, CASE WHEN x.lazy_end <= now() THEN x.lazy_end END),
+                               COALESCE(s.end_reason, CASE WHEN x.lazy_end <= now()
+                                                           THEN CASE WHEN g.expires_at <= x.idle_end THEN 'EXPIRED' ELSE 'IDLE' END END),
+                               s.request_count, s.denied_count
+                        FROM platform.support_session s JOIN platform.support_access_grant g ON g.id = s.grant_id
+                        CROSS JOIN LATERAL (SELECT COALESCE(s.last_seen_at, s.started_at) + make_interval(mins => :idle) AS idle_end) y
+                        CROSS JOIN LATERAL (SELECT least(g.expires_at, y.idle_end) AS lazy_end, y.idle_end) x
+                        WHERE s.company_id = :c AND s.started_at IS NOT NULL ORDER BY s.id DESC LIMIT :l""")
+                .param("c", companyId).param("l", limit).param("idle", IDLE_MINUTES)
                 .query((rs, n) -> new SupportSessionRow(rs.getLong(1), rs.getString(2), rs.getString(3), (Long) rs.getObject(4),
                         instant(rs.getTimestamp(5)), instant(rs.getTimestamp(6)), instant(rs.getTimestamp(7)), rs.getString(8), rs.getInt(9),
                         rs.getInt(10)))
@@ -237,9 +249,11 @@ public class SupportAccess {
                 return null;
             }
             Tenant tenant = directory.activeById(row.companyId()).orElse(null);
-            if (tenant == null) {
-                jdbc.sql("UPDATE platform.support_session SET ended_at = now(), end_reason = 'COMPANY', token_hash = NULL WHERE id = :i")
-                        .param("i", row.id()).update();
+            String refused = tenant == null ? "COMPANY" : !featureOn(tenant) ? "FEATURE_OFF"
+                    : !TenantContext.callAs(tenant, () -> granterAllowed(row.grantedBy())) ? "GRANTER" : null;
+            if (refused != null) {
+                jdbc.sql("UPDATE platform.support_session SET ended_at = now(), end_reason = :r, token_hash = NULL WHERE id = :i")
+                        .param("i", row.id()).param("r", refused).update();
                 return null;
             }
             jdbc.sql("""
@@ -260,14 +274,15 @@ public class SupportAccess {
      * kompaniya (seans boshqa kompaniyaniki boʻlsa — yaroqsiz).
      */
     public Optional<Live> check(long sessionId, long companyId, String ip) {
-        record Row(long companyId, long accountId, String name, Instant expiresAt, boolean ended, boolean revoked, boolean expired) {}
+        record Row(long companyId, long accountId, String name, Instant expiresAt, boolean ended, boolean revoked, boolean expired,
+                long grantedBy) {}
         Optional<Row> row = TenantContext.callPlatform(() -> jdbc.sql("""
                         SELECT s.company_id, s.account_id, s.admin_name, g.expires_at, s.ended_at IS NOT NULL OR s.started_at IS NULL,
-                               g.revoked_at IS NOT NULL, g.expires_at <= now()
+                               g.revoked_at IS NOT NULL, g.expires_at <= now(), g.granted_by
                         FROM platform.support_session s JOIN platform.support_access_grant g ON g.id = s.grant_id WHERE s.id = :i""")
                 .param("i", sessionId)
                 .query((rs, n) -> new Row(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getTimestamp(4).toInstant(), rs.getBoolean(5),
-                        rs.getBoolean(6), rs.getBoolean(7)))
+                        rs.getBoolean(6), rs.getBoolean(7), rs.getLong(8)))
                 .optional());
         if (row.isEmpty() || row.get().ended()) {
             return Optional.empty();
@@ -282,12 +297,18 @@ public class SupportAccess {
             reason = "EXPIRED";
         } else if (!staffAllowed(r.accountId())) {
             reason = "STAFF";
+        } else if (!features.isOn(Feature.NEW_FEATURES)) {
+            // joriy (kompaniya) kontekstida: «Yangi imkoniyatlar» oʻchirildi — ochiq seanslar ham yopiladi
+            reason = "FEATURE_OFF";
+        } else if (!granterAllowed(r.grantedBy())) {
+            // ruxsat bergan xodim bloklandi yoki endi Direktor/Bosh administrator emas
+            reason = "GRANTER";
         }
         if (reason != null) {
             end(sessionId, reason, ip);
             return Optional.empty();
         }
-        return Optional.of(new Live(sessionId, r.companyId(), r.name(), r.expiresAt()));
+        return Optional.of(new Live(sessionId, r.companyId(), r.accountId(), r.name(), r.expiresAt()));
     }
 
     /** Seansni yopish (hali ochiq boʻlsa — audit bilan). */
@@ -324,9 +345,7 @@ public class SupportAccess {
             details.put("method", method);
             details.put("path", path.length() > 200 ? path.substring(0, 200) : path);
         }
-        long account = TenantContext.callPlatform(() -> jdbc.sql("SELECT account_id FROM platform.support_session WHERE id = :i")
-                .param("i", live.sessionId()).query(Long.class).single());
-        admins.audit(account, action, live.companyId(), details, ip);
+        admins.audit(live.accountId(), action, live.companyId(), details, ip);
         TenantContext.current().ifPresent(t -> companyAudit(t, action, live.sessionId(), details, null));
     }
 
@@ -335,6 +354,12 @@ public class SupportAccess {
     private void companyAudit(Tenant t, String action, long sessionId, Map<String, ?> details, Actor actor) {
         TenantContext.runAs(t, () -> tx.executeWithoutResult(st -> audit.record(
                 AuditEntry.of(action, "support_session", sessionId).change(null, details), actor)));
+    }
+
+    /** Ruxsat bergan kompaniya xodimi hali faol va Direktor/Bosh administrator (joriy kompaniya kontekstida). */
+    boolean granterAllowed(long employeeId) {
+        return jdbc.sql("SELECT r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e AND e.status = 'ACTIVE'")
+                .param("e", employeeId).query(String.class).optional().filter(GRANT_ROLES::contains).isPresent();
     }
 
     /** Xodim (va hisobi) faol, roli {@code impersonate.view} ga ega. */

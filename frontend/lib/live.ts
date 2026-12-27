@@ -26,6 +26,8 @@ let retryAttempt = 0;
 /** TZ5-2: sahifa ochilganda birinchi ulanish vaqti va oldin «ready» boʻlganmi. */
 let firstOpenAt: number | null = null;
 let hadReady = false;
+/** SA5-2: «Kompaniya nomidan kirish» seansida SSE oʻchiq (server 403 qaytaradi) — ulanish va qayta urinish yoʻq. */
+let disabled = false;
 /**
  * TZ5-2: sahifa ochilishidagi BIRINCHI ulanishda (shu vaqt ichida) hamma soʻrovlar qayta yuklanmaydi — ular hozirgina yuklangan
  * (avval har sahifada 2–3 ta takroriy soʻrov boʻlardi). Qayta ulanishda (uzilishdan keyin) — avvalgidek hammasi yangilanadi.
@@ -60,7 +62,7 @@ function open() {
     clearTimeout(closeTimer);
     closeTimer = null;
   }
-  if (source || typeof EventSource === "undefined") return;
+  if (disabled || source || typeof EventSource === "undefined") return;
   const es = new EventSource(STREAM_URL, { withCredentials: true });
   source = es;
   firstOpenAt ??= Date.now();
@@ -85,7 +87,7 @@ function open() {
 }
 
 function scheduleRetry() {
-  if (retryTimer || idle()) return;
+  if (disabled || retryTimer || idle()) return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
     retryAttempt += 1;
@@ -124,6 +126,22 @@ export function subscribeLive(event: LiveEvent, handler: Handler): () => void {
   };
 }
 
+/** SA5-2: SSE ni oʻchirish/yoqish (nomidan kirish seansida oʻchiq). Oʻchirilganda ochiq ulanish va qayta urinish toʻxtaydi. */
+export function setLiveDisabled(value: boolean) {
+  if (disabled === value) return;
+  disabled = value;
+  if (value) {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+    retryAttempt = 0;
+    source?.close();
+    source = null;
+    setConnected(false);
+  } else if (!idle()) {
+    open();
+  }
+}
+
 /** Testlar uchun: holatni tozalash. */
 export function resetLive() {
   if (closeTimer) clearTimeout(closeTimer);
@@ -137,6 +155,7 @@ export function resetLive() {
   connected = false;
   firstOpenAt = null;
   hadReady = false;
+  disabled = false;
 }
 
 function subscribeStatus(l: () => void) {

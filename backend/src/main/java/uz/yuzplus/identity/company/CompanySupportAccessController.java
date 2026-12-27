@@ -56,8 +56,9 @@ class CompanySupportAccessController {
 
     @PostMapping
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "SA5-2: ruxsat berish (1 soat)", description = "Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.")
+    @Operation(summary = "SA5-2: ruxsat berish (1 soat)", description = "«Yangi imkoniyatlar» kaliti oʻchiq — 403. Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.")
     SupportAccess.SupportGrant grant(HttpServletRequest request) {
+        features.require(Feature.NEW_FEATURES);
         Actor a = allowed();
         return access.grant(a, name(a), request.getRemoteAddr());
     }
@@ -71,8 +72,9 @@ class CompanySupportAccessController {
         access.revoke(a, name(a), request.getRemoteAddr());
     }
 
+    /** Rol tekshiruvi. «Yangi imkoniyatlar» kaliti faqat yangi ruxsat berishda talab qilinadi — kalit oʻchirilgandan keyin ham Direktor
+     * eski ruxsatni bekor qila oladi va tarixni koʻradi (kalit oʻchiq boʻlsa ochiq seanslar baribir yopiladi, {@code SupportAccess.check}). */
     private Actor allowed() {
-        features.require(Feature.NEW_FEATURES);
         Actor a = current.current().orElseThrow(() -> YuzplusException.forbidden("auth.forbidden"));
         boolean ok = jdbc.sql("SELECT r.code FROM employee e JOIN role r ON r.id = e.role_id WHERE e.id = :e AND e.status = 'ACTIVE'")
                 .param("e", a.employeeId()).query(String.class).optional().filter(SupportAccess.GRANT_ROLES::contains).isPresent();

@@ -22,7 +22,7 @@ export type SupportSessionRow = components["schemas"]["SupportSessionRow"];
 
 const KEY = ["support-access"] as const;
 
-const END_REASONS = ["LOGOUT", "EXPIRED", "REVOKED", "STAFF", "UNUSED", "COMPANY", "REPLACED"] as const;
+const END_REASONS = ["LOGOUT", "EXPIRED", "REVOKED", "STAFF", "UNUSED", "COMPANY", "REPLACED", "FEATURE_OFF", "GRANTER", "IDLE"] as const;
 type EndReason = (typeof END_REASONS)[number];
 function asEndReason(v: string | null | undefined): EndReason | null {
   return END_REASONS.find((r) => r === v) ?? null;

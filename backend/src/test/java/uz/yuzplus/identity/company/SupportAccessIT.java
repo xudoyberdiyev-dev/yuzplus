@@ -273,6 +273,105 @@ class SupportAccessIT {
                 .param("a", account("sa-na-yordam2")).query(Long.class).single()).isZero();
     }
 
+    @Test
+    void featureOffEndsSessionsButDirectorCanRevoke() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        Cookie sup = staff("sa-na-kalit", "SUPPORT");
+        Cookie sup2 = staff("sa-na-kalit2", "SUPPORT");
+        grant(director);
+        Cookie imp = redeem(token(sup, a, "Ochiq seans"));
+        long open = sessionId(a);
+        String unused = token(sup2, a, "Ishlatilmagan token");
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isOk());
+
+        TenantContext.runAs(a, () -> jdbc.sql("UPDATE company_feature SET enabled = false WHERE key = 'new_features'").update());
+        // ochiq seans keyingi soʻrovda yopiladi
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isUnauthorized());
+        assertThat(endReason(open)).isEqualTo("FEATURE_OFF");
+        // berilgan token almashtirilmaydi
+        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + unused + "\"}")).andExpect(status().isUnauthorized());
+        assertThat(jdbc.sql("""
+                SELECT end_reason FROM platform.support_session WHERE company_id = :c AND account_id = :a ORDER BY id DESC LIMIT 1""")
+                .param("c", a.companyId()).param("a", account("sa-na-kalit2")).query(String.class).single()).isEqualTo("FEATURE_OFF");
+        // Direktor kalit oʻchiq boʻlsa ham tarixni koʻradi va ruxsatni bekor qiladi; yangi ruxsat — yoʻq
+        mvc.perform(get("/api/support/access").cookie(director)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").exists())
+                .andExpect(jsonPath("$.sessions[0].endReason").value("FEATURE_OFF"));
+        mvc.perform(post("/api/support/access/revoke").with(csrf()).cookie(director)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/support/access").with(csrf()).cookie(director)).andExpect(status().isForbidden());
+        // boshqa rol — kalitdan qatʼi nazar 403
+        mvc.perform(get("/api/support/access").cookie(employee(a, "ACCOUNTANT"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void streamRejectedAndAuditCarriesSession() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        Cookie sup = staff("sa-na-oqim", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Oqim"));
+        long id = sessionId(a);
+        mvc.perform(get("/api/notifications/stream").cookie(imp)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("supportAccess.readOnly"));
+        // seans ochiq qoladi, oqim soʻrovi hisobga olinmaydi
+        mvc.perform(get("/api/support/tickets").cookie(imp)).andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT request_count FROM platform.support_session WHERE id = :i").param("i", id).query(Integer.class).single())
+                .isEqualTo(1);
+        assertThat(endReason(id)).isNull();
+        // seans ichidagi audit yozuvlarida seans id si
+        assertThat(TenantContext.callAs(a, () -> jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'supportAccess.view' AND (new_value ->> 'supportSession')::bigint = :i""")
+                .param("i", id).query(Long.class).single())).isEqualTo(1L);
+    }
+
+    @Test
+    void granterRoleOrStatusChangeEndsSession() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        long granter = jdbc.sql("SELECT granted_by FROM platform.support_access_grant WHERE company_id = :c").param("c", a.companyId())
+                .query(Long.class).single();
+        Cookie sup = staff("sa-na-beruvchi", "SUPPORT");
+        Cookie imp = redeem(token(sup, a, "Rol"));
+        long id = sessionId(a);
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isOk());
+        TenantContext.runAs(a, () -> jdbc.sql("UPDATE employee SET role_id = (SELECT id FROM role WHERE code = 'ACCOUNTANT') WHERE id = :e")
+                .param("e", granter).update());
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isUnauthorized());
+        assertThat(endReason(id)).isEqualTo("GRANTER");
+        // token: ruxsat bergan xodim Direktor emas — almashtirilmaydi
+        String t = token(sup, a, "Yana");
+        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + t + "\"}")).andExpect(status().isUnauthorized());
+        // bloklangan Direktor ham
+        TenantContext.runAs(a, () -> jdbc.sql("""
+                UPDATE employee SET role_id = (SELECT id FROM role WHERE code = 'DIRECTOR'), status = 'BLOCKED' WHERE id = :e""")
+                .param("e", granter).update());
+        String t2 = token(sup, a, "Bloklangan");
+        mvc.perform(post("/api/auth/support-session").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + t2 + "\"}")).andExpect(status().isUnauthorized());
+        assertThat(jdbc.sql("SELECT end_reason FROM platform.support_session WHERE company_id = :c ORDER BY id DESC LIMIT 1")
+                .param("c", a.companyId()).query(String.class).single()).isEqualTo("GRANTER");
+    }
+
+    @Test
+    void idleSessionShownEndedInHistory() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        grant(director);
+        Cookie sup = staff("sa-na-faolsiz", "SUPPORT");
+        redeem(token(sup, a, "Faolsiz"));
+        long id = sessionId(a);
+        jdbc.sql("""
+                UPDATE platform.support_session SET started_at = now() - interval '40 minutes', last_seen_at = now() - interval '31 minutes'
+                WHERE id = :i""").param("i", id).update();
+        mvc.perform(get("/api/support/access").cookie(director)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessions[0].id").value(id))
+                .andExpect(jsonPath("$.sessions[0].endReason").value("IDLE"))
+                .andExpect(jsonPath("$.sessions[0].endedAt").exists());
+        assertThat(openReason(id)).isEqualTo("-");
+    }
+
     // ===== yordamchilar =====
 
     private static String platformPath(Tenant t) {
@@ -310,6 +409,12 @@ class SupportAccessIT {
 
     private String endReason(long id) {
         return jdbc.sql("SELECT end_reason FROM platform.support_session WHERE id = :i").param("i", id).query(String.class).single();
+    }
+
+    /** Ochiq seans — «-». */
+    private String openReason(long id) {
+        return jdbc.sql("SELECT COALESCE(end_reason, '-') FROM platform.support_session WHERE id = :i").param("i", id).query(String.class)
+                .single();
     }
 
     private long companyAudit(Tenant t, String action) {
