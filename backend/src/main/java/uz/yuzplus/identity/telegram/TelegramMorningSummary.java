@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 import uz.yuzplus.finance.DebtSummaries;
 import uz.yuzplus.finance.PartyLedger.Side;
 import uz.yuzplus.identity.security.YuzplusPrincipal;
+import uz.yuzplus.reporting.moneyalert.MoneyAlerts;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.settings.SettingKey;
@@ -37,6 +38,9 @@ import uz.yuzplus.shared.tenant.Tenants;
  * <p>Ruxsat: xulosa faqat hisobot koʻrish ruxsati ({@code reports.view} / {@code reports.all}) bor rolga ketadi; muddati oʻtgan qarz
  * qatori — faqat {@code cdebt.view} bilan. Savdo — sof savdo (Direktor bosh sahifasi bilan bir manba); muddati oʻtgan qarz —
  * «Mijozlar qarzi» hisobining oʻzidan ({@link DebtSummaries}, avanslar hisobga olingan).
+ *
+ * <p>AI2-3 (egasi 27.12.2026): {@code alerts.money} li qabul qiluvchiga oxirida «Pul nazorati» boʻlimi — koʻrilmagan ogohlantirishlar
+ * ({@link MoneyAlerts#newSummary}), xulosaning oʻsha filial doirasida; «Yangi imkoniyatlar» kaliti oʻchiq boʻlsa — boʻlim yoʻq.
  */
 @Component
 class TelegramMorningSummary {
@@ -50,10 +54,12 @@ class TelegramMorningSummary {
     private final Clock clock;
     private final Tenants tenants;
     private final DebtSummaries debts;
+    private final MoneyAlerts moneyAlerts;
 
     TelegramMorningSummary(Tenants tenants, JdbcClient jdbc, TelegramApprovals telegram, SystemSettings settings, Clock clock,
-            DebtSummaries debts) {
+            DebtSummaries debts, MoneyAlerts moneyAlerts) {
         this.tenants = tenants;
+        this.moneyAlerts = moneyAlerts;
         this.debts = debts;
         this.jdbc = jdbc;
         this.telegram = telegram;
@@ -83,11 +89,12 @@ class TelegramMorningSummary {
         if (now.getHour() * 60 + now.getMinute() < at) {
             return 0;
         }
-        record Recipient(long employeeId, Long branchId, boolean all, boolean debt) {}
+        record Recipient(long employeeId, Long branchId, boolean all, boolean debt, boolean money) {}
         List<Recipient> to = jdbc.sql("""
                 SELECT x.employee_id, e.branch_id, r.code, (e.all_branches OR r.scope = 'all') AS grant_all,
                        coalesce(b.active, false) AS branch_active,
-                       EXISTS (SELECT 1 FROM role_permission d WHERE d.role_id = e.role_id AND d.permission_key = 'cdebt.view') AS debt
+                       EXISTS (SELECT 1 FROM role_permission d WHERE d.role_id = e.role_id AND d.permission_key = 'cdebt.view') AS debt,
+                       EXISTS (SELECT 1 FROM role_permission m WHERE m.role_id = e.role_id AND m.permission_key = 'alerts.money') AS money
                 FROM telegram_report_recipient x JOIN employee e ON e.id = x.employee_id JOIN role r ON r.id = e.role_id
                 LEFT JOIN branch b ON b.id = e.branch_id
                 WHERE e.status = 'ACTIVE' AND"""
@@ -97,7 +104,8 @@ class TelegramMorningSummary {
                     Long branch = (Long) rs.getObject("branch_id");
                     // filial xodimi: filiali biriktirilmagan yoki nofaol — doirasi yoʻq
                     return all || (branch != null && rs.getBoolean("branch_active"))
-                            ? new Recipient(rs.getLong("employee_id"), all ? null : branch, all, rs.getBoolean("debt"))
+                            ? new Recipient(rs.getLong("employee_id"), all ? null : branch, all, rs.getBoolean("debt"),
+                                    rs.getBoolean("money"))
                             : null;
                 })
                 .list()
@@ -113,14 +121,17 @@ class TelegramMorningSummary {
         }
         // Matnlar kun band qilinishidan OLDIN tayyorlanadi: hisobda xato boʻlsa kun «yuborilgan» boʻlib qolmasin (keyingi urinishda qayta)
         Map<Long, String> branches = activeBranches();
-        record Scope(Long branchId, boolean debt) {}
+        record Scope(Long branchId, boolean debt, boolean money) {}
         Map<Scope, String> texts = new HashMap<>();
         Map<Long, String> byRecipient = new LinkedHashMap<>();
+        Map<Long, Boolean> moneyButton = new HashMap<>();
         for (Recipient r : to) {
-            Scope sc = new Scope(r.branchId(), r.debt());
-            String text = texts.computeIfAbsent(sc, k -> MorningSummaryText.render(
-                    digest(day, k.branchId(), branches, k.debt() ? new Actor(r.employeeId(), r.branchId(), r.all()) : null)));
+            Scope sc = new Scope(r.branchId(), r.debt(), r.money());
+            String text = texts.computeIfAbsent(sc, k -> MorningSummaryText.render(withMoney(
+                    digest(day, k.branchId(), branches, k.debt() ? new Actor(r.employeeId(), r.branchId(), r.all()) : null),
+                    k.money() ? moneySection(k.branchId()) : null)));
             byRecipient.put(r.employeeId(), text);
+            moneyButton.put(r.employeeId(), r.money() && text.contains(MorningSummaryText.MONEY_MARK));
         }
         int claimed = jdbc.sql("INSERT INTO telegram_morning_sent (report_date) VALUES (:d) ON CONFLICT DO NOTHING")
                 .param("d", Date.valueOf(day)).update();
@@ -129,13 +140,30 @@ class TelegramMorningSummary {
         }
         int sent = 0;
         for (Map.Entry<Long, String> e : byRecipient.entrySet()) {
-            if (telegram.personal(e.getKey(), e.getValue(), "/reports/director", null)) {
+            boolean sentOne = moneyButton.getOrDefault(e.getKey(), false)
+                    ? telegram.personalPaths(e.getKey(), e.getValue(), List.of(
+                            Map.entry("Dasturda ochish", "/reports/director"), Map.entry("Pul nazoratini ochish", "/money-alerts")))
+                    : telegram.personal(e.getKey(), e.getValue(), "/reports/director", null);
+            if (sentOne) {
                 sent++;
             }
         }
         jdbc.sql("UPDATE telegram_morning_sent SET recipients = :n WHERE report_date = :d").param("n", sent).param("d", Date.valueOf(day))
                 .update();
         return sent;
+    }
+
+    /**
+     * AI2-3: «Pul nazorati» boʻlimi (faqat {@code alerts.money} li qabul qiluvchiga; doira — xulosaning oʻzi bilan bir xil). Kalit oʻchiq
+     * — {@code null} (boʻlim chiqmaydi).
+     */
+    MoneyAlerts.NewSummary moneySection(Long branchId) {
+        return moneyAlerts.newSummary(branchId, MorningSummaryText.TOP_ALERTS).orElse(null);
+    }
+
+    private static MorningSummaryText.Digest withMoney(MorningSummaryText.Digest d, MoneyAlerts.NewSummary money) {
+        return new MorningSummaryText.Digest(d.day(), d.scope(), d.salesCount(), d.salesTotal(), d.paid(), d.overdue(), d.overdueCustomers(),
+                d.outOfStock(), d.pendingOrders(), d.pendingCash(), d.pendingCloses(), money);
     }
 
     private boolean sentRow(LocalDate day) {
