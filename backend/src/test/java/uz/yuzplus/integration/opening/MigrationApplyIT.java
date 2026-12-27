@@ -762,6 +762,7 @@ class MigrationApplyIT {
     /** 20 000 qatorli sinov chegaralari. */
     private static final class CatalogImportRows {
         static final int MAX = uz.yuzplus.catalog.CatalogImport.MAX_PRODUCTS;
-        static final long BOUND_MS = -1;
+        /** CI da oʻlchangan: ~3,2 s (27.12.2026); chegara — 10 barobar zaxira bilan. */
+        static final long BOUND_MS = 30_000;
     }
 }
