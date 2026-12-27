@@ -59,6 +59,11 @@ class SessionFreshnessFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
+        // SA5-2: nomidan kirish seansi — ruxsatlar seans boshida qatʼiy (qayta oʻqilsa haqiqiy xodim seansiga aylanardi); yaroqlilik SupportSessionFilter’da
+        if (session.getAttribute(uz.yuzplus.identity.company.SupportAccess.SESSION_ATTR) != null) {
+            chain.doFilter(request, response);
+            return;
+        }
         Optional<Long> version = stamps.current(p.roleCode());
         Object stored = session.getAttribute(SessionPermStamp.ATTR);
         if (version.isPresent() && !version.get().equals(stored)) {

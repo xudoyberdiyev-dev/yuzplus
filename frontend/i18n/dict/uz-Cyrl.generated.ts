@@ -63,6 +63,7 @@ import m_shell from "@/messages/uz-Cyrl/shell.json";
 import m_staff from "@/messages/uz-Cyrl/staff.json";
 import m_stock from "@/messages/uz-Cyrl/stock.json";
 import m_supplierReturns from "@/messages/uz-Cyrl/supplierReturns.json";
+import m_supportAccess from "@/messages/uz-Cyrl/supportAccess.json";
 import m_temperature from "@/messages/uz-Cyrl/temperature.json";
 import m_transfers from "@/messages/uz-Cyrl/transfers.json";
 import m_tv from "@/messages/uz-Cyrl/tv.json";
@@ -137,6 +138,7 @@ export const uzCyrl = {
   "staff": m_staff,
   "stock": m_stock,
   "supplierReturns": m_supplierReturns,
+  "supportAccess": m_supportAccess,
   "temperature": m_temperature,
   "transfers": m_transfers,
   "tv": m_tv,

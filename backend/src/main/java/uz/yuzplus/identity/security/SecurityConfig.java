@@ -38,6 +38,7 @@ class SecurityConfig {
     static final String SESSION_COOKIE = "YUZPLUS_SESSION";
     static final String MOBILE_LOGIN = "/api/mobile/auth/login";
     static final String MOBILE_PASSWORD = "/api/mobile/auth/password";
+    static final String SUPPORT_REDEEM = "/api/auth/support-session";
 
     @Bean
     SecurityFilterChain api(
@@ -52,6 +53,7 @@ class SecurityConfig {
             java.time.Clock clock,
             uz.yuzplus.shared.feature.Features features,
             uz.yuzplus.identity.company.MaintenanceGate maintenance,
+            uz.yuzplus.identity.company.SupportAccess supportAccess,
             org.springframework.web.servlet.LocaleResolver locales,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver)
             throws Exception {
@@ -67,9 +69,13 @@ class SecurityConfig {
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.logoutUrl("/api/auth/logout")
+                        .addLogoutHandler(new SupportLogoutHandler(supportAccess))
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(204))
                         .deleteCookies(SESSION_COOKIE))
                 .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/csrf", "/api/auth/login-info", MOBILE_LOGIN, MOBILE_PASSWORD)
+                        .permitAll()
+                        // SA5-2: bir martalik token → «Kompaniya nomidan kirish» seansi (token tekshiruvi controllerda)
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, SUPPORT_REDEEM)
                         .permitAll()
                         // SA0-5: super admin — alohida kirish (parol + 2FA); har metod @PreAuthorize("@platformAdmins.can(..)") (SA1-1 rol ruxsatlari)
                         .requestMatchers("/api/platform/**")
@@ -101,7 +107,9 @@ class SecurityConfig {
                 .addFilterBefore(new ScreenKeyFilter(screenKeys, resolver, platformDirectory, features), BasicAuthenticationFilter.class)
                 // XV-4: mutlaq sessiya muddati va rol ruxsatlari oʻzgarsa — ochiq sessiyani yangilash (parol filtridan oldin)
                 .addFilterAfter(new SessionFreshnessFilter(authService, stamps, contextRepository, settings, clock), BasicAuthenticationFilter.class)
-                .addFilterAfter(new PasswordChangeRequiredFilter(resolver), SessionFreshnessFilter.class);
+                .addFilterAfter(new PasswordChangeRequiredFilter(resolver), SessionFreshnessFilter.class)
+                // SA5-2: nomidan kirish seansi — yaroqlilik (har soʻrovda), faqat koʻrish (yozuvchi soʻrov 403), audit
+                .addFilterAfter(new SupportSessionFilter(supportAccess, resolver), PasswordChangeRequiredFilter.class);
         return http.build();
     }
 

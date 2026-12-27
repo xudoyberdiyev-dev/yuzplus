@@ -51,7 +51,13 @@ class TelegramController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Telegram ulanganmi (tasdiq xabarlari uchun)")
     TelegramApprovals.TelegramLink myTelegram() {
-        return telegram.status(me());
+        long me = me();
+        TelegramApprovals.TelegramLink link = telegram.status(me);
+        if (uz.yuzplus.shared.audit.AuditLog.hidesPersonalOf(me)) {
+            // SA5-2: yordam seansida ruxsat bergan xodimning Telegram hisobi koʻrsatilmaydi
+            return new TelegramApprovals.TelegramLink(false, null, null, link.available(), null, null);
+        }
+        return link;
     }
 
     @PostMapping("/api/me/telegram/link")

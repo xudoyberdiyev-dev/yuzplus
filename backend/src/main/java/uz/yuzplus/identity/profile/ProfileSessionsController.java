@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import uz.yuzplus.identity.company.SupportAccess;
 import uz.yuzplus.shared.audit.AuditEntry;
 import uz.yuzplus.shared.audit.AuditLog;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -41,7 +42,9 @@ class ProfileSessionsController {
     static final String SESSION_IP = "yuzplus.ip";
 
     record SessionInfo(boolean current, @Schema(nullable = true) String device, @Schema(nullable = true) String ip, Instant createdAt,
-            Instant lastAccessAt) {}
+            Instant lastAccessAt,
+            @Schema(description = "SA5-2: platforma xodimining «kompaniya nomidan kirish» (yordam) seansi — siz bergan ruxsat bilan")
+            boolean support) {}
 
     record EndSessionsResult(int ended) {}
 
@@ -53,9 +56,11 @@ class ProfileSessionsController {
     private final CurrentActor currentActor;
     private final AuditLog audit;
     private final uz.yuzplus.identity.employee.Employees employees;
+    private final SupportAccess access;
 
     ProfileSessionsController(FindByIndexNameSessionRepository<? extends Session> sessions, JdbcClient jdbc, CurrentActor currentActor,
-            AuditLog audit, uz.yuzplus.identity.employee.Employees employees) {
+            AuditLog audit, uz.yuzplus.identity.employee.Employees employees, SupportAccess access) {
+        this.access = access;
         this.employees = employees;
         this.sessions = sessions;
         this.jdbc = jdbc;
@@ -77,6 +82,10 @@ class ProfileSessionsController {
     @Operation(summary = "Faol sessiyalarim (joriysi birinchi)")
     @Transactional(readOnly = true)
     List<SessionInfo> sessions(Authentication auth, HttpServletRequest request) {
+        if (AuditLog.inSupportSession(request)) {
+            // SA5-2: ruxsat bergan xodimning qurilmalari / IP manzillari yordam seansida berilmaydi
+            throw YuzplusException.forbidden("supportAccess.readOnly");
+        }
         long id = me();
         String current = currentId(request);
         List<LoginEvent> logins = jdbc.sql("""
@@ -97,7 +106,8 @@ class ProfileSessionsController {
                             ip = ip == null ? e.ip() : ip;
                         }
                     }
-                    return new SessionInfo(s.getId().equals(current), device, ip, s.getCreationTime(), s.getLastAccessedTime());
+                    return new SessionInfo(s.getId().equals(current), device, ip, s.getCreationTime(), s.getLastAccessedTime(),
+                            s.getAttribute(SupportAccess.SESSION_ATTR) instanceof Long);
                 })
                 .sorted(Comparator.comparing(SessionInfo::current).reversed().thenComparing(SessionInfo::lastAccessAt, Comparator.reverseOrder()))
                 .toList();
@@ -132,7 +142,12 @@ class ProfileSessionsController {
         for (Map.Entry<String, ? extends Session> en : mine.entrySet()) {
             String sid = en.getKey();
             if (!sid.equals(current) && inCurrentCompany(en.getValue())) {
+                Object support = en.getValue().getAttribute(SupportAccess.SESSION_ATTR);
                 sessions.deleteById(sid);
+                if (support instanceof Long supportId) {
+                    // SA5-2: yordam seansi — ruxsat bergan xodim tugatdi (ikkala auditga «supportAccess.end»)
+                    access.end(supportId, "REVOKED", request.getRemoteAddr());
+                }
                 n++;
             }
         }

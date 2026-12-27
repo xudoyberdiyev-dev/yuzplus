@@ -1609,6 +1609,54 @@
         "tags" : [ "auth" ]
       }
     },
+    "/api/auth/support-session" : {
+      "get" : {
+        "description" : "Oddiy seansda {active:false}. Seans yaroqliligi har soʻrovda tekshiriladi (tugagan boʻlsa — 401 supportAccess.ended).",
+        "operationId" : "current",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportSessionInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-2: joriy nomidan kirish seansi",
+        "tags" : [ "auth" ]
+      },
+      "post" : {
+        "description" : "Bir martalik token (2 daqiqa) → alohida, faqat koʻrish uchun kompaniya seansi. Shu brauzerdagi oldingi seans (platforma ham) yopiladi. Yaroqsiz token — 401.",
+        "operationId" : "redeem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Redeem"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportSessionInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-2: nomidan kirish seansini boshlash",
+        "tags" : [ "auth" ]
+      }
+    },
     "/api/avg-sales" : {
       "get" : {
         "operationId" : "avgSalesList",
@@ -8824,7 +8872,7 @@
     "/api/inventory-counts/{id}/start" : {
       "post" : {
         "description" : "Qoldiq surati olinadi, qamrovdagi zonalarda ombor harakati to'xtatiladi.",
-        "operationId" : "start_4",
+        "operationId" : "start_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -10358,7 +10406,7 @@
     "/api/marking/orders/{id}/start" : {
       "post" : {
         "description" : "Bir markirovkachida bitta faol buyurtma.",
-        "operationId" : "start_3",
+        "operationId" : "start_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -11088,7 +11136,7 @@
       },
       "post" : {
         "description" : "Bitta xodimga — mavjud shaxsiy suhbatga qo'shiladi; bir nechta xodim, rol yoki filialga — yangi guruh suhbati.",
-        "operationId" : "start_2",
+        "operationId" : "start_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11379,7 +11427,7 @@
       },
       "post" : {
         "description" : "Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami). plan (ixtiyoriy) — mahsulot/mijoz/taʼminotchi varaqlari ustun moslashi: ulardagi yozuvlar qoldiq va qarz tekshiruvida «topildi» deb sanaladi.",
-        "operationId" : "start_1",
+        "operationId" : "start_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "source",
@@ -17235,6 +17283,74 @@
         "tags" : [ "platform" ]
       }
     },
+    "/api/platform/companies/{id}/support-access" : {
+      "get" : {
+        "description" : "Faol ruxsat (boʻlmasa — null) va oxirgi kirishlar.",
+        "operationId" : "state_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlatformSupportAccess"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-2: kompaniya bergan kirish ruxsati",
+        "tags" : [ "platform" ]
+      }
+    },
+    "/api/platform/companies/{id}/support-access/session" : {
+      "post" : {
+        "description" : "Faol ruxsat yoʻq / kompaniya faol emas — 409. Seans faqat koʻrish uchun, ruxsat muddati tugaguncha.",
+        "operationId" : "start_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartSupportSession"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportSessionTicket"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-2: kompaniya nomidan kirish (token)",
+        "tags" : [ "platform" ]
+      }
+    },
     "/api/platform/companies/{id}/tariff" : {
       "put" : {
         "description" : "Sabab majburiy. Yangi tarifga kirmagan yoqilgan modullar oʻchiriladi (maʼlumot saqlanadi). Arxivlangan tarifga oʻtkazib boʻlmaydi. Platforma auditiga yoziladi.",
@@ -18349,7 +18465,7 @@
     },
     "/api/platform/staff/invites/{id}/revoke" : {
       "post" : {
-        "operationId" : "revoke_1",
+        "operationId" : "revoke_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -25441,7 +25557,7 @@
     },
     "/api/screen-keys/{id}/revoke" : {
       "post" : {
-        "operationId" : "revoke",
+        "operationId" : "revoke_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -27643,6 +27759,57 @@
         },
         "summary" : "Rad etish",
         "tags" : [ "supplier-return" ]
+      }
+    },
+    "/api/support/access" : {
+      "get" : {
+        "description" : "Faol ruxsat, oxirgi ruxsatlar va kirishlar tarixi. Faqat Direktor va Bosh administrator.",
+        "operationId" : "state",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportAccessState"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-2: yordam xizmatiga kirish ruxsati",
+        "tags" : [ "support" ]
+      },
+      "post" : {
+        "description" : "«Yangi imkoniyatlar» kaliti oʻchiq — 403. Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.",
+        "operationId" : "grant",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportGrant"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "SA5-2: ruxsat berish (1 soat)",
+        "tags" : [ "support" ]
+      }
+    },
+    "/api/support/access/revoke" : {
+      "post" : {
+        "description" : "Ochiq kirish seanslari darhol yopiladi. Faol ruxsat yoʻq — 404.",
+        "operationId" : "revoke",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "SA5-2: ruxsatni bekor qilish",
+        "tags" : [ "support" ]
       }
     },
     "/api/support/tickets" : {
@@ -52684,6 +52851,27 @@
         },
         "required" : [ "backupCodesLeft", "idleMinutes", "login", "permissions", "role" ]
       },
+      "PlatformSupportAccess" : {
+        "type" : "object",
+        "properties" : {
+          "companyActive" : {
+            "type" : "boolean"
+          },
+          "featureOn" : {
+            "type" : "boolean"
+          },
+          "grant" : {
+            "$ref" : "#/components/schemas/SupportGrant"
+          },
+          "sessions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportSessionRow"
+            }
+          }
+        },
+        "required" : [ "companyActive", "featureOn", "sessions" ]
+      },
       "PnlForecast" : {
         "type" : "object",
         "properties" : {
@@ -56771,6 +56959,17 @@
         },
         "required" : [ "account", "accountId", "bankBalance", "createdAt", "createdBy", "difference", "id", "moves", "statementDate", "yuzplusBalance" ]
       },
+      "Redeem" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
       "Ref" : {
         "type" : "object",
         "properties" : {
@@ -58749,9 +58948,13 @@
           "lastAccessAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "support" : {
+            "type" : "boolean",
+            "description" : "SA5-2: platforma xodimining «kompaniya nomidan kirish» (yordam) seansi — siz bergan ruxsat bilan"
           }
         },
-        "required" : [ "createdAt", "current", "lastAccessAt" ]
+        "required" : [ "createdAt", "current", "lastAccessAt", "support" ]
       },
       "SessionRow" : {
         "type" : "object",
@@ -59637,6 +59840,21 @@
           }
         },
         "required" : [ "sales" ]
+      },
+      "StartSupportSession" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "ticketId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "reason" ]
       },
       "Statement" : {
         "type" : "object",
@@ -61060,6 +61278,27 @@
         },
         "required" : [ "brought", "id", "left", "name", "sold" ]
       },
+      "SupportAccessState" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "$ref" : "#/components/schemas/SupportGrant"
+          },
+          "grants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportGrantRow"
+            }
+          },
+          "sessions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportSessionRow"
+            }
+          }
+        },
+        "required" : [ "grants", "sessions" ]
+      },
       "SupportAssign" : {
         "type" : "object",
         "properties" : {
@@ -61105,6 +61344,55 @@
           }
         },
         "required" : [ "id" ]
+      },
+      "SupportGrant" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "grantedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "grantedByName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "expiresAt", "grantedAt", "grantedByName", "id" ]
+      },
+      "SupportGrantRow" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "grantedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "grantedByName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revokedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "revokedByName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresAt", "grantedAt", "grantedByName", "id" ]
       },
       "SupportMessage" : {
         "type" : "object",
@@ -61174,6 +61462,86 @@
           }
         },
         "required" : [ "body", "note" ]
+      },
+      "SupportSessionInfo" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "adminName" : {
+            "type" : "string"
+          },
+          "companyName" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "active" ]
+      },
+      "SupportSessionRow" : {
+        "type" : "object",
+        "properties" : {
+          "adminName" : {
+            "type" : "string"
+          },
+          "deniedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "endReason" : {
+            "type" : "string"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastSeenAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ticketId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "adminName", "deniedCount", "id", "reason", "requestCount" ]
+      },
+      "SupportSessionTicket" : {
+        "type" : "object",
+        "properties" : {
+          "accessExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "token" : {
+            "type" : "string",
+            "description" : "Bir martalik token — faqat shu javobda"
+          },
+          "tokenExpiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "accessExpiresAt", "token", "tokenExpiresAt" ]
       },
       "SupportStaff" : {
         "type" : "object",
