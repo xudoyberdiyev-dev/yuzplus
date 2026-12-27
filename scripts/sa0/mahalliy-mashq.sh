@@ -4,7 +4,7 @@
 # Masalan: scripts/sa0/mahalliy-mashq.sh origin/reliz/2026-12-27
 # Bosqichlar: eski-ref migratsiyalari → soxta maʼlumot → snapshot → P/V migratsiyalar → sinxron → snapshot → solishtirish →
 # rollback → solishtirish, eski kod mosligi (moslik.py), platformasiz yozish → rollforward → qayta reliz → kalit yoqilgan holat →
-# rollback taqiqlangan holatlar (jonli ulanish, kasr birlik, katta qiymat) → rollforward notoʻgʻri bazada (V157, platforma bor) → yarim yoʻlda toʻxtagan migratsiya
+# rollback taqiqlangan holatlar (jonli ulanish, huquq yetmay koʻrinmaydigan ulanish, kasr birlik, katta qiymat) → rollforward notoʻgʻri bazada (V157, platforma bor) → yarim yoʻlda toʻxtagan migratsiya
 # (V158, V168, V181, V192, V195).
 # Flyway va backend ISHLAMAYDI (psql, har fayl bitta tranzaksiyada): flyway_schema_history faqat taqlid (har qoʻllangan
 # V uchun bitta muvaffaqiyatli qator — rollforward.sql himoyasi uchun); Flyway tekshiruvi va backend ishga tushishi sinalmaydi.
@@ -147,6 +147,20 @@ rad_t() { snap rad1; if q -d $YANGI -v tasdiq=boshqa_baza -f $S/rollback.sql 2> 
   grep -q "mijoz ulangan" "$T/rad.log" || xato "notoʻgʻri tasdiq"; snap rad2; cmp -s "$T/rad1.txt" "$T/rad2.txt" || xato "notoʻgʻri tasdiq: maʼlumot oʻzgardi"
   echo "✅ notoʻgʻri tasdiq nomi — rollback toʻxtadi, hech narsa oʻzgarmadi"; }
 rad_t; uzil
+# Huquqsiz rol: rollback superuser/pg_read_all_stats boʻlmagan rol bilan, BOSHQA huquqsiz rol ulangan — uning backend_type
+# NULL koʻrinadi, baribir sanalishi shart. Ulanish yoʻq boʻlsa fon jarayonlari (autovacuum…) xato bilan sanalmasin.
+q -d postgres -c "DROP ROLE IF EXISTS mashq_rb" -c "DROP ROLE IF EXISTS mashq_boshqa" -c "CREATE ROLE mashq_rb LOGIN" -c "CREATE ROLE mashq_boshqa LOGIN"
+PGUSER=mashq_boshqa ulan
+[ "$(PGUSER=mashq_rb q -d $YANGI -c "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usesysid='mashq_boshqa'::regrole AND backend_type IS NULL")" = 1 ] \
+  || xato "huquqsiz rol: boshqa rol ulanishi backend_type NULL koʻrinmadi (mashq shartsiz)"
+snap rad1; if PGUSER=mashq_rb q -d $YANGI -f $S/rollback.sql 2> "$T/rad.log"; then xato "huquqsiz rol: rollback toʻxtamadi"; fi
+grep -q "yana 1 ta mijoz ulangan (pid [0-9]*, huquq yetmay koʻrinmaydi" "$T/rad.log" || { head -3 "$T/rad.log"; xato "huquqsiz rol: koʻrinmaydigan ulanish sanalmadi"; }
+snap rad2; cmp -s "$T/rad1.txt" "$T/rad2.txt" || xato "huquqsiz rol: maʼlumot oʻzgardi"; uzil
+if PGUSER=mashq_rb q -d $YANGI -f $S/rollback.sql 2> "$T/rad.log"; then xato "huquqsiz rol: rollback huquqsiz oʻtdi"; fi
+! grep -q "mijoz ulangan" "$T/rad.log" || { head -3 "$T/rad.log"; xato "huquqsiz rol: ulanish yoʻq, lekin fon jarayoni sanaldi"; }
+snap rad2; cmp -s "$T/rad1.txt" "$T/rad2.txt" || xato "huquqsiz rol: maʼlumot oʻzgardi"
+q -d postgres -c "DROP ROLE mashq_rb" -c "DROP ROLE mashq_boshqa"
+echo "✅ huquqsiz rol bilan rollback: boshqa rolning koʻrinmaydigan ulanishi sanaldi — toʻxtadi; ulanishsiz fon jarayonlari sanalmadi"
 q -d $YANGI -c "SET session_replication_role=replica" -c "UPDATE unit SET scale=3 WHERE id=(SELECT min(unit_id) FROM product)"
 rad "kasr miqdorli birlik" "unit.scale"
 q -d $YANGI -c "SET session_replication_role=replica" -c "UPDATE unit SET scale=0" -c "UPDATE product SET max_qty=3000000000 WHERE id=1"

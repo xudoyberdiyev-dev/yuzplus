@@ -32,7 +32,10 @@
 --   ekaniga ishonch boʻlsa (masalan, platformaning oʻz monitoring ulanishi) — bazaning ANIQ nomi bilan tasdiqlanadi:
 --      psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v tasdiq=<baza nomi> -f scripts/sa0/rollback.sql
 --   (nom current_database() ga teng boʻlmasa — baribir toʻxtaydi). Faqat mijoz ulanishlari sanaladi (backend_type =
---   'client backend', oʻz ulanishimiz hisobga olinmaydi; autovacuum, replikatsiya, fon jarayonlari — yoʻq).
+--   'client backend', oʻz ulanishimiz hisobga olinmaydi; autovacuum, replikatsiya, fon jarayonlari — yoʻq). Skript superuser /
+--   pg_read_all_stats boʻlmagan rol bilan ishlasa, BOSHQA rollar ulanishining backend_type, application_name, manzili NULL
+--   koʻrinadi — ular ham sanaladi («huquq yetmay koʻrinmaydi»). usesysid IS NULL (autovacuum, checkpointer… — foydalanuvchisiz
+--   fon jarayonlari) sanalmaydi; oʻz rolimizning fon jarayonlari backend_type bilan koʻrinadi va 'client backend' emas.
 \if :{?tasdiq}
 \else
 \set tasdiq ''
@@ -44,11 +47,14 @@ DECLARE
     n bigint;
     r text;
 BEGIN
-    SELECT count(*), string_agg(format('pid %s, %s, %s', pid, coalesce(nullif(application_name, ''), '?'),
-                                       coalesce(host(client_addr), 'soket')), '; ' ORDER BY pid)
+    SELECT count(*), string_agg(CASE WHEN backend_type IS NULL
+                                     THEN format('pid %s, huquq yetmay koʻrinmaydi (rol oid %s)', pid, usesysid)
+                                     ELSE format('pid %s, %s, %s', pid, coalesce(nullif(application_name, ''), '?'),
+                                                 coalesce(host(client_addr), 'soket')) END, '; ' ORDER BY pid)
       INTO n, r
       FROM pg_stat_activity
-     WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend';
+     WHERE datname = current_database() AND pid <> pg_backend_pid()
+       AND (backend_type = 'client backend' OR (backend_type IS NULL AND usesysid IS NOT NULL));
     IF n > 0 AND current_setting('yuzplus.rollback_tasdiq') IS DISTINCT FROM current_database() THEN
         RAISE EXCEPTION 'Rollback mumkin emas: % bazasiga yana % ta mijoz ulangan (%). Yangi backend va boshqa ulanishlarni toʻxtating; oʻzimizniki ekaniga ishonch boʻlsa — -v tasdiq=% bilan. Hech narsa oʻzgarmadi.',
             current_database(), n, r, current_database();
