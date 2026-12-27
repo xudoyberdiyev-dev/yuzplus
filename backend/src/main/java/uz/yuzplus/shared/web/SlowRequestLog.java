@@ -60,16 +60,8 @@ public class SlowRequestLog extends OncePerRequestFilter {
             java.util.regex.Pattern.compile("\\{[^}]*(token|secret)[^}]*}", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /** Qolip nomaʼlum boʻlsa (masalan, 404): maxfiy qiymatli yoʻllar qisqartiriladi. */
-    private static final String[] SECRET_SEGMENTS = {"/invite/", "/password/reset/"};
-
     static String safeUri(String uri) {
-        for (String seg : SECRET_SEGMENTS) {
-            int i = uri.indexOf(seg);
-            if (i >= 0 && uri.length() > i + seg.length()) {
-                return uri.substring(0, i + seg.length()) + "…";
-            }
-        }
-        return uri;
+        return SafePaths.safeUri(uri);
     }
 
     /** Log qatori: {@code slow-request GET /api/orders/{id} uri=/api/orders/15 status=200 ms=1530 user=operator1}. */

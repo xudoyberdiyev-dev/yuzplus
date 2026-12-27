@@ -21,6 +21,7 @@ import org.springframework.web.ErrorResponse;
 import tools.jackson.databind.exc.InvalidFormatException;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.text.Texts;
+import uz.yuzplus.shared.web.SafePaths;
 
 /**
  * Barcha API xatolari RFC 9457 ProblemDetail ko'rinishida: {@code detail} — foydalanuvchi tilidagi matn
@@ -107,7 +108,7 @@ public class GlobalExceptionHandler {
         if (numericOverflow(e)) {
             // Oxirgi himoya: tekshiruvdan oʻtib ketgan juda katta son bazada «numeric field overflow» berdi.
             // Tranzaksiya allaqachon bekor qilingan — hujjat yaratilmagan; foydalanuvchiga 500 emas, tushunarli 400.
-            log.warn("Son bazadagi ustunga sigʻmadi: {} {} ({})", request.getMethod(), request.getRequestURI(), e.getClass().getName());
+            log.warn("Son bazadagi ustunga sigʻmadi: {} {} ({})", request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e.getClass().getName());
             return problem(HttpStatus.BAD_REQUEST, NUMBER_TOO_LARGE);
         }
         if (e instanceof ErrorResponse er) {
@@ -118,7 +119,7 @@ public class GlobalExceptionHandler {
             }
         }
         log.error("Kutilmagan xato", e);
-        systemErrors.record(request.getMethod(), request.getRequestURI(), e);
+        systemErrors.record(request.getMethod(), SafePaths.safeUri(request.getRequestURI()), e);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "error.unexpected");
     }
 
