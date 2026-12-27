@@ -1,6 +1,19 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, FileDown, FileText, Info, Plus, Sparkles, Users, Wallet } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  FileDown,
+  FileText,
+  Info,
+  Plus,
+  Sparkles,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -51,7 +64,8 @@ export function BillingScreen() {
   const canView = me.data ? hasPlatformPermission(me.data, "billing.view") : false;
   const canManage = me.data ? hasPlatformPermission(me.data, "billing.manage") : false;
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
-  const [tab, setTab] = useState<BillingTab>("invoices");
+  // Dizayn: birinchi va standart tab — «Toʻlovlar»
+  const [tab, setTab] = useState<BillingTab>("payments");
   const overview = useBillingOverview(range, me.isSuccess && canView);
   const debtors = useBillingDebtors(me.isSuccess && canView);
   const [paying, setPaying] = useState(false);
@@ -95,11 +109,26 @@ export function BillingScreen() {
     }
   }
 
+  // Dizayn tartibi: Tushgan · Kechikkan · Kutilmoqda · (4-karta); rang — ikonkada, summa asosiy matn rangida
   const kpis = [
-    { key: "received", label: t("blKpiReceived"), hint: t("blKpiReceivedHint"), value: data?.received, tone: "text-success" },
-    { key: "expected", label: t("blKpiExpected"), hint: t("blKpiExpectedHint"), value: data?.expected, tone: "text-text-primary" },
-    { key: "debt", label: t("blKpiDebt"), hint: t("blKpiDebtHint"), value: data?.debt, tone: "text-danger" },
-    { key: "advance", label: t("blKpiAdvance"), hint: t("blKpiAdvanceHint"), value: data?.advance, tone: "text-text-primary" },
+    {
+      key: "received",
+      label: t("blKpiReceived"),
+      hint: t("blKpiReceivedHint"),
+      value: data?.received,
+      icon: CircleCheck,
+      tone: "text-success",
+    },
+    { key: "debt", label: t("blKpiDebt"), hint: t("blKpiDebtHint"), value: data?.debt, icon: CircleAlert, tone: "text-danger" },
+    { key: "expected", label: t("blKpiExpected"), hint: t("blKpiExpectedHint"), value: data?.expected, icon: Clock, tone: "text-info" },
+    {
+      key: "advance",
+      label: t("blKpiAdvance"),
+      hint: t("blKpiAdvanceHint"),
+      value: data?.advance,
+      icon: Wallet,
+      tone: "text-text-secondary",
+    },
   ];
 
   const invoiceColumns: TableColumn<BillingInvoice>[] = [
@@ -139,10 +168,10 @@ export function BillingScreen() {
       render: (r) => paymentInvoices(r).join(", ") || "—",
     },
     { key: "amount", title: t("blColAmount"), align: "right", render: (r) => formatMoney(r.amount) },
-    { key: "unallocated", title: t("blColUnallocated"), align: "right", render: (r) => formatMoney(r.unallocated) },
-    { key: "refunded", title: t("blColRefunded"), align: "right", hideBelow: "2xl", render: (r) => formatMoney(r.refunded) },
     { key: "method", title: t("blColMethod"), render: (r) => t(PAYMENT_METHOD[r.method]) },
     { key: "reference", title: t("blColReference"), mono: true, hideBelow: "xl", render: (r) => r.reference ?? "—" },
+    { key: "unallocated", title: t("blColUnallocated"), align: "right", render: (r) => formatMoney(r.unallocated) },
+    { key: "refunded", title: t("blColRefunded"), align: "right", hideBelow: "2xl", render: (r) => formatMoney(r.refunded) },
   ];
 
   const debtorColumns: TableColumn<BillingDebtor>[] = [
@@ -223,10 +252,7 @@ export function BillingScreen() {
     <PlatformPage login={me.data?.login} active="billing">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[16px] md:p-[24px]">
         <div className="flex flex-wrap items-start justify-between gap-[12px]">
-          <div className="flex min-w-0 flex-col gap-[4px]">
-            <h1 className="text-page-title">{t("blTitle")}</h1>
-            <p className="text-body text-text-secondary">{t("blSub")}</p>
-          </div>
+          <h1 className="min-w-0 text-page-title">{t("blTitle")}</h1>
           {me.isSuccess && canView && !forbidden ? (
             <div className="flex flex-wrap items-center gap-[8px]">
               <Button variant="secondary" icon={FileDown} loading={exporting} onClick={() => void downloadExport()}>
@@ -311,13 +337,16 @@ export function BillingScreen() {
             <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-4">
               {kpis.map((k) => (
                 <div key={k.key} className="flex flex-col gap-[4px] rounded-card border border-border bg-surface p-[16px]">
-                  <span className="text-table text-text-secondary">{k.label}</span>
+                  <span className="flex items-center gap-[6px] text-table text-text-secondary">
+                    <Icon icon={k.icon} size={16} className={k.tone} />
+                    {k.label}
+                  </span>
                   {overview.isError ? (
                     <span className="text-section-title text-text-secondary">—</span>
                   ) : k.value === undefined ? (
-                    <Skeleton className="h-[28px] w-[160px]" />
+                    <Skeleton className="h-[36px] w-[180px]" />
                   ) : (
-                    <span className={`text-section-title tabular-nums ${k.tone}`}>
+                    <span className="whitespace-nowrap text-kpi text-text-primary tabular-nums">
                       {formatMoney(k.value)} <span className="text-table text-text-secondary">{t("blSum")}</span>
                     </span>
                   )}
@@ -330,8 +359,8 @@ export function BillingScreen() {
               value={tab}
               onChange={(k) => setTab(k as BillingTab)}
               items={[
-                { key: "invoices", label: t("blTabInvoices"), count: data?.invoices.length },
                 { key: "payments", label: t("blTabPayments"), count: data?.payments.length },
+                { key: "invoices", label: t("blTabInvoices"), count: data?.invoices.length },
                 { key: "debtors", label: t("blTabDebtors"), alert: debtors.data?.debtors.length },
               ]}
             />
