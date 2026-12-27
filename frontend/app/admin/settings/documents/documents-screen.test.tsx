@@ -107,6 +107,13 @@ describe("SA6-6b: hujjat versiyalari — qoralama, PDF, qabul qilmaganlar", () =
     expect(within(row).getByRole("button", { name: "Qoralamani tahrirlash" })).toBeInTheDocument();
   });
 
+  it("qoida izohi — oddiy ikkilamchi matn (dizayn), ogohlantirish qutisi emas", () => {
+    renderScreen();
+    const note = screen.getByTestId("settings-note");
+    expect(note).toHaveTextContent(/Kuchga kirgandan keyin/);
+    expect(note.closest("[role=alert], [role=status]")).toBeNull();
+  });
+
   it("qoralama yoʻq va versiya yoʻq — boʻsh holat", () => {
     overview.kinds[0] = { kind: "OFFER", acceptedCurrent: 0, versions: [] };
     renderScreen();

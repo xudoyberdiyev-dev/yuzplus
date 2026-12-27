@@ -58,11 +58,11 @@ export function navItemOf(section: PlatformSection): PlatformNavItem | undefined
 }
 
 /**
- * Breadcrumb’dagi guruh nomi (dizayn: «Platforma › Moliya › Toʻlovlar…»). Bosh sahifa va «Kompaniyalar» — guruhsiz
- * (dizaynda «Platforma › Kompaniyalar»).
+ * Breadcrumb’dagi guruh nomi (dizayn: «Platforma › Moliya › Toʻlovlar…»). Bosh sahifa, «Kompaniyalar» va «Sozlamalar» — guruhsiz
+ * (dizaynda «Platforma › Kompaniyalar», «Platforma › Sozlamalar › Shablonlar»).
  */
 export function navGroupOf(section: PlatformSection): PlatformNavGroup["title"] {
-  if (section === "companies") return null;
+  if (section === "companies" || section === "settings") return null;
   return NAV.find((g) => g.items.some((i) => i.key === section))?.title ?? null;
 }
 

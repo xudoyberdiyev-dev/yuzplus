@@ -9,7 +9,6 @@ import {
   CircleCheck,
   CircleOff,
   CircleSlash,
-  Info,
   LogOut,
   Power,
   PowerOff,
@@ -55,7 +54,7 @@ import {
   type MaintenanceStatus,
 } from "@/features/platform/maintenance";
 import { PlatformPage } from "@/features/platform/platform-shell";
-import { SettingsLayout } from "@/features/platform/settings-nav";
+import { SettingsLayout, SettingsNote, SETTINGS_LABEL } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDate, formatTime } from "@/lib/format";
@@ -87,7 +86,7 @@ export function MaintenanceScreen() {
   }, [unauthorized, router]);
 
   return (
-    <PlatformPage login={me.data?.login} active="settings">
+    <PlatformPage login={me.data?.login} active="settings" title={t(SETTINGS_LABEL.maintenance)}>
       <SettingsLayout active="maintenance">
         <div className="flex flex-wrap items-center justify-between gap-[16px]">
           <div className="flex min-w-0 flex-col gap-[4px]">
@@ -115,11 +114,9 @@ export function MaintenanceScreen() {
             <StatusCard data={list.data} onNow={() => setNow(true)} />
             <MaintenanceTable data={list.data} rows={list.data.planned} title={t("mtPlanned")} empty={t("mtPlannedEmpty")} />
             {list.data.planned.length > 0 ? (
-              <Alert
-                tone="info"
-                icon={Info}
-                title={t("mtBannerNote", { n: list.data.companies, at: dateTime(bannerAt(list.data.planned[0].startsAt)) })}
-              />
+              <SettingsNote>
+                {t("mtBannerNote", { n: list.data.companies, at: dateTime(bannerAt(list.data.planned[0].startsAt)) })}
+              </SettingsNote>
             ) : null}
             {list.data.recent.length > 0 ? <MaintenanceTable data={list.data} rows={list.data.recent} title={t("mtRecent")} /> : null}
           </>
@@ -222,7 +219,8 @@ function StatusCard({ data, onNow }: { data: MaintenanceList; onNow: () => void 
           )}
         </span>
       </div>
-      <Button variant="secondary" icon={Zap} onClick={onNow}>
+      {/* Dizayn: xavfli harakat — qizil matnli ikkilamchi tugma (asosiy tugma — «Rejalashtirish») */}
+      <Button variant="secondary" icon={Zap} onClick={onNow} className="text-danger hover:text-danger">
         {t("mtNow")}
       </Button>
     </section>

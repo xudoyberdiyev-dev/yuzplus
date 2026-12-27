@@ -18,7 +18,7 @@ import {
   type MessageTemplateList,
 } from "@/features/platform/messages";
 import { PlatformPage } from "@/features/platform/platform-shell";
-import { SettingsLayout } from "@/features/platform/settings-nav";
+import { SettingsLayout, SETTINGS_LABEL } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 
@@ -38,7 +38,7 @@ export function TemplatesScreen() {
   }, [unauthorized, router]);
 
   return (
-    <PlatformPage login={me.data?.login} active="settings">
+    <PlatformPage login={me.data?.login} active="settings" title={t(SETTINGS_LABEL.templates)}>
       <SettingsLayout active="templates">
         <div className="flex min-w-0 flex-col gap-[4px]">
           <h1 className="text-page-title">{t("tplTitle")}</h1>
