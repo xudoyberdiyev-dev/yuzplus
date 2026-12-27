@@ -363,7 +363,8 @@ function CreateForm({ onClose, onCreated }: { onClose: () => void; onCreated: (i
   const warehouse = active.find((w) => String(w.id) === warehouseId);
   const buyers = useBuyerWarehouses(warehouse ? warehouse.branchId : null);
   const targets = buyers.data ?? [];
-  const zones = warehouse?.zones ?? [];
+  // Karantindan OK/FS yoʻq — server rad etadi (XH 27.12); karantindan chiqarish — ZK tasdiq bilan
+  const zones = (warehouse?.zones ?? []).filter((z) => z.type !== "QUARANTINE");
   const from = zones.find((z) => String(z.id) === fromId);
   const rows = stock.data ?? [];
   const picked = linesFrom(rows, qty, scaleOf);

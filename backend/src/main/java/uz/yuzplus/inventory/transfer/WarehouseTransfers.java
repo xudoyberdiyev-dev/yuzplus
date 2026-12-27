@@ -226,6 +226,10 @@ class WarehouseTransfers {
         if (from.warehouseId() == to.id()) {
             throw YuzplusException.badRequest("transfer.ok.sameWarehouse");
         }
+        // Karantindagi tovar boshqa omborga faqat tasdiq bilan chiqariladi (ZK → transfer.quar) — OK bilan chetlab oʻtilmasin (XH, 27.12)
+        if (from.type() == ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("transfer.ok.fromQuarantine");
+        }
         if (from.branchId() != to.branchId()) {
             throw YuzplusException.badRequest("transfer.ok.otherBranch");
         }
@@ -261,6 +265,10 @@ class WarehouseTransfers {
     void send(Actor actor, long id) {
         Head h = lock(id, actor);
         require(h, Status.DRAFT);
+        // Tuzatishdan oldin ochilgan qoralama ham karantindan joʻnatilmasin (XH, 27.12)
+        if (zone(actor, h.fromZoneId()).type() == ZoneType.QUARANTINE) {
+            throw YuzplusException.badRequest("transfer.ok.fromQuarantine");
+        }
         List<LineRow> lines = lines(id);
         checkFree(h.fromZoneId(), lines, true);
         List<Move> moves = new ArrayList<>();

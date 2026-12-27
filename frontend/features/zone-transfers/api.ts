@@ -44,9 +44,9 @@ export function freeText(free: number, scale = 0): string {
   return qtyText(free, scale);
 }
 
-/** Karantindan sotuvga ochiq zonaga — tasdiq kerak (server bilan bir xil qoida). */
+/** Karantindan istalgan boshqa zonaga — tasdiq kerak (server bilan bir xil qoida, XH 27.12). */
 export function needsApproval(fromType: string | undefined, toType: string | undefined): boolean {
-  return fromType === "QUARANTINE" && (toType === "MAIN" || toType === "COLD" || toType === "SAFE");
+  return fromType === "QUARANTINE" && toType !== undefined && toType !== "QUARANTINE";
 }
 
 /** Kiritilgan miqdorlar: musbat butun son, boʻsh miqdordan oshmaydi. Xato boʻlsa — `LineError`. */
