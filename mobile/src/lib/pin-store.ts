@@ -28,12 +28,13 @@ export async function checkPin(pin: string): Promise<PinCheck> {
     SecureStore.getItemAsync(K.failed),
   ]);
   if (!hash || !salt) return { ok: false, left: 0, locked: true };
+  // Hisoblagich solishtirishdan OLDIN oshiriladi: ilova tekshiruv paytida oʻldirilsa ham urinish hisobda qoladi
+  const next = afterFailure({ failed: Number(failedRaw ?? "0") || 0 });
+  await SecureStore.setItemAsync(K.failed, String(next.state.failed));
   if ((await digest(pin, salt)) === hash) {
     await SecureStore.setItemAsync(K.failed, "0");
     return { ok: true };
   }
-  const next = afterFailure({ failed: Number(failedRaw ?? "0") || 0 });
-  await SecureStore.setItemAsync(K.failed, String(next.state.failed));
   if (next.locked) await clearPin();
   return { ok: false, left: next.left, locked: next.locked };
 }

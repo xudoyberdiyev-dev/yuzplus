@@ -30,17 +30,37 @@ export function routeGuard(route: string, hasSession: boolean, hasPin: boolean, 
   return unlocked ? null : "/pin";
 }
 
-export type LockState = { unlocked: boolean; hiddenAt: number | null };
+/** Bir lahzadagi ikki soat: devor (`Date.now()`) va monoton (`performance.now()`; boʻlmasa NaN). */
+export type Clock = { wall: number; mono: number };
 
-/** Fonda turilgan vaqt chegaradan oshdimi (soat orqaga surilgan boʻlsa ham — qulf). */
-export function shouldRelock(hiddenAt: number | null, now: number, after: number = LOCK_AFTER_MS): boolean {
-  if (hiddenAt === null) return false;
-  const elapsed = now - hiddenAt;
-  return elapsed < 0 || elapsed >= after;
+export type LockState = { unlocked: boolean; hidden: Clock | null };
+
+/** Devor soati monoton soatdan shuncha (ms) ortda qolsa — soat orqaga surilgan deb hisoblanadi. */
+export const CLOCK_SKEW_MS = 30_000;
+
+/**
+ * Fonda turilgan vaqt chegaradan oshdimi. Qulf (xavfsiz tomonga), agar:
+ * - devor YOKI monoton soat boʻyicha oʻtgan vaqt ≥ chegara;
+ * - biror soat orqaga ketgan (oʻtgan vaqt < 0);
+ * - devor soati boʻyicha oʻtgan vaqt monotondan CLOCK_SKEW_MS dan koʻp kam (soat orqaga surilgan).
+ * Monoton soat nomaʼlum (NaN) boʻlsa — faqat devor soati tekshiriladi.
+ *
+ * Qolgan xavf (native modulsiz yopib boʻlmaydi): RN `performance.now()` qurilma chuqur uyquda
+ * (ekran oʻchgan, Doze/iOS suspend) turganda deyarli oʻsmaydi. Shu paytda soat ham orqaga surilsa,
+ * ikkala soat ham «kam vaqt oʻtdi» deydi va qulf tushmaydi. Buning uchun qurilmaning oʻz ekran qulfini
+ * ochish kerak (OS himoyasi); toʻliq yechim — SystemClock.elapsedRealtime / CLOCK_BOOTTIME (native).
+ */
+export function shouldRelock(hidden: Clock | null, now: Clock, after: number = LOCK_AFTER_MS): boolean {
+  if (hidden === null) return false;
+  const wall = now.wall - hidden.wall;
+  if (!(wall >= 0) || wall >= after) return true;
+  const mono = now.mono - hidden.mono;
+  if (Number.isNaN(mono)) return false;
+  return mono < 0 || mono >= after || wall < mono - CLOCK_SKEW_MS;
 }
 
 /** AppState oʻzgarishi: faol emas — yashiringan vaqt (birinchisi) yoziladi; faol — chegaradan oshgan boʻlsa qulf. */
-export function onAppState(s: LockState, appState: string, now: number, after: number = LOCK_AFTER_MS): LockState {
-  if (appState !== "active") return s.hiddenAt === null ? { ...s, hiddenAt: now } : s;
-  return { unlocked: s.unlocked && !shouldRelock(s.hiddenAt, now, after), hiddenAt: null };
+export function onAppState(s: LockState, appState: string, now: Clock, after: number = LOCK_AFTER_MS): LockState {
+  if (appState !== "active") return s.hidden === null ? { ...s, hidden: now } : s;
+  return { unlocked: s.unlocked && !shouldRelock(s.hidden, now, after), hidden: null };
 }

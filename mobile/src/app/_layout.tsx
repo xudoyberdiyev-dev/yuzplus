@@ -10,7 +10,7 @@ import { setOnSessionExpired } from "../lib/api";
 import { hasSession } from "../lib/auth";
 import { clearPin, hasPin } from "../lib/pin-store";
 import { normalizeRoute, PUBLIC_ROUTES, routeGuard } from "../lib/lock-core";
-import { lockApp, startAutoLock, useUnlocked } from "../lib/lock";
+import { lockApp, startAutoLock, useAppActive, useUnlocked } from "../lib/lock";
 import { flush } from "../lib/queue";
 import { flushChat } from "../lib/chat";
 import { ThemeProvider, useTheme } from "../ui/theme-context";
@@ -63,14 +63,24 @@ function Root() {
   // Holat paneli faqat imperativ boshqariladi (komponent qayta chizilganda v2 sarlavhaning oq yozuvini bosib ketmasin)
   useEffect(() => setStatusBarStyle("dark"), []);
   const bg = newUi ? p.bg : color.background;
-  const cover = useLockGate();
+  const gateCover = useLockGate();
+  const active = useAppActive();
+  // Fon/inactive: «soʻnggi ilovalar» rasmida maʼlumot koʻrinmasin (FLAG_SECURE native — qoʻshilmagan)
+  const cover = gateCover || !active;
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
-        {/* Qulf ekrani orqaga surib yopilmaydi */}
-        <Stack.Screen name="pin" options={{ gestureEnabled: false }} />
-      </Stack>
-      {cover ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: bg }]} /> : null}
+      {/* Qopqoq paytida ekran oʻquvchi pastdagi ekranni oʻqimasin */}
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={cover}
+        importantForAccessibility={cover ? "no-hide-descendants" : "auto"}
+      >
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
+          {/* Qulf ekrani orqaga surib yopilmaydi; animatsiyasiz — ochilish paytida himoyalangan ekran koʻrinmasin */}
+          <Stack.Screen name="pin" options={{ gestureEnabled: false, animation: "none" }} />
+        </Stack>
+      </View>
+      {cover ? <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { backgroundColor: bg }]} /> : null}
     </View>
   );
 }
