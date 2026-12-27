@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CircleAlert, CircleCheck, CirclePause, FileDown, Plus, Timer, TriangleAlert } from "lucide-react";
+import { Building2, CircleAlert, CircleCheck, CirclePause, CirclePlay, FileDown, Plus, Timer, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,8 +9,10 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ColumnsMenu, useColumnPrefs } from "@/components/ui/columns-menu";
+import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { Pagination, type PageSize } from "@/components/ui/pagination";
+import { RowMenu, type RowMenuItem } from "@/components/ui/row-menu";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/ui/system-states";
@@ -102,7 +104,14 @@ function NextPaymentCell({ row }: { row: CompanyRow }) {
         {t("daysLate", { n: row.paymentOverdueDays ?? 0 })}
       </span>
     );
-  if (row.status === "TRIAL" && row.trialEndsAt) return <>{t("trialEndsOn", { date: formatDate(new Date(row.trialEndsAt)) })}</>;
+  // Sinov: sana va izoh ikki qatorda — ustun torroq, jadval 1440 px ga sigʻadi
+  if (row.status === "TRIAL" && row.trialEndsAt)
+    return (
+      <span className="flex flex-col leading-tight">
+        <span>{formatDate(new Date(row.trialEndsAt))}</span>
+        <span className="text-caption text-text-secondary">{t("trialEndsShort")}</span>
+      </span>
+    );
   return <span className="text-text-secondary">—</span>;
 }
 
@@ -150,6 +159,25 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
     lastActivity: t("colLastActivity"),
     nextPayment: t("colNextPayment"),
   };
+  function rowMenu(c: CompanyRow): RowMenuItem[] {
+    const items: RowMenuItem[] = [
+      {
+        key: "open",
+        label: t("openCard"),
+        icon: <Icon icon={Building2} size={16} />,
+        onSelect: () => router.push(`/admin/companies/${c.id}`),
+      },
+    ];
+    if (canSuspend && c.id !== MAIN_COMPANY_ID)
+      items.push({
+        key: "status",
+        label: c.status === "SUSPENDED" ? t("activate") : t("suspend"),
+        icon: <Icon icon={c.status === "SUSPENDED" ? CirclePlay : CirclePause} size={16} />,
+        onSelect: () => setTarget(c),
+      });
+    return items;
+  }
+
   function cell(k: ColumnKey, c: CompanyRow) {
     switch (k) {
       case "tin":
@@ -327,34 +355,37 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
             <NoResultsState onClearFilters={() => setFilter(EMPTY_COMPANY_FILTER)} />
           ) : (
             <>
-              <table className="w-full min-w-[1040px] text-table">
+              <table className="w-full min-w-[960px] text-table">
                 <thead className="bg-table-header text-left text-text-secondary">
                   <tr>
-                    <th className="px-[16px] py-[10px] font-medium">{t("colName")}</th>
+                    <th className="px-[10px] py-[10px] font-medium">{t("colName")}</th>
                     {visibleCols.map((k) => (
-                      <th key={k} className={cn("px-[16px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}>
+                      <th key={k} className={cn("whitespace-nowrap px-[10px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}>
                         {colLabels[k]}
                       </th>
                     ))}
-                    <th className="px-[16px] py-[10px] text-right font-medium">{t("rowActions")}</th>
+                    <th className="w-[48px] px-[8px] py-[10px]">
+                      <span className="sr-only">{t("rowActions")}</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {pageRows.map((c) => (
                     <tr key={c.id} className="border-t border-border">
-                      <td className="px-[16px] py-[10px]">
-                        <div className="font-medium text-text-primary">
-                          <Link className="hover:text-link hover:underline" href={`/admin/companies/${c.id}`}>
+                      <td className="max-w-[280px] px-[10px] py-[10px]">
+                        {/* Dizayn: nom bir qatorda; sigʻmasa — qisqartiriladi, toʻliq nomi title’da */}
+                        <div className="flex min-w-0 items-center gap-[8px] whitespace-nowrap font-medium text-text-primary">
+                          <Link className="truncate hover:text-link hover:underline" href={`/admin/companies/${c.id}`} title={c.name}>
                             {c.name}
                           </Link>
-                          {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
+                          {c.id === MAIN_COMPANY_ID ? <span className="shrink-0 text-caption text-text-secondary">{t("main")}</span> : null}
                         </div>
                       </td>
                       {visibleCols.map((k) => (
                         <td
                           key={k}
                           className={cn(
-                            "px-[16px] py-[10px]",
+                            "whitespace-nowrap px-[10px] py-[10px]",
                             RIGHT_COLS.has(k) && "text-right",
                             NUM_COLS.has(k) && "whitespace-nowrap tabular-nums",
                             k === "tin" && "font-mono",
@@ -363,12 +394,9 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                           {cell(k, c)}
                         </td>
                       ))}
-                      <td className="px-[16px] py-[10px] text-right">
-                        {canSuspend && c.id !== MAIN_COMPANY_ID ? (
-                          <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>
-                            {c.status === "SUSPENDED" ? t("activate") : t("suspend")}
-                          </Button>
-                        ) : null}
+                      <td className="px-[8px] py-[10px] text-right">
+                        {/* Dizayn: qator «⋯» menyusi — kartani ochish va (ruxsat bilan) toʻxtatish / yoqish */}
+                        <RowMenu label={t("rowActions")} items={rowMenu(c)} />
                       </td>
                     </tr>
                   ))}

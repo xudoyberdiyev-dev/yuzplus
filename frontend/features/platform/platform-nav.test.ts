@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { navItemOf, platformNav, readCollapsed, SIDEBAR_STORAGE, writeCollapsed } from "./platform-nav";
+import { navGroupOf, navItemOf, platformNav, readCollapsed, SIDEBAR_STORAGE, writeCollapsed } from "./platform-nav";
 
 describe("SA-KARKAS chap menyu: rol ruxsatlari boʻyicha", () => {
   it("me yuklanmagan — menyu boʻsh", () => {
@@ -25,6 +25,14 @@ describe("SA-KARKAS chap menyu: rol ruxsatlari boʻyicha", () => {
   });
   it("breadcrumb uchun boʻlim bandi", () => {
     expect(navItemOf("billing")?.label).toBe("navBilling");
+  });
+  it("breadcrumb guruhi: dizayndagidek, Bosh sahifa va Kompaniyalar — guruhsiz", () => {
+    expect(navGroupOf("billing")).toBe("navGroupFinance");
+    expect(navGroupOf("support")).toBe("navGroupClients");
+    expect(navGroupOf("audit")).toBe("navGroupSystem");
+    expect(navGroupOf("staff")).toBe("navGroupAdmin");
+    expect(navGroupOf("companies")).toBeNull();
+    expect(navGroupOf("home")).toBeNull();
   });
 });
 

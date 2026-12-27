@@ -66,4 +66,13 @@ describe("SA-KARKAS 3: murojaat oʻng paneli", () => {
     expect(block).toHaveTextContent("Sinov");
     expect(block).toHaveTextContent("Kompaniya kartasini ochish");
   });
+
+  it("sarlavha chap ustunda, segmentlar — tablar, roʻyxatda qisqa sana", () => {
+    render(<SupportScreen />);
+    expect(screen.getByRole("heading", { level: 1, name: "Murojaatlar" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["Menga biriktirilgan0", "Masʼulsiz1", "Barchasi1"]);
+    expect(screen.getByRole("tab", { name: /Barchasi/ })).toHaveAttribute("aria-selected", "true");
+    // 25.11.2026 — bugun emas: «25.11»
+    expect(screen.getByTitle("25.11.2026, 15:58")).toHaveTextContent(/^25\.11$/);
+  });
 });

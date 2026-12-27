@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/system-states";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTimeSeconds } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { auditActionKey, isAuditResult, isAuditWarning, type AuditResult, type AuditRow } from "./api";
 
@@ -82,16 +82,16 @@ export function AuditTable({
                   <button
                     type="button"
                     className="text-left tabular-nums hover:underline"
-                    aria-label={`${t("auditOpenRow")}: ${formatDateTime(new Date(r.occurredAt))}`}
+                    aria-label={`${t("auditOpenRow")}: ${formatDateTimeSeconds(new Date(r.occurredAt))}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect(r.id);
                     }}
                   >
-                    {formatDateTime(new Date(r.occurredAt))}
+                    {formatDateTimeSeconds(new Date(r.occurredAt))}
                   </button>
                 ) : (
-                  formatDateTime(new Date(r.occurredAt))
+                  formatDateTimeSeconds(new Date(r.occurredAt))
                 )}
               </td>
               <td className="px-[16px] py-[10px]">{r.actor ?? "—"}</td>

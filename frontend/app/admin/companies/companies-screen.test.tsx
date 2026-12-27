@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl as render } from "@/test/render";
@@ -58,12 +59,19 @@ describe("SA1 kompaniyalar roʻyxati: rol ruxsatlari boʻyicha tugmalar", () => 
     state.tariffsEnabled = [];
   });
 
-  it("Egasi (barcha ruxsatlar) — Excel, tariflar va «Toʻxtatish» (asosiy kompaniyadan tashqari)", () => {
+  it("Egasi (barcha ruxsatlar) — Excel, tariflar va «⋯» menyusida «Toʻxtatish» (asosiy kompaniyadan tashqari)", async () => {
     state.permissions = ["companies.view", "companies.export", "companies.suspend", "tariffs.view"];
     render(<CompaniesScreen />);
     expect(screen.getByText("Excel’ga yuklab olish")).toBeInTheDocument();
     expect(state.tariffsEnabled).toContain(true);
-    expect(screen.getAllByRole("button", { name: "Toʻxtatish" })).toHaveLength(1);
+    const menus = screen.getAllByRole("button", { name: "Amallar" });
+    expect(menus).toHaveLength(2);
+    await userEvent.click(menus[0]);
+    expect(screen.queryByRole("menuitem", { name: /Toʻxtatish/ })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(menus[1]);
+    expect(screen.getByRole("menuitem", { name: /Kartani ochish/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Toʻxtatish/ })).toBeInTheDocument();
   });
 
   it("companies.export yoʻq — Excel tugmasi yoʻq", () => {
@@ -79,11 +87,13 @@ describe("SA1 kompaniyalar roʻyxati: rol ruxsatlari boʻyicha tugmalar", () => 
     expect(state.tariffsEnabled).not.toContain(true);
   });
 
-  it("companies.suspend yoʻq (Qoʻllab-quvvatlash, Sotuv) — «Toʻxtatish»/«Yoqish» tugmasi yoʻq", () => {
+  it("companies.suspend yoʻq (Qoʻllab-quvvatlash, Sotuv) — «Toʻxtatish»/«Yoqish» yoʻq", async () => {
     state.permissions = ["companies.view", "companies.export", "tariffs.view"];
     render(<CompaniesScreen />);
-    expect(screen.queryByRole("button", { name: "Toʻxtatish" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Yoqish" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Amallar" })[1]);
+    expect(screen.getByRole("menuitem", { name: /Kartani ochish/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Toʻxtatish/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Yoqish/ })).not.toBeInTheDocument();
   });
 });
 
@@ -119,5 +129,11 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     render(<CompaniesScreen />);
     expect(screen.getByRole("tab", { name: /Barchasi/ })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Toʻlov kutilmoqda/ })).not.toBeInTheDocument();
+  });
+
+  it("nom bir qatorda: sigʻmasa qisqartiriladi, toʻliq nomi title’da", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    expect(screen.getByRole("link", { name: "Shifo-Nur Farm" })).toHaveAttribute("title", "Shifo-Nur Farm");
   });
 });

@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Tone } from "@/components/ui/badge";
+import { formatDate, formatTime } from "@/lib/format";
 
 /**
  * SA5-1: «Qoʻllab-quvvatlash» UI modeli (dizayn `design/superadmin/Qoʻllab-quvvatlash.dc.html`, Qoidalar «Murojaatlar va SLA»).
@@ -155,4 +156,11 @@ export function statusActions(status: SupportStatus, canAssign: boolean): Suppor
 /** Kompaniya tomoni — murojaatga yozib boʻladimi (yopilgan — yoʻq). */
 export function canCustomerWrite(status: SupportStatus): boolean {
   return status !== "CLOSED";
+}
+
+/** Roʻyxatdagi qisqa vaqt (dizayn): bugun — «15:15», aks holda — «24.11» (Asia/Tashkent). `today` — `formatDate(new Date())`. */
+export function shortStamp(iso: string, today: string): string {
+  const d = new Date(iso);
+  const day = formatDate(d);
+  return day === today ? formatTime(d) : day.slice(0, 5);
 }

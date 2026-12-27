@@ -93,6 +93,7 @@ function parts(date: Date): Record<string, string> {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
     hourCycle: "h23",
   });
   return Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
@@ -117,6 +118,12 @@ export function formatDate(date: Date): string {
 export function formatDateTime(date: Date): string {
   const p = parts(date);
   return `${p.day}.${p.month}.${p.year}, ${p.hour}:${p.minute}`;
+}
+
+/** → "04.10.2026, 16:40:05" (Asia/Tashkent) — audit jurnali (dizayn: sekund bilan) */
+export function formatDateTimeSeconds(date: Date): string {
+  const p = parts(date);
+  return `${p.day}.${p.month}.${p.year}, ${p.hour}:${p.minute}:${p.second}`;
 }
 
 /** → "16:40" (Asia/Tashkent) */

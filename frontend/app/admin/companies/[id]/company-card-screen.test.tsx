@@ -85,10 +85,10 @@ describe("SA3-4 kompaniya kartasi: «Obuna va toʻlovlar» varagʻi va belgilar"
     expect(screen.queryByTestId("notice-auto-stalled")).not.toBeInTheDocument();
   });
 
-  it("sarlavhada «Toʻlov kutilmoqda · N kun»; toʻxtatilganda — «Toʻxtatilgan»", () => {
+  it("sarlavhada «Toʻlov kutilmoqda» (kun soni — «Keyingi toʻlov» da); toʻxtatilganda — «Toʻxtatilgan»", () => {
     state.company = { ...base, paymentOverdueDays: 12 };
     const { unmount } = render(<CompanyCardScreen id={7} />);
-    expect(screen.getByTestId("badge-payment-awaited")).toHaveTextContent("Toʻlov kutilmoqda · 12 kun");
+    expect(screen.getByTestId("badge-payment-awaited")).toHaveTextContent(/^Toʻlov kutilmoqda$/);
     expect(screen.queryByText("Faol")).not.toBeInTheDocument();
     expect(screen.getByText("overview+payment")).toBeInTheDocument();
     unmount();
