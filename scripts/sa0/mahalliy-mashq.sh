@@ -4,8 +4,10 @@
 # Masalan: scripts/sa0/mahalliy-mashq.sh origin/reliz/2026-12-27
 # Bosqichlar: eski-ref migratsiyalari → soxta maʼlumot → snapshot → P/V migratsiyalar → sinxron → snapshot → solishtirish →
 # rollback → solishtirish, eski kod mosligi (moslik.py), platformasiz yozish → rollforward → qayta reliz → kalit yoqilgan holat →
-# rollback taqiqlangan holatlar → yarim yoʻlda toʻxtagan migratsiya (V158, V168, V181, V194).
-# Flyway va backend ISHLAMAYDI (psql, har fayl bitta tranzaksiyada): Flyway tarixi/tekshiruvi va backend ishga tushishi sinalmaydi.
+# rollback taqiqlangan holatlar → rollforward notoʻgʻri bazada (V157, platforma bor) → yarim yoʻlda toʻxtagan migratsiya
+# (V158, V168, V181, V192, V195).
+# Flyway va backend ISHLAMAYDI (psql, har fayl bitta tranzaksiyada): flyway_schema_history faqat taqlid (har qoʻllangan
+# V uchun bitta muvaffaqiyatli qator — rollforward.sql himoyasi uchun); Flyway tekshiruvi va backend ishga tushishi sinalmaydi.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 case "${PGHOST:-}" in /*) ;; *) echo "PGHOST — mahalliy soket papkasi boʻlishi shart (masalan /var/tmp)" >&2; exit 2 ;; esac
@@ -24,9 +26,17 @@ s = open("backend/src/main/java/uz/yuzplus/shared/tenant/CompanyOneSync.java").r
 print(";\n".join(re.findall(r'"""\n(.*?)"""', s[s.index("STATEMENTS"):], re.S)) + ";")
 PY
 }
+# Flyway tarixi taqlidi (Flyway jadvali tuzilishi; PostgreSQL’da yiqilgan migratsiya tarixga yozilmaydi — tranzaksiya qaytadi)
+tarix() { # tarix <baza> <V>
+  q -d "$1" -c "CREATE TABLE IF NOT EXISTS public.flyway_schema_history (installed_rank int PRIMARY KEY, version varchar(50),
+      description varchar(200) NOT NULL, type varchar(20) NOT NULL, script varchar(1000) NOT NULL, checksum int,
+      installed_by varchar(100) NOT NULL, installed_on timestamp NOT NULL DEFAULT now(), execution_time int NOT NULL, success boolean NOT NULL)" \
+    -c "INSERT INTO public.flyway_schema_history SELECT coalesce(max(installed_rank), 0) + 1, '$2', 'mashq', 'SQL', 'V$2.sql', 0,
+      current_user, now(), 0, true FROM public.flyway_schema_history"
+}
 vmig() { # vmig <dan keyin> <gacha>
   for v in $(vers $DB/migration V); do
-    if [ "$v" -gt "$1" ] && [ "$v" -le "$2" ]; then PGOPTIONS="$PGOPTIONS -c search_path=public,ext" q -d $YANGI -1 -f $DB/migration/V${v}__*.sql > /dev/null || xato "V$v"; fi
+    if [ "$v" -gt "$1" ] && [ "$v" -le "$2" ]; then PGOPTIONS="$PGOPTIONS -c search_path=public,ext" q -d $YANGI -1 -f $DB/migration/V${v}__*.sql > /dev/null || xato "V$v"; tarix $YANGI "$v"; fi
   done
 }
 # 27.12 kodi ishlata oladigan holat (hujjatdagi «6|5|0|0»)
@@ -35,7 +45,8 @@ holat() {
     (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type='integer' AND (table_name, column_name) IN
        (('product','min_qty'),('product','max_qty'),('inventory_count_line','counted_qty'),('branch_sale_line','received_qty'),
         ('warehouse_transfer_line','received_qty'),('product_daily_sales','closing_stock'))),
-    (SELECT count(*) FROM pg_trigger WHERE tgenabled='D' AND NOT tgisinternal),
+    (SELECT count(*) FROM pg_trigger WHERE tgenabled='D' AND NOT tgisinternal AND tgname IN ('employee_account_ins',
+       'employee_account_upd','employee_account_link_guard','mobile_device_token_route','employee_telegram_route')),
     (SELECT count(*) FROM money_transfer WHERE status NOT IN ('POSTED','CANCELLED')),
     (SELECT count(*) FROM customer_return_line WHERE reason='RECALL')"
 }
@@ -47,10 +58,24 @@ platforma() {
 mkdir -p "$T/eski"; git archive "$REF" $DB/migration | tar x -C "$T/eski"
 q -d postgres -c "DROP DATABASE IF EXISTS $ESKI" -c "DROP DATABASE IF EXISTS $YANGI" -c "CREATE DATABASE $ESKI"
 for v in $(vers "$T/eski/$DB/migration" V); do q -d $ESKI -1 -f "$T/eski/$DB/migration/"V${v}__*.sql > /dev/null || xato "V$v"; ENG=$v; done
+for v in $(vers "$T/eski/$DB/migration" V); do tarix $ESKI "$v"; done
 q -d $ESKI -v days=60 -v opd=60 -v lpo=5 -v markdiv=10 -f scripts/s1/gen.sql > /dev/null
 q -d $ESKI -f $S/mashq-urug.sql > /dev/null
 q -d postgres -c "CREATE DATABASE $YANGI TEMPLATE $ESKI"
 echo "✅ eski baza: V$ENG"
+# rollforward.sql notoʻgʻri bazada — xato va hech narsa oʻzgarmaydi
+turlar() { q -d $YANGI -c "SELECT string_agg(table_name||'.'||column_name||'='||data_type, ',' ORDER BY table_name, column_name) FROM information_schema.columns
+  WHERE table_schema='public' AND (table_name, column_name) IN (('product','min_qty'),('product','max_qty'),
+  ('inventory_count_line','counted_qty'),('branch_sale_line','received_qty'),('warehouse_transfer_line','received_qty'),
+  ('product_daily_sales','closing_stock'))"; }
+rf_rad() { # rf_rad <nom> <xato matni>
+  snap rf1; local t1; t1=$(turlar)
+  if q -d $YANGI -f $S/rollforward.sql 2> "$T/rf.log"; then xato "$1: rollforward toʻxtamadi"; fi
+  grep -q "$2" "$T/rf.log" || { head -3 "$T/rf.log"; xato "$1: kutilmagan xato"; }
+  snap rf2; cmp -s "$T/rf1.txt" "$T/rf2.txt" || xato "$1: maʼlumot oʻzgardi"; [ "$(turlar)" = "$t1" ] || xato "$1: ustun turi oʻzgardi"
+  echo "✅ $1 — rollforward toʻxtadi, hech narsa oʻzgarmadi"; }
+rf_rad "rollforward V$ENG bazada" "V158+ migratsiyasi qoʻllanmagan"
+[ "$(holat)" = "6|0|0|0" ] || xato "V$ENG: holat $(holat)"
 
 snap oldin; b=$(date +%s); platforma
 OXIRGI=$(vers $DB/migration V | tail -1); vmig "$ENG" "$OXIRGI"
@@ -77,7 +102,8 @@ ROLLBACK;
 SQL
 echo "✅ platformasiz: xodim, token, Telegram, koʻchirma, ombor jurnali yoziladi"
 
-q -d $YANGI -f $S/rollforward.sql; platforma; sinxron; snap qayta; teng keyin qayta "qayta reliz: maʼlumot teng"
+q -d $YANGI -f $S/rollforward.sql; q -d $YANGI -f $S/rollforward.sql; platforma; sinxron; snap qayta; teng keyin qayta "qayta reliz (rollforward 2 marta): maʼlumot teng"
+rf_rad "rollforward yangi backend’dan keyin (platforma bor)" "platform sxemasi bor"
 [ "$(q -d $YANGI -c 'SELECT count(*) FROM employee WHERE account_id IS NULL')" = 0 ] || xato "qayta relizda bogʻlanmagan xodim"
 
 # «Yangi imkoniyatlar» ishlatilgan holat: eski kod bilmaydigan holat nomlari
@@ -112,7 +138,7 @@ q -d $YANGI -v dan="$(date -d '1 day ago' '+%F %T%:z')" -v gacha="$(date -d '1 d
 echo "✅ oraliq-tekshiruv.sql ishlaydi"
 
 # Migratsiya yarim yoʻlda toʻxtagan: rollback → eski kod holati → rollforward → davom
-for toxtash in 158:0 168:4 181:4 194:4; do
+for toxtash in 158:0 168:4 181:4 192:4 195:5; do
   v0=${toxtash%:*}; kut="6|${toxtash#*:}|0|0"
   q -d postgres -c "DROP DATABASE $YANGI" -c "CREATE DATABASE $YANGI TEMPLATE $ESKI"
   platforma; vmig "$ENG" "$v0"; snap yarim1; q -d $YANGI -f $S/rollback.sql; snap yarim2; teng yarim1 yarim2 "V$v0 da toʻxtagan: rollback, maʼlumot teng"

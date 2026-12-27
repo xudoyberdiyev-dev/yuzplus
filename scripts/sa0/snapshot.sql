@@ -5,7 +5,8 @@
 -- Natija fayllarida haqiqiy raqamlar bor — ularni repoga YOZMANG (repo ochiq).
 --
 -- Uch boʻlim:
---  1) «jadval <nom> <qatorlar> <md5>» — har jadval: qatorlar soni va nazorat yigʻindisi. V158+ migratsiyalari mavjud
+--  1) «jadval <nom> <qatorlar> <md5>» — har jadval: qatorlar soni va nazorat yigʻindisi (qator md5 lari tartiblanib,
+--     ulanib yana md5 — 1 GB satr chegarasi ~30 mln qatorli jadvalgacha yetmaydi). V158+ migratsiyalari mavjud
 --     jadvallarga QOʻSHGAN ustunlar (pastdagi roʻyxat) hisobga olinmaydi — eski qatorlar oʻzgarmagan boʻlsa, satr AYNAN
 --     teng chiqadi. Yangi jadvallar faqat «keyin» da paydo boʻladi («>» satrlar — qonuniy).
 --  2) «qator <jadval> …» — migratsiyalar faqat QATOR QOʻSHADIGAN sozlama jadvallari (ruxsatlar, sozlamalar, kalitlar):
@@ -13,6 +14,14 @@
 --  3) «nazorat …» — pul, qarz, qoldiq, kassa yigʻindilari (hisob/filial/ombor boʻyicha) — AYNAN teng boʻlishi kerak.
 \set QUIET 1
 SET client_min_messages = warning;
+-- matn koʻrinishi sessiya sozlamalariga bogʻliq boʻlmasin (oldin/keyin har xil ulanishda ham satr AYNAN teng chiqsin)
+SET TimeZone = 'UTC';
+SET DateStyle = 'ISO, YMD';
+SET IntervalStyle = 'postgres';
+SET extra_float_digits = 1;
+SET bytea_output = 'hex';
+SET lc_monetary = 'C';
+SET lc_numeric = 'C';
 -- PGOPTIONS='-c default_transaction_read_only=on' bilan ochilgan ulanishda ham ishlasin: CREATE TEMP TABLE oʻsha rejimda rad etiladi.
 -- Himoya pastdagi READ ONLY tranzaksiyada — doimiy jadvallarga yozilmaydi.
 SET default_transaction_read_only = off;
@@ -53,8 +62,8 @@ BEGIN
         FROM pg_attribute WHERE attrelid = ('public.' || quote_ident(r.relname))::regclass AND attnum > 0 AND NOT attisdropped
           AND NOT ((r.relname || '.' || attname) = ANY (skip_cols));
         EXECUTE format('INSERT INTO sa0_snapshot SELECT %L || '' '' || count(*) || '' '' '
-                       '|| md5(coalesce(string_agg(x::text, %L ORDER BY x::text), %L)) FROM (SELECT %s FROM public.%I) x',
-                       'jadval ' || r.relname, E'\n', '', cols, r.relname);
+                       '|| md5(coalesce(string_agg(md5(x::text), %L ORDER BY md5(x::text)), %L)) FROM (SELECT %s FROM public.%I) x',
+                       'jadval ' || r.relname, '', '', cols, r.relname);
     END LOOP;
     -- 2) qator boʻyicha (diff’da faqat «>» boʻlishi kerak)
     INSERT INTO sa0_snapshot SELECT 'qator app_setting ' || key || '=' || value FROM public.app_setting;

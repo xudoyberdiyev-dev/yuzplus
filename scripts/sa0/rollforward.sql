@@ -4,11 +4,31 @@
 -- qaytarishlarining sababini tiklaydi. Rollback bekor qilgan koʻchirmalar (tasdiq kutayotgan / rad etilgan) CANCELLED boʻlib qoladi.
 -- Yarim yoʻlda toʻxtagan migratsiyadan (V158…V206 orasida) keyin ham ishlaydi.
 -- ⚠️ 27.12 kodi ishlagan oraliqda javobgarlik va markirovka kodlari jurnali yozilmagan — scripts/sa0/oraliq-tekshiruv.sql.
--- Pul, qarz, qoldiqqa tegmaydi. Takror ishlatilsa ham xavfsiz.
+-- Pul, qarz, qoldiqqa tegmaydi. Takror ishlatilsa ham xavfsiz (yangi backend ishga tushguncha).
+-- Faqat rollback.sql dan keyingi bazada ishlaydi (boshidagi tekshiruv): 27.12 (V157) bazasida va platform sxemasi bor bazada
+-- xato bilan toʻxtaydi, hech narsa oʻzgarmaydi.
 -- Ishlatish: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/sa0/rollforward.sql
 BEGIN;
 -- backend toʻxtatilmagan boʻlsa cheksiz kutmasin: 30 soniyada xato, hech narsa oʻzgarmaydi
 SET LOCAL lock_timeout = '30s';
+-- 0) Notoʻgʻri baza himoyasi (hech narsa oʻzgarmaydi): faqat rollback.sql dan keyingi holatda —
+--    V158+ kamida bittasi muvaffaqiyatli qoʻllangan (yangi reliz bir marta ishga tushgan) VA platform sxemasi yoʻq
+--    (rollback.sql uni oʻchirgan; yangi backend uni birinchi boʻlib yaratadi). 27.12 (V157) bazasida 6 ustunni BIGINT
+--    qilish 27.12 kodini buzadi; yangi backend ishlab turgan bazada (platform bor) skript kerak emas.
+DO $$
+BEGIN
+    IF to_regclass('public.flyway_schema_history') IS NULL THEN
+        RAISE EXCEPTION 'rollforward.sql: public.flyway_schema_history yoʻq — bu 100+ bazasi emas. Hech narsa oʻzgarmadi.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.flyway_schema_history
+                   WHERE success AND version ~ '^[0-9]+$' AND version::int >= 158) THEN
+        RAISE EXCEPTION 'rollforward.sql: V158+ migratsiyasi qoʻllanmagan (27.12 / V157 bazasi) — rollforward kerak emas, yangi backend V158 dan oʻzi boshlaydi. Hech narsa oʻzgarmadi.';
+    END IF;
+    IF to_regnamespace('platform') IS NOT NULL THEN
+        RAISE EXCEPTION 'rollforward.sql: platform sxemasi bor — rollback.sql bajarilmagan yoki yangi backend allaqachon ishga tushgan. Hech narsa oʻzgarmadi.';
+    END IF;
+END
+$$;
 DO $$
 DECLARE
     t record;
