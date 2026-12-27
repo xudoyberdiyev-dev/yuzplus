@@ -74,11 +74,18 @@ class OpeningImports {
 
     private record PartyRef(long id, boolean customer, boolean supplier) {}
 
-    /** KOʻCH: shu koʻchirishda yaratiladigan (hali bazada yoʻq) mahsulotlar va kontragentlar — tekshirishda «topildi» deb sanaladi. */
-    record Pending(Set<String> productCodes, Set<String> productNames, Set<String> customerTins, Set<String> supplierTins) {
+    /** KOʻCH: shu koʻchirishda yaratiladigan (hali bazada yoʻq) kontragentlar — tekshirishda «topildi» deb sanaladi. */
+    record Pending(Set<String> customerTins, Set<String> supplierTins) {
 
-        static final Pending NONE = new Pending(Set.of(), Set.of(), Set.of(), Set.of());
+        static final Pending NONE = new Pending(Set.of(), Set.of());
     }
+
+    /**
+     * KOʻCH: koʻchirish ustasidan chaqirish. {@code pending} — tekshirishda hali yaratilmagan kontragentlar; {@code products} — fayldagi
+     * mahsulot qatorlari qaysi mahsulot (yoki nega oʻtkazib yuborilgan); {@code catalogSheets} — katalog varaqlari («sarlavha topilmadi»
+     * deb ogohlantirilmaydi).
+     */
+    record Context(Pending pending, ProductLinks products, Set<String> catalogSheets) {}
 
     /** KOʻCH-4: qoldiq faylida boʻlib katalogda yoʻq mahsulot (fayldagi kod, shtrix-kod, nom) — «Yetishmayotgan mahsulotlar» fayli uchun. */
     record MissingProduct(String code, String barcode, String name) {}
@@ -147,6 +154,7 @@ class OpeningImports {
         final List<AccountRef> accounts = new ArrayList<>();
 
         Pending pending = Pending.NONE;
+        ProductLinks links = ProductLinks.NONE;
         final Map<String, MissingProduct> missing = new LinkedHashMap<>();
 
         Plan(Actor actor, Rights rights, LocalDate cutoff) {
@@ -174,32 +182,37 @@ class OpeningImports {
 
     @Transactional(readOnly = true)
     OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff) {
-        return preview(actor, rights, in, fileName, cutoff, Pending.NONE);
-    }
-
-    /** KOʻCH: {@code pending} — shu koʻchirishning mahsulot / mijoz / taʼminotchi varaqlarida yaratiladiganlar. */
-    @Transactional(readOnly = true)
-    OpeningFilePreview preview(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Pending pending) {
-        return check(actor, rights, in, fileName, cutoff, pending).preview();
+        return toPreview(plan(actor, rights, in, cutoff, Pending.NONE, null), fileName);
     }
 
     /** KOʻCH: tekshiruv + katalogda yoʻq mahsulotlar roʻyxati (hech narsa yozilmaydi). */
     @Transactional(readOnly = true)
-    Checked check(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Pending pending) {
-        Plan p = plan(actor, rights, in, cutoff, pending);
+    Checked check(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, Context ctx) {
+        Plan p = plan(actor, rights, in, cutoff, ctx.pending(), ctx);
         return new Checked(toPreview(p, fileName), List.copyOf(p.missing.values()));
     }
 
     @Transactional
     OpeningFileResult apply(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, boolean post) {
+        return apply(actor, rights, in, fileName, cutoff, post, null);
+    }
+
+    /** KOʻCH: {@code ctx} bilan — qoldiq varaqlari boʻsh boʻlsa hujjatsiz natija (faqat katalog koʻchirilyapti). */
+    @Transactional
+    OpeningFileResult apply(Actor actor, Rights rights, InputStream in, String fileName, LocalDate cutoff, boolean post, Context ctx) {
         if (post && !rights.approve()) {
             throw YuzplusException.forbidden("openingImport.postForbidden");
         }
-        Plan p = plan(actor, rights, in, cutoff);
+        Plan p = plan(actor, rights, in, cutoff, Pending.NONE, ctx);
         if (!p.errors.isEmpty()) {
-            throw YuzplusException.badRequest("openingImport.hasErrors", p.errors.size() + (p.truncated ? "+" : ""));
+            // Tekshirishdan keyin ham chiqsa — qayerda ekani bilan (birinchisi matnda, roʻyxat — «issues»)
+            throw YuzplusException.badRequest("openingImport.hasErrors", p.errors.size() + (p.truncated ? "+" : ""), where(p.errors.getFirst()))
+                    .withProperties(Map.of("issues", List.copyOf(p.errors.subList(0, Math.min(p.errors.size(), APPLY_ISSUES)))));
         }
         if (p.goodsGroups.isEmpty() && p.financeGroups.isEmpty()) {
+            if (ctx != null) {
+                return new OpeningFileResult(List.of(), post);
+            }
             throw YuzplusException.badRequest("import.empty");
         }
         String note = texts.getIn(Texts.UZ, "openingImport.note", fileName == null ? "" : fileName);
@@ -225,23 +238,41 @@ class OpeningImports {
         return new OpeningFileResult(docs, post);
     }
 
-    // ===== Rejani tuzish =====
+    /** Qoʻllash xatosidagi izohlar roʻyxati chegarasi. */
+    private static final int APPLY_ISSUES = 50;
 
-    private Plan plan(Actor actor, Rights rights, InputStream in, LocalDate cutoff) {
-        return plan(actor, rights, in, cutoff, Pending.NONE);
+    /** Xato joyi foydalanuvchi tilida: «Tovar» varagʻi, 5-qator: sabab. */
+    private String where(OpeningFileIssue e) {
+        if (e.row() != null) {
+            return texts.getIn(Texts.requestLocale(), "openingImport.errorAt", e.sheet(), String.valueOf(e.row()), e.message());
+        }
+        if (e.sheet() != null && !e.sheet().isBlank()) {
+            return texts.getIn(Texts.requestLocale(), "openingImport.errorAtSheet", e.sheet(), e.message());
+        }
+        return e.message();
     }
 
-    private Plan plan(Actor actor, Rights rights, InputStream in, LocalDate cutoff, Pending pending) {
+    // ===== Rejani tuzish =====
+
+    private Plan plan(Actor actor, Rights rights, InputStream in, LocalDate cutoff, Pending pending, Context ctx) {
         Plan p = new Plan(actor, rights, cutoff);
         p.pending = pending;
+        if (ctx != null) {
+            p.links = ctx.products();
+        }
         OpeningImportSheets.Parsed parsed = OpeningImportSheets.read(in);
         if (cutoff.isAfter(LocalDate.now(clock.withZone(TASHKENT)))) {
             p.error("", null, "opening.futureDate");
         }
         for (OpeningImportSheets.SkippedSheet s : parsed.skipped()) {
-            p.warn(s.name(), null, s.reason());
+            if (ctx == null || !ctx.catalogSheets().contains(s.name())) {
+                p.warn(s.name(), null, s.reason());
+            }
         }
         if (parsed.sheets().isEmpty() || parsed.sheets().stream().allMatch(s -> s.rows().isEmpty())) {
+            if (ctx != null) {
+                return p; // KOʻCH: qoldiq varaqlari boʻsh — katalog varaqlari alohida koʻchiriladi
+            }
             throw YuzplusException.badRequest("openingImport.noSheets");
         }
         loadRefs(p, parsed);
@@ -262,18 +293,22 @@ class OpeningImports {
         }
         // Qatorlararo qoidalar (takror, bir partiya — bitta yaroqlilik, Seyf) — BQ qoralamasi bilan bir xil
         for (GoodsGroup g : p.goodsGroups.values()) {
-            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (PENDING_ID) — hali bazada yoʻq, tekshiruvdan chetda
-            List<Integer> idx = new ArrayList<>();
-            List<OpeningGoodsImport.Line> real = new ArrayList<>();
-            for (int i = 0; i < g.lines.size(); i++) {
-                if (g.lines.get(i).productId() != PENDING_ID) {
-                    idx.add(i);
-                    real.add(g.lines.get(i));
+            if (g.lines.size() > OpeningGoodsImport.MAX_LINES) {
+                p.error(g.sheet, null, "openingImport.tooManyLines", g.warehouse.name(), String.valueOf(g.lines.size()),
+                        String.valueOf(OpeningGoodsImport.MAX_LINES));
+                continue;
+            }
+            // KOʻCH: shu koʻchirishda yaratiladigan mahsulot qatorlari (manfiy id) — fayldagi kartasi bilan, qoʻllashdagi qoidalarning hammasi
+            Map<Long, OpeningGoodsImport.PendingProduct> pendingProducts = new HashMap<>();
+            for (OpeningGoodsImport.Line l : g.lines) {
+                if (l.productId() < 0) {
+                    p.links.created(l.productId()).ifPresent(c -> pendingProducts.put(l.productId(),
+                            new OpeningGoodsImport.PendingProduct(c.code(), c.name(), c.controlled())));
                 }
             }
-            for (String e : real.isEmpty() ? List.<String>of() : goods.validate(g.warehouse.id(), real)) {
+            for (String e : goods.validate(g.warehouse.id(), g.lines, pendingProducts)) {
                 int dash = e.indexOf('-');
-                int at = idx.get(Integer.parseInt(e.substring(0, dash)) - 1);
+                int at = Integer.parseInt(e.substring(0, dash)) - 1;
                 p.error(g.sheet, g.rows.get(at), "openingImport.lineRule", e.substring(e.indexOf(':') + 1).strip());
             }
             Existing ex = Existing.valueOf(goods.existing(g.warehouse.id()).name());
@@ -336,13 +371,6 @@ class OpeningImports {
                 .filter(a -> p.actor.canAccessBranch(a.branchId()))
                 .forEach(p.accounts::add);
         // KOʻCH: shu koʻchirishda yaratiladiganlar (bazada borlari ustidan yozilmaydi)
-        for (String c : p.pending.productCodes()) {
-            p.productByCode.putIfAbsent(c, PENDING_ID);
-            p.productByBarcode.putIfAbsent(c, PENDING_ID);
-        }
-        for (String n : p.pending.productNames()) {
-            p.productByName.putIfAbsent(OpeningImportSheets.key(n), PENDING_ID);
-        }
         for (String t : p.pending.customerTins()) {
             p.partyByTin.merge(t, new PartyRef(PENDING_ID, true, false), (a, b) -> a.id() == PENDING_ID ? new PartyRef(PENDING_ID, true,
                     a.supplier()) : a);
@@ -403,13 +431,8 @@ class OpeningImports {
             p.error(sheet, row, "openingImport.warehouseUnknown", wText);
             return;
         }
-        Long product = product(p, r);
+        Long product = product(p, sheet, r);
         if (product == null) {
-            String shown = firstNonEmpty(r.text(Field.PRODUCT_CODE), r.text(Field.BARCODE), r.text(Field.PRODUCT_NAME));
-            p.error(sheet, row, shown.isEmpty() ? "openingImport.productRequired" : "openingImport.productUnknown", shown);
-            if (!shown.isEmpty()) {
-                p.missing.putIfAbsent(shown, new MissingProduct(r.text(Field.PRODUCT_CODE), r.text(Field.BARCODE), r.text(Field.PRODUCT_NAME)));
-            }
             return;
         }
         Long zone = goods.zone(w.id(), r.text(Field.ZONE)).orElse(null);
@@ -446,6 +469,9 @@ class OpeningImports {
                 p.error(sheet, row, "openingImport.badAmount", r.text(Field.COST));
                 return;
             }
+            if (bonus) {
+                cost = BigDecimal.ZERO.setScale(2); // bonus partiya tannarxi — doim 0 (BQ ham shunday yozadi)
+            }
             int scale = p.scales.scale(product);
             Integer qty = OpeningImportSheets.qty(r.raw(Field.QTY), scale);
             if (qty == null) {
@@ -473,29 +499,78 @@ class OpeningImports {
         }
     }
 
-    private static Long product(Plan p, SheetRow r) {
+    /**
+     * Qator mahsuloti. Kod yoki shtrix-kod yozilgan boʻlsa — faqat shular boʻyicha (topilmasa nomga oʻtilmaydi: qoldiq oʻxshash nomli begona
+     * mahsulotga tushmasin); ikkalasi ham boʻlmasa — nomi boʻyicha. Topilmasa — xato yoziladi, {@code null}.
+     */
+    private static Long product(Plan p, String sheet, SheetRow r) {
         String code = r.text(Field.PRODUCT_CODE);
         String barcode = r.text(Field.BARCODE);
-        if (!code.isEmpty()) {
-            Long id = p.productByCode.get(code);
-            if (id == null) {
-                id = p.productByBarcode.get(code);
-            }
-            if (id != null) {
-                return id;
-            }
-        }
-        if (!barcode.isEmpty() && p.productByBarcode.containsKey(barcode)) {
-            return p.productByBarcode.get(barcode);
-        }
         String name = r.text(Field.PRODUCT_NAME);
-        if (!name.isEmpty()) {
-            Long id = p.productByName.get(OpeningImportSheets.key(name));
-            if (id != null && (id > 0 || id == PENDING_ID)) {
-                return id;
-            }
+        String shown = firstNonEmpty(code, barcode, name);
+        int row = r.rowNo();
+        if (shown.isEmpty()) {
+            p.error(sheet, row, "openingImport.productRequired");
+            return null;
         }
-        return null;
+        ProductLinks.Target found;
+        if (code.isEmpty() && barcode.isEmpty()) {
+            found = byName(p, name);
+        } else {
+            ProductLinks.Target byCode = code.isEmpty() ? null : p.links.code(code);
+            Long dbByCode = code.isEmpty() ? null : p.productByCode.get(code);
+            if (byCode != null && byCode.id() != null && dbByCode != null && !dbByCode.equals(byCode.id())) {
+                // Fayldagi kod bazada BOSHQA mahsulotniki (yangi karta avtomatik kod oldi) — kod ikki mahsulotga mos: taxmin qilinmaydi
+                byCode = new ProductLinks.Target(null, null);
+            }
+            if (byCode == null && !code.isEmpty()) {
+                byCode = target(p.productByCode.get(code));
+                byCode = byCode != null ? byCode : byBarcode(p, code);
+            }
+            ProductLinks.Target byBarcode = barcode.isEmpty() ? null : byBarcode(p, barcode);
+            if (byCode != null && byBarcode != null && byCode.id() != null && byBarcode.id() != null && !byCode.id().equals(byBarcode.id())) {
+                p.error(sheet, row, "openingImport.productConflict", code, barcode);
+                return null;
+            }
+            boolean codeUnclear = byCode == null || byCode.ambiguous();
+            boolean barcodeUnclear = byBarcode == null || byBarcode.id() == null;
+            // Kod noaniq (yoʻq yoki ikki mahsulotda) boʻlsa — shtrix-kod hal qiladi; shtrix-kod xatoli mahsulotniki boʻlsa — xato
+            found = codeUnclear && byBarcode != null || byBarcode != null && barcodeUnclear ? byBarcode : byCode;
+        }
+        if (found == null) {
+            p.error(sheet, row, "openingImport.productUnknown", shown);
+            p.missing.putIfAbsent(shown, new MissingProduct(code, barcode, name));
+            return null;
+        }
+        if (found.failed() != null) {
+            ProductLinks.Source f = found.failed();
+            p.error(sheet, row, "openingImport.productSkipped", shown, f.sheet(), String.valueOf(f.row()), f.reason());
+            return null;
+        }
+        if (found.ambiguous()) {
+            p.error(sheet, row, "openingImport.productAmbiguous", shown);
+            return null;
+        }
+        return found.id();
+    }
+
+    private static ProductLinks.Target target(Long id) {
+        return id == null ? null : new ProductLinks.Target(id, null);
+    }
+
+    private static ProductLinks.Target byBarcode(Plan p, String barcode) {
+        ProductLinks.Target t = p.links.barcode(barcode);
+        return t != null ? t : target(p.productByBarcode.get(barcode));
+    }
+
+    /** Nom: fayldagi va bazadagi mahsulot boshqa-boshqa boʻlsa yoki bazada shu nomli bir nechta boʻlsa — noaniq. */
+    private static ProductLinks.Target byName(Plan p, String name) {
+        ProductLinks.Target t = p.links.name(name);
+        Long db = p.productByName.get(OpeningImportSheets.key(name));
+        if (t != null) {
+            return t.id() == null || db == null || db.equals(t.id()) ? t : new ProductLinks.Target(null, null);
+        }
+        return db == null ? null : db > 0 ? target(db) : new ProductLinks.Target(null, null);
     }
 
     private void financeRow(Plan p, ParsedSheet sheet, SheetRow r) {
@@ -544,7 +619,18 @@ class OpeningImports {
         } else {
             String tin = OpeningImportSheets.tin(r);
             String name = firstNonEmpty(r.text(Field.PARTY_NAME), r.text(Field.PRODUCT_NAME));
-            PartyRef party = !tin.isEmpty() ? p.partyByTin.get(tin) : null;
+            // STIR yozilgan boʻlsa — faqat STIR boʻyicha: nomi bir xil BOSHQA kontragentga qarz yozilib qolmasin
+            String tinText = r.text(Field.PARTY_TIN);
+            boolean byTin = tinText.chars().anyMatch(Character::isDigit);
+            if (byTin && tin.isEmpty()) {
+                p.error(sheet.name(), row, "openingImport.tinInvalid", tinText);
+                return;
+            }
+            PartyRef party = byTin ? p.partyByTin.get(tin) : null;
+            if (byTin && party == null) {
+                p.error(sheet.name(), row, "openingImport.tinUnknown", tin);
+                return;
+            }
             if (party == null && !name.isEmpty()) {
                 PartyRef byName = p.partyByName.get(OpeningImportSheets.key(name));
                 party = byName == null || byName.id() < 0 ? null : byName;

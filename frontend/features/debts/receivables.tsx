@@ -41,7 +41,7 @@ export function UsedBar({ row }: { row: DebtLike }) {
       <span className="h-1.5 w-14 overflow-hidden rounded-full bg-border">
         <span
           className={cn("block h-full rounded-full", p > 100 ? "bg-danger" : p > 80 ? "bg-warning" : "bg-primary")}
-          style={{ width: `${Math.min(100, p)}%` }}
+          style={{ width: `${Math.min(100, Math.max(0, p))}%` }}
         />
       </span>
       <span className={cn("tabular-nums", p > 100 && "text-danger")}>{`${String(p).replace(".", ",")}%`}</span>

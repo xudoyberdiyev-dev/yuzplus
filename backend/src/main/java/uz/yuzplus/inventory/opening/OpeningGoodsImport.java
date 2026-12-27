@@ -1,13 +1,16 @@
 package uz.yuzplus.inventory.opening;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.yuzplus.inventory.ZoneType;
+import uz.yuzplus.inventory.opening.OpeningBalances.ProductRef;
 import uz.yuzplus.inventory.opening.OpeningBalances.ZoneRef;
 import uz.yuzplus.inventory.opening.OpeningModels.OpeningLineRequest;
 import uz.yuzplus.inventory.opening.OpeningModels.OpeningRequest;
@@ -26,6 +29,9 @@ public class OpeningGoodsImport {
 
     /** Omborning hozirgi BQ holati. */
     public enum Existing { NONE, DRAFT, POSTED }
+
+    /** Bitta BQ hujjatidagi qatorlar chegarasi. */
+    public static final int MAX_LINES = OpeningModels.MAX_LINES;
 
     private final OpeningBalances openings;
     private final JdbcClient jdbc;
@@ -55,6 +61,21 @@ public class OpeningGoodsImport {
     @Transactional(readOnly = true)
     public List<String> validate(long warehouseId, List<Line> lines) {
         return openings.validate(warehouseId, requests(lines));
+    }
+
+    /** Hali yaratilmagan mahsulot (vaqtinchalik manfiy id): kod (boʻsh boʻlishi mumkin), nom va «nazoratdagi» belgisi. */
+    public record PendingProduct(String code, String name, boolean controlled) {}
+
+    /**
+     * {@link #validate(long, List)} — shu koʻchirishda yaratiladigan mahsulot qatorlari bilan (manfiy id → {@code pending}): qoʻllashdagi
+     * qoidalarning hammasi tekshirishda ham ishlaydi.
+     */
+    @Transactional(readOnly = true)
+    public List<String> validate(long warehouseId, List<Line> lines, Map<Long, PendingProduct> pending) {
+        Map<Long, ProductRef> refs = new HashMap<>();
+        pending.forEach((id, p) -> refs.put(id, new ProductRef(id, p.code() == null || p.code().isBlank() ? p.name() : p.code(), p.name(),
+                p.controlled())));
+        return openings.validate(warehouseId, requests(lines), refs);
     }
 
     @Transactional(readOnly = true)
