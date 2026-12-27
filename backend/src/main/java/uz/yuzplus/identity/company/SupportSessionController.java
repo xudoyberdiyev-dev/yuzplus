@@ -45,7 +45,9 @@ class SupportSessionController {
 
     record Redeem(@NotBlank @Size(max = 128) String token) {}
 
-    record SupportSessionInfo(boolean active, String companyName, String adminName, Instant expiresAt) {}
+    record SupportSessionInfo(boolean active, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String companyName,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String adminName,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant expiresAt) {}
 
     private final SupportAccess access;
     private final AuthService auth;

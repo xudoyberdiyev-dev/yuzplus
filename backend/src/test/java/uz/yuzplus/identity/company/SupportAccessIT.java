@@ -243,12 +243,12 @@ class SupportAccessIT {
         // platforma xodimi bloklansa — seans yopiladi
         Cookie imp2 = redeem(token(sup, a, "Yana"));
         long id2 = sessionId(a);
-        jdbc.sql("UPDATE platform.platform_admin SET status = 'BLOCKED' WHERE account_id = :a").param("a", account("sa-na-buxgalter")).update();
+        jdbc.sql("UPDATE platform.platform_admin SET status = 'BLOCKED', blocked_at = now() WHERE account_id = :a").param("a", account("sa-na-buxgalter")).update();
         try {
             mvc.perform(get("/api/auth/me").cookie(imp2)).andExpect(status().isUnauthorized());
             assertThat(endReason(id2)).isEqualTo("STAFF");
         } finally {
-            jdbc.sql("UPDATE platform.platform_admin SET status = 'ACTIVE' WHERE account_id = :a").param("a", account("sa-na-buxgalter")).update();
+            jdbc.sql("UPDATE platform.platform_admin SET status = 'ACTIVE', blocked_at = NULL WHERE account_id = :a").param("a", account("sa-na-buxgalter")).update();
             SESSIONS.remove("sa-na-buxgalter");
         }
     }

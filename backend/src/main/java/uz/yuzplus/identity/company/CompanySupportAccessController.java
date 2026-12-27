@@ -28,7 +28,7 @@ import uz.yuzplus.shared.tenant.TenantContext;
 @Tag(name = "support", description = "100+ qoʻllab-quvvatlash")
 class CompanySupportAccessController {
 
-    record SupportAccessState(SupportAccess.SupportGrant active, List<SupportAccess.SupportGrantRow> grants, List<SupportAccess.SupportSessionRow> sessions) {}
+    record SupportAccessState(@io.swagger.v3.oas.annotations.media.Schema(nullable = true) SupportAccess.SupportGrant active, List<SupportAccess.SupportGrantRow> grants, List<SupportAccess.SupportSessionRow> sessions) {}
 
     static final int HISTORY = 30;
 

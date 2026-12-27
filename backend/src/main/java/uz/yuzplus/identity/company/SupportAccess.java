@@ -50,10 +50,11 @@ public class SupportAccess {
 
     public record SupportGrant(long id, String grantedByName, Instant grantedAt, Instant expiresAt) {}
 
-    public record SupportSessionRow(long id, String adminName, String reason, Long ticketId, Instant startedAt, Instant lastSeenAt,
-            Instant endedAt, String endReason, int requestCount, int deniedCount) {}
+    public record SupportSessionRow(long id, String adminName, String reason, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long ticketId, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant startedAt,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant lastSeenAt, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant endedAt, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String endReason, int requestCount, int deniedCount) {}
 
-    public record SupportGrantRow(long id, String grantedByName, Instant grantedAt, Instant expiresAt, Instant revokedAt, String revokedByName) {}
+    public record SupportGrantRow(long id, String grantedByName, Instant grantedAt, Instant expiresAt, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant revokedAt,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String revokedByName) {}
 
     /** Bir martalik token (faqat shu javobda) va uning muddati. */
     public record Issued(long sessionId, String token, Instant tokenExpiresAt, Instant accessExpiresAt) {}

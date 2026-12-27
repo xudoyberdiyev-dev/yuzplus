@@ -42,6 +42,7 @@ import { CompanyOverview, NoticeBar } from "@/features/platform/company-overview
 import { industryLabel } from "@/features/platform/industry";
 import { ModulesCard } from "@/features/platform/modules-card";
 import { PlatformPage } from "@/features/platform/platform-shell";
+import { SupportAccessButton } from "@/features/platform/support-access";
 import { ApiError } from "@/lib/api/client";
 import { formatDate, formatDateTime } from "@/lib/format";
 
@@ -52,8 +53,8 @@ type Dialog = "tariff" | "trial" | "status" | null;
  * Super admin: kompaniya kartasi (SA0-5, SA2-4 — dizayn `design/superadmin/Kompaniya kartasi*.dc.html`).
  * Sarlavha (holat, tarif, sinov, «Toʻlov kutilmoqda · N kun»), ogohlantirish chizigʻi va tablar: Umumiy · Obuna va toʻlovlar (SA3-4, faqat
  * `billing.view`) · Modullar va limitlar · Faollik jurnali.
- * Dizayndagi «Foydalanuvchilar», «Filiallar», «Integratsiyalar», «Eslatmalar» va «Kompaniya nomidan kirish»
- * uchun API yoʻq (SA3/SA5) — koʻrsatilmaydi. Kompaniya ichidagi savdo, qarz, mijoz maʼlumoti bu yerda yoʻq (backend ham bermaydi).
+ * «Kompaniya nomidan kirish» (SA5-2) — faqat kompaniya bergan faol ruxsat davomida. Dizayndagi «Foydalanuvchilar», «Filiallar»,
+ * «Integratsiyalar», «Eslatmalar» uchun API yoʻq (SA3) — koʻrsatilmaydi. Kompaniya ichidagi savdo, qarz, mijoz maʼlumoti bu yerda yoʻq (backend ham bermaydi).
  */
 export function CompanyCardScreen({ id }: { id: number }) {
   const t = useTranslations("platform");
@@ -267,6 +268,8 @@ function Header({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-[8px]">
+        {/* SA5-2: faqat kompaniya bergan faol ruxsat davomida */}
+        {permissions.includes("impersonate.view") ? <SupportAccessButton companyId={c.id} /> : null}
         {menu.length > 0 ? <RowMenu items={menu} label={t("moreActions")} trigger={{ icon: ChevronDown, text: t("moreActions") }} /> : null}
         {primary === "status" ? (
           <Button icon={CirclePlay} onClick={() => onDialog("status")}>

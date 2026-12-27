@@ -28,9 +28,9 @@ import uz.yuzplus.shared.tenant.PlatformDirectory;
 @Tag(name = "platform", description = "Super admin")
 class PlatformSupportAccessController {
 
-    record PlatformSupportAccess(boolean companyActive, boolean featureOn, SupportAccess.SupportGrant grant, List<SupportAccess.SupportSessionRow> sessions) {}
+    record PlatformSupportAccess(boolean companyActive, boolean featureOn, @Schema(nullable = true) SupportAccess.SupportGrant grant, List<SupportAccess.SupportSessionRow> sessions) {}
 
-    record StartSupportSession(@NotBlank @Size(max = 500) String reason, Long ticketId) {}
+    record StartSupportSession(@NotBlank @Size(max = 500) String reason, @Schema(nullable = true) Long ticketId) {}
 
     record SupportSessionTicket(@Schema(description = "Bir martalik token — faqat shu javobda") String token, Instant tokenExpiresAt,
             Instant accessExpiresAt) {}
