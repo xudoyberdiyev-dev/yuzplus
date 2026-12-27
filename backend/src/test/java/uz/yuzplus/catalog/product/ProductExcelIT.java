@@ -271,7 +271,8 @@ class ProductExcelIT {
     void concurrentImportFailsFastWithImportInProgress() throws Exception {
         Cookie purchaser = loginAs("PURCHASER");
         String tag = UUID.randomUUID().toString().substring(0, 6);
-        MockMultipartFile file = xlsx(new String[][] {{"Nomi", "Birlik"}, {"Band A " + tag, "dona"}, {"Band B " + tag, "dona"}});
+        MockMultipartFile file = xlsx(new String[][] {
+            {"Nomi", "Birlik", "Shtrix-kod"}, {"Band A " + tag, "dona", "BNDA-" + tag}, {"Band B " + tag, "dona", "BNDB-" + tag}});
         ExecutorService pool = TestTenants.pool(1);
         try {
             CountDownLatch acquired = new CountDownLatch(1);
@@ -322,10 +323,10 @@ class ProductExcelIT {
         jdbc.sql("INSERT INTO manufacturer (name, active) VALUES (:n, false)").param("n", maker.toUpperCase(Locale.ROOT)).update();
         jdbc.sql("INSERT INTO category (name, active) VALUES (:n, false)").param("n", cat.toUpperCase(Locale.ROOT)).update();
         MockMultipartFile file = xlsx(new String[][] {
-            {"Nomi", "Ishlab chiqaruvchi", "Kategoriya", "Birlik"},
-            {"Nofaol A " + tag, maker, "", "dona"},
-            {"Nofaol B " + tag, "", cat, "dona"},
-            {"Nofaol C " + tag, "Faol Zavod " + tag, "", "dona"},
+            {"Nomi", "Ishlab chiqaruvchi", "Kategoriya", "Birlik", "Shtrix-kod"},
+            {"Nofaol A " + tag, maker, "", "dona", "NFA-" + tag},
+            {"Nofaol B " + tag, "", cat, "dona", "NFB-" + tag},
+            {"Nofaol C " + tag, "Faol Zavod " + tag, "", "dona", "NFC-" + tag},
         });
         mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))
                 .andExpect(status().isOk())
@@ -340,7 +341,8 @@ class ProductExcelIT {
         assertThat(jdbc.sql("SELECT count(*) FROM manufacturer WHERE lower(name) = lower(:n) AND NOT active").param("n", maker)
                 .query(Long.class).single()).isEqualTo(1);
         // Nofaol nomli qatorlarsiz — qoʻllanadi
-        MockMultipartFile ok = xlsx(new String[][] {{"Nomi", "Ishlab chiqaruvchi", "Birlik"}, {"Nofaol C " + tag, "Faol Zavod " + tag, "dona"}});
+        MockMultipartFile ok = xlsx(new String[][] {
+            {"Nomi", "Ishlab chiqaruvchi", "Birlik", "Shtrix-kod"}, {"Nofaol C " + tag, "Faol Zavod " + tag, "dona", "NFC-" + tag}});
         mvc.perform(multipart("/api/products/import").file(ok).param("apply", "true").with(csrf()).cookie(purchaser))
                 .andExpect(jsonPath("$.applied").value(true))
                 .andExpect(jsonPath("$.created").value(1));
