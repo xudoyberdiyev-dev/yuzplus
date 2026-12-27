@@ -490,7 +490,8 @@ class OrderIT {
         // Ro'yxatda ⚠ belgisi (prototip): limitdan oshgan summa — faqat ochiq buyurtmada
         mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "PENDING_APPROVAL").cookie(manager))
                 .andExpect(jsonPath("$.items[0].id").value(big))
-                .andExpect(jsonPath("$.items[0].credit.overLimit").value("50000.00"))
+                // boshqa ochiq buyurtma (small, navbatda 110 000) ham hisobga olinadi — yuborishdagi sabab bilan bir xil
+                .andExpect(jsonPath("$.items[0].credit.overLimit").value("160000.00"))
                 .andExpect(jsonPath("$.items[0].credit.blocked").value(false));
         mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "QUEUED").cookie(manager))
                 .andExpect(jsonPath("$.items[0].id").value(small))
@@ -557,11 +558,28 @@ class OrderIT {
         send(post("/api/orders/" + second + "/submit"), operator, "")
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.approvalReasons[0]").value(containsString("Limitdan 20\u00A0000,00 soʻm oshadi")));
+        // «Qolgan limit» ham server qoidasi bilan bir xil: 100 000 − 60 000 (navbatda) − 60 000 (tasdiqlashda)
+        mvc.perform(get("/api/orders/customer-credit").param("warehouseId", String.valueOf(p.warehouseId())).param("customerId", String.valueOf(c))
+                        .cookie(operator))
+                .andExpect(jsonPath("$.limitLeft").value("-20000.00"));
+        Cookie director = loginAs("DIRECTOR", null);
+        // Kontragent kartochkasi — manfiy boʻlmaydi
+        mvc.perform(get("/api/counterparties/" + c + "/summary").param("role", "CUSTOMER").cookie(director))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.branches[0].limitLeft").value("0.00"));
         // Bekor qilingan buyurtma hisobga olinmaydi
         send(post("/api/orders/" + second + "/cancel"), operator, "{\"reason\":\"xato\"}").andExpect(jsonPath("$.status").value("CANCELLED"));
         long third = draft(operator, order(p, c, new long[][] {{a, 30}}));
         // birinchisi (60, navbatda) + 30 = 90 — limit ichida
         send(post("/api/orders/" + third + "/submit"), operator, "").andExpect(jsonPath("$.status").value("QUEUED"));
+        mvc.perform(get("/api/orders/customer-credit").param("warehouseId", String.valueOf(p.warehouseId())).param("customerId", String.valueOf(c))
+                        .cookie(operator))
+                .andExpect(jsonPath("$.limitLeft").value("10000.00"));
+        mvc.perform(get("/api/counterparties/" + c + "/summary").param("role", "CUSTOMER").cookie(director))
+                .andExpect(jsonPath("$.branches[0].limitLeft").value("10000.00"));
+        // Qoralama detalida — shu buyurtmaning oʻzi «qolgan limit»dan ayrilmaydi
+        long fourth = draft(operator, order(p, c, new long[][] {{a, 5}}));
+        mvc.perform(get("/api/orders/" + fourth).cookie(operator)).andExpect(jsonPath("$.credit.limitLeft").value("10000.00"));
 
         // Parallel: ikkita 60 lik — bittasi navbatga, ikkinchisi tasdiqqa
         long c2 = customer(p.branchId(), "100000");
@@ -582,6 +600,73 @@ class OrderIT {
         }
         pool.shutdown();
         assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id IN (:x, :y) ORDER BY status").param("x", x).param("y", y)
+                        .query(String.class).list())
+                .containsExactly("PENDING_APPROVAL", "QUEUED");
+    }
+
+    /**
+     * Tasdiq kutayotgan ikki buyurtma bir-birini oshirmaydi: tasdiqlashda boshqa «Tasdiqlashda»lar hisobga olinmaydi (yuborishda — olinadi),
+     * tasdiq mijoz qulfi ostida ketma-ket — parallel tasdiqda ikkinchisi birinchisini (endi navbatda) koʻradi.
+     */
+    @Test
+    void pendingOrdersDoNotInflateEachOtherAndApprovalsAreSerialized() throws Exception {
+        Place p = place();
+        Cookie operator = loginAs("OPERATOR", p.branchId());
+        Cookie manager = loginAs("BRANCH_MANAGER", p.branchId());
+        Cookie director = loginAs("DIRECTOR", null);
+        long a = product(p, "BY Kutish limit", "1000", 1000, null, null);
+
+        // x: 110 000 (limitdan 10%) — Filial rahbari; y: 50 000 — x bilan birga 60% — Direktor
+        long c = customer(p.branchId(), "100000");
+        long x = draft(operator, order(p, c, new long[][] {{a, 110}}));
+        send(post("/api/orders/" + x + "/submit"), operator, "").andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        long y = draft(operator, order(p, c, new long[][] {{a, 50}}));
+        send(post("/api/orders/" + y + "/submit"), operator, "")
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.approvalLevel").value("DIRECTOR"));
+        // x detalida va roʻyxatda — y (tasdiq kutmoqda) qoʻshilmaydi
+        mvc.perform(get("/api/orders/" + x).cookie(manager))
+                .andExpect(jsonPath("$.issues[?(@.code == 'order.overLimit')].message").value(hasItem(containsString("Limitdan 10\u00A0000,00 soʻm"))));
+        mvc.perform(get("/api/orders").param("customerId", "" + c).param("statuses", "PENDING_APPROVAL").cookie(manager))
+                .andExpect(jsonPath("$.items[?(@.id == " + x + ")].credit.overLimit").value(hasItem("10000.00")));
+        // Filial rahbari x ni tasdiqlay oladi (y tufayli Direktorga oshmaydi)
+        send(post("/api/orders/" + x + "/approve"), manager, "").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("QUEUED"));
+        // y — endi navbatdagi x bilan: Direktor
+        send(post("/api/orders/" + y + "/approve"), manager, "").andExpect(status().isForbidden());
+        send(post("/api/orders/" + y + "/approve"), director, "").andExpect(jsonPath("$.status").value("QUEUED"));
+
+        // Parallel tasdiq: u (105 000, 5%) va v (10 000; u bilan 15%) — ikkalasi Filial rahbari darajasida kutmoqda.
+        // Keyin qarz 10 000 paydo boʻldi: alohida — ichida (≤ 20%), birga — 25% (Direktor). Bittasi oʻtadi, ikkinchisi «daraja oshdi».
+        long c2 = customer(p.branchId(), "100000");
+        long u = draft(operator, order(p, c2, new long[][] {{a, 105}}));
+        send(post("/api/orders/" + u + "/submit"), operator, "").andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        long v = draft(operator, order(p, c2, new long[][] {{a, 10}}));
+        send(post("/api/orders/" + v + "/submit"), operator, "").andExpect(jsonPath("$.approvalLevel").value("BRANCH"));
+        jdbc.sql("""
+                INSERT INTO party_ledger (branch_id, counterparty_id, side, amount, due_date, doc_type, doc_id, doc_number)
+                VALUES (:b, :c, 'CUSTOMER', 10000, :d, 'SV', 1, :n)""")
+                .param("b", p.branchId())
+                .param("c", c2)
+                .param("d", java.sql.Date.valueOf(today().plusDays(10)))
+                .param("n", "SV-LIM-" + c2)
+                .update();
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        var start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> futures = new java.util.ArrayList<>();
+        for (long doc : new long[] {u, v}) {
+            futures.add(pool.submit(() -> {
+                start.await();
+                return send(post("/api/orders/" + doc + "/approve"), manager, "").andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        List<Integer> codes = new java.util.ArrayList<>();
+        for (var f : futures) {
+            codes.add(f.get(60, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+        assertThat(codes).containsExactlyInAnyOrder(200, 409);
+        assertThat(jdbc.sql("SELECT status FROM sales_order WHERE id IN (:u, :v) ORDER BY status").param("u", u).param("v", v)
                         .query(String.class).list())
                 .containsExactly("PENDING_APPROVAL", "QUEUED");
     }
