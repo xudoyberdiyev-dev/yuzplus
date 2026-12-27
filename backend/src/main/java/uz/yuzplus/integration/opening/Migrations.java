@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -23,6 +25,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -179,11 +182,31 @@ class Migrations {
     /** Run: holat va sana. Faqat boshlagan xodim yoki hamma filialni koʻradigan; fayllar tekshirilganlarning oʻzi (SHA-256). */
     private record Head(String status, LocalDate date) {}
 
+    /** PostgreSQL 55P03 (lock_not_available) — {@code NOWAIT} qulfni ololmadi. */
+    static boolean lockNotAvailable(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sql && "55P03".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Head head(Actor actor, long runId, List<Upload> uploads, boolean lock) {
-        Head h = jdbc.sql("SELECT status, opening_date, created_by FROM migration_run WHERE id = :id" + (lock ? " FOR UPDATE" : ""))
-                .param("id", runId)
-                .query((rs, n) -> Map.entry(new Head(rs.getString(1), rs.getObject(2, LocalDate.class)), rs.getLong(3)))
-                .optional()
+        Optional<Map.Entry<Head, Long>> row;
+        try {
+            // NOWAIT: run boshqa qoʻllashda qulflangan boʻlsa — kutmasdan darhol 409 (ulanish navbatda osilmaydi)
+            row = jdbc.sql("SELECT status, opening_date, created_by FROM migration_run WHERE id = :id" + (lock ? " FOR UPDATE NOWAIT" : ""))
+                    .param("id", runId)
+                    .query((rs, n) -> Map.entry(new Head(rs.getString(1), rs.getObject(2, LocalDate.class)), rs.getLong(3)))
+                    .optional();
+        } catch (DataAccessException e) {
+            if (lockNotAvailable(e)) {
+                throw YuzplusException.conflict("migration.applyInProgress");
+            }
+            throw e;
+        }
+        Head h = row
                 .filter(r -> actor.allBranches() || r.getValue() == actor.employeeId())
                 .map(Map.Entry::getKey)
                 .orElseThrow(() -> YuzplusException.notFound("error.notFound"));
@@ -231,7 +254,8 @@ class Migrations {
     /**
      * KOʻCH-3: qoʻllash — BITTA tranzaksiyada, tartib bilan: mahsulotlar → mijozlar → taʼminotchilar → boshlangʻich qoldiq qoralamalari
      * (mode=POST — oʻtkaziladi). Katalogda xato qatorlar (mavjud karta va h.k.) oʻtkazib yuboriladi; qoldiq/qarz/kassada xato boʻlsa —
-     * hech narsa yozilmaydi (BQ1 qoidasi). Run qulflanadi ({@code FOR UPDATE}): ikkinchi parallel qoʻllash — «allaqachon qoʻllangan».
+     * hech narsa yozilmaydi (BQ1 qoidasi). Run qulflanadi ({@code FOR UPDATE NOWAIT}): parallel qoʻllash — darhol 409 {@code migration.applyInProgress}, ketma-ket
+     * ikkinchisi — «allaqachon qoʻllangan».
      * Fayllar tekshirilgan fayllarning oʻzi boʻlishi shart (SHA-256).
      */
     @Transactional

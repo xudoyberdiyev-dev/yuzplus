@@ -17,7 +17,10 @@ class HeavyRequestLimit implements HandlerInterceptor {
 
     static final int PER_MINUTE = 60;
     static final Pattern HEAVY =
-            Pattern.compile("^/api/(.*(/export|/export-selected|/verify-export|/xlsx|\\.xlsx|/zip)|products/import(/read)?)$");
+            Pattern.compile("^/api/(.*(/export|/export-selected|/verify-export|/xlsx|\\.xlsx|/zip)|products/import(/read|/check)?"
+                    + "|counterparties/import(/read|/check)?|migration/runs/\\d+/apply)$");
+    /** Faqat POST da ogʻir (GET — roʻyxat): koʻchirishni boshlash (fayllarni tekshirish). */
+    static final Pattern HEAVY_POST = Pattern.compile("^/api/migration/runs$");
 
     private final RateLimits limits;
 
@@ -29,9 +32,13 @@ class HeavyRequestLimit implements HandlerInterceptor {
         return uri != null && HEAVY.matcher(uri).matches();
     }
 
+    static boolean heavy(String method, String uri) {
+        return heavy(uri) || (uri != null && "POST".equalsIgnoreCase(method) && HEAVY_POST.matcher(uri).matches());
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (!heavy(request.getRequestURI())) {
+        if (!heavy(request.getMethod(), request.getRequestURI())) {
             return true;
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

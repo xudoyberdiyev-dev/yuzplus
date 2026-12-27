@@ -160,7 +160,8 @@ class ProductController {
                     + "bitta tranzaksiyada yaratiladi, xato qatorlar o'tkazib yuboriladi.")
     ProductImport.ImportCheckResult importCheck(@Valid @RequestBody ProductImport.ImportCheckRequest request,
             @RequestParam(defaultValue = "false") boolean apply) {
-        return wizard.check(request, apply);
+        // Eski import bilan bitta bayroq (kompaniya boʻyicha): band — darhol 409, tranzaksiya va ulanish olinmaydi
+        return ProductExcel.exclusive(() -> wizard.check(request, apply));
     }
 
     @GetMapping("/import/profile")

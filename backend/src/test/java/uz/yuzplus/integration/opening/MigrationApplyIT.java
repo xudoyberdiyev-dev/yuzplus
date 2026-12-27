@@ -20,10 +20,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -332,6 +334,42 @@ class MigrationApplyIT {
             pool.shutdown();
         }
         assertThat(count("SELECT count(*) FROM product WHERE name = :x", "KOʻCH dori " + tag)).isEqualTo(1);
+    }
+
+    /** Run qatori boshqa tranzaksiyada qulflangan boʻlsa — qoʻllash kutmaydi: darhol 409; qulf boʻshagach — oʻtadi. */
+    @Test
+    void applyDoesNotWaitForLockedRun() throws Exception {
+        Place p = place();
+        Cookie director = loginAs("DIRECTOR");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        byte[] file = file(p, tag, "KOCHL-" + tag, null, null, null);
+        long run = start(director, file);
+        ExecutorService pool = uz.yuzplus.TestTenants.pool(1);
+        try {
+            CountDownLatch locked = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(st -> {
+                jdbc.sql("SELECT id FROM migration_run WHERE id = :id FOR UPDATE").param("id", run).query(Long.class).single();
+                locked.countDown();
+                try {
+                    assertThat(release.await(60, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            long t0 = System.nanoTime();
+            apply(director, run, file, PRODUCTS_ONLY, "DRAFT").andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("migration.applyInProgress"));
+            assertThat((System.nanoTime() - t0) / 1_000_000L).isLessThan(3_000L);
+            release.countDown();
+            holder.get(30, TimeUnit.SECONDS);
+            apply(director, run, file, PRODUCTS_ONLY, "DRAFT").andExpect(status().isOk());
+            apply(director, run, file, PRODUCTS_ONLY, "DRAFT").andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("migration.alreadyApplied"));
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

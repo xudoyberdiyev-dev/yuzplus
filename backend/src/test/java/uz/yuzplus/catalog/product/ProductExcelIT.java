@@ -167,6 +167,12 @@ class ProductExcelIT {
         mvc.perform(multipart("/api/products/import").file(noHeader).with(csrf()).cookie(admin))
                 .andExpect(jsonPath("$.code").value("import.badHeader"));
         mvc.perform(get("/api/products/import-template").cookie(admin)).andExpect(status().isOk());
+        // Yaroqsiz fayldan keyin bayroq boʻshaydi — keyingi import oʻtadi
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        MockMultipartFile next = xlsx(new String[][] {{"Nomi", "Birlik", "Shtrix-kod"}, {"Keyin " + tag, "dona", "KYN-" + tag}});
+        mvc.perform(multipart("/api/products/import").file(next).param("apply", "true").with(csrf()).cookie(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(true));
     }
 
     @Test
@@ -404,6 +410,18 @@ class ProductExcelIT {
                 assertThat(r.getResponse().getContentAsString()).contains("product.importInProgress");
                 assertThat((System.nanoTime() - t0) / 1_000_000L).isLessThan(2_000L);
             }
+            // Import ustasi (tekshirish ham, yaratish ham) — xuddi shu bayroq: darhol 409
+            String body = "{\"rows\":[{\"row\":1,\"values\":{\"name\":\"Usta " + tag + "\"}}]}";
+            for (String apply : new String[] {"false", "true"}) {
+                long t0 = System.nanoTime();
+                MvcResult r = mvc.perform(post("/api/products/import/check").param("apply", apply).contentType(MediaType.APPLICATION_JSON)
+                                .content(body).with(csrf()).cookie(purchaser))
+                        .andReturn();
+                assertThat(r.getResponse().getStatus()).as("check apply=" + apply).isEqualTo(409);
+                assertThat(r.getResponse().getContentAsString()).contains("product.importInProgress");
+                assertThat((System.nanoTime() - t0) / 1_000_000L).isLessThan(2_000L);
+            }
+            assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name = :n").param("n", "Usta " + tag).query(Long.class).single()).isZero();
             release.countDown();
             assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(1);
             mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))

@@ -42,7 +42,14 @@ class RateLimitsTest {
         assertThat(HeavyRequestLimit.heavy("/api/avg-sales/order-list.xlsx")).isTrue();
         assertThat(HeavyRequestLimit.heavy("/api/products/import")).isTrue();
         assertThat(HeavyRequestLimit.heavy("/api/products/import/read")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/products/import/check")).isFalse();
+        assertThat(HeavyRequestLimit.heavy("/api/products/import/check")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/counterparties/import")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/counterparties/import/read")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/counterparties/import/check")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/migration/runs/7/apply")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("POST", "/api/migration/runs")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("GET", "/api/migration/runs")).isFalse();
+        assertThat(HeavyRequestLimit.heavy("/api/migration/runs/7/reconcile")).isFalse();
         assertThat(HeavyRequestLimit.heavy("/api/orders/15")).isFalse();
         assertThat(HeavyRequestLimit.heavy("/api/orders")).isFalse();
     }
