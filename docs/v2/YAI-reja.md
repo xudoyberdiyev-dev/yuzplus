@@ -7,7 +7,7 @@ Manba: PLAN.md → «YAI — AI yordamchi» (egasi 23.12.2026 14:19 tasdiqladi).
 |---|---|---|
 | 1 | Backend: `POST /api/assistant/ask`, «Yordam berdi» belgisi, egasi uchun savollar roʻyxati API, cheklovlar, PII yashirish, qoʻllanma indeksi, soxta + Anthropic provayder, V204 | shu branch |
 | 1/2 | Frontend: «Yordam» tugmasi → oyna (1–3-rasm), AI javobi, keyin «Muammo yuborish» (4-rasm, TK-14 dagi mavjud oyna) | shu branch (vaqt yetsa), aks holda 2-qism |
-| 2 | Egasi sahifasi «Koʻp soʻralgan va javobsiz savollar»; qoʻllanma boʻshliqlarini toʻldirish; ru/uz-Cyrl qoʻllanma matni | **qisman (ish/c-yai-2):** «Xodimlar savollari» sahifasi + ruscha qoʻllanma manbasi (Operator, Kassir); qolgani — pastda |
+| 2 | Egasi sahifasi «Koʻp soʻralgan va javobsiz savollar»; qoʻllanma boʻshliqlarini toʻldirish; ru/uz-Cyrl qoʻllanma matni | **qisman (ish/c-yai-2):** «Xodimlar savollari» sahifasi + ruscha qoʻllanma manbasi — 10 rolning hammasi (233/233 parcha, ish/c-yai-ru 27.12); qolgani — pastda |
 | 3 | Haqiqiy kalit bilan 50 ta haqiqiy savolda sinov (oʻzbekcha sifat) — egasi kaliti va toʻlovidan keyin | egasidan |
 
 ## API
@@ -50,7 +50,7 @@ Qoʻllanma `docs/oqitish/manba/*.json` (10 rol) dan avtomatik; yangi reliz → m
 ## 2-qism (ish/c-yai-2, 27.12.2026)
 - **«Xodimlar savollari»** — Sozlamalar → `/settings/assistant` (boʻlim yorligʻi faqat `settings.edit` + «Yangi imkoniyatlar» + «AI yordamchi» yoqilganda). Davr 7/30/90 kun, koʻrinish Hammasi / Javobsiz / «Yordam bermadi», savol boʻyicha qidiruv; savol matni serverda yashirilgan, xodim ismi koʻrsatilmaydi.
 - **Ruscha qoʻllanma:** manba `docs/oqitish/manba/ru/NN-<rol>.json` — oʻzbekcha manba bilan bir xil tuzilma va tartib (faqat matn maydonlari). `scripts/build-assistant-manual.py` → `assistant/manual.ru.json` (id lar mos). Server: til `ru` boʻlsa ruscha indeks; tarjimasi yoʻq parcha oʻzbekcha qoladi; rol/tur/yoʻl faqat oʻzbekcha manbadan; qidiruv ikkala tilda. Hozir tarjima: Operator, Kassir (46 parcha / 233).
-- **Qolgani:** qolgan 8 rolning ruscha tarjimasi (Direktor, Filial rahbari, Xarid, Buxgalter, Ombor mudiri, Yigʻuvchi, Markirovkachi, Haydovchi); uz-Cyrl alohida matn shart emas (qidiruv kirillni lotinga oʻtkazadi, AI javobni kirillda yozadi); «qoʻllanma boʻshliqlarini toʻldirish» — sahifadagi javobsiz savollar boʻyicha manbaga yangi parcha qoʻshish (egasi roʻyxatni koʻrgach); token → soʻm xarajat (1-qismda eslatilgan).
+- **Qolgani:** ~~qolgan 8 rolning ruscha tarjimasi~~ ✅ 27.12 (menyu/tugma nomlari `frontend/messages/ru/*.json` va `mobile/messages/ru.json` dan; ruscha «Деньги → Оплаты»); uz-Cyrl alohida matn shart emas (qidiruv kirillni lotinga oʻtkazadi, AI javobni kirillda yozadi); «qoʻllanma boʻshliqlarini toʻldirish» — sahifadagi javobsiz savollar boʻyicha manbaga yangi parcha qoʻshish (egasi roʻyxatni koʻrgach); token → soʻm xarajat (1-qismda eslatilgan).
 
 ## Egasidan kerak
 1. Anthropic API akkaunt + toʻlov, `YUZPLUS_AI_API_KEY` ni Railway env’ga qoʻyish.
