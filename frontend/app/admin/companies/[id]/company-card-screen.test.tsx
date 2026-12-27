@@ -16,7 +16,10 @@ const state: { permissions: string[]; company: CompanyRow; auto: AutoInvoiceStat
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/features/platform/platform-shell", () => ({ PlatformPage: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock("@/features/platform/company-overview", () => ({ CompanyOverview: () => <div>overview</div>, NoticeBar: () => null }));
+vi.mock("@/features/platform/company-overview", () => ({
+  CompanyOverview: ({ showPayment }: { showPayment?: boolean }) => <div>{showPayment ? "overview+payment" : "overview"}</div>,
+  NoticeBar: () => null,
+}));
 vi.mock("@/features/platform/modules-card", () => ({ ModulesCard: () => <div>modules</div> }));
 vi.mock("@/features/platform/company-billing", async (orig) => {
   const real = await orig<typeof import("@/features/platform/company-billing")>();
@@ -87,6 +90,7 @@ describe("SA3-4 kompaniya kartasi: «Obuna va toʻlovlar» varagʻi va belgilar"
     const { unmount } = render(<CompanyCardScreen id={7} />);
     expect(screen.getByTestId("badge-payment-awaited")).toHaveTextContent("Toʻlov kutilmoqda · 12 kun");
     expect(screen.queryByText("Faol")).not.toBeInTheDocument();
+    expect(screen.getByText("overview+payment")).toBeInTheDocument();
     unmount();
     state.company = { ...base, status: "SUSPENDED", paymentOverdueDays: 20 };
     render(<CompanyCardScreen id={7} />);
@@ -98,6 +102,7 @@ describe("SA3-4 kompaniya kartasi: «Obuna va toʻlovlar» varagʻi va belgilar"
     state.company = { ...base, paymentOverdueDays: 12 };
     render(<CompanyCardScreen id={7} />);
     expect(screen.queryByTestId("badge-payment-awaited")).not.toBeInTheDocument();
+    expect(screen.getByText("overview")).toBeInTheDocument();
   });
 
   it("avto-faktura toʻxtagan — «davrni qoʻlda chiqaring» belgisi", () => {

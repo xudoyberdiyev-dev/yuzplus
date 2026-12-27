@@ -1,6 +1,6 @@
 "use client";
 
-import { CirclePause, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
+import { CircleAlert, CirclePause, Timer, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -43,10 +43,13 @@ export function CompanyOverview({
   card,
   plan,
   tariffsLoading,
+  showPayment = false,
 }: {
   card: CompanyCard;
   plan: TariffRow | undefined;
   tariffsLoading: boolean;
+  /** «Keyingi toʻlov» (kechikkan kunlar) — moliyaviy holat, faqat billing.view bilan. */
+  showPayment?: boolean;
 }) {
   const t = useTranslations("platform");
   const c = card.company;
@@ -94,6 +97,14 @@ export function CompanyOverview({
           {c.status === "TRIAL" && c.trialEndsAt ? (
             <Row label={t("trialPeriod")} mono>
               {`${formatDate(new Date(c.createdAt))} – ${formatDate(new Date(c.trialEndsAt))}`}
+            </Row>
+          ) : null}
+          {showPayment && (c.paymentOverdueDays ?? 0) > 0 && c.status !== "SUSPENDED" ? (
+            <Row label={t("colNextPayment")}>
+              <span className="inline-flex items-center gap-[4px] font-medium text-danger">
+                <Icon icon={CircleAlert} size={14} />
+                {t("daysLate", { n: c.paymentOverdueDays ?? 0 })}
+              </span>
             </Row>
           ) : null}
           <Row label={t("registered")} mono>
