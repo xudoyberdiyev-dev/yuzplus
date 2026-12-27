@@ -71,7 +71,11 @@ class MorningSummaryTextTest {
     }
 
     private static MorningSummaryText.Digest withMoney(String scope, MoneyAlerts.NewSummary money) {
-        return new MorningSummaryText.Digest(DAY, scope, 0, BigDecimal.ZERO, BigDecimal.ZERO, null, 0, List.of(), 0, 0, 0, money);
+        return withMoney(scope, "Barcha filiallar".equals(scope), money);
+    }
+
+    private static MorningSummaryText.Digest withMoney(String scope, boolean companyWide, MoneyAlerts.NewSummary money) {
+        return new MorningSummaryText.Digest(DAY, scope, companyWide, 0, BigDecimal.ZERO, BigDecimal.ZERO, null, 0, List.of(), 0, 0, 0, money);
     }
 
     @Test
@@ -114,5 +118,14 @@ class MorningSummaryTextTest {
         }
         String t = MorningSummaryText.render(withMoney(null, new MoneyAlerts.NewSummary(Map.of("BIG_DISCOUNT", 7), 7, many)));
         assertThat(t).contains("\n5. Katta chegirma").doesNotContain("\n6. ");
+    }
+
+    @Test
+    void branchNameInMoneySectionDecidedByFlagNotScopeText() {
+        var m = new MoneyAlerts.NewSummary(Map.of("PRICE_OFF", 1), 1,
+                List.of(new MoneyAlerts.TopAlert("PRICE_OFF", "Toshkent", new BigDecimal("1000"), null, "5", null)));
+        // matn boshqacha boʻlsa ham (masalan, tarjima) — bayroq hal qiladi
+        assertThat(MorningSummaryText.render(withMoney("Все филиалы", true, m))).contains("· 5 % · Toshkent");
+        assertThat(MorningSummaryText.render(withMoney("Barcha filiallar", false, m))).doesNotContain("· Toshkent");
     }
 }

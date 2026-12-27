@@ -50,6 +50,25 @@ export function customerVerdict(c: CustomerCredit, orderTotal: string): Customer
   return reasons.length ? { kind: "approval", reasons } : { kind: "ok" };
 }
 
+export type LimitFact =
+  | { kind: "none" }
+  | { kind: "plain"; limit: string }
+  | { kind: "free"; limit: string; left: string }
+  | { kind: "over"; limit: string; over: string };
+
+/**
+ * Katalogdagi «Limit» qatori: limit va boʻsh qismi yoki limitdan qancha oshgani (manfiy qavs oʻrniga oddiy soʻz bilan).
+ * «Qolgan limit» — serverdan (limit − qarz − joʻnatilmagan ochiq buyurtmalar); bu yerda qayta hisoblanmaydi.
+ */
+export function limitFact(c: Pick<CustomerCredit, "creditLimit" | "limitLeft"> | undefined): LimitFact {
+  if (!c?.creditLimit) return { kind: "none" };
+  if (c.limitLeft === null || c.limitLeft === undefined) return { kind: "plain", limit: c.creditLimit };
+  const left = cents(c.limitLeft);
+  return left < 0
+    ? { kind: "over", limit: c.creditLimit, over: fromCents(-left) }
+    : { kind: "free", limit: c.creditLimit, left: c.limitLeft };
+}
+
 function cents(s: string): bigint {
   const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(s.trim());
   if (!m) return BigInt(0);

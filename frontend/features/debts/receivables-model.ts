@@ -9,6 +9,8 @@ export type DebtStatus = "ok" | "overdue" | "limit" | "adv";
 export interface DebtLike {
   buckets: Record<AgeKey | "debt" | "advance" | "overdue", string>;
   creditLimit?: string | null;
+  /** Serverdan: limit − sof qarz − joʻnatilmagan ochiq buyurtmalar (buyurtma kredit nazorati qoidasi); manfiy — oshgan. */
+  limitLeft?: string | null;
 }
 
 export const toTiyin = (s: string): number => {
@@ -98,9 +100,12 @@ export function cardTotals(docs: CardDoc[]): { total: string; returned: string; 
   };
 }
 
-/** Limitdan boʻsh qism yoki oshgan summa (limit yoʻq — 0). */
+/**
+ * Limitdan boʻsh qism yoki oshgan summa (limit yoʻq — 0). Qiymat serverdan (`limitLeft`) — buyurtma kredit nazorati bilan bir xil
+ * (ochiq buyurtmalar ham kiradi, egasi 27.12); klientda qayta hisoblanmaydi.
+ */
 export function limitLeft(r: DebtLike): { over: boolean; value: string } {
-  if (!r.creditLimit) return { over: false, value: "0.00" };
-  const left = toTiyin(r.creditLimit) - toTiyin(r.buckets.debt);
+  if (!r.creditLimit || r.limitLeft === null || r.limitLeft === undefined) return { over: false, value: "0.00" };
+  const left = toTiyin(r.limitLeft);
   return { over: left < 0, value: fromTiyin(Math.abs(left)) };
 }
