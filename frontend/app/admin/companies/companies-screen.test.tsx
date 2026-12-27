@@ -105,4 +105,12 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     expect(screen.getByText("12 kun kechikdi")).toBeInTheDocument();
     expect(screen.getByText("305482917")).toBeInTheDocument();
   });
+
+  it("«Soha» ustuni standart yashirin, «Ustunlar» menyusi va sahifalash bor", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    expect(screen.queryByRole("columnheader", { name: "Soha" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ustunlar/ })).toBeInTheDocument();
+    expect(document.body.textContent).toMatch(/1.2\s*\/\s*2|1–2/);
+  });
 });

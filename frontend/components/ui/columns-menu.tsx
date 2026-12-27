@@ -34,8 +34,10 @@ export function moveColumn(cols: ColumnPref[], from: number, to: number): Column
   return next;
 }
 
-export function useColumnPrefs(storageKey: string, keys: readonly string[]) {
-  const [cols, setCols] = useState<ColumnPref[]>(() => keys.map((key) => ({ key, visible: true })));
+/** `defaultHidden` — standart holatda yashirin ustunlar (masalan, super admin «Soha»); saqlangan tanlov ustun. */
+export function useColumnPrefs(storageKey: string, keys: readonly string[], defaultHidden: readonly string[] = []) {
+  const [hiddenRef] = useState(() => defaultHidden);
+  const [cols, setCols] = useState<ColumnPref[]>(() => keys.map((key) => ({ key, visible: !hiddenRef.includes(key) })));
   const keysRef = useRef(keys);
   useEffect(() => {
     try {
@@ -54,7 +56,7 @@ export function useColumnPrefs(storageKey: string, keys: readonly string[]) {
     }
   };
   const reset = () => {
-    setCols(keysRef.current.map((key) => ({ key, visible: true })));
+    setCols(keysRef.current.map((key) => ({ key, visible: !hiddenRef.includes(key) })));
     try {
       localStorage.removeItem(storageKey);
     } catch {

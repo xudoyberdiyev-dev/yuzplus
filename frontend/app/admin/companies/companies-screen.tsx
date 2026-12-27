@@ -4,11 +4,13 @@ import { Building2, CircleAlert, CircleCheck, CirclePause, FileDown, Plus, Timer
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type SetStateAction } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ColumnsMenu, useColumnPrefs } from "@/components/ui/columns-menu";
 import { Modal } from "@/components/ui/modal";
+import { Pagination, type PageSize } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/ui/system-states";
@@ -36,9 +38,15 @@ import {
 import { INDUSTRY_TEMPLATES, industryLabel } from "@/features/platform/industry";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
+import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 
 const STATUS_TABS = ["TRIAL", "ACTIVE", PAYMENT_AWAITED, "SUSPENDED"] as const;
+/** «Ustunlar» menyusidagi ustunlar (Nomi va harakatlar doim koʻrinadi); «Soha» standart yashirin (dizayn M). */
+const COLUMN_KEYS = ["tin", "industry", "tariff", "status", "branches", "users", "lastActivity", "nextPayment"] as const;
+type ColumnKey = (typeof COLUMN_KEYS)[number];
+const RIGHT_COLS = new Set<ColumnKey>(["branches", "users"]);
+const NUM_COLS = new Set<ColumnKey>(["tin", "branches", "users", "lastActivity", "nextPayment"]);
 
 /** SA2: «ishlatilgan / limit»; limitdan oshsa — ogohlantirish (oshish toʻlovi SA3 hisob-fakturasida). */
 function UsageCell({ used, limit }: { used: number | null | undefined; limit: number | undefined }) {
@@ -58,6 +66,33 @@ function UsageCell({ used, limit }: { used: number | null | undefined; limit: nu
  * «Keyingi toʻlov»: kechikkan boʻlsa — «N kun kechikdi» (qizil), sinovda — sinov tugash sanasi.
  * Keyingi hisob-faktura sanasi roʻyxat API'sida yoʻq — boshqa holatda «—».
  */
+function StatusBadge({ row: c }: { row: CompanyRow }) {
+  const t = useTranslations("platform");
+  if (paymentAwaited(c))
+    return (
+      <Badge tone="danger" icon={CircleAlert}>
+        {t("statusPaymentAwaitedShort")}
+      </Badge>
+    );
+  if (c.status === "TRIAL")
+    return (
+      <Badge tone="info" icon={Timer}>
+        {t("statusTrial")}
+      </Badge>
+    );
+  if (c.status === "SUSPENDED")
+    return (
+      <Badge tone="neutral" icon={CirclePause}>
+        {t("statusSuspended")}
+      </Badge>
+    );
+  return (
+    <Badge tone="success" icon={CircleCheck}>
+      {t("statusActive")}
+    </Badge>
+  );
+}
+
 function NextPaymentCell({ row }: { row: CompanyRow }) {
   const t = useTranslations("platform");
   if (paymentAwaited(row))
@@ -90,8 +125,50 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   const tariffOf = (code: string) => tariffs.data?.find((p) => p.code === code);
   const status = useCompanyStatus();
   const [target, setTarget] = useState<CompanyRow | null>(null);
-  const [filter, setFilter] = useState<CompanyFilter>({ ...EMPTY_COMPANY_FILTER, query: initialQuery });
+  const [filter, setFilterRaw] = useState<CompanyFilter>({ ...EMPTY_COMPANY_FILTER, query: initialQuery });
+  // Filtr oʻzgarsa — 1-sahifaga
+  const setFilter = (next: SetStateAction<CompanyFilter>) => {
+    setFilterRaw(next);
+    setPage(1);
+  };
   const shown = useMemo(() => filterCompanies(companies.data?.companies ?? [], filter), [companies.data, filter]);
+  // Roʻyxat API'si sahifalamaydi (hammasi bitta javobda) — sahifalash mijoz tomonida
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(25);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(shown.length / pageSize)));
+  const pageRows = shown.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const { cols, update: setCols, reset: resetCols } = useColumnPrefs("yuzplus-sa-companies-cols", COLUMN_KEYS, ["industry"]);
+  const visibleCols = cols.filter((c) => c.visible).map((c) => c.key as ColumnKey);
+  const colLabels: Record<ColumnKey, string> = {
+    tin: t("colTin"),
+    industry: t("colIndustry"),
+    tariff: t("colTariff"),
+    status: t("colStatus"),
+    branches: t("colBranches"),
+    users: t("colUsers"),
+    lastActivity: t("colLastActivity"),
+    nextPayment: t("colNextPayment"),
+  };
+  function cell(k: ColumnKey, c: CompanyRow) {
+    switch (k) {
+      case "tin":
+        return c.tin ?? <span className="text-text-secondary">—</span>;
+      case "industry":
+        return industryLabel(t, c.industry);
+      case "tariff":
+        return tariffOf(c.tariff)?.name ?? c.tariff;
+      case "status":
+        return <StatusBadge row={c} />;
+      case "branches":
+        return <UsageCell used={c.branches} limit={tariffOf(c.tariff)?.maxBranches} />;
+      case "users":
+        return <UsageCell used={c.employees} limit={tariffOf(c.tariff)?.maxUsers} />;
+      case "lastActivity":
+        return c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never");
+      case "nextPayment":
+        return <NextPaymentCell row={c} />;
+    }
+  }
   const all = companies.data?.companies ?? [];
   const tabLabel: Record<(typeof STATUS_TABS)[number], string> = {
     TRIAL: t("statusTrial"),
@@ -212,9 +289,18 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                 {t("filterReset")}
               </Button>
             ) : null}
-            <span className="ml-auto text-caption text-text-secondary tabular-nums">
+            <span className="ml-auto self-center text-caption text-text-secondary tabular-nums">
               {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
             </span>
+            <ColumnsMenu
+              label={t("colsMenu")}
+              hint={t("colsHint")}
+              resetLabel={t("colsReset")}
+              columns={cols}
+              labels={colLabels}
+              onChange={setCols}
+              onReset={resetCols}
+            />
           </div>
         ) : null}
 
@@ -234,77 +320,65 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
           ) : shown.length === 0 ? (
             <NoResultsState onClearFilters={() => setFilter(EMPTY_COMPANY_FILTER)} />
           ) : (
-            <table className="w-full min-w-[1040px] text-table">
-              <thead className="bg-table-header text-left text-text-secondary">
-                <tr>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colName")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colTin")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colTariff")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colStatus")}</th>
-                  <th className="px-[16px] py-[10px] text-right font-medium">{t("colBranches")}</th>
-                  <th className="px-[16px] py-[10px] text-right font-medium">{t("colUsers")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colLastActivity")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colNextPayment")}</th>
-                  <th className="px-[16px] py-[10px] text-right font-medium">{t("rowActions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((c) => (
-                  <tr key={c.id} className="border-t border-border">
-                    <td className="px-[16px] py-[10px]">
-                      <div className="font-medium text-text-primary">
-                        <Link className="hover:text-link hover:underline" href={`/admin/companies/${c.id}`}>
-                          {c.name}
-                        </Link>
-                        {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
-                      </div>
-                    </td>
-                    <td className="px-[16px] py-[10px] font-mono tabular-nums">
-                      {c.tin ?? <span className="text-text-secondary">—</span>}
-                    </td>
-                    <td className="px-[16px] py-[10px]">{tariffOf(c.tariff)?.name ?? c.tariff}</td>
-                    <td className="px-[16px] py-[10px]">
-                      {paymentAwaited(c) ? (
-                        <Badge tone="danger" icon={CircleAlert}>
-                          {t("statusPaymentAwaitedShort")}
-                        </Badge>
-                      ) : c.status === "TRIAL" ? (
-                        <Badge tone="info" icon={Timer}>
-                          {t("statusTrial")}
-                        </Badge>
-                      ) : c.status === "SUSPENDED" ? (
-                        <Badge tone="neutral" icon={CirclePause}>
-                          {t("statusSuspended")}
-                        </Badge>
-                      ) : (
-                        <Badge tone="success" icon={CircleCheck}>
-                          {t("statusActive")}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="px-[16px] py-[10px] text-right tabular-nums">
-                      <UsageCell used={c.branches} limit={tariffOf(c.tariff)?.maxBranches} />
-                    </td>
-                    <td className="px-[16px] py-[10px] text-right tabular-nums">
-                      <UsageCell used={c.employees} limit={tariffOf(c.tariff)?.maxUsers} />
-                    </td>
-                    <td className="whitespace-nowrap px-[16px] py-[10px] tabular-nums">
-                      {c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}
-                    </td>
-                    <td className="whitespace-nowrap px-[16px] py-[10px] tabular-nums">
-                      <NextPaymentCell row={c} />
-                    </td>
-                    <td className="px-[16px] py-[10px] text-right">
-                      {canSuspend && c.id !== MAIN_COMPANY_ID ? (
-                        <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>
-                          {c.status === "SUSPENDED" ? t("activate") : t("suspend")}
-                        </Button>
-                      ) : null}
-                    </td>
+            <>
+              <table className="w-full min-w-[1040px] text-table">
+                <thead className="bg-table-header text-left text-text-secondary">
+                  <tr>
+                    <th className="px-[16px] py-[10px] font-medium">{t("colName")}</th>
+                    {visibleCols.map((k) => (
+                      <th key={k} className={cn("px-[16px] py-[10px] font-medium", RIGHT_COLS.has(k) && "text-right")}>
+                        {colLabels[k]}
+                      </th>
+                    ))}
+                    <th className="px-[16px] py-[10px] text-right font-medium">{t("rowActions")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {pageRows.map((c) => (
+                    <tr key={c.id} className="border-t border-border">
+                      <td className="px-[16px] py-[10px]">
+                        <div className="font-medium text-text-primary">
+                          <Link className="hover:text-link hover:underline" href={`/admin/companies/${c.id}`}>
+                            {c.name}
+                          </Link>
+                          {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
+                        </div>
+                      </td>
+                      {visibleCols.map((k) => (
+                        <td
+                          key={k}
+                          className={cn(
+                            "px-[16px] py-[10px]",
+                            RIGHT_COLS.has(k) && "text-right",
+                            NUM_COLS.has(k) && "whitespace-nowrap tabular-nums",
+                            k === "tin" && "font-mono",
+                          )}
+                        >
+                          {cell(k, c)}
+                        </td>
+                      ))}
+                      <td className="px-[16px] py-[10px] text-right">
+                        {canSuspend && c.id !== MAIN_COMPANY_ID ? (
+                          <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>
+                            {c.status === "SUSPENDED" ? t("activate") : t("suspend")}
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                page={safePage}
+                pageSize={pageSize}
+                total={shown.length}
+                onPageChange={setPage}
+                onPageSizeChange={(n) => {
+                  setPageSize(n);
+                  setPage(1);
+                }}
+              />
+            </>
           )}
         </div>
       </div>
