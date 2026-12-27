@@ -32,6 +32,7 @@ import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.QtyScales;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** T8-4 «Oʻrtacha sotuv» va buyurtma tavsiyasi: avgsales.view (Xarid, Direktor, Bosh admin, Filial rahbari — oʻz filiali). */
 @RestController
@@ -97,6 +98,7 @@ class AvgSalesController {
     public record AvgOrderListRequest(@Schema(nullable = true) Long branchId,
             @NotNull @Size(min = 1, max = 500) List<@Valid AvgOrderLine> lines) {}
 
+    @HeavyRequest
     @PostMapping("/api/avg-sales/order-list.xlsx")
     @PreAuthorize("hasAuthority('avgsales.view')")
     @Operation(summary = "Buyurtma roʻyxati .xlsx (taʼminotchiga): dori, ishlab chiqaruvchi, soni, quti")

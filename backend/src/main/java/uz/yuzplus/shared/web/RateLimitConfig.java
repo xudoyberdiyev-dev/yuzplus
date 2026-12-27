@@ -16,6 +16,7 @@ class RateLimitConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new HeavyRequestLimit(limits)).addPathPatterns("/api/**");
+        // Yoʻl boʻyicha filtr yoʻq: ogʻirlik handler annotatsiyasidan ({@link HeavyRequest}) aniqlanadi
+        registry.addInterceptor(new HeavyRequestLimit(limits));
     }
 }

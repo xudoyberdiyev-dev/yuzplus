@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 
-/** XV-15: foydalanuvchi boʻyicha daqiqalik chegara; ogʻir soʻrovlar roʻyxati. */
+/** XV-15: foydalanuvchi boʻyicha daqiqalik chegara. */
 class RateLimitsTest {
 
     @Test
@@ -32,25 +32,5 @@ class RateLimitsTest {
             assertThat(limits.tryAcquire("heavy", "7", 1)).isFalse();
         });
         uz.yuzplus.shared.tenant.TenantContext.runAs(b, () -> assertThat(limits.tryAcquire("heavy", "7", 1)).isTrue());
-    }
-
-    @Test
-    void heavyPaths() {
-        assertThat(HeavyRequestLimit.heavy("/api/reports/sales/export")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/orders/15/client-docs/zip")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/orders/15/invoice/xlsx")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/avg-sales/order-list.xlsx")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/products/import")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/products/import/read")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/products/import/check")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/counterparties/import")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/counterparties/import/read")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/counterparties/import/check")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("/api/migration/runs/7/apply")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/migration/runs")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/migration/runs")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("/api/migration/runs/7/reconcile")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("/api/orders/15")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("/api/orders")).isFalse();
     }
 }

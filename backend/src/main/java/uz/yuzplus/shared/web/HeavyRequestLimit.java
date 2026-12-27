@@ -4,16 +4,18 @@ import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.regex.Pattern;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.TenantContext;
 
 /**
- * XV-15: ogʻir soʻrovlar (Excel/ZIP eksport, hisobot fayllari, Excel importlari, koʻchirish ustasi) — foydalanuvchiga daqiqasiga
+ * XV-15: ogʻir soʻrovlar ({@link HeavyRequest} bilan belgilangan handlerlar: Excel/ZIP/PDF eksport, hisobot fayllari, Excel
+ * importlari, koʻchirish ustasi) — foydalanuvchiga daqiqasiga
  * {@value #PER_MINUTE} tagacha va bir vaqtda {@value #CONCURRENT} tagacha (keyingisi darhol 429 {@code error.heavyBusy}).
  * Oddiy ishda yetarli (bitta hujjatni chop etish — 1 soʻrov), lekin skript yoki parallel soʻrovlar bilan serverni band qilib boʻlmaydi.
  * <p>Oʻrin {@link #afterCompletion} da (xato/istisno boʻlsa ham) boʻshatiladi; async soʻrovda — async yakunida (redispatch yoki
@@ -24,12 +26,6 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
     static final int PER_MINUTE = 60;
     static final int CONCURRENT = 2;
     static final String PERMIT = HeavyRequestLimit.class.getName() + ".permit";
-    static final Pattern HEAVY =
-            Pattern.compile("^/api/(.*(/export|/export-selected|/verify-export|/xlsx|\\.xlsx|/zip)|products/import(/read|/check)?"
-                    + "|counterparties/import(/read|/check)?|migration/runs/\\d+/(apply|missing-products|errors)"
-                    + "|opening-import/(preview|apply)|opening-balances/\\d+/import)$");
-    /** Faqat POST da ogʻir (GET — roʻyxat): koʻchirishni boshlash (fayllarni tekshirish). */
-    static final Pattern HEAVY_POST = Pattern.compile("^/api/migration/runs$");
 
     private final RateLimits limits;
     private final HeavyConcurrency concurrency;
@@ -43,12 +39,10 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
         this.concurrency = concurrency;
     }
 
-    static boolean heavy(String uri) {
-        return uri != null && HEAVY.matcher(uri).matches();
-    }
-
-    static boolean heavy(String method, String uri) {
-        return heavy(uri) || (uri != null && "POST".equalsIgnoreCase(method) && HEAVY_POST.matcher(uri).matches());
+    /** Ogʻir handler: metod yoki uning klassi {@link HeavyRequest} bilan belgilangan (URL qanday yozilganidan qatʼi nazar). */
+    static boolean heavy(Object handler) {
+        return handler instanceof HandlerMethod hm
+                && (hm.hasMethodAnnotation(HeavyRequest.class) || AnnotatedElementUtils.hasAnnotation(hm.getBeanType(), HeavyRequest.class));
     }
 
     @Override
@@ -56,7 +50,7 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
         if (request.getAttribute(PERMIT) != null) {
             return true; // async redispatch — oʻrin birinchi dispatch'da olingan
         }
-        if (!heavy(request.getMethod(), request.getRequestURI())) {
+        if (!heavy(handler)) {
             return true;
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -76,30 +70,37 @@ class HeavyRequestLimit implements AsyncHandlerInterceptor {
 
     @Override
     public void afterConcurrentHandlingStarted(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (request.getAttribute(PERMIT) instanceof HeavyConcurrency.Permit permit && request.isAsyncStarted()) {
-            // Redispatch boʻlmasa ham (vaqt tugashi, mijoz uzilishi) async yakunida boʻshatiladi; Permit takror boʻshatilmaydi
-            request.getAsyncContext().addListener(new AsyncListener() {
-                @Override
-                public void onComplete(AsyncEvent event) {
-                    permit.close();
-                }
-
-                @Override
-                public void onTimeout(AsyncEvent event) {
-                    // vaqt tugashidan keyin onComplete albatta keladi
-                }
-
-                @Override
-                public void onError(AsyncEvent event) {
-                    permit.close();
-                }
-
-                @Override
-                public void onStartAsync(AsyncEvent event) {
-                    // qayta startAsync — redispatch'dagi afterCompletion boʻshatadi
-                }
-            });
+        if (!(request.getAttribute(PERMIT) instanceof HeavyConcurrency.Permit permit)) {
+            return;
         }
+        if (!request.isAsyncStarted()) {
+            // Zaxira: async boshlanmagan boʻlsa listener qoʻyib boʻlmaydi va afterCompletion kelmaydi — oʻrin shu yerda boʻshatiladi
+            request.removeAttribute(PERMIT);
+            permit.close();
+            return;
+        }
+        // Redispatch boʻlmasa ham (vaqt tugashi, mijoz uzilishi) async yakunida boʻshatiladi; Permit takror boʻshatilmaydi
+        request.getAsyncContext().addListener(new AsyncListener() {
+            @Override
+            public void onComplete(AsyncEvent event) {
+                permit.close();
+            }
+
+            @Override
+            public void onTimeout(AsyncEvent event) {
+                // vaqt tugashidan keyin onComplete albatta keladi
+            }
+
+            @Override
+            public void onError(AsyncEvent event) {
+                permit.close();
+            }
+
+            @Override
+            public void onStartAsync(AsyncEvent event) {
+                // qayta startAsync — redispatch'dagi afterCompletion boʻshatadi
+            }
+        });
     }
 
     @Override

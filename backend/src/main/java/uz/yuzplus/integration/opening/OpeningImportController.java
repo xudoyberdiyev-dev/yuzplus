@@ -22,6 +22,7 @@ import uz.yuzplus.integration.opening.OpeningImportModels.OpeningFileResult;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * BQ1 — «SmartUp dan ko'chirish»: bitta Excel fayl (varaqlar: Tovar, Mijozlar qarzi, YB qarzi, Kassa va bank). Ruxsat — opening.create;
@@ -70,6 +71,7 @@ class OpeningImportController {
         OpeningImportTemplate.write(response.getOutputStream());
     }
 
+    @HeavyRequest
     @PostMapping(path = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('opening.create')")
     @Operation(summary = "Faylni tekshirish", description = "Hech narsa yozilmaydi: bo'limlar jami, filial/ombor guruhlari, xato va ogohlantirishlar.")
@@ -81,6 +83,7 @@ class OpeningImportController {
         }
     }
 
+    @HeavyRequest
     @PostMapping(path = "/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('opening.create')")
     @Operation(summary = "Qoralamalarni yaratish (va o'tkazish)",

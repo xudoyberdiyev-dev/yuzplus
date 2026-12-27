@@ -31,6 +31,7 @@ import uz.yuzplus.catalog.product.ProductModels.SortField;
 import uz.yuzplus.catalog.product.ProductModels.Status;
 import uz.yuzplus.catalog.product.ProductModels.View;
 import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /**
  * Mahsulotlar (Ma'lumotnomalar → Mahsulotlar). Ko'rish — har bir kirgan xodim; o'zgartirish — Direktor, Bosh administrator,
@@ -83,6 +84,7 @@ class ProductController {
         return products.search(f, facets);
     }
 
+    @HeavyRequest
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('products.view')")
     @Operation(summary = "Excel'ga eksport (.xlsx)", description = "Jadvaldagi filtrlar bilan (yoki tanlanganlar — ids); ko'pi bilan 50 000 qator.")
@@ -125,6 +127,7 @@ class ProductController {
         excel.template(response.getOutputStream());
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(MANAGE)
     @Operation(summary = "Excel'dan import",
@@ -143,6 +146,7 @@ class ProductController {
         });
     }
 
+    @HeavyRequest
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize(MANAGE)
     @Operation(summary = "Import ustasi: faylni o'qish",
@@ -153,6 +157,7 @@ class ProductController {
         }
     }
 
+    @HeavyRequest
     @PostMapping("/import/check")
     @PreAuthorize(MANAGE)
     @Operation(summary = "Import ustasi: qatorlarni tekshirish yoki yaratish",

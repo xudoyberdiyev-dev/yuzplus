@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.security.Actor;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** O18: 5 xil faktura (Excel) va chiqarishdan oldin qo'lda tuzatish (faqat faylga). */
 @RestController
@@ -107,6 +108,7 @@ class OrderInvoiceFormController {
         return forms.deleteTemplate(actor(), id, type, has(auth, "prices.view"));
     }
 
+    @HeavyRequest
     @GetMapping("/api/orders/{id}/invoice-forms/{type}/xlsx")
     @PreAuthorize("hasAnyAuthority('orders.view', 'picking.do')")
     @Operation(summary = "Faktura .xlsx (5 tur)", description = "WAREHOUSE — «Фактура для склада», WAREHOUSE2 — narxsiz, CLIENT_SEND, CLIENT1, CLIENT2. "
@@ -121,6 +123,7 @@ class OrderInvoiceFormController {
                 .body(body);
     }
 
+    @HeavyRequest
     @GetMapping("/api/orders/invoice-forms/{type}/xlsx")
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Faktura .xlsx — ommaviy (reys / ro'yxat)", description = "50 tagacha buyurtma; har buyurtma alohida varaqda. "
@@ -134,6 +137,7 @@ class OrderInvoiceFormController {
                 .body(body);
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/orders/{id}/invoice-forms/{type}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Faktura PDF (5 tur)", description = "Excel bilan bir xil ustunlar va tuzatishlar; narxli turlar — prices.view.")
@@ -142,6 +146,7 @@ class OrderInvoiceFormController {
         return pdf.render(actor(), List.of(id), type, has(auth, "prices.view"), fefo).response();
     }
 
+    @HeavyRequest
     @GetMapping(value = "/api/orders/invoice-forms/{type}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @PreAuthorize("hasAuthority('orders.view')")
     @Operation(summary = "Faktura PDF — ommaviy (reys / ro'yxat)", description = "50 tagacha buyurtma; har buyurtma yangi sahifadan.")

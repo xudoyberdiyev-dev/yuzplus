@@ -22,6 +22,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.money.Money;
 import uz.yuzplus.shared.security.CurrentActor;
+import uz.yuzplus.shared.web.HeavyRequest;
 
 /** DH4 · Ombor salomatligi: reports.all / reports.view (filial doirasida) + prices.cost (qiymat tannarxda). «Aksiya ro'yxati» — .xlsx. */
 @RestController
@@ -57,6 +58,7 @@ class StockHealthReportController {
         return build(branchId, limit);
     }
 
+    @HeavyRequest
     @GetMapping("/api/reports/director/stock-health/export")
     @PreAuthorize(ALLOWED)
     @Operation(summary = "Aksiya roʻyxati .xlsx: muddatigacha sotilib ulgurmaydigan partiyalar")

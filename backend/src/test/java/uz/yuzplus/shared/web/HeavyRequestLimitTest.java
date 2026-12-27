@@ -3,6 +3,8 @@ package uz.yuzplus.shared.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -21,14 +23,47 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.method.HandlerMethod;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
 import uz.yuzplus.shared.tenant.TenantContext;
 
-/** Ogʻir soʻrovlar: yangi yoʻllar (import/koʻchirish) va foydalanuvchi boʻyicha bir vaqtdagi semafor (≤ 2). */
+/** Ogʻir soʻrovlar: {@link HeavyRequest} handlerlar (URL yozilishidan qatʼi nazar) va foydalanuvchi boʻyicha semafor (≤ 2). */
 class HeavyRequestLimitTest {
 
     private static final String KEY = Tenant.DEFAULT.companyId() + "|ali";
+
+    /** Sinov controlleri: bitta ogʻir va bitta oddiy metod. */
+    static class Fixture {
+        @HeavyRequest
+        public void heavy() {
+            // sinov
+        }
+
+        public void light() {
+            // sinov
+        }
+    }
+
+    /** Klass darajasida belgilangan controller. */
+    @HeavyRequest
+    static class HeavyType {
+        public void any() {
+            // sinov
+        }
+    }
+
+    private static final HandlerMethod HEAVY = handler(new Fixture(), "heavy");
+    private static final HandlerMethod LIGHT = handler(new Fixture(), "light");
+    private static final HandlerMethod HEAVY_TYPE = handler(new HeavyType(), "any");
+
+    private static HandlerMethod handler(Object bean, String method) {
+        try {
+            return new HandlerMethod(bean, bean.getClass().getDeclaredMethod(method));
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     private TenantContext.Scope scope;
     private HeavyConcurrency concurrency;
@@ -58,16 +93,16 @@ class HeavyRequestLimitTest {
 
     private MockHttpServletRequest enter(String uri) {
         MockHttpServletRequest r = post(uri);
-        assertThat(limit.preHandle(r, new MockHttpServletResponse(), new Object())).isTrue();
+        assertThat(limit.preHandle(r, new MockHttpServletResponse(), HEAVY)).isTrue();
         return r;
     }
 
     private void leave(MockHttpServletRequest r, Exception ex) {
-        limit.afterCompletion(r, new MockHttpServletResponse(), new Object(), ex);
+        limit.afterCompletion(r, new MockHttpServletResponse(), HEAVY, ex);
     }
 
     private void assertBusy(String uri) {
-        assertThatThrownBy(() -> limit.preHandle(post(uri), new MockHttpServletResponse(), new Object()))
+        assertThatThrownBy(() -> limit.preHandle(post(uri), new MockHttpServletResponse(), HEAVY))
                 .isInstanceOfSatisfying(YuzplusException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
                     assertThat(e.code()).isEqualTo("error.heavyBusy");
@@ -75,23 +110,43 @@ class HeavyRequestLimitTest {
     }
 
     @Test
-    void newHeavyPaths() {
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/opening-import/preview")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/opening-import/apply")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/opening-balances/12/import")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/migration/runs/7/missing-products")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/migration/runs/7/errors")).isTrue();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/migration/runs/7/apply")).isTrue();
-        // Oddiy roʻyxat va kartalar — ogʻir emas
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/opening-balances")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/opening-balances/12")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/opening-balances/12/history")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/opening-balances/12/post")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/opening-import/template")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/migration/runs/7/reconcile")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("GET", "/api/migration/runs")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/opening-balances/abc/import")).isFalse();
-        assertThat(HeavyRequestLimit.heavy("POST", "/api/migration/runs/7/errors/x")).isFalse();
+    void heavyByHandlerNotByUri() {
+        assertThat(HeavyRequestLimit.heavy(HEAVY)).isTrue();
+        assertThat(HeavyRequestLimit.heavy(HEAVY_TYPE)).isTrue();
+        assertThat(HeavyRequestLimit.heavy(LIGHT)).isFalse();
+        assertThat(HeavyRequestLimit.heavy(new Object())).isFalse();
+        assertThat(HeavyRequestLimit.heavy(null)).isFalse();
+    }
+
+    /** URL harflari kodlangan boʻlsa ham (Spring MVC dekodlab shu handlerga yuboradi) — chegara ishlaydi. */
+    @Test
+    void encodedUriStillLimited() {
+        MockHttpServletRequest a = enter("/api/reports/sale%73/export");
+        MockHttpServletRequest b = enter("/api/%6Fpening-import/apply");
+        assertBusy("/%61pi/opening-import/%61pply");
+        assertThat(concurrency.running(KEY)).isEqualTo(2);
+        leave(a, null);
+        leave(b, null);
+        assertThat(concurrency.keys()).isZero();
+        HeavyRequestLimit strict = new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L) {
+            @Override
+            public boolean tryAcquire(String bucket, String user, int perMinute) {
+                return false;
+            }
+        }, concurrency);
+        assertThatThrownBy(() -> strict.preHandle(post("/api/reports/sale%73/export"), new MockHttpServletResponse(), HEAVY_TYPE))
+                .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.tooManyRequests"));
+    }
+
+    /** Belgilanmagan handler ogʻir koʻrinadigan URL bilan ham semaforga tegmaydi. */
+    @Test
+    void lightHandlerNotLimited() {
+        for (int i = 0; i < 5; i++) {
+            MockHttpServletRequest r = post("/api/reports/sales/export");
+            assertThat(limit.preHandle(r, new MockHttpServletResponse(), LIGHT)).isTrue();
+            assertThat(r.getAttribute(HeavyRequestLimit.PERMIT)).isNull();
+        }
+        assertThat(concurrency.keys()).isZero();
     }
 
     @Test
@@ -105,7 +160,7 @@ class HeavyRequestLimitTest {
         leave(enter("/api/opening-import/apply"), null);
         login("ali");
         // Oddiy soʻrov semaforga tegmaydi
-        assertThat(limit.preHandle(new MockHttpServletRequest("GET", "/api/orders"), new MockHttpServletResponse(), new Object())).isTrue();
+        assertThat(limit.preHandle(new MockHttpServletRequest("GET", "/api/orders"), new MockHttpServletResponse(), LIGHT)).isTrue();
         leave(a, null);
         MockHttpServletRequest c = enter("/api/opening-balances/3/import");
         leave(b, null);
@@ -132,9 +187,9 @@ class HeavyRequestLimitTest {
         MockHttpServletRequest a = enter("/api/reports/sales/export");
         a.setAsyncSupported(true);
         a.startAsync();
-        limit.afterConcurrentHandlingStarted(a, new MockHttpServletResponse(), new Object());
+        limit.afterConcurrentHandlingStarted(a, new MockHttpServletResponse(), HEAVY);
         // Redispatch: oʻrin qayta olinmaydi
-        assertThat(limit.preHandle(a, new MockHttpServletResponse(), new Object())).isTrue();
+        assertThat(limit.preHandle(a, new MockHttpServletResponse(), HEAVY)).isTrue();
         assertThat(concurrency.running(KEY)).isEqualTo(1);
         ((MockAsyncContext) a.getAsyncContext()).complete();
         assertThat(concurrency.keys()).isZero();
@@ -147,6 +202,61 @@ class HeavyRequestLimitTest {
         assertThat(concurrency.keys()).isZero();
     }
 
+    private MockHttpServletRequest enterAsync() {
+        MockHttpServletRequest a = enter("/api/reports/sales/export");
+        a.setAsyncSupported(true);
+        a.startAsync();
+        limit.afterConcurrentHandlingStarted(a, new MockHttpServletResponse(), HEAVY);
+        return a;
+    }
+
+    private static void fire(MockHttpServletRequest r, boolean error) throws Exception {
+        MockAsyncContext ctx = (MockAsyncContext) r.getAsyncContext();
+        for (AsyncListener l : List.copyOf(ctx.getListeners())) {
+            AsyncEvent event = new AsyncEvent(ctx);
+            if (error) {
+                l.onError(event);
+            } else {
+                l.onTimeout(event);
+            }
+        }
+    }
+
+    /** Async xato (mijoz uzildi): onError da boʻshatiladi, keyingi onComplete ikkinchi marta boʻshatmaydi. */
+    @Test
+    void asyncErrorReleasedOnce() throws Exception {
+        MockHttpServletRequest other = enter("/api/reports/sales/export");
+        MockHttpServletRequest a = enterAsync();
+        assertThat(concurrency.running(KEY)).isEqualTo(2);
+        fire(a, true);
+        assertThat(concurrency.running(KEY)).isEqualTo(1);
+        ((MockAsyncContext) a.getAsyncContext()).complete();
+        assertThat(concurrency.running(KEY)).isEqualTo(1);
+        leave(other, null);
+        assertThat(concurrency.keys()).isZero();
+    }
+
+    /** Async vaqt tugashi: onTimeout oʻrinni hali ushlab turadi, undan keyingi onComplete boʻshatadi. */
+    @Test
+    void asyncTimeoutReleasedOnComplete() throws Exception {
+        MockHttpServletRequest a = enterAsync();
+        fire(a, false);
+        assertThat(concurrency.running(KEY)).isEqualTo(1);
+        ((MockAsyncContext) a.getAsyncContext()).complete();
+        assertThat(concurrency.keys()).isZero();
+    }
+
+    /** Zaxira: async boshlanmagan boʻlsa (listener qoʻyib boʻlmaydi) — oʻrin darhol boʻshatiladi. */
+    @Test
+    void concurrentStartedWithoutAsyncReleases() {
+        MockHttpServletRequest a = enter("/api/reports/sales/export");
+        limit.afterConcurrentHandlingStarted(a, new MockHttpServletResponse(), HEAVY);
+        assertThat(a.getAttribute(HeavyRequestLimit.PERMIT)).isNull();
+        assertThat(concurrency.keys()).isZero();
+        leave(a, null);
+        assertThat(concurrency.keys()).isZero();
+    }
+
     @Test
     void minuteLimitRejectionHoldsNoSlot() {
         HeavyRequestLimit strict = new HeavyRequestLimit(new RateLimits(() -> 1_000_000_000L) {
@@ -155,7 +265,7 @@ class HeavyRequestLimitTest {
                 return false;
             }
         }, concurrency);
-        assertThatThrownBy(() -> strict.preHandle(post("/api/opening-import/apply"), new MockHttpServletResponse(), new Object()))
+        assertThatThrownBy(() -> strict.preHandle(post("/api/opening-import/apply"), new MockHttpServletResponse(), HEAVY))
                 .isInstanceOfSatisfying(YuzplusException.class, e -> assertThat(e.code()).isEqualTo("error.tooManyRequests"));
         assertThat(concurrency.keys()).isZero();
     }
@@ -215,7 +325,7 @@ class HeavyRequestLimitTest {
             TenantContext.Scope s = TenantContext.enter(Tenant.DEFAULT);
             try {
                 login("ali");
-                limit.preHandle(post("/api/opening-import/apply"), new MockHttpServletResponse(), new Object());
+                limit.preHandle(post("/api/opening-import/apply"), new MockHttpServletResponse(), HEAVY);
             } catch (YuzplusException e) {
                 code.set(e.status().value());
             } finally {
