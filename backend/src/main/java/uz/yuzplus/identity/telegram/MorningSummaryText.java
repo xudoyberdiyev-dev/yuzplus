@@ -26,13 +26,14 @@ final class MorningSummaryText {
      * Kechagi kun xulosasi.
      *
      * @param scope       {@code null} — bitta filialli kompaniya; aks holda «Filial: …» yoki «Barcha filiallar»
+     * @param companyWide kompaniya doirasi va bir nechta filial — «Pul nazorati» qatorlarida filial nomi koʻrsatiladi
      * @param salesCount  oʻtkazilgan sotuv hujjatlari soni
      * @param salesTotal  sof savdo (sotuv − qaytarishlar), manfiy boʻlishi mumkin
      * @param overdue     muddati oʻtgan qarz; {@code null} — qabul qiluvchida {@code cdebt.view} yoʻq, qator chiqmaydi
      * @param outOfStock  kecha tugagan tovarlar (nomi, kerak boʻlsa filial bilan) — tartiblangan
      * @param money       AI2-3 «Pul nazorati» boʻlimi; {@code null} — kalit oʻchiq yoki qabul qiluvchida {@code alerts.money} yoʻq
      */
-    record Digest(LocalDate day, String scope, long salesCount, BigDecimal salesTotal, BigDecimal paid, BigDecimal overdue,
+    record Digest(LocalDate day, String scope, boolean companyWide, long salesCount, BigDecimal salesTotal, BigDecimal paid, BigDecimal overdue,
             long overdueCustomers, List<String> outOfStock, long pendingOrders, long pendingCash, long pendingCloses,
             MoneyAlerts.NewSummary money) {
 
@@ -42,7 +43,7 @@ final class MorningSummaryText {
 
         Digest(LocalDate day, String scope, long salesCount, BigDecimal salesTotal, BigDecimal paid, BigDecimal overdue,
                 long overdueCustomers, List<String> outOfStock, long pendingOrders, long pendingCash, long pendingCloses) {
-            this(day, scope, salesCount, salesTotal, paid, overdue, overdueCustomers, outOfStock, pendingOrders, pendingCash, pendingCloses,
+            this(day, scope, false, salesCount, salesTotal, paid, overdue, overdueCustomers, outOfStock, pendingOrders, pendingCash, pendingCloses,
                     null);
         }
     }
@@ -101,7 +102,7 @@ final class MorningSummaryText {
                         + ", kun yopish — " + d.pendingCloses());
         if (d.money() != null) {
             lines.add("");
-            lines.addAll(moneySection(d.money(), d.scope() != null && d.scope().startsWith("Barcha")));
+            lines.addAll(moneySection(d.money(), d.companyWide()));
         }
         return String.join("\n", lines);
     }

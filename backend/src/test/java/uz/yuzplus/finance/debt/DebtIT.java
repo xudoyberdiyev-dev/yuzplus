@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
@@ -136,6 +137,17 @@ class DebtIT {
         jdbc.sql("UPDATE counterparty_branch_terms SET operator_employee_id = :e WHERE counterparty_id = :c AND branch_id = :b")
                 .param("e", op.id()).param("c", c1).param("b", b).update();
 
+        // Qolgan limit (buyurtma kredit nazorati qoidasi): joʻnatilmagan ochiq buyurtma kiradi, qoralama kirmaydi
+        long wh = jdbc.sql("INSERT INTO warehouse (branch_id, name) VALUES (:b, 'Asosiy') RETURNING id").param("b", b).query(Long.class).single();
+        for (String st : List.of("QUEUED", "DRAFT")) {
+            jdbc.sql("""
+                    INSERT INTO sales_order (number, branch_id, warehouse_id, customer_id, order_date, delivery_type, payment_type, status, total,
+                                             created_by)
+                    VALUES (:n, :b, :w, :c, current_date, 'DELIVERY', 'CASH', :st, 1000, :e)""")
+                    .param("n", "BY-DQ-" + UUID.randomUUID().toString().substring(0, 8)).param("b", b).param("w", wh).param("c", c1)
+                    .param("st", st).param("e", op.id()).update();
+        }
+
         Cookie cashier = loginAs("CASHIER", b).cookie();
         Cookie picker = loginAs("PICKER", b).cookie();
         Cookie director = loginAs("DIRECTOR", b).cookie();
@@ -154,6 +166,9 @@ class DebtIT {
                 .andExpect(jsonPath("$.rows[0].buckets.overdue").value("2200.00"))
                 .andExpect(jsonPath("$.rows[0].maxOverdueDays").value(95))
                 .andExpect(jsonPath("$.rows[0].creditLimit").value("10000.00"))
+                // 10 000 − 2 900 qarz − 1 000 ochiq buyurtma
+                .andExpect(jsonPath("$.rows[0].limitLeft").value("6100.00"))
+                .andExpect(jsonPath("$.rows[1].limitLeft").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.rows[0].region", org.hamcrest.Matchers.startsWith("Hudud ")))
                 .andExpect(jsonPath("$.rows[0].operator").value("Sinov OPERATOR"))
                 .andExpect(jsonPath("$.rows[1].operator").value(org.hamcrest.Matchers.nullValue()))
