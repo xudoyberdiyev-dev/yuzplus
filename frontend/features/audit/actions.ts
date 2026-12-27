@@ -22,6 +22,12 @@ export const AUDIT_ACTIONS = [
   "batch.edit",
   "feedback.problem",
   "feedback.problemResult",
+  "supportAccess.grant",
+  "supportAccess.revoke",
+  "supportAccess.start",
+  "supportAccess.end",
+  "supportAccess.view",
+  "supportAccess.denied",
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

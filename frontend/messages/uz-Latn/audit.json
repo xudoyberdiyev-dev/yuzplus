@@ -62,6 +62,14 @@
     "feedback": {
       "problem": "Muammo xabari yuborildi",
       "problemResult": "Muammo xabari natijasi (Telegram)"
+    },
+    "supportAccess": {
+      "grant": "Yordam xizmatiga kirish ruxsati berildi",
+      "revoke": "Yordam xizmatiga kirish ruxsati bekor qilindi",
+      "start": "Yordam xizmati kompaniya nomidan kirdi",
+      "end": "Yordam xizmati seansi tugadi",
+      "view": "Yordam xizmati boʻlimni koʻrdi",
+      "denied": "Yordam xizmatining oʻzgartirish urinishi rad etildi"
     }
   },
   "role": "Rol",

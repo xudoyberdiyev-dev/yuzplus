@@ -1317,5 +1317,12 @@
   "hmTicketsEmpty": "Открытых обращений нет",
   "hmPriority": "Приоритет: {p}",
   "hmEmptyTitle": "На платформе пока нет компаний",
-  "hmEmptyText": "Добавьте первую компанию-клиента — показатели появятся здесь."
+  "hmEmptyText": "Добавьте первую компанию-клиента — показатели появятся здесь.",
+  "auditSupportAccessGrant": "Выдан доступ службе поддержки",
+  "auditSupportAccessRevoke": "Доступ службы поддержки отменён",
+  "auditSupportAccessIssue": "Получена ссылка для входа от имени компании",
+  "auditSupportAccessStart": "Служба поддержки вошла от имени компании",
+  "auditSupportAccessEnd": "Сеанс службы поддержки завершён",
+  "auditSupportAccessView": "Служба поддержки просмотрела раздел",
+  "auditSupportAccessDenied": "Попытка изменения службой поддержки отклонена"
 }
