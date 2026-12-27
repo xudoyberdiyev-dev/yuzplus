@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -14,6 +15,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -22,6 +25,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.HandlerMapping;
 import uz.yuzplus.identity.company.SupportAccess;
 import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.tenant.Tenant;
@@ -127,14 +131,85 @@ class SupportSessionFilterTest {
         }
         f.run("GET", "/api/invoice-tasks", (rq, rs) -> rs.setContentType("application/json"));
         assertThat(f.chained.get()).isEqualTo(3);
-        verify(f.access, times(2)).record(any(), eq("GET"), eq("/api/invoice-tasks/files/9"), anyString(), anyBoolean(), eq(false),
+        verify(f.access, times(2)).audit(any(), eq("GET"), eq("/api/invoice-tasks/files/9"), anyString(), eq(false), eq(true), any());
+        verify(f.access, never()).audit(any(), anyString(), eq("/api/invoice-tasks"), anyString(), anyBoolean(), eq(true), any());
+        verify(f.access, times(3)).count(any(), eq(false));
+    }
+
+    @Test
+    void groupsOnlyFromMatchedHandlersWithSuccess() throws Exception {
+        Fixture f = new Fixture();
+        // mavjud boʻlmagan yoʻllar (404, handler naqshisiz) — guruh hosil qilmaydi va toʻplamni toʻldirmaydi
+        for (int i = 0; i < 201; i++) {
+            f.run("GET", "/api/soxta" + i + "/yol", (rq, rs) -> rs.setStatus(404));
+        }
+        // 200, lekin naqsh yoʻq — ham guruh emas
+        f.run("GET", "/api/soxta/ok", (rq, rs) -> rs.setStatus(200));
+        verify(f.access, never()).audit(any(), anyString(), anyString(), anyString(), anyBoolean(), eq(false), any());
+        // mavjud roʻyxat — koʻrish yozuvi (guruh naqshdan, «{id}» siz)
+        f.run("GET", "/api/clients/7", (rq, rs) -> rq.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/clients/{id}"));
+        f.run("GET", "/api/clients", (rq, rs) -> rq.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/clients"));
+        verify(f.access, times(1)).audit(any(), eq("GET"), eq("/api/clients/7"), eq("clients"), eq(false), eq(false), any());
+        verify(f.access, never()).audit(any(), eq("GET"), eq("/api/clients"), anyString(), anyBoolean(), anyBoolean(), any());
+        // muvaffaqiyatsiz javob — guruh yozilmaydi
+        f.run("GET", "/api/stock/1", (rq, rs) -> {
+            rq.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/stock/{id}");
+            rs.setStatus(404);
+        });
+        verify(f.access, never()).audit(any(), anyString(), eq("/api/stock/1"), anyString(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    void fullGroupSetStillAuditsEveryNewGroupRequest() throws Exception {
+        Fixture f = new Fixture();
+        java.util.Set<String> full = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            full.add("g" + i);
+        }
+        f.session.setAttribute(SupportAccess.GROUPS_ATTR, full);
+        for (int i = 0; i < 2; i++) {
+            f.run("GET", "/api/clients", (rq, rs) -> rq.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/clients"));
+        }
+        verify(f.access, times(2)).audit(any(), eq("GET"), eq("/api/clients"), eq("clients"), eq(false), eq(false), any());
+    }
+
+    @Test
+    void downloadNotSentWhenAuditFails() throws Exception {
+        Fixture f = new Fixture();
+        doThrow(new IllegalStateException("audit")).when(f.access).audit(any(), anyString(), anyString(), anyString(), anyBoolean(),
                 eq(true), any());
-        verify(f.access, never()).record(any(), anyString(), eq("/api/invoice-tasks"), anyString(), anyBoolean(), anyBoolean(), eq(true),
-                any());
+        MockHttpServletResponse r = f.run("GET", "/api/invoice-tasks/files/9", (rq, rs) -> {
+            rs.setContentType("application/pdf");
+            rs.setHeader("Content-Disposition", "inline; filename=\"f.pdf\"");
+            rs.getOutputStream().write(new byte[] {1, 2, 3});
+        });
+        assertThat(f.failure).isNotNull();
+        assertThat(r.getContentAsByteArray()).isEmpty();
+        assertThat(r.getHeader("Content-Disposition")).isNull();
+        // maʼlum eksport — audit controllerdan oldin; yozilmasa controller chaqirilmaydi
+        f.chained.set(0);
+        f.run("GET", "/api/reports/sales/export", (rq, rs) -> rs.getOutputStream().write(1));
+        assertThat(f.chained.get()).isZero();
+        verify(f.resolver).resolveException(any(), any(), any(), argThat(e -> e instanceof IllegalStateException));
+    }
+
+    @Test
+    void viewAuditFailureKeepsResponse() throws Exception {
+        Fixture f = new Fixture();
+        doThrow(new IllegalStateException("audit")).when(f.access).audit(any(), anyString(), anyString(), anyString(), anyBoolean(),
+                anyBoolean(), any());
+        MockHttpServletResponse r = f.run("GET", "/api/clients", (rq, rs) -> {
+            rq.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/clients");
+            rs.setContentType("application/json");
+            rs.getWriter().write("{\"items\":[]}");
+        });
+        assertThat(f.failure).isNull();
+        assertThat(r.getStatus()).isEqualTo(200);
+        assertThat(r.getContentAsString()).isEqualTo("{\"items\":[]}");
     }
 
     private interface Handler {
-        void handle(MockHttpServletRequest request, MockHttpServletResponse response) throws Exception;
+        void handle(HttpServletRequest request, HttpServletResponse response) throws Exception;
     }
 
     /** Ochiq seans: {@link SupportAccess#check} har doim yaroqli, sessiyada seans id si. */
@@ -144,6 +219,7 @@ class SupportSessionFilterTest {
         final SupportSessionFilter filter = new SupportSessionFilter(access, resolver);
         final MockHttpSession session = new MockHttpSession();
         final AtomicInteger chained = new AtomicInteger();
+        Throwable failure;
 
         Fixture() {
             session.setAttribute(SupportAccess.SESSION_ATTR, 5L);
@@ -151,14 +227,15 @@ class SupportSessionFilterTest {
                     new SupportAccess.Live(5L, Tenant.DEFAULT.companyId(), 1L, "Yordam", Instant.now().plusSeconds(600))));
         }
 
-        void run(String method, String uri, Handler handler) throws Exception {
+        MockHttpServletResponse run(String method, String uri, Handler handler) throws Exception {
+            failure = null;
             MockHttpServletRequest request = new MockHttpServletRequest(method, uri);
             request.setSession(session);
             MockHttpServletResponse response = new MockHttpServletResponse();
             FilterChain chain = (rq, rs) -> {
                 chained.incrementAndGet();
                 try {
-                    handler.handle((MockHttpServletRequest) rq, (MockHttpServletResponse) rs);
+                    handler.handle((HttpServletRequest) rq, (HttpServletResponse) rs);
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }
@@ -167,10 +244,11 @@ class SupportSessionFilterTest {
                 try {
                     filter.doFilter(request, response, chain);
                 } catch (Exception e) {
-                    throw new IllegalStateException(e);
+                    failure = e;
                 }
                 return null;
             });
+            return response;
         }
     }
 }

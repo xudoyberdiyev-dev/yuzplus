@@ -522,6 +522,120 @@ class SupportAccessIT {
         assertThat(openReason(id)).isEqualTo("-");
     }
 
+    @Test
+    void fakePathsDoNotHideNewGroupsFromAudit() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        Cookie imp = redeem(token(staff("sa-na-soxta", "SUPPORT"), a, "Soxta yoʻllar"));
+        // mavjud boʻlmagan yoʻllar guruh hosil qilmaydi — koʻrilgan guruhlar toʻplamini toʻldira olmaydi
+        for (int i = 0; i < 201; i++) {
+            mvc.perform(get("/api/soxta" + i + "/yol").cookie(imp)).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(get("/api/products").cookie(imp)).andExpect(status().isOk());
+        mvc.perform(get("/api/products").cookie(imp)).andExpect(status().isOk());
+        assertThat(TenantContext.callAs(a, () -> jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'supportAccess.view' AND new_value ->> 'group' = 'products'""")
+                .query(Long.class).single())).isEqualTo(1L);
+        assertThat(TenantContext.callAs(a, () -> jdbc.sql("""
+                SELECT count(*) FROM audit_log WHERE action = 'supportAccess.view' AND new_value ->> 'group' LIKE 'soxta%'""")
+                .query(Long.class).single())).isZero();
+    }
+
+    @Test
+    void downloadNotSentWithoutAuditViewAuditFailureHarmless() throws Exception {
+        Tenant a = company(true);
+        grant(director(a));
+        Cookie imp = redeem(token(staff("sa-na-auditxato", "SUPPORT"), a, "Audit xatosi"));
+        long id = sessionId(a);
+        // kompaniya auditi yozilmaydigan holat
+        TenantContext.runAs(a, () -> jdbc.sql("""
+                CREATE FUNCTION sinov_audit_xato() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF NEW.action IN ('supportAccess.export', 'supportAccess.view') THEN
+                        RAISE EXCEPTION 'sinov: audit yozilmadi';
+                    END IF;
+                    RETURN NEW;
+                END $$;
+                CREATE TRIGGER sinov_audit_xato BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION sinov_audit_xato()""").update());
+        // fayl (sarlavha boʻyicha aniqlanadi) — 5xx, tana va fayl sarlavhalari yoʻq
+        for (String path : List.of("/api/products/import-template", "/api/audit/export")) {
+            MvcResult r = mvc.perform(get(path).cookie(imp)).andExpect(status().is5xxServerError()).andReturn();
+            assertThat(r.getResponse().getHeader("Content-Disposition")).as(path).isNull();
+            assertThat(String.valueOf(r.getResponse().getContentType())).as(path).doesNotContain("spreadsheet");
+            assertThat(r.getResponse().getContentAsString()).as(path).doesNotStartWith("PK");
+        }
+        // oddiy koʻrish — audit xatosi javobni buzmaydi
+        mvc.perform(get("/api/support/tickets").cookie(imp)).andExpect(status().isOk());
+        mvc.perform(get("/api/products").cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$").exists());
+        assertThat(openReason(id)).isEqualTo("-");
+    }
+
+    @Test
+    void granterContactsHiddenInEmployeesAuditAndShell() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        grant(director);
+        long granter = jdbc.sql("SELECT granted_by FROM platform.support_access_grant WHERE company_id = :c").param("c", a.companyId())
+                .query(Long.class).single();
+        String login = TenantContext.callAs(a, () -> {
+            jdbc.sql("UPDATE employee SET phone = '+998901112233', last_login_at = now() WHERE id = :e").param("e", granter).update();
+            return jdbc.sql("SELECT login FROM employee WHERE id = :e").param("e", granter).query(String.class).single();
+        });
+        // oʻz maʼlumotini oʻzgartirish — auditda (employee yozuvi) eski/yangi telefon, email, tugʻilgan sana
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/profile").with(csrf()).cookie(director)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"login":"%s","lastName":"Xolmatov","firstName":"Rustam","phone":"+998901112233","email":"direktor@sinov.uz",
+                         "birthDate":"1980-05-04"}""".formatted(login))).andExpect(status().isOk());
+        mvc.perform(get("/api/employees").cookie(director)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + granter + ")].email").value(org.hamcrest.Matchers.hasItem("direktor@sinov.uz")));
+        mvc.perform(get("/api/audit?q=901112233").cookie(director)).andExpect(status().isOk())
+                .andExpect(r -> assertThat((Integer) JsonPath.read(r.getResponse().getContentAsString(), "$.total")).isPositive());
+
+        Cookie imp = redeem(token(staff("sa-na-kontakt", "SUPPORT"), a, "Kontaktlar"));
+        MvcResult list = mvc.perform(get("/api/employees").cookie(imp)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + granter + ")]").isNotEmpty()).andReturn();
+        String body = list.getResponse().getContentAsString();
+        assertThat(body).doesNotContain("901112233").doesNotContain("direktor@sinov.uz").doesNotContain("1980-05-04");
+        List<Object> lastLogin = JsonPath.read(body, "$[?(@.id == " + granter + ")].lastLoginAt");
+        assertThat(lastLogin).allMatch(java.util.Objects::isNull);
+        for (String path : List.of("/api/audit?q=901112233", "/api/audit?q=direktor@sinov", "/api/audit?q=1980-05-04")) {
+            mvc.perform(get(path).cookie(imp)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        }
+        for (String path : List.of("/api/audit", "/api/audit/export")) {
+            String audit = mvc.perform(get(path).cookie(imp)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(audit).as(path).contains("profile.update").doesNotContain("901112233").doesNotContain("direktor@sinov.uz")
+                    .doesNotContain("1980-05-04");
+        }
+        // qobiq: shaxsiy xabarlar va vazifalar soni — 0, bildirishnomalar boʻsh
+        mvc.perform(get("/api/shell").cookie(imp)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.notifications.items.length()").value(0))
+                .andExpect(r -> {
+                    Map<String, Object> shell = JsonPath.read(r.getResponse().getContentAsString(), "$");
+                    if (shell.get("unread") instanceof Map<?, ?> unread) {
+                        assertThat(((Number) unread.get("messages")).longValue()).isZero();
+                        assertThat(((Number) unread.get("openTasks")).longValue()).isZero();
+                    }
+                });
+    }
+
+    @Test
+    void granterSeesSupportSessionAndEndsItWithOthers() throws Exception {
+        Tenant a = company(true);
+        Cookie director = director(a);
+        grant(director);
+        Cookie imp = redeem(token(staff("sa-na-sessiyalar", "SUPPORT"), a, "Sessiyalar"));
+        long id = sessionId(a);
+        mvc.perform(get("/api/profile/sessions").cookie(director)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.support == true)]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.current == true)].support").value(org.hamcrest.Matchers.contains(false)));
+        mvc.perform(post("/api/profile/sessions/end-others").with(csrf()).cookie(director)).andExpect(status().isOk());
+        assertThat(endReason(id)).isEqualTo("REVOKED");
+        assertThat(companyAudit(a, "supportAccess.end")).isEqualTo(1);
+        assertThat(platformAudit(a, "supportAccess.end")).isEqualTo(1);
+        mvc.perform(get("/api/auth/me").cookie(imp)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(director)).andExpect(status().isOk());
+    }
+
     // ===== yordamchilar =====
 
     private static String platformPath(Tenant t) {

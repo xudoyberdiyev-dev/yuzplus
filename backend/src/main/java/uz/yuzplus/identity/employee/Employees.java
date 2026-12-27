@@ -84,13 +84,16 @@ public class Employees {
                    ARRAY(SELECT a.id FROM money_account a WHERE a.cashier_id = e.id ORDER BY a.id) AS cash_ids
             FROM employee e JOIN role r ON r.id = e.role_id""";
 
+    /** SA5-2: yordam seansida ruxsat bergan xodimning telefon, email, tugʻilgan sana va oxirgi kirish vaqti berilmaydi. */
     private static Employee map(ResultSet rs, int n) throws SQLException {
-        return new Employee(rs.getLong("id"), rs.getString("login"), rs.getString("full_name"), rs.getString("last_name"),
-                rs.getString("first_name"), rs.getString("middle_name"), rs.getString("phone"), rs.getString("position"),
+        long id = rs.getLong("id");
+        boolean hide = AuditLog.hidesPersonalOf(id);
+        return new Employee(id, rs.getString("login"), rs.getString("full_name"), rs.getString("last_name"),
+                rs.getString("first_name"), rs.getString("middle_name"), hide ? null : rs.getString("phone"), rs.getString("position"),
                 rs.getString("role_code"), rs.getString("role_name"), (Long) rs.getObject("branch_id"), rs.getString("status"),
                 rs.getBoolean("must_change_password"), rs.getBoolean("all_branches"),
-                rs.getObject("last_login_at", OffsetDateTime.class), rs.getString("blocked_reason"), ids(rs.getArray("warehouse_ids")),
-                ids(rs.getArray("cash_ids")), rs.getString("email"), rs.getObject("birth_date", LocalDate.class));
+                hide ? null : rs.getObject("last_login_at", OffsetDateTime.class), rs.getString("blocked_reason"), ids(rs.getArray("warehouse_ids")),
+                ids(rs.getArray("cash_ids")), hide ? null : rs.getString("email"), hide ? null : rs.getObject("birth_date", LocalDate.class));
     }
 
     private static List<Long> ids(Array a) throws SQLException {

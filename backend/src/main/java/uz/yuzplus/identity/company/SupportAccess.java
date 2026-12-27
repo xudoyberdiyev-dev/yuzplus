@@ -72,6 +72,8 @@ public class SupportAccess {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
+    /** Har doim yangi tranzaksiya — soʻrov auditi tashqi (faqat oʻqish) tranzaksiyaga qoʻshilmasin. */
+    private final TransactionTemplate ownTx;
     private final PlatformAdmins admins;
     private final AuditLog audit;
     private final Features features;
@@ -81,6 +83,8 @@ public class SupportAccess {
     SupportAccess(JdbcClient jdbc, TransactionTemplate tx, PlatformAdmins admins, AuditLog audit, Features features, PlatformDirectory directory) {
         this.jdbc = jdbc;
         this.tx = tx;
+        this.ownTx = new TransactionTemplate(java.util.Objects.requireNonNull(tx.getTransactionManager()));
+        this.ownTx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.admins = admins;
         this.audit = audit;
         this.features = features;
@@ -319,32 +323,52 @@ public class SupportAccess {
         return Optional.of(new Live(sessionId, r.companyId(), r.accountId(), r.name(), r.expiresAt()));
     }
 
-    /** Seansni yopish (hali ochiq boʻlsa — audit bilan). */
+    /**
+     * Seansni yopish (hali ochiq boʻlsa — audit bilan). Har qadam alohida tranzaksiyada — kompaniya tranzaksiyasi ichidan ham chaqirish
+     * mumkin (masalan, «Boshqa sessiyalarni tugatish»).
+     */
     public void end(long sessionId, String reason, String ip) {
         record Ended(long companyId, long accountId, int requests, int denied) {}
-        Optional<Ended> e = TenantContext.callPlatform(() -> jdbc.sql("""
+        Optional<Ended> e = TenantContext.callPlatform(() -> ownTx.execute(st -> jdbc.sql("""
                         UPDATE platform.support_session SET ended_at = now(), end_reason = :r
                         WHERE id = :i AND ended_at IS NULL AND started_at IS NOT NULL
                         RETURNING company_id, account_id, request_count, denied_count""")
                 .param("i", sessionId).param("r", reason)
-                .query((rs, n) -> new Ended(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getInt(4))).optional());
-        if (e.isEmpty()) {
+                .query((rs, n) -> new Ended(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getInt(4))).optional()));
+        if (e == null || e.isEmpty()) {
             return;
         }
         Ended d = e.get();
         Map<String, Object> details = Map.of("session", sessionId, "reason", reason, "requests", d.requests(), "denied", d.denied());
-        admins.audit(d.accountId(), "supportAccess.end", d.companyId(), details, ip);
-        directory.activeById(d.companyId()).ifPresent(t -> companyAudit(t, "supportAccess.end", sessionId, details, null));
+        TenantContext.runPlatform(() -> ownTx.executeWithoutResult(st -> admins.audit(d.accountId(), "supportAccess.end", d.companyId(), details, ip)));
+        Optional<Tenant> company = TenantContext.callPlatform(() -> ownTx.execute(st -> directory.activeById(d.companyId())));
+        if (company != null) {
+            company.ifPresent(t -> TenantContext.runAs(t, () -> ownTx.executeWithoutResult(st -> audit.record(
+                    AuditEntry.of("supportAccess.end", "support_session", sessionId).change(null, details), null))));
+        }
     }
 
     /** Soʻrov hisobi; yangi API guruhi, eksport / fayl yuklab olish yoki rad etilgan yozuv — ikkala auditga. */
     public void record(Live live, String method, String path, String group, boolean newGroup, boolean denied, boolean export, String ip) {
-        TenantContext.runPlatform(() -> jdbc.sql("""
-                UPDATE platform.support_session SET request_count = request_count + 1, denied_count = denied_count + :d, last_seen_at = now()
-                WHERE id = :i""").param("i", live.sessionId()).param("d", denied ? 1 : 0).update());
+        count(live, denied);
         if (!denied && !newGroup && !export) {
             return;
         }
+        audit(live, method, path, group, denied, export, ip);
+    }
+
+    /** Seans qatoridagi soʻrovlar (va rad etilganlar) soni — har soʻrov uchun bir marta. */
+    public void count(Live live, boolean denied) {
+        TenantContext.runPlatform(() -> ownTx.executeWithoutResult(st -> jdbc.sql("""
+                UPDATE platform.support_session SET request_count = request_count + 1, denied_count = denied_count + :d, last_seen_at = now()
+                WHERE id = :i""").param("i", live.sessionId()).param("d", denied ? 1 : 0).update()));
+    }
+
+    /**
+     * Ikkala auditga yozuv (koʻrish, eksport / yuklab olish yoki rad etilgan soʻrov). Alohida tranzaksiyada — soʻrovning (masalan, faqat
+     * oʻqish) tranzaksiyasi ichida chaqirilsa ham; xato chaqiruvchiga uzatiladi (yuklab olishda javob yuborilmaydi).
+     */
+    public void audit(Live live, String method, String path, String group, boolean denied, boolean export, String ip) {
         String action = denied ? "supportAccess.denied" : export ? "supportAccess.export" : "supportAccess.view";
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("session", live.sessionId());
@@ -353,8 +377,9 @@ public class SupportAccess {
             details.put("method", method);
             details.put("path", path.length() > 200 ? path.substring(0, 200) : path);
         }
-        admins.audit(live.accountId(), action, live.companyId(), details, ip);
-        TenantContext.current().ifPresent(t -> companyAudit(t, action, live.sessionId(), details, null));
+        TenantContext.runPlatform(() -> ownTx.executeWithoutResult(st -> admins.audit(live.accountId(), action, live.companyId(), details, ip)));
+        TenantContext.current().ifPresent(t -> TenantContext.runAs(t, () -> ownTx.executeWithoutResult(st -> audit.record(
+                AuditEntry.of(action, "support_session", live.sessionId()).change(null, details), null))));
     }
 
     // ===== ichki =====

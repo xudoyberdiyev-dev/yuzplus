@@ -42,6 +42,20 @@ public class AuditLog {
         return currentRequest().map(r -> hidesPersonalOf(r, employeeId)).orElse(false);
     }
 
+    /**
+     * SA5-2: yordam seansida ruxsat bergan xodim id si. Seansda emas — boʻsh; seansda, lekin nomaʼlum — {@code -1} (hamma uchun yashirish,
+     * {@link #hidesPersonalOf(long)} kabi xavfsiz tomonga).
+     */
+    public static Optional<Long> supportGranter() {
+        return currentRequest().filter(AuditLog::inSupportSession).map(r -> {
+            try {
+                return r.getSession(false).getAttribute(SUPPORT_GRANTER_ATTR) instanceof Long g ? g : -1L;
+            } catch (IllegalStateException | NullPointerException e) {
+                return -1L;
+            }
+        });
+    }
+
     /** {@link #hidesPersonalOf(long)} — berilgan soʻrov uchun. */
     public static boolean hidesPersonalOf(HttpServletRequest request, long employeeId) {
         if (!inSupportSession(request)) {

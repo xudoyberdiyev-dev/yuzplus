@@ -85,6 +85,10 @@ public class MessageController {
     @PreAuthorize("hasAuthority('messages.use')")
     @Operation(summary = "O'qilmagan xabarlar va ochiq topshiriqlar soni (topbar)")
     public UnreadCounts unread() {
+        if (uz.yuzplus.shared.audit.AuditLog.inSupportSession()) {
+            // SA5-2: yordam seansida ruxsat bergan xodimning shaxsiy xabarlari va vazifalari soni berilmaydi (/api/shell ham shu metod orqali)
+            return new UnreadCounts(0, 0);
+        }
         long me = actor().employeeId();
         return new UnreadCounts(messages.unreadTotal(me), messages.openTasks(me));
     }

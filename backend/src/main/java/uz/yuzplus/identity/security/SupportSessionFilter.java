@@ -2,18 +2,24 @@ package uz.yuzplus.identity.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.UrlPathHelper;
 import uz.yuzplus.identity.company.SupportAccess;
 import uz.yuzplus.shared.error.YuzplusException;
@@ -31,15 +37,17 @@ import uz.yuzplus.shared.tenant.TenantContext;
  *       30 daqiqa ochiq turardi.</li>
  *   <li>Ichki xabarlar ({@code /api/messages/**}) — 403 {@code supportAccess.privateMessages}; istisno — hujjat izohlari
  *       ({@code /docs/…}, {@code /doc-cards}).</li>
- *   <li>Audit: har API guruhi (masalan {@code sales/orders}) seansda birinchi marta — kompaniya {@code audit_log} va platforma auditiga;
- *       eksport ({@link #isExport}) va har fayl yuklab olish (javobdan keyin, {@link #isDownload}) — har safar {@code supportAccess.export}
- *       (yoʻli bilan); soʻrovlar soni seans qatorida.</li>
+ *   <li>Audit: har API guruhi (masalan {@code sales/orders}; faqat 2xx javob va mos handler naqshidan, {@link #viewGroup}) seansda birinchi
+ *       marta — kompaniya {@code audit_log} va platforma auditiga (xatosi javobni buzmaydi); eksport ({@link #isExport} — javobdan oldin) va
+ *       har fayl yuklab olish (tana yuborilishidan oldin, {@link AuditedResponse}) — har safar {@code supportAccess.export} (yoʻli bilan),
+ *       yozilmasa fayl berilmaydi (500); soʻrovlar soni seans qatorida.</li>
  *   <li>Seansni almashtirish ({@code POST /api/auth/support-session}) filtrdan oʻtkaziladi: controller oldingi seansni REPLACED bilan yopadi.</li>
  *   <li>Yoʻl qarorlari — dekodlangan va normallashtirilgan yoʻl boʻyicha ({@link #pathOf}): {@code /api/notifications/str%65am} ham oqim.</li>
  * </ul>
  */
 class SupportSessionFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(SupportSessionFilter.class);
     private static final Set<String> SAFE = Set.of("GET", "HEAD", "OPTIONS");
     private static final int MAX_GROUPS = 200;
     /** Real vaqt oqimi (SSE) — ruxsat bergan xodimning shaxsiy bildirishnomalari va uzoq ulanish; seansda rad etiladi. */
@@ -95,41 +103,163 @@ class SupportSessionFilter extends OncePerRequestFilter {
             resolver.resolveException(request, response, null, YuzplusException.forbidden("supportAccess.privateMessages"));
             return;
         }
-        boolean denied = !SAFE.contains(request.getMethod());
-        boolean newGroup = false;
-        if (!denied) {
-            @SuppressWarnings("unchecked")
-            Set<String> seen = session.getAttribute(SupportAccess.GROUPS_ATTR) instanceof Set<?> s ? (Set<String>) s : Set.of();
-            if (!seen.contains(group) && seen.size() < MAX_GROUPS) {
-                Set<String> next = new HashSet<>(seen);
-                next.add(group);
-                session.setAttribute(SupportAccess.GROUPS_ATTR, next);
-                newGroup = true;
-            }
-        }
-        if (denied) {
+        if (!SAFE.contains(request.getMethod())) {
             access.record(live.get(), request.getMethod(), path, group, false, true, false, ip);
             resolver.resolveException(request, response, null, YuzplusException.forbidden("supportAccess.readOnly"));
             return;
         }
+        SupportAccess.Live l = live.get();
+        String method = request.getMethod();
+        boolean knownExport = isExport(path);
+        if (knownExport) {
+            // maʼlum eksport — audit javobdan OLDIN; yozilmasa fayl berilmaydi
+            try {
+                access.audit(l, method, path, group, false, true, ip);
+            } catch (RuntimeException e) {
+                log.warn("Yordam seansi: eksport auditi yozilmadi — javob berilmadi (seans {})", l.sessionId(), e);
+                countQuietly(l);
+                resolver.resolveException(request, response, null, new IllegalStateException("support audit unavailable", e));
+                return;
+            }
+        }
+        AuditedResponse wrapped = new AuditedResponse(response, knownExport,
+                () -> withRequestContext(request, response, () -> access.audit(l, method, path, group, false, true, ip)));
         try {
-            chain.doFilter(request, response);
+            chain.doFilter(request, wrapped);
         } finally {
-            // javobdan keyin: fayl yuklab olinganini javob sarlavhalari aniqlaydi (yoʻl qanday nomlanganidan qatʼi nazar)
-            boolean export = isExport(path)
-                    || isDownload(response.getStatus(), response.getContentType(), response.getHeader("Content-Disposition"));
-            // DispatcherServlet soʻrov kontekstini tozalagan boʻlishi mumkin — audit (seans id, IP) uchun qayta oʻrnatiladi
-            var previous = RequestContextHolder.getRequestAttributes();
+            withRequestContext(request, response, () -> {
+                // tanasiz javob (fayl yuklab olinmadi) — tekshiruv shu yerda; xato javobni buzmaydi
+                try {
+                    wrapped.beforeBody();
+                } catch (RuntimeException e) {
+                    log.warn("Yordam seansi: yuklab olish auditi yozilmadi (seans {})", l.sessionId(), e);
+                }
+                String viewGroup = viewGroup(request, response.getStatus());
+                boolean newGroup = viewGroup != null && markSeen(session, viewGroup);
+                try {
+                    access.count(l, false);
+                    if (newGroup && !wrapped.exported()) {
+                        access.audit(l, method, path, viewGroup, false, false, ip);
+                    }
+                } catch (RuntimeException e) {
+                    // oddiy koʻrish auditi javobni buzmasin
+                    log.warn("Yordam seansi: koʻrish auditi yozilmadi (seans {})", l.sessionId(), e);
+                }
+            });
+        }
+    }
+
+    private void countQuietly(SupportAccess.Live l) {
+        try {
+            access.count(l, false);
+        } catch (RuntimeException e) {
+            log.warn("Yordam seansi: soʻrov hisobi yozilmadi (seans {})", l.sessionId(), e);
+        }
+    }
+
+    /**
+     * Koʻrish auditi uchun API guruhi — faqat muvaffaqiyatli (2xx) javob va mos kelgan handler naqshidan
+     * ({@link HandlerMapping#BEST_MATCHING_PATTERN_ATTRIBUTE}); mavjud boʻlmagan yoʻllar guruh hosil qilmaydi.
+     */
+    static String viewGroup(HttpServletRequest request, int status) {
+        if (status < 200 || status >= 300) {
+            return null;
+        }
+        return request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String pattern ? group(pattern) : null;
+    }
+
+    /**
+     * Guruh seansda birinchi martami. Toʻplam {@link #MAX_GROUPS} ga yetgan boʻlsa — yangi guruh har soʻrovda yoziladi (auditdan
+     * tushib qolmaydi).
+     */
+    static boolean markSeen(HttpSession session, String group) {
+        try {
+            @SuppressWarnings("unchecked")
+            Set<String> seen = session.getAttribute(SupportAccess.GROUPS_ATTR) instanceof Set<?> s ? (Set<String>) s : Set.of();
+            if (seen.contains(group)) {
+                return false;
+            }
+            if (seen.size() < MAX_GROUPS) {
+                Set<String> next = new HashSet<>(seen);
+                next.add(group);
+                session.setAttribute(SupportAccess.GROUPS_ATTR, next);
+            }
+            return true;
+        } catch (IllegalStateException e) {
+            return false; // sessiya bekor qilingan
+        }
+    }
+
+    /** DispatcherServlet soʻrov kontekstini tozalagan boʻlishi mumkin — audit (seans id, IP) uchun qayta oʻrnatiladi. */
+    private static void withRequestContext(HttpServletRequest request, HttpServletResponse response, Runnable action) {
+        var previous = RequestContextHolder.getRequestAttributes();
+        if (previous == null) {
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+        }
+        try {
+            action.run();
+        } finally {
             if (previous == null) {
-                RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request, response));
+                RequestContextHolder.resetRequestAttributes();
+            }
+        }
+    }
+
+    /**
+     * Fayl yuklab olish auditi — tana yuborilishidan OLDIN (birinchi {@code getOutputStream()/getWriter()/flushBuffer()} da) javob
+     * sarlavhalari boʻyicha ({@link #isDownload}). Audit yozilmasa — javob tozalanadi va xato uzatiladi: fayl auditsiz ketmaydi.
+     */
+    static final class AuditedResponse extends HttpServletResponseWrapper {
+        private final Runnable audit;
+        private boolean checked;
+        private boolean exported;
+
+        AuditedResponse(HttpServletResponse response, boolean alreadyExported, Runnable audit) {
+            super(response);
+            this.audit = audit;
+            this.exported = alreadyExported;
+            this.checked = alreadyExported;
+        }
+
+        boolean exported() {
+            return exported;
+        }
+
+        void beforeBody() {
+            if (checked) {
+                return;
+            }
+            checked = true;
+            if (!isDownload(getStatus(), getContentType(), getHeader("Content-Disposition"))) {
+                return;
             }
             try {
-                access.record(live.get(), request.getMethod(), path, group, newGroup, false, export, ip);
-            } finally {
-                if (previous == null) {
-                    RequestContextHolder.resetRequestAttributes();
+                audit.run();
+                exported = true;
+            } catch (RuntimeException e) {
+                if (!isCommitted()) {
+                    reset();
                 }
+                throw e;
             }
+        }
+
+        @Override
+        public ServletOutputStream getOutputStream() throws IOException {
+            beforeBody();
+            return super.getOutputStream();
+        }
+
+        @Override
+        public PrintWriter getWriter() throws IOException {
+            beforeBody();
+            return super.getWriter();
+        }
+
+        @Override
+        public void flushBuffer() throws IOException {
+            beforeBody();
+            super.flushBuffer();
         }
     }
 
@@ -189,7 +319,7 @@ class SupportSessionFilter extends OncePerRequestFilter {
         StringBuilder sb = new StringBuilder();
         int parts = 0;
         for (String seg : p.split("/")) {
-            if (seg.isEmpty() || seg.chars().allMatch(Character::isDigit) || seg.length() > 40) {
+            if (seg.isEmpty() || seg.chars().allMatch(Character::isDigit) || seg.length() > 40 || seg.contains("{") || seg.contains("*")) {
                 continue;
             }
             if (sb.length() > 0) {
