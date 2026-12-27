@@ -201,6 +201,8 @@ class OpeningBalances {
         requireStatus(h, Status.DRAFT);
         if (h.branchId() != r.branchId()) {
             branchCode(actor, r.branchId());
+            // Qoralama qulflangan filialga koʻchirilmasin (yaratishdagi kabi; XH 27.12)
+            requireUnlocked(r.branchId());
         }
         checkWarehouse(r.branchId(), r.warehouseId());
         checkCutoff(r.cutoffDate());

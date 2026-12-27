@@ -482,6 +482,10 @@ class PriceChanges {
     /** Ommaviy ustama (SPEC 6): asos narxga foiz (yaxlitlashsiz, E4). Hech narsa yozilmaydi — natija NO qatorlariga qo'yiladi. */
     @Transactional(readOnly = true)
     List<MarkupLine> markup(Actor actor, MarkupRequest r, boolean showCost) {
+        // Kirim narxidan ustama tannarxni ochib qoʻyadi (0% → aynan tannarx; boshqa % → next/(1+p)) — prices.cost siz rad (XH 27.12)
+        if ((r.base() == BaseKind.AVG_RECEIPT || r.base() == BaseKind.LAST_RECEIPT) && !showCost) {
+            throw YuzplusException.forbidden("auth.forbidden");
+        }
         branchCode(actor, r.branchId());
         long baseType = jdbc.sql("SELECT id FROM price_type WHERE base").query(Long.class).single();
         checkPriceType(r.priceTypeId());
