@@ -414,14 +414,24 @@ class OpeningBalanceIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("opening.batchUsed"));
 
-        long doc2 = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "C-2", "2028-01-31", "100", false, 4)))
+        // Shu omborda oʻtkazilgan BQ bor — ikkinchisi oʻtkazilmaydi (qoldiq ikki baravar boʻlmasin; sinovchi 13-ssenariy)
+        long dup = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "C-2", "2028-01-31", "100", false, 4)))
+                .andReturn());
+        send(post("/api/opening-balances/" + dup + "/post"), admin, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.alreadyPosted"));
+        assertThat(stock(p.main(), a.id())).isEqualTo(6);
+
+        Place q = place();
+        long doc2 = id(send(post("/api/opening-balances"), admin, doc(q, line(a.id(), q.main(), "C-2", "2028-01-31", "100", false, 4)))
                 .andReturn());
         send(post("/api/opening-balances/" + doc2 + "/post"), admin, "").andExpect(status().isOk());
-        assertThat(stock(p.main(), a.id())).isEqualTo(10);
+        assertThat(stock(q.main(), a.id())).isEqualTo(4);
         send(post("/api/opening-balances/" + doc2 + "/cancel"), director, "{\"reason\":\"Ikki marta kiritilgan\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.cancelReason").value("Ikki marta kiritilgan"));
+        assertThat(stock(q.main(), a.id())).isZero();
         assertThat(stock(p.main(), a.id())).isEqualTo(6);
         // Tarix (prototip OpeningDoc «Tarix»): yaratildi → tasdiqlandi → bekor qilindi (sabab bilan)
         mvc.perform(get("/api/opening-balances/" + doc2 + "/history").cookie(director))
@@ -437,6 +447,56 @@ class OpeningBalanceIT {
                 .isEqualTo("4,-4");
         assertThatThrownBy(() -> jdbc.sql("UPDATE opening_balance SET note = 'x' WHERE id = :d").param("d", doc2).update())
                 .hasMessageContaining("bekor qilingan");
+    }
+
+    /** Sinovchi 13-ssenariy: bir omborga ikkinchi tovar BQ — 409, qoldiq va partiyalar takrorlanmaydi; bekor qilingandan keyin — ruxsat. */
+    @Test
+    void secondPostedOpeningPerWarehouseRejectedUntilCancelled() throws Exception {
+        Place p = place();
+        Product a = product("BQ takror", false);
+        Cookie admin = loginAs("ADMIN", null);
+        Cookie director = loginAs("DIRECTOR", null);
+        String body = doc(p, line(a.id(), p.main(), "T-1", "2028-01-31", "100", false, 12));
+        long one = id(send(post("/api/opening-balances"), admin, body).andReturn());
+        long two = id(send(post("/api/opening-balances"), admin, body).andReturn());
+        String number = jdbc.sql("SELECT number FROM opening_balance WHERE id = :d").param("d", one).query(String.class).single();
+        send(post("/api/opening-balances/" + one + "/post"), admin, "").andExpect(status().isOk());
+        send(post("/api/opening-balances/" + two + "/post"), admin, "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("opening.alreadyPosted"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(number)));
+        assertThat(stock(p.main(), a.id())).isEqualTo(12);
+        assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
+        mvc.perform(get("/api/opening-balances/" + two).cookie(admin)).andExpect(jsonPath("$.status").value("DRAFT"));
+
+        // Birinchisi bekor qilindi — endi ikkinchisi oʻtadi
+        send(post("/api/opening-balances/" + one + "/cancel"), director, "{\"reason\":\"Qayta kiritiladi\"}").andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isZero();
+        send(post("/api/opening-balances/" + two + "/post"), admin, "").andExpect(status().isOk());
+        assertThat(stock(p.main(), a.id())).isEqualTo(12);
+    }
+
+    /** Ikki qoralama bir omborda parallel oʻtkaziladi — faqat bittasi (advisory lock), qoldiq bir marta. */
+    @Test
+    void parallelPostsSameWarehouseOnlyOneWins() throws Exception {
+        Place p = place();
+        Product a = product("BQ parallel", false);
+        Cookie admin = loginAs("ADMIN", null);
+        long one = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 5))).andReturn());
+        long two = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-2", "2028-01-31", "100", false, 7))).andReturn());
+        var pool = uz.yuzplus.TestTenants.pool(2);
+        try {
+            java.util.concurrent.Callable<Integer> c1 = () -> send(post("/api/opening-balances/" + one + "/post"), admin, "").andReturn().getResponse().getStatus();
+            java.util.concurrent.Callable<Integer> c2 = () -> send(post("/api/opening-balances/" + two + "/post"), admin, "").andReturn().getResponse().getStatus();
+            var f1 = pool.submit(c1);
+            var f2 = pool.submit(c2);
+            assertThat(List.of(f1.get(), f2.get())).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(stock(p.main(), a.id())).isIn(5L, 7L);
+        assertThat(jdbc.sql("SELECT count(*) FROM opening_balance WHERE warehouse_id = :w AND status = 'POSTED'").param("w", p.warehouseId())
+                .query(Long.class).single()).isEqualTo(1);
     }
 
     private static byte[] xlsx(String[]... rows) throws Exception {

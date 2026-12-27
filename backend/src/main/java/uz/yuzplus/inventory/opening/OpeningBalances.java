@@ -234,6 +234,21 @@ class OpeningBalances {
         Head h = lock(id, actor);
         requireStatus(h, Status.DRAFT);
         checkCutoff(h.cutoffDate());
+        // Bir omborda bitta oʻtkazilgan tovar BQ (pul BQ — filial × tur, SmartUp importi va usta — ombor; sinovchi 13-ssenariy):
+        // parallel oʻtkazishlar shu ombor uchun navbatga turadi — ikkinchisi birinchisining natijasini koʻradi
+        jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:w AS INTEGER))) x")
+                .param("k", "opening_balance:goods".hashCode())
+                .param("w", h.warehouseId())
+                .query(Integer.class)
+                .single();
+        jdbc.sql("SELECT number FROM opening_balance WHERE warehouse_id = :w AND status = 'POSTED' AND id <> :id ORDER BY id LIMIT 1")
+                .param("w", h.warehouseId())
+                .param("id", id)
+                .query(String.class)
+                .optional()
+                .ifPresent(n -> {
+                    throw YuzplusException.conflict("opening.alreadyPosted", n);
+                });
         boolean warehouseActive = jdbc.sql("SELECT active FROM warehouse WHERE id = :w").param("w", h.warehouseId()).query(Boolean.class).single();
         if (!warehouseActive) {
             throw YuzplusException.conflict("opening.warehouseInactive");

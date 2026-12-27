@@ -552,7 +552,15 @@ function Editor({
 
   const dialogs = (
     <>
-      {dialog === "import" && doc ? <ImportDialog id={doc.id} onClose={() => setDialog(null)} /> : null}
+      {dialog === "import" && doc ? (
+        <ImportDialog
+          id={doc.id}
+          onClose={() => setDialog(null)}
+          // Kalit oʻzgarmasa ham (shu nom, shu qator soni) muharrir qatorlari serverdagi yangi qatorlar bilan almashadi —
+          // aks holda «Oʻtkazish» eski qatorlarni saqlab oʻtkazadi (sinovchi 13-ssenariy)
+          onLoaded={(fresh) => setLines(toDraft(fresh, scales.of))}
+        />
+      ) : null}
       {dialog === "cancel" && doc ? (
         <DeactivateDialog
           title={t("drawer.cancelTitle", { number: doc.number })}
@@ -667,7 +675,7 @@ function Editor({
 }
 
 /** Excelʼdan qatorlar: avval tekshiriladi, xato boʻlmasa — qoralama qatorlari almashtiriladi (hammasi yoki hech narsa). */
-function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
+function ImportDialog({ id, onClose, onLoaded }: { id: number; onClose: () => void; onLoaded: (fresh: OpeningDetail) => void }) {
   const t = useTranslations("opening.import");
   const input = useRef<HTMLInputElement>(null);
   const reload = useOpening(id);
@@ -687,7 +695,8 @@ function ImportDialog({ id, onClose }: { id: number; onClose: () => void }) {
       setResult(r);
       if (r.applied) {
         toast({ tone: "success", title: t("loaded"), description: t("loadedDescription", { count: formatQuantity(r.rows) }) });
-        await reload.refetch();
+        const fresh = await reload.refetch();
+        if (fresh.isSuccess) onLoaded(fresh.data);
         onClose();
       }
     } catch (e) {
