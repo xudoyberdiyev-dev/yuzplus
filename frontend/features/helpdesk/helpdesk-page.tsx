@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/toast";
 import { ensureCsrf } from "@/features/auth/session";
 import { useFeature } from "@/features/auth/use-feature";
 import { STATUS_LOOK, asPublicEvent, asStatus, canCustomerWrite } from "@/features/platform/support";
+import { SupportAccessCard } from "@/features/support-access/support-access-card";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { cn } from "@/lib/cn";
@@ -89,84 +90,88 @@ export function HelpdeskPage() {
   if (!on || (list.error instanceof ApiError && list.error.isForbidden)) return <ForbiddenState description={t("off")} />;
 
   return (
-    <div className="grid max-w-6xl grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-page-title">{t("title")}</h1>
-          <Button icon={Plus} onClick={() => setCreating(true)}>
-            {t("new")}
-          </Button>
+    <div className="flex max-w-6xl flex-col gap-6">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-page-title">{t("title")}</h1>
+            <Button icon={Plus} onClick={() => setCreating(true)}>
+              {t("new")}
+            </Button>
+          </div>
+          <p className="text-caption text-text-secondary">{t("whoSees")}</p>
+          {list.isPending ? (
+            <Skeleton className="h-48 w-full" />
+          ) : list.isError ? (
+            <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+          ) : list.data.length === 0 ? (
+            <EmptyState icon={LifeBuoy} title={t("emptyTitle")} description={t("emptyBody")} />
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {list.data.map((r) => {
+                const st = STATUS_LOOK[r.status];
+                return (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelected(r.id);
+                        setCreating(false);
+                      }}
+                      aria-current={r.id === selected ? "true" : undefined}
+                      className={cn(
+                        "flex w-full flex-col gap-1 rounded-control border px-3 py-2 text-left",
+                        r.id === selected ? "border-primary bg-primary-soft" : "border-border bg-surface hover:bg-background",
+                      )}
+                    >
+                      <span className="flex items-center gap-2 text-caption text-text-secondary">
+                        #{r.id}
+                        <span className="ml-auto">{formatDateTime(new Date(r.lastMessageAt))}</span>
+                      </span>
+                      <span className="truncate text-body font-medium">{r.subject}</span>
+                      <Badge tone={st.tone} icon={st.icon}>
+                        {t(`st_${r.status}`)}
+                      </Badge>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
-        <p className="text-caption text-text-secondary">{t("whoSees")}</p>
-        {list.isPending ? (
-          <Skeleton className="h-48 w-full" />
-        ) : list.isError ? (
-          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-        ) : list.data.length === 0 ? (
-          <EmptyState icon={LifeBuoy} title={t("emptyTitle")} description={t("emptyBody")} />
+        {creating ? (
+          <Card title={t("new")}>
+            <div className="flex flex-col gap-3">
+              <TextField label={t("subject")} value={subject} onChange={setSubject} maxLength={200} required />
+              <label className="text-caption font-medium" htmlFor="hd-body">
+                {t("body")}
+              </label>
+              <textarea
+                id="hd-body"
+                value={body}
+                maxLength={4000}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder={t("bodyPh")}
+                className="min-h-[120px] rounded-control border border-border bg-surface px-3 py-2 text-body focus:border-primary focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => setCreating(false)}>
+                  {t("cancel")}
+                </Button>
+                <Button icon={Send} disabled={!subject.trim() || !body.trim()} loading={create.isPending} onClick={() => create.mutate()}>
+                  {t("send")}
+                </Button>
+              </div>
+            </div>
+          </Card>
+        ) : selected != null ? (
+          <Conversation key={selected} id={selected} />
         ) : (
-          <ul className="flex flex-col gap-2">
-            {list.data.map((r) => {
-              const st = STATUS_LOOK[r.status];
-              return (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelected(r.id);
-                      setCreating(false);
-                    }}
-                    aria-current={r.id === selected ? "true" : undefined}
-                    className={cn(
-                      "flex w-full flex-col gap-1 rounded-control border px-3 py-2 text-left",
-                      r.id === selected ? "border-primary bg-primary-soft" : "border-border bg-surface hover:bg-background",
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-caption text-text-secondary">
-                      #{r.id}
-                      <span className="ml-auto">{formatDateTime(new Date(r.lastMessageAt))}</span>
-                    </span>
-                    <span className="truncate text-body font-medium">{r.subject}</span>
-                    <Badge tone={st.tone} icon={st.icon}>
-                      {t(`st_${r.status}`)}
-                    </Badge>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <EmptyState icon={LifeBuoy} title={t("noSelTitle")} description={t("noSelBody")} />
         )}
       </div>
-      {creating ? (
-        <Card title={t("new")}>
-          <div className="flex flex-col gap-3">
-            <TextField label={t("subject")} value={subject} onChange={setSubject} maxLength={200} required />
-            <label className="text-caption font-medium" htmlFor="hd-body">
-              {t("body")}
-            </label>
-            <textarea
-              id="hd-body"
-              value={body}
-              maxLength={4000}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder={t("bodyPh")}
-              className="min-h-[120px] rounded-control border border-border bg-surface px-3 py-2 text-body focus:border-primary focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setCreating(false)}>
-                {t("cancel")}
-              </Button>
-              <Button icon={Send} disabled={!subject.trim() || !body.trim()} loading={create.isPending} onClick={() => create.mutate()}>
-                {t("send")}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      ) : selected != null ? (
-        <Conversation key={selected} id={selected} />
-      ) : (
-        <EmptyState icon={LifeBuoy} title={t("noSelTitle")} description={t("noSelBody")} />
-      )}
+      {/* SA5-2: Direktor / Bosh administrator — yordam xizmatiga kirish ruxsati */}
+      <SupportAccessCard />
     </div>
   );
 }

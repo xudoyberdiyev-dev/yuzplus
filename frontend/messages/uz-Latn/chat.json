@@ -120,5 +120,6 @@
   "voiceDeniedHint": "Brauzer manzil qatoridagi qulf belgisidan mikrofonga ruxsat bering va qayta urining.",
   "voiceTooBig": "Ovozli xabar 5 MB dan katta",
   "voiceTooBigHint": "Qisqaroq yozib qayta yuboring.",
-  "voiceFailed": "Ovozli xabar yuborilmadi"
+  "voiceFailed": "Ovozli xabar yuborilmadi",
+  "supportPrivate": "Yordam xizmati seansida xodimning shaxsiy xabarlari koʻrsatilmaydi. Hujjat izohlari hujjat sahifasida ochiq."
 }

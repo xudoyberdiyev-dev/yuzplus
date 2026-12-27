@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { useMe } from "@/features/auth/session";
 import { MESSAGES_USE, playChime, useUnread } from "@/features/messages/api";
+import { useSupportActive } from "@/features/support-access/support-session-banner";
 
 /**
  * O12: «Xabarlar» (TopBar) — oʻqilmagan xabarlar va ochiq topshiriqlar soni. Yangi xabar kelganda (son oshsa) qisqa ovoz
@@ -18,7 +19,9 @@ export function MessagesButton() {
   const me = useMe();
   const router = useRouter();
   const pathname = usePathname();
-  const allowed = me.data?.permissions.includes(MESSAGES_USE) ?? false;
+  // SA5-2: nomidan kirish seansida (yoki hali nomaʼlum boʻlsa) belgi koʻrsatilmaydi va soʻrov yuborilmaydi
+  const support = useSupportActive();
+  const allowed = (me.data?.permissions.includes(MESSAGES_USE) ?? false) && support === false;
   const unread = useUnread(allowed);
   const prev = useRef<{ messages: number; openTasks: number } | null>(null);
   const onPage = pathname.startsWith("/messages");

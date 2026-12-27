@@ -5,6 +5,7 @@ import { Telemetry } from "@/components/shell/telemetry";
 import { HelpWidget } from "@/features/assistant/help-widget";
 import { AuthGate } from "@/features/auth/auth-gate";
 import { ThemeSync } from "@/features/profile/theme-sync";
+import { SupportSessionBanner } from "@/features/support-access/support-session-banner";
 import { TermIntl } from "@/features/term/term-intl";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Telemetry />
           <Sidebar />
           <div data-app-content className="flex min-w-0 flex-1 flex-col">
+            <SupportSessionBanner />
             <OfflineBanner />
             <RouteGuard>{children}</RouteGuard>
           </div>

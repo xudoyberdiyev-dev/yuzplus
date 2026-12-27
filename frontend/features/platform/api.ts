@@ -92,6 +92,14 @@ const AUDIT_ACTION_KEYS = {
   "platform.supportReply": "auditSupportReply",
   "platform.supportNote": "auditSupportNote",
   "platform.supportAutoResolve": "auditSupportAutoResolve",
+  "supportAccess.grant": "auditSupportAccessGrant",
+  "supportAccess.revoke": "auditSupportAccessRevoke",
+  "supportAccess.issue": "auditSupportAccessIssue",
+  "supportAccess.start": "auditSupportAccessStart",
+  "supportAccess.end": "auditSupportAccessEnd",
+  "supportAccess.view": "auditSupportAccessView",
+  "supportAccess.denied": "auditSupportAccessDenied",
+  "supportAccess.export": "auditSupportAccessExport",
 } as const;
 
 export type AuditActionKey = (typeof AUDIT_ACTION_KEYS)[keyof typeof AUDIT_ACTION_KEYS];
@@ -295,6 +303,14 @@ export const AUDIT_GROUPS = {
     "platform.supportReply",
     "platform.supportNote",
     "platform.supportAutoResolve",
+    "supportAccess.grant",
+    "supportAccess.revoke",
+    "supportAccess.issue",
+    "supportAccess.start",
+    "supportAccess.end",
+    "supportAccess.view",
+    "supportAccess.denied",
+    "supportAccess.export",
   ],
   billing: [
     "platform.invoiceCreate",

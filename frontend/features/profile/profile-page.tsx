@@ -1,7 +1,20 @@
 "use client";
 
 import { HelpdeskLinkCard } from "@/features/helpdesk/helpdesk-page";
-import { ArrowUpRight, CircleAlert, CircleCheck, Grid3x3, Info, KeyRound, Monitor, Moon, Pencil, Smartphone, Sun } from "lucide-react";
+import {
+  ArrowUpRight,
+  CircleAlert,
+  CircleCheck,
+  Grid3x3,
+  Info,
+  KeyRound,
+  LifeBuoy,
+  Monitor,
+  Moon,
+  Pencil,
+  Smartphone,
+  Sun,
+} from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -515,6 +528,12 @@ function SessionsCard() {
                     {d.os ?? t("unknownDevice")}
                     {s.current ? (
                       <span className="rounded-md bg-primary-soft px-1.5 text-caption font-medium text-primary">{t("thisDevice")}</span>
+                    ) : null}
+                    {s.support ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-warning-bg px-1.5 text-caption font-medium text-warning">
+                        <LifeBuoy size={12} strokeWidth={1.5} aria-hidden />
+                        {t("support")}
+                      </span>
                     ) : null}
                   </span>
                   <span className="truncate text-caption text-text-secondary">
