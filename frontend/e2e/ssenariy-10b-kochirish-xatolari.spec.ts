@@ -110,6 +110,24 @@ test("Shtrix-kod Excel’da SON boʻlsa (oddiy holat) — mahsulot va qoldiq ko�
   await c.dispose();
 });
 
+test("Uzilmaydigan boʻsh joyli raqam (U+00A0 — 100+ oʻzi shunday koʻrsatadi, ruscha Excel ham): tannarx va soni oʻqiladi", async () => {
+  const c = await ceo();
+  const wh = await warehouse(c, "Zz-10b boʻsh joy");
+  const barcode = ean13("478009110009");
+  const f = book(
+    "bosh-joy.xlsx",
+    [product("", "Zz-10b Boʻsh joy", barcode)],
+    [goods(wh, { barcode, batch: "NB-1", cost: "12\u00a0500,50", qty: "1\u00a0200" })],
+  );
+  const run = await check(c, [f], PRODUCTS, DATE);
+  expect(
+    run.opening.flatMap((o) => o.errors),
+    "«12 500,50» — toʻgʻri summa",
+  ).toEqual([]);
+  expect(run.opening[0].sections[0].amount, "1 200 × 12 500,50").toBe("15000600.00");
+  await c.dispose();
+});
+
 test("SmartUp kodi (8 xonali emas): «tekshirish toza» boʻlsa, qoʻllash ham oʻtadi", async () => {
   const c = await ceo();
   const wh = await warehouse(c, "Zz-10b SmartUp kodi");

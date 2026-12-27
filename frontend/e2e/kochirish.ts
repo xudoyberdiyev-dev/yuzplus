@@ -141,7 +141,7 @@ export function plain(c: bigint): string {
   return `${c < 0n ? "-" : ""}${a / 100n}.${(a % 100n).toString().padStart(2, "0")}`;
 }
 
-/** Odamlar Excel’ga summani har xil yozadi: 0 — «1 234,56» (U+00A0), 1 — «1234.56», 2 — «1.234,56», 3 — «1,234.56», 4 — son. */
+/** Odamlar Excel’ga summani har xil yozadi: 0 — «1 234,56» (oddiy boʻsh joy; U+00A0 — 10b da), 1 — «1234.56», 2 — «1.234,56», 3 — «1,234.56», 4 — son. */
 export function typed(c: bigint, style: number): CellValue {
   const a = c < 0n ? -c : c;
   const sign = c < 0n ? "-" : "";
@@ -149,7 +149,7 @@ export function typed(c: bigint, style: number): CellValue {
   const group = (sep: string) => (a / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, sep);
   switch (style % 5) {
     case 0:
-      return `${sign}${group("\u00a0")},${frac}`;
+      return `${sign}${group(" ")},${frac}`;
     case 1:
       return plain(c);
     case 2:
