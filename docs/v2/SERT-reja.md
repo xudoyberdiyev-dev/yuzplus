@@ -1,5 +1,7 @@
 # SERT — «Sertifikatlar» (API shartnomasi va qoidalar)
 
+**Holat (27.12):** backend va OpenAPI tayyor (V206), testlar: `CertificateIT`, `CertificatesTest`, `TenantIsolationIT`; ekran — B oqim (`ish/b-sertifikat-ui`).
+
 Talab: `PLAN.md` → SERT; namuna: `design/sertifikat/1-royxat.png`, `2-yuklash.png`. Backend: `inventory/certificate/`, V206.
 
 **Yopiq/ochiq:** hamma endpoint `new_features` kaliti VA `mod_pharma` moduli yoqilganda ishlaydi (aks holda 403 `feature.off` / `module.off`).
