@@ -82,9 +82,12 @@ export function CompanyCardScreen({ id }: { id: number }) {
   const current: Tab = tab === "billing" && !canBilling ? "overview" : tab;
 
   return (
-    <PlatformPage login={me.data?.login} active="companies">
+    <PlatformPage login={me.data?.login} active="companies" title={c?.name}>
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
-        <Link href="/admin" className="inline-flex w-fit items-center gap-[6px] text-table font-semibold text-link hover:underline">
+        <Link
+          href="/admin/companies"
+          className="inline-flex w-fit items-center gap-[6px] text-table font-semibold text-link hover:underline"
+        >
           <Icon icon={ArrowLeft} size={16} />
           {t("toCompanies")}
         </Link>

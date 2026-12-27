@@ -84,3 +84,12 @@ describe("SA1 kompaniyalar roʻyxati: rol ruxsatlari boʻyicha tugmalar", () => 
     expect(screen.queryByRole("button", { name: "Yoqish" })).not.toBeInTheDocument();
   });
 });
+
+describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
+  it("boshlangʻich qidiruv roʻyxatni filtrlaydi", () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen initialQuery="Shifo" />);
+    expect(screen.getByText("Shifo-Nur Farm")).toBeInTheDocument();
+    expect(screen.queryByText("Asosiy kompaniya")).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { navItemOf, platformNav, readCollapsed, SIDEBAR_STORAGE, writeCollapsed } from "./platform-nav";
+
+describe("SA-KARKAS chap menyu: rol ruxsatlari boʻyicha", () => {
+  it("me yuklanmagan — menyu boʻsh", () => {
+    expect(platformNav(undefined)).toEqual([]);
+  });
+  it("Egasi — barcha guruhlar tartibda", () => {
+    const all = ["home.view", "companies.view", "support.work", "billing.view", "audit.view", "staff.manage", "settings.manage"];
+    const groups = platformNav({ permissions: all });
+    expect(groups.map((g) => g.title)).toEqual([null, "navGroupClients", "navGroupFinance", "navGroupSystem", "navGroupAdmin"]);
+    expect(groups.flatMap((g) => g.items.map((i) => i.href))).toEqual([
+      "/admin",
+      "/admin/companies",
+      "/admin/support",
+      "/admin/billing",
+      "/admin/audit",
+      "/admin/staff",
+      "/admin/settings/announcements",
+    ]);
+  });
+  it("Qoʻllab-quvvatlash — Moliya, Tizim va Boshqaruv guruhlari yoʻq", () => {
+    const groups = platformNav({ permissions: ["home.view", "companies.view", "support.work", "system.health"] });
+    expect(groups.map((g) => g.title)).toEqual([null, "navGroupClients"]);
+  });
+  it("breadcrumb uchun boʻlim bandi", () => {
+    expect(navItemOf("billing")?.label).toBe("navBilling");
+  });
+});
+
+describe("yigʻilgan holat localStorage’da", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.removeItem(SIDEBAR_STORAGE);
+  });
+  it("yozish va oʻqish", () => {
+    writeCollapsed(true);
+    expect(window.localStorage.getItem(SIDEBAR_STORAGE)).toBe("1");
+    expect(readCollapsed()).toBe(true);
+    writeCollapsed(false);
+    expect(readCollapsed()).toBe(false);
+  });
+  it("localStorage ishlamasa — xato chiqmaydi, holat xotirada", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    expect(() => writeCollapsed(true)).not.toThrow();
+    expect(readCollapsed()).toBe(true);
+  });
+});
