@@ -214,12 +214,29 @@ const month = (iso: string) => iso.slice(0, 7);
 const report = (a: Api, m: string) => a.get<Report>(`/api/shortages/cash?month=${m}`);
 
 let FLAG0 = false;
+let flagRead = false;
+
+test.afterAll(async () => {
+  // Yiqilsa ham: kalit ssenariydan oldingi holatiga (keyingi spec’lar eski koʻrinishni kutadi). Xato asl xatoni koʻmmasin — faqat log.
+  if (!flagRead) return;
+  try {
+    const c = await ceo();
+    try {
+      await setFlag(c, FLAG0);
+    } finally {
+      await c.dispose();
+    }
+  } catch (e) {
+    console.warn("ssenariy-9 afterAll: kalit tiklanmadi —", e);
+  }
+});
 
 // =====================================================================================================================
 
 test("Tayyorlov (CEO, API): ikki kassa, bank, ikki kassir; kassirlarning birinchi kirishi (UI)", async ({ page }) => {
   const c = await ceo();
   FLAG0 = await flag(c);
+  flagRead = true;
   expect(await threshold(c), "standart chegara 2 000 000 — ssenariy raqamlari shunga moslangan").toBe(IO_EQ);
   const branches = await c.get<{ id: number; name: string }[]>("/api/branches");
   const branch = branches.find((b) => /Toshkent/.test(b.name))!.id;
@@ -258,7 +275,7 @@ test("K1, D−2: kirim «1 000 000,50» → kam sanaladi (ikki parallel yopish �
   const c = await ceo();
   const { k1 } = await ids(c);
   await kirim(cs, c, k1, "1 000 000,50", D2);
-  const body = { accountId: k1, closeDate: D2, denominations: [], coins: "987654.25", note: "Ssenariy-9: D−2 kam" };
+  const body = { accountId: k1, closeDate: D2, denominations: [], coins: "987 654,25", note: "Ssenariy-9: D−2 kam" };
   const [r1, r2] = await Promise.all([cs.raw("/api/cash-close", body), cs.raw("/api/cash-close", body)]);
   const ok = [r1, r2].filter((r) => r.status === 201);
   expect(ok, `bittasi oʻtadi: ${r1.status} ${r1.body} | ${r2.status} ${r2.body}`).toHaveLength(1);
