@@ -410,9 +410,13 @@ class ProductExcelIT {
                 assertThat(r.getResponse().getContentAsString()).contains("product.importInProgress");
                 assertThat((System.nanoTime() - t0) / 1_000_000L).isLessThan(2_000L);
             }
-            // Import ustasi (tekshirish ham, yaratish ham) — xuddi shu bayroq: darhol 409
+            // Import ustasi: yaratish — xuddi shu bayroq (darhol 409); tekshirish (apply=false) bayroqni egallamaydi — oʻtadi
             String body = "{\"rows\":[{\"row\":1,\"values\":{\"name\":\"Usta " + tag + "\"}}]}";
-            for (String apply : new String[] {"false", "true"}) {
+            mvc.perform(post("/api/products/import/check").param("apply", "false").contentType(MediaType.APPLICATION_JSON)
+                            .content(body).with(csrf()).cookie(purchaser))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.applied").value(false));
+            for (String apply : new String[] {"true"}) {
                 long t0 = System.nanoTime();
                 MvcResult r = mvc.perform(post("/api/products/import/check").param("apply", apply).contentType(MediaType.APPLICATION_JSON)
                                 .content(body).with(csrf()).cookie(purchaser))
