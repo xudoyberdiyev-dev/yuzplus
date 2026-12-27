@@ -784,9 +784,7 @@ test("SOLISHTIRISH (API, tiyinigacha): qoldiq = jurnal = fayl − sotuv; BQ beko
  * bosilganda muharrirdagi ESKI qatorlar oʻtkazilardi (1201 oʻrniga 1200). Endi import qoʻllangach muharrir serverdan yangilanadi
  * (`opening-drawer.tsx`). Test shu xato qaytsa yiqiladi: qoralama → a.xlsx (1200) → a.xlsx (1201) → «Oʻtkazish» → 1201.
  */
-test("Tekshiruv: tuzatilgan faylni SHU NOM bilan qayta yuklab, UI da «Oʻtkazish» — fayldagi raqamlar oʻtishi kerak", async ({
-  page,
-}) => {
+test("Tekshiruv: tuzatilgan faylni SHU NOM bilan qayta yuklab, UI da «Oʻtkazish» — fayldagi raqamlar oʻtishi kerak", async ({ page }) => {
   test.setTimeout(120_000);
   const c = await ceo();
   const i = await ids(c);

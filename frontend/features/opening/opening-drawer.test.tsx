@@ -143,4 +143,45 @@ describe("BQ hujjati — shu nom va shu qator soni bilan qayta yuklash", () => {
     expect(sent).toEqual([1201, 300, 50]);
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/api/opening-balances/{id}/post", expect.anything()));
   });
+
+  it("import qoʻllangach hujjatni yangilab boʻlmasa — dialog yopilmaydi, xato koʻrsatiladi, qayta yangilash ishlaydi", async () => {
+    let server = docOf([1200, 300, 50]);
+    let failGet = false;
+    h.get.mockImplementation((url: string) => {
+      if (url === "/api/opening-balances/{id}") return failGet ? Promise.reject(new Error("tarmoq")) : Promise.resolve(server);
+      return Promise.resolve([]);
+    });
+    h.post.mockImplementation((url: string, init: { params: { query?: { apply?: boolean } } }) => {
+      if (url === "/api/opening-balances/{id}/import") {
+        if (init.params.query?.apply) {
+          server = docOf([1201, 300, 50]);
+          failGet = true;
+          return Promise.resolve({ applied: true, rows: 3, errors: [] });
+        }
+        return Promise.resolve({ applied: false, rows: 3, errors: [] });
+      }
+      return Promise.reject(new Error(url));
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderIntl(
+      <QueryClientProvider client={qc}>
+        <OpeningDocPage id={5} />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Excelʼdan yuklash/ }));
+    const dialog = await screen.findByRole("dialog");
+    const input = dialog.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["x"], "zz13-b.xlsx")] } });
+    await user.click(within(dialog).getByRole("button", { name: "Faylni tekshirish" }));
+    await user.click(await within(dialog).findByRole("button", { name: "3 ta qatorni yuklash" }));
+
+    expect(await within(dialog).findByText("Fayl yuklandi, lekin hujjat yangilanmadi")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    failGet = false;
+    await user.click(within(dialog).getByRole("button", { name: "Qayta yangilash" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
 });
