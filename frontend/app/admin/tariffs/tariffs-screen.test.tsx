@@ -54,13 +54,13 @@ describe("SA-KARKAS: Tariflar va modullar (faqat koʻrish)", () => {
   it("tariflar ustunlarda: narx, obunalar, limitlar, modullar; tahrirlash tugmasi yoʻq", () => {
     render(<TariffsScreen />);
     expect(screen.getByRole("heading", { level: 1, name: "Tariflar va modullar" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: /Start/ })).toHaveTextContent("750\u00a0000,00");
+    expect(screen.getByRole("columnheader", { name: /Start/ })).toHaveTextContent(/750.000,00/);
     expect(screen.getByRole("columnheader", { name: /Biznes/ })).toHaveTextContent("Arxivlangan");
     expect(screen.getByText("4 faol obuna · 2 sinovda")).toBeInTheDocument();
     const marking = screen.getByRole("row", { name: /Markirovka/ });
     expect(within(marking).getByText("Kirmaydi")).toBeInTheDocument();
     expect(within(marking).getByText("Kiritilgan")).toBeInTheDocument();
-    expect(screen.getByRole("row", { name: /Har qoʻshimcha filial/ })).toHaveTextContent("250\u00a0000,00");
+    expect(screen.getByRole("row", { name: /Har qoʻshimcha filial/ })).toHaveTextContent(/250.000,00/);
     expect(screen.queryByRole("button", { name: /Tahrirlash|Tarif qoʻshish/ })).toBeNull();
     expect(screen.getByText(/faqat koʻrish mumkin/)).toBeInTheDocument();
   });

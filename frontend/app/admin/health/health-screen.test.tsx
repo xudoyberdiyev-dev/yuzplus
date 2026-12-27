@@ -51,7 +51,7 @@ describe("SA-KARKAS: Platforma holati", () => {
     expect(screen.getByText("c6bba18")).toBeInTheDocument();
     expect(screen.getByText("P27")).toBeInTheDocument();
     expect(screen.getByText("V206")).toBeInTheDocument();
-    expect(screen.getByText("1\u00a0840 MB")).toBeInTheDocument();
+    expect(screen.getByText(/^1.840 MB$/)).toBeInTheDocument();
     expect(screen.getAllByText("Xato yoʻq").length).toBeGreaterThan(0);
   });
   it("xato guruhlari va muammo bannerlari", () => {

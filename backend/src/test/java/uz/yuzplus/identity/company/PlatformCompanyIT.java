@@ -236,8 +236,21 @@ class PlatformCompanyIT {
                 ON CONFLICT DO NOTHING""").param("l", login).param("h", encoder.encode(PASSWORD)).update();
     }
 
+    /** Seanslar test metodlari orasida qayta ishlatiladi (bir xil TOTP kodi bilan qayta ulash rad etiladi). */
+    private static final java.util.Map<String, Cookie> SESSIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Birinchi kirish: ilovani ulash (SETUP → tasdiqlash). */
     private Cookie enroll(String login) throws Exception {
+        Cookie known = SESSIONS.get(login);
+        if (known != null) {
+            return known;
+        }
+        Cookie made = enrollNew(login);
+        SESSIONS.put(login, made);
+        return made;
+    }
+
+    private Cookie enrollNew(String login) throws Exception {
         // ilovani ulashga bir martalik ruxsat (Egasi 2FA’ni qayta oʻrnatgandek)
         jdbc.sql("""
                 INSERT INTO platform.platform_audit (account_id, action, details)

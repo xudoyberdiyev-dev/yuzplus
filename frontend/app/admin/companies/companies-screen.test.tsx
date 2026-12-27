@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { CompaniesScreen } from "./companies-screen";
 
 const state: { permissions: string[]; tariffsEnabled: boolean[] } = { permissions: [], tariffsEnabled: [] };
 
+const sortCalls: unknown[] = [];
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/features/platform/platform-shell", () => ({ PlatformPage: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 
@@ -40,7 +41,10 @@ vi.mock("@/features/platform/api", async (orig) => {
   return {
     ...real,
     usePlatformMe: () => ({ isSuccess: true, isError: false, data: { login: "xodim", permissions: state.permissions } }),
-    useCompanies: () => ({ isSuccess: true, isError: false, data: { companies: rows, secondLayer: true } }),
+    useCompanies: (_enabled: boolean, sort?: unknown) => {
+      sortCalls.push(sort ?? null);
+      return { isSuccess: true, isError: false, data: { companies: rows, secondLayer: true } };
+    },
     useTariffs: (enabled: boolean) => {
       state.tariffsEnabled.push(enabled);
       return {
@@ -141,7 +145,7 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     state.permissions = ["companies.view", "tariffs.view"];
     render(<CompaniesScreen />);
     await userEvent.click(screen.getByRole("button", { name: "Filtr qoʻshish" }));
-    await userEvent.click(screen.getByRole("button", { name: "Tarif" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Tarif" }));
     await userEvent.click(screen.getByRole("radio", { name: "Biznes" }));
     expect(screen.queryByText("Asosiy kompaniya")).not.toBeInTheDocument();
     expect(screen.getByTestId("applied-filters")).toHaveTextContent("Tarif:Biznes");
@@ -153,7 +157,23 @@ describe("SA-KARKAS: ustki qidiruvdan kelgan ?q=", () => {
     state.permissions = ["companies.view"];
     render(<CompaniesScreen />);
     await userEvent.click(screen.getByRole("button", { name: "Filtr qoʻshish" }));
-    expect(screen.getByRole("button", { name: "Soha" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tarif" })).not.toBeInTheDocument();
+    const menu = screen.getByRole("dialog");
+    expect(within(menu).getByRole("button", { name: "Soha" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: "Tarif" })).not.toBeInTheDocument();
+  });
+
+  it("ustun sarlavhasi bosilsa — serverdan saralangan roʻyxat soʻraladi (oʻsish → kamayish → standart)", async () => {
+    state.permissions = ["companies.view"];
+    render(<CompaniesScreen />);
+    const header = screen.getByRole("columnheader", { name: "Nomi" });
+    expect(header).toHaveAttribute("aria-sort", "none");
+    await userEvent.click(within(header).getByRole("button", { name: "Nomi" }));
+    expect(sortCalls.at(-1)).toEqual({ key: "name", dir: "asc" });
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+    await userEvent.click(within(header).getByRole("button", { name: "Nomi" }));
+    expect(sortCalls.at(-1)).toEqual({ key: "name", dir: "desc" });
+    await userEvent.click(within(header).getByRole("button", { name: "Nomi" }));
+    expect(sortCalls.at(-1)).toBeNull();
+    expect(within(screen.getByRole("columnheader", { name: "Keyingi toʻlov" })).queryByRole("button")).toBeNull();
   });
 });
