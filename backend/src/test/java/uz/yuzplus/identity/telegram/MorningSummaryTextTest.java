@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import uz.yuzplus.reporting.moneyalert.MoneyAlerts;
 
 /** TK-10: ertalabki xulosa matni — pul formati (minglar U+00A0), boʻsh kun, tugagan tovarlar roʻyxati, filial doirasi. */
 class MorningSummaryTextTest {
@@ -66,5 +68,51 @@ class MorningSummaryTextTest {
         String t = MorningSummaryText.render(digest(3, "900", "100", null, 7, List.of(), null, 0, 0, 0));
         assertThat(t).doesNotContain("qarz").doesNotContain("ta mijoz");
         assertThat(MorningSummaryText.render(digest(3, "900", "100", "0", 0, List.of(), null, 0, 0, 0))).contains("Muddati oʻtgan qarz yoʻq");
+    }
+
+    private static MorningSummaryText.Digest withMoney(String scope, MoneyAlerts.NewSummary money) {
+        return new MorningSummaryText.Digest(DAY, scope, 0, BigDecimal.ZERO, BigDecimal.ZERO, null, 0, List.of(), 0, 0, 0, money);
+    }
+
+    @Test
+    void moneySectionCountsTopAndFormat() {
+        var top = List.of(
+                new MoneyAlerts.TopAlert("DEBT_OVERDUE", "Toshkent", new BigDecimal("12500000.00"), 45, null, "BY-TSH-000123"),
+                new MoneyAlerts.TopAlert("CASH_UNHANDED", "Samarqand", new BigDecimal("3400000.50"), 3, null, null),
+                new MoneyAlerts.TopAlert("BIG_DISCOUNT", "Toshkent", new BigDecimal("150000.00"), null, "12.5", "BY-TSH-000200"),
+                new MoneyAlerts.TopAlert("PRICE_OFF", "Toshkent", null, null, "8", "BY-TSH-000201"));
+        var m = new MoneyAlerts.NewSummary(Map.of("DEBT_OVERDUE", 3, "CASH_UNHANDED", 1, "BIG_DISCOUNT", 1, "PRICE_OFF", 2), 7, top);
+        String t = MorningSummaryText.render(withMoney("Barcha filiallar", m));
+        assertThat(t).contains("\n\n⚠️ Pul nazorati: 7 ta yangi ogohlantirish\n"
+                + "Toʻlamaslik xavfi — 3, Topshirilmagan naqd — 1, Katta chegirma — 1, Notoʻgʻri narx — 2\n"
+                + "Eng kattalari:\n"
+                + "1. Toʻlamaslik xavfi — 12\u00A0500\u00A0000,00 soʻm · 45 kun · BY-TSH-000123 · Toshkent\n"
+                + "2. Topshirilmagan naqd — 3\u00A0400\u00A0000,50 soʻm · 3 kun · Samarqand\n"
+                + "3. Katta chegirma — 150\u00A0000,00 soʻm · 12,5 % · BY-TSH-000200 · Toshkent\n"
+                + "4. Notoʻgʻri narx · 8 % · BY-TSH-000201 · Toshkent");
+        // filial doirasida — filial nomi har qatorda takrorlanmaydi
+        String own = MorningSummaryText.render(withMoney("Filial: Toshkent", m));
+        assertThat(own).contains("1. Toʻlamaslik xavfi — 12\u00A0500\u00A0000,00 soʻm · 45 kun · BY-TSH-000123\n");
+    }
+
+    @Test
+    void moneySectionEmptyZeroKindsHiddenAndAbsent() {
+        assertThat(MorningSummaryText.render(withMoney(null, new MoneyAlerts.NewSummary(Map.of("DEBT_OVERDUE", 0), 0, List.of()))))
+                .endsWith("\n\n⚠️ Pul nazorati: yangi ogohlantirish yoʻq");
+        var one = new MoneyAlerts.NewSummary(Map.of("DEBT_OVERDUE", 0, "PRICE_OFF", 1), 1,
+                List.of(new MoneyAlerts.TopAlert("PRICE_OFF", "A", new BigDecimal("1000"), null, "5", null)));
+        assertThat(MorningSummaryText.render(withMoney(null, one))).contains("\nNotoʻgʻri narx — 1\n").doesNotContain("Toʻlamaslik");
+        // boʻlim yoʻq (ruxsat yoʻq yoki kalit oʻchiq)
+        assertThat(MorningSummaryText.render(withMoney(null, null))).doesNotContain("Pul nazorati");
+    }
+
+    @Test
+    void moneySectionShowsAtMostFive() {
+        List<MoneyAlerts.TopAlert> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            many.add(new MoneyAlerts.TopAlert("BIG_DISCOUNT", "A", new BigDecimal(1000 - i), null, "20", null));
+        }
+        String t = MorningSummaryText.render(withMoney(null, new MoneyAlerts.NewSummary(Map.of("BIG_DISCOUNT", 7), 7, many)));
+        assertThat(t).contains("\n5. Katta chegirma").doesNotContain("\n6. ");
     }
 }

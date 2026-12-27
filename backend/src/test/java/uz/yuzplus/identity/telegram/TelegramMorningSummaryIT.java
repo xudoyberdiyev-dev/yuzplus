@@ -538,4 +538,99 @@ class TelegramMorningSummaryIT {
                 .param("n", "SP-TX-" + product).param("at", java.sql.Timestamp.from(tashkent.atZone(TASHKENT).toInstant())).update();
         return product;
     }
+
+    private void newFeatures(boolean on) {
+        jdbc.sql("UPDATE company_feature SET enabled = :on WHERE key = 'new_features'").param("on", on).update();
+    }
+
+    private void alert(long branch, String kind, String subjectType, String amount, Integer days, String pct, String doc, Long seenBy) {
+        jdbc.sql("""
+                INSERT INTO money_alert (branch_id, kind, subject_type, subject_id, ref_key, amount, days, pct, doc_number, seen_at, seen_by)
+                VALUES (:b, :k, :st, :s, :r, CAST(:a AS NUMERIC), :d, CAST(:p AS NUMERIC), :doc,
+                        CASE WHEN CAST(:by AS BIGINT) IS NULL THEN NULL ELSE now() END, :by)""")
+                .param("b", branch).param("k", kind).param("st", subjectType)
+                .param("s", 700_000_000L + ThreadLocalRandom.current().nextLong(99_999_999L))
+                .param("r", "tx:" + UUID.randomUUID()).param("a", amount).param("d", days).param("p", pct).param("doc", doc)
+                .param("by", seenBy).update();
+    }
+
+    /** Faqat {@code reports.view} + {@code alerts.money} li filial doirasidagi maxsus rol. */
+    private String moneyOwnRole() {
+        String code = reportsOnlyRole();
+        jdbc.sql("INSERT INTO role_permission (role_id, permission_key) SELECT id, 'alerts.money' FROM role WHERE code = :c").param("c", code)
+                .update();
+        return code;
+    }
+
+    /**
+     * AI2-3: ertalabki xulosadagi «Pul nazorati» boʻlimi — faqat {@code alerts.money} bilan, filial doirasida (filial roli faqat oʻz
+     * filialini koʻradi), koʻrilganlari kirmaydi, summalar aniq; «Yangi imkoniyatlar» oʻchiq — boʻlim yoʻq.
+     */
+    @Test
+    void moneyAlertsSectionScopePermissionAndFlag() throws Exception {
+        Place a = place();
+        Place b = place();
+        Emp director = employee("DIRECTOR", null, true);
+        Emp own = employee(moneyOwnRole(), a.branchId(), true);
+        Emp manager = employee("BRANCH_MANAGER", a.branchId(), true);
+        recipient(director.id());
+        recipient(own.id());
+        recipient(manager.id());
+        alert(a.branchId(), "DEBT_OVERDUE", "CUSTOMER", "5123456.78", 12, null, "BY-TX-A1", null);
+        alert(a.branchId(), "BIG_DISCOUNT", "ORDER", "250000.50", null, "15.5", "BY-TX-A2", null);
+        alert(a.branchId(), "PRICE_OFF", "ORDER", "99999999.99", null, "40", "BY-TX-SEEN", director.id());
+        alert(b.branchId(), "CASH_UNHANDED", "DRIVER", "7777777.77", 3, null, null, null);
+        setting("telegramMorningOn", 1);
+        int y = 2042 + ThreadLocalRandom.current().nextInt(50);
+        LocalDate dayOn = LocalDate.of(y, 5, 10);
+        LocalDate dayOff = LocalDate.of(y, 5, 11);
+        jdbc.sql("DELETE FROM telegram_morning_sent WHERE report_date IN (:a, :b)")
+                .param("a", java.sql.Date.valueOf(dayOn)).param("b", java.sql.Date.valueOf(dayOff)).update();
+
+        newFeatures(true);
+        try {
+            // filial doirasi: faqat oʻz filialining koʻrilmagan ogohlantirishlari, summa boʻyicha kamayish tartibida, aniq qiymatlar
+            var sa = morning.moneySection(a.branchId());
+            assertThat(sa).isNotNull();
+            assertThat(sa.total()).isEqualTo(2);
+            assertThat(sa.byKind()).containsEntry("DEBT_OVERDUE", 1).containsEntry("BIG_DISCOUNT", 1).containsEntry("PRICE_OFF", 0)
+                    .containsEntry("CASH_UNHANDED", 0);
+            assertThat(sa.top()).extracting(t -> t.amount().toPlainString()).containsExactly("5123456.78", "250000.50");
+            assertThat(sa.top().getFirst().days()).isEqualTo(12);
+            assertThat(sa.top().get(1).pct()).isEqualTo("15.5");
+            var sb = morning.moneySection(b.branchId());
+            assertThat(sb.total()).isEqualTo(1);
+            assertThat(sb.top()).extracting(t -> t.amount().toPlainString()).containsExactly("7777777.77");
+            // kompaniya doirasi — ikkala filial (boshqa testlarning yozuvlari ham boʻlishi mumkin, shuning uchun kamida)
+            var all = morning.moneySection(null);
+            assertThat(all.total()).isGreaterThanOrEqualTo(3);
+            assertThat(all.byKind().get("CASH_UNHANDED")).isGreaterThanOrEqualTo(1);
+
+            assertThat(morning.sendIfDue(dayOn.plusDays(1).atTime(23, 59))).isEqualTo(3);
+            String ownText = onlyOne(morningTexts(own.id()));
+            assertThat(ownText).contains("Filial: " + a.name())
+                    .contains("⚠️ Pul nazorati: 2 ta yangi ogohlantirish")
+                    .contains("Toʻlamaslik xavfi — 1, Katta chegirma — 1")
+                    .contains("1. Toʻlamaslik xavfi — 5\u00A0123\u00A0456,78 soʻm · 12 kun · BY-TX-A1")
+                    .contains("2. Katta chegirma — 250\u00A0000,50 soʻm · 15,5 % · BY-TX-A2")
+                    .doesNotContain("7\u00A0777\u00A0777,77").doesNotContain("BY-TX-SEEN").doesNotContain(b.name());
+            assertThat(onlyOne(morningTexts(director.id()))).contains("Barcha filiallar").contains("⚠️ Pul nazorati: ");
+            // ruxsatsiz (BRANCH_MANAGER — alerts.money yoʻq) — boʻlim yoʻq
+            assertThat(onlyOne(morningTexts(manager.id()))).doesNotContain("Pul nazorati");
+        } finally {
+            newFeatures(false);
+        }
+
+        // «Yangi imkoniyatlar» oʻchiq — boʻlim hech kimga chiqmaydi
+        assertThat(morning.moneySection(a.branchId())).isNull();
+        org.mockito.Mockito.clearInvocations(bot);
+        assertThat(morning.sendIfDue(dayOff.plusDays(1).atTime(23, 59))).isEqualTo(3);
+        assertThat(onlyOne(morningTexts(director.id()))).doesNotContain("Pul nazorati");
+        assertThat(onlyOne(morningTexts(own.id()))).doesNotContain("Pul nazorati");
+    }
+
+    private static String onlyOne(List<String> texts) {
+        assertThat(texts).hasSize(1);
+        return texts.getFirst();
+    }
 }
