@@ -4,7 +4,7 @@ import { Building2, CircleCheck, CirclePause, Inbox, Lock, MessageSquareText, Pl
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -74,8 +74,8 @@ export function SupportScreen() {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
-  // «bugun» — bir marta (sof render); roʻyxatdagi qisqa vaqt uchun
-  const [today] = useState(() => formatDate(new Date()));
+  // «bugun» — roʻyxatdagi qisqa vaqt uchun; har daqiqada yangilanadi (yarim tundan keyin kecha «24.11» koʻrinishiga oʻtsin)
+  const today = useToday();
   const list = useSupportTickets(
     { segment, status: status ?? undefined, priority: priority ?? undefined, q: q.trim() || undefined },
     me.isSuccess && canWork,
@@ -220,6 +220,16 @@ function SlaBadge({ row }: { row: Pick<SupportTicketRow, "sla" | "slaMinutes"> }
   );
 }
 
+/** Bugungi sana (Asia/Tashkent, «27.12.2026»); daqiqada bir tekshiriladi, oʻzgarsa — qayta render. */
+function useToday(): string {
+  const [today, setToday] = useState(() => formatDate(new Date()));
+  useEffect(() => {
+    const id = window.setInterval(() => setToday(formatDate(new Date())), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return today;
+}
+
 /** Dizayn: ixcham segment tugmalari (360 px ustunga sigʻadi); semantika — tablar. */
 function Segments({
   label,
@@ -232,16 +242,32 @@ function Segments({
   value: SupportSegment;
   onChange: (k: SupportSegment) => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Tablar klaviaturasi (components/ui/tabs.tsx bilan bir xil): ←/→, Home/End; fokus faqat tanlangan tabda (roving tabIndex)
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const i = items.findIndex((it) => it.key === value);
+    let next: SupportSegment | undefined;
+    if (e.key === "ArrowRight") next = items[(i + 1) % items.length]?.key;
+    else if (e.key === "ArrowLeft") next = items[(i - 1 + items.length) % items.length]?.key;
+    else if (e.key === "Home") next = items[0]?.key;
+    else if (e.key === "End") next = items[items.length - 1]?.key;
+    if (!next) return;
+    e.preventDefault();
+    onChange(next);
+    ref.current?.querySelector<HTMLButtonElement>(`[data-key="${next}"]`)?.focus();
+  }
   return (
-    <div role="tablist" aria-label={label} className="flex gap-[2px] rounded-control bg-background p-[2px]">
+    <div ref={ref} role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-[2px] rounded-control bg-background p-[2px]">
       {items.map((it) => {
         const on = it.key === value;
         return (
           <button
             key={it.key}
+            data-key={it.key}
             type="button"
             role="tab"
             aria-selected={on}
+            tabIndex={on ? 0 : -1}
             onClick={() => onChange(it.key)}
             className={cn(
               "flex flex-auto items-center justify-center gap-[4px] whitespace-nowrap rounded-control px-[6px] py-[6px] text-caption",

@@ -1,7 +1,7 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderIntl as render } from "@/test/render";
 import type { SupportTicketRow } from "@/features/platform/support-api";
 import { SupportScreen } from "./support-screen";
@@ -74,5 +74,36 @@ describe("SA-KARKAS 3: murojaat oʻng paneli", () => {
     expect(screen.getByRole("tab", { name: /Barchasi/ })).toHaveAttribute("aria-selected", "true");
     // 25.11.2026 — bugun emas: «25.11»
     expect(screen.getByTitle("25.11.2026, 15:58")).toHaveTextContent(/^25\.11$/);
+  });
+
+  it("segmentlar: ←/→ va Home/End, fokus faqat tanlangan tabda", async () => {
+    render(<SupportScreen />);
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((x) => x.tabIndex)).toEqual([-1, -1, 0]);
+    tabs[2].focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab")[0]).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getAllByRole("tab")[2]).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{End}");
+    expect(screen.getAllByRole("tab")[2]).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("roʻyxatdagi qisqa vaqt yarim tunda yangilanadi", () => {
+  afterEach(() => vi.useRealTimers());
+  it("23:59 da «15:58», yarim tundan keyin — «25.11»", () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(new Date("2026-11-25T18:59:30Z")); // Toshkent: 25.11.2026 23:59:30
+    render(<SupportScreen />);
+    const stamp = screen.getByTitle("25.11.2026, 15:58");
+    expect(stamp).toHaveTextContent(/^15:58$/);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(stamp).toHaveTextContent(/^25\.11$/);
   });
 });
