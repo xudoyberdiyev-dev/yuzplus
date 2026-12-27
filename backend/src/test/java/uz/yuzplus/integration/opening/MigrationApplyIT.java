@@ -809,6 +809,25 @@ class MigrationApplyIT {
     }
 
     /**
+     * Koʻchirish tranzaksiyasi katalog qadamidan keyin ombor / qoldiq / qarz yozadi ({@code FOR UPDATE} bilan kutishi mumkin):
+     * katalog importi tranzaksiya sozlamalarini ({@code lock_timeout}, {@code statement_timeout}) oʻzgartirmasligi kerak.
+     */
+    @Test
+    void catalogStepLeavesTransactionTimeoutsAtDefault() {
+        String tag = tag();
+        String statementBefore = jdbc.sql("SHOW statement_timeout").query(String.class).single();
+        tx.executeWithoutResult(st -> {
+            Map<String, String> v = Map.of("name", "KOʻCH vaqt " + tag, "classifier", "Paracetamol", "maker", "KOʻCH zavod " + tag,
+                    "cat", "KOʻCH toifa " + tag, "ikpu", IKPU, "farmId", "FV" + tag, "barcode", "KV" + tag);
+            uz.yuzplus.catalog.CatalogImport.Outcome o = catalog.products(List.of(new uz.yuzplus.catalog.CatalogImport.Row(1, v)));
+            assertThat(o.created()).isEqualTo(1);
+            assertThat(jdbc.sql("SHOW lock_timeout").query(String.class).single()).isEqualTo("0");
+            assertThat(jdbc.sql("SHOW statement_timeout").query(String.class).single()).isEqualTo(statementBefore);
+            st.setRollbackOnly();
+        });
+    }
+
+    /**
      * 10 000 yangi mahsulot bitta koʻchirishda (bitta tranzaksiya) qoʻllanadi: har qatorga advisory qulf olinmaydi (aks holda standart
      * {@code max_locks_per_transaction} bilan «out of shared memory»); saqlangan norm_name — Java normName bilan bir xil.
      */

@@ -797,21 +797,14 @@ public class Products {
      */
     private static final String NAME_SPACE_KEY = "hashtext('product-name-space')::bigint # yuzplus_lock_salt()";
 
-    /** Import tranzaksiyasida bitta qulfni kutish chegarasi ({@code SET LOCAL lock_timeout}). */
-    static final String IMPORT_LOCK_TIMEOUT = "5s";
-
-    /** Import tranzaksiyasida bitta soʻrov chegarasi ({@code SET LOCAL statement_timeout}). */
-    static final String IMPORT_STATEMENT_TIMEOUT = "120s";
-
     /**
      * Ommaviy import (katalog importi, koʻchirish ustasi, eski Excel importi): bitta eksklyuziv qulf (har qatorga emas) — fayl
-     * tekshiruvidan oldin, import tranzaksiyasida. Cheksiz kutmaydi: boshqa import qulfni ushlab tursa ≤ 5 s qayta urinib 409
-     * {@code product.importInProgress}. Tranzaksiyaga {@code SET LOCAL} bilan qulf va soʻrov chegaralari qoʻyiladi (faqat shu
-     * tranzaksiyada amal qiladi — ulanish hovuziga qaytgan ulanishga oʻtmaydi).
+     * tekshiruvidan oldin, import tranzaksiyasida. Cheksiz kutmaydi: boshqa import qulfni ushlab tursa ≤ 5 s qayta urinib
+     * ({@code pg_try_advisory_xact_lock}) 409 {@code product.importInProgress}. Tranzaksiya sozlamalari ({@code lock_timeout},
+     * {@code statement_timeout}) oʻzgartirilmaydi: koʻchirish ustasida shu tranzaksiya keyin ombor / qoldiq / qarz yozadi va
+     * {@code FOR UPDATE} bilan kutishi mumkin — chegara ularga tarqalmasin.
      */
     void lockNamesForImport() {
-        jdbc.sql("SELECT set_config('lock_timeout', :v, true)").param("v", IMPORT_LOCK_TIMEOUT).query(String.class).single();
-        jdbc.sql("SELECT set_config('statement_timeout', :v, true)").param("v", IMPORT_STATEMENT_TIMEOUT).query(String.class).single();
         awaitNameSpace("pg_try_advisory_xact_lock");
     }
 

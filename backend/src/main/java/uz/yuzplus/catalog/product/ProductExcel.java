@@ -10,6 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -33,6 +36,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 import uz.yuzplus.shared.excel.ExcelCells;
 import uz.yuzplus.shared.excel.ExcelText;
 import uz.yuzplus.shared.excel.ExcelUploadGuard;
+import uz.yuzplus.shared.tenant.TenantContext;
 import uz.yuzplus.shared.text.Texts;
 
 /**
@@ -163,15 +167,52 @@ class ProductExcel {
 
     // ===== Import =====
 
-    @Transactional
-    ImportResult importFile(InputStream in, boolean apply) {
+    /** Bir vaqtda kompaniyaga bitta eski Excel importi (koʻrib chiqish yoki qoʻllash) — kalit: kompaniya sxemasi. */
+    private static final ConcurrentHashMap<String, AtomicBoolean> RUNNING = new ConcurrentHashMap<>();
+
+    /**
+     * Eski Excel importi: {@code task} faqat shu kompaniyada boshqa eski import ketmayotgan boʻlsa bajariladi, aks holda darhol 409
+     * {@code product.importInProgress}. Tranzaksiyadan OLDIN chaqiriladi — band soʻrov ulanish olmaydi va navbatda osilmaydi.
+     */
+    static <T> T exclusive(Supplier<T> task) {
+        AtomicBoolean busy = RUNNING.computeIfAbsent(TenantContext.effective().schema(), k -> new AtomicBoolean());
+        if (!busy.compareAndSet(false, true)) {
+            throw YuzplusException.conflict("product.importInProgress");
+        }
+        try {
+            return task.get();
+        } finally {
+            busy.set(false);
+        }
+    }
+
+    /**
+     * Faylni oʻqish va hajm tekshiruvi — tranzaksiyadan TASHQARIDA: fayl tahlili va {@link ExcelUploadGuard} navbati paytida bazaga
+     * ulanish ushlanmaydi. Natija {@link #importRows} ga beriladi.
+     */
+    static List<Map<String, String>> parse(InputStream in) {
         List<Map<String, String>> rows = read(in);
         if (rows.size() > MAX_IMPORT_ROWS) {
             throw YuzplusException.badRequest("import.tooManyRows", MAX_IMPORT_ROWS);
         }
-        // Bitta eksklyuziv nomlar maydoni qulfi butun import uchun (har qatorga emas) — koʻchirish ustasi / katalog importi bilan bir xil
-        // tartib: shu qulf har qanday boshqa yozuvdan OLDIN. Koʻrib chiqishda ham olinadi: qatorlar yozilib, keyin bekor qilinadi.
-        products.lockNamesForImport();
+        return rows;
+    }
+
+    /**
+     * Tayyor qatorlarni tekshirish ({@code apply=false}) yoki yozish ({@code apply=true}), bitta tranzaksiyada.
+     * <p>Qoʻllash: bitta eksklyuziv nomlar maydoni qulfi butun import uchun (har qatorga emas) — koʻchirish ustasi / katalog importi
+     * bilan bir xil tartib: shu qulf har qanday boshqa yozuvdan OLDIN. Koʻrib chiqish eksklyuziv qulf OLMAYDI (yakka yaratishni
+     * bloklamasin): har qator yakka yaratishdagidek umumiy qulf bilan yoziladi va oxirida bekor qilinadi.
+     */
+    @Transactional
+    ImportResult importRows(List<Map<String, String>> rows, boolean apply) {
+        if (apply) {
+            products.lockNamesForImport();
+        } else {
+            // Umumiy qulf bir marta, qatorlardan oldin: import qoʻllanayotgan boʻlsa ≤ 5 s da 409 (har qatorda kutib qolmaydi);
+            // keyingi qatorlarda shu tranzaksiyadagi qulf darhol oʻtadi
+            products.lockNameSpaceShared();
+        }
         Map<String, Long> units = lookup("unit", true);
         Map<String, Long> manufacturers = lookup("manufacturer", false);
         Map<String, Long> categories = lookup("category", false);
@@ -246,7 +287,11 @@ class ProductExcel {
                         intOrNull(r.get("Min"), "Min"), intOrNull(r.get("Max"), "Max"), null, null, null, null, null, null, false,
                         products.defaultLocation(blank(r.get("Hudud"))), barcodes.isEmpty() ? "Excel import" : null, blank(r.get("MNN")));
                 checkFormats(req);
-                products.createUnderImportLock(req, code.isEmpty() ? null : code);
+                if (apply) {
+                    products.createUnderImportLock(req, code.isEmpty() ? null : code);
+                } else {
+                    products.create(req, code.isEmpty() ? null : code);
+                }
                 created++;
             } catch (RowError e) {
                 errors.add(new ImportRowError(rowNo, e.getMessage()));

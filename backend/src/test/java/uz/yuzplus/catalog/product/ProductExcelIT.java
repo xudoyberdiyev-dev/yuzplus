@@ -226,7 +226,7 @@ class ProductExcelIT {
         byte[] bytes = xlsx(rows).getBytes();
         TransactionTemplate tx = new TransactionTemplate(txManager);
         tx.executeWithoutResult(status -> {
-            ProductExcel.ImportResult r = excel.importFile(new ByteArrayInputStream(bytes), true);
+            ProductExcel.ImportResult r = excel.importRows(ProductExcel.parse(new ByteArrayInputStream(bytes)), true);
             assertThat(r.applied()).isTrue();
             assertThat(r.created()).isEqualTo(n);
             assertThat(r.errors()).isEmpty();
@@ -306,8 +306,109 @@ class ProductExcelIT {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.applied").value(true))
                     .andExpect(jsonPath("$.created").value(2));
-            // Import tranzaksiyasidagi chegaralar shu tranzaksiyadan tashqariga chiqmaydi
-            assertThat(jdbc.sql("SHOW lock_timeout").query(String.class).single()).isNotEqualTo(Products.IMPORT_LOCK_TIMEOUT);
+            // Import tranzaksiya sozlamalarini oʻzgartirmaydi
+            assertThat(jdbc.sql("SHOW lock_timeout").query(String.class).single()).isEqualTo("0");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private String productBody(String name) {
+        long unit = jdbc.sql("SELECT id FROM unit WHERE short_name = 'dona'").query(Long.class).single();
+        return "{\"name\":\"" + name + "\",\"unitId\":" + unit
+                + ",\"barcodes\":[\"IT-" + UUID.randomUUID().toString().substring(0, 12) + "\"]"
+                + ",\"controlled\":false,\"marked\":true,\"prescription\":false,\"vatRate\":\"12\",\"minQty\":2,\"maxQty\":100}";
+    }
+
+    private int createSingle(Cookie s, String name) throws Exception {
+        return mvc.perform(post("/api/products").with(csrf()).cookie(s).contentType(MediaType.APPLICATION_JSON).content(productBody(name)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    /**
+     * Koʻrib chiqish ({@code apply=false}) eksklyuziv qulf olmaydi: uning tranzaksiyasi davomida yakka yaratish muvaffaqiyatli.
+     * Qoʻllash ({@code apply=true}) tranzaksiyasi davomida yakka yaratish ≤ 5 s da 409. Ikkalasida ham tranzaksiya sozlamalari
+     * ({@code lock_timeout}) standart qiymatda qoladi.
+     */
+    @Test
+    void previewDoesNotBlockSingleCreateButApplyDoes() throws Exception {
+        Cookie purchaser = loginAs("PURCHASER");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        byte[] bytes = xlsx(new String[][] {{"Nomi", "Birlik", "Shtrix-kod"}, {"Oldin A " + tag, "dona", "OLDA-" + tag}}).getBytes();
+        ExecutorService pool = TestTenants.pool(1);
+        try {
+            for (boolean apply : new boolean[] {false, true}) {
+                CountDownLatch inside = new CountDownLatch(1);
+                CountDownLatch release = new CountDownLatch(1);
+                TransactionTemplate tx = new TransactionTemplate(txManager);
+                Future<String> holder = pool.submit(() -> tx.execute(st -> {
+                    ProductExcel.ImportResult r = excel.importRows(ProductExcel.parse(new ByteArrayInputStream(bytes)), apply);
+                    assertThat(r.errors()).isEmpty();
+                    String lockTimeout = jdbc.sql("SHOW lock_timeout").query(String.class).single();
+                    inside.countDown();
+                    try {
+                        assertThat(release.await(60, TimeUnit.SECONDS)).isTrue();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    st.setRollbackOnly();
+                    return lockTimeout;
+                }));
+                assertThat(inside.await(30, TimeUnit.SECONDS)).isTrue();
+                long t0 = System.nanoTime();
+                int code = createSingle(purchaser, "Yakka " + apply + " " + tag);
+                long ms = (System.nanoTime() - t0) / 1_000_000L;
+                release.countDown();
+                assertThat(holder.get(30, TimeUnit.SECONDS)).as("apply=" + apply).isEqualTo("0");
+                if (apply) {
+                    assertThat(code).isEqualTo(409);
+                    assertThat(ms).isLessThanOrEqualTo(6_000L);
+                } else {
+                    assertThat(code).isEqualTo(201);
+                    assertThat(ms).isLessThan(4_000L);
+                }
+            }
+            assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name = :n").param("n", "Yakka false " + tag).query(Long.class).single())
+                    .isEqualTo(1);
+            assertThat(jdbc.sql("SELECT count(*) FROM product WHERE name = :n").param("n", "Oldin A " + tag).query(Long.class).single()).isZero();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Kompaniyada bitta eski import: boshqasi ketayotganda (fayl oʻqilishidan oldin) darhol 409, tugagach — oʻtadi. */
+    @Test
+    void secondLegacyImportIsRejectedImmediately() throws Exception {
+        Cookie purchaser = loginAs("PURCHASER");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        MockMultipartFile file = xlsx(new String[][] {{"Nomi", "Birlik", "Shtrix-kod"}, {"Navbat " + tag, "dona", "NVB-" + tag}});
+        ExecutorService pool = TestTenants.pool(1);
+        try {
+            CountDownLatch inside = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Future<Integer> holder = pool.submit(() -> ProductExcel.exclusive(() -> {
+                inside.countDown();
+                try {
+                    assertThat(release.await(60, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return 1;
+            }));
+            assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
+            for (String apply : new String[] {"false", "true"}) {
+                long t0 = System.nanoTime();
+                MvcResult r = mvc.perform(multipart("/api/products/import").file(file).param("apply", apply).with(csrf()).cookie(purchaser))
+                        .andReturn();
+                assertThat(r.getResponse().getStatus()).as("apply=" + apply).isEqualTo(409);
+                assertThat(r.getResponse().getContentAsString()).contains("product.importInProgress");
+                assertThat((System.nanoTime() - t0) / 1_000_000L).isLessThan(2_000L);
+            }
+            release.countDown();
+            assertThat(holder.get(30, TimeUnit.SECONDS)).isEqualTo(1);
+            mvc.perform(multipart("/api/products/import").file(file).param("apply", "true").with(csrf()).cookie(purchaser))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.applied").value(true));
         } finally {
             pool.shutdownNow();
         }

@@ -131,9 +131,16 @@ class ProductController {
             description = "apply=false — faqat tekshiradi (hech narsa yozilmaydi); apply=true — xato bo'lmasa hammasini yozadi.")
     ProductExcel.ImportResult importFile(@RequestPart("file") MultipartFile file, @RequestParam(defaultValue = "false") boolean apply)
             throws IOException {
-        try (var in = file.getInputStream()) {
-            return excel.importFile(in, apply);
-        }
+        // Kompaniyada bitta eski import (band — darhol 409); fayl tranzaksiyadan tashqarida oʻqiladi, bazaga faqat tayyor qatorlar
+        return ProductExcel.exclusive(() -> {
+            java.util.List<java.util.Map<String, String>> rows;
+            try (var in = file.getInputStream()) {
+                rows = ProductExcel.parse(in);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return excel.importRows(rows, apply);
+        });
     }
 
     @PostMapping(path = "/import/read", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -10,13 +10,14 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import uz.yuzplus.shared.error.YuzplusException;
 
 /**
- * XV-15: ogʻir soʻrovlar (Excel/ZIP eksport, hisobot fayllari) — foydalanuvchiga daqiqasiga {@value #PER_MINUTE} tagacha.
+ * XV-15: ogʻir soʻrovlar (Excel/ZIP eksport, hisobot fayllari, mahsulotlar Excel importi) — foydalanuvchiga daqiqasiga {@value #PER_MINUTE} tagacha.
  * Oddiy ishda yetarli (bitta hujjatni chop etish — 1 soʻrov), lekin skript bilan serverni band qilib boʻlmaydi.
  */
 class HeavyRequestLimit implements HandlerInterceptor {
 
     static final int PER_MINUTE = 60;
-    static final Pattern HEAVY = Pattern.compile("^/api/.*(/export|/export-selected|/verify-export|/xlsx|\\.xlsx|/zip)$");
+    static final Pattern HEAVY =
+            Pattern.compile("^/api/(.*(/export|/export-selected|/verify-export|/xlsx|\\.xlsx|/zip)|products/import(/read)?)$");
 
     private final RateLimits limits;
 

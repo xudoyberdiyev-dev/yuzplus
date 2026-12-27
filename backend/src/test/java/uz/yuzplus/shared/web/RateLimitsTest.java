@@ -40,6 +40,9 @@ class RateLimitsTest {
         assertThat(HeavyRequestLimit.heavy("/api/orders/15/client-docs/zip")).isTrue();
         assertThat(HeavyRequestLimit.heavy("/api/orders/15/invoice/xlsx")).isTrue();
         assertThat(HeavyRequestLimit.heavy("/api/avg-sales/order-list.xlsx")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/products/import")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/products/import/read")).isTrue();
+        assertThat(HeavyRequestLimit.heavy("/api/products/import/check")).isFalse();
         assertThat(HeavyRequestLimit.heavy("/api/orders/15")).isFalse();
         assertThat(HeavyRequestLimit.heavy("/api/orders")).isFalse();
     }
