@@ -271,6 +271,17 @@ class Orders {
      * yoʻq xodimga oʻchiriladi — chegirmani oʻzgartirib tannarxni qidirib topa olmasin; yuborish va tasdiqda doim yoqiq.
      */
     Evaluation evaluate(Long orderId, long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines, boolean checkCost) {
+        return evaluate(orderId, branchId, warehouseId, customerId, lines, checkCost, true);
+    }
+
+    /**
+     * {@code countPending} — kredit limitida boshqa «Tasdiqlashda» buyurtmalar hisobga olinadimi. Yuborishda — ha (ehtiyotkor: yangi
+     * buyurtma tasdiq kutayotganlar bilan birga limitdan oshsa, tasdiqqa ketadi). Tasdiqlashda (va tasdiq kutayotgan buyurtma
+     * detalida) — yoʻq: tasdiq kutayotgan ikki buyurtma bir-birini oshirmasin; har biri tasdiqlanganda (qulf ostida, ketma-ket)
+     * allaqachon tasdiqlangan/navbatdagilar bilan tekshiriladi, shuning uchun limitdan bexabar oʻtib ketish yoʻq.
+     */
+    Evaluation evaluate(Long orderId, long branchId, long warehouseId, long customerId, List<OrderLineRequest> lines, boolean checkCost,
+            boolean countPending) {
         LocalDate today = today();
         List<OrderIssue> issues = new ArrayList<>();
         Customer c = customer(customerId);
@@ -354,9 +365,11 @@ class Orders {
         Money limitLeft = null;
         if (t.creditLimit() != null) {
             Money limit = new Money(t.creditLimit());
-            limitLeft = limit.minus(cs.debt());
-            // Qarz jurnalga jo'natishda yoziladi — hali sotuvga aylanmagan ochiq buyurtmalar ham limitga kiradi
-            Money exposure = cs.debt().plus(openOrdersTotal(orderId, branchId, customerId)).plus(total);
+            // Qarz jurnalga jo'natishda yoziladi — hali sotuvga aylanmagan ochiq buyurtmalar (shu buyurtmadan tashqari) ham limitga kiradi
+            Money used = cs.debt().plus(openOrdersTotal(orderId, branchId, customerId, countPending));
+            // «Qolgan limit» — server qoidasi bilan bir xil: oshgan summa = joriy buyurtma − qolgan limit (shuning uchun manfiy ham bo'ladi)
+            limitLeft = limit.minus(used);
+            Money exposure = used.plus(total);
             if (exposure.compareTo(limit) > 0 && !total.isZero()) {
                 Money over = exposure.minus(limit);
                 boolean small = !limit.isZero()
@@ -381,19 +394,21 @@ class Orders {
         return new Evaluation(quotes, available, products, total, issues, level, credit, gross, discounts, scales, belowCost, levelOther);
     }
 
-    /** Ochiq statuslar: yuborilgan, lekin hali sotuv (qarz) yozilmagan. */
+    /** Ochiq statuslar: yuborilgan, lekin hali sotuv (qarz) yozilmagan. «Tasdiqlashda» ham kiradi ({@code countPending} bilan boshqariladi). */
     static final String OPEN_STATUSES = "'PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING'";
 
-    /** Shu filial va mijozning boshqa ochiq (sotuvga aylanmagan) buyurtmalari summasi. */
-    private Money openOrdersTotal(Long orderId, long branchId, long customerId) {
+    /** Shu filial va mijozning boshqa ochiq (sotuvga aylanmagan) buyurtmalari summasi; {@code countPending=false} — «Tasdiqlashda»siz. */
+    private Money openOrdersTotal(Long orderId, long branchId, long customerId, boolean countPending) {
         java.math.BigDecimal sum = jdbc.sql("""
                 SELECT coalesce(sum(o.total), 0) FROM sales_order o
                 WHERE o.branch_id = :b AND o.customer_id = :c AND o.status IN (""" + OPEN_STATUSES + """
                 ) AND (CAST(:o AS BIGINT) IS NULL OR o.id <> :o)
+                  AND (CAST(:p AS BOOLEAN) OR o.status <> 'PENDING_APPROVAL')
                   AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')""")
                 .param("b", branchId)
                 .param("c", customerId)
                 .param("o", orderId)
+                .param("p", countPending)
                 .query(java.math.BigDecimal.class)
                 .single();
         return new Money(sum);
@@ -781,7 +796,9 @@ class Orders {
         CreditState cs = parties.creditState(o.branchId(), o.customerId(), Side.CUSTOMER, today());
         String over = null;
         if (t.creditLimit() != null) {
-            Money exposure = cs.debt().plus(Money.ofStored(o.total()));
+            // evaluate() bilan bir xil: boshqa ochiq buyurtmalar ham (tasdiq kutayotganda — boshqa tasdiq kutayotganlarsiz)
+            Money exposure = cs.debt().plus(openOrdersTotal(o.id(), o.branchId(), o.customerId(), o.status() != OrderStatus.PENDING_APPROVAL))
+                    .plus(Money.ofStored(o.total()));
             Money limit = new Money(t.creditLimit());
             if (exposure.compareTo(limit) > 0) {
                 over = exposure.minus(limit).toString();
@@ -840,7 +857,7 @@ class Orders {
         OrderStatus status = OrderStatus.valueOf(h.status());
         List<LineRow> rows = lineRows(id);
         Evaluation ev = evaluate(id, h.branchId(), h.warehouseId(), h.customerId(),
-                rows.stream().map(LineRow::request).toList(), status != OrderStatus.DRAFT || costVisible());
+                rows.stream().map(LineRow::request).toList(), status != OrderStatus.DRAFT || costVisible(), status != OrderStatus.PENDING_APPROVAL);
         boolean draft = status == OrderStatus.DRAFT;
         boolean priceChanged = false;
         Map<Long, Integer> picked = draft ? Map.of() : pickedByLine(id);
@@ -1511,7 +1528,8 @@ class Orders {
         }
         lockCredit(h.branchId(), h.customerId());
         List<LineRow> rows = lineRows(id);
-        Evaluation ev = evaluate(id, h.branchId(), h.warehouseId(), h.customerId(), rows.stream().map(LineRow::request).toList());
+        // Boshqa tasdiq kutayotganlar hisobga olinmaydi — ular oʻz tasdigʻida shu buyurtma bilan birga tekshiriladi
+        Evaluation ev = evaluate(id, h.branchId(), h.warehouseId(), h.customerId(), rows.stream().map(LineRow::request).toList(), true, false);
         // TK-9: tasdiqda FEFO qayta tanlanadi — yangi rejada tannarxdan past chiqsa (yuborishda boʻlmagan), Direktorsiz oʻtmasin
         if (ev.belowCost() && !dc.belowCost()) {
             throw YuzplusException.conflict("order.costChanged");

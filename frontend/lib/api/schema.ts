@@ -16306,7 +16306,7 @@ export interface components {
             /** @description Mijoz — oxirgi sotuv (id — buyurtma), YB — oxirgi kirim (id — kirim) */
             lastDoc?: components["schemas"]["LastDoc"];
             lastPayment?: components["schemas"]["LastDoc"];
-            /** @description Qolgan limit = limit − qarz (manfiy bo'lmaydi) */
+            /** @description Qolgan limit = limit − qarz − joʻnatilmagan ochiq buyurtmalar (manfiy boʻlmaydi) */
             limitLeft?: string;
             /** Format: int32 */
             maxOverdueDays: number;
@@ -17671,6 +17671,7 @@ export interface components {
             controlledLicense?: boolean;
             creditLimit?: string;
             debt: string;
+            /** @description Qolgan limit = limit − qarz − boshqa joʻnatilmagan ochiq buyurtmalar; manfiy — limitdan oshgan */
             limitLeft?: string;
             /** Format: int32 */
             minShelfLifeDays?: number;

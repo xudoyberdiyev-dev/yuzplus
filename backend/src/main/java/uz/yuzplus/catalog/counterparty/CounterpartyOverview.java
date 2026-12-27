@@ -92,7 +92,7 @@ class CounterpartyOverview {
             String overdue,
             int maxOverdueDays,
             @Schema(nullable = true) String creditLimit,
-            @Schema(nullable = true, description = "Qolgan limit = limit − qarz (manfiy bo'lmaydi)") String limitLeft,
+            @Schema(nullable = true, description = "Qolgan limit = limit − qarz − joʻnatilmagan ochiq buyurtmalar (manfiy boʻlmaydi)") String limitLeft,
             @Schema(nullable = true, description = "NULL shart — bazaviy narx turi nomi") String priceType,
             @Schema(nullable = true) String operator,
             @Schema(nullable = true) Integer paymentDays,
@@ -223,7 +223,8 @@ class CounterpartyOverview {
             Money debt = d == null ? Money.ZERO : Money.ofStored(d.debt());
             Money left = null;
             if (b.creditLimit() != null) {
-                Money l = new Money(b.creditLimit()).minus(debt);
+                // Buyurtma kredit nazorati (sales Orders.evaluate) bilan bir xil: limit − qarz − joʻnatilmagan ochiq buyurtmalar
+                Money l = new Money(b.creditLimit()).minus(debt).minus(customers ? openOrders(b.id(), id) : Money.ZERO);
                 left = l.isNegative() ? Money.ZERO : l;
             }
             LastDoc lastDoc = customers
@@ -251,6 +252,23 @@ class CounterpartyOverview {
                     debts.nextDue(actor, side, b.id(), id).map(x -> new LastDoc(x.date(), x.amount(), x.number(), null)).orElse(null)));
         }
         return new CounterpartySummary(out);
+    }
+
+    /**
+     * Mijozning filialdagi hali sotuvga (qarzga) aylanmagan ochiq buyurtmalari summasi — statuslar va shart sales {@code Orders.OPEN_STATUSES}
+     * / {@code openOrdersTotal} bilan bir xil (ikkalasi birga oʻzgartiriladi).
+     */
+    private Money openOrders(long branchId, long customerId) {
+        BigDecimal sum = jdbc.sql("""
+                SELECT coalesce(sum(o.total), 0) FROM sales_order o
+                WHERE o.branch_id = :b AND o.customer_id = :c
+                  AND o.status IN ('PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING')
+                  AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')""")
+                .param("b", branchId)
+                .param("c", customerId)
+                .query(BigDecimal.class)
+                .single();
+        return new Money(sum);
     }
 
     private static LastDoc lastDoc(ResultSet rs) throws SQLException {

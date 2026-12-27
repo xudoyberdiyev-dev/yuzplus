@@ -79,7 +79,8 @@ final class OrderModels {
             String overdue,
             int overdueDays,
             @Schema(nullable = true) String creditLimit,
-            @Schema(nullable = true) String limitLeft,
+            @Schema(nullable = true, description = "Qolgan limit = limit − qarz − boshqa joʻnatilmagan ochiq buyurtmalar; manfiy — limitdan oshgan")
+            String limitLeft,
             @Schema(nullable = true) Integer paymentDays,
             @Schema(nullable = true) Integer minShelfLifeDays,
             boolean blocked,
