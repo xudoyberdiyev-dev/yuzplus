@@ -1,0 +1,107 @@
+package uz.yuzplus.identity.security;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+import uz.yuzplus.identity.company.SupportAccess;
+import uz.yuzplus.shared.error.YuzplusException;
+import uz.yuzplus.shared.tenant.TenantContext;
+
+/**
+ * SA5-2: «Kompaniya nomidan kirish» seansi — markaziy himoya (har soʻrovda, controllerlardan oldin).
+ * <ul>
+ *   <li>Seans yaroqliligi: ruxsat muddati, bekor qilinmagani, platforma xodimi faol va {@code impersonate.view} ruxsati borligi, sessiyadagi
+ *       kompaniya seans kompaniyasiga tengligi. Yaroqsiz — seans yopiladi (audit), sessiya bekor, javob 401 {@code supportAccess.ended}.</li>
+ *   <li>Faqat koʻrish: GET/HEAD/OPTIONS dan boshqa har qanday soʻrov — 403 {@code supportAccess.readOnly} (audit, rad etilganlar soni).
+ *       Yagona istisno — chiqish ({@code POST /api/auth/logout}): u Spring Security LogoutFilter’da (bu filtrdan oldin) bajariladi,
+ *       seans {@link SupportLogoutHandler} orqali «LOGOUT» sababi bilan yopiladi.</li>
+ *   <li>Audit: har API guruhi (masalan {@code sales/orders}) seansda birinchi marta — kompaniya {@code audit_log} va platforma auditiga;
+ *       soʻrovlar soni seans qatorida.</li>
+ * </ul>
+ */
+class SupportSessionFilter extends OncePerRequestFilter {
+
+    private static final Set<String> SAFE = Set.of("GET", "HEAD", "OPTIONS");
+    private static final int MAX_GROUPS = 200;
+
+    private final SupportAccess access;
+    private final HandlerExceptionResolver resolver;
+
+    SupportSessionFilter(SupportAccess access, HandlerExceptionResolver resolver) {
+        this.access = access;
+        this.resolver = resolver;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        HttpSession session = request.getSession(false);
+        Object attr = session == null ? null : session.getAttribute(SupportAccess.SESSION_ATTR);
+        if (!(attr instanceof Long sessionId)) {
+            chain.doFilter(request, response);
+            return;
+        }
+        String ip = request.getRemoteAddr();
+        long companyId = TenantContext.effective().companyId();
+        Optional<SupportAccess.Live> live = access.check(sessionId, companyId, ip);
+        if (live.isEmpty()) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException ignored) {
+                // allaqachon bekor qilingan
+            }
+            SecurityContextHolder.clearContext();
+            resolver.resolveException(request, response, null, YuzplusException.unauthorized("supportAccess.ended"));
+            return;
+        }
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String group = group(path);
+        boolean denied = !SAFE.contains(request.getMethod().toUpperCase(java.util.Locale.ROOT));
+        boolean newGroup = false;
+        if (!denied) {
+            @SuppressWarnings("unchecked")
+            Set<String> seen = session.getAttribute(SupportAccess.GROUPS_ATTR) instanceof Set<?> s ? (Set<String>) s : Set.of();
+            if (!seen.contains(group) && seen.size() < MAX_GROUPS) {
+                Set<String> next = new HashSet<>(seen);
+                next.add(group);
+                session.setAttribute(SupportAccess.GROUPS_ATTR, next);
+                newGroup = true;
+            }
+        }
+        access.record(live.get(), request.getMethod(), path, group, newGroup, denied, ip);
+        if (denied) {
+            resolver.resolveException(request, response, null, YuzplusException.forbidden("supportAccess.readOnly"));
+            return;
+        }
+        chain.doFilter(request, response);
+    }
+
+    /** {@code /api/sales/orders/123/lines} → {@code sales/orders}: raqamli va uzun boʻlaklarsiz birinchi ikki boʻlak. */
+    static String group(String path) {
+        String p = path.startsWith("/api/") ? path.substring(5) : path.startsWith("/") ? path.substring(1) : path;
+        StringBuilder sb = new StringBuilder();
+        int parts = 0;
+        for (String seg : p.split("/")) {
+            if (seg.isEmpty() || seg.chars().allMatch(Character::isDigit) || seg.length() > 40) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append('/');
+            }
+            sb.append(seg.replaceAll("[^A-Za-z0-9._-]", "_"));
+            if (++parts == 2) {
+                break;
+            }
+        }
+        return sb.length() == 0 ? "-" : sb.toString();
+    }
+}
