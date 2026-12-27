@@ -2,6 +2,8 @@
 -- qayta yoqadi. YANGI backend ishga tushishidan OLDIN (u P-migratsiyalarni va 1-kompaniya sinxronini oʻzi qayta bajaradi).
 -- Rollback INTEGER ga qaytargan 6 ustunni yana BIGINT qiladi (V182 holati; Flyway V182 ni qayta bajarmaydi) va rekolkatsiya
 -- qaytarishlarining sababini tiklaydi. Rollback bekor qilgan koʻchirmalar (tasdiq kutayotgan / rad etilgan) CANCELLED boʻlib qoladi.
+-- Yarim yoʻlda toʻxtagan migratsiyadan (V158…V206 orasida) keyin ham ishlaydi.
+-- ⚠️ 27.12 kodi ishlagan oraliqda javobgarlik va markirovka kodlari jurnali yozilmagan — scripts/sa0/oraliq-tekshiruv.sql.
 -- Pul, qarz, qoldiqqa tegmaydi. Takror ishlatilsa ham xavfsiz.
 -- Ishlatish: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/sa0/rollforward.sql
 BEGIN;
@@ -25,8 +27,15 @@ ALTER TABLE public.inventory_count_line ALTER COLUMN counted_qty TYPE BIGINT;
 ALTER TABLE public.branch_sale_line ALTER COLUMN received_qty TYPE BIGINT;
 ALTER TABLE public.warehouse_transfer_line ALTER COLUMN received_qty TYPE BIGINT;
 ALTER TABLE public.product_daily_sales ALTER COLUMN closing_stock TYPE BIGINT;
-ALTER TABLE public.customer_return_line DISABLE TRIGGER customer_return_line_append_only;
-UPDATE public.customer_return_line l SET reason = 'RECALL' FROM public.customer_return r
-WHERE r.id = l.customer_return_id AND r.recall_id IS NOT NULL AND l.reason = 'OTHER';
-ALTER TABLE public.customer_return_line ENABLE TRIGGER customer_return_line_append_only;
+-- recall_id — V169; migratsiya undan oldin toʻxtagan boʻlsa ustun yoʻq
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.customer_return'::regclass AND attname = 'recall_id' AND NOT attisdropped) THEN
+        ALTER TABLE public.customer_return_line DISABLE TRIGGER customer_return_line_append_only;
+        EXECUTE 'UPDATE public.customer_return_line l SET reason = ''RECALL'' FROM public.customer_return r '
+             || 'WHERE r.id = l.customer_return_id AND r.recall_id IS NOT NULL AND l.reason = ''OTHER''';
+        ALTER TABLE public.customer_return_line ENABLE TRIGGER customer_return_line_append_only;
+    END IF;
+END
+$$;
 COMMIT;

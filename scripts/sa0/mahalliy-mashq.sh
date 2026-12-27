@@ -3,7 +3,8 @@
 #   PGHOST=/var/tmp PGPORT=55432 PGUSER=postgres scripts/sa0/mahalliy-mashq.sh <eski-ref> [ish-papka]
 # Masalan: scripts/sa0/mahalliy-mashq.sh origin/reliz/2026-12-27
 # Bosqichlar: eski-ref migratsiyalari → soxta maʼlumot → snapshot → P/V migratsiyalar → sinxron → snapshot → solishtirish →
-# rollback → solishtirish, eski kod mosligi (moslik.py), platformasiz yozish → rollforward → qayta reliz → kalit yoqilgan holat.
+# rollback → solishtirish, eski kod mosligi (moslik.py), platformasiz yozish → rollforward → qayta reliz → kalit yoqilgan holat →
+# rollback taqiqlangan holatlar → yarim yoʻlda toʻxtagan migratsiya (V158, V168, V181, V194).
 # Flyway va backend ISHLAMAYDI (psql, har fayl bitta tranzaksiyada): Flyway tarixi/tekshiruvi va backend ishga tushishi sinalmaydi.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,6 +24,21 @@ s = open("backend/src/main/java/uz/yuzplus/shared/tenant/CompanyOneSync.java").r
 print(";\n".join(re.findall(r'"""\n(.*?)"""', s[s.index("STATEMENTS"):], re.S)) + ";")
 PY
 }
+vmig() { # vmig <dan keyin> <gacha>
+  for v in $(vers $DB/migration V); do
+    if [ "$v" -gt "$1" ] && [ "$v" -le "$2" ]; then PGOPTIONS="$PGOPTIONS -c search_path=public,ext" q -d $YANGI -1 -f $DB/migration/V${v}__*.sql > /dev/null || xato "V$v"; fi
+  done
+}
+# 27.12 kodi ishlata oladigan holat (hujjatdagi «6|5|0|0»)
+holat() {
+  q -d $YANGI -c "SELECT
+    (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND data_type='integer' AND (table_name, column_name) IN
+       (('product','min_qty'),('product','max_qty'),('inventory_count_line','counted_qty'),('branch_sale_line','received_qty'),
+        ('warehouse_transfer_line','received_qty'),('product_daily_sales','closing_stock'))),
+    (SELECT count(*) FROM pg_trigger WHERE tgenabled='D' AND NOT tgisinternal),
+    (SELECT count(*) FROM money_transfer WHERE status NOT IN ('POSTED','CANCELLED')),
+    (SELECT count(*) FROM customer_return_line WHERE reason='RECALL')"
+}
 platforma() {
   q -d $YANGI -c "CREATE SCHEMA platform"
   for v in $(vers $DB/platform P); do PGOPTIONS="$PGOPTIONS -c search_path=platform" q -d $YANGI -1 -f $DB/platform/P${v}__*.sql > /dev/null || xato "P$v"; done
@@ -37,8 +53,8 @@ q -d postgres -c "CREATE DATABASE $YANGI TEMPLATE $ESKI"
 echo "✅ eski baza: V$ENG"
 
 snap oldin; b=$(date +%s); platforma
-for v in $(vers $DB/migration V); do [ "$v" -le "$ENG" ] || PGOPTIONS="$PGOPTIONS -c search_path=public,ext" q -d $YANGI -1 -f $DB/migration/V${v}__*.sql > /dev/null || xato "V$v"; done
-sinxron; echo "✅ migratsiyalar: $(vers $DB/platform P | tail -1 | sed s/^/P/), V$v — $(( $(date +%s) - b )) s"
+OXIRGI=$(vers $DB/migration V | tail -1); vmig "$ENG" "$OXIRGI"
+sinxron; echo "✅ migratsiyalar: $(vers $DB/platform P | tail -1 | sed s/^/P/), V$OXIRGI — $(( $(date +%s) - b )) s"
 snap keyin
 [ -z "$(diff "$T/oldin.txt" "$T/keyin.txt" | grep '^<' || true)" ] || { diff "$T/oldin.txt" "$T/keyin.txt" | grep '^<' | cut -c1-90; xato "oldin → keyin: eski satr oʻzgargan"; }
 echo "✅ oldin → keyin: «<» yoʻq; yangi, boʻsh boʻlmagan jadvallar:"
@@ -46,6 +62,7 @@ diff "$T/oldin.txt" "$T/keyin.txt" | grep '^> jadval' | grep -v ' 0 d41d8cd98f00
 [ "$(q -d $YANGI -c 'SELECT count(*) FROM employee WHERE account_id IS NULL')" = 0 ] || xato "bogʻlanmagan xodim bor"
 
 q -d $YANGI -f $S/rollback.sql; snap rollback; teng keyin rollback "rollback: 1-kompaniya maʼlumoti teng"
+[ "$(holat)" = "6|5|0|0" ] || xato "holat $(holat), kutilgan 6|5|0|0"
 python3 $S/moslik.py "$REF" $ESKI $YANGI && echo "✅ eski kod SQL’lari rollback’dan keyin mos" || xato "eski kod mos emas"
 q -d $YANGI > /dev/null <<'SQL' || xato "platformasiz yozish"
 BEGIN;
@@ -67,7 +84,8 @@ q -d $YANGI -f $S/rollforward.sql; platforma; sinxron; snap qayta; teng keyin qa
 q -d $YANGI > /dev/null <<'SQL'
 SET session_replication_role=replica;
 INSERT INTO money_transfer (number,branch_id,from_account_id,to_account_id,transfer_date,amount,status,created_by,cancel_reason) VALUES
- ('IO-P',1,11,13,current_date,9000000,'PENDING',4,NULL), ('IO-R',1,11,13,current_date,9000000,'REJECTED',4,'kerak emas');
+ ('IO-P',1,11,13,current_date,9000000,'PENDING',4,NULL), ('IO-R',1,11,13,current_date,9000000,'REJECTED',4,'kerak emas'),
+ ('IO-U',1,11,13,current_date,9000000,'REJECTED',4,repeat('u',300));
 INSERT INTO customer_return (id,number,branch_id,sale_id,order_id,customer_id,warehouse_id,return_date,status,total,created_by,recall_id)
  OVERRIDING SYSTEM VALUE SELECT 1,'QM-1',branch_id,id,order_id,customer_id,warehouse_id,current_date,'PENDING',1000,1,1 FROM sale ORDER BY id LIMIT 1;
 INSERT INTO customer_return_line (customer_return_id,line_no,sale_line_id,product_id,batch_id,qty,price,amount,reason)
@@ -76,5 +94,32 @@ SQL
 snap ishlatilgan; q -d $YANGI -f $S/rollback.sql; snap ishlatilgan-rollback
 [ "$(q -d $YANGI -c "SELECT (SELECT count(*) FROM money_transfer WHERE status NOT IN ('POSTED','CANCELLED')) + (SELECT count(*) FROM customer_return_line WHERE reason='RECALL')")" = 0 ] || xato "eski kod bilmaydigan holat qoldi"
 cmp -s <(grep '^nazorat' "$T/ishlatilgan.txt") <(grep '^nazorat' "$T/ishlatilgan-rollback.txt") || xato "ishlatilgan holatda nazorat farq qildi"
-echo "✅ kalit ishlatilgan holatda rollback: holatlar eski kodga mos, nazorat teng"
+[ "$(q -d $YANGI -c "SELECT count(*) FROM audit_log WHERE reason LIKE 'Versiya qaytarildi%'")" = 4 ] || xato "audit yozuvi"
+[ "$(q -d $YANGI -c "SELECT cancel_reason = repeat('u',300) FROM money_transfer WHERE number='IO-U'")" = t ] || xato "uzun rad sababi kesildi"
+echo "✅ kalit ishlatilgan holatda rollback: holatlar eski kodga mos, audit yozildi, sabab kesilmadi, nazorat teng"
+
+# Rollback taqiqlangan holatlar — xato va hech narsa oʻzgarmaydi
+q -d $YANGI -f $S/rollforward.sql; platforma; sinxron
+rad() { snap rad1; if q -d $YANGI -f $S/rollback.sql 2> "$T/rad.log"; then xato "$1: rollback toʻxtamadi"; fi
+  grep -q "$2" "$T/rad.log" || { head -3 "$T/rad.log"; xato "$1"; }; snap rad2; cmp -s "$T/rad1.txt" "$T/rad2.txt" || xato "$1: maʼlumot oʻzgardi"
+  [ "$(q -d $YANGI -c "SELECT count(*) FROM platform.company")" -gt 0 ] || xato "$1: platforma oʻchdi"; echo "✅ $1 — rollback toʻxtadi, hech narsa oʻzgarmadi"; }
+q -d $YANGI -c "SET session_replication_role=replica" -c "UPDATE unit SET scale=3 WHERE id=(SELECT min(unit_id) FROM product)"
+rad "kasr miqdorli birlik" "unit.scale"
+q -d $YANGI -c "SET session_replication_role=replica" -c "UPDATE unit SET scale=0" -c "UPDATE product SET max_qty=3000000000 WHERE id=1"
+rad "INTEGER dan katta qiymat" "product.max_qty"
+q -d $YANGI -v dan="$(date -d '1 day ago' '+%F %T%:z')" -v gacha="$(date -d '1 day' '+%F %T%:z')" -f $S/oraliq-tekshiruv.sql > "$T/oraliq.txt"
+[ "$(wc -l < "$T/oraliq.txt")" = 8 ] && ! grep -q "bekatda olingan 0" "$T/oraliq.txt" || xato "oraliq-tekshiruv"
+echo "✅ oraliq-tekshiruv.sql ishlaydi"
+
+# Migratsiya yarim yoʻlda toʻxtagan: rollback → eski kod holati → rollforward → davom
+for toxtash in 158:0 168:4 181:4 194:4; do
+  v0=${toxtash%:*}; kut="6|${toxtash#*:}|0|0"
+  q -d postgres -c "DROP DATABASE $YANGI" -c "CREATE DATABASE $YANGI TEMPLATE $ESKI"
+  platforma; vmig "$ENG" "$v0"; snap yarim1; q -d $YANGI -f $S/rollback.sql; snap yarim2; teng yarim1 yarim2 "V$v0 da toʻxtagan: rollback, maʼlumot teng"
+  [ "$(holat)" = "$kut" ] || xato "V$v0: holat $(holat), kutilgan $kut"
+  q -d $YANGI -f $S/rollforward.sql; platforma; vmig "$v0" "$OXIRGI"; sinxron; snap yarim3
+  [ -z "$(diff "$T/oldin.txt" "$T/yarim3.txt" | grep '^<' || true)" ] || xato "V$v0 dan davom: eski satr oʻzgargan"
+  [ "$(q -d $YANGI -c 'SELECT count(*) FROM employee WHERE account_id IS NULL')" = 0 ] || xato "V$v0 dan davom: bogʻlanmagan xodim"
+  echo "✅ V$v0: holat $kut; rollforward va V$OXIRGI gacha davom oʻtdi"
+done
 q -d postgres -c "DROP DATABASE $ESKI" -c "DROP DATABASE $YANGI"; echo "✅ TAMOM"
