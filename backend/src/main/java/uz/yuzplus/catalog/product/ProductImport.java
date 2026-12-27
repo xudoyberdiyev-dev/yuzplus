@@ -227,9 +227,15 @@ public class ProductImport {
                 msgs.add(err("pIkpuBad"));
             }
             List<String> barcodes = new ArrayList<>();
+            int barcodeTokens = 0;
             for (String b : v.get("barcode").split("[\\s,;]+")) {
                 if (b.isBlank()) {
                     continue;
+                }
+                if (++barcodeTokens > MAX_BARCODES_PER_ROW) {
+                    // Bitta qatorda cheksiz shtrix-kod (xato xabarlari / INSERT lar koʻpayib ketmasin)
+                    msgs.add(err("pBcTooMany", "n", String.valueOf(MAX_BARCODES_PER_ROW)));
+                    break;
                 }
                 if (!barcodeOk(b)) {
                     msgs.add(err("pBcBad"));
@@ -494,6 +500,8 @@ public class ProductImport {
 
     /** Bazadagi chegaralar: {@code pack_qty}/{@code per_pack} ≤ 100 000 (V50), min/max — {@code ProductRequest} dagi @Max. */
     static final int MAX_PACK = 100_000;
+    /** Bitta qatordagi shtrix-kodlar chegarasi (koʻpi — qator xatosi). */
+    static final int MAX_BARCODES_PER_ROW = 20;
 
     static final int MAX_QTY = 1_000_000;
 

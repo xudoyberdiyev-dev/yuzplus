@@ -330,6 +330,10 @@ public class Products {
     }
 
     private ProductDetail create(ProductRequest r, String presetCode, boolean imported) {
+        if (!imported) {
+            // Qulf tartibi: nomlar maydoni (umumiy) — har qanday qator qulfidan OLDIN (import bilan deadlock boʻlmasin)
+            lockNameSpaceShared();
+        }
         Normalized n = validate(r, null, imported);
         if (!imported) {
             checkDuplicateName(r.name(), r.manufacturerId(), null);
@@ -376,6 +380,9 @@ public class Products {
 
     @Transactional
     ProductDetail update(long id, ProductRequest r) {
+        // Qulf tartibi: avval nomlar maydoni (umumiy), keyin mahsulot qatori (FOR UPDATE). Teskarisi importning eksklyuziv qulfi
+        // + FOR KEY SHARE (yangi qatorlar P ga havola qiladi) bilan aylana hosil qiladi.
+        lockNameSpaceShared();
         ProductDetail before = lock(id);
         Normalized n = validate(r, before, false);
         checkDuplicateName(r.name(), r.manufacturerId(), id);
@@ -776,6 +783,37 @@ public class Products {
     /** Ommaviy import: bitta eksklyuziv qulf (har qatorga emas) — fayl tekshiruvidan oldin, qoʻllash tranzaksiyasida. */
     void lockNamesForImport() {
         jdbc.sql("SELECT pg_advisory_xact_lock(" + NAME_SPACE_KEY + ")").query((rs, i) -> 1).list();
+    }
+
+    /** Yakka yaratish / tahrirda nomlar maydonini kutish chegarasi: import ketayotganda soʻrov cheksiz osilib qolmasin. */
+    static final long NAME_SPACE_WAIT_MS = 5_000;
+
+    /**
+     * Yakka yaratish / tahrir: nomlar maydonining umumiy qulfi — chegaralangan kutish bilan ({@code pg_try_advisory_xact_lock_shared}
+     * qayta urinish; {@code lock_timeout} ishlatilmaydi — tranzaksiya buzilmaydi va sozlama qolgan soʻrovlarga oʻtmaydi). Ommaviy import
+     * eksklyuziv qulfni 5 s dan koʻp ushlab tursa — 409 {@code product.importInProgress}. Shu tranzaksiyada
+     * qulf allaqachon olingan boʻlsa (eksklyuziv yoki umumiy) — darhol oʻtadi.
+     */
+    void lockNameSpaceShared() {
+        long deadline = System.nanoTime() + NAME_SPACE_WAIT_MS * 1_000_000L;
+        long pause = 25;
+        while (true) {
+            Boolean got = jdbc.sql("SELECT pg_try_advisory_xact_lock_shared(" + NAME_SPACE_KEY + ")").query(Boolean.class).single();
+            if (Boolean.TRUE.equals(got)) {
+                return;
+            }
+            long left = (deadline - System.nanoTime()) / 1_000_000L;
+            if (left <= 0) {
+                throw YuzplusException.conflict("product.importInProgress");
+            }
+            try {
+                Thread.sleep(Math.min(pause, left));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw YuzplusException.conflict("product.importInProgress");
+            }
+            pause = Math.min(pause * 2, 250);
+        }
     }
 
     /**

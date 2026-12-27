@@ -496,6 +496,7 @@
       "pBcBad": "Shtrix-kod notoʻgʻri (EAN-13/EAN-8 nazorat raqami)",
       "pBcDup": "Shtrix-kod boshqa mahsulotda: {n}",
       "pBcDupFile": "Shtrix-kod faylda takrorlangan ({r}-qator)",
+      "pBcTooMany": "Shtrix-kodlar juda koʻp — bitta qatorda koʻpi bilan {n} ta",
       "pNameDup": "Katalogda bor: {n}",
       "pNameDupFile": "Faylda takrorlangan: shu nom va ishlab chiqaruvchi ({r}-qator)",
       "pNew": "Yangi · kod {c}",

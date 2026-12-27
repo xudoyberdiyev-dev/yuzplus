@@ -179,6 +179,22 @@ class ProductImportIT {
     }
 
     @Test
+    void tooManyBarcodesInRowIsRowError() throws Exception {
+        Cookie c = loginAs("PURCHASER");
+        String tag = UUID.randomUUID().toString().substring(0, 6);
+        StringBuilder bcs = new StringBuilder();
+        for (int i = 0; i < ProductImport.MAX_BARCODES_PER_ROW + 5; i++) {
+            bcs.append(i == 0 ? "" : ",").append("IT-").append(tag).append('-').append(i);
+        }
+        String body = "{\"rows\":[" + row(1, "name", "Wiz Ko'p " + tag, "classifier", "X", "maker", "Wiz Zavod " + tag, "cat", "K",
+                "ikpu", "12345678901234567", "farmId", "F1", "barcode", bcs.toString()) + "]}";
+        mvc.perform(post("/api/products/import/check").contentType(MediaType.APPLICATION_JSON).content(body).with(csrf()).cookie(c))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.error").value(1))
+                .andExpect(jsonPath("$.rows[0].messages[?(@.key == 'pBcTooMany')].params.n").value("20"));
+    }
+
+    @Test
     void savesMappingProfile() throws Exception {
         Cookie c = loginAs("PURCHASER");
         mvc.perform(put("/api/products/import/profile").contentType(MediaType.APPLICATION_JSON)
