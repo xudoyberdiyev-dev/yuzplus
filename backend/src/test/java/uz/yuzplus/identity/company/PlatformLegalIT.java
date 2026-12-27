@@ -76,6 +76,15 @@ class PlatformLegalIT {
     @Autowired
     Tenants tenants;
 
+    @Autowired
+    PlatformLegal legal;
+
+    @Autowired
+    PlatformAdmins admins;
+
+    @Autowired
+    CompanyProvisioner provisioner;
+
     private final List<Tenant> created = new ArrayList<>();
 
     @AfterEach
@@ -96,7 +105,7 @@ class PlatformLegalIT {
                     DELETE FROM platform.device_route WHERE company_id = %1$d;
                     DELETE FROM platform.membership WHERE company_id = %1$d;
                     DELETE FROM platform.company WHERE id = %1$d;
-                    DROP SCHEMA %2$s CASCADE""".formatted(t.companyId(), t.schema())).update());
+                    DROP SCHEMA IF EXISTS %2$s CASCADE""".formatted(t.companyId(), t.schema())).update());
         }
         created.clear();
         tenants.invalidate();
@@ -412,12 +421,83 @@ class PlatformLegalIT {
                         SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.legalAccept' AND company_id = :c
                           AND details ->> 'onboarding' = 'true' AND account_id IS NOT NULL""")
                 .param("c", company).query(Long.class).single()).isOne();
+        // «kompaniya yaratildi» auditi — qabul bilan bitta tranzaksiyada
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.companyCreate' AND company_id = :c")
+                .param("c", company).query(Long.class).single()).isOne();
 
         // amaldagi — qabul qilingan; rejalashtirilgan — hali kutilmoqda (bloklamaydi)
         mvc.perform(get("/api/platform/legal/" + current + "/not-accepted").cookie(owner))
                 .andExpect(jsonPath("$[?(@.companyId == " + company + ")]").doesNotExist());
         mvc.perform(get("/api/platform/legal/" + planned + "/not-accepted").cookie(owner))
                 .andExpect(jsonPath("$[?(@.companyId == " + company + ")]").exists());
+    }
+
+    /**
+     * SA6-6b keyin: «Qabul qilmaganlar» administratorlari partiyalab (UNION ALL) — natija har kompaniya alohida oʻqilgandek; bitta
+     * sxema oʻqilmasa (yoʻq) — partiya eski usulga tushadi, qolganlari baribir topiladi, oʻqilmagani — administratorsiz.
+     */
+    @Test
+    void notAcceptedAdminsBatchedAndBrokenSchemaTolerated() throws Exception {
+        Tenant a = company();
+        Tenant b = company();
+        String first = employee(a, "DIRECTOR");
+        login(first).andExpect(status().isOk());
+        employee(a, "DIRECTOR"); // hali kirmagan — oxirgi kirgani tanlanadi
+        employee(b, "ACCOUNTANT");
+        Cookie owner = staff("sa-lg-egasi", "OWNER");
+        long id = id(publish(owner, "OFFER", "2.2", today().plusDays(30)));
+        long brokenId = 9_800_000 + ThreadLocalRandom.current().nextInt(99_999);
+        Tenant broken = new Tenant(brokenId, Tenant.schemaFor(brokenId));
+        jdbc.sql("INSERT INTO platform.company (id, name, schema_name, status) VALUES (:i, :n, :s, 'ACTIVE')")
+                .param("i", brokenId).param("n", "Hujjat " + brokenId).param("s", broken.schema()).update(); // sxemasi yoʻq
+        created.add(broken);
+
+        Map<Long, PlatformLegal.CompanyAdmin> ok = legal.companyAdmins(List.of(a, b));
+        assertThat(ok).containsOnlyKeys(a.companyId());
+        assertThat(ok.get(a.companyId()).name()).isEqualTo("Jasur Toshmatov");
+        assertThat(ok.get(a.companyId()).lastLoginAt()).isNotNull();
+
+        Map<Long, PlatformLegal.CompanyAdmin> mixed = legal.companyAdmins(List.of(broken, a, b));
+        assertThat(mixed).isEqualTo(ok);
+        assertThat(legal.companyAdmins(List.of())).isEmpty();
+
+        mvc.perform(get("/api/platform/legal/" + id + "/not-accepted").cookie(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.companyId == " + a.companyId() + ")].adminName").value(contains("Jasur Toshmatov")))
+                .andExpect(jsonPath("$[?(@.companyId == " + brokenId + ")].companyId").value(contains((int) brokenId)))
+                .andExpect(jsonPath("$[?(@.companyId == " + brokenId + ")].adminName").value(everyItem(nullValue())));
+    }
+
+    /**
+     * SA6-6b keyin: ustada qabul (yoki «kompaniya yaratildi» auditi) yiqilsa — kompaniya ham yaratilmaydi: sxema, yozuv, qabul va audit
+     * qolmaydi (yarim holat yoʻq).
+     */
+    @Test
+    void onboardingFailureRollsBackCompany() throws Exception {
+        staff("sa-lg-egasi", "OWNER");
+        long account = jdbc.sql("SELECT id FROM platform.account WHERE login = 'sa-lg-egasi'").query(Long.class).single();
+        long current = doc(account, "1.1", today().minusDays(5));
+        String name = "Usta yiqildi " + UUID.randomUUID().toString().substring(0, 8);
+        java.util.concurrent.atomic.AtomicLong companyId = new java.util.concurrent.atomic.AtomicLong();
+
+        // birinchi qabul yoziladi, ikkinchisi (yoʻq versiya) — tashqi kalit xatosi: audit ham, birinchi qabul ham orqaga qaytadi
+        assertThatThrownBy(() -> provisioner.create(name, null, CompanyProvisioner.Industry.PHARMA, "Direktor", account, "START", 14, c -> {
+            companyId.set(c.companyId());
+            legal.acceptOnboarding(new Tenant(c.companyId(), c.schema()), c.directorLogin(), List.of(current, 999_999_999L), account,
+                    "127.0.0.1", "SinovBrauzer/1.0",
+                    () -> admins.audit(account, "platform.companyCreate", c.companyId(), Map.of("name", name), "127.0.0.1"));
+        })).isInstanceOf(RuntimeException.class);
+
+        long cid = companyId.get();
+        assertThat(cid).isPositive();
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.company WHERE id = :c OR name = :n").param("c", cid).param("n", name)
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM information_schema.schemata WHERE schema_name = :s").param("s", Tenant.schemaFor(cid))
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.legal_acceptance WHERE company_id = :c").param("c", cid).query(Long.class).single())
+                .isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_audit WHERE action = 'platform.companyCreate' AND company_id = :c")
+                .param("c", cid).query(Long.class).single()).isZero();
+        tenants.invalidate();
     }
 
     /** SA6-6b: PDF — Egasi (oʻzbekcha / ruscha), Sotuv (ustada), ERP foydalanuvchisi (oʻz tilida); ruxsatsiz — 403, yoʻq versiya — 404. */
@@ -435,6 +515,13 @@ class PlatformLegalIT {
                 .andExpect(header().string("Content-Disposition", containsString("oferta-2.2.pdf"))).andReturn();
         assertThat(new String(r.getResponse().getContentAsByteArray(), 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
         mvc.perform(get("/api/platform/legal/" + id + "/pdf").param("lang", "ru").cookie(owner)).andExpect(status().isOk());
+        // SA6-6b keyin: eʼlon qilingan versiya PDF i keshdan — takror soʻrov qayta yasamaydi, til — alohida yozuv
+        int cached = legal.pdfCached();
+        byte[] again = mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(owner)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsByteArray();
+        mvc.perform(get("/api/platform/legal/" + id + "/pdf").param("lang", "ru").cookie(owner)).andExpect(status().isOk());
+        assertThat(legal.pdfCached()).isEqualTo(cached);
+        assertThat(again).isEqualTo(r.getResponse().getContentAsByteArray());
         // Sotuv — ustada mijozni tanishtirish uchun ochadi; Qoʻllab-quvvatlash — yopiq
         mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(sales)).andExpect(status().isOk());
         mvc.perform(get("/api/platform/legal/" + id + "/pdf").cookie(support)).andExpect(status().isForbidden());

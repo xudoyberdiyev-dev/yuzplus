@@ -368,12 +368,13 @@ class PlatformController {
         long me = admins.currentAccountId();
         int trial = body.trialDays() == null ? CompanyProvisioner.DEFAULT_TRIAL_DAYS : body.trialDays();
         List<Long> accepted = legal.checkOnboarding(body.legalAccepted());
-        var created = provisioner.create(body.name(), body.tin(), body.industry(), body.directorName(), me, body.tariff(), trial);
-        admins.audit(me, "platform.companyCreate", created.companyId(),
-                Map.of("name", body.name().strip(), "tariff", body.tariff() == null ? "CORPORATE" : body.tariff(), "trialDays", trial),
-                request.getRemoteAddr());
-        legal.acceptOnboarding(new Tenant(created.companyId(), created.schema()), created.directorLogin(), accepted, me, request.getRemoteAddr(),
-                request.getHeader("User-Agent"));
+        // SA6-6b: audit va ustadagi qabul — kompaniya yaratishning oxirgi qadami, bitta platforma tranzaksiyasida; yiqilsa provisioner
+        // kompaniyani ham orqaga qaytaradi (sxema/Flyway tranzaksiyaga sigʻmaydi — kompensatsiya). Yarim holat («kompaniya bor, qabul yoʻq») qolmaydi.
+        var created = provisioner.create(body.name(), body.tin(), body.industry(), body.directorName(), me, body.tariff(), trial,
+                c -> legal.acceptOnboarding(new Tenant(c.companyId(), c.schema()), c.directorLogin(), accepted, me, request.getRemoteAddr(),
+                        request.getHeader("User-Agent"), () -> admins.audit(me, "platform.companyCreate", c.companyId(),
+                                Map.of("name", body.name().strip(), "tariff", body.tariff() == null ? "CORPORATE" : body.tariff(), "trialDays", trial),
+                                request.getRemoteAddr())));
         return new CreatedCompany(created.companyId(), created.directorLogin(), created.temporaryPassword());
     }
 
