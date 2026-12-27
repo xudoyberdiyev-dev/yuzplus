@@ -179,14 +179,14 @@ export function StaffScreen() {
                   <table className="w-full min-w-[1120px] text-table">
                     <thead className="bg-table-header text-left text-text-secondary">
                       <tr>
-                        <th className="px-[16px] py-[10px] font-medium">{t("colStaff")}</th>
-                        <th className="px-[16px] py-[10px] font-medium">{t("colRole")}</th>
-                        <th className="px-[16px] py-[10px] font-medium">{t("email")}</th>
-                        <th className="px-[16px] py-[10px] font-medium">{t("phone")}</th>
-                        <th className="px-[16px] py-[10px] font-medium">{t("col2fa")}</th>
-                        <th className="px-[16px] py-[10px] font-medium">{t("colLastLogin")}</th>
-                        <th className="px-[16px] py-[10px] font-medium">{t("colStatus")}</th>
-                        <th className="px-[16px] py-[10px] text-right font-medium">
+                        <th className="px-[12px] py-[10px] font-medium">{t("colStaff")}</th>
+                        <th className="px-[12px] py-[10px] font-medium">{t("colRole")}</th>
+                        <th className="px-[12px] py-[10px] font-medium">{t("email")}</th>
+                        <th className="px-[12px] py-[10px] font-medium">{t("phone")}</th>
+                        <th className="px-[12px] py-[10px] font-medium">{t("col2fa")}</th>
+                        <th className="px-[12px] py-[10px] font-medium">{t("colLastLogin")}</th>
+                        <th className="px-[12px] py-[10px] font-medium">{t("colStatus")}</th>
+                        <th className="px-[12px] py-[10px] text-right font-medium">
                           <span className="sr-only">{t("rowActions")}</span>
                         </th>
                       </tr>
@@ -194,14 +194,14 @@ export function StaffScreen() {
                     <tbody>
                       {list.staff.map((s) => (
                         <tr key={`s${s.accountId}`} className="border-t border-border">
-                          <td className="max-w-[240px] px-[16px] py-[10px]">
+                          <td className="max-w-[240px] px-[12px] py-[10px]">
                             <Person name={s.fullName ?? s.login} sub={s.me ? t("you") : s.login} />
                           </td>
-                          <td className="px-[16px] py-[10px]">
+                          <td className="px-[12px] py-[10px]">
                             <RoleBadge role={s.role} />
                           </td>
                           <ContactCells email={s.email} phone={s.phone} />
-                          <td className="px-[16px] py-[10px]">
+                          <td className="px-[12px] py-[10px]">
                             {s.totpEnabled ? (
                               <Badge tone="success" icon={ShieldCheck}>
                                 {t("totpOn")}
@@ -212,10 +212,10 @@ export function StaffScreen() {
                               </Badge>
                             )}
                           </td>
-                          <td className="px-[16px] py-[10px] whitespace-nowrap tabular-nums">
+                          <td className="px-[12px] py-[10px] whitespace-nowrap tabular-nums">
                             {s.lastLoginAt ? formatDateTime(new Date(s.lastLoginAt)) : t("never")}
                           </td>
-                          <td className="px-[16px] py-[10px]">
+                          <td className="px-[12px] py-[10px]">
                             {s.status === "BLOCKED" ? (
                               <div className="flex flex-col items-start gap-[2px]">
                                 <Badge tone="danger" icon={Ban}>
@@ -235,23 +235,23 @@ export function StaffScreen() {
                               </Badge>
                             )}
                           </td>
-                          <td className="px-[16px] py-[10px] text-right">
+                          <td className="px-[12px] py-[10px] text-right">
                             <RowMenu items={staffMenu(s)} label={t("rowActions")} />
                           </td>
                         </tr>
                       ))}
                       {list.invites.map((i) => (
                         <tr key={`i${i.id}`} className="border-t border-border">
-                          <td className="max-w-[240px] px-[16px] py-[10px]">
+                          <td className="max-w-[240px] px-[12px] py-[10px]">
                             <Person name={i.fullName} sub={i.email} />
                           </td>
-                          <td className="px-[16px] py-[10px]">
+                          <td className="px-[12px] py-[10px]">
                             <RoleBadge role={i.role} />
                           </td>
                           <ContactCells email={i.email} phone={i.phone} />
-                          <td className="px-[16px] py-[10px] text-text-secondary">—</td>
-                          <td className="px-[16px] py-[10px] text-text-secondary">—</td>
-                          <td className="px-[16px] py-[10px]">
+                          <td className="px-[12px] py-[10px] text-text-secondary">—</td>
+                          <td className="px-[12px] py-[10px] text-text-secondary">—</td>
+                          <td className="px-[12px] py-[10px]">
                             <div className="flex flex-col items-start gap-[2px]">
                               <Badge tone={i.expired ? "neutral" : "info"} icon={Clock}>
                                 {i.expired ? t("staffExpired") : t("staffInvited")}
@@ -261,7 +261,7 @@ export function StaffScreen() {
                               </span>
                             </div>
                           </td>
-                          <td className="px-[16px] py-[10px] text-right">
+                          <td className="px-[12px] py-[10px] text-right">
                             <RowMenu items={inviteMenu(i)} label={t("rowActions")} />
                           </td>
                         </tr>
@@ -336,10 +336,10 @@ function RoleBadge({ role }: { role: PlatformRole }) {
 function ContactCells({ email, phone }: { email: string | null | undefined; phone: string | null | undefined }) {
   return (
     <>
-      <td className="max-w-[200px] truncate px-[16px] py-[10px]" title={email ?? undefined}>
+      <td className="max-w-[200px] truncate px-[12px] py-[10px]" title={email ?? undefined}>
         {email ?? <span className="text-text-secondary">—</span>}
       </td>
-      <td className="whitespace-nowrap px-[16px] py-[10px] font-mono tabular-nums">
+      <td className="whitespace-nowrap px-[12px] py-[10px] font-mono tabular-nums">
         {phone ?? <span className="text-text-secondary">—</span>}
       </td>
     </>
