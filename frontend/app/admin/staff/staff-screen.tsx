@@ -82,7 +82,8 @@ export function StaffScreen() {
       icon: <Icon icon={UserCog} size={16} />,
       onSelect: () => setAction({ kind: "role", row }),
     });
-    if (row.status === "ACTIVE") {
+    // Egasi (hozirgi yoki sobiq) hisobining 2FA va parolini boshqa xodim tiklay olmaydi — belgi serverdan (server ham rad etadi)
+    if (row.status === "ACTIVE" && !row.resetLocked) {
       items.push(
         {
           key: "reset",
@@ -96,8 +97,15 @@ export function StaffScreen() {
           icon: <Icon icon={ShieldOff} size={16} />,
           onSelect: () => setAction({ kind: "totp", row }),
         },
-        { key: "block", label: t("actBlock"), icon: <Icon icon={Ban} size={16} />, onSelect: () => setAction({ kind: "block", row }) },
       );
+    }
+    if (row.status === "ACTIVE") {
+      items.push({
+        key: "block",
+        label: t("actBlock"),
+        icon: <Icon icon={Ban} size={16} />,
+        onSelect: () => setAction({ kind: "block", row }),
+      });
     } else {
       items.push({
         key: "unblock",

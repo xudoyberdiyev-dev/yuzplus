@@ -197,7 +197,7 @@ public class CompanyProvisioner {
             }
         } catch (RuntimeException e) {
             log.error("Kompaniya {} yaratilmadi — orqaga qaytarilmoqda", id, e);
-            rollback(tenant);
+            rollback(tenant, e);
             if (e instanceof DuplicateKeyException && !finishing) {
                 throw YuzplusException.conflict("employee.loginTaken", login);
             }
@@ -209,7 +209,11 @@ public class CompanyProvisioner {
         return new Created(id, tenant.schema(), login, password);
     }
 
-    private void rollback(Tenant tenant) {
+    /**
+     * Yaratish yiqilganda — kompaniya izlarini oʻchirish. Bu yerdagi xato logga yoziladi (kompaniya raqami bilan, maxfiy maʼlumotsiz) va
+     * asl xatoga {@link Throwable#addSuppressed qoʻshiladi}; foydalanuvchiga asl xato qaytadi.
+     */
+    void rollback(Tenant tenant, RuntimeException cause) {
         TenantContext.runPlatform(() -> {
             try {
                 jdbc.sql("DELETE FROM platform.membership WHERE company_id = :c").param("c", tenant.companyId()).update();
@@ -217,7 +221,10 @@ public class CompanyProvisioner {
                 jdbc.sql("DELETE FROM platform.company WHERE id = :c").param("c", tenant.companyId()).update();
                 roles.drop(tenant);
             } catch (RuntimeException e) {
-                log.error("Kompaniya {} orqaga qaytarilmadi — qoʻlda tekshiring", tenant.companyId(), e);
+                log.error("Kompaniya {} (sxema {}) orqaga qaytarilmadi — qoʻlda tekshiring", tenant.companyId(), tenant.schema(), e);
+                if (cause != e) {
+                    cause.addSuppressed(e);
+                }
             }
         });
     }

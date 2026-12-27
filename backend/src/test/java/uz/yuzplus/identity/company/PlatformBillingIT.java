@@ -983,7 +983,7 @@ class PlatformBillingIT {
         }
     }
 
-    /** Kompaniya kartasi: billing.view boʻlmasa — hisob-faktura/toʻlov amallari va «Toʻlov kutilmoqda» kunlari koʻrinmaydi. */
+    /** Kompaniya kartasi: oxirgi amallar faqat audit.view egalariga; billing.view boʻlmasa — «Toʻlov kutilmoqda» kunlari koʻrinmaydi. */
     @Test
     void companyCardHidesBillingWithoutBillingView() throws Exception {
         Cookie owner = staff("sa-bl-egasi", null);
@@ -998,20 +998,25 @@ class PlatformBillingIT {
         mvc.perform(json(post("/api/platform/companies/" + g + "/payments"), accountant, payment("1000", today, inv)))
                 .andExpect(status().isOk());
 
-        // Sotuv (billing.view bor) — amallar va kunlar koʻrinadi
+        // Egasi (audit.view + billing.view) — kartada hisob-kitob amallari ham koʻrinadi
+        String byOwner = mvc.perform(get("/api/platform/companies/" + g).cookie(owner)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(byOwner, "$.recentAudit[*].action"))
+                .contains("platform.companyCreate", "platform.invoiceCreate", "platform.paymentManual");
+
+        // Sotuv (billing.view bor, audit.view yoʻq) — kunlar koʻrinadi, platforma auditi kartada berilmaydi
         String bySales = mvc.perform(get("/api/platform/companies/" + g).cookie(sales)).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString();
-        assertThat(JsonPath.<List<String>>read(bySales, "$.recentAudit[*].action")).contains("platform.invoiceCreate", "platform.paymentManual");
+        assertThat(JsonPath.<List<Object>>read(bySales, "$.recentAudit")).isEmpty();
         assertThat(JsonPath.<Object>read(bySales, "$.company.paymentOverdueDays")).isEqualTo(20);
 
-        // Qoʻllab-quvvatlash — kartada hisob-kitob izi yoʻq
+        // Qoʻllab-quvvatlash va Buxgalter — audit yoʻq, hisob-kitob izi yoʻq
+        String byAccountant = mvc.perform(get("/api/platform/companies/" + g).cookie(accountant)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(byAccountant, "$.recentAudit")).isEmpty();
         String bySupport = mvc.perform(get("/api/platform/companies/" + g).cookie(support)).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString();
-        List<String> actions = JsonPath.read(bySupport, "$.recentAudit[*].action");
-        assertThat(actions).contains("platform.companyCreate")
-                .doesNotContain("platform.invoiceCreate", "platform.invoiceAuto", "platform.invoiceCancel", "platform.paymentManual",
-                        "platform.paymentRefund");
-        assertThat(JsonPath.<List<Object>>read(bySupport, "$.recentAudit[*].details").toString()).doesNotContain("amount");
+        assertThat(JsonPath.<List<Object>>read(bySupport, "$.recentAudit")).isEmpty();
         assertThat(JsonPath.<Object>read(bySupport, "$.company.paymentOverdueDays")).isNull();
     }
 

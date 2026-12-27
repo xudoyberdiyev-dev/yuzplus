@@ -356,17 +356,94 @@ class PlatformStaffIT {
     }
 
     @Test
-    void companyLoginInSameBrowserKeepsPlatformSession() throws Exception {
+    void companyLoginInSameBrowserEndsPlatformSession() throws Exception {
         employee("sa-st-besh");
         long id = accountId("sa-st-besh");
         jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING").param("a", id).update();
         Session s = enroll("sa-st-besh");
-        // shu brauzerda kompaniyaga kirish — sessiya id si almashadi, platforma seansi saqlanadi (kalit sessiya id siga bogʻlanmagan)
+        mvc.perform(get("/api/platform/me").cookie(s.cookie)).andExpect(status().isOk());
+        // shu brauzerda kompaniyaga kirish — bitta sessiyada ikkala kirish qolmaydi: platforma seansi yopiladi
         MvcResult r = mvc.perform(post("/api/auth/login").with(csrf()).cookie(s.cookie).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"login\":\"sa-st-besh\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isOk()).andReturn();
         Cookie after = r.getResponse().getHeaders("Set-Cookie").stream().anyMatch(h -> h.startsWith("YUZPLUS_SESSION=")) ? cookie(r) : s.cookie;
-        mvc.perform(get("/api/platform/me").cookie(after)).andExpect(status().isOk()).andExpect(jsonPath("$.login").value("sa-st-besh"));
+        mvc.perform(get("/api/auth/me").cookie(after)).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/me").cookie(after)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/platform/me").cookie(s.cookie)).andExpect(status().is4xxClientError());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_admin_session WHERE account_id = :a AND ended_at IS NULL")
+                .param("a", id).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void platformLoginInSameBrowserEndsCompanyLogin() throws Exception {
+        employee("sa-st-ikki-brauzer");
+        long id = accountId("sa-st-ikki-brauzer");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'SUPPORT') ON CONFLICT DO NOTHING").param("a", id).update();
+        Session first = enroll("sa-st-ikki-brauzer");
+        mvc.perform(post("/api/platform/logout").with(csrf()).cookie(first.cookie)).andExpect(status().isNoContent());
+        MvcResult erp = mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"login\":\"sa-st-ikki-brauzer\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn();
+        Cookie company = cookie(erp);
+        mvc.perform(get("/api/auth/me").cookie(company)).andExpect(status().isOk());
+        // shu brauzerda super adminga kirish — kompaniya kirishi sessiyadan olinadi
+        MvcResult ok = mvc.perform(post("/api/platform/login").with(csrf()).cookie(company).contentType(MediaType.APPLICATION_JSON)
+                        .content(body("sa-st-ikki-brauzer", now(first.secret))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OK")).andReturn();
+        Cookie platform = cookie(ok);
+        mvc.perform(get("/api/platform/me").cookie(platform)).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").cookie(platform)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me").cookie(company)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ownerAccountCannotBeResetByAnotherStaff() throws Exception {
+        employee("sa-st-eg-a");
+        employee("sa-st-eg-b");
+        employee("sa-st-eg-c");
+        long a = accountId("sa-st-eg-a");
+        long b = accountId("sa-st-eg-b");
+        long c = accountId("sa-st-eg-c");
+        jdbc.sql("""
+                INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER'), (:b, 'OWNER'), (:c, 'SUPPORT')
+                ON CONFLICT DO NOTHING""").param("a", a).param("b", b).param("c", c).update();
+        Session sa = enroll("sa-st-eg-a");
+        enroll("sa-st-eg-b");
+        enroll("sa-st-eg-c");
+        String reason = "{\"reason\":\"sinov\"}";
+        // boshqa Egasining 2FA va paroli — tiklanmaydi (havola soʻrovchiga qaytmaydi)
+        mvc.perform(post("/api/platform/staff/" + b + "/totp-reset").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(reason)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("platform.staff.ownerReset"));
+        mvc.perform(post("/api/platform/staff/" + b + "/password-reset").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(reason)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("platform.staff.ownerReset"));
+        assertThat(jdbc.sql("SELECT totp_secret IS NOT NULL FROM platform.account WHERE id = :a").param("a", b).query(Boolean.class).single())
+                .isTrue();
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_password_reset WHERE account_id = :a").param("a", b)
+                .query(Long.class).single()).isZero();
+        // rolini tushirib tiklash — ham yoʻq: «Egasi boʻlgan» belgisi doimiy (muddatsiz; faqat texnik yordam)
+        mvc.perform(put("/api/platform/staff/" + b + "/role").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"SUPPORT\",\"reason\":\"sinov\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + b + ")].role").value(org.hamcrest.Matchers.contains("SUPPORT")))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + b + ")].resetLocked").value(org.hamcrest.Matchers.contains(true)))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + c + ")].resetLocked").value(org.hamcrest.Matchers.contains(false)))
+                .andExpect(jsonPath("$.staff[?(@.accountId == " + a + ")].resetLocked").value(org.hamcrest.Matchers.contains(true)));
+        assertThat(everOwner(b)).isTrue();
+        // belgini qoʻlda olib tashlash ham ishlamaydi (trigger)
+        jdbc.sql("UPDATE platform.platform_admin SET ever_owner = false WHERE account_id = :a").param("a", b).update();
+        assertThat(everOwner(b)).isTrue();
+        mvc.perform(post("/api/platform/staff/" + b + "/totp-reset").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(reason)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("platform.staff.ownerReset"));
+        mvc.perform(post("/api/platform/staff/" + b + "/password-reset").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(reason)).andExpect(status().isForbidden());
+        // quyi roldagi xodim — tiklanadi, auditga yoziladi
+        mvc.perform(post("/api/platform/staff/" + c + "/totp-reset").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(reason)).andExpect(status().isOk());
+        mvc.perform(post("/api/platform/staff/" + c + "/password-reset").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content(reason)).andExpect(status().isOk());
+        assertThat(jdbc.sql("""
+                SELECT count(*) FROM platform.platform_audit WHERE account_id = :a AND details ->> 'account' = CAST(:c AS text)
+                  AND action IN ('platform.staffTotpReset', 'platform.staffPasswordReset')""")
+                .param("a", a).param("c", c).query(Long.class).single()).isEqualTo(2);
     }
 
     @Test
@@ -400,6 +477,112 @@ class PlatformStaffIT {
             }
             jdbc.sql("UPDATE platform.platform_admin SET role = 'OWNER' WHERE account_id IN (:a, :b)").param("a", a).param("b", b).update();
         }
+    }
+
+    /**
+     * Egasini tushirish va uning 2FA/parolini tiklash bir vaqtda (ikkala tartibda) — tiklash har doim rad etiladi:
+     * belgi rol bilan bitta tranzaksiyada qoʻyiladi, tiklash esa xodim qatorlari qulfi ostida tekshiradi.
+     */
+    @Test
+    void concurrentDemoteAndResetAlwaysRefusesReset() throws Exception {
+        employee("sa-st-pr-a");
+        long a = accountId("sa-st-pr-a");
+        jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER') ON CONFLICT DO NOTHING").param("a", a).update();
+        Session sa = enroll("sa-st-pr-a");
+        String[] kinds = {"totp-reset", "password-reset"};
+        for (int round = 0; round < 4; round++) {
+            String login = "sa-st-pr-t" + round;
+            employee(login);
+            long t = accountId(login);
+            jdbc.sql("INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER') ON CONFLICT DO NOTHING").param("a", t).update();
+            enroll(login);
+            String kind = kinds[round % 2];
+            boolean resetFirst = round >= 2;
+            CountDownLatch go = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                Future<Integer> first;
+                Future<Integer> second;
+                if (resetFirst) {
+                    first = pool.submit(() -> reset(go, sa, t, kind));
+                    second = pool.submit(() -> demote(go, sa, t));
+                } else {
+                    first = pool.submit(() -> demote(go, sa, t));
+                    second = pool.submit(() -> reset(go, sa, t, kind));
+                }
+                go.countDown();
+                int r1 = first.get(30, TimeUnit.SECONDS);
+                int r2 = second.get(30, TimeUnit.SECONDS);
+                int demoted = resetFirst ? r2 : r1;
+                int reset = resetFirst ? r1 : r2;
+                assertThat(demoted).isEqualTo(200);
+                assertThat(reset).isEqualTo(403);
+            } finally {
+                pool.shutdownNow();
+            }
+            assertThat(everOwner(t)).isTrue();
+            assertThat(jdbc.sql("SELECT totp_secret IS NOT NULL FROM platform.account WHERE id = :a").param("a", t).query(Boolean.class).single())
+                    .isTrue();
+            assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_password_reset WHERE account_id = :a").param("a", t)
+                    .query(Long.class).single()).isZero();
+            // ketma-ket ham: tushirilgandan keyin — rad
+            mvc.perform(post("/api/platform/staff/" + t + "/" + kind).with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"reason\":\"sinov\"}")).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("platform.staff.ownerReset"));
+        }
+    }
+
+    /** Havola berilgandan keyin «Egasi» qilingan xodim — havola ishlamaydi (bekor qilinadi va ishlatishda qayta tekshiriladi). */
+    @Test
+    void resetLinkIssuedBeforePromotionStopsWorking() throws Exception {
+        employee("sa-st-ko-a");
+        employee("sa-st-ko-b");
+        employee("sa-st-ko-c");
+        long a = accountId("sa-st-ko-a");
+        long b = accountId("sa-st-ko-b");
+        long c = accountId("sa-st-ko-c");
+        jdbc.sql("""
+                INSERT INTO platform.platform_admin (account_id, role) VALUES (:a, 'OWNER'), (:b, 'SUPPORT'), (:c, 'SUPPORT')
+                ON CONFLICT DO NOTHING""").param("a", a).param("b", b).param("c", c).update();
+        Session sa = enroll("sa-st-ko-a");
+        enroll("sa-st-ko-b");
+        enroll("sa-st-ko-c");
+        MvcResult link = mvc.perform(post("/api/platform/staff/" + b + "/password-reset").with(csrf()).cookie(sa.cookie)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"sinov\"}"))
+                .andExpect(status().isOk()).andReturn();
+        String token = ((String) JsonPath.read(link.getResponse().getContentAsString(), "$.path")).substring("/admin/reset/".length());
+        mvc.perform(put("/api/platform/staff/" + b + "/role").with(csrf()).cookie(sa.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"OWNER\",\"reason\":\"sinov\"}")).andExpect(status().isOk());
+        assertThat(everOwner(b)).isTrue();
+        assertThat(jdbc.sql("SELECT bool_and(revoked_at IS NOT NULL) FROM platform.platform_password_reset WHERE account_id = :a")
+                .param("a", b).query(Boolean.class).single()).isTrue();
+        String hash = jdbc.sql("SELECT password_hash FROM platform.account WHERE id = :a").param("a", b).query(String.class).single();
+        mvc.perform(post("/api/platform/password/reset/" + token).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Yangi-parol-2026-x\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT password_hash FROM platform.account WHERE id = :a").param("a", b).query(String.class).single())
+                .isEqualTo(hash);
+
+        // belgi bor, lekin ochiq havola qandaydir saqlanib qolgan boʻlsa ham — ishlatishda rad etiladi
+        jdbc.sql("UPDATE platform.platform_admin SET ever_owner = true WHERE account_id = :a").param("a", c).update();
+        String token2 = "sinov-havola-" + c + "-abcdefghijklmnopqrstuvwxyz0123456789";
+        jdbc.sql("""
+                INSERT INTO platform.platform_password_reset (token_hash, account_id, created_by, expires_at)
+                VALUES (:h, :a, :b, now() + interval '1 hour')""")
+                .param("h", PlatformAdmins.hex(PlatformAdmins.sha256(token2))).param("a", c).param("b", a).update();
+        mvc.perform(post("/api/platform/password/reset/" + token2).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"Yangi-parol-2026-x\"}")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("SELECT count(*) FROM platform.platform_password_reset WHERE account_id = :a AND used_at IS NOT NULL")
+                .param("a", c).query(Long.class).single()).isZero();
+    }
+
+    private boolean everOwner(long accountId) {
+        return jdbc.sql("SELECT ever_owner FROM platform.platform_admin WHERE account_id = :a").param("a", accountId).query(Boolean.class).single();
+    }
+
+    private int reset(CountDownLatch go, Session actor, long target, String kind) throws Exception {
+        go.await();
+        return mvc.perform(post("/api/platform/staff/" + target + "/" + kind).with(csrf()).cookie(actor.cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"parallel sinov\"}")).andReturn().getResponse().getStatus();
     }
 
     private int demote(CountDownLatch go, Session actor, long target) throws Exception {

@@ -254,16 +254,19 @@ class CounterpartyOverview {
         return new CounterpartySummary(out);
     }
 
+    /** Ochiq (hali sotuvga aylanmagan) buyurtma statuslari — sales {@code Orders.OPEN_STATUSES} bilan bir xil boʻlishi shart. */
+    static final String OPEN_STATUSES = "'PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING'";
+
     /**
      * Mijozning filialdagi hali sotuvga (qarzga) aylanmagan ochiq buyurtmalari summasi — statuslar va shart sales {@code Orders.OPEN_STATUSES}
-     * / {@code openOrdersTotal} bilan bir xil (ikkalasi birga oʻzgartiriladi).
+     * / {@code openOrdersTotal} bilan bir xil (ikkalasi birga oʻzgartiriladi; tenglik — {@code OpenOrderStatusesTest}).
      */
     private Money openOrders(long branchId, long customerId) {
         BigDecimal sum = jdbc.sql("""
                 SELECT coalesce(sum(o.total), 0) FROM sales_order o
                 WHERE o.branch_id = :b AND o.customer_id = :c
-                  AND o.status IN ('PENDING_APPROVAL', 'QUEUED', 'PICKING', 'MARKING', 'CHECKING', 'DOCUMENTING', 'LOADING')
-                  AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')""")
+                  AND o.status IN (""" + OPEN_STATUSES + """
+                ) AND NOT EXISTS (SELECT 1 FROM sale s WHERE s.order_id = o.id AND s.status = 'POSTED')""")
                 .param("b", branchId)
                 .param("c", customerId)
                 .query(BigDecimal.class)

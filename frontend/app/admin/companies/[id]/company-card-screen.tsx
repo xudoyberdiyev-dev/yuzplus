@@ -79,7 +79,9 @@ export function CompanyCardScreen({ id }: { id: number }) {
   // SA3-4: «Obuna va toʻlovlar» — faqat billing.view (Qoʻllab-quvvatlashda varaq ham, soʻrov ham yoʻq; server ham 403)
   const canBilling = hasPlatformPermission(me.data, "billing.view");
   const autoInvoice = useCompanyAutoInvoice(id, me.isSuccess && canBilling && card.isSuccess);
-  const current: Tab = tab === "billing" && !canBilling ? "overview" : tab;
+  // oxirgi amallar (platforma auditi) — faqat audit.view egalariga; boshqalarga server boʻsh roʻyxat qaytaradi
+  const canAudit = hasPlatformPermission(me.data, "audit.view");
+  const current: Tab = (tab === "billing" && !canBilling) || (tab === "log" && !canAudit) ? "overview" : tab;
 
   return (
     <PlatformPage login={me.data?.login} active="companies" title={c?.name}>
@@ -126,7 +128,7 @@ export function CompanyCardScreen({ id }: { id: number }) {
                 { key: "overview", label: t("tabOverview") },
                 ...(canBilling ? [{ key: "billing", label: t("tabBilling") }] : []),
                 { key: "modules", label: t("tabModules") },
-                { key: "log", label: t("tabLog") },
+                ...(canAudit ? [{ key: "log", label: t("tabLog") }] : []),
               ]}
               value={current}
               onChange={(k) => setTab(k as Tab)}
@@ -153,11 +155,9 @@ export function CompanyCardScreen({ id }: { id: number }) {
                 title={t("recentAudit")}
                 flush
                 actions={
-                  hasPlatformPermission(me.data, "audit.view") ? (
-                    <Link className="text-table text-link hover:underline" href="/admin/audit">
-                      {t("auditAll")}
-                    </Link>
-                  ) : undefined
+                  <Link className="text-table text-link hover:underline" href="/admin/audit">
+                    {t("auditAll")}
+                  </Link>
                 }
               >
                 {card.data.recentAudit.length === 0 ? (
