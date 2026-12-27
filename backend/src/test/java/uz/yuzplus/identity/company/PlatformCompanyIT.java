@@ -156,6 +156,66 @@ class PlatformCompanyIT {
                 .param("q", tin).query(Long.class).single()).isEqualTo(2);
     }
 
+    /** SA-KARKAS: roʻyxatni serverda saralash (whitelist), tariflarda faol/sinov soni, «Platforma holati» (system.health, sirlarsiz). */
+    @Test
+    void sortTariffCountsAndHealth() throws Exception {
+        employee("sa-co-egasi");
+        employee("sa-co-yordam");
+        employee("sa-co-hisob");
+        Cookie owner = enroll("sa-co-egasi");
+        for (String[] r : new String[][] {{"sa-co-yordam", "SUPPORT"}, {"sa-co-hisob", "ACCOUNTANT"}}) {
+            jdbc.sql("""
+                    INSERT INTO platform.platform_admin (account_id, role) SELECT id, :r FROM platform.account WHERE login = :l
+                    ON CONFLICT DO NOTHING""").param("l", r[0]).param("r", r[1]).update();
+        }
+        Cookie support = enroll("sa-co-yordam");
+        Cookie accountant = enroll("sa-co-hisob");
+        for (String n : new String[] {"Saralash Alfa", "saralash beta"}) {
+            String tin = String.valueOf(400000000L + (System.nanoTime() % 99999999L));
+            mvc.perform(post("/api/platform/companies").with(csrf()).cookie(owner).contentType(MediaType.APPLICATION_JSON)
+                    .content(company(n, tin, "START", 14))).andExpect(status().isOk());
+        }
+
+        // saralash: nom boʻyicha (katta-kichik harf farqsiz), teskari; nomaʼlum ustun/yoʻnalish — 400 (SQL’ga hech narsa qoʻshilmaydi)
+        java.util.List<String> asc = JsonPath.read(mvc.perform(get("/api/platform/companies").param("sort", "name").cookie(owner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.companies[*].name");
+        java.util.List<String> desc = JsonPath.read(mvc.perform(get("/api/platform/companies").param("sort", "name").param("dir", "desc")
+                .cookie(owner)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.companies[*].name");
+        java.util.Comparator<String> lower = java.util.Comparator.comparing(x -> x.toLowerCase(java.util.Locale.ROOT));
+        assertThat(asc).isSortedAccordingTo(lower);
+        assertThat(desc).isSortedAccordingTo(lower.reversed());
+        assertThat(asc.indexOf("Saralash Alfa")).isLessThan(asc.indexOf("saralash beta"));
+        mvc.perform(get("/api/platform/companies").param("sort", "users").param("dir", "desc").cookie(owner)).andExpect(status().isOk());
+        mvc.perform(get("/api/platform/companies").param("sort", "schema_name").cookie(owner)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/platform/companies").param("sort", "name").param("dir", "1;DROP").cookie(owner))
+                .andExpect(status().isBadRequest());
+
+        // tariflar: faol va sinovdagi kompaniyalar soni (yangilari — sinovda)
+        mvc.perform(get("/api/platform/tariffs").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("START"))
+                .andExpect(jsonPath("$[0].trialCompanies").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$[0].activeCompanies").isNumber());
+
+        // platforma holati: faqat system.health (Egasi, Qoʻllab-quvvatlash); Buxgalterda yoʻq
+        jdbc.sql("INSERT INTO system_error (method, path, exception, message) VALUES ('GET', '/api/sinov-holat', 'java.lang.IllegalStateException', 'x')")
+                .update();
+        mvc.perform(get("/api/platform/health").cookie(accountant)).andExpect(status().isForbidden());
+        MvcResult health = mvc.perform(get("/api/platform/health").cookie(support))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.databaseOk").value(true))
+                .andExpect(jsonPath("$.platformMigration").isString())
+                .andExpect(jsonPath("$.companyMigration").isString())
+                .andExpect(jsonPath("$.companiesBehind").isNumber())
+                .andExpect(jsonPath("$.failedMigrations").value(0))
+                .andExpect(jsonPath("$.errors24h").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].exception").value(contains("IllegalStateException")))
+                .andExpect(jsonPath("$.errors[?(@.path == 'GET /api/sinov-holat')].companyId").value(contains(1)))
+                .andReturn();
+        String body = health.getResponse().getContentAsString();
+        assertThat(body).doesNotContain("jdbc:").doesNotContain("password").doesNotContain("localhost").doesNotContain("schema");
+    }
+
     private static String company(String name, String tin, String tariff, int days) {
         return "{\"name\":\"" + name + "\",\"tin\":\"" + tin + "\",\"industry\":\"PHARMA\",\"directorName\":\"Direktor\",\"tariff\":\"" + tariff
                 + "\",\"trialDays\":" + days + "}";
