@@ -156,6 +156,13 @@ describe("SERT «Sertifikatlar» sahifasi", () => {
     expect(within(dlg).getByText("Fayl tanlanmagan. Sertifikat faylini yuklang.")).toBeInTheDocument();
     expect(h.post).not.toHaveBeenCalled();
 
+    // Partiya tanlanmagan boʻlsa — izohda son yoʻq
+    await user.click(within(dlg).getByRole("button", { name: /PR-2611/ }));
+    expect(within(dlg).getByText(/^Sertifikat tanlangan partiyalarga biriktiriladi/)).toBeInTheDocument();
+    await user.click(within(dlg).getByRole("combobox", { name: "Partiyalar" }));
+    await user.click(await within(dlg).findByRole("option", { name: /PR-2611/ }));
+    await user.keyboard("{Escape}");
+
     // Ikkinchi partiyada sertifikat bor — ogohlantirish
     await user.click(within(dlg).getByRole("combobox", { name: "Partiyalar" }));
     await user.click(await within(dlg).findByRole("option", { name: /PR-2612/ }));
