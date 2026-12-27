@@ -687,15 +687,17 @@ final class OpeningImportSheets {
     private static final String NORM_TO = "abekmhopctyxije";
 
     /**
-     * Mahsulot nomi — bazadagi {@code product_norm_name(translate(nom, tutuq belgilari, ''))} bilan aynan bir xil (V131; dublikat
-     * qoidasi va UNIQUE indeks shu bilan): kichik harf, №5 → n5, мг → mg, kirill-lotin oʻxshash harflar → lotin, harf va raqamdan
-     * boshqasi olib tashlanadi. Moslik — {@code MigrationApplyIT} da bazadagi funksiya bilan solishtiriladi.
+     * Mahsulot nomi — bazadagi {@code product_norm_name(nom)} (V131) va saqlangan {@code product.norm_name} bilan aynan bir xil (dublikat
+     * qoidasi va UNIQUE indeks shu bilan; tekshirish = qoʻllash): kichik harf, №5 → n5, мг → mg, kirill-lotin oʻxshash harflar → lotin,
+     * harf va raqamdan boshqasi olib tashlanadi. Tutuq belgilari alohida olib tashlanmaydi: harf hisoblangan ʻ ʼ (U+02BB, U+02BC)
+     * qoladi, tinish belgisi boʻlgan {@code ' ` ‘ ’} — olib tashlanadi («Oʻzbek» ≠ «O'zbek», bazadagi qoida bilan bir xil).
+     * Moslik — {@code MigrationApplyIT} da bazadagi funksiya va saqlangan ustun bilan solishtiriladi.
      */
     static String normName(String s) {
         if (s == null) {
             return "";
         }
-        String t = s.replaceAll("[ʻʼ'`‘’]", "").toLowerCase(Locale.ROOT);
+        String t = s.toLowerCase(Locale.ROOT);
         t = NORM_NUMBER.matcher(t).replaceAll("n$2");
         t = t.replace("мг", "mg").replace("мл", "ml").replace("таб", "tab");
         StringBuilder b = new StringBuilder(t.length());

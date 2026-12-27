@@ -42,6 +42,11 @@ public class CatalogImport {
         return ProductImport.yes(value);
     }
 
+    /** Shtrix-kod formati (EAN-13/EAN-8 nazorat raqami bilan, boshqalari 4–50 belgi) — mahsulot importidagi qoida bilan bir xil. */
+    public static boolean barcodeOk(String barcode) {
+        return ProductImport.barcodeOk(barcode);
+    }
+
     public Outcome products(List<Row> rows) {
         return outcome(products.applyRows(inputs(rows)));
     }

@@ -496,6 +496,11 @@ class Migrations {
         return out;
     }
 
+    /** Oʻtkazib yuborilgan qatorni tanish uchun: bitta qatordan va jami olinadigan shtrix-kodlar chegarasi. */
+    static final int LINK_BARCODES_PER_ROW = 20;
+
+    static final int LINK_BARCODES_MAX = 100_000;
+
     /** Bitta {@code IN (...)} soʻrovidagi qiymatlar chegarasi (PostgreSQL parametrlar soni 65 535 dan oshmasin). */
     private static final int IN_CHUNK = 5_000;
 
@@ -511,7 +516,9 @@ class Migrations {
         Set<String> names = new java.util.TreeSet<>();
         for (ProductLinks.Source c : cards) {
             if (c.id() == null) {
-                barcodes.addAll(c.barcodes());
+                // Xato / oʻtkazib yuborilgan qator — faqat toʻgʻri formatdagi shtrix-kodlar, qatorga va jami chegarali (soʻrov hajmi)
+                c.barcodes().stream().filter(CatalogImport::barcodeOk).distinct().limit(LINK_BARCODES_PER_ROW)
+                        .takeWhile(b -> barcodes.size() < LINK_BARCODES_MAX).forEach(barcodes::add);
                 if (!c.name().isBlank()) {
                     names.add(c.name().strip()); // bazada product_norm_name bilan — ProductLinks dagi normName bilan bir xil
                 }
@@ -533,11 +540,11 @@ class Migrations {
                     .list();
         }
         for (List<String> part : chunks(names)) {
-            // Nomzodlar (tutuq belgilarisiz normallashtirilgan nom) — aniq moslik ProductLinks da (nom + ishlab chiqaruvchi kaliti)
+            // Nomzodlar — saqlangan norm_name (= product_norm_name(name), dublikat qoidasi) boʻyicha; aniq moslik ProductLinks da
+            // (nom + ishlab chiqaruvchi kaliti, OpeningImportSheets.normName — shu funksiya bilan aynan bir xil)
             jdbc.sql("""
                     SELECT p.id, p.name, m.name AS maker FROM product p LEFT JOIN manufacturer m ON m.id = p.manufacturer_id
-                    WHERE p.active AND product_norm_name(translate(p.name, 'ʻʼ''`‘’', ''))
-                        IN (SELECT product_norm_name(translate(x, 'ʻʼ''`‘’', '')) FROM unnest(CAST(ARRAY[:n] AS text[])) AS x)""")
+                    WHERE p.active AND p.norm_name IN (SELECT product_norm_name(x) FROM unnest(CAST(ARRAY[:n] AS text[])) AS x)""")
                     .param("n", part)
                     .query((rs, n) -> new ProductLinks.Card(rs.getLong(1), rs.getString(2), rs.getString(3)))
                     .list()

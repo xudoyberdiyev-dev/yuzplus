@@ -158,6 +158,10 @@ public class ProductImport {
     /** {@code apply=false} — faqat tekshiradi (hech narsa yozilmaydi); {@code apply=true} — OK/ogohlantirishli qatorlarni yaratadi. */
     @Transactional
     ImportCheckResult check(ImportCheckRequest req, boolean apply) {
+        if (apply) {
+            // Bitta eksklyuziv nom qulfi butun import uchun (har qatorga emas) — quyidagi bazaga qarshi tekshiruv shu qulf ostida
+            products.lockNamesForImport();
+        }
         Map<String, Long> units = excel.lookup("unit", true);
         Map<String, Long> manufacturers = excel.lookup("manufacturer", false);
         Map<String, Long> categories = excel.lookup("category", false);
@@ -250,17 +254,18 @@ public class ProductImport {
             if (vat.isEmpty()) {
                 vat = defaultVat;
             }
-            if (!vat.matches("^\\d{1,3}(\\.\\d{1,2})?$")) {
+            // Products.validate bilan bir xil: 0–100 oraligʻida (aks holda tekshiruv yashil, qoʻllash — xato)
+            if (!vat.matches("^\\d{1,3}(\\.\\d{1,2})?$") || new java.math.BigDecimal(vat).compareTo(java.math.BigDecimal.valueOf(100)) > 0) {
                 msgs.add(err("pVatBad", "t", v.get("vat")));
             }
-            Integer min = positiveInt(v.get("min"), "min", msgs);
-            Integer max = positiveInt(v.get("max"), "max", msgs);
-            Integer pack = positiveInt(v.get("pack"), "pack", msgs);
+            Integer min = positiveInt(v.get("min"), "min", msgs, MAX_QTY);
+            Integer max = positiveInt(v.get("max"), "max", msgs, MAX_QTY);
+            Integer pack = positiveInt(v.get("pack"), "pack", msgs, MAX_PACK);
             if (min != null && max != null && min > max) {
                 msgs.add(err("pMaxMin"));
             }
             for (String[] lim : new String[][] {{"contractName", "300"}, {"classifier", "500"}, {"farmId", "50"}, {"dose", "50"}, {"note", "1000"},
-                {"location", "60"}, {"mnn", "300"}}) {
+                {"location", "60"}, {"mnn", "300"}, {"maker", "200"}, {"cat", "200"}}) {
                 if (v.get(lim[0]).length() > Integer.parseInt(lim[1])) {
                     msgs.add(err("pTooLong", "f", lim[0]));
                 }
@@ -339,7 +344,7 @@ public class ProductImport {
      */
     private String create(int row, ProductRequest pr, String code) {
         try {
-            return products.create(pr, code.isEmpty() ? null : code).code();
+            return products.createImported(pr, code.isEmpty() ? null : code).code();
         } catch (YuzplusException e) {
             throw rowFailed(row, e.status(), texts.getIn(Texts.requestLocale(), e.code(), e.args()));
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
@@ -458,7 +463,7 @@ public class ProductImport {
     }
 
     /** EAN-13 / EAN-8 — nazorat raqami tekshiriladi; boshqa formatlar — umumiy qoida (4–50 belgi). */
-    static boolean barcodeOk(String b) {
+    public static boolean barcodeOk(String b) {
         if (!b.matches("^[0-9A-Za-z-]{4,50}$")) {
             return false;
         }
@@ -487,12 +492,17 @@ public class ProductImport {
         return null;
     }
 
-    private static Integer positiveInt(String s, String field, List<ImportMessage> msgs) {
+    /** Bazadagi chegaralar: {@code pack_qty}/{@code per_pack} ≤ 100 000 (V50), min/max — {@code ProductRequest} dagi @Max. */
+    static final int MAX_PACK = 100_000;
+
+    static final int MAX_QTY = 1_000_000;
+
+    private static Integer positiveInt(String s, String field, List<ImportMessage> msgs, int maxValue) {
         if (s == null || s.isBlank()) {
             return null;
         }
         String t = s.strip().replaceAll("[\\s ]", "");
-        if (!t.matches("^\\d{1,6}$") || Integer.parseInt(t) < 1) {
+        if (!t.matches("^\\d{1,7}$") || Integer.parseInt(t) < 1 || Integer.parseInt(t) > maxValue) {
             msgs.add(err("pIntBad", "f", field, "t", s));
             return null;
         }

@@ -769,15 +769,82 @@ class MigrationApplyIT {
         }
     }
 
+    private static final List<String> TRICKY_NAMES = List.of("Paracetamol 500 mg", "PARACETAMOL 500-MG", "Pаrаcеtаmоl", "Аспирин 500 мг",
+            "Цитрамон №10", "Citramon No. 10", "Citramon n10", "Oʻzbek dori", "O'zbek dori", "Oʼzbek dori", "O`zbek dori", "O‘zbek dori",
+            "O’zbek dori", "Нурофен таб.", "Ёд раствор 5 мл", "Ketonal 100mg/2ml №10", "Ибупрофен-Н 200 мг", "Annex 5", "Snow 5",
+            "Vitamin B₁₂", "ÄÖÜ test", "Мезим форте 10000");
+
+    /** Java normName = bazadagi product_norm_name (dublikat qoidasi va UNIQUE indeks) — tutuq belgilari ham bazadagidek. */
     @Test
     void javaNameNormalisationMatchesDatabaseFunction() {
-        for (String n : List.of("Paracetamol 500 mg", "PARACETAMOL 500-MG", "Pаrаcеtаmоl", "Аспирин 500 мг", "Цитрамон №10", "Citramon No. 10",
-                "Citramon n10", "Oʻzbek dori", "O'zbek dori", "Нурофен таб.", "Ёд раствор 5 мл", "Ketonal 100mg/2ml №10", "Ибупрофен-Н 200 мг",
-                "Annex 5", "Snow 5", "Vitamin B₁₂", "ÄÖÜ test", "Мезим форте 10000")) {
-            String db = jdbc.sql("SELECT product_norm_name(translate(:n, 'ʻʼ''`‘’', ''))").param("n", n).query(String.class).single();
+        for (String n : TRICKY_NAMES) {
+            String db = jdbc.sql("SELECT product_norm_name(:n)").param("n", n).query(String.class).single();
             assertThat(OpeningImportSheets.normName(n)).as(n).isEqualTo(db);
         }
     }
+
+    /** Katalog importi tekshiruvi Products.validate / baza chegaralaridan yumshoq emas (tekshiruv yashil — qoʻllash xato boʻlmasin). */
+    @Test
+    void productCheckIsAsStrictAsCreate() {
+        String tag = tag();
+        String[][] cases = {{"vat", "150", "pVatBad"}, {"vat", "100.01", "pVatBad"}, {"pack", "100001", "pIntBad"}, {"min", "1000001", "pIntBad"},
+            {"maker", "M".repeat(201), "pTooLong"}, {"cat", "C".repeat(201), "pTooLong"}};
+        List<uz.yuzplus.catalog.CatalogImport.Row> input = new ArrayList<>();
+        for (int i = 0; i < cases.length; i++) {
+            Map<String, String> v = new java.util.HashMap<>(Map.of("name", "KOʻCH qatʼiy " + tag + " " + i, "classifier", "Paracetamol",
+                    "maker", "KOʻCH zavod " + tag, "cat", "KOʻCH toifa " + tag, "ikpu", IKPU, "farmId", "F" + i, "barcode", "KQ" + tag + "-" + i));
+            v.put(cases[i][0], cases[i][1]);
+            input.add(new uz.yuzplus.catalog.CatalogImport.Row(i + 1, v));
+        }
+        Map<String, String> okVat = new java.util.HashMap<>(input.getFirst().values());
+        okVat.putAll(Map.of("name", "KOʻCH qatʼiy " + tag + " ok", "barcode", "KQ" + tag + "-ok", "vat", "100", "pack", "100000"));
+        input.add(new uz.yuzplus.catalog.CatalogImport.Row(cases.length + 1, okVat));
+        uz.yuzplus.catalog.CatalogImport.Outcome o = catalog.checkProducts(input);
+        for (int i = 0; i < cases.length; i++) {
+            int row = i + 1;
+            assertThat(o.issues().stream().filter(is -> is.row() == row && "ERROR".equals(is.tone())).map(is -> is.key()).toList())
+                    .as(cases[i][0] + "=" + cases[i][1]).contains(cases[i][2]);
+        }
+        assertThat(o.issues().stream().filter(is -> is.row() == cases.length + 1 && "ERROR".equals(is.tone())).toList()).isEmpty();
+    }
+
+    /**
+     * 10 000 yangi mahsulot bitta koʻchirishda (bitta tranzaksiya) qoʻllanadi: har qatorga advisory qulf olinmaydi (aks holda standart
+     * {@code max_locks_per_transaction} bilan «out of shared memory»); saqlangan norm_name — Java normName bilan bir xil.
+     */
+    @Test
+    void tenThousandNewProductsApplyInOneMigration() throws Exception {
+        Cookie director = loginAs("DIRECTOR");
+        String tag = tag();
+        int n = BULK_APPLY_ROWS;
+        List<List<String>> rows = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            String name = (i < TRICKY_NAMES.size() ? TRICKY_NAMES.get(i) : "KOʻCH ommaviy") + " " + tag + "-" + i;
+            rows.add(List.of("", name, "Paracetamol", "KOʻCH zavod " + tag, "KOʻCH toifa " + tag, IKPU, "F" + i, "KA" + tag + "-" + i));
+        }
+        byte[] file = book(rows, List.of(), true);
+        long run = id(startWithPlan(director, file, CODES_PLAN).andExpect(jsonPath("$.canApply").value(true)));
+        long t0 = System.nanoTime();
+        apply(director, run, file, CODES_PLAN, "DRAFT").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPLIED"))
+                .andExpect(jsonPath("$.catalog[0].created").value(n));
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        System.out.println("KOʻCH " + n + " mahsulot qoʻllash: " + ms + " ms");
+        assertThat(ms).as(n + " mahsulot qoʻllash, ms=" + ms).isLessThan(BULK_APPLY_BOUND_MS);
+        List<String[]> stored = jdbc.sql("""
+                SELECT p.name, p.norm_name FROM product p JOIN manufacturer m ON m.id = p.manufacturer_id WHERE m.name = :m""")
+                .param("m", "KOʻCH zavod " + tag)
+                .query((rs, i) -> new String[] {rs.getString(1), rs.getString(2)})
+                .list();
+        assertThat(stored).hasSize(n);
+        for (String[] r : stored) {
+            assertThat(OpeningImportSheets.normName(r[0])).as(r[0]).isEqualTo(r[1]);
+        }
+    }
+
+    private static final int BULK_APPLY_ROWS = 10_000;
+
+    /** Oʻlchangan vaqt CI logida («KOʻCH 10000 mahsulot qoʻllash»); chegara — katta zaxira bilan. */
+    private static final long BULK_APPLY_BOUND_MS = 300_000;
 
     /** 20 000 qatorli mahsulot fayli: tekshirish har qatorga bir necha soʻrov qilmaydi — oqilona vaqtda tugaydi. */
     @Test
