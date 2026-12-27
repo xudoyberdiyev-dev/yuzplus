@@ -7,7 +7,6 @@ import {
   FileDown,
   FilePlus,
   FileText,
-  Info,
   Megaphone,
   Pencil,
   Save,
@@ -56,7 +55,7 @@ import {
   type LegalVersion,
 } from "@/features/platform/legal";
 import { PlatformPage } from "@/features/platform/platform-shell";
-import { SettingsLayout } from "@/features/platform/settings-nav";
+import { SettingsLayout, SettingsNote, SETTINGS_LABEL } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -96,7 +95,7 @@ export function DocumentsScreen() {
   const current = legal.data?.kinds.find((k) => k.kind === kind);
 
   return (
-    <PlatformPage login={me.data?.login} active="settings">
+    <PlatformPage login={me.data?.login} active="settings" title={t(SETTINGS_LABEL.documents)}>
       <SettingsLayout active="documents">
         <div className="flex flex-wrap items-center justify-between gap-[16px]">
           <div className="flex min-w-0 flex-col gap-[4px]">
@@ -129,7 +128,7 @@ export function DocumentsScreen() {
               onEditDraft={(d) => setPanel({ kind: current.kind, draftId: d.id })}
               onDeleteDraft={(d) => setRemoving({ kind: current.kind, draft: d })}
             />
-            <Alert tone="info" icon={Info} title={t("lgRule")} />
+            <SettingsNote>{t("lgRule")}</SettingsNote>
           </>
         )}
       </SettingsLayout>

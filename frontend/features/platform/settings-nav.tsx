@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Files, Megaphone, Wrench, type LucideIcon } from "lucide-react";
+import { FileText, Files, Info, Megaphone, Wrench, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -16,7 +16,8 @@ const ITEMS: [SettingsSection, string, LucideIcon][] = [
   ["documents", "/admin/settings/documents", Files],
 ];
 
-const LABEL = {
+/** Boʻlim nomlari (menyu va breadcrumb oxiri). */
+export const SETTINGS_LABEL = {
   announcements: "annNav",
   maintenance: "mtNav",
   templates: "tplTitle",
@@ -42,11 +43,21 @@ export function SettingsLayout({ active, children }: { active: SettingsSection; 
             )}
           >
             <Icon icon={icon} size={16} className={key === active ? "text-primary-button" : "text-text-secondary"} />
-            {t(LABEL[key])}
+            {t(SETTINGS_LABEL[key])}
           </Link>
         ))}
       </nav>
       <div className="flex min-w-0 flex-col gap-[16px]">{children}</div>
     </div>
+  );
+}
+
+/** Dizayn: boʻlim ostidagi izoh — ikonka bilan oddiy ikkilamchi matn (ogohlantirish qutisi emas). */
+export function SettingsNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-[8px] text-table text-text-secondary" data-testid="settings-note">
+      <Icon icon={Info} size={16} className="mt-[2px] shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }

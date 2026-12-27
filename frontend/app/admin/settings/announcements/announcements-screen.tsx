@@ -36,7 +36,7 @@ import {
 } from "@/features/platform/announcements";
 import { hasPlatformPermission, usePlatformMe } from "@/features/platform/api";
 import { PlatformPage } from "@/features/platform/platform-shell";
-import { SettingsLayout } from "@/features/platform/settings-nav";
+import { SettingsLayout, SETTINGS_LABEL } from "@/features/platform/settings-nav";
 import { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 
@@ -65,7 +65,7 @@ export function AnnouncementsScreen() {
   }, [unauthorized, router]);
 
   return (
-    <PlatformPage login={me.data?.login} active="settings">
+    <PlatformPage login={me.data?.login} active="settings" title={t(SETTINGS_LABEL.announcements)}>
       <SettingsLayout active="announcements">
         <div className="flex flex-wrap items-center justify-between gap-[16px]">
           <div className="flex min-w-0 flex-col gap-[4px]">

@@ -31,6 +31,7 @@ describe("SA-KARKAS chap menyu: rol ruxsatlari boʻyicha", () => {
     expect(navGroupOf("support")).toBe("navGroupClients");
     expect(navGroupOf("audit")).toBe("navGroupSystem");
     expect(navGroupOf("staff")).toBe("navGroupAdmin");
+    expect(navGroupOf("settings")).toBeNull();
     expect(navGroupOf("companies")).toBeNull();
     expect(navGroupOf("home")).toBeNull();
   });
