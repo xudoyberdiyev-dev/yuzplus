@@ -76,4 +76,100 @@ class MigrationExcelTest {
             assertThat(g.getFirst().rows()).isEqualTo(2);
         }
     }
+
+    @Test
+    void errorRowsKeepNumbersAndDatesForReupload() throws Exception {
+        byte[] file;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet s = wb.createSheet("Tovar");
+            Row h = s.createRow(0);
+            String[] titles = {"Shtrix kod", "Partiya", "Yaroqlilik", "Tannarx", "Soni"};
+            for (int i = 0; i < titles.length; i++) {
+                h.createCell(i).setCellValue(titles[i]);
+            }
+            Row r = s.createRow(1);
+            r.createCell(0).setCellValue(4780091100014d);
+            r.createCell(1).setCellValue("=1+1");
+            r.createCell(3).setCellValue(850.125);
+            r.createCell(2).setCellValue(java.time.LocalDate.of(2029, 9, 10));
+            var date = wb.createCellStyle();
+            date.setDataFormat((short) 14);
+            r.getCell(2).setCellStyle(date);
+            wb.write(out);
+            file = out.toByteArray();
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MigrationExcel.errors(List.of(file), List.of("a.xlsx"), List.of(new ErrorRow(0, "Tovar", 2, "Soni yoʻq")), LABELS, out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            Row r = wb.getSheet("Tovar").getRow(1);
+            // Son — son boʻlib qoladi: qayta yuklashda 850,125 ming marta kattalashmaydi, shtrix-kod toʻliq
+            assertThat(OpeningImportSheets.amount(java.math.BigDecimal.valueOf(r.getCell(3).getNumericCellValue()))).isEqualByComparingTo("850.13");
+            assertThat(uz.yuzplus.shared.excel.ExcelText.cell(r.getCell(0), new org.apache.poi.ss.usermodel.DataFormatter())).isEqualTo("4780091100014");
+            assertThat(r.getCell(0).getCellStyle().getDataFormatString()).isEqualTo("0");
+            // Foydalanuvchi matni formula boʻlib ishlamaydi
+            assertThat(r.getCell(1).getStringCellValue()).isEqualTo("=1+1");
+            assertThat(r.getCell(1).getCellStyle().getQuotePrefixed()).isTrue();
+            assertThat(r.getCell(2).getStringCellValue()).isEqualTo("10.09.2029");
+        }
+    }
+
+    /** Xatolar fayli ham umumiy Excel oʻrin chegarasida: ikkala oʻrin band — 429, boʻshagach ishlaydi. */
+    @Test
+    void errorsFileWaitsForSharedExcelSlot() throws Exception {
+        byte[] file = smartUpGoods();
+        List<ErrorRow> errors = List.of(new ErrorRow(0, "Tovar", 5, "Xato"));
+        var held = new java.util.concurrent.CountDownLatch(2);
+        var done = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 2; i++) {
+                pool.submit(() -> {
+                    try (uz.yuzplus.shared.excel.ExcelUploadGuard.Permit _ = uz.yuzplus.shared.excel.ExcelUploadGuard.permit()) {
+                        held.countDown();
+                        done.await();
+                    }
+                    return null;
+                });
+            }
+            assertThat(held.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                    () -> MigrationExcel.errors(List.of(file), List.of("a.xlsx"), errors, LABELS, new ByteArrayOutputStream()))
+                    .isInstanceOfSatisfying(uz.yuzplus.shared.error.YuzplusException.class, e -> assertThat(e.code()).isEqualTo("import.busy"));
+        } finally {
+            done.countDown();
+            pool.shutdown();
+            assertThat(pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MigrationExcel.errors(List.of(file), List.of("a.xlsx"), errors, LABELS, out);
+        assertThat(out.size()).isPositive();
+    }
+
+    /** «Yetishmayotgan mahsulotlar» va umumiy xatolar varagʻi: foydalanuvchi matni (kod, nom, xato) formula boʻlib ishlamaydi. */
+    @Test
+    void missingProductsAndGeneralErrorsAreQuoted() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MigrationExcel.missingProducts(List.of(new MissingProduct("=1+1", "-5", "@dori")), out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertThat(quoted(wb.getSheetAt(0), "=1+1")).isTrue();
+            assertThat(quoted(wb.getSheetAt(0), "-5")).isTrue();
+            assertThat(quoted(wb.getSheetAt(0), "@dori")).isTrue();
+        }
+        out = new ByteArrayOutputStream();
+        MigrationExcel.errors(List.of(smartUpGoods()), List.of("a.xlsx"), List.of(new ErrorRow(0, "Yoʻq varaq", 2, "+cmd")), LABELS, out);
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertThat(quoted(wb.getSheet("Umumiy xatolar"), "+cmd")).isTrue();
+        }
+    }
+
+    private static boolean quoted(Sheet sheet, String value) {
+        for (Row r : sheet) {
+            for (org.apache.poi.ss.usermodel.Cell c : r) {
+                if (c.getCellType() == org.apache.poi.ss.usermodel.CellType.STRING && c.getStringCellValue().equals(value)) {
+                    return c.getCellStyle().getQuotePrefixed();
+                }
+            }
+        }
+        throw new AssertionError("katak topilmadi: " + value);
+    }
 }

@@ -111,7 +111,8 @@ final class OpeningImportSheets {
 
         String text(Field f) {
             Object v = values.get(f);
-            return v == null ? "" : v instanceof BigDecimal d ? d.stripTrailingZeros().toPlainString() : v.toString().strip();
+            return v == null ? "" : v instanceof BigDecimal d
+                    ? ExcelText.tooLong(d) ? String.format(Locale.ROOT, "%.14E", d) : d.stripTrailingZeros().toPlainString() : v.toString().strip();
         }
 
         Object raw(Field f) {
@@ -485,7 +486,9 @@ final class OpeningImportSheets {
             if (DateUtil.isCellDateFormatted(c)) {
                 return c.getLocalDateTimeCellValue().toLocalDate();
             }
-            return BigDecimal.valueOf(c.getNumericCellValue());
+            BigDecimal n = BigDecimal.valueOf(c.getNumericCellValue());
+            Optional<String> padded = ExcelText.zeroPadded(c, n.stripTrailingZeros().toPlainString());
+            return padded.isPresent() ? padded.get() : n;
         }
         if (type == CellType.BOOLEAN) {
             return c.getBooleanCellValue() ? "ha" : "yoʻq";
@@ -493,7 +496,7 @@ final class OpeningImportSheets {
         if (type == CellType.ERROR) {
             return null;
         }
-        return ExcelText.unquote(fmt.formatCellValue(c).strip()).strip();
+        return ExcelText.cell(c, fmt);
     }
 
     // ===== Qiymatlar =====
@@ -528,7 +531,7 @@ final class OpeningImportSheets {
         if (v instanceof BigDecimal n) {
             return serial(n, n.toPlainString());
         }
-        String s = v.toString().strip();
+        String s = ExcelText.trim(v.toString());
         if (s.isEmpty()) {
             return null;
         }
@@ -575,7 +578,7 @@ final class OpeningImportSheets {
         if (v instanceof BigDecimal d) {
             return fitting(d, d.stripTrailingZeros().toPlainString());
         }
-        String s = v.toString().strip();
+        String s = ExcelText.trim(v.toString());
         if (s.isEmpty()) {
             return null;
         }
@@ -612,7 +615,7 @@ final class OpeningImportSheets {
         if (v == null) {
             return null;
         }
-        String text = v instanceof BigDecimal ? null : v.toString().strip();
+        String text = v instanceof BigDecimal ? null : ExcelText.trim(v.toString());
         // KS5: kasr birlikda bitta vergul/nuqta — har doim kasr («1,500» kg = 1,5; minglar ajratkichi emas)
         BigDecimal n = v instanceof BigDecimal d ? d
                 : scale > 0 && text.matches("^\\d+[,.]\\d+$") ? new BigDecimal(text.replace(',', '.')) : number(text);
@@ -628,8 +631,8 @@ final class OpeningImportSheets {
     }
 
     private static BigDecimal number(String raw) {
-        String t = raw.replace(" ", "").replace(" ", "").replace(" ", "").replace("'", "")
-                .replaceAll("(?i)(soʻm|so'm|сум|сўм|uzs)$", "");
+        // Minglar ajratkichi — har qanday boʻsh joy: oddiy, uzilmaydigan (U+00A0 — 100+ va ruscha Excel), tor (U+202F)
+        String t = raw.replaceAll("[\\s\\p{Z}']", "").replaceAll("(?i)(soʻm|so'm|som|сум|сўм|uzs)$", "");
         boolean negative = false;
         if (t.startsWith("(") && t.endsWith(")")) {
             negative = true;
@@ -671,11 +674,41 @@ final class OpeningImportSheets {
 
     /** STIR / JShShIR: faqat raqamlar (9 yoki 14), bo'lmasa — bo'sh. Excel sonlari ham. */
     static String tin(SheetRow r) {
-        String t = r.text(Field.PARTY_TIN).replaceAll("[\\s ]", "");
+        String t = r.text(Field.PARTY_TIN).replaceAll("[\\s\\p{Z}-]", "");
         return t.matches("^(\\d{9}|\\d{14})$") ? t : "";
     }
 
     /** Taqqoslash kaliti: kichik harf, tutuq belgilarsiz, ё → е, belgilar o'rniga bo'shliq. */
+    private static final java.util.regex.Pattern NORM_NUMBER =
+            java.util.regex.Pattern.compile("(№|(?<![\\p{L}\\p{Nd}_])no\\.?|(?<![\\p{L}\\p{Nd}_])n\\.?)\\s*([0-9])");
+
+    private static final String NORM_FROM = "авекмнорстухіјё";
+
+    private static final String NORM_TO = "abekmhopctyxije";
+
+    /**
+     * Mahsulot nomi — bazadagi {@code product_norm_name(nom)} (V131) va saqlangan {@code product.norm_name} bilan aynan bir xil (dublikat
+     * qoidasi va UNIQUE indeks shu bilan; tekshirish = qoʻllash): kichik harf, №5 → n5, мг → mg, kirill-lotin oʻxshash harflar → lotin,
+     * harf va raqamdan boshqasi olib tashlanadi. Tutuq belgilari alohida olib tashlanmaydi: harf hisoblangan ʻ ʼ (U+02BB, U+02BC)
+     * qoladi, tinish belgisi boʻlgan {@code ' ` ‘ ’} — olib tashlanadi («Oʻzbek» ≠ «O'zbek», bazadagi qoida bilan bir xil).
+     * Moslik — {@code MigrationApplyIT} da bazadagi funksiya va saqlangan ustun bilan solishtiriladi.
+     */
+    static String normName(String s) {
+        if (s == null) {
+            return "";
+        }
+        String t = s.toLowerCase(Locale.ROOT);
+        t = NORM_NUMBER.matcher(t).replaceAll("n$2");
+        t = t.replace("мг", "mg").replace("мл", "ml").replace("таб", "tab");
+        StringBuilder b = new StringBuilder(t.length());
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            int k = NORM_FROM.indexOf(c);
+            b.append(k < 0 ? c : NORM_TO.charAt(k));
+        }
+        return b.toString().replaceAll("[^\\p{L}\\p{Nd}]+", "");
+    }
+
     static String key(String s) {
         if (s == null) {
             return "";

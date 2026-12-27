@@ -36,7 +36,7 @@ import uz.yuzplus.shared.error.YuzplusException;
 @Service
 public class CounterpartyImport {
 
-    static final int MAX_ROWS = 5000;
+    public static final int MAX_ROWS = 5000;
 
     /** Prototip `BQ_FIELDS.cust` (chegirmasiz). */
     static final List<String> CUSTOMER_FIELDS = List.of("stir", "cname", "ctype", "region", "address", "phone", "limit", "days", "zone");
@@ -309,13 +309,22 @@ public class CounterpartyImport {
      * koʻrsatilmaydi); STIR boʻyicha mavjud karta — xato qator, unga tegilmaydi (egasi 18.12.2026).
      */
     public ProductImport.Outcome applyRows(boolean supplier, List<ImportRowInput> rows) {
+        return rows(supplier, rows, true);
+    }
+
+    /** KOʻCH: faqat tekshirish (hech narsa yozilmaydi). */
+    public ProductImport.Outcome checkRows(boolean supplier, List<ImportRowInput> rows) {
+        return rows(supplier, rows, false);
+    }
+
+    private ProductImport.Outcome rows(boolean supplier, List<ImportRowInput> rows, boolean apply) {
         if (rows.size() > MAX_ROWS) {
             throw YuzplusException.badRequest("import.tooManyRows", MAX_ROWS);
         }
-        CounterpartyImportResult r = check(new CounterpartyImportRequest(supplier ? Role.SUPPLIER : Role.CUSTOMER, null, rows), true, false);
+        CounterpartyImportResult r = check(new CounterpartyImportRequest(supplier ? Role.SUPPLIER : Role.CUSTOMER, null, rows), apply, false);
         List<ProductImport.RowMessage> msgs = r.rows().stream()
                 .flatMap(x -> x.messages().stream().map(m -> new ProductImport.RowMessage(x.row(), m)))
                 .toList();
-        return new ProductImport.Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs);
+        return new ProductImport.Outcome(r.ok(), r.warn(), r.error(), r.created(), msgs, Map.of());
     }
 }
