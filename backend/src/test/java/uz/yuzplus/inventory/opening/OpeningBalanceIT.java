@@ -414,24 +414,23 @@ class OpeningBalanceIT {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("opening.batchUsed"));
 
-        // Shu omborda oʻtkazilgan BQ bor — ikkinchisi oʻtkazilmaydi (qoldiq ikki baravar boʻlmasin; sinovchi 13-ssenariy)
-        long dup = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "C-2", "2028-01-31", "100", false, 4)))
+        // Shu omborda shu partiya oʻtkazilgan — ikkinchi hujjat oʻtkazilmaydi (qoldiq ikki baravar boʻlmasin; sinovchi 13-ssenariy)
+        long dup = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.quarantine(), "c-1", "2028-01-31", "100", false, 4)))
                 .andReturn());
         send(post("/api/opening-balances/" + dup + "/post"), admin, "")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("opening.alreadyPosted"));
-        assertThat(stock(p.main(), a.id())).isEqualTo(6);
+                .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"));
+        assertThat(stock(p.quarantine(), a.id())).isZero();
 
-        Place q = place();
-        long doc2 = id(send(post("/api/opening-balances"), admin, doc(q, line(a.id(), q.main(), "C-2", "2028-01-31", "100", false, 4)))
+        // Boshqa partiya — shu omborga alohida hujjat bilan qoʻshiladi (first-run kabi)
+        long doc2 = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "C-2", "2028-01-31", "100", false, 4)))
                 .andReturn());
         send(post("/api/opening-balances/" + doc2 + "/post"), admin, "").andExpect(status().isOk());
-        assertThat(stock(q.main(), a.id())).isEqualTo(4);
+        assertThat(stock(p.main(), a.id())).isEqualTo(10);
         send(post("/api/opening-balances/" + doc2 + "/cancel"), director, "{\"reason\":\"Ikki marta kiritilgan\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.cancelReason").value("Ikki marta kiritilgan"));
-        assertThat(stock(q.main(), a.id())).isZero();
         assertThat(stock(p.main(), a.id())).isEqualTo(6);
         // Tarix (prototip OpeningDoc «Tarix»): yaratildi → tasdiqlandi → bekor qilindi (sabab bilan)
         mvc.perform(get("/api/opening-balances/" + doc2 + "/history").cookie(director))
@@ -449,9 +448,9 @@ class OpeningBalanceIT {
                 .hasMessageContaining("bekor qilingan");
     }
 
-    /** Sinovchi 13-ssenariy: bir omborga ikkinchi tovar BQ — 409, qoldiq va partiyalar takrorlanmaydi; bekor qilingandan keyin — ruxsat. */
+    /** Sinovchi 13-ssenariy: bir omborga shu partiyali ikkinchi tovar BQ — 409, qoldiq va partiyalar takrorlanmaydi; bekor qilingandan keyin — ruxsat. */
     @Test
-    void secondPostedOpeningPerWarehouseRejectedUntilCancelled() throws Exception {
+    void secondPostedSameBatchPerWarehouseRejectedUntilCancelled() throws Exception {
         Place p = place();
         Product a = product("BQ takror", false);
         Cookie admin = loginAs("ADMIN", null);
@@ -463,7 +462,7 @@ class OpeningBalanceIT {
         send(post("/api/opening-balances/" + one + "/post"), admin, "").andExpect(status().isOk());
         send(post("/api/opening-balances/" + two + "/post"), admin, "")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("opening.alreadyPosted"))
+                .andExpect(jsonPath("$.code").value("opening.batchAlreadyPosted"))
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(number)));
         assertThat(stock(p.main(), a.id())).isEqualTo(12);
         assertThat(jdbc.sql("SELECT count(*) FROM batch WHERE product_id = :p").param("p", a.id()).query(Long.class).single()).isEqualTo(1);
@@ -476,14 +475,14 @@ class OpeningBalanceIT {
         assertThat(stock(p.main(), a.id())).isEqualTo(12);
     }
 
-    /** Ikki qoralama bir omborda parallel oʻtkaziladi — faqat bittasi (advisory lock), qoldiq bir marta. */
+    /** Shu partiyali ikki qoralama bir omborda parallel oʻtkaziladi — faqat bittasi (advisory lock), qoldiq bir marta. */
     @Test
     void parallelPostsSameWarehouseOnlyOneWins() throws Exception {
         Place p = place();
         Product a = product("BQ parallel", false);
         Cookie admin = loginAs("ADMIN", null);
         long one = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 5))).andReturn());
-        long two = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-2", "2028-01-31", "100", false, 7))).andReturn());
+        long two = id(send(post("/api/opening-balances"), admin, doc(p, line(a.id(), p.main(), "P-1", "2028-01-31", "100", false, 7))).andReturn());
         var pool = uz.yuzplus.TestTenants.pool(2);
         try {
             java.util.concurrent.Callable<Integer> c1 = () -> send(post("/api/opening-balances/" + one + "/post"), admin, "").andReturn().getResponse().getStatus();

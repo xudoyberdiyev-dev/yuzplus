@@ -234,20 +234,30 @@ class OpeningBalances {
         Head h = lock(id, actor);
         requireStatus(h, Status.DRAFT);
         checkCutoff(h.cutoffDate());
-        // Bir omborda bitta oʻtkazilgan tovar BQ (pul BQ — filial × tur, SmartUp importi va usta — ombor; sinovchi 13-ssenariy):
-        // parallel oʻtkazishlar shu ombor uchun navbatga turadi — ikkinchisi birinchisining natijasini koʻradi
+        // Bir omborda bir partiya (mahsulot + raqam + bonus) faqat bitta oʻtkazilgan tovar BQ da boʻladi — aks holda shu fayl ikkinchi
+        // hujjat bilan oʻtkazilsa qoldiq ikki baravar, partiyalar takror (sinovchi 13-ssenariy). Bir omborga turli mahsulotlar alohida
+        // hujjatlar bilan kiritilishi mumkin (first-run, roles-chain). Parallel oʻtkazishlar shu ombor uchun navbatga turadi —
+        // ikkinchisi birinchisining natijasini koʻradi (pul BQ dagi advisory lock naqshi).
         jdbc.sql("SELECT 1 FROM (SELECT pg_advisory_xact_lock(CAST(:k AS INTEGER) # CAST(yuzplus_lock_salt() % 2147483647 AS INTEGER), CAST(:w AS INTEGER))) x")
                 .param("k", "opening_balance:goods".hashCode())
                 .param("w", h.warehouseId())
                 .query(Integer.class)
                 .single();
-        jdbc.sql("SELECT number FROM opening_balance WHERE warehouse_id = :w AND status = 'POSTED' AND id <> :id ORDER BY id LIMIT 1")
-                .param("w", h.warehouseId())
+        record Dup(int lineNo, String batch, String number) {}
+        jdbc.sql("""
+                SELECT l.line_no, l.batch_number, o.number
+                FROM opening_balance_line l
+                JOIN opening_balance_line p ON p.product_id = l.product_id AND p.bonus = l.bonus
+                                           AND upper(btrim(p.batch_number)) = upper(btrim(l.batch_number))
+                JOIN opening_balance o ON o.id = p.opening_id
+                WHERE l.opening_id = :id AND o.warehouse_id = :w AND o.status = 'POSTED' AND o.id <> :id
+                ORDER BY l.line_no, o.id LIMIT 1""")
                 .param("id", id)
-                .query(String.class)
+                .param("w", h.warehouseId())
+                .query((rs, n) -> new Dup(rs.getInt("line_no"), rs.getString("batch_number"), rs.getString("number")))
                 .optional()
-                .ifPresent(n -> {
-                    throw YuzplusException.conflict("opening.alreadyPosted", n);
+                .ifPresent(d -> {
+                    throw YuzplusException.conflict("opening.batchAlreadyPosted", String.valueOf(d.lineNo()), d.batch(), d.number());
                 });
         boolean warehouseActive = jdbc.sql("SELECT active FROM warehouse WHERE id = :w").param("w", h.warehouseId()).query(Boolean.class).single();
         if (!warehouseActive) {
