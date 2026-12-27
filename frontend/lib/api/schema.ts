@@ -26174,6 +26174,8 @@ export interface components {
             ip?: string;
             /** Format: date-time */
             lastAccessAt: string;
+            /** @description SA5-2: platforma xodimining «kompaniya nomidan kirish» (yordam) seansi — siz bergan ruxsat bilan */
+            support: boolean;
         };
         SessionRow: {
             /** Format: date-time */

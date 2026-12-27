@@ -58948,9 +58948,13 @@
           "lastAccessAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "support" : {
+            "type" : "boolean",
+            "description" : "SA5-2: platforma xodimining «kompaniya nomidan kirish» (yordam) seansi — siz bergan ruxsat bilan"
           }
         },
-        "required" : [ "createdAt", "current", "lastAccessAt" ]
+        "required" : [ "createdAt", "current", "lastAccessAt", "support" ]
       },
       "SessionRow" : {
         "type" : "object",

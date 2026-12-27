@@ -663,6 +663,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/support-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-2: joriy nomidan kirish seansi
+         * @description Oddiy seansda {active:false}. Seans yaroqliligi har soʻrovda tekshiriladi (tugagan boʻlsa — 401 supportAccess.ended).
+         */
+        get: operations["current"];
+        put?: never;
+        /**
+         * SA5-2: nomidan kirish seansini boshlash
+         * @description Bir martalik token (2 daqiqa) → alohida, faqat koʻrish uchun kompaniya seansi. Shu brauzerdagi oldingi seans (platforma ham) yopiladi. Yaroqsiz token — 401.
+         */
+        post: operations["redeem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avg-sales": {
         parameters: {
             query?: never;
@@ -3885,7 +3909,7 @@ export interface paths {
          * Sanoqni ochish
          * @description Qoldiq surati olinadi, qamrovdagi zonalarda ombor harakati to'xtatiladi.
          */
-        post: operations["start_4"];
+        post: operations["start_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4700,7 +4724,7 @@ export interface paths {
          * Markirovkani boshlash
          * @description Bir markirovkachida bitta faol buyurtma.
          */
-        post: operations["start_3"];
+        post: operations["start_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5061,7 +5085,7 @@ export interface paths {
          * Yangi xabar
          * @description Bitta xodimga — mavjud shaxsiy suhbatga qo'shiladi; bir nechta xodim, rol yoki filialga — yangi guruh suhbati.
          */
-        post: operations["start_2"];
+        post: operations["start_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5217,7 +5241,7 @@ export interface paths {
          * Koʻchirishni boshlash — fayllarni tekshirish
          * @description Hech narsa yaratilmaydi: har varaq turi aniqlanadi, qoldiq/qarz/kassa varaqlari BQ1 qoidalari bilan tekshiriladi, ishga tushirish CHECKED holatida saqlanadi (fayl matni emas — nomi, hajmi, SHA-256 va jami). plan (ixtiyoriy) — mahsulot/mijoz/taʼminotchi varaqlari ustun moslashi: ulardagi yozuvlar qoldiq va qarz tekshiruvida «topildi» deb sanaladi.
          */
-        post: operations["start_1"];
+        post: operations["start_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7964,6 +7988,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/companies/{id}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-2: kompaniya bergan kirish ruxsati
+         * @description Faol ruxsat (boʻlmasa — null) va oxirgi kirishlar.
+         */
+        get: operations["state_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/companies/{id}/support-access/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA5-2: kompaniya nomidan kirish (token)
+         * @description Faol ruxsat yoʻq / kompaniya faol emas — 409. Seans faqat koʻrish uchun, ruxsat muddati tugaguncha.
+         */
+        post: operations["start_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/companies/{id}/tariff": {
         parameters: {
             query?: never;
@@ -8609,7 +8673,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** SA1-2: taklifni bekor qilish */
-        post: operations["revoke_1"];
+        post: operations["revoke_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11725,7 +11789,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Ekran kalitini bekor qilish — darhol ishlamaydi */
-        post: operations["revoke"];
+        post: operations["revoke_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12734,6 +12798,50 @@ export interface paths {
          * @description Tovar joyida qoladi.
          */
         post: operations["reject_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/support/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SA5-2: yordam xizmatiga kirish ruxsati
+         * @description Faol ruxsat, oxirgi ruxsatlar va kirishlar tarixi. Faqat Direktor va Bosh administrator.
+         */
+        get: operations["state"];
+        put?: never;
+        /**
+         * SA5-2: ruxsat berish (1 soat)
+         * @description «Yangi imkoniyatlar» kaliti oʻchiq — 403. Faol ruxsat bor — 409. Audit — kompaniya va platforma jurnallarida.
+         */
+        post: operations["grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/support/access/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SA5-2: ruxsatni bekor qilish
+         * @description Ochiq kirish seanslari darhol yopiladi. Faol ruxsat yoʻq — 404.
+         */
+        post: operations["revoke"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23515,6 +23623,12 @@ export interface components {
              */
             role: "OWNER" | "SUPPORT" | "SALES" | "ACCOUNTANT";
         };
+        PlatformSupportAccess: {
+            companyActive: boolean;
+            featureOn: boolean;
+            grant?: components["schemas"]["SupportGrant"];
+            sessions: components["schemas"]["SupportSessionRow"][];
+        };
         PnlForecast: {
             cost: components["schemas"]["PnlRange"];
             delivery: components["schemas"]["PnlRange"];
@@ -25218,6 +25332,9 @@ export interface components {
             statementDate: string;
             yuzplusBalance: string;
         };
+        Redeem: {
+            token: string;
+        };
         Ref: {
             /** Format: int64 */
             id: number;
@@ -26057,6 +26174,8 @@ export interface components {
             ip?: string;
             /** Format: date-time */
             lastAccessAt: string;
+            /** @description SA5-2: platforma xodimining «kompaniya nomidan kirish» (yordam) seansi — siz bergan ruxsat bilan */
+            support: boolean;
         };
         SessionRow: {
             /** Format: date-time */
@@ -26392,6 +26511,11 @@ export interface components {
         };
         StartResult: {
             sales: string[];
+        };
+        StartSupportSession: {
+            reason: string;
+            /** Format: int64 */
+            ticketId?: number;
         };
         Statement: {
             account: string;
@@ -26992,6 +27116,11 @@ export interface components {
             name: string;
             sold: string;
         };
+        SupportAccessState: {
+            active?: components["schemas"]["SupportGrant"];
+            grants: components["schemas"]["SupportGrantRow"][];
+            sessions: components["schemas"]["SupportSessionRow"][];
+        };
         SupportAssign: {
             /**
              * Format: int64
@@ -27021,6 +27150,27 @@ export interface components {
         SupportCreated: {
             /** Format: int64 */
             id: number;
+        };
+        SupportGrant: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            grantedAt: string;
+            grantedByName: string;
+            /** Format: int64 */
+            id: number;
+        };
+        SupportGrantRow: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            grantedAt: string;
+            grantedByName: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            revokedAt?: string;
+            revokedByName?: string;
         };
         SupportMessage: {
             authorName?: string;
@@ -27053,6 +27203,40 @@ export interface components {
             next?: "NEW" | "IN_PROGRESS" | "WAITING" | "RESOLVED" | "CLOSED";
             /** @description true — ichki eslatma (mijoz koʻrmaydi) */
             note: boolean;
+        };
+        SupportSessionInfo: {
+            active: boolean;
+            adminName?: string;
+            companyName?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        SupportSessionRow: {
+            adminName: string;
+            /** Format: int32 */
+            deniedCount: number;
+            endReason?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            reason: string;
+            /** Format: int32 */
+            requestCount: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: int64 */
+            ticketId?: number;
+        };
+        SupportSessionTicket: {
+            /** Format: date-time */
+            accessExpiresAt: string;
+            /** @description Bir martalik token — faqat shu javobda */
+            token: string;
+            /** Format: date-time */
+            tokenExpiresAt: string;
         };
         SupportStaff: {
             /** Format: int64 */
@@ -29744,6 +29928,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSessionInfo"];
+                };
+            };
+        };
+    };
+    redeem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Redeem"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSessionInfo"];
+                };
             };
         };
     };
@@ -34383,7 +34611,7 @@ export interface operations {
             };
         };
     };
-    start_4: {
+    start_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -35406,7 +35634,7 @@ export interface operations {
             };
         };
     };
-    start_3: {
+    start_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -35913,7 +36141,7 @@ export interface operations {
             };
         };
     };
-    start_2: {
+    start_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -36141,7 +36369,7 @@ export interface operations {
             };
         };
     };
-    start_1: {
+    start_2: {
         parameters: {
             query: {
                 source: "SMARTUP" | "ONE_C" | "TEMPLATE";
@@ -39980,6 +40208,54 @@ export interface operations {
             };
         };
     };
+    state_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSupportAccess"];
+                };
+            };
+        };
+    };
+    start_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartSupportSession"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSessionTicket"];
+                };
+            };
+        };
+    };
     changeTariff: {
         parameters: {
             query?: never;
@@ -40837,7 +41113,7 @@ export interface operations {
             };
         };
     };
-    revoke_1: {
+    revoke_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -45175,7 +45451,7 @@ export interface operations {
             };
         };
     };
-    revoke: {
+    revoke_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -46563,6 +46839,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SupplierReturnDetail"];
                 };
+            };
+        };
+    };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessState"];
+                };
+            };
+        };
+    };
+    grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrant"];
+                };
+            };
+        };
+    };
+    revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

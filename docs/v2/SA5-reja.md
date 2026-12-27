@@ -58,6 +58,15 @@ Manba: `PLAN.md` → SA5; dizayn `design/superadmin/Qo'llab-quvvatlash.dc.html` 
     shu qiymat boʻyicha) — bitta qoida, ruxsat beruvchini aniqlashga bogʻliq emas. Yuklab olish auditi javobdan keyin: muvaffaqiyatli
     javobda `Content-Disposition` bor yoki turi JSON ham, `text/event-stream` ham emas boʻlsa — har safar `supportAccess.export`
     (yoʻl va id bilan), yoʻl nomidan qatʼi nazar (fayl, rasm, zip, shablon). Metod tekshiruvi — aniq `GET/HEAD/OPTIONS`.
+  - **Audit va maxfiylik (5-tur):** koʻrish guruhi faqat 2xx javob va mos handler naqshidan (`BEST_MATCHING_PATTERN_ATTRIBUTE`, `{id}` siz);
+    mavjud boʻlmagan yoʻllar guruh hosil qilmaydi. **Qaror:** guruhlar toʻplami 200 ga yetsa seans yopilmaydi — yangi guruh har soʻrovda
+    auditga yoziladi (oddiyroq, ish uzilmaydi). Yuklab olish auditi tana yuborilishidan **oldin** (javob oʻrami: birinchi
+    `getOutputStream/getWriter/flushBuffer`), maʼlum eksport yoʻllari — controllerdan oldin; audit yozilmasa javob tozalanadi, 500, fayl
+    berilmaydi (fail-closed). Oddiy koʻrish auditi xatosi javobni buzmaydi (log). Seans audit yozuvlari alohida tranzaksiyada. Ruxsat
+    beruvchining telefon, email, tugʻilgan sana, oxirgi kirish vaqti — `GET /api/employees` (roʻyxat, eksport) da berilmaydi; `/api/audit`
+    va `/export` da uning xodim yozuvlari (`employee.*`, `profile.update`) eski/yangi qiymatidan shu kalitlar olib tashlanadi, qidiruv ham
+    ularni topmaydi. `/api/shell` da shaxsiy xabarlar va vazifalar soni 0. Profil «Sessiyalar» roʻyxatida yordam seansi `support=true`
+    («Yordam sessiyasi» belgisi); «Boshqalarini tugatish» uni ham yopadi (REVOKED, ikkala auditga `supportAccess.end`).
   - **Audit:** seans ichida yozilgan har `audit_log` yozuviga (markaziy `AuditLog`) `new_value.supportSession` = seans id qoʻshiladi.
   - **Tarix:** faolsizlik (30 daq, Spring sessiyasi oʻzi tugaydi) yoki ruxsat muddati tufayli yopilgan, lekin qatori ochiq qolgan seans tarixda
     `ended_at ?? least(ruxsat muddati, oxirgi soʻrov + 30 daq)` bilan, sabab IDLE/EXPIRED koʻrsatiladi (qator oʻzgarmaydi).
