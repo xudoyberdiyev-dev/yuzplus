@@ -3,10 +3,14 @@ import uz from "@/messages/uz-Latn/platform.json";
 import ru from "@/messages/ru/platform.json";
 import {
   DEBTOR_STAGE,
+  EMPTY_BILLING_FILTER,
   INVOICE_STATUS,
   PAYMENT_METHOD,
   billingExportHref,
   companyNames,
+  filterDebtors,
+  filterInvoices,
+  filterPayments,
   fromCents,
   invoicePayments,
   monthRange,
@@ -17,6 +21,7 @@ import {
   toCents,
   validatePayment,
   validateRefund,
+  wholeMonth,
   type BillingInvoice,
   type BillingPayment,
   type PaymentForm,
@@ -28,6 +33,31 @@ describe("SA3-3 billing yordamchilari", () => {
     expect(monthRange("2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
     expect(shiftMonth("2026-12-01", 1)).toEqual({ from: "2027-01-01", to: "2027-01-31" });
     expect(shiftMonth("2027-01-01", -1)).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+
+  it("toʻliq oy: ixtiyoriy davr — oy emas", () => {
+    expect(wholeMonth({ from: "2028-02-01", to: "2028-02-29" })).toEqual({ year: 2028, month: 2 });
+    expect(wholeMonth({ from: "2026-12-01", to: "2026-12-30" })).toBeNull();
+    expect(wholeMonth({ from: "2026-12-02", to: "2026-12-31" })).toBeNull();
+    expect(wholeMonth({ from: "2026-11-01", to: "2026-12-31" })).toBeNull();
+  });
+
+  it("chip filtrlari: boʻsh — hammasi; usul, holat, bosqich, kompaniya", () => {
+    const pays = [
+      { method: "BANK" as const, companyId: 1 },
+      { method: "CASH" as const, companyId: 2 },
+    ];
+    const invs = [
+      { status: "PAID" as const, companyId: 1 },
+      { status: "OVERDUE" as const, companyId: 2 },
+    ];
+    const f = EMPTY_BILLING_FILTER;
+    expect(filterPayments(pays, f)).toEqual(pays);
+    expect(filterPayments(pays, { ...f, methods: ["CASH"] })).toEqual([pays[1]]);
+    expect(filterPayments(pays, { ...f, methods: ["CASH"], companyId: 1 })).toEqual([]);
+    expect(filterInvoices(invs, { ...f, invoiceStatuses: ["PAID"], methods: ["CASH"] })).toEqual([invs[0]]);
+    expect(filterInvoices(invs, { ...f, companyId: 2 })).toEqual([invs[1]]);
+    expect(filterDebtors([{ stage: "WARNING" as const }], { ...f, stages: ["SUSPENDED"] })).toEqual([]);
   });
 
   it("kompaniya nomi va toʻlov hisob-fakturalari", () => {

@@ -1,19 +1,6 @@
 "use client";
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  FileDown,
-  FileText,
-  Info,
-  Plus,
-  Sparkles,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, FileDown, FileText, Info, Plus, Sparkles, Users, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -22,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DayField } from "@/components/ui/day-field";
 import { Icon } from "@/components/ui/icon";
-import { EmptyState, ErrorState, ForbiddenState, Skeleton } from "@/components/ui/system-states";
+import { EmptyState, ErrorState, ForbiddenState, NoResultsState, Skeleton } from "@/components/ui/system-states";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
@@ -31,26 +18,41 @@ import { hasPlatformPermission, useBillingDebtors, useBillingOverview, usePlatfo
 import { InvoiceDrawer, PaymentDialog, PaymentDrawer } from "@/features/platform/billing-dialogs";
 import {
   DEBTOR_STAGE,
+  EMPTY_BILLING_FILTER,
   INVOICE_STATUS,
   PAYMENT_METHOD,
   companyNames,
   paymentInvoices,
-  shiftMonth,
+  filterDebtors,
+  filterInvoices,
+  filterPayments,
+  monthRange,
+  wholeMonth,
   type BillingDebtor,
+  type BillingFilter,
   type BillingInvoice,
   type BillingPayment,
   type BillingRefundResult,
   type BillingTab,
+  type DebtorStage,
+  type InvoiceStatus,
+  type PaymentMethod,
   billingExportHref,
   fileNameFrom,
   tariffLabel,
 } from "@/features/platform/billing";
+import { AppliedFilters, FilterMenu, FilterPopover, type AppliedFilter } from "@/features/platform/filter-menu";
+import { MonthPicker } from "@/features/platform/month-picker";
 import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { toApiError } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/format";
 
 const LIMIT = 500;
+
+const METHODS = Object.keys(PAYMENT_METHOD) as PaymentMethod[];
+const INVOICE_STATUSES = Object.keys(INVOICE_STATUS) as InvoiceStatus[];
+const STAGES = Object.keys(DEBTOR_STAGE) as DebtorStage[];
 
 /**
  * SA3-3: «Toʻlovlar va hisob-fakturalar» — KPI, hisob-fakturalar, toʻlovlar, qarzdorlar; Egasi/Buxgalter (`billing.manage`) — toʻlovni qoʻlda
@@ -74,6 +76,7 @@ export function BillingScreen() {
   const [reopened, setReopened] = useState<BillingRefundResult | null>(null);
   const [exporting, setExporting] = useState(false);
   const tariffs = useTariffs(me.isSuccess && canView);
+  const [filter, setFilter] = useState<BillingFilter>(EMPTY_BILLING_FILTER);
 
   useEffect(() => {
     if (unauthorized) router.replace("/admin/login");
@@ -199,6 +202,52 @@ export function BillingScreen() {
     },
   ];
 
+  const payments = filterPayments(data?.payments ?? [], filter);
+  const invoices = filterInvoices(data?.invoices ?? [], filter);
+  const debtorRows = filterDebtors(debtors.data?.debtors ?? [], filter);
+  const clearFilters = () => setFilter(EMPTY_BILLING_FILTER);
+  const noResults = <NoResultsState onClearFilters={clearFilters} />;
+  const customRange = current !== null && wholeMonth(current) === null;
+  const companyOptions = (data?.companies ?? []).map((c) => ({ value: String(c.id), label: c.name }));
+
+  // Tanlangan filtrlar — faqat shu tabga tegishlilari
+  const applied: AppliedFilter[] = [];
+  if (tab === "payments" && filter.methods.length > 0)
+    applied.push({
+      key: "method",
+      label: t("blColMethod"),
+      value: filter.methods.map((m) => t(PAYMENT_METHOD[m])).join(", "),
+      onClear: () => setFilter((f) => ({ ...f, methods: [] })),
+    });
+  if (tab === "invoices" && filter.invoiceStatuses.length > 0)
+    applied.push({
+      key: "status",
+      label: t("blColStatus"),
+      value: filter.invoiceStatuses.map((s) => t(INVOICE_STATUS[s].label)).join(", "),
+      onClear: () => setFilter((f) => ({ ...f, invoiceStatuses: [] })),
+    });
+  if (tab === "debtors" && filter.stages.length > 0)
+    applied.push({
+      key: "stage",
+      label: t("blColStatus"),
+      value: filter.stages.map((s) => t(DEBTOR_STAGE[s].label)).join(", "),
+      onClear: () => setFilter((f) => ({ ...f, stages: [] })),
+    });
+  if (tab !== "debtors" && filter.companyId !== null)
+    applied.push({
+      key: "company",
+      label: t("blColCompany"),
+      value: name(filter.companyId),
+      onClear: () => setFilter((f) => ({ ...f, companyId: null })),
+    });
+  if (tab !== "debtors" && customRange && current)
+    applied.push({
+      key: "range",
+      label: t("filterDate"),
+      value: `${formatIsoDate(current.from)} – ${formatIsoDate(current.to)}`,
+      onClear: () => setRange(monthRange(current.from)),
+    });
+
   const loadingRows = (
     <div className="flex flex-col gap-[8px] p-[16px]" aria-busy>
       {[0, 1, 2, 3, 4].map((i) => (
@@ -211,11 +260,12 @@ export function BillingScreen() {
     if (tab === "debtors") {
       if (debtors.isError) return <ErrorState error={debtors.error} onRetry={() => void debtors.refetch()} />;
       if (!debtors.data) return loadingRows;
+      if (debtors.data.debtors.length > 0 && debtorRows.length === 0) return noResults;
       return (
         <Table
           caption={t("blTabDebtors")}
           columns={debtorColumns}
-          rows={debtors.data.debtors}
+          rows={debtorRows}
           rowKey={(r) => String(r.companyId)}
           emptyState={<EmptyState icon={Users} title={t("blEmptyDebtors")} description={t("blEmptyDebtorsText")} />}
         />
@@ -223,11 +273,13 @@ export function BillingScreen() {
     }
     if (overview.isError) return <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />;
     if (!data) return loadingRows;
+    if (tab === "invoices" ? data.invoices.length > 0 && invoices.length === 0 : data.payments.length > 0 && payments.length === 0)
+      return noResults;
     return tab === "invoices" ? (
       <Table
         caption={t("blTabInvoices")}
         columns={invoiceColumns}
-        rows={data.invoices}
+        rows={invoices}
         rowKey={(r) => String(r.id)}
         onRowClick={(r) => setInvoiceId(r.id)}
         activeKey={invoiceId == null ? undefined : String(invoiceId)}
@@ -237,7 +289,7 @@ export function BillingScreen() {
       <Table
         caption={t("blTabPayments")}
         columns={paymentColumns}
-        rows={data.payments}
+        rows={payments}
         rowKey={(r) => String(r.id)}
         onRowClick={(r) => setPaymentId(r.id)}
         activeKey={paymentId == null ? undefined : String(paymentId)}
@@ -255,6 +307,7 @@ export function BillingScreen() {
           <h1 className="min-w-0 text-page-title">{t("blTitle")}</h1>
           {me.isSuccess && canView && !forbidden ? (
             <div className="flex flex-wrap items-center gap-[8px]">
+              <MonthPicker range={current} onChange={setRange} />
               <Button variant="secondary" icon={FileDown} loading={exporting} onClick={() => void downloadExport()}>
                 {t("blExport")}
               </Button>
@@ -302,38 +355,6 @@ export function BillingScreen() {
               </Badge>
               {t("blSoonText")}
             </p>
-            <div className="flex flex-wrap items-end gap-[8px]">
-              <div className="flex items-center gap-[4px]">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={ChevronLeft}
-                  aria-label={t("blPrevMonth")}
-                  disabled={!current}
-                  onClick={() => current && setRange(shiftMonth(current.from, -1))}
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={ChevronRight}
-                  aria-label={t("blNextMonth")}
-                  disabled={!current}
-                  onClick={() => current && setRange(shiftMonth(current.from, 1))}
-                />
-              </div>
-              <DayField
-                label={t("blFrom")}
-                value={current?.from ?? null}
-                invalid={t("blDateInvalid")}
-                onApply={(iso) => iso && current && setRange({ from: iso, to: current.to < iso ? iso : current.to })}
-              />
-              <DayField
-                label={t("blTo")}
-                value={current?.to ?? null}
-                invalid={t("blDateInvalid")}
-                onApply={(iso) => iso && current && setRange({ from: current.from > iso ? iso : current.from, to: iso })}
-              />
-            </div>
             <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-4">
               {kpis.map((k) => (
                 <div key={k.key} className="flex flex-col gap-[4px] rounded-card border border-border bg-surface p-[16px]">
@@ -364,6 +385,75 @@ export function BillingScreen() {
                 { key: "debtors", label: t("blTabDebtors"), alert: debtors.data?.debtors.length },
               ]}
             />
+            <div className="flex flex-col gap-[12px]">
+              <div className="flex flex-wrap items-center gap-[8px]">
+                {tab === "payments" ? (
+                  <FilterMenu
+                    multiple
+                    label={t("blColMethod")}
+                    options={METHODS.map((m) => ({ value: m, label: t(PAYMENT_METHOD[m]) }))}
+                    value={filter.methods}
+                    onChange={(v) => setFilter((f) => ({ ...f, methods: METHODS.filter((m) => v.includes(m)) }))}
+                  />
+                ) : tab === "invoices" ? (
+                  <FilterMenu
+                    multiple
+                    label={t("blColStatus")}
+                    options={INVOICE_STATUSES.map((s) => ({ value: s, label: t(INVOICE_STATUS[s].label) }))}
+                    value={filter.invoiceStatuses}
+                    onChange={(v) => setFilter((f) => ({ ...f, invoiceStatuses: INVOICE_STATUSES.filter((s) => v.includes(s)) }))}
+                  />
+                ) : (
+                  <FilterMenu
+                    multiple
+                    label={t("blColStatus")}
+                    options={STAGES.map((s) => ({ value: s, label: t(DEBTOR_STAGE[s].label) }))}
+                    value={filter.stages}
+                    onChange={(v) => setFilter((f) => ({ ...f, stages: STAGES.filter((s) => v.includes(s)) }))}
+                  />
+                )}
+                {tab !== "debtors" ? (
+                  <>
+                    <FilterMenu
+                      label={t("blColCompany")}
+                      options={companyOptions}
+                      value={filter.companyId === null ? [] : [String(filter.companyId)]}
+                      onChange={(v) => setFilter((f) => ({ ...f, companyId: v.length > 0 ? Number(v[0]) : null }))}
+                      loading={!data}
+                    />
+                    <FilterPopover label={t("filterDateRange")} active={customRange} disabled={!current}>
+                      {() => (
+                        <div className="flex flex-wrap gap-[8px] p-[12px]">
+                          <div className="w-[132px]">
+                            <DayField
+                              label={t("blFrom")}
+                              value={current?.from ?? null}
+                              invalid={t("blDateInvalid")}
+                              onApply={(iso) => iso && current && setRange({ from: iso, to: current.to < iso ? iso : current.to })}
+                            />
+                          </div>
+                          <div className="w-[132px]">
+                            <DayField
+                              label={t("blTo")}
+                              value={current?.to ?? null}
+                              invalid={t("blDateInvalid")}
+                              onApply={(iso) => iso && current && setRange({ from: current.from > iso ? iso : current.from, to: iso })}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </FilterPopover>
+                  </>
+                ) : null}
+              </div>
+              <AppliedFilters
+                items={applied}
+                onClearAll={() => {
+                  clearFilters();
+                  if (customRange && current) setRange(monthRange(current.from));
+                }}
+              />
+            </div>
             <div className="overflow-x-auto rounded-card border border-border bg-surface">{body()}</div>
             {shown !== undefined && shown >= LIMIT ? (
               <p className="text-caption text-text-secondary">{t("blLimit", { n: LIMIT })}</p>

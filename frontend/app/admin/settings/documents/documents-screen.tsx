@@ -186,6 +186,30 @@ function KindTabs({ data, kind, onSelect }: { data: LegalOverview; kind: LegalDo
   );
 }
 
+/** Dizayn: «46 / 49» va ostida 4 px progress chizigʻi; hali hamma qabul qilmagan boʻlsa — son ogohlantirish rangida. */
+function AcceptedCell({ accepted, companies }: { accepted: number; companies: number }) {
+  const t = useTranslations("platform");
+  const pct = acceptedPct(accepted, companies);
+  return (
+    <span className="flex flex-col gap-[4px]">
+      <span className={cn("font-mono text-caption tabular-nums", accepted < companies ? "text-warning" : "text-text-primary")}>
+        {accepted} / {companies}
+      </span>
+      <span
+        role="progressbar"
+        aria-label={t("lgColAccepted")}
+        aria-valuemin={0}
+        aria-valuemax={companies}
+        aria-valuenow={accepted}
+        aria-valuetext={`${accepted} / ${companies} · ${pct}%`}
+        className="h-[4px] overflow-hidden rounded-full bg-border"
+      >
+        <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}
+
 function VersionsTable({
   data,
   item,
@@ -211,15 +235,15 @@ function VersionsTable({
           <p className="max-w-[520px] text-table text-text-secondary">{t("lgEmptyBody")}</p>
         </div>
       ) : (
-        <table className="w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-table">
+        <table className="w-full min-w-[880px] table-fixed border-separate border-spacing-0 text-table">
           <colgroup>
             <col className="w-[96px]" />
-            <col className="w-[168px]" />
+            <col className="w-[160px]" />
             <col className="w-[128px]" />
             <col className="w-[128px]" />
-            <col className="w-[200px]" />
+            <col className="w-[144px]" />
             <col />
-            <col className="w-[104px]" />
+            <col className="w-[88px]" />
           </colgroup>
           <thead>
             <tr>
@@ -253,8 +277,8 @@ function VersionsTable({
                 <td className="truncate border-b border-border px-[12px] text-text-secondary" title={draft.summaryLatn ?? undefined}>
                   {draft.summaryLatn ? draft.summaryLatn.split("\n")[0] : t("lgDraftNote", { name: draft.author })}
                 </td>
-                <td className="border-b border-border px-[4px]">
-                  <span className="flex items-center gap-[4px]">
+                <td className="border-b border-border px-[8px]">
+                  <span className="flex items-center justify-end gap-[4px]">
                     <Button variant="icon" size="sm" icon={Pencil} aria-label={t("lgDraftEdit")} onClick={() => onEditDraft(draft)} />
                     <Button variant="icon" size="sm" icon={Trash2} aria-label={t("lgDraftDelete")} onClick={() => onDeleteDraft(draft)} />
                   </span>
@@ -274,19 +298,18 @@ function VersionsTable({
                   </td>
                   <td className="border-b border-border px-[12px] font-mono tabular-nums">{isoDate(v.effectiveOn)}</td>
                   <td className="border-b border-border px-[12px] font-mono tabular-nums">{formatDate(new Date(v.publishedAt))}</td>
-                  <td
-                    className={cn(
-                      "border-b border-border px-[12px] font-mono tabular-nums",
-                      !archived && v.accepted < data.companies ? "text-warning" : undefined,
+                  <td className="border-b border-border px-[12px]">
+                    {archived ? (
+                      <span className="text-text-secondary">—</span>
+                    ) : (
+                      <AcceptedCell accepted={v.accepted} companies={data.companies} />
                     )}
-                  >
-                    {archived ? "—" : `${v.accepted} / ${data.companies} · ${acceptedPct(v.accepted, data.companies)}%`}
                   </td>
                   <td className="truncate border-b border-border px-[12px] text-text-secondary" title={v.summaryLatn}>
                     {v.summaryLatn.split("\n")[0]}
                   </td>
-                  <td className="border-b border-border px-[4px]">
-                    <span className="flex items-center gap-[4px]">
+                  <td className="border-b border-border px-[8px]">
+                    <span className="flex items-center justify-end gap-[4px]">
                       <Button
                         variant="icon"
                         size="sm"

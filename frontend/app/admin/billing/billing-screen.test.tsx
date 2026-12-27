@@ -14,6 +14,7 @@ const state: { permissions: string[]; overview: BillingOverview | undefined; deb
 };
 const calls: { pay: unknown[]; cancel: unknown[]; refund: unknown[] } = { pay: [], cancel: [], refund: [] };
 let refundResult: BillingRefundResult | null = null;
+const ranges: unknown[] = [];
 const toasts: { tone: string; title: string; description?: string }[] = [];
 
 vi.mock("@/components/ui/toast", () => ({ toast: (o: { tone: string; title: string; description?: string }) => toasts.push(o) }));
@@ -25,7 +26,7 @@ vi.mock("@/features/platform/api", async (orig) => {
   return {
     ...real,
     usePlatformMe: () => ({ isSuccess: true, isError: false, data: { login: "egasi", permissions: state.permissions } }),
-    useBillingOverview: () => ({ isError: false, data: state.overview, refetch: vi.fn() }),
+    useBillingOverview: (range: unknown) => (ranges.push(range), { isError: false, data: state.overview, refetch: vi.fn() }),
     useBillingDebtors: () => ({ isError: false, data: state.debtors, refetch: vi.fn() }),
     useTariffs: () => ({ data: [{ code: "BUSINESS", name: "Biznes" }] }),
     useCompanies: () => ({ isPending: false, data: { companies: [{ id: 7, name: "Shifo-Nur Farm", tin: "305482917" }] } }),
@@ -126,6 +127,7 @@ describe("SA3-3 /admin/billing", () => {
     state.permissions = ["billing.view"];
     state.overview = overview;
     state.debtors = debtors;
+    ranges.length = 0;
     calls.pay = [];
     calls.cancel = [];
     calls.refund = [];
@@ -154,6 +156,48 @@ describe("SA3-3 /admin/billing", () => {
     expect(screen.getByText("Ogohlantirish")).toBeInTheDocument();
     expect(screen.getByText("13 kun")).toBeInTheDocument();
     expect(screen.getByText("24.12.2026")).toBeInTheDocument();
+  });
+
+  it("oy tanlovi: «Dekabr 2026» → boshqa yil va oy — davr shu oyga oʻtadi", async () => {
+    render(<BillingScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Oyni tanlash: Dekabr 2026" }));
+    expect(screen.getByRole("button", { name: "Dekabr" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Keyingi yil" }));
+    await userEvent.click(screen.getByRole("button", { name: "Fevral" }));
+    expect(ranges.at(-1)).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+    expect(screen.getByRole("button", { name: "Oyni tanlash: Fevral 2027" })).toBeInTheDocument();
+  });
+
+  it("«Sana oraligʻi»: ixtiyoriy davr chip boʻlib koʻrinadi, × — butun oyga qaytadi", async () => {
+    render(<BillingScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Sana oraligʻi" }));
+    const to = screen.getByLabelText("Oxiri");
+    await userEvent.clear(to);
+    await userEvent.type(to, "15.12.2026");
+    expect(ranges.at(-1)).toEqual({ from: "2026-12-01", to: "2026-12-15" });
+    expect(screen.getByTestId("applied-filters")).toHaveTextContent("Sana:01.12.2026 – 15.12.2026");
+    await userEvent.click(screen.getByRole("button", { name: "Sana filtrini olib tashlash" }));
+    expect(ranges.at(-1)).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+
+  it("chip filtrlari: usul va holat; natija yoʻq — tozalash; KPI oʻzgarmaydi", async () => {
+    state.overview = { ...overview, payments: [payment] };
+    render(<BillingScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Usul" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Naqd" }));
+    expect(screen.queryByText("PP-77")).not.toBeInTheDocument();
+    expect(document.body.textContent).toContain(formatMoney("1500000.00"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Bank oʻtkazmasi" }));
+    expect(screen.getByText("PP-77")).toBeInTheDocument();
+    // hisob-fakturalar tabida usul filtri taʼsir qilmaydi
+    await userEvent.click(screen.getByRole("tab", { name: /Hisob-fakturalar/ }));
+    expect(screen.getByText("HF-2026-0412")).toBeInTheDocument();
+    expect(screen.queryByTestId("applied-filters")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Holat" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Toʻlangan" }));
+    expect(screen.queryByText("HF-2026-0412")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Filtrlarni tozalash" }));
+    expect(screen.getByText("HF-2026-0412")).toBeInTheDocument();
   });
 
   it("boshqaruv ruxsati bilan ogohlantirish yoʻq; ruxsatsiz — «ruxsat yoʻq»", () => {
