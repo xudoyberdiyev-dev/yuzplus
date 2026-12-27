@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CircleCheck, CirclePause, FileDown, Plus, Timer, TriangleAlert } from "lucide-react";
+import { Building2, CircleAlert, CircleCheck, CirclePause, FileDown, Plus, Timer, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, NoResultsState, Skeleton } from "@/components/ui/system-states";
 import { TextField } from "@/components/ui/text-field";
 import { toast } from "@/components/ui/toast";
@@ -25,8 +26,11 @@ import {
 import {
   EMPTY_COMPANY_FILTER,
   companiesExportHref,
+  PAYMENT_AWAITED,
   filterActive,
   filterCompanies,
+  matchesStatus,
+  paymentAwaited,
   type CompanyFilter,
 } from "@/features/platform/company-filter";
 import { INDUSTRY_TEMPLATES, industryLabel } from "@/features/platform/industry";
@@ -34,19 +38,37 @@ import { PlatformPage } from "@/features/platform/platform-shell";
 import { ApiError } from "@/lib/api/client";
 import { formatDate, formatDateTime, formatQuantity } from "@/lib/format";
 
+const STATUS_TABS = ["TRIAL", "ACTIVE", PAYMENT_AWAITED, "SUSPENDED"] as const;
+
 /** SA2: «ishlatilgan / limit»; limitdan oshsa — ogohlantirish (oshish toʻlovi SA3 hisob-fakturasida). */
 function UsageCell({ used, limit }: { used: number | null | undefined; limit: number | undefined }) {
   const t = useTranslations("platform");
   if (used === null || used === undefined) return <span className="text-text-secondary">—</span>;
   if (limit === undefined) return <>{formatQuantity(used)}</>;
-  const over = used > limit;
+  const text = t("usage", { used: formatQuantity(used), limit: formatQuantity(limit) });
+  if (used <= limit) return <span className="whitespace-nowrap">{text}</span>;
   return (
-    <span className={over ? "inline-flex items-center gap-[4px] whitespace-nowrap text-warning" : "whitespace-nowrap"}>
-      {over ? <TriangleAlert size={14} strokeWidth={1.5} aria-hidden /> : null}
-      {t("usage", { used: formatQuantity(used), limit: formatQuantity(limit) })}
-      {over ? <span className="sr-only">{t("overLimit")}</span> : null}
-    </span>
+    <Badge tone="warning" icon={TriangleAlert}>
+      <span className="tabular-nums">{text}</span> {t("overShort")}
+    </Badge>
   );
+}
+
+/**
+ * «Keyingi toʻlov»: kechikkan boʻlsa — «N kun kechikdi» (qizil), sinovda — sinov tugash sanasi.
+ * Keyingi hisob-faktura sanasi roʻyxat API'sida yoʻq — boshqa holatda «—».
+ */
+function NextPaymentCell({ row }: { row: CompanyRow }) {
+  const t = useTranslations("platform");
+  if (paymentAwaited(row))
+    return (
+      <span className="inline-flex items-center gap-[4px] font-medium text-danger">
+        <CircleAlert size={14} strokeWidth={1.5} aria-hidden />
+        {t("daysLate", { n: row.paymentOverdueDays ?? 0 })}
+      </span>
+    );
+  if (row.status === "TRIAL" && row.trialEndsAt) return <>{t("trialEndsOn", { date: formatDate(new Date(row.trialEndsAt)) })}</>;
+  return <span className="text-text-secondary">—</span>;
 }
 
 /**
@@ -70,10 +92,16 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   const [target, setTarget] = useState<CompanyRow | null>(null);
   const [filter, setFilter] = useState<CompanyFilter>({ ...EMPTY_COMPANY_FILTER, query: initialQuery });
   const shown = useMemo(() => filterCompanies(companies.data?.companies ?? [], filter), [companies.data, filter]);
-  const statusOptions = [
-    { value: "ACTIVE", label: t("statusActive") },
-    { value: "TRIAL", label: t("statusTrial") },
-    { value: "SUSPENDED", label: t("statusSuspended") },
+  const all = companies.data?.companies ?? [];
+  const tabLabel: Record<(typeof STATUS_TABS)[number], string> = {
+    TRIAL: t("statusTrial"),
+    ACTIVE: t("statusActive"),
+    [PAYMENT_AWAITED]: t("statusPaymentAwaitedShort"),
+    SUSPENDED: t("statusSuspended"),
+  };
+  const tabItems = [
+    { key: "ALL", label: t("tabAll"), count: all.length },
+    ...STATUS_TABS.map((k) => ({ key: k, label: tabLabel[k], count: all.filter((c) => matchesStatus(c, k)).length })),
   ];
   const tariffOptions = (tariffs.data ?? []).map((p) => ({ value: p.code, label: p.name }));
   const industryOptions = Object.keys(INDUSTRY_TEMPLATES).map((k) => ({ value: k, label: industryLabel(t, k) }));
@@ -104,7 +132,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
   return (
     <PlatformPage login={me.data?.login} active="companies">
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-[20px] p-[24px]">
-        <div className="flex flex-wrap items-end gap-[12px]">
+        <div className="flex flex-wrap items-center gap-[12px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
             <h1 className="flex items-baseline gap-[8px] text-page-title">
               {t("companiesTitle")}
@@ -114,8 +142,17 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                 </span>
               ) : null}
             </h1>
-            <p className="text-body text-text-secondary">{t("companiesSub")}</p>
           </div>
+          {canExport && companies.data && companies.data.companies.length > 0 ? (
+            <a
+              href={companiesExportHref(filter)}
+              download
+              className="inline-flex h-control-md items-center gap-2 rounded-control border border-border bg-surface px-4 text-body font-medium hover:bg-background"
+            >
+              <FileDown size={16} strokeWidth={1.5} aria-hidden />
+              {t("exportExcel")}
+            </a>
+          ) : null}
           {hasPlatformPermission(me.data, "companies.create") ? (
             <Button icon={Plus} onClick={() => router.push("/admin/companies/new")}>
               {t("newCompany")}
@@ -130,6 +167,15 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
         ) : null}
 
         {companies.data && companies.data.companies.length > 0 ? (
+          <Tabs
+            aria-label={t("companyTabs")}
+            items={tabItems}
+            value={filter.status ?? "ALL"}
+            onChange={(k) => setFilter((f) => ({ ...f, status: k === "ALL" ? null : k }))}
+          />
+        ) : null}
+
+        {companies.data && companies.data.companies.length > 0 ? (
           <div className="flex flex-wrap items-end gap-[12px]" role="search">
             <div className="w-[320px]">
               <TextField
@@ -141,15 +187,6 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                 onChange={(v) => setFilter((f) => ({ ...f, query: v }))}
               />
             </div>
-            <Select
-              className="w-[200px]"
-              size="sm"
-              label={t("colStatus")}
-              placeholder={t("filterAll")}
-              options={statusOptions}
-              value={filter.status}
-              onChange={(v) => setFilter((f) => ({ ...f, status: v }))}
-            />
             {canTariffs ? (
               <Select
                 className="w-[200px]"
@@ -175,17 +212,7 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                 {t("filterReset")}
               </Button>
             ) : null}
-            {canExport ? (
-              <a
-                href={companiesExportHref(filter)}
-                download
-                className="ml-auto inline-flex h-control-sm items-center gap-2 rounded-control border border-border bg-surface px-3 font-medium hover:bg-background"
-              >
-                <FileDown size={16} strokeWidth={1.5} aria-hidden />
-                {t("exportExcel")}
-              </a>
-            ) : null}
-            <span className={`text-caption text-text-secondary tabular-nums${canExport ? "" : " ml-auto"}`}>
+            <span className="ml-auto text-caption text-text-secondary tabular-nums">
               {t("shownCount", { shown: formatQuantity(shown.length), total: formatQuantity(companies.data.companies.length) })}
             </span>
           </div>
@@ -210,14 +237,14 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
             <table className="w-full min-w-[1040px] text-table">
               <thead className="bg-table-header text-left text-text-secondary">
                 <tr>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colCompany")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colIndustry")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colName")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colTin")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colTariff")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colStatus")}</th>
                   <th className="px-[16px] py-[10px] text-right font-medium">{t("colBranches")}</th>
-                  <th className="px-[16px] py-[10px] text-right font-medium">{t("colEmployees")}</th>
+                  <th className="px-[16px] py-[10px] text-right font-medium">{t("colUsers")}</th>
                   <th className="px-[16px] py-[10px] font-medium">{t("colLastActivity")}</th>
-                  <th className="px-[16px] py-[10px] font-medium">{t("colCreated")}</th>
+                  <th className="px-[16px] py-[10px] font-medium">{t("colNextPayment")}</th>
                   <th className="px-[16px] py-[10px] text-right font-medium">{t("rowActions")}</th>
                 </tr>
               </thead>
@@ -231,14 +258,19 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                         </Link>
                         {c.id === MAIN_COMPANY_ID ? <span className="ml-[8px] text-caption text-text-secondary">{t("main")}</span> : null}
                       </div>
-                      <div className="text-caption text-text-secondary">{c.tin ? t("tin", { tin: c.tin }) : t("noTin")}</div>
                     </td>
-                    <td className="px-[16px] py-[10px]">{industryLabel(t, c.industry)}</td>
+                    <td className="px-[16px] py-[10px] font-mono tabular-nums">
+                      {c.tin ?? <span className="text-text-secondary">—</span>}
+                    </td>
                     <td className="px-[16px] py-[10px]">{tariffOf(c.tariff)?.name ?? c.tariff}</td>
                     <td className="px-[16px] py-[10px]">
-                      {c.status === "TRIAL" ? (
+                      {paymentAwaited(c) ? (
+                        <Badge tone="danger" icon={CircleAlert}>
+                          {t("statusPaymentAwaitedShort")}
+                        </Badge>
+                      ) : c.status === "TRIAL" ? (
                         <Badge tone="info" icon={Timer}>
-                          {c.trialEndsAt ? t("statusTrialUntil", { date: formatDate(new Date(c.trialEndsAt)) }) : t("statusTrial")}
+                          {t("statusTrial")}
                         </Badge>
                       ) : c.status === "SUSPENDED" ? (
                         <Badge tone="neutral" icon={CirclePause}>
@@ -256,8 +288,12 @@ export function CompaniesScreen({ initialQuery = "" }: { initialQuery?: string }
                     <td className="px-[16px] py-[10px] text-right tabular-nums">
                       <UsageCell used={c.employees} limit={tariffOf(c.tariff)?.maxUsers} />
                     </td>
-                    <td className="px-[16px] py-[10px]">{c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}</td>
-                    <td className="px-[16px] py-[10px]">{formatDateTime(new Date(c.createdAt))}</td>
+                    <td className="whitespace-nowrap px-[16px] py-[10px] tabular-nums">
+                      {c.lastActivity ? formatDateTime(new Date(c.lastActivity)) : t("never")}
+                    </td>
+                    <td className="whitespace-nowrap px-[16px] py-[10px] tabular-nums">
+                      <NextPaymentCell row={c} />
+                    </td>
                     <td className="px-[16px] py-[10px] text-right">
                       {canSuspend && c.id !== MAIN_COMPANY_ID ? (
                         <Button variant="secondary" size="sm" onClick={() => setTarget(c)}>

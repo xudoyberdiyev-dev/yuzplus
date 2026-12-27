@@ -14,16 +14,30 @@ export function filterActive(f: CompanyFilter): boolean {
   return f.query.trim() !== "" || f.status !== null || f.tariff !== null || f.industry !== null;
 }
 
-export function filterCompanies<T extends Pick<CompanyRow, "name" | "tin" | "status" | "tariff" | "industry">>(
-  rows: readonly T[],
-  f: CompanyFilter,
-): T[] {
+/** Dizayndagi «Toʻlov kutilmoqda» tabi — server holati emas: muddati oʻtgan hisob-faktura bor, kompaniya hali toʻxtatilmagan. */
+export const PAYMENT_AWAITED = "PAYMENT_AWAITED";
+
+type FilterRow = Pick<CompanyRow, "name" | "tin" | "status" | "tariff" | "industry" | "paymentOverdueDays">;
+
+export function paymentAwaited(c: Pick<CompanyRow, "status" | "paymentOverdueDays">): boolean {
+  return (c.paymentOverdueDays ?? 0) > 0 && c.status !== "SUSPENDED";
+}
+
+/** Tab boʻyicha moslik: «Faol» — toʻlovi kechikmaganlar (kechikkanlar «Toʻlov kutilmoqda» tabida). */
+export function matchesStatus(c: Pick<CompanyRow, "status" | "paymentOverdueDays">, status: string | null): boolean {
+  if (status === null) return true;
+  if (status === PAYMENT_AWAITED) return paymentAwaited(c);
+  if (status === "ACTIVE") return c.status === "ACTIVE" && !paymentAwaited(c);
+  return c.status === status;
+}
+
+export function filterCompanies<T extends FilterRow>(rows: readonly T[], f: CompanyFilter): T[] {
   const q = f.query.trim().toLocaleLowerCase("uz");
   const digits = q.replace(/\s+/g, "");
   return rows.filter(
     (c) =>
       (q === "" || c.name.toLocaleLowerCase("uz").includes(q) || (digits !== "" && (c.tin ?? "").includes(digits))) &&
-      (f.status === null || c.status === f.status) &&
+      matchesStatus(c, f.status) &&
       (f.tariff === null || c.tariff === f.tariff) &&
       (f.industry === null || c.industry === f.industry),
   );
@@ -33,7 +47,8 @@ export function filterCompanies<T extends Pick<CompanyRow, "name" | "tin" | "sta
 export function companiesExportHref(f: CompanyFilter): string {
   const p = new URLSearchParams();
   if (f.query.trim()) p.set("q", f.query.trim());
-  if (f.status) p.set("status", f.status);
+  // «Toʻlov kutilmoqda» — server holati emas; eksport shu tabda holat boʻyicha cheklanmaydi
+  if (f.status && f.status !== PAYMENT_AWAITED) p.set("status", f.status);
   if (f.tariff) p.set("tariff", f.tariff);
   if (f.industry) p.set("industry", f.industry);
   const q = p.toString();
