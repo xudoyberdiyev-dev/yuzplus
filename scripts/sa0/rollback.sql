@@ -27,7 +27,34 @@
 --    hujjat versiyalari). Shuning uchun AVVAL nusxa (repoga EMAS, egasi xavfsiz joyda saqlaydi):
 --      pg_dump "$DATABASE_URL" -n platform -Fc -f platform-oldin.dump && pg_restore -l platform-oldin.dump > /dev/null
 -- Ishlatish: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/sa0/rollback.sql
+-- JONLI BAZA HIMOYASI: bazaga boshqa mijoz ulanishi bor boʻlsa (yangi backend toʻxtatilmagan, pgAdmin/DBeaver ochiq…) — skript
+--   ulanishlar roʻyxati (application_name, client_addr) bilan toʻxtaydi, hech narsa oʻzgarmaydi. Ulanish oʻzimizniki
+--   ekaniga ishonch boʻlsa (masalan, platformaning oʻz monitoring ulanishi) — bazaning ANIQ nomi bilan tasdiqlanadi:
+--      psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -v tasdiq=<baza nomi> -f scripts/sa0/rollback.sql
+--   (nom current_database() ga teng boʻlmasa — baribir toʻxtaydi). Faqat mijoz ulanishlari sanaladi (backend_type =
+--   'client backend', oʻz ulanishimiz hisobga olinmaydi; autovacuum, replikatsiya, fon jarayonlari — yoʻq).
+\if :{?tasdiq}
+\else
+\set tasdiq ''
+\endif
 BEGIN;
+SELECT set_config('yuzplus.rollback_tasdiq', :'tasdiq', true) IS NULL AS tasdiq_bosh \gset
+DO $$
+DECLARE
+    n bigint;
+    r text;
+BEGIN
+    SELECT count(*), string_agg(format('pid %s, %s, %s', pid, coalesce(nullif(application_name, ''), '?'),
+                                       coalesce(host(client_addr), 'soket')), '; ' ORDER BY pid)
+      INTO n, r
+      FROM pg_stat_activity
+     WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend';
+    IF n > 0 AND current_setting('yuzplus.rollback_tasdiq') IS DISTINCT FROM current_database() THEN
+        RAISE EXCEPTION 'Rollback mumkin emas: % bazasiga yana % ta mijoz ulangan (%). Yangi backend va boshqa ulanishlarni toʻxtating; oʻzimizniki ekaniga ishonch boʻlsa — -v tasdiq=% bilan. Hech narsa oʻzgarmadi.',
+            current_database(), n, r, current_database();
+    END IF;
+END
+$$;
 -- backend toʻxtatilmagan boʻlsa cheksiz kutmasin: 30 soniyada xato, hech narsa oʻzgarmaydi
 SET LOCAL lock_timeout = '30s';
 -- 0) Boshida tekshiruv: 27.12 kodi toʻgʻri ishlata olmaydigan maʼlumot boʻlsa — toʻxtash (hech narsa oʻzgarmaydi)

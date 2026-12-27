@@ -4,13 +4,13 @@
 # Masalan: scripts/sa0/mahalliy-mashq.sh origin/reliz/2026-12-27
 # Bosqichlar: eski-ref migratsiyalari → soxta maʼlumot → snapshot → P/V migratsiyalar → sinxron → snapshot → solishtirish →
 # rollback → solishtirish, eski kod mosligi (moslik.py), platformasiz yozish → rollforward → qayta reliz → kalit yoqilgan holat →
-# rollback taqiqlangan holatlar → rollforward notoʻgʻri bazada (V157, platforma bor) → yarim yoʻlda toʻxtagan migratsiya
+# rollback taqiqlangan holatlar (jonli ulanish, kasr birlik, katta qiymat) → rollforward notoʻgʻri bazada (V157, platforma bor) → yarim yoʻlda toʻxtagan migratsiya
 # (V158, V168, V181, V192, V195).
 # Flyway va backend ISHLAMAYDI (psql, har fayl bitta tranzaksiyada): flyway_schema_history faqat taqlid (har qoʻllangan
 # V uchun bitta muvaffaqiyatli qator — rollforward.sql himoyasi uchun); Flyway tekshiruvi va backend ishga tushishi sinalmaydi.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-case "${PGHOST:-}" in /*) ;; *) echo "PGHOST — mahalliy soket papkasi boʻlishi shart (masalan /var/tmp)" >&2; exit 2 ;; esac
+case "${PGHOST:-}" in *,*) echo "PGHOST da vergul (bir nechta xost) boʻlmasin — bitta mahalliy soket papkasi" >&2; exit 2 ;; /*) ;; *) echo "PGHOST — mahalliy soket papkasi boʻlishi shart (masalan /var/tmp)" >&2; exit 2 ;; esac
 unset PGHOSTADDR PGSERVICE PGDATABASE
 REF=${1:?eski relizning git ref’i kerak}; T=${2:-$(mktemp -d)}; S=scripts/sa0; DB=backend/src/main/resources/db
 ESKI=reliz_mashq_eski; YANGI=reliz_mashq_yangi
@@ -117,18 +117,36 @@ INSERT INTO customer_return (id,number,branch_id,sale_id,order_id,customer_id,wa
 INSERT INTO customer_return_line (customer_return_id,line_no,sale_line_id,product_id,batch_id,qty,price,amount,reason)
  SELECT 1,1,id,product_id,batch_id,1,1000,1000,'RECALL' FROM sale_line ORDER BY sale_id LIMIT 1;
 SQL
-snap ishlatilgan; q -d $YANGI -f $S/rollback.sql; snap ishlatilgan-rollback
+# boshqa mijoz ulanishi (yangi backend taqlidi) — fon psql; tasdiq=<baza nomi> bilan rollback oʻtadi
+ulan() { psql -X -q -d $YANGI -c "SET application_name='mashq-backend'" -c "SELECT pg_sleep(600)" > /dev/null 2>&1 & ULAN=$!
+  for _ in $(seq 50); do [ "$(q -d $YANGI -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='mashq-backend'")" = 1 ] && return; sleep 0.2; done
+  xato "fon ulanish ochilmadi"; }
+uzil() { kill $ULAN 2> /dev/null || true; wait $ULAN 2> /dev/null || true
+  q -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='mashq-backend'" > /dev/null
+  for _ in $(seq 50); do [ "$(q -d $YANGI -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='mashq-backend'")" = 0 ] && return; sleep 0.2; done
+  xato "fon ulanish yopilmadi"; }
+snap ishlatilgan; ulan; q -d $YANGI -v tasdiq=$YANGI -f $S/rollback.sql; uzil; snap ishlatilgan-rollback
 [ "$(q -d $YANGI -c "SELECT (SELECT count(*) FROM money_transfer WHERE status NOT IN ('POSTED','CANCELLED')) + (SELECT count(*) FROM customer_return_line WHERE reason='RECALL')")" = 0 ] || xato "eski kod bilmaydigan holat qoldi"
 cmp -s <(grep '^nazorat' "$T/ishlatilgan.txt") <(grep '^nazorat' "$T/ishlatilgan-rollback.txt") || xato "ishlatilgan holatda nazorat farq qildi"
 [ "$(q -d $YANGI -c "SELECT count(*) FROM audit_log WHERE reason LIKE 'Versiya qaytarildi%'")" = 4 ] || xato "audit yozuvi"
 [ "$(q -d $YANGI -c "SELECT cancel_reason = repeat('u',300) FROM money_transfer WHERE number='IO-U'")" = t ] || xato "uzun rad sababi kesildi"
-echo "✅ kalit ishlatilgan holatda rollback: holatlar eski kodga mos, audit yozildi, sabab kesilmadi, nazorat teng"
+echo "✅ kalit ishlatilgan holatda rollback (jonli ulanish, -v tasdiq=<baza> bilan): holatlar eski kodga mos, audit yozildi, sabab kesilmadi, nazorat teng"
 
 # Rollback taqiqlangan holatlar — xato va hech narsa oʻzgarmaydi
-q -d $YANGI -f $S/rollforward.sql; platforma; sinxron
+q -d $YANGI -f $S/rollforward.sql; q -d $YANGI -f $S/rollforward.sql
+[ "$(q -d $YANGI -c "SELECT (SELECT count(*) FROM customer_return_line WHERE reason='RECALL') || '|' || (SELECT count(*) FROM audit_log
+  WHERE action='release.rollforward' AND entity_type='customer_return' AND entity_id='1' AND new_value->>'reason'='RECALL')")" = "1|1" ] \
+  || xato "rollforward: RECALL tiklanishi va audit yozuvi (2 marta ishga tushirilganda ham bitta)"
+echo "✅ rollforward: RECALL tiklandi, audit_log da bitta yozuv"
+platforma; sinxron
 rad() { snap rad1; if q -d $YANGI -f $S/rollback.sql 2> "$T/rad.log"; then xato "$1: rollback toʻxtamadi"; fi
   grep -q "$2" "$T/rad.log" || { head -3 "$T/rad.log"; xato "$1"; }; snap rad2; cmp -s "$T/rad1.txt" "$T/rad2.txt" || xato "$1: maʼlumot oʻzgardi"
   [ "$(q -d $YANGI -c "SELECT count(*) FROM platform.company")" -gt 0 ] || xato "$1: platforma oʻchdi"; echo "✅ $1 — rollback toʻxtadi, hech narsa oʻzgarmadi"; }
+ulan; rad "jonli bazada boshqa ulanish" "yana 1 ta mijoz ulangan (pid [0-9]*, mashq-backend"
+rad_t() { snap rad1; if q -d $YANGI -v tasdiq=boshqa_baza -f $S/rollback.sql 2> "$T/rad.log"; then xato "notoʻgʻri tasdiq: rollback toʻxtamadi"; fi
+  grep -q "mijoz ulangan" "$T/rad.log" || xato "notoʻgʻri tasdiq"; snap rad2; cmp -s "$T/rad1.txt" "$T/rad2.txt" || xato "notoʻgʻri tasdiq: maʼlumot oʻzgardi"
+  echo "✅ notoʻgʻri tasdiq nomi — rollback toʻxtadi, hech narsa oʻzgarmadi"; }
+rad_t; uzil
 q -d $YANGI -c "SET session_replication_role=replica" -c "UPDATE unit SET scale=3 WHERE id=(SELECT min(unit_id) FROM product)"
 rad "kasr miqdorli birlik" "unit.scale"
 q -d $YANGI -c "SET session_replication_role=replica" -c "UPDATE unit SET scale=0" -c "UPDATE product SET max_qty=3000000000 WHERE id=1"
