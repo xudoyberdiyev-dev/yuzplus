@@ -64,7 +64,7 @@ class CaddyfileLogFilterTest {
         Set<String> defaultLog = blocks.get(0);
         Set<String> accessLog = blocks.get(1);
         List<String> required = new ArrayList<>();
-        for (String header : new String[] {"Cookie", "Authorization", "X-Telegram-Bot-Api-Secret-Token", "X-Screen-Key",
+        for (String header : new String[] {"Cookie", "Authorization", "X-XSRF-TOKEN", "X-Telegram-Bot-Api-Secret-Token", "X-Screen-Key",
                 "X-Yuzplus-Signature", "Referer", "Next-Router-State-Tree", "Next-Url", "Next-Router-Segment-Prefetch"}) {
             required.add("request>headers>" + header + " delete");
         }
@@ -85,7 +85,8 @@ class CaddyfileLogFilterTest {
         String replacement = goToJava(f[1]);
         for (String uri : new String[] {"/api/platform/invite/abcDEF123/accept", "/api/platform/password/reset/tok_9-x", "/admin/invite/abc?x=1",
                 "/admin/reset/abc", "/api/x?token=abc&page=2", "/api/x?X-Amz-Signature=ff", "/api/orders/1",
-                "/api/platform/staff/invites/5/resend", "/api/platform/staff/7/password-reset", "/api/products?q=aspirin&code=A1"}) {
+                "/api/platform/staff/invites/5/resend", "/api/platform/staff/7/password-reset", "/api/products?q=aspirin&code=A1",
+                "/api/x?filter[token]=abc&page=2", "/api/x?filter%5Btoken%5D=abc", "/api/x?a[b][api_key][]=k", "/api/x?filter[name]=a"}) {
             assertThat(re.matcher(uri).replaceAll(replacement)).as(uri).isEqualTo(SafePaths.safeUri(uri));
         }
         assertThat(re.matcher("/api/platform/invite/abc").replaceAll(replacement)).isEqualTo("/api/platform/invite/REDACTED");

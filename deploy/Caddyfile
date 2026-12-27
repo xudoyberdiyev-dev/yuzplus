@@ -11,6 +11,7 @@
 				# Sir sarlavhalar jurnalga yozilmaydi.
 				request>headers>Cookie delete
 				request>headers>Authorization delete
+				request>headers>X-XSRF-TOKEN delete
 				request>headers>X-Telegram-Bot-Api-Secret-Token delete
 				request>headers>X-Screen-Key delete
 				request>headers>X-Yuzplus-Signature delete
@@ -20,7 +21,7 @@
 				request>headers>Next-Url delete
 				request>headers>Next-Router-Segment-Prefetch delete
 				# Bir martalik havola yoʻllari va sirli soʻrov parametrlari (backend SafePaths.URI bilan bir xil qoida).
-				request>uri regexp (/(?:invite|reset)/)[^/?]+|(?i:([?&][a-z0-9_.-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)=))[^&]* ${1}${2}REDACTED
+				request>uri regexp (/(?:invite|reset)/)[^/?]+|(?i:([?&][a-z0-9_.%\[\]-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)(?:[\[\]]|%5[bd])*=))[^&]* ${1}${2}REDACTED
 			}
 		}
 	}
@@ -67,6 +68,7 @@
 				# Sir sarlavhalar jurnalga yozilmaydi.
 				request>headers>Cookie delete
 				request>headers>Authorization delete
+				request>headers>X-XSRF-TOKEN delete
 				request>headers>X-Telegram-Bot-Api-Secret-Token delete
 				request>headers>X-Screen-Key delete
 				request>headers>X-Yuzplus-Signature delete
@@ -76,7 +78,7 @@
 				request>headers>Next-Url delete
 				request>headers>Next-Router-Segment-Prefetch delete
 				# Bir martalik havola yoʻllari va sirli soʻrov parametrlari (backend SafePaths.URI bilan bir xil qoida).
-				request>uri regexp (/(?:invite|reset)/)[^/?]+|(?i:([?&][a-z0-9_.-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)=))[^&]* ${1}${2}REDACTED
+				request>uri regexp (/(?:invite|reset)/)[^/?]+|(?i:([?&][a-z0-9_.%\[\]-]*(?:token|secret|signature|sig|password|otp|ticket|key|credential)(?:[\[\]]|%5[bd])*=))[^&]* ${1}${2}REDACTED
 				resp_headers>Set-Cookie delete
 				resp_headers>X-Nextjs-Rewritten-Path delete
 				resp_headers>X-Nextjs-Rewritten-Query delete
