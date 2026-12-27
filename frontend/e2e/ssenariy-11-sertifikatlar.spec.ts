@@ -644,7 +644,11 @@ test("Almashtirish (API): sana tartibi, kelajak sana, soxta PDF — rad; bonus t
   expect(cardA.history[0].replacedBy).toMatch(/Omborov/);
   expect(cardA.batches).toEqual([A]);
   const cardAB = await k.get<CertCard>(`/api/certificates/batches/${st.batch[AB]}`);
-  expect(cardAB.history, "bonus partiyaning oʻz tarixi yoʻq — sertifikat asl partiyada").toEqual([]);
+  expect(cardAB.row.certificate?.number, "bonus kartasi — asl seriya sertifikati").toBe(CERT3);
+  expect(
+    cardAB.history.map((h) => h.certificate.number),
+    "bonus kartasi — asl partiya tarixi (bitta, takrorsiz)",
+  ).toEqual([CERT2]);
   const tabs = await k.get<CertPage>(`/api/certificates?tab=EXPIRED&q=${encodeURIComponent("Ssenariy-11")}`);
   expect(tabs.items.map((r) => r.batchNumber).sort(), "«Muddati oʻtgan» boʻlimi").toEqual([A, AB]);
   expect(tabs.counts, "boʻlim sonlari").toMatchObject({ all: 4, none: 0, expired: 2, ok: 2 });
